@@ -3823,6 +3823,18 @@ async def run_enrich_tail(st: TailState) -> dict:
     except Exception:
         log.error("qpaybill_mydt.failed", traceback=traceback.format_exc())
 
+    # Same vendor (qPayBill), different restatement: the detail pass (QPAYBILL_ROLL_DETAIL=1,
+    # the default) already fetches a real assessed_value per parcel into
+    # raw['qpaybill_roll']['detail'] -- nothing ever read it back onto the shared
+    # Listing.assessed_value field. Pure, no network. Fill-only-if-empty.
+    try:
+        from .enrichment_qpaybill_detail_value import enrich_qpaybill_detail_value
+        s = enrich_qpaybill_detail_value(enriched)
+        if s:
+            enrichment_stats["qpaybill_detail_value"] = s
+    except Exception:
+        log.error("qpaybill_detail_value.failed", traceback=traceback.format_exc())
+
     # Wake NC per-parcel tax search (services.wake.gov, PIN->REID bridged via NC OneMap):
     # multi-year unpaid-bill history, keyed by the board's own parcel_id. Same reason as
     # ustaxdata/gaston_mydt above: must run BEFORE enrich_tax_owed, which reads
