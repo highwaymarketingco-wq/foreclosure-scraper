@@ -1,19 +1,19 @@
 {
  "buckets": 2,
  "counts": {
-  "confirmed": 11460,
+  "confirmed": 11507,
   "refuted": 99,
-  "rows": 11824,
-  "stale": 100,
+  "rows": 11874,
+  "stale": 103,
   "unconfirmed": 165,
   "wall": 0
  },
- "generated_at": "2026-11-29T14:48:48Z",
+ "generated_at": "2026-11-29T16:06:40Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "SMB-LTSEO05",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-11-29T14:48:47Z",
+  "at": "2026-11-29T16:06:40Z",
   "county": null,
   "host": "SMB-LTSEO05",
   "max_rows": 50,
@@ -21,9 +21,9 @@
   "requests": {
    "errors": {},
    "requests": {
-    "gis.charlottenc.gov": 96,
+    "gis.charlottenc.gov": 100,
     "maps.spartanburgcounty.org": 50,
-    "portal-nc.tylertech.cloud": 42,
+    "portal-nc.tylertech.cloud": 36,
     "roster:pickens-so-sc.zuercherportal.com": 1,
     "services.nconemap.gov": 50,
     "www.courtlistener.com": 2
@@ -31,40 +31,39 @@
   },
   "result": {
    "checked": 50,
-   "confirmed": 46,
-   "stale": 3,
-   "unconfirmed": 1
+   "confirmed": 47,
+   "stale": 3
   },
-  "seconds": 690,
+  "seconds": 593,
   "selection": {
    "applies": 140892,
-   "due_new": 128053,
+   "due_new": 127993,
    "due_retry": 16,
    "due_version": 1,
-   "not_due_retry": 166,
-   "not_due_ttl": 12656,
-   "same_property_queued": 17
+   "not_due_retry": 177,
+   "not_due_ttl": 12705,
+   "same_property_queued": 19
   },
   "source": null,
   "tier": null
  },
- "rows": 11824,
+ "rows": 11874,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 6264518,
+   "bytes": 6288519,
    "file": "000.json",
-   "rows": 5931,
-   "sha256": "5592ca6d749675a8bc07bdb676b68081ca276eb588cd9cb4af121baaa19168d7"
+   "rows": 5957,
+   "sha256": "27b491a1f324193c90c9077722a4f49c231fdb97bbea824acdbd9a18b1305fe8"
   },
   {
    "bucket": 1,
-   "bytes": 6184201,
+   "bytes": 6206207,
    "file": "001.json",
-   "rows": 5893,
-   "sha256": "1b8d1d0f900422c6134bdc23d1632b865fbfeed8200bdee7f77b52e631e5b736"
+   "rows": 5917,
+   "sha256": "80d38e075f111ff748c81168cca929c694ffcb06d6584fcac157a39492ca7c06"
   }
  ],
  "signal": "elderly_disabled",
