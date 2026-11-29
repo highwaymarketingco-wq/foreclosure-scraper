@@ -19,14 +19,22 @@ zero-balance parcel -- is_two_year_plus states the truth either way, same as Dor
 years (late_years, already gated by tax_calendar.levy_year_is_delinquent inside
 enrichment_florence_tax_inquiry.build_block), not the raw list of years carrying any balance.
 
+MULTI_YEAR_DELINQUENT_TAX ADDED 2026-11-29 -- the SAME "wrote the 2-year flag, never the full
+block" gap this session already found and fixed for qPayBill, Greenwood corebtpay, Johnston
+crosswalk and Dorchester billtrax. Confirmed live: 195/195 Florence rows carrying this source
+block had raw['two_year_delinquent'], ZERO had raw['multi_year_delinquent_tax']. Same MIN_YEARS=2
+gate; `late_years` (the block's own matured-year list) becomes the shared key's `years`, and
+`balance` (an aggregate across all years, not a per-year split) becomes `total_due`.
+
 Pure, no network, no cap needed -- the source data is already on the row. Idempotent: a row that
-already carries raw['two_year_delinquent'] is left untouched.
+already carries both raw['two_year_delinquent'] and raw['multi_year_delinquent_tax'] is left
+untouched.
 Gate off entirely with FORECLOSURE_FLORENCE_TYD=0.
 """
 from __future__ import annotations
 
 import os
-from typing import Any, Iterable
+from typing import Any, Iterable, Optional
 
 import structlog
 
@@ -35,14 +43,16 @@ from .models import Listing
 log = structlog.get_logger()
 
 RAW_KEY = "two_year_delinquent"
+MYDT_KEY = "multi_year_delinquent_tax"
 SOURCE_KEY = "florence_tax_inquiry"
 SOURCE_SLUG = "florence_tax_inquiry"
+MIN_YEARS = 2
 
 ENABLED = os.environ.get("FORECLOSURE_FLORENCE_TYD") != "0"
 
 
 def _already_done(raw: dict) -> bool:
-    return isinstance(raw.get(RAW_KEY), dict)
+    return isinstance(raw.get(RAW_KEY), dict) and isinstance(raw.get(MYDT_KEY), dict)
 
 
 def build_two_year_block(blk: dict) -> dict:
@@ -57,8 +67,34 @@ def build_two_year_block(blk: dict) -> dict:
     }
 
 
+def build_multiyear_block(blk: dict, parcel_key: Optional[str]) -> Optional[dict]:
+    """Pure: the shared raw['multi_year_delinquent_tax'] block, or None when fewer than
+    MIN_YEARS matured/late years exist. total_due is the source's own aggregate balance across
+    all years (no per-year split available here)."""
+    late_years = blk.get("late_years")
+    years = sorted(int(y) for y in late_years) if isinstance(late_years, list) and late_years else []
+    if len(years) < MIN_YEARS:
+        return None
+    total_due = blk.get("balance")
+    if not isinstance(total_due, (int, float)):
+        total_due = None
+    all_years = blk.get("years")
+    block: dict[str, Any] = {
+        "years": years,
+        "years_delinquent": len(years),
+        "unpaid_bill_years": len(all_years) if isinstance(all_years, list) else len(years),
+        "first_year": years[0], "latest_year": years[-1], "year": years[-1],
+        "total_due": total_due, "total_owed": total_due,
+        "amount_basis": "aggregate_across_years",
+        "layers": [SOURCE_SLUG], "source": SOURCE_SLUG,
+    }
+    if parcel_key:
+        block["parcel_key"] = parcel_key
+    return block
+
+
 def enrich_florence_two_year_delinquent(listings: Iterable[Listing]) -> dict[str, Any]:
-    stats = {"eligible": 0, "written": 0}
+    stats = {"eligible": 0, "written": 0, "multiyear_qualified": 0}
     if not ENABLED:
         return stats
     for li in listings:
@@ -69,7 +105,13 @@ def enrich_florence_two_year_delinquent(listings: Iterable[Listing]) -> dict[str
         if not isinstance(blk, dict) or _already_done(raw):
             continue
         stats["eligible"] += 1
-        raw[RAW_KEY] = build_two_year_block(blk)
+        if not isinstance(raw.get(RAW_KEY), dict):
+            raw[RAW_KEY] = build_two_year_block(blk)
+        if not isinstance(raw.get(MYDT_KEY), dict):
+            myblock = build_multiyear_block(blk, li.parcel_id)
+            if myblock is not None:
+                raw[MYDT_KEY] = myblock
+                stats["multiyear_qualified"] += 1
         stats["written"] += 1
     log.info("florence_tyd.done", **stats)
     return stats
