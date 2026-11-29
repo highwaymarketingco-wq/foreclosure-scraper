@@ -1,5 +1,25 @@
 ## Avenu Insights ROD Scraper - Status and Next Steps
 
+### RESOLVED 2026-11-29
+
+The grid-endpoint blocker below is fixed. The real shape: a single GET to
+`/Public/{county}sc/InstrumentGrid/Search?SearchCriteria=5&SearchType=S&
+StartDate=MM/DD/YYYY&EndDate=MM/DD/YYYY` returns the instrument rows
+directly in the JSON body at `["search"]["Names"]` — there is no separate
+Kendo Grid "read" endpoint on this platform. `cherokee_rod.py` (a sibling
+scraper on this same Avenu/GRIDS platform) was already using this exact
+GET-to-`/Search` pattern live; the old `sc_avenu_rod.py` code just never
+looked at it and instead POSTed to a guessed, nonexistent endpoint.
+
+Live-verified 2026-11-29 (90-day window, via `ScAvenuRod().fetch()`):
+Williamsburg 12 / Kershaw 42 / Newberry 5 = 59 real distress listings
+(tax liens, lis pendens, a literal "FORECLOSURE DEED" with Special Referee
+grantor), each with owner, instrument kind, recorded date, and book/
+volume/page. Unit tests (`tests/test_sc_avenu_rod.py`) still pass 5/5.
+See `src/foreclosure_scraper/scrapers/counties_sc/sc_avenu_rod.py` for the
+fixed `_search_instruments()` (the old `_read_grid_data()` dead-end is
+removed) and `docs/sc_avenu_rod_notes.md` for the updated request shape.
+
 ### ✅ Completed
 
 1. **Scraper structure** (`src/foreclosure_scraper/scrapers/counties_sc/sc_avenu_rod.py`):

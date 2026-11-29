@@ -272,6 +272,44 @@ Listing per (book, page). See `_fetch_brunswick`/`_brunswick_parse_page`/
 writeup, and `tests/test_nc_rod_captcha.py` for real schema-accurate
 fixtures built from this live pull.
 
+**CORRECTION 2026-11-29 -- Brunswick now also captures UCC1 (a genuine lien
+instrument), correctly classified, not silently mistagged as a foreclosure
+notice.** The 2 doc types above (SUBSTITUTE TRUSTEE, NOTICE OF FORECLOSURE)
+are pre-foreclosure filings; the real 53-option Document Type dropdown
+(live re-captured 2026-11-29 via httpx solving the same math CAPTCHA this
+module already OCR-solves, same "no Chromium run" method as the original
+2026-10-14 pull) also offers UCC1/UCC AMENDMENT/UCC TERMINATION/UCC5 --
+NC's closest thing to a recorded involuntary lien against the property (a
+contractor/supplier/utility financing claim on fixtures or equipment; true
+Ch. 44A mechanics' "Claim of Lien" and judgment liens docket at the Clerk of
+Superior Court instead, a different office this file does not scrape -- a
+real, flagged gap, not claimed covered). Before this fix, `_brunswick_record_
+to_listing` hardcoded `ListingType.LIS_PENDENS` for every record regardless
+of which doc type it was searched under -- harmless while only LIS_PENDENS
+types were ever searched, but it would have silently mistagged a UCC1 row
+the moment one was added, which is exactly why UCC1 wasn't just appended to
+the old `_BRUNSWICK_DOC_TYPES` tuple as-is. `_BRUNSWICK_DOC_TYPE_CLASSIFICATION`
+now gives both the search loop and the classifier ONE shared source of
+truth: SUBSTITUTE TRUSTEE/NOTICE OF FORECLOSURE -> LIS_PENDENS (unchanged),
+UCC1 -> LIEN_CLAIM (new). UCC AMENDMENT/UCC TERMINATION/UCC5 are deliberately
+excluded -- they modify or RELEASE an existing lien, the opposite of a
+new-lien signal. Live-verified end-to-end 2026-11-29 (httpx replaying the
+real site through the SAME math-CAPTCHA-solve -> disclaimer -> "Combined
+Real Property / MAPS" menu -> search flow _fetch_brunswick itself drives,
+one Playwright-free script, no browser launched): a fresh 90-day UCC1
+search returned 22 total pages (comparable volume to SUBSTITUTE TRUSTEE's
+23 and well above NOTICE OF FORECLOSURE's 7) and the newest page parsed 3
+real UCC1 records via the unmodified `_brunswick_parse_page` -- e.g. book
+5669 page 304, filed 11/20/2026, grantor "CARROLL, WENDY L" (a real
+person) / grantee "BRUNSWICK ELECTRIC MEMBERSHIP CORP" (a utility lien), now
+classified `ListingType.LIEN_CLAIM` instead of the old code's wrong
+`LIS_PENDENS`. The same run re-confirmed SUBSTITUTE TRUSTEE (23 pages, newest
+page 2 real records) and NOTICE OF FORECLOSURE (7 pages, newest page 3 real
+records) still classify `LIS_PENDENS`, unchanged -- this fix only widens
+what's captured, it does not alter the 2 existing types' behavior. The math
+CAPTCHA layer itself (`math_captcha.solve_math_captcha`) was not touched --
+this correction only calls it, the same way `_fetch_brunswick` already did.
+
 **CORRECTION 2026-10-14 (cont. x3) -- Wake is now WIRED past the human-cleared
 CAPTCHA, and its SESSION-REUSE WINDOW is now measured, not assumed.** The
 reCAPTCHA checkbox itself is confirmed genuinely real (the owner personally
@@ -651,7 +689,33 @@ _BRUNSWICK_LOOKBACK_DAYS = 90
 #: (10/page) means this is genuinely partial coverage of the window, newest
 #: first -- documented here, not silently implied complete.
 _BRUNSWICK_MAX_PAGES = 5
-_BRUNSWICK_DOC_TYPES = ("SUBSTITUTE TRUSTEE", "NOTICE OF FORECLOSURE")
+#: Which ListingType each searched Document Type should classify as --
+#: single source of truth for BOTH which doc types _fetch_brunswick searches
+#: (the dict's keys, via _BRUNSWICK_DOC_TYPES below) and how
+#: _brunswick_record_to_listing tags what comes back, so the two can never
+#: drift apart the way the search loop and the (previously hardcoded)
+#: classification did before this fix (2026-11-29 correction below).
+#: SUBSTITUTE TRUSTEE / NOTICE OF FORECLOSURE are the pre-foreclosure
+#: filings described above -- LIS_PENDENS. UCC1 is a genuine involuntary-
+#: lien instrument this same Document Type dropdown offers (live-captured
+#: 2026-11-29, 53 options -- see this file's own test fixtures for the full
+#: list) -- LIEN_CLAIM, not LIS_PENDENS, since no pending court action
+#: concerns the property the way a trustee sale does. UCC AMENDMENT/UCC
+#: TERMINATION/UCC5 are deliberately NOT included: they modify or RELEASE an
+#: existing lien -- the opposite of a new-lien signal, same reasoning this
+#: file already applies to DEED OF TRUST satisfactions -- so adding them
+#: would misreport a lien being paid off as one being newly filed. A true NC
+#: mechanics'/contractor's "Claim of Lien" (Ch. 44A) or a judgment lien is
+#: NOT in scope here either: those docket with the Clerk of Superior Court,
+#: a different office/system than this county's Register of Deeds -- a
+#: real, flagged gap, same honesty convention as the DEED/TRUSTEE DEED
+#: ambiguity above, not silently claimed covered.
+_BRUNSWICK_DOC_TYPE_CLASSIFICATION: dict[str, ListingType] = {
+    "SUBSTITUTE TRUSTEE": ListingType.LIS_PENDENS,
+    "NOTICE OF FORECLOSURE": ListingType.LIS_PENDENS,
+    "UCC1": ListingType.LIEN_CLAIM,
+}
+_BRUNSWICK_DOC_TYPES = tuple(_BRUNSWICK_DOC_TYPE_CLASSIFICATION)
 _BRUNSWICK_PAGE_OF_RE = re.compile(r"Page\s+\d+\s+of\s+(\d+)")
 _BRUNSWICK_PDF_HREF_RE = re.compile(r"pdf-popup-download-all\.ntk", re.I)
 _BRUNSWICK_DETAIL_HREF_RE = re.compile(r"re_detail\.ntk", re.I)
@@ -1530,10 +1594,13 @@ class NcRodCaptchaScraper(BaseScraper):
         """Brunswick ROD: math CAPTCHA already cleared by the caller (see
         `fetch()`'s `gate == "math"` branch) -- this picks up right after,
         clicks through the disclaimer, enters the real "Combined Real
-        Property / MAPS" search, and walks the newest-first pages of 2
-        distress-relevant doc types. See this module's Brunswick constants
-        block above for the full live-verified writeup (2026-10-14, via
-        httpx replaying the real site)."""
+        Property / MAPS" search, and walks the newest-first pages of each
+        Document Type in `_BRUNSWICK_DOC_TYPE_CLASSIFICATION` (2 pre-
+        foreclosure types plus UCC1, a genuine lien instrument -- see that
+        dict's own comment for why UCC1 and not UCC AMENDMENT/TERMINATION/
+        UCC5). See this module's Brunswick constants block above for the
+        full live-verified writeup (2026-10-14, via httpx replaying the real
+        site; UCC1 added and live-verified 2026-11-29, same method)."""
         results: list[Listing] = []
 
         # Step 1: disclaimer accept. TWO links exist here -- "I do NOT
@@ -1793,7 +1860,12 @@ class NcRodCaptchaScraper(BaseScraper):
         people, kept) / "ROCKET MORTGAGE, LLC" (the original lender, also
         indexed as a "grantor" in this chain -- filtered out). Grantees are the
         lender/trustee/servicer/MERS chain -- kept as `plaintiff`, with any
-        "/TR"-suffixed name also surfaced as `trustee`."""
+        "/TR"-suffixed name also surfaced as `trustee`. `listing_type` is NOT
+        a blanket LIS_PENDENS (2026-11-29 fix -- it used to be, regardless of
+        `doc_type_filter`, which silently mistagged a UCC1 lien row as a
+        foreclosure notice the one time this file tried searching a 3rd doc
+        type): it's looked up per the ACTUAL doc type this record was
+        searched under, via `_BRUNSWICK_DOC_TYPE_CLASSIFICATION`."""
         book, page_num = rec.get("book") or "", rec.get("page") or ""
         if not book and not page_num:
             return None
@@ -1839,7 +1911,7 @@ class NcRodCaptchaScraper(BaseScraper):
         li = Listing(
             source=self.slug,
             source_url=source_url,
-            listing_type=ListingType.LIS_PENDENS,
+            listing_type=_BRUNSWICK_DOC_TYPE_CLASSIFICATION.get(doc_type_filter, ListingType.LIS_PENDENS),
             property_kind=PropertyKind.UNKNOWN,
             county="Brunswick",
             state="NC",

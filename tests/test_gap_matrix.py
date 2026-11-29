@@ -841,13 +841,18 @@ def test_county_lien_sweep_lien_credit_reads_real_registry_not_text():
     registry's 'lien' job half (every entry except NC/Beaufort+Watauga's marriage-only rows and
     NC/Johnston's marriage-only row) was never credited to atty_rod_lien_checked/liens at all --
     this is the mirror image of _county_lien_sweep_marriage_credit() just above, filtering on
-    kind=='lien' instead of kind=='marriage'."""
+    kind=='lien' instead of kind=='marriage'.
+
+    2026-11-29: SC/Lexington joined as a real lien job -- CountyFusionReader("Lexington"), the
+    same zero-credential guest mechanism as Sumter's (live-verified: guest login succeeds on
+    countyfusion14.govos.com even though that tenant's page renders no visible guest button;
+    342 real adverse instruments swept in a 180-day window). 32 -> 33."""
     credit = gm._county_lien_sweep_lien_credit()
     assert ("NC", "Johnston") not in credit, "Johnston has a marriage job only, no lien job"
-    assert len(credit) == 32
+    assert len(credit) == 33
     for st, co in (("NC", "Orange"), ("NC", "Stanly"), ("NC", "Surry"), ("NC", "Beaufort"),
                    ("NC", "Watauga"), ("NC", "Burke"), ("NC", "Lincoln"), ("NC", "Henderson"),
-                   ("SC", "Sumter"), ("SC", "Oconee")):
+                   ("SC", "Sumter"), ("SC", "Lexington"), ("SC", "Oconee")):
         assert (st, co) in credit, f"{st}/{co} has a real lien job in SWEEP_COUNTIES"
 
 
