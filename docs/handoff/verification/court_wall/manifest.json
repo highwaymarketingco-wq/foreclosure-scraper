@@ -3,17 +3,17 @@
  "counts": {
   "confirmed": 0,
   "refuted": 0,
-  "rows": 6982,
+  "rows": 7032,
   "stale": 0,
   "unconfirmed": 0,
-  "wall": 6982
+  "wall": 7032
  },
- "generated_at": "2026-11-29T01:21:45Z",
+ "generated_at": "2026-11-29T04:36:30Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "SMB-LTSEO05",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-11-29T01:21:45Z",
+  "at": "2026-11-29T04:36:30Z",
   "county": null,
   "host": "SMB-LTSEO05",
   "max_rows": 50,
@@ -23,7 +23,7 @@
    "requests": {
     "gis.charlottenc.gov": 100,
     "maps.spartanburgcounty.org": 50,
-    "portal-nc.tylertech.cloud": 41,
+    "portal-nc.tylertech.cloud": 42,
     "roster:pickens-so-sc.zuercherportal.com": 1,
     "services.nconemap.gov": 50,
     "www.courtlistener.com": 2
@@ -33,25 +33,25 @@
    "checked": 50,
    "wall": 50
   },
-  "seconds": 590,
+  "seconds": 570,
   "selection": {
    "applies": 9035,
-   "due_new": 1939,
-   "not_due_ttl": 7096
+   "due_new": 1889,
+   "not_due_ttl": 7146
   },
   "source": null,
   "tier": null
  },
- "rows": 6982,
+ "rows": 7032,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 5302665,
+   "bytes": 5339903,
    "file": "000.json",
-   "rows": 6982,
-   "sha256": "c8189860af1fec046bd9674cff54a98cb3e7bab32e0cf5512575d884a8a90c1a"
+   "rows": 7032,
+   "sha256": "ad1ddb891db2ba15dd693892bd853cea94b6fadc64c08b1e49d990ab9c7f2d95"
   }
  ],
  "signal": "court_wall",
