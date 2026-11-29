@@ -135,7 +135,7 @@ def enrich_dare_tax_search(listings: Iterable[Listing], *, session=None,
         if not isinstance(li.raw, dict):
             li.raw = {}
         li.raw[SRC_KEY] = {"bills": bills, "fetched_at": datetime.now(timezone.utc).isoformat()}
-        block = build_block(bills, COUNTY)
+        block = build_block(bills, COUNTY, li.parcel_id)
         if block:
             li.raw[RAW_KEY] = block
             stats["qualified"] += 1

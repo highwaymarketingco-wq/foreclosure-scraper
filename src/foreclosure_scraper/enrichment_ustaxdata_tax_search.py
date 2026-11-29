@@ -478,6 +478,14 @@ async def enrich_ustaxdata(listings: Iterable[Listing]) -> dict:
             situs = next((b["situs"] for b in bills
                          if b.get("situs") and address_relation(b["situs"], li.street_address) == "match"),
                         latest.get("situs"))
+            # tax_binding.BLOCK_PARCEL_FIELDS["ustaxdata_delinquent_tax"] = ("parcel_id",),
+            # added 2026-11-29 alongside the situs fix above -- covers exactly the Robeson gap
+            # that fix's own comment already flagged as unsolved ("Robeson's own placeholder
+            # situs... never matches anyway, so this changes nothing for that tenant"). Robeson
+            # is found BY parcel_id (li.parcel_id, set before this call), so it is always on
+            # hand here regardless of which tenant/search path produced this block; for a
+            # name-search tenant li.parcel_id may be None, which is fine -- bind_block() already
+            # binds those via the situs match above instead.
             block = {
                 "bills": bills,
                 "years_unpaid": years_unpaid,
@@ -486,6 +494,7 @@ async def enrich_ustaxdata(listings: Iterable[Listing]) -> dict:
                 "source_url": url,
                 "checked_at": checked_at,
                 "situs": situs,
+                "parcel_id": li.parcel_id,
             }
             if balance:
                 block["balance"] = balance

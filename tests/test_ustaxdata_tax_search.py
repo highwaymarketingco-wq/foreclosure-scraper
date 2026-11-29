@@ -564,6 +564,58 @@ def test_a_confirmed_name_search_block_survives_enrich_tax_owed(monkeypatch):
     assert li.raw["tax_owed"]["balance"] == 410.22   # Pass B now gets a chance to read it
 
 
+def test_a_robeson_parcel_id_block_survives_enrich_tax_owed(monkeypatch):
+    """THE BUG (2026-11-28, Robeson/Alexander backfill: 32 fetched, 17 with real multi-year
+    delinquency, 0 patches staged). Unlike the name-search path (test_a_confirmed_name_search_
+    block_survives_enrich_tax_owed above), Robeson is found BY parcel_id and never had this
+    problem fixed: this block carried no id tax_binding.bind_block() recognized (no entry
+    existed in BLOCK_PARCEL_FIELDS at all), Robeson's own situs is always the vendor's literal
+    placeholder text ("> CONTACT COUNTY FOR", never an address match), and the block name never
+    matches the row's own discovery source (an enrichment-time fetch, not how the row was
+    found) -- every block landed on "no_evidence" and scrub_unbound_tax() removed it on the
+    very next enrich_tax_owed() call. Fixed by stamping li.parcel_id onto the block and adding
+    tax_binding.BLOCK_PARCEL_FIELDS["ustaxdata_delinquent_tax"] = ("parcel_id",)."""
+    import httpx
+
+    class _Resp:
+        def __init__(self, text):
+            self.text, self.status_code = text, 200
+
+        def raise_for_status(self):
+            pass
+
+    class _FakeClient:
+        def __init__(self, *a, **k):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *a):
+            return False
+
+        async def get(self, url, *a, **k):
+            if "taxbill.cfm" in url:
+                return _Resp(_DETAIL_UNPAID)
+            unpaid = _ROW_2026_PAID.replace("images/bill_paid.gif", "images/bill_open.gif")
+            return _Resp(_page(unpaid, count=13))
+
+    import foreclosure_scraper.enrichment_ustaxdata_tax_search as mod
+    monkeypatch.setattr(mod.asyncio, "sleep", _no_sleep)
+    monkeypatch.setattr(httpx, "AsyncClient", _FakeClient)
+
+    li = _li(parcel="021903073", county="Robeson")
+    asyncio.run(enrich_ustaxdata([li]))
+    assert "ustaxdata_delinquent_tax" in li.raw   # the enrichment did its job
+    assert li.raw["ustaxdata_delinquent_tax"]["parcel_id"] == "021903073"
+
+    stats = enrich_tax_owed([li])
+    assert stats["unbound"]["rows_scrubbed"] == 0
+    assert stats["unbound"]["by_reason"] == {}
+    assert "ustaxdata_delinquent_tax" in li.raw   # not scrubbed as "no_evidence"
+    assert li.raw["tax_owed"]["balance"] == 410.22   # Pass B now gets a chance to read it
+
+
 def test_enrich_ustaxdata_name_search_unconfirmed_does_not_fabricate_a_match(monkeypatch):
     """A real result set with no address-confirmed account must stamp "unconfirmed", not
     silently adopt the first (possibly wrong-person) row."""
