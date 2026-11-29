@@ -6617,6 +6617,22 @@
       "reason": "Own ArcGIS layer (parcel_cache.py PARCEL_LAYERS['Saluda']) was already re-checked live 2026-11-16 for this exact question: the Parcels table carries a LandUse text field, but only 181/15,601 parcels (1.2%) have any value, and a 15-row live sample of the populated ones was 15/15 \"Church\" -- a sparse institutional/exempt-use tag, not a vacant-vs-improved classifier. No improvement-value-equivalent field exists either (Tot_Assesd_Value is one combined figure, not split land/improvement). SqFt_Total exists on the same layer but is dead (only 1/15,601 nonzero per this county's own beds_baths/sqft declined entries, same root cause as those). All three usable signal shapes (text land_use, improvement $, living sqft) are confirmed unusable on this one layer -- this finding existed only as a parcel_cache.py comment and was never logged under vacant_lot specifically; logging it now so it is not re-chased.",
       "confirmed_date": "2026-11-29",
       "confidence": "high"
+    },
+    {
+      "state": "SC",
+      "county": "Abbeville",
+      "column": "lt_tax_lien",
+      "reason": "Confirmed live 2026-11-29: this county's tax-collector vendor moved from qpaybill (abbevilletreasurer.qpaybill.com, which started redirecting to a vague \"Please try again\" info page around 2026-10-08, per tax_lien_qpaybill.py's own MOVED map) to PayStar (taxes.paystar.io/app/customer/abbeville-county-taxes). The matching verifier, tax_lien_paystar.py, already has Abbeville registered as a tenant and its own circuit breaker already correctly flags it \"http_403: circuit blocked\" -- re-tested live with a bare curl against both the tenant URL and the bare paystar.io root: both return a genuine, current HTTP 403, not a stale circuit-breaker artifact. A real bot-detection wall on the new vendor, not a code or registration gap -- scripts/abbeville_delinquent_tax.py (a separate bulk-listing scraper, not this verifier) was also already disabled 2026-10-01/confirmed-dead-again 2026-10-13 for the same vendor, for a different reason (no delinquent-property table exists on the county's own page at all).",
+      "confirmed_date": "2026-11-29",
+      "confidence": "high"
+    },
+    {
+      "state": "SC",
+      "county": "Abbeville",
+      "column": "atty_tax_verified_confirmed",
+      "reason": "Same finding as this county's lt_tax_lien entry -- tax_lien_paystar.py (the verifier this column depends on) confirmed genuinely 403-blocked live 2026-11-29, not a stale circuit-breaker state.",
+      "confirmed_date": "2026-11-29",
+      "confidence": "high"
     }
   ]
 }
