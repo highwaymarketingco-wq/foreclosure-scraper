@@ -1189,7 +1189,24 @@ PARCEL_LAYERS["Dorchester"] = {
 #: owner/value fields at all, and its name-search endpoint (the same GET-with-querystring
 #: shortcut that works for Dillon) returns an empty ASP.NET WebForms shell with __VIEWSTATE
 #: instead of results -- a real, different dead end from Dillon's clean success on the SAME
-#: platform family, not re-attempted).
+#: platform family, not re-attempted). NOTE for whoever looks at this next: that WTH layer's
+#: own CAMA ID field reads "065-00-00-099 000" -- the SAME dashed TMS format the board already
+#: uses -- which is NOT true of this ArcGIS layer (see below).
+#:
+#: JOIN PROBLEM, CONFIRMED LIVE 2026-11-29, NOT YET SOLVED: cache refresh succeeded
+#: (118,059/118,059 parcels, scripts/refresh_parcel_cache.py Union) and the SQFT signal
+#: above is genuinely real, but scripts/backfill_union_vacant_lot.py found ZERO matches
+#: against the 1,496 Union board rows (832 have no parcel_id at all; the other 664 found no
+#: cache hit). This layer's own PID/ACCTNO ("01006001", "01009001C" -- 8-char compact
+#: alphanumeric, live-sampled) is a COMPLETELY DIFFERENT identifier scheme from the board's
+#: dashed TMS ("027-00-00-008 000") -- not a formatting difference a normalizer could bridge
+#: (different lengths, different digit patterns even after stripping dashes/spaces). This is
+#: NOT the same id this layer's own geometry corresponds to on the ground necessarily being
+#: wrong -- the cache and its SQFT data are real and correctly populated -- it is that
+#: nothing in this project yet joins THIS layer's PID to the board's TMS for Union
+#: specifically. An address-based join (PHYSSTRADD vs the board's street_address, the
+#: enrichment_bt_parcel_info.py precedent) is the next thing to try if this is picked up
+#: again -- NOT attempted this round given the context already spent getting this far.
 PARCEL_LAYERS["Union"] = {
     "state": "SC",
     "url": ("https://services8.arcgis.com/7YUdLQ8pDBKU1XYI/arcgis/rest/services/Parcels/"
