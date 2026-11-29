@@ -1,7 +1,7 @@
 {
  "board_rows": 636657,
  "by_category": {
-  "uncovered": 165749,
+  "uncovered": 165735,
   "wall": 22472
  },
  "format_version": 1,
@@ -10,55 +10,55 @@
  "ledgers": {
   "bankruptcy_stay": {
    "entries": 571,
-   "generated_at": "2026-11-28T16:31:34Z"
+   "generated_at": "2026-11-29T10:06:50Z"
   },
   "code_enforcement": {
-   "entries": 6099,
-   "generated_at": "2026-11-28T16:31:35Z"
+   "entries": 6898,
+   "generated_at": "2026-11-29T10:06:51Z"
   },
   "comps": {
    "entries": 9559,
-   "generated_at": "2026-11-28T16:42:06Z"
+   "generated_at": "2026-11-29T10:41:38Z"
   },
   "court_wall": {
-   "entries": 6532,
-   "generated_at": "2026-11-28T16:31:36Z"
+   "entries": 7332,
+   "generated_at": "2026-11-29T10:06:52Z"
   },
   "divorce": {
    "entries": 4895,
-   "generated_at": "2026-11-28T16:31:37Z"
+   "generated_at": "2026-11-29T10:06:52Z"
   },
   "elderly_disabled": {
-   "entries": 10874,
-   "generated_at": "2026-11-28T16:31:38Z"
+   "entries": 11674,
+   "generated_at": "2026-11-29T10:06:53Z"
   },
   "foreclosure_rod": {
    "entries": 236,
-   "generated_at": "2026-11-28T16:31:39Z"
+   "generated_at": "2026-11-29T10:06:53Z"
   },
   "foreclosure_sale_list": {
    "entries": 420,
-   "generated_at": "2026-11-28T16:31:39Z"
+   "generated_at": "2026-11-29T10:06:53Z"
   },
   "heir_roll": {
-   "entries": 19354,
-   "generated_at": "2026-11-28T16:31:40Z"
+   "entries": 20154,
+   "generated_at": "2026-11-29T10:06:54Z"
   },
   "jail_booking": {
    "entries": 984,
-   "generated_at": "2026-11-28T16:31:40Z"
+   "generated_at": "2026-11-29T10:06:54Z"
   },
   "lien_registry_wall": {
-   "entries": 5060,
-   "generated_at": "2026-11-28T16:31:41Z"
+   "entries": 5860,
+   "generated_at": "2026-11-29T10:06:54Z"
   },
   "nc_ecourts_case": {
-   "entries": 12653,
-   "generated_at": "2026-11-28T16:31:42Z"
+   "entries": 13421,
+   "generated_at": "2026-11-29T10:06:55Z"
   },
   "probate_heir": {
    "entries": 1066,
-   "generated_at": "2026-11-28T16:31:42Z"
+   "generated_at": "2026-11-29T10:06:55Z"
   },
   "tax_lien": {
    "entries": 103737,
@@ -70,10 +70,10 @@
   },
   "vacant_structure": {
    "entries": 1737,
-   "generated_at": "2026-11-28T16:31:35Z"
+   "generated_at": "2026-11-29T10:06:51Z"
   }
  },
- "listings": 188221,
+ "listings": 188207,
  "uncovered": {
   "by_scraper_source": {
    "city_websites.charlotte_open_data": 4585,
@@ -88,7 +88,7 @@
    "counties_generic.epa_frs.sems": 1984,
    "counties_generic.state_contamination.nc_dam_safety": 7492,
    "counties_generic.state_contamination.nc_inactive_hazardous": 1459,
-   "counties_generic.state_contamination.nc_ust_incidents": 37642,
+   "counties_generic.state_contamination.nc_ust_incidents": 37641,
    "counties_nc.albemarle_observer_tax_lists": 5089,
    "counties_nc.asheville_helene": 692,
    "counties_nc.gaston_vacant": 20220,
@@ -109,7 +109,7 @@
    "counties_sc.spartanburg_vacant": 4220,
    "courtlistener.recap": 730,
    "national.distressed": 4689,
-   "national.hud_reac_inspection": 809,
+   "national.hud_reac_inspection": 808,
    "national.jail_bookings": 2417,
    "national.landandfarm": 448,
    "national.landwatch": 574,
@@ -208,8 +208,8 @@
    "sc_publicindex": 3962
   },
   "by_wall_state": {
-   "not_yet_labelled": 10289,
-   "recorded": 12183
+   "not_yet_labelled": 9489,
+   "recorded": 12983
   },
   "top_counties": {
    "NC:cabarrus": 299,

@@ -182,28 +182,41 @@ PORTALS: dict[str, ITSPortal] = {
     # fluke. Same ITSNET/full_model layout as Alleghany/Scotland/Carteret above, no extra parsing
     # needed beyond this one PORTALS entry.
     "Moore": ITSPortal("Moore", "https://bttaxpayerportal.com/ITSPublicMO", full_model=True),
+    # CORRECTED 2026-11-29 (gap-sweep follow-up on multi_year_delinquent_tax/tax_aging_surfaced/
+    # atty_tax_verified_confirmed): the original 2026-10-09 "Surry is unreadable, same old-1.0-
+    # build page as Clay" verdict below was wrong -- it was never actually probed at its real
+    # tenant slug. ITSPublicSY (the plausible 2-letter guess) 404s, but ITSPublicSU is Surry's
+    # real tenant (county name confirmed in the page body) and is the SAME ~16KB full-model
+    # shape as Moore/Carteret, not the ~7KB old-build stub. Live-confirmed with this file's own
+    # GET + form_fields() + fetch_year() call sequence: 10 search-form fields read, year 2025
+    # alone answers 5,113 real unpaid-bill records with genuine owner/balance/situs/acreage data
+    # (e.g. bill 112, account 76260, ABERNATHY JOHN JUNIOR, $168.13 balance, 204 ABERNATHY CR).
+    # Surry was NEVER in PORTALS before this fix, so no scraper run has ever landed its data.
+    "Surry": ITSPortal("Surry", "https://www.bttaxpayerportal.com/ITSPublicSU", full_model=True),
 }
 
 #: Counties on this vendor that cannot be read (verdicts, not gaps; read live 2026-10-09):
-#:   Clay, Swain, Surry  the old 1.0 build: no JSON grid routes (404); Clay's plain form post to
-#:                       /TaxBillSearch/Results answers HTTP 500 (Swain and Surry serve the same page)
+#:   Clay                the old 1.0 build: no JSON grid routes (404); its plain form post to
+#:                       /TaxBillSearch/Results answers HTTP 500
+#:   Swain               old 1.0 build: no JSON routes (404); same page as Clay, its form was not posted
 #:   Warren              the portal answers, but every bill search (paid or unpaid, 2022-2025) returns 0 records
 #:   Gates               RE-CHECKED 2026-11-17 (round 17): this file's own GET+fetch_year() call
 #:                       sequence shows the OLD 1.0 build shape (7,699-byte TaxBillSearch page,
-#:                       same family as Clay/Swain/Surry, not the ~14-16KB full-model shape Moore/
-#:                       Carteret have), and the plain-JSON path's GetSearchTableData POST answers
-#:                       a hard HTTP 500 on every one of 3 years tried (2025/2024/2020) -- NOT
-#:                       merely "0 records" from a working query, a more precise finding than the
-#:                       2026-10-09 note below. Matches Clay/Swain/Surry's own mechanism, not
-#:                       Warren's.
+#:                       same family as Clay/Swain, not the ~14-16KB full-model shape Moore/
+#:                       Carteret/Surry have), and the plain-JSON path's GetSearchTableData POST
+#:                       answers a hard HTTP 500 on every one of 3 years tried (2025/2024/2020) --
+#:                       NOT merely "0 records" from a working query, a more precise finding than
+#:                       the 2026-10-09 note below. Matches Clay/Swain's own mechanism, not
+#:                       Warren's. (Surry REMOVED 2026-11-29 -- see PORTALS above, it was a wrong
+#:                       verdict based on an unprobed tenant slug, not a real finding about this
+#:                       county's actual portal.)
 UNREADABLE_PORTALS = {
     "Clay": "old ITS 1.0 build: no JSON routes (404); its results form answers HTTP 500",
     "Swain": "old ITS 1.0 build: no JSON routes (404); same page as Clay, its form was not posted",
-    "Surry": "old ITS 1.0 build: no JSON routes (404); same page as Clay, its form was not posted",
     "Warren": "portal answers 0 bills, paid or unpaid, for 2022-2025 (read live 2026-10-09)",
     "Gates": "old ITS 1.0 build (7,699-byte TaxBillSearch page): GetSearchTableData answers HTTP "
              "500 on every year tried, 2025/2024/2020 (re-checked live 2026-11-17; same mechanism "
-             "as Clay/Swain/Surry, a more precise finding than the original 2026-10-09 '0 bills' note)",
+             "as Clay/Swain, a more precise finding than the original 2026-10-09 '0 bills' note)",
 }
 
 
