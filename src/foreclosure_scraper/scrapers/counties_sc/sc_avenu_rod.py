@@ -6,13 +6,27 @@ Covers: williamsburg, kershaw, newberry (17,344 rows total)
 Login required (ASP.NET MVC + __RequestVerificationToken CSRF).
 Credentials: .secrets/avenu_insights/email.txt + password.txt
 
-After login, /Public/{county}sc/InstrumentGrid provides a Kendo Grid interface.
-The grid initially loads empty; data is populated via a "Search" form submission
-that persists search criteria in the session, then the grid reads from that state.
+After login, GET /Public/{county}sc/InstrumentGrid/Search?SearchCriteria=5&
+SearchType=S&StartDate=MM/DD/YYYY&EndDate=MM/DD/YYYY returns the instrument
+rows DIRECTLY in the JSON body at ["search"]["Names"] — there is no separate
+Kendo Grid "read" endpoint on this platform at all.
 
-The platform requires a two-step flow:
-1. POST to /Search with date range + index types → stores search in session
-2. Grid then loads data from the stored search state
+FIXED 2026-11-29 (was dead since at least commit 7004105f6, 2026-11-24):
+the old code POSTed to /Public/{county}sc/InstrumentGrid (guessed Kendo
+page/skip/take params) after a separate /Search call, and that endpoint
+simply does not exist — it 404s / returns nothing usable. The real shape
+was already sitting one function away: cherokee_rod.py's _search_by_name()
+uses this exact GET-to-/Search pattern live, confirmed working 2026-10-13,
+on this same Avenu/GRIDS platform. Verified live for all three counties
+here (Williamsburg, Kershaw, Newberry) on 2026-11-29.
+
+SearchCriteria=5 is "Recorded Date" in the platform's own UI dropdown.
+IndexMultiSelect (echoed back in the response body) does NOT narrow results
+server-side — confirmed live: passing IndexMultiSelect=1,2,4,5 returns the
+exact same row count as omitting it. So every GET returns every instrument
+kind recorded in the date window, and we narrow to distress-relevant
+indices (and then to true distress instruments) client-side instead, using
+each row's own IndexID field.
 
 Distress-related indices we search:
 - DEED (IndexID=1): Foreclosure deeds, sheriff deeds, etc.
@@ -59,7 +73,7 @@ _LOOKBACK_DAYS = int(os.environ.get("AVENU_LOOKBACK_DAYS", "90"))
 # Instrument types that indicate foreclosure/distress
 DISTRESS_KINDS = {
     "LIS PENDENS", "FC", "FORECLOSURE", "SHERIFF", "TAX",
-    "JUDGMENT", "DECREE", "NOTICE OF SALE", "MASTER IN EQUITY"
+    "JUDGMENT", "JUDGEMENT", "DECREE", "NOTICE OF SALE", "MASTER IN EQUITY"
 }
 
 
@@ -165,101 +179,73 @@ async def _login(c: httpx.AsyncClient, county: str) -> str:
 async def _search_instruments(
     c: httpx.AsyncClient, base_url: str, county: str, from_date: datetime, to_date: datetime
 ) -> list[dict]:
-    """Search instruments via the platform's Search endpoint.
-    
-    This triggers a server-side search and stores results in session state.
-    The grid then reads from that state. For now, we'll try the direct grid
-    data endpoint if it exists, or parse the returned HTML.
+    """Search instruments by recorded-date range and return the raw rows.
+
+    FIXED 2026-11-29: there is no separate Kendo Grid "read" endpoint on this
+    platform — a single GET to /InstrumentGrid/Search with SearchCriteria=5
+    ("Recorded Date"), SearchType=S, and StartDate/EndDate returns the
+    matching rows directly in the JSON body at ["search"]["Names"]. This is
+    the same GET pattern cherokee_rod.py already uses live (confirmed
+    working 2026-10-13) against this same Avenu/GRIDS platform. Verified
+    live here against all three target counties on 2026-11-29 (779 rows for
+    williamsburg, 2814 for kershaw, 1463 for newberry over a 90-day window).
+
+    IndexMultiSelect does not narrow results server-side (confirmed live:
+    identical row count with/without it), so every instrument kind in the
+    date window comes back; we narrow to the distress-relevant indices here
+    using each row's own IndexID, then _build_listing()'s
+    _is_distress_instrument() keyword check does the real per-record
+    distress determination.
     """
     search_url = f"{base_url}/Public/{county}sc/InstrumentGrid/Search"
-    
-    # Build search payload
-    # Based on live testing, the platform accepts date range + index selections
-    index_ids = ",".join(str(i) for i in DISTRESS_INDICES.keys())
-    
+    grid_url = f"{base_url}/Public/{county}sc/InstrumentGrid"
+
     params = {
-        "FromDate": from_date.strftime("%m/%d/%Y"),
-        "ToDate": to_date.strftime("%m/%d/%Y"),
-        "SelectedIndexIDs": index_ids,
-        "SearchCriteria": "0",  # "All Records" search mode
-        "take": 500,  # Max page size
-        "skip": 0,
-        "page": 1,
-        "pageSize": 500,
+        "SearchCriteria": "5",  # "Recorded Date" in the platform's own UI
+        "SearchType": "S",
+        "StartDate": from_date.strftime("%m/%d/%Y"),
+        "EndDate": to_date.strftime("%m/%d/%Y"),
     }
-    
-    resp = await c.post(search_url, data=params)
-    if resp.status_code != 200:
-        log.warning("avenu.search_failed", county=county, status=resp.status_code)
-        return []
-    
-    # The search endpoint may return JSON status or HTML
-    # Try JSON first
-    try:
-        data = resp.json()
-        if data.get("status") == "Success":
-            log.info("avenu.search_submitted", county=county)
-            # Now we need to read the actual grid data
-            # The grid's data endpoint is usually at InstrumentGrid/GridRead or similar
-            # Let's try the standard Kendo Grid read pattern
-            return await _read_grid_data(c, base_url, county)
-        else:
-            log.warning("avenu.search_status", county=county, status=data.get("status"))
-            return []
-    except:
-        # Not JSON, might be HTML redirect
-        log.info("avenu.search_response_html", county=county)
-        return await _read_grid_data(c, base_url, county)
-
-
-async def _read_grid_data(c: httpx.AsyncClient, base_url: str, county: str) -> list[dict]:
-    """Read grid data after search is submitted.
-    
-    For Kendo Grid (which Avenu uses), data is typically at a Read endpoint.
-    Since we don't have the exact endpoint from docs, we'll try common patterns.
-    """
-    # Discovered via browser inspection 2026-11-11:
-    # POST /Public/{county}sc/InstrumentGrid (no suffix!)
-    # Content-Type: application/x-www-form-urlencoded
-    endpoint = f"{base_url}/Public/{county}sc/InstrumentGrid"
-    
-    # Form-encoded payload (use data= not json=)
-    payload = {
-        "sort": "",
-        "group": "",
-        "filter": "",
-        "page": 1,
-        "pageSize": 500,
-        "skip": 0,
-        "take": 500,
-    }
-    
-    # Kendo Grid expects XHR headers
     headers = {
-        "X-Requested-With": "XMLHttpRequest",
-        "Accept": "application/json, text/javascript, */*; q=0.01",
+        "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+        "Referer": grid_url,
     }
-    
+
     try:
-        resp = await c.post(endpoint, data=payload, headers=headers)
+        resp = await c.get(search_url, params=params, headers=headers)
         resp.raise_for_status()
-        
-        # Debug: log raw response
-        raw_text = resp.text[:500]
-        log.info("avenu.grid_response", county=county, status=resp.status_code, preview=raw_text)
-        
-        data = resp.json()
-        
-        if "Data" in data and isinstance(data["Data"], list):
-            total = data.get("Total", len(data["Data"]))
-            log.info("avenu.grid_data_found", county=county, records=len(data["Data"]), total=total)
-            return data["Data"]
-        else:
-            log.warning("avenu.unexpected_response_format", county=county, keys=list(data.keys()))
-            return []
     except Exception as e:
-        log.error("avenu.grid_fetch_failed", county=county, error=str(e)[:200])
+        log.error("avenu.search_failed", county=county, error=str(e)[:200])
         return []
+
+    try:
+        data = resp.json()
+    except Exception as e:
+        log.error(
+            "avenu.search_not_json", county=county, error=str(e)[:200],
+            preview=resp.text[:200],
+        )
+        return []
+
+    if data.get("status") != "Success":
+        log.warning("avenu.search_bad_status", county=county, status=data.get("status"))
+        return []
+
+    search_obj = data.get("search") or {}
+    names = search_obj.get("Names") if isinstance(search_obj, dict) else None
+    if not isinstance(names, list):
+        log.warning(
+            "avenu.unexpected_response_format", county=county,
+            search_type=type(search_obj).__name__,
+        )
+        return []
+
+    narrowed = [r for r in names if r.get("IndexID") in DISTRESS_INDICES]
+    log.info(
+        "avenu.grid_data_found", county=county,
+        total_rows=len(names), index_matched=len(narrowed),
+    )
+    return narrowed
 
 
 def _build_listing(slug: str, county: str, base_url: str, record: dict) -> Listing | None:

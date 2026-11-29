@@ -22,18 +22,26 @@ Requires login credentials stored in (gitignored, values never committed):
 
 ## Data Collection Strategy
 
-The platform uses ASP.NET MVC + Kendo Grid. The grid is populated via:
+RESOLVED 2026-11-29: there is no separate Kendo Grid "read" endpoint. A
+single GET returns the data directly:
 
-1. **Search submission**: POST to `/Public/{county}sc/InstrumentGrid/Search` with:
-   - `FromDate` / `ToDate` (MM/DD/YYYY format)
-   - `SelectedIndexIDs` (comma-separated index type IDs)
-   - Kendo Grid pagination params (`take`, `skip`, `page`, `pageSize`)
+**GET** `/Public/{county}sc/InstrumentGrid/Search` with query params:
+- `SearchCriteria=5` ("Recorded Date" in the platform's own UI dropdown)
+- `SearchType=S`
+- `StartDate` / `EndDate` (MM/DD/YYYY format)
 
-2. **Grid data retrieval**: After search submission, the grid reads from session state.
-   Common Kendo Grid patterns tried:
-   - `/Public/{county}sc/InstrumentGrid/GridRead`
-   - `/Public/{county}sc/InstrumentGrid/GetGridData`
-   - `/Public/{county}sc/InstrumentGrid/Read`
+Response JSON shape: `{"status": "Success", "search": {..., "Names": [...]}}`
+— the instrument rows are `search.Names`, present in the SAME response as
+the search submission itself. `IndexMultiSelect` is echoed back in the
+response but does **not** narrow results server-side (confirmed live:
+identical row count with/without it); every instrument kind in the date
+window comes back, so index-type narrowing (DEED/MORTGAGE/JUDGEMENT/
+TAXLIEN) is done client-side on each row's own `IndexID` field instead.
+
+This is the exact GET-to-`/Search` pattern `cherokee_rod.py` already uses
+live (confirmed working 2026-10-13) against this same Avenu/GRIDS platform
+— the previous POST to a guessed `/InstrumentGrid` Kendo endpoint (tried
+through commit 7004105f6, 2026-11-24) was a dead end that never existed.
 
 ## Instrument Index Types
 
@@ -118,9 +126,13 @@ asyncio.run(test())
 
 ## Known Gaps
 
-1. **Grid data endpoint not fully confirmed**: The scraper tries common Kendo Grid patterns but the exact endpoint may need live testing to discover.
+1. ~~Grid data endpoint not fully confirmed~~ — RESOLVED 2026-11-29, see above.
 
-2. **Pagination**: Current implementation attempts single-page retrieval (500 records). If total > 500, pagination logic will need to be added.
+2. **Pagination**: Not yet an observed problem — a single GET already returned
+   every row in the (default 90-day) window with no `skip`/`take` sent at all
+   (779 / 2814 / 1463 rows live for williamsburg/kershaw/newberry). Unknown
+   whether the endpoint caps results on a much wider date range; untested
+   beyond the scraper's default `_LOOKBACK_DAYS=90`.
 
 3. **Session timeout**: Unknown session lifetime. May need refresh logic for long runs.
 

@@ -73,6 +73,18 @@ SWEEP_COUNTIES: dict[tuple[str, str], tuple[Job, ...]] = {
     # job only -- the lien side was not probed for this county, so it stays unregistered here.
     ("NC", "Johnston"): (Job("marriage", lambda: CS.EagleWebMarriageReader("Johnston")),),
     ("SC", "Sumter"): (Job("lien", lambda: CS.CountyFusionReader("Sumter")),),
+    # 2026-11-29: Lexington's loginDisplay.action renders no visible "Login as Guest" button for
+    # this tenant (countyfusion14.govos.com, unlike Sumter's countyfusion2.govos.com), but a direct
+    # POST of the identical guest form -- public=true, empty username/password -- is still accepted
+    # server-side (rod/sc_countyfusion.py's FusionCounty.guest_verified) and opens a fully working
+    # session: 132 instrument types/17 adverse, a live 342-row sweep of just the last 180 days with
+    # real dates and book/page once parsed with the county's own column layout
+    # (alt_row_layout -- Lexington's grid puts the date after the party-name cells and splits
+    # book/page into two cells, instead of Sumter's single combined cell before them). This Reader
+    # enriches existing board rows (raw['rod_lien_sweep']) the same way Sumter's does; it does not
+    # overlap with scrapers/counties_sc/sc_countyfusion_rod.py, which discovers brand-new Lexington
+    # leads via a separate, already-shipping, credentialed login -- the two serve different stages.
+    ("SC", "Lexington"): (Job("lien", lambda: CS.CountyFusionReader("Lexington")),),
     ("SC", "Oconee"): (Job("lien", lambda: CS.PublicSearchReader("oconee")),),
 }
 

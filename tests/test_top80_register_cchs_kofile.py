@@ -686,8 +686,11 @@ def test_registry_names_every_county_and_its_readers():
     # both jobs now registered, same shape as Beaufort.
     # Johnston added 2026-10-21: Tyler EagleWeb's own BookTypeID='M' document-type sweep --
     # marriage job only, the lien side was not probed so it stays out of this registry too.
+    # Lexington added 2026-11-29: same CountyFusion/GovOS platform as Sumter, guest-login
+    # verified live server-side even though this tenant renders no visible guest button
+    # (see rod/sc_countyfusion.py's FusionCounty.guest_verified).
     nc = {"Orange", "Stanly", "Surry", "Beaufort", "Watauga", "Johnston", *CS.HOSTED_CCHS}
-    assert set(ES.SWEEP_COUNTIES) == {("NC", c) for c in nc} | {("SC", "Sumter"), ("SC", "Oconee")}
+    assert set(ES.SWEEP_COUNTIES) == {("NC", c) for c in nc} | {("SC", "Sumter"), ("SC", "Oconee"), ("SC", "Lexington")}
     assert [j.kind for j in ES.SWEEP_COUNTIES[("NC", "Beaufort")]] == ["lien", "marriage"]
     assert [j.kind for j in ES.SWEEP_COUNTIES[("NC", "Watauga")]] == ["lien", "marriage"]
     assert [j.kind for j in ES.SWEEP_COUNTIES[("NC", "Johnston")]] == ["marriage"]

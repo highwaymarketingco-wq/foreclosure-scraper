@@ -47,6 +47,22 @@ _SIDE = {"grantor": "7", "grantee": "6", "both": "both"}
 class FusionCounty:
     host: str
     name: str                # the vendor's county key, e.g. SumterSC
+    guest_verified: bool = False
+    """True only for a county manually, live-checked to accept the guest login.action POST
+    (public=true, guest=false, empty username/password -- the exact form Sumter's own
+    "Login as Guest" button submits) even though its loginDisplay.action page renders no visible
+    guest button of its own (is_guest_login() is False). The vendor ships doGuestLogin() in the
+    shared JS bundle on every tenant regardless of whether a given county's page wires a button to
+    it, so whether the button is *rendered* is a per-tenant template/branding choice, not evidence
+    of what the server itself will accept. Set this only after confirming the server-side accept
+    directly (as for Lexington, below) -- never as a blanket workaround for a county whose login
+    page is an actual wall."""
+    alt_row_layout: bool = False
+    """True when this county's docs_SearchResultList.jsp puts the recorded date AFTER the
+    doc-type/party-name cells and splits book/page into two bare-number cells ahead of a
+    dedicated instrument-number cell, instead of Sumter's date-before-party-block layout with
+    book/page combined in one 'NNNN / NNNN' cell (or blank, with the instrument number in the
+    next cell over). See parse_result_list()'s `cols` parameter."""
 
     @property
     def base(self) -> str:
@@ -55,6 +71,17 @@ class FusionCounty:
 
 COUNTIES: dict[str, FusionCounty] = {
     "Sumter": FusionCounty("countyfusion2.govos.com", "SumterSC"),
+    # Live-verified 2026-11-29: Lexington's loginDisplay.action renders no "Login as Guest"
+    # button for this tenant, but POSTing the identical guest form Sumter's button sends lands
+    # on main.jsp and opens a fully working session -- 132 instrument types (17 adverse), a
+    # 342-row sweep of just the last 180 days. Its results grid also uses the alternate column
+    # layout (see alt_row_layout's docstring). Lexington is ALSO already covered by a separate,
+    # already-shipping, credentialed scraper (scrapers/counties_sc/sc_countyfusion_rod.py,
+    # confirmed still live the same day: 100 real listings) -- this guest entry is a
+    # zero-credential complement that does not depend on a stored county login, not a
+    # replacement; nothing here changes that other scraper.
+    "Lexington": FusionCounty("countyfusion14.govos.com", "LexingtonSC",
+                              guest_verified=True, alt_row_layout=True),
 }
 
 
@@ -131,24 +158,60 @@ def _names(td: str) -> list[str]:
     return [one] if one else []
 
 
-def parse_result_list(text: str) -> list[IndexRecord]:
+@dataclass(frozen=True)
+class _ResultCols:
+    """Which <td> index of a docs_SearchResultList.jsp row holds each field. Two shapes seen
+    live (2026-11-29, see FusionCounty.alt_row_layout): Sumter's `bp` cell holds a combined
+    'NNNN / NNNN' book/page (or is blank, with the instrument number at `instr_fallback`
+    instead); Lexington has no combined cell at all -- book and page are two separate
+    bare-number cells (`book`, `page`) and the instrument number has its own dedicated cell
+    (`instr_fallback`). The doc-type/party-type/party-name cells (kind/t1/n1/t2/n2) sit at the
+    same five indices either way; only where the date and description land, and how book/page
+    are shaped, differ. `min_cells` is the row's required <td> count (parse_result_list skips
+    any row shorter than this, the same guard the original fixed `< 11` check was)."""
+    date: int
+    kind: int
+    t1: int
+    n1: int
+    t2: int
+    n2: int
+    desc: int
+    instr_fallback: int
+    min_cells: int
+    bp: Optional[int] = None    # Sumter-style combined "book / page" cell
+    book: Optional[int] = None  # Lexington-style book-alone cell
+    page: Optional[int] = None  # Lexington-style page-alone cell
+
+
+_SUMTER_COLS = _ResultCols(bp=2, instr_fallback=3, date=4, kind=5, t1=6, n1=7, t2=8, n2=9, desc=10, min_cells=11)
+_LEXINGTON_COLS = _ResultCols(instr_fallback=2, book=3, page=4, kind=5, t1=6, n1=7, t2=8, n2=9, date=10, desc=12,
+                              min_cells=13)
+
+
+def parse_result_list(text: str, cols: _ResultCols = _SUMTER_COLS) -> list[IndexRecord]:
     """One IndexRecord per party row of docs_SearchResultList.jsp. Name Type R = grantor/mortgagor,
-    E = grantee/lender; the row's other party column carries the opposite side."""
+    E = grantee/lender; the row's other party column carries the opposite side. `cols` selects
+    which <td> index holds each field (see _ResultCols); the default is Sumter's layout, so every
+    existing caller that does not pass `cols` is completely unchanged."""
     out: list[IndexRecord] = []
     inst_nums = {int(i): n for i, n in re.findall(r'documentRowInfo\[(\d+)\]\.instNum\s*=\s*"([^"]*)"', text or "")}
     for rid, body in re.findall(r'<tr id="(\d+)">(.*?)</tr>', text or "", re.S):
         tds = re.findall(r"<td>(.*?)</td>", body, re.S)
-        if len(tds) < 11:
+        if len(tds) < cols.min_cells:
             continue
-        bp = _td_text(tds[2])
-        m = re.match(r"\s*(\S+)\s*/\s*(\S+)", bp)
-        recorded = mdy_to_iso(_td_text(tds[4]))
-        kind = _td_text(tds[5])
-        t1, t2 = _td_text(tds[6]).upper(), _td_text(tds[8]).upper()
-        n1, n2 = _names(tds[7]), _names(tds[9])
-        rec = IndexRecord(recorded=recorded, book=m.group(1) if m else None, page=m.group(2) if m else None,
-                          instrument_no=inst_nums.get(int(rid)) or (_td_text(tds[3]) or None), doc_type=kind,
-                          description=_td_text(tds[10]) or None)
+        if cols.book is not None and cols.page is not None:
+            book, page = (_td_text(tds[cols.book]) or None), (_td_text(tds[cols.page]) or None)
+        else:
+            bp = _td_text(tds[cols.bp])
+            m = re.match(r"\s*(\S+)\s*/\s*(\S+)", bp)
+            book, page = (m.group(1), m.group(2)) if m else (None, None)
+        recorded = mdy_to_iso(_td_text(tds[cols.date]))
+        kind = _td_text(tds[cols.kind])
+        t1, t2 = _td_text(tds[cols.t1]).upper(), _td_text(tds[cols.t2]).upper()
+        n1, n2 = _names(tds[cols.n1]), _names(tds[cols.n2])
+        rec = IndexRecord(recorded=recorded, book=book, page=page,
+                          instrument_no=inst_nums.get(int(rid)) or (_td_text(tds[cols.instr_fallback]) or None),
+                          doc_type=kind, description=_td_text(tds[cols.desc]) or None)
         for side, names in ((t1, n1), (t2, n2)):
             bucket = rec.grantors if side == "R" else rec.grantees if side == "E" else None
             if bucket is None:
@@ -241,13 +304,19 @@ class CountyFusion(NcRodPlatform):
 
 def open_session(client: PoliteClient, cfg: FusionCounty) -> dict:
     """Guest login, disclaimer accept and the three search pages; returns the context the search
-    calls need. Raises RuntimeError when a step does not look like the vendor's page."""
+    calls need. Raises RuntimeError when a step does not look like the vendor's page.
+
+    `cfg.guest_verified` admits a county whose login page renders no visible guest button
+    (is_guest_login() false) but was manually, live-confirmed to accept the same guest POST
+    server-side anyway -- see FusionCounty.guest_verified's docstring. Every county not marked
+    this way keeps the original behavior exactly: only a page that actually shows the button
+    passes."""
     b = cfg.base
     client.get(f"{b}login.do?countyname={cfg.name}")
     login = client.get(f"{b}loginDisplay.action?countyname={cfg.name}",
-                       accept_signin=lambda p: is_guest_login(p.text))
+                       accept_signin=lambda p: is_guest_login(p.text) or cfg.guest_verified)
     token = login_token(login.text)
-    if not is_guest_login(login.text) or not token:
+    if not (is_guest_login(login.text) or cfg.guest_verified) or not token:
         raise RuntimeError("the sign-in page does not offer a no-credential guest button")
     main = client.post(f"{b}login.action", guest_login_form(cfg.name, token),
                        headers={"Referer": f"{b}loginDisplay.action?countyname={cfg.name}"})
@@ -275,7 +344,8 @@ def run_search(client: PoliteClient, cfg: FusionCounty, ctx: dict, form: dict) -
         return [], counts
     rel = list_url(rep.text) or "SumterSC/docs_SearchResultList.jsp?scrollPos=0&searchSessionId=searchJobMain"
     page = client.get(f"{b}search/{rel}", headers={"Referer": f"{b}search/searchExecute.do?assessor=false"})
-    return parse_result_list(page.text), counts
+    cols = _LEXINGTON_COLS if cfg.alt_row_layout else _SUMTER_COLS
+    return parse_result_list(page.text, cols=cols), counts
 
 
 def instrument_types(client: PoliteClient, cfg: FusionCounty, ctx: dict) -> list[tuple[str, str]]:

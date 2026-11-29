@@ -165,6 +165,45 @@ _COUNTY_SITES = {
         "state": "NC",
         "guid": "2e2e0f49-98ab-4085-b874-0143aacc62ac",
     },
+    # ADDED 2026-11-29 (re-probe of the CloudFront 403 confirmed on McDowell/Lincoln above,
+    # plus the Georgetown/Cleveland Avalon hand-off): Cleveland County NC runs this same Catalis
+    # Avalon/Wildfire platform (clevelandcountytaxes.com, ng-app="avalonCMS") but had never had a
+    # data guid wired in here -- its own SPA shell HTML carries NO per-tenant guid at all (every
+    # route -- /, /pages/home, /avalonCMS.js, /content/1932.html -- serves the byte-identical
+    # 4,468-byte Angular shell, live-confirmed 2026-11-29, whose only embedded GUID is the shared
+    # Azure App Insights instrumentationKey d021b713-5928-4e28-9cf9-72c496cd1d11 -- the SAME
+    # cross-tenant telemetry id this file's own comment above already identified as NOT a data
+    # guid -- so this file's existing page-HTML regex auto-discovery would never find it).
+    # The real guid was instead read from the vendor's OWN public client directory, a plain JSON
+    # endpoint on a THIRD, separate host (not this CloudFront data plane, not avalon.
+    # sturgiswebservices.com): `POST http://www.sturgisdigital.com/service.asmx/getClients`
+    # body `{"state":"NC"}` -> `{d:{locations:[{clientGUID,title,website},...]}}`, 42 NC rows.
+    # Live-called 2026-11-29: this endpoint is NOT CloudFront-fronted and answered 200 with real
+    # JSON (not blocked), and returned "Cleveland County - NC" -> clientGUID
+    # 94aeb7e4-5fff-44a7-b769-1915d874aff2, website clevelandcountytaxes.com. The SAME call also
+    # returned Lincoln's own entry with clientGUID a45b9ca6-46be-4396-9468-56194741a38e -- an
+    # EXACT byte-for-byte match to the guid already hardcoded above -- which cross-validates this
+    # directory as the correct, authoritative source of per-tenant guids. Cleveland's guid also
+    # matches docs/enumeration_r4/r4_vendor_propagation.md's own prior finding (same string),
+    # which recorded a LIVE read, before this CDN-wide block started, of 1,115,654 total bills /
+    # 127,037 unpaid (Property 1,074,887 + Gap Vehicle 40,767, TY2008-2026) -- real data behind
+    # this exact guid -- but it was never promoted into this file, so the scraper has never
+    # actually read Cleveland. NOT yet verified end-to-end past the guid itself: re-confirmed
+    # LIVE 2026-11-29 that d1ebsyxxbc7tep.cloudfront.net is STILL answering a bare root GET with
+    # no county path, GET /data/{guid}/AvailableYears, GET /data/{guid}/SearchOptions, AND POST
+    # /data/{guid}/Wildfire/Records -- all four, tried against Lincoln's own long-working guid --
+    # with the byte-identical (919-byte) CloudFront "Request blocked ... too much traffic or a
+    # configuration error" page; this is the same project-wide WAF wall this file's own comments
+    # above already document for Stanly/Martin/Northampton/Hertford/Lenoir/McDowell, re-confirmed
+    # still up, not a problem with this guid. Wiring Cleveland in now is zero-risk by the same
+    # reasoning already used for those six: an inert, correctly-configured entry that logs a
+    # block signal and contributes nothing while CloudFront is blocking it, then lights up
+    # automatically the moment that wall clears, with no further wiring.
+    "cleveland": {
+        "url": "https://www.clevelandcountytaxes.com",
+        "state": "NC",
+        "guid": "94aeb7e4-5fff-44a7-b769-1915d874aff2",
+    },
 }
 
 _CLOUDFRONT_BASE = "https://d1ebsyxxbc7tep.cloudfront.net"
