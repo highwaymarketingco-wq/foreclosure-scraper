@@ -6561,6 +6561,14 @@
       "reason": "Same qPublic/Schneider WebForms-postback wall as this registry's heir_estate entry for Edgefield, same date -- the only GIS/parcel search surface for this county needs real browser automation to query. No parcel_cache.py PARCEL_LAYERS entry exists for this county to read a land-use field from instead.",
       "confirmed_date": "2026-11-29",
       "confidence": "high"
+    },
+    {
+      "state": "SC",
+      "county": "Lancaster",
+      "column": "vacant_lot",
+      "reason": "The county's own parcel GIS layer (services3.arcgis.com/rJcpRneDUBgTeCT3/.../LC_Parcels/FeatureServer/0, already wired into parcel_cache.py) carries a CLASS field with promising-looking short codes (live groupBy, 2026-11-29: LA=1,807, LN=1,676, LC=21, MKT=4,134, R=3,871, RN=1,006, C=294, MHR=73, MHC=32, plus EXG/EXN already known institutional from this registry's lt_elderly_disabled entry for this county, 86% blank). No improvement/building/assessed-value field exists anywhere on this 37-field layer to cross-check vacancy empirically against. Checked the county's own public Reassessment Guide (2025) for a code legend -- it never defines LA/LN/LC/MKT/R/RN/C/MHR/MHC anywhere; it only describes the classification scheme in unabbreviated prose (Legal Residence 4%, Agricultural Use Value 4-6%, other real property 6%). LA plausibly means \"Land-Agricultural\" (farmland, not necessarily a buildable vacant lot) and LN is equally plausibly something unrelated -- guessing either way risks silently mislabeling real rows (agricultural land is a DIFFERENT thing from a vacant residential/buildable lot), not just missing an opportunity. Declining rather than guessing; would need the county's own GIS/CAMA data dictionary (not found) to resolve with confidence.",
+      "confirmed_date": "2026-11-29",
+      "confidence": "medium"
     }
   ]
 }
