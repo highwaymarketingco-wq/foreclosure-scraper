@@ -6569,6 +6569,46 @@
       "reason": "The county's own parcel GIS layer (services3.arcgis.com/rJcpRneDUBgTeCT3/.../LC_Parcels/FeatureServer/0, already wired into parcel_cache.py) carries a CLASS field with promising-looking short codes (live groupBy, 2026-11-29: LA=1,807, LN=1,676, LC=21, MKT=4,134, R=3,871, RN=1,006, C=294, MHR=73, MHC=32, plus EXG/EXN already known institutional from this registry's lt_elderly_disabled entry for this county, 86% blank). No improvement/building/assessed-value field exists anywhere on this 37-field layer to cross-check vacancy empirically against. Checked the county's own public Reassessment Guide (2025) for a code legend -- it never defines LA/LN/LC/MKT/R/RN/C/MHR/MHC anywhere; it only describes the classification scheme in unabbreviated prose (Legal Residence 4%, Agricultural Use Value 4-6%, other real property 6%). LA plausibly means \"Land-Agricultural\" (farmland, not necessarily a buildable vacant lot) and LN is equally plausibly something unrelated -- guessing either way risks silently mislabeling real rows (agricultural land is a DIFFERENT thing from a vacant residential/buildable lot), not just missing an opportunity. Declining rather than guessing; would need the county's own GIS/CAMA data dictionary (not found) to resolve with confidence.",
       "confirmed_date": "2026-11-29",
       "confidence": "medium"
+    },
+    {
+      "state": "NC",
+      "county": "Pamlico",
+      "column": "multi_year_delinquent_tax",
+      "reason": "Pamlico's tax bill lookup (vdsinc.com/bill-lookup/?instance-id=pamlico-tax, found via web search -- gap_list's own source field only names the bare vdsinc.com domain, which answers no HTTP at all) is a RequireJS single-page app with a genuinely discoverable, command-based JSON API underneath (POST svr/bls, commands CONFIGURATION/LOOKUP_BILLS/GET_BILL_DETAILS/etc, a hardcoded security_token read straight out of the bundled JS -- no browser automation needed to find this). But every command, including the very first CONFIGURATION call, answers {\"rc\":1000,\"msg\":\"Your session is expired or could not be validated... check that cookies are enabled\"} even on a cold GET+POST with a shared cookie jar -- confirmed live 2026-11-29 the GET response sets NO Set-Cookie header at all, meaning the session token this API checks is generated/managed entirely by client-side JS execution (not a header this project's plain HTTP clients can replay). A different mechanism from the qPublic/WebForms __VIEWSTATE class of wall already declined elsewhere in this registry, but the same practical outcome: needs real browser automation to establish a session, which this project does not build for.",
+      "confirmed_date": "2026-11-29",
+      "confidence": "high"
+    },
+    {
+      "state": "NC",
+      "county": "Pamlico",
+      "column": "rollback_exposure",
+      "reason": "Pamlico's tax bill lookup (vdsinc.com/bill-lookup/?instance-id=pamlico-tax, found via web search -- gap_list's own source field only names the bare vdsinc.com domain, which answers no HTTP at all) is a RequireJS single-page app with a genuinely discoverable, command-based JSON API underneath (POST svr/bls, commands CONFIGURATION/LOOKUP_BILLS/GET_BILL_DETAILS/etc, a hardcoded security_token read straight out of the bundled JS -- no browser automation needed to find this). But every command, including the very first CONFIGURATION call, answers {\"rc\":1000,\"msg\":\"Your session is expired or could not be validated... check that cookies are enabled\"} even on a cold GET+POST with a shared cookie jar -- confirmed live 2026-11-29 the GET response sets NO Set-Cookie header at all, meaning the session token this API checks is generated/managed entirely by client-side JS execution (not a header this project's plain HTTP clients can replay). A different mechanism from the qPublic/WebForms __VIEWSTATE class of wall already declined elsewhere in this registry, but the same practical outcome: needs real browser automation to establish a session, which this project does not build for.",
+      "confirmed_date": "2026-11-29",
+      "confidence": "high"
+    },
+    {
+      "state": "NC",
+      "county": "Pamlico",
+      "column": "tax_aging_surfaced",
+      "reason": "Pamlico's tax bill lookup (vdsinc.com/bill-lookup/?instance-id=pamlico-tax, found via web search -- gap_list's own source field only names the bare vdsinc.com domain, which answers no HTTP at all) is a RequireJS single-page app with a genuinely discoverable, command-based JSON API underneath (POST svr/bls, commands CONFIGURATION/LOOKUP_BILLS/GET_BILL_DETAILS/etc, a hardcoded security_token read straight out of the bundled JS -- no browser automation needed to find this). But every command, including the very first CONFIGURATION call, answers {\"rc\":1000,\"msg\":\"Your session is expired or could not be validated... check that cookies are enabled\"} even on a cold GET+POST with a shared cookie jar -- confirmed live 2026-11-29 the GET response sets NO Set-Cookie header at all, meaning the session token this API checks is generated/managed entirely by client-side JS execution (not a header this project's plain HTTP clients can replay). A different mechanism from the qPublic/WebForms __VIEWSTATE class of wall already declined elsewhere in this registry, but the same practical outcome: needs real browser automation to establish a session, which this project does not build for.",
+      "confirmed_date": "2026-11-29",
+      "confidence": "high"
+    },
+    {
+      "state": "NC",
+      "county": "Pamlico",
+      "column": "two_year_delinquent",
+      "reason": "Pamlico's tax bill lookup (vdsinc.com/bill-lookup/?instance-id=pamlico-tax, found via web search -- gap_list's own source field only names the bare vdsinc.com domain, which answers no HTTP at all) is a RequireJS single-page app with a genuinely discoverable, command-based JSON API underneath (POST svr/bls, commands CONFIGURATION/LOOKUP_BILLS/GET_BILL_DETAILS/etc, a hardcoded security_token read straight out of the bundled JS -- no browser automation needed to find this). But every command, including the very first CONFIGURATION call, answers {\"rc\":1000,\"msg\":\"Your session is expired or could not be validated... check that cookies are enabled\"} even on a cold GET+POST with a shared cookie jar -- confirmed live 2026-11-29 the GET response sets NO Set-Cookie header at all, meaning the session token this API checks is generated/managed entirely by client-side JS execution (not a header this project's plain HTTP clients can replay). A different mechanism from the qPublic/WebForms __VIEWSTATE class of wall already declined elsewhere in this registry, but the same practical outcome: needs real browser automation to establish a session, which this project does not build for.",
+      "confirmed_date": "2026-11-29",
+      "confidence": "high"
+    },
+    {
+      "state": "NC",
+      "county": "Pamlico",
+      "column": "atty_tax_verified_confirmed",
+      "reason": "Pamlico's tax bill lookup (vdsinc.com/bill-lookup/?instance-id=pamlico-tax, found via web search -- gap_list's own source field only names the bare vdsinc.com domain, which answers no HTTP at all) is a RequireJS single-page app with a genuinely discoverable, command-based JSON API underneath (POST svr/bls, commands CONFIGURATION/LOOKUP_BILLS/GET_BILL_DETAILS/etc, a hardcoded security_token read straight out of the bundled JS -- no browser automation needed to find this). But every command, including the very first CONFIGURATION call, answers {\"rc\":1000,\"msg\":\"Your session is expired or could not be validated... check that cookies are enabled\"} even on a cold GET+POST with a shared cookie jar -- confirmed live 2026-11-29 the GET response sets NO Set-Cookie header at all, meaning the session token this API checks is generated/managed entirely by client-side JS execution (not a header this project's plain HTTP clients can replay). A different mechanism from the qPublic/WebForms __VIEWSTATE class of wall already declined elsewhere in this registry, but the same practical outcome: needs real browser automation to establish a session, which this project does not build for.",
+      "confirmed_date": "2026-11-29",
+      "confidence": "high"
     }
   ]
 }
