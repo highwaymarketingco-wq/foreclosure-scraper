@@ -155,6 +155,12 @@ PORTALS: dict[str, Portal] = {
     # variations, same result every time. This is Greene's tenant itself erroring (likely a
     # backend outage on their side), not anything this module sends. Re-test later by hand; don't
     # spend more live requests on it without a reason to think the tenant's own state changed.
+    # RE-CONFIRMED AGAIN 2026-11-29 (16 days later): called this module's own search() directly
+    # (not a hand-built curl) against 3 real board parcels -- GET form page still 200 with the
+    # real ParcelIDTextBox field, POST still "search HTTP 500" on every one, 2-in-a-row tripping
+    # PortalDown exactly as designed. Same tenant-side outage, now confirmed stable/persistent
+    # across 16+ days, not a transient blip. Don't re-test again for at least another couple
+    # weeks.
     "Sampson": Portal("Sampson", "https://sampsonnc.munisselfservice.com"),
     # ADDED 2026-11-16 (tax_aging_surfaced's own 2026-11-16 built-not-verified gap-matrix sweep,
     # the Nash cell: 61 rows, source counties_nc.nc_heir_estate_parcels + arcgis_distress's
