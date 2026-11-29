@@ -8,12 +8,12 @@
   "unconfirmed": 194,
   "wall": 0
  },
- "generated_at": "2026-11-29T05:21:33Z",
+ "generated_at": "2026-11-29T06:22:26Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "SMB-LTSEO05",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-11-29T05:21:33Z",
+  "at": "2026-11-29T06:22:26Z",
   "county": null,
   "host": "SMB-LTSEO05",
   "max_rows": 50,
@@ -23,8 +23,19 @@
    "requests": {
     "gis.charlottenc.gov": 100,
     "maps.spartanburgcounty.org": 50,
-    "portal-nc.tylertech.cloud": 35,
+    "portal-nc.tylertech.cloud": 21,
+    "roster:anderson-so-sc.zuercherportal.com": 1,
+    "roster:brunswick-so-nc.zuercherportal.com": 1,
+    "roster:colleton-so-sc.zuercherportal.com": 1,
+    "roster:cumberlandsheriffnc.gov": 1,
+    "roster:kershaw-so-sc.zuercherportal.com": 1,
+    "roster:mecksheriffweb.mecklenburgcountync.gov": 1,
+    "roster:p2c.lincolnsheriff.org": 1,
+    "roster:p2c.nhcgov.com": 1,
     "roster:pickens-so-sc.zuercherportal.com": 1,
+    "roster:tepsweb.cityofgastonia.com": 1,
+    "roster:union-so-sc.zuercherportal.com": 1,
+    "roster:wakeso.policetocitizen.com": 1,
     "services.nconemap.gov": 50,
     "www.courtlistener.com": 2
    }
@@ -33,7 +44,7 @@
    "checked": 7,
    "unconfirmed": 7
   },
-  "seconds": 555,
+  "seconds": 603,
   "selection": {
    "applies": 465,
    "due_ttl": 7,
@@ -52,7 +63,7 @@
    "bytes": 630387,
    "file": "000.json",
    "rows": 571,
-   "sha256": "c74469d7dea53185684f549df559379b07449c0862d6daf04a5a1d1398b64800"
+   "sha256": "96a6c14174518ea5de131ca07837a29b3af813d2de14bc5cb3f571444353ac7e"
   }
  ],
  "signal": "bankruptcy_stay",

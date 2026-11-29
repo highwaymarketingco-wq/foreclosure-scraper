@@ -1,19 +1,19 @@
 {
  "buckets": 2,
  "counts": {
-  "confirmed": 11082,
+  "confirmed": 11128,
   "refuted": 99,
-  "rows": 11424,
-  "stale": 83,
+  "rows": 11474,
+  "stale": 87,
   "unconfirmed": 160,
   "wall": 0
  },
- "generated_at": "2026-11-29T05:21:36Z",
+ "generated_at": "2026-11-29T06:22:27Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "SMB-LTSEO05",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-11-29T05:21:34Z",
+  "at": "2026-11-29T06:22:27Z",
   "county": null,
   "host": "SMB-LTSEO05",
   "max_rows": 50,
@@ -23,46 +23,58 @@
    "requests": {
     "gis.charlottenc.gov": 100,
     "maps.spartanburgcounty.org": 50,
-    "portal-nc.tylertech.cloud": 35,
+    "portal-nc.tylertech.cloud": 21,
+    "roster:anderson-so-sc.zuercherportal.com": 1,
+    "roster:brunswick-so-nc.zuercherportal.com": 1,
+    "roster:colleton-so-sc.zuercherportal.com": 1,
+    "roster:cumberlandsheriffnc.gov": 1,
+    "roster:kershaw-so-sc.zuercherportal.com": 1,
+    "roster:mecksheriffweb.mecklenburgcountync.gov": 1,
+    "roster:p2c.lincolnsheriff.org": 1,
+    "roster:p2c.nhcgov.com": 1,
     "roster:pickens-so-sc.zuercherportal.com": 1,
+    "roster:tepsweb.cityofgastonia.com": 1,
+    "roster:union-so-sc.zuercherportal.com": 1,
+    "roster:wakeso.policetocitizen.com": 1,
     "services.nconemap.gov": 50,
     "www.courtlistener.com": 2
    }
   },
   "result": {
    "checked": 50,
-   "confirmed": 50
+   "confirmed": 46,
+   "stale": 4
   },
-  "seconds": 555,
+  "seconds": 603,
   "selection": {
    "applies": 140892,
-   "due_new": 128486,
+   "due_new": 128436,
    "due_retry": 16,
    "due_version": 1,
    "not_due_retry": 155,
-   "not_due_ttl": 12234,
-   "same_property_queued": 7
+   "not_due_ttl": 12284,
+   "same_property_queued": 25
   },
   "source": null,
   "tier": null
  },
- "rows": 11424,
+ "rows": 11474,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 6101138,
+   "bytes": 6121276,
    "file": "000.json",
-   "rows": 5754,
-   "sha256": "324513874daec16a1a2982fd4d63f4484177c03e31e05bb5477829b67ba167af"
+   "rows": 5776,
+   "sha256": "5727ccbc05234474ecd7bae7e116ae8c9aecc9430e9d3a57a039b6efbfea8611"
   },
   {
    "bucket": 1,
-   "bytes": 5977896,
+   "bytes": 6003670,
    "file": "001.json",
-   "rows": 5670,
-   "sha256": "53be0b3f664d30856d8ab3e7823fe840283c91ab1d764bee25f853ca59c661a0"
+   "rows": 5698,
+   "sha256": "9bcc06d29accedd853f0308076a0de620753dcea2815719f9e62bf45c32f9523"
   }
  ],
  "signal": "elderly_disabled",
