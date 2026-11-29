@@ -8,12 +8,12 @@
   "unconfirmed": 23,
   "wall": 0
  },
- "generated_at": "2026-11-29T11:30:14Z",
+ "generated_at": "2026-11-29T11:37:55Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "SMB-LTSEO05",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-11-29T10:06:50Z",
+  "at": "2026-11-29T11:37:55Z",
   "county": null,
   "host": "SMB-LTSEO05",
   "max_rows": 50,
@@ -21,7 +21,7 @@
   "requests": {
    "errors": {},
    "requests": {
-    "gis.charlottenc.gov": 98,
+    "gis.charlottenc.gov": 100,
     "maps.spartanburgcounty.org": 50,
     "portal-nc.tylertech.cloud": 39,
     "roster:pickens-so-sc.zuercherportal.com": 1,
@@ -31,17 +31,15 @@
   },
   "result": {
    "checked": 50,
-   "confirmed": 7,
-   "refuted": 42,
-   "unconfirmed": 1
+   "confirmed": 11,
+   "refuted": 39
   },
-  "seconds": 609,
+  "seconds": 664,
   "selection": {
    "applies": 11927,
-   "due_new": 4954,
-   "due_retry": 1,
-   "not_due_retry": 28,
-   "not_due_ttl": 6944
+   "due_new": 4905,
+   "not_due_retry": 29,
+   "not_due_ttl": 6993
   },
   "source": null,
   "tier": null

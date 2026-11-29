@@ -3,17 +3,17 @@
  "counts": {
   "confirmed": 0,
   "refuted": 0,
-  "rows": 5860,
+  "rows": 5910,
   "stale": 0,
   "unconfirmed": 0,
-  "wall": 5860
+  "wall": 5910
  },
- "generated_at": "2026-11-29T10:06:54Z",
+ "generated_at": "2026-11-29T11:37:58Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "SMB-LTSEO05",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-11-29T10:06:54Z",
+  "at": "2026-11-29T11:37:58Z",
   "county": null,
   "host": "SMB-LTSEO05",
   "max_rows": 50,
@@ -21,7 +21,7 @@
   "requests": {
    "errors": {},
    "requests": {
-    "gis.charlottenc.gov": 98,
+    "gis.charlottenc.gov": 100,
     "maps.spartanburgcounty.org": 50,
     "portal-nc.tylertech.cloud": 39,
     "roster:pickens-so-sc.zuercherportal.com": 1,
@@ -33,26 +33,25 @@
    "checked": 50,
    "wall": 50
   },
-  "seconds": 609,
+  "seconds": 664,
   "selection": {
    "applies": 66565,
-   "due_new": 60402,
-   "not_due_ttl": 6163,
-   "same_property_queued": 2
+   "due_new": 60350,
+   "not_due_ttl": 6215
   },
   "source": null,
   "tier": null
  },
- "rows": 5860,
+ "rows": 5910,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 5217377,
+   "bytes": 5261687,
    "file": "000.json",
-   "rows": 5860,
-   "sha256": "55c624dc1ec0bf1121ec1779641c52832226a30353a58811ae697b7103c9d670"
+   "rows": 5910,
+   "sha256": "ffb03ea7310acb970566d3d9411b67fb01cc3cce215941ed2432eca368f211e3"
   }
  ],
  "signal": "lien_registry_wall",
