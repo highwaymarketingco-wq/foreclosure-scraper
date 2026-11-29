@@ -35,7 +35,7 @@ import structlog
 
 from . import tax_calendar
 from .enrichment_ustaxdata_tax_search import NAME_SEARCH_TENANTS, TENANTS
-from .models import Listing
+from .models import Listing, _normalize_parcel
 from .scrapers.counties_generic.multi_year_delinquent_tax import _longest_run, _trend
 
 log = structlog.get_logger()
@@ -83,9 +83,25 @@ def _delinquent_per_year(bills: list[dict]) -> dict[int, Optional[float]]:
     return per_year
 
 
-def build_block(bills: list[dict], county: str, *, today: Optional[date] = None) -> Optional[dict]:
+def build_block(bills: list[dict], county: str, parcel_id: Optional[str] = None, *,
+                today: Optional[date] = None) -> Optional[dict]:
     """Pure: the raw['multi_year_delinquent_tax'] block, or None when fewer than MIN_YEARS
-    delinquent years or none of them has matured yet (same gate shape as Gaston's sibling)."""
+    delinquent years or none of them has matured yet (same gate shape as Gaston's sibling).
+
+    `parcel_id` (added 2026-11-29): tax_binding.BLOCK_PARCEL_FIELDS["multi_year_delinquent_tax"]
+    = ("parcel_key",) -- every OTHER county-specific multiyear-tax module's own build_block()
+    already stamps this (enrichment_gaston_multiyear_tax.py, enrichment_wake_multiyear_tax.py,
+    etc., all via _normalize_parcel(pin)); this shared one never did, because it was written
+    generic over (bills, county) with no per-row identity. Without it, tax_binding.bind_block()
+    finds no id to compare, falls through to the address check (this vendor's situs is a
+    placeholder for Robeson -- see enrichment_ustaxdata_tax_search.py's own comment on that),
+    and lands on "no_evidence" -- which scrub_unbound_tax() (wired into main.py's regular
+    enrich tail) then REMOVES, confirmed live: a real backfill run fetched genuine multi-year
+    delinquency for 17 Robeson parcels and every one was gone by the time enrich_tax_owed had
+    run over the same batch. Every caller of this function (Robeson/Alexander via
+    enrich_ustaxdata_multiyear_tax below, plus enrichment_watauga_tax_search.py and
+    enrichment_dare_tax_search.py, which reuse this function directly) now passes the row's
+    own parcel_id so the block binds on sight."""
     today = today or date.today()
     per_year = _delinquent_per_year(bills)
     years = sorted(per_year)
@@ -125,6 +141,7 @@ def build_block(bills: list[dict], county: str, *, today: Optional[date] = None)
         "amount_basis": "annual_bill",
         "layers": ["ustaxdata_bill_status"],
         "source": SOURCE_SLUG,
+        "parcel_key": _normalize_parcel(parcel_id),
     }
 
 
@@ -155,7 +172,7 @@ def enrich_ustaxdata_multiyear_tax(listings: Iterable[Listing]) -> dict[str, int
         raw = li.raw
         county = (li.county or "").replace(" County", "").strip()
         bills = raw[SRC_KEY]["bills"]
-        block = build_block(bills, county)
+        block = build_block(bills, county, li.parcel_id)
         if block:
             raw[RAW_KEY] = block
             stats["qualified"] += 1

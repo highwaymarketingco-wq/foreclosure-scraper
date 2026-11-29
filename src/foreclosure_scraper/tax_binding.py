@@ -74,6 +74,15 @@ BLOCK_PARCEL_FIELDS: dict[str, tuple[str, ...]] = {
     "rutherford_wildfire": ("parcel",),
     "charleston_delinquent_tax": ("pin",),
     "multi_year_delinquent_tax": ("parcel_key",),
+    # Added 2026-11-29: enrichment_ustaxdata_tax_search.py's own block (Robeson/Alexander/
+    # Rockingham NC) had no entry here at all, so bind_block() had no id to compare, Robeson's
+    # own situs is always the vendor's literal placeholder text (never a real address match),
+    # and the block name never matches the row's own discovery source (it's an enrichment-time
+    # fetch, not how the row was found) -- every block landed on "no_evidence" and
+    # scrub_unbound_tax() removed it on the very next enrich_tax_owed() pass. Confirmed live:
+    # a real backfill fetched genuine multi-year delinquency for 17 Robeson parcels and all of
+    # it was gone by the time the standard pipeline tail had run over the same batch.
+    "ustaxdata_delinquent_tax": ("parcel_id",),
     "greenville_delinquent_tax": ("map_number",),
     "nc_its_public_tax": ("parcel",),
     "buncombe_delinquent_tax": ("pin",),
