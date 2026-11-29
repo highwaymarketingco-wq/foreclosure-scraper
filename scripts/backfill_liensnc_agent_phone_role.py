@@ -26,6 +26,7 @@ from __future__ import annotations
 import argparse
 import os
 import sys
+import time
 from pathlib import Path
 
 # The board (5,913 MB) is over patch_existing_rows()'s own BOARD_PATCH_MAX_SOURCE_MB
@@ -37,9 +38,13 @@ sys.path.insert(0, str(REPO / "src"))
 
 import foreclosure_scraper.enrichment_sc_phone as G  # noqa: E402
 from foreclosure_scraper.board_stream import iter_board_rows  # noqa: E402
-from foreclosure_scraper.web_artifact import board_lock, patch_existing_rows  # noqa: E402
+from foreclosure_scraper.web_artifact import (  # noqa: E402
+    BoardChangedSinceLoad, board_lock, patch_existing_rows,
+)
 from foreclosure_scraper.models import Listing  # noqa: E402
 from foreclosure_scraper.web_artifact import _APPEND_SIG_FIELDS  # noqa: E402
+
+_RACE_RETRY_LIMIT = 8
 
 _LIGHT_FIELDS = _APPEND_SIG_FIELDS + ("raw", "state", "county")
 
@@ -130,8 +135,24 @@ def main() -> int:
     for i in range(0, len(items), batch_size):
         batch = dict(items[i:i + batch_size])
         batch_keys = set(batch.keys())
-        with board_lock(REPO, owner="backfill_liensnc_agent_phone_role", wait=900, poll=10):
-            result = patch_existing_rows(batch, {"liensnc_agent_phone_role": len(batch)}, docs_dir=docs)
+        # BoardChangedSinceLoad fires at the TOP of patch_existing_rows(), before any write --
+        # it is a pure pre-check race against some OTHER Mac process writing listings.json in
+        # the gap between this script's successive batches, confirmed live 2026-11-29 (hit it
+        # 3 times across this one backfill). Always safe to retry the same batch unchanged.
+        for attempt in range(1, _RACE_RETRY_LIMIT + 1):
+            try:
+                with board_lock(REPO, owner="backfill_liensnc_agent_phone_role", wait=900, poll=10):
+                    result = patch_existing_rows(
+                        batch, {"liensnc_agent_phone_role": len(batch)}, docs_dir=docs)
+                break
+            except BoardChangedSinceLoad as exc:
+                if attempt == _RACE_RETRY_LIMIT:
+                    print(f"batch {i // batch_size + 1}: BoardChangedSinceLoad "
+                          f"{_RACE_RETRY_LIMIT}x in a row, giving up: {exc}", flush=True)
+                    raise
+                print(f"batch {i // batch_size + 1}: BoardChangedSinceLoad "
+                      f"(attempt {attempt}/{_RACE_RETRY_LIMIT}), retrying...", flush=True)
+                time.sleep(5)
         print(f"batch {i // batch_size + 1}/{(len(items) - 1) // batch_size + 1}: "
               f"applied {result['applied']:,}/{len(batch):,} "
               f"(not_found {result['not_found']:,}, dup {result['duplicate_key_matches']:,}, "
