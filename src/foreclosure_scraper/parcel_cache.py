@@ -1154,6 +1154,54 @@ PARCEL_LAYERS["Dorchester"] = {
 #: MAPBLOLOT, 41,240 of them reachable via a SharePoint ShareLink (not the dead county host) --
 #: a possible doc-OCR source, but unverified for value/land-use content or currency and not
 #: attempted here; flagging for the owner, not building on a guess.
+#: UNION SC, added 2026-11-29 (vacant_lot fresh-target sweep). The county's own tax-parcel
+#: FeatureServer (serviceDescription "Union County tax parcels as of 10/01/2026", layer id 4
+#: -- NOT 0, the default -- live-confirmed 118,059 parcels). Checked THREE candidate vacant
+#: signals before trusting one, in order of how promising they looked, because the first two
+#: were traps:
+#:   1. LAND_TYPE (looked like a land-use field by name) is actually a CAMA VALUATION-METHOD
+#:      classifier (live groupBy: "ACREAGE", "CITY LOT - Per Acre", "Com/Retail - Per Acre (by
+#:      rating GD)", "SUB LOT G1 - Per Lot", etc. -- how the LAND portion is priced, not whether
+#:      a structure exists). Every parcel gets some LAND_TYPE value; it carries no vacant/
+#:      improved signal at all. NOT mapped as land_use -- would be a silent false-positive trap
+#:      for _is_vacant_land_use(), which only screens TEXT land_use values for a "VAC" wordlist
+#:      match, with no way to know this field's codes mean something else entirely.
+#:   2. FMV_IMPRV/FMV_LAND (the obvious value-split fields) are BOTH uniformly 0 on every single
+#:      one of the 118,059 parcels (`FMV_IMPRV=0` returns a count EXACTLY equal to the full
+#:      table, confirmed live) while FMV_TOTAL is real and varies -- these two sub-fields are
+#:      simply unpopulated for this tenant, not a genuine "no improvements" signal. Mapping
+#:      improvement_value to FMV_IMPRV would have flagged ALL 118,059 Union parcels as vacant --
+#:      caught only because the match count was checked against the table total before trusting
+#:      it, not just the NULL-vs-0 semantics (see Greenwood's own comment above for why that
+#:      check alone is not sufficient).
+#:   3. SQFT (building square footage) IS genuinely usable: SQFT=0-or-NULL on 27,696/118,059
+#:      (23.5%) rows, and STRUCTTYPE blank/null on 27,655 -- a <0.2% difference, real internal
+#:      consistency (not coincidence) confirming both independently encode "no structure
+#:      recorded." Mapped as `living_sqft` (the project's existing cache-schema column for this,
+#:      NOT a new field) rather than improvement_value, since enrichment_vacant_landuse.py's
+#:      existing fallback only reads a dollar amount -- a DEDICATED script
+#:      (scripts/backfill_union_vacant_lot.py) reads living_sqft==0 directly instead of
+#:      extending that shared module for one county's differently-shaped signal.
+#:
+#: Also checked and declined as a path to this same column: unionsc.wthgis.com (WTH tgis
+#: platform, dsid=984 -- confirmed live 2026-11-29 to be genuinely Union's own data, "\SC\Union\
+#: 45087parcels.tml" -- but its getftr.aspx detail response carries ONLY a bare CAMA ID, no
+#: owner/value fields at all, and its name-search endpoint (the same GET-with-querystring
+#: shortcut that works for Dillon) returns an empty ASP.NET WebForms shell with __VIEWSTATE
+#: instead of results -- a real, different dead end from Dillon's clean success on the SAME
+#: platform family, not re-attempted).
+PARCEL_LAYERS["Union"] = {
+    "state": "SC",
+    "url": ("https://services8.arcgis.com/7YUdLQ8pDBKU1XYI/arcgis/rest/services/Parcels/"
+            "FeatureServer/4/query"),
+    "id_fields": ["PID", "ACCTNO"],
+    "page_delay_s": 1.7,
+    "map": {"owner": ["CURR_NAME1", "CURR_NAME2"], "address": "PHYSSTRADD",
+            "owner_mailing": ["CURR_ADDR1", "CURR_ADDR2", "CURR_CITY", "CURR_STATE", "CURR_ZIPCO"],
+            "market_value": "FMV_TOTAL", "acreage": "mapped_acr",
+            "living_sqft": "SQFT", "sale_price": "s1_SALESAM", "sale_date": "s1_SALEDAT"},
+}
+
 PARCEL_LAYERS["Orangeburg"] = {
     "state": "SC",
     "url": ("https://services2.arcgis.com/bUKn95BqgpYYTnx3/arcgis/rest/services/"
