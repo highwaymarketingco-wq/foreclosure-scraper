@@ -1,19 +1,19 @@
 {
  "buckets": 2,
  "counts": {
-  "confirmed": 10887,
+  "confirmed": 10937,
   "refuted": 99,
-  "rows": 11224,
+  "rows": 11274,
   "stale": 80,
   "unconfirmed": 158,
   "wall": 0
  },
- "generated_at": "2026-11-28T22:43:51Z",
+ "generated_at": "2026-11-29T00:46:48Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "SMB-LTSEO05",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-11-28T22:43:50Z",
+  "at": "2026-11-29T00:46:48Z",
   "county": null,
   "host": "SMB-LTSEO05",
   "max_rows": 50,
@@ -23,8 +23,7 @@
    "requests": {
     "gis.charlottenc.gov": 100,
     "maps.spartanburgcounty.org": 50,
-    "portal-nc.tylertech.cloud": 44,
-    "roster:inmatesinjail.yorkcountygov.com": 1,
+    "portal-nc.tylertech.cloud": 42,
     "roster:pickens-so-sc.zuercherportal.com": 1,
     "services.nconemap.gov": 50,
     "www.courtlistener.com": 2
@@ -34,36 +33,36 @@
    "checked": 50,
    "confirmed": 50
   },
-  "seconds": 669,
+  "seconds": 591,
   "selection": {
    "applies": 140892,
-   "due_new": 128697,
-   "due_retry": 15,
+   "due_new": 128647,
+   "due_retry": 16,
    "due_version": 1,
-   "not_due_retry": 143,
-   "not_due_ttl": 12036,
+   "not_due_retry": 142,
+   "not_due_ttl": 12086,
    "same_property_queued": 7
   },
   "source": null,
   "tier": null
  },
- "rows": 11224,
+ "rows": 11274,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 6011462,
+   "bytes": 6033672,
    "file": "000.json",
-   "rows": 5657,
-   "sha256": "2027777f1859a7914d3c7ad9241e3ec420d9d42c46d652e298cf56ef0933eecb"
+   "rows": 5681,
+   "sha256": "88f5de19f327f375c517006fde2de6eee6d78f0bda8ec9d2c34875764d8343d2"
   },
   {
    "bucket": 1,
-   "bytes": 5882971,
+   "bytes": 5907026,
    "file": "001.json",
-   "rows": 5567,
-   "sha256": "1eacb0d9a0f02508ff116847520fb097db48f27031854e1919986c05d97c0cf4"
+   "rows": 5593,
+   "sha256": "9d87c656a808e5407317207dc57d63e3c93d215b627217f758183fbbebdf0694"
   }
  ],
  "signal": "elderly_disabled",
