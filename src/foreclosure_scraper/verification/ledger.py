@@ -1139,6 +1139,36 @@ def commit_ledgers(paths: list[Path], message: str, *, repo: Path = REPO) -> tup
     return "committed", f"{sha} ({len(rels)} path(s))"
 
 
+def _board_payload_dirty(repo: Path) -> bool:
+    """True when docs/listings_part_*.json.gz or a sibling board-payload file (see
+    scripts/board_payload.sh's own board_payload_paths()) has an uncommitted change right now
+    -- i.e. some OTHER process's board patch is in progress. Shells out to that same function
+    rather than re-listing the paths here, so the two can never drift apart.
+
+    Added 2026-11-29 (confirmed live incident): pull --rebase --autostash below stashes any
+    such dirty file before rebasing and is meant to restore it after -- but when the pop
+    conflicts (likely: these files are large binaries many scripts patch continuously), the
+    change is silently stranded in an orphaned git stash instead. scripts/publish_helper.sh's
+    own rebase got this same guard the same day; this is the verification-ledger publisher's
+    separate pull --rebase --autostash call, which does not share that code path and was still
+    exposed (confirmed: a second real orphaned stash appeared after the first fix shipped)."""
+    try:
+        out = subprocess.run(
+            ["bash", "-c", f"source {repo}/scripts/board_payload.sh && board_payload_paths {repo}"],
+            capture_output=True, text=True, timeout=30,
+        ).stdout
+    except Exception:  # noqa: BLE001 -- can't determine dirtiness, assume dirty (safer to skip)
+        return True
+    for line in out.splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        rc, status = _git("status", "--porcelain", "--", line, repo=repo)
+        if rc == 0 and status.strip():
+            return True
+    return False
+
+
 def publish_ledgers(paths: list[Path], message: str, *, repo: Path = REPO) -> tuple[str, str]:
     """Commit the given ledgers (commit_ledgers: both layouts, removals included, nothing else)
     and push. Returns (result, detail), result one of pushed | unchanged | push_failed |
@@ -1168,13 +1198,22 @@ def publish_ledgers(paths: list[Path], message: str, *, repo: Path = REPO) -> tu
     for attempt in range(3):
         try:
             with board_lock(repo, owner="verification_ledger.rebase", wait=wait, max_runtime=900):
-                rc, out = _git("pull", "--rebase", "--autostash", "-q", "origin", "main",
-                               timeout=fetch_to, repo=repo)
-                if rc != 0:
-                    last = f"pull --rebase failed: {out[-300:]}"
-                gitdir = repo / ".git"
-                if (gitdir / "rebase-merge").exists() or (gitdir / "rebase-apply").exists():
-                    _git("rebase", "--abort", repo=repo)
+                if _board_payload_dirty(repo):
+                    # Some other process's board patch is in progress right now -- see
+                    # _board_payload_dirty's own docstring. Skip the rebase this attempt rather
+                    # than risk stranding it in an autostash; the push just below still goes out
+                    # (it may simply be rejected as non-fast-forward if main truly moved, same
+                    # as scripts/publish_helper.sh's own fallback -- the commit stays local and
+                    # a later publish carries it).
+                    last = "skipped rebase: board payload has other uncommitted changes right now"
+                else:
+                    rc, out = _git("pull", "--rebase", "--autostash", "-q", "origin", "main",
+                                   timeout=fetch_to, repo=repo)
+                    if rc != 0:
+                        last = f"pull --rebase failed: {out[-300:]}"
+                    gitdir = repo / ".git"
+                    if (gitdir / "rebase-merge").exists() or (gitdir / "rebase-apply").exists():
+                        _git("rebase", "--abort", repo=repo)
         except BoardLockBusy as exc:
             last = f"board lock busy for the rebase: {str(exc)[:200]}"
         rc, out = _git("push", "origin", "main",

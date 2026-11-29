@@ -39,6 +39,7 @@ sys.path.insert(0, str(ROOT / "src"))
 from foreclosure_scraper import stealth_handoff_store as store  # noqa: E402
 from foreclosure_scraper.scrapers._registry import all_scrapers  # noqa: E402
 from foreclosure_scraper.source_split import residential_slugs   # noqa: E402
+from foreclosure_scraper.verification.ledger import _board_payload_dirty  # noqa: E402
 
 HANDOFF_ROOT = ROOT / "docs" / "handoff"
 HANDOFF_DIR = store.shard_dir(HANDOFF_ROOT)          # docs/handoff/stealth_leads/
@@ -75,7 +76,15 @@ def _publish(lead_count: int, run_log: list[dict]) -> None:
         print(f"⚠️  hand-off commit refused: {out[:300]}", flush=True)
         return
     for attempt in range(3):
-        _git("pull", "--rebase", "--autostash", "origin", "main")
+        # Added 2026-11-29: this rebase's own docstring reasoning ("the board is written by
+        # the VM, never here") only covers this script's OWN changes -- it does not account
+        # for ANOTHER concurrent Mac process's uncommitted board patch sitting in this same
+        # working tree right now. A real orphaned autostash confirmed exactly that risk the
+        # same day (see verification.ledger._board_payload_dirty's own docstring). Skip the
+        # rebase this attempt rather than risk stranding it; the push below still goes out and
+        # may simply be rejected as non-fast-forward if main truly moved.
+        if not _board_payload_dirty(ROOT):
+            _git("pull", "--rebase", "--autostash", "origin", "main")
         rc, out = _git("push", "origin", "main")
         if rc == 0:
             print("✓ hand-off pushed to GitHub", flush=True)

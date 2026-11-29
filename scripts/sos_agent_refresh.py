@@ -65,6 +65,7 @@ sys.path.insert(0, str(REPO / "src"))
 
 from foreclosure_scraper import sos_agent_handoff as ho  # noqa: E402
 from foreclosure_scraper.board_stream import iter_board_rows  # noqa: E402
+from foreclosure_scraper.verification.ledger import _board_payload_dirty  # noqa: E402
 from foreclosure_scraper.enrichment_sos_agent import (  # noqa: E402
     _batch_lookup, _entity_of, _prio, entity_key, stamp_profile,
 )
@@ -206,11 +207,18 @@ def publish(message: str) -> tuple[str, str]:
     for attempt in range(3):
         try:
             with board_lock(REPO, owner="sos_agent_refresh.rebase", wait=wait, max_runtime=900):
-                rc, out = _git("pull", "--rebase", "--autostash", "-q", "origin", "main",
-                               timeout=float(os.environ.get("SOS_GIT_FETCH_TIMEOUT", "600")))
-                if rc != 0:
-                    last = f"pull --rebase failed: {out[-300:]}"
-                _abort_stuck_rebase()
+                # Added 2026-11-29: this is the ORIGINAL confirmed incident (this exact call,
+                # 2026-11-28 ~19:29) -- see verification.ledger._board_payload_dirty's own
+                # docstring for the full mechanism. Skip the rebase this attempt rather than
+                # risk stranding another process's board patch in an orphaned autostash.
+                if _board_payload_dirty(REPO):
+                    last = "skipped rebase: board payload has other uncommitted changes right now"
+                else:
+                    rc, out = _git("pull", "--rebase", "--autostash", "-q", "origin", "main",
+                                   timeout=float(os.environ.get("SOS_GIT_FETCH_TIMEOUT", "600")))
+                    if rc != 0:
+                        last = f"pull --rebase failed: {out[-300:]}"
+                    _abort_stuck_rebase()
         except BoardLockBusy as exc:
             last = f"board lock busy for the rebase: {str(exc)[:200]}"
         rc, out = _git("push", "origin", "main",
