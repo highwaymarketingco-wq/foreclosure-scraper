@@ -3,17 +3,17 @@
  "counts": {
   "confirmed": 0,
   "refuted": 0,
-  "rows": 5660,
+  "rows": 5710,
   "stale": 0,
   "unconfirmed": 0,
-  "wall": 5660
+  "wall": 5710
  },
- "generated_at": "2026-11-29T06:22:29Z",
+ "generated_at": "2026-11-29T07:09:33Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "SMB-LTSEO05",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-11-29T06:22:29Z",
+  "at": "2026-11-29T07:09:33Z",
   "county": null,
   "host": "SMB-LTSEO05",
   "max_rows": 50,
@@ -23,19 +23,25 @@
    "requests": {
     "gis.charlottenc.gov": 100,
     "maps.spartanburgcounty.org": 50,
-    "portal-nc.tylertech.cloud": 21,
+    "portal-nc.tylertech.cloud": 35,
     "roster:anderson-so-sc.zuercherportal.com": 1,
-    "roster:brunswick-so-nc.zuercherportal.com": 1,
-    "roster:colleton-so-sc.zuercherportal.com": 1,
+    "roster:apps.pittcountync.gov": 1,
+    "roster:cc.southernsoftware.com": 3,
+    "roster:cherokee-so-sc.zuercherportal.com": 1,
     "roster:cumberlandsheriffnc.gov": 1,
-    "roster:kershaw-so-sc.zuercherportal.com": 1,
+    "roster:forsythsheriffnc.policetocitizen.com": 1,
+    "roster:guilfordcountysheriff.policetocitizen.com": 1,
+    "roster:injail.catawbacountync.gov": 1,
     "roster:mecksheriffweb.mecklenburgcountync.gov": 1,
     "roster:p2c.lincolnsheriff.org": 1,
     "roster:p2c.nhcgov.com": 1,
     "roster:pickens-so-sc.zuercherportal.com": 1,
+    "roster:rowancountync.policetocitizen.com": 1,
     "roster:tepsweb.cityofgastonia.com": 1,
     "roster:union-so-sc.zuercherportal.com": 1,
     "roster:wakeso.policetocitizen.com": 1,
+    "roster:www2.co.davidson.nc.us": 1,
+    "roster:www2.dconc.gov": 1,
     "services.nconemap.gov": 50,
     "www.courtlistener.com": 2
    }
@@ -44,25 +50,25 @@
    "checked": 50,
    "wall": 50
   },
-  "seconds": 603,
+  "seconds": 769,
   "selection": {
    "applies": 66565,
-   "due_new": 60611,
-   "not_due_ttl": 5954
+   "due_new": 60561,
+   "not_due_ttl": 6004
   },
   "source": null,
   "tier": null
  },
- "rows": 5660,
+ "rows": 5710,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 5039296,
+   "bytes": 5083565,
    "file": "000.json",
-   "rows": 5660,
-   "sha256": "395fd5ff52a5610a8787a8db213ab5c409f9fb6fc035c89a8732c18f8590989c"
+   "rows": 5710,
+   "sha256": "1aeb8e289b695939296ca52d4ae885f7b3dacd3ea7d89bf0d40e98aba584b884"
   }
  ],
  "signal": "lien_registry_wall",
