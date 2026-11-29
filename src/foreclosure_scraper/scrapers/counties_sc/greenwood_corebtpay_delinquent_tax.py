@@ -545,6 +545,31 @@ def _aggregate(rows: Iterable[dict], detail_by_account: dict[str, dict]) -> list
         if total_due:
             raw["tax_owed"] = {"balance": total_due, "kind": "delinquent_tax", "source": SLUG,
                                "year": years[-1] if years else None, "basis": "own_record"}
+        # Restate the SAME years_delinquent/is_two_year_plus this block already computes onto
+        # the two shared contract keys gap_matrix.checked_columns() actually reads (the same
+        # "data already here, just under a vendor-specific key" gap enrichment_qpaybill_
+        # multiyear_tax.py's own docstring documents for the qPayBill family -- confirmed live
+        # 2026-11-29 that this module had the identical gap: years_delinquent/is_two_year_plus
+        # were computed above but never written to raw['two_year_delinquent']/
+        # raw['multi_year_delinquent_tax']). two_year_delinquent is unconditional (even a single
+        # late year states a true "not yet two-year" answer); multi_year_delinquent_tax only
+        # when there are 2+ matured/late years, same MIN_YEARS=2 gate as that sibling module.
+        raw["two_year_delinquent"] = {
+            "is_two_year_plus": raw_block["is_two_year_plus"],
+            "years": raw_block["years_delinquent"],
+            "oldest_year": years[0] if years else None,
+            "source": SLUG,
+        }
+        if raw_block["years_delinquent"] >= 2:
+            raw["multi_year_delinquent_tax"] = {
+                "years": years,
+                "years_delinquent": raw_block["years_delinquent"],
+                "unpaid_bill_years": raw_block["unpaid_bill_years"],
+                "first_year": years[0], "latest_year": years[-1], "year": years[-1],
+                "total_due": total_due, "total_owed": total_due,
+                "amount_basis": "aggregate_across_years",
+                "layers": [SLUG], "source": SLUG, "parcel_key": parcel_id,
+            }
         if mailing:
             # Bare-string convention (mailing_shape.mailing_dict) — same shape
             # spartanburg_vacant/spartanburg_delinquent_tax already use.
