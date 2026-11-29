@@ -39,12 +39,20 @@ sys.path.insert(0, str(REPO / "src"))
 import foreclosure_scraper.enrichment_sc_phone as G  # noqa: E402
 from foreclosure_scraper.board_stream import iter_board_rows  # noqa: E402
 from foreclosure_scraper.web_artifact import (  # noqa: E402
-    BoardChangedSinceLoad, board_lock, patch_existing_rows,
+    BoardChangedSinceLoad, BoardLockBusy, board_lock, patch_existing_rows,
 )
 from foreclosure_scraper.models import Listing  # noqa: E402
 from foreclosure_scraper.web_artifact import _APPEND_SIG_FIELDS  # noqa: E402
 
-_RACE_RETRY_LIMIT = 8
+# 2026-11-29: a sustained burst of concurrent Mac cron backfills (incarceration NC+SC,
+# fill_gaston_rod_batch, backfill_bop_federal all active at once) produced BOTH race shapes
+# in one run -- BoardChangedSinceLoad (lock acquired, but the board changed before the write)
+# AND BoardLockBusy (board_lock's own internal wait=900 expired without ever acquiring the
+# lock at all, because a succession of other legitimate writers kept holding it). Catch both
+# in the same retry loop. A short per-attempt wait (vs. one 900s wait) means more, cheaper
+# chances to slot in between other writers' turns instead of one long blocking wait.
+_RACE_RETRY_LIMIT = 10
+_LOCK_WAIT_SECONDS = 120
 
 _LIGHT_FIELDS = _APPEND_SIG_FIELDS + ("raw", "state", "county")
 
@@ -135,22 +143,27 @@ def main() -> int:
     for i in range(0, len(items), batch_size):
         batch = dict(items[i:i + batch_size])
         batch_keys = set(batch.keys())
-        # BoardChangedSinceLoad fires at the TOP of patch_existing_rows(), before any write --
-        # it is a pure pre-check race against some OTHER Mac process writing listings.json in
-        # the gap between this script's successive batches, confirmed live 2026-11-29 (hit it
-        # 3 times across this one backfill). Always safe to retry the same batch unchanged.
+        # Two race shapes, both just contention from other legitimate Mac cron writers, both
+        # always safe to retry unchanged: BoardChangedSinceLoad fires at the TOP of
+        # patch_existing_rows() (lock acquired, but the board changed before the write) --
+        # confirmed live 2026-11-29. BoardLockBusy fires when board_lock's own internal wait
+        # expires without ever acquiring the lock at all, because a succession of other
+        # writers kept holding it in turn -- also confirmed live the same day under a
+        # sustained multi-process burst (incarceration NC+SC + gaston + bop_federal all active
+        # at once for 30+ minutes).
         for attempt in range(1, _RACE_RETRY_LIMIT + 1):
             try:
-                with board_lock(REPO, owner="backfill_liensnc_agent_phone_role", wait=900, poll=10):
+                with board_lock(REPO, owner="backfill_liensnc_agent_phone_role",
+                                 wait=_LOCK_WAIT_SECONDS, poll=10):
                     result = patch_existing_rows(
                         batch, {"liensnc_agent_phone_role": len(batch)}, docs_dir=docs)
                 break
-            except BoardChangedSinceLoad as exc:
+            except (BoardChangedSinceLoad, BoardLockBusy) as exc:
                 if attempt == _RACE_RETRY_LIMIT:
-                    print(f"batch {i // batch_size + 1}: BoardChangedSinceLoad "
+                    print(f"batch {i // batch_size + 1}: {type(exc).__name__} "
                           f"{_RACE_RETRY_LIMIT}x in a row, giving up: {exc}", flush=True)
                     raise
-                print(f"batch {i // batch_size + 1}: BoardChangedSinceLoad "
+                print(f"batch {i // batch_size + 1}: {type(exc).__name__} "
                       f"(attempt {attempt}/{_RACE_RETRY_LIMIT}), retrying...", flush=True)
                 time.sleep(5)
         print(f"batch {i // batch_size + 1}/{(len(items) - 1) // batch_size + 1}: "
