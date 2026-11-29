@@ -6545,6 +6545,22 @@
       "reason": "Same underlying wall as this registry's multi_year_delinquent_tax entry for Chowan, same date: the only tax-bill source (taxonline.chowancountync.email/itsnet/BasicSearch.aspx) is a classic ASP.NET WebForms postback page (__VIEWSTATE/__EVENTTARGET), not queryable without real browser automation. No parcel_cache.py PARCEL_LAYERS entry exists for this county either (only a generic county-name-validity set membership, not a wired GIS layer) to read a present-use/deferred field from instead.",
       "confirmed_date": "2026-11-29",
       "confidence": "high"
+    },
+    {
+      "state": "SC",
+      "county": "Edgefield",
+      "column": "heir_estate",
+      "reason": "The county's qpublic.net landing page (a static info page, confirmed live 2026-11-29) links its real \"Search Records\" tool at qpublic.schneidercorp.com/Application.aspx?AppID=859&LayerID=16089&PageTypeID=2&PageID=7160 -- the SAME Schneider qPublic platform counties_sc.sc_qpublic.py's 2026-10-14 disable note already confirmed cannot be queried (PageTypeID=2 search pages are classic stateful ASP.NET WebForms with __VIEWSTATE/__EVENTTARGET postback, needing real form-fill-and-click browser automation this project does not build for). A bare fetch of this URL 403s on Cloudflare too (this project's own wall_bypass tooling clears Cloudflare fine for other qPublic counties per that same module's docstring, but even when cleared -- confirmed live for Kershaw/Oconee/Colleton -- the underlying WebForms postback problem remains, so clearing Cloudflare here would not change the outcome). No SC heir_estate producer exists in this codebase at all (NC-only today) to extend instead.",
+      "confirmed_date": "2026-11-29",
+      "confidence": "high"
+    },
+    {
+      "state": "SC",
+      "county": "Edgefield",
+      "column": "vacant_lot",
+      "reason": "Same qPublic/Schneider WebForms-postback wall as this registry's heir_estate entry for Edgefield, same date -- the only GIS/parcel search surface for this county needs real browser automation to query. No parcel_cache.py PARCEL_LAYERS entry exists for this county to read a land-use field from instead.",
+      "confirmed_date": "2026-11-29",
+      "confidence": "high"
     }
   ]
 }
