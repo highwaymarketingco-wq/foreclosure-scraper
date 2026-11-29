@@ -359,43 +359,57 @@ async def _search_instruments(
 
 def _parse_results(html: str) -> list[dict]:
     """Parse instrument records from the results list HTML.
-    
+
     Returns list of dicts with keys: recorded, book, page, instrument_no, doc_type,
     grantor, grantee, description.
+
+    FIXED 2026-11-29: the column indices below used to assume Sumter's
+    docs_SearchResultList.jsp layout (combined "book / page" cell at tds[2], date at
+    tds[4]) -- but this scraper is Lexington-only (see COUNTIES above), and Lexington's
+    results grid uses a DIFFERENT layout: book and page are two separate bare-number
+    cells, the date sits after the party-name cells instead of before them, and the
+    description cell is two positions further right. Confirmed live 2026-11-29 (see
+    rod/sc_countyfusion.py's _LEXINGTON_COLS, found and fixed there first while building
+    out Lexington's separate guest-login path): under the old indices, tds[2] (really the
+    instrument number here) almost never matches the "NNNN / NNNN" book/page regex, and
+    tds[4] (really the page number) almost never parses as a date -- so every row this
+    scraper has ever returned has had book=None, page=None, recorded=None despite the
+    login and the rest of the parse succeeding. The indices below are Lexington's real
+    layout, not Sumter's; if this scraper is ever pointed at a second county, re-verify
+    these against that county's own live HTML first, the same way rod/sc_countyfusion.py's
+    _ResultCols now lets Sumter and Lexington each use their own mapping.
     """
     import re
     import html as htmllib
-    
+
     results: list[dict] = []
-    
+
     # Extract instrument numbers
     inst_nums = {}
     for i, n in re.findall(r'documentRowInfo\[(\d+)\]\.instNum\s*=\s*"([^"]*)"', html):
         inst_nums[int(i)] = n
-    
+
     # Parse table rows
     for rid, body in re.findall(r'<tr id="(\d+)">(.*?)</tr>', html, re.S):
         tds = re.findall(r"<td>(.*?)</td>", body, re.S)
-        if len(tds) < 11:
+        if len(tds) < 13:
             continue
-        
+
         # Extract cell text
         def td_text(td: str) -> str:
             t = re.sub(r"<script.*?</script>", " ", td, flags=re.S)
             t = re.sub(r"<[^>]+>", " ", t)
             return " ".join(htmllib.unescape(t).replace("\xa0", " ").split()).rstrip("+").strip()
-        
-        # Book/page
-        bp = td_text(tds[2])
-        m = re.match(r"\s*(\S+)\s*/\s*(\S+)", bp)
-        book = m.group(1) if m else None
-        page = m.group(2) if m else None
-        
+
+        # Book/page (two separate bare-number cells on this county's layout)
+        book = td_text(tds[3]) or None
+        page = td_text(tds[4]) or None
+
         # Instrument number
-        instrument_no = inst_nums.get(int(rid)) or (td_text(tds[3]) or None)
-        
-        # Recorded date (M/D/YYYY to ISO)
-        date_str = td_text(tds[4])
+        instrument_no = inst_nums.get(int(rid)) or (td_text(tds[2]) or None)
+
+        # Recorded date (M/D/YYYY to ISO) -- sits after the party-name cells here
+        date_str = td_text(tds[10])
         recorded = None
         if date_str:
             try:
@@ -403,30 +417,41 @@ def _parse_results(html: str) -> list[dict]:
                 recorded = dt.strftime("%Y-%m-%d")
             except ValueError:
                 pass
-        
+
         # Document type
         doc_type = td_text(tds[5])
-        
+
         # Parties (columns 7 and 9 contain names, 6 and 8 contain type R/E)
         def get_names(td: str) -> list[str]:
-            """Extract names from a cell (handles 'Name +' with title attribute)."""
+            """Extract names from a cell (handles 'Name +' with title attribute).
+
+            FIXED 2026-11-29: on this tenant the span's title attribute is always
+            present but empty (`<span title="">Full Name<br>...</span>`) -- the
+            real name sits in the element's own text, not the title. Every row
+            this scraper ever produced had grantors=[] and grantees=[] because
+            the title branch matched on the empty attribute and returned early
+            without checking whether it actually found anything. Now falls
+            through to the plain-text path whenever the title gave no names.
+            """
             m = re.search(r'<span\s+title="([^"]*)"', td)
             if m:
                 full = htmllib.unescape(m.group(1)).strip()
-                return [" ".join(p.split()) for p in full.split("::") if p.strip()]
+                names = [" ".join(p.split()) for p in full.split("::") if p.strip()]
+                if names:
+                    return names
             one = td_text(td)
             return [one] if one else []
-        
+
         type1 = td_text(tds[6]).upper()
         names1 = get_names(tds[7])
         type2 = td_text(tds[8]).upper()
         names2 = get_names(tds[9])
-        
+
         grantors = names1 if type1 == "R" else names2 if type2 == "R" else []
         grantees = names1 if type1 == "E" else names2 if type2 == "E" else []
-        
-        # Description
-        description = td_text(tds[10]) or None
+
+        # Description (two positions further right than Sumter's layout)
+        description = td_text(tds[12]) or None
         
         results.append({
             "recorded": recorded,
