@@ -6513,6 +6513,22 @@
       "reason": "gap_matrix's suggested source, qpublic.schneidercorp.com, 403s a curl_cffi chrome-impersonated request (live-checked 2026-11-28) -- the same Cloudflare-class wall already confirmed for Jasper/Orangeburg/Union's qPublic/Beacon access on this project. Also checked for the WTH tgis alternative that worked for Dillon/Chesterfield/Marlboro (round 62, 2026-11-19): lee.wthgis.com is connection-refused, no WTH tenant exists for this county. No non-walled source found.",
       "confirmed_date": "2026-11-28",
       "confidence": "high"
+    },
+    {
+      "state": "SC",
+      "county": "Newberry",
+      "column": "heir_estate",
+      "reason": "Three independent, already-converging findings rule this out, not one wall. (1) Newberry has no parcel_cache.py entry at all -- sc_heir_estate_parcel_cache.py's own 2026-11-10 audit names Newberry explicitly as one of the ~13 SC counties with no cached owner-field data to scan (parcel_cache-based detection, this module's main mechanism, is a no-op here by construction). (2) The obvious fallback, a statewide GDIT \"Parcels - SC - Newberry County\" ArcGIS Online item, is a confirmed-dead vendor subscription (HTTP 403 SB_0006 \"Subscription is canceled\", live-confirmed 2026-11-17, identically for Edgefield/Bamberg/Abbeville's GDIT items the same day -- this registry's own lt_elderly_disabled entry for Newberry). (3) The county's only other confirmed GIS presence, its Schneider qPublic/Beacon parcel viewer (map.newberrycounty.net/parcel/), runs the same stateful ASP.NET WebForms search (__VIEWSTATE/__EVENTTARGET postback) that counties_sc.sc_qpublic.py's own 2026-10-14 disable note already proved cannot be queried by a plain GET -- it needs real form-fill-and-click browser automation, which this project does not build for (standing policy, see feedback_no_browser_automation_for_agents). No bulk owner-name enumeration path exists for this county today.",
+      "confirmed_date": "2026-11-29",
+      "confidence": "high"
+    },
+    {
+      "state": "SC",
+      "county": "Newberry",
+      "column": "vacant_lot",
+      "reason": "Same underlying gap as this registry's own condemned/vacancy/vacant entries for Newberry (2026-11-17): the only confirmed GIS presence is the qPublic/Beacon parcel viewer (map.newberrycounty.net/parcel/), which exposes no accessible REST/JSON layer -- it is a stateful ASP.NET WebForms search page (see the heir_estate entry for this same county, same date, for the live-confirmed mechanism) that needs real browser automation to query, not a GET-able API. No parcel_cache.py entry exists for this county to read a land-use/zoning field from instead, and the obvious statewide GDIT ArcGIS fallback is a confirmed-dead vendor subscription (HTTP 403 SB_0006, this registry's lt_elderly_disabled entry, 2026-11-17). No source for a vacant-vs-improved signal exists for this county today.",
+      "confirmed_date": "2026-11-29",
+      "confidence": "high"
     }
   ]
 }
