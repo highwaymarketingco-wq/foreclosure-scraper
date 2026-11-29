@@ -1,19 +1,19 @@
 {
  "buckets": 1,
  "counts": {
-  "confirmed": 3912,
-  "refuted": 2691,
-  "rows": 7143,
+  "confirmed": 3916,
+  "refuted": 2737,
+  "rows": 7193,
   "stale": 517,
   "unconfirmed": 23,
   "wall": 0
  },
- "generated_at": "2026-11-29T17:26:21Z",
+ "generated_at": "2026-11-29T19:44:57Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "SMB-LTSEO05",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-11-29T17:26:21Z",
+  "at": "2026-11-29T19:44:56Z",
   "county": null,
   "host": "SMB-LTSEO05",
   "max_rows": 50,
@@ -21,9 +21,14 @@
   "requests": {
    "errors": {},
    "requests": {
-    "gis.charlottenc.gov": 98,
+    "gis.charlottenc.gov": 100,
     "maps.spartanburgcounty.org": 50,
-    "portal-nc.tylertech.cloud": 31,
+    "portal-nc.tylertech.cloud": 35,
+    "roster:buncombecountyso.policetocitizen.com": 1,
+    "roster:cc.southernsoftware.com": 1,
+    "roster:cherokee-so-sc.zuercherportal.com": 1,
+    "roster:guilfordcountysheriff.policetocitizen.com": 1,
+    "roster:oconee-so-sc.zuercherportal.com": 1,
     "roster:pickens-so-sc.zuercherportal.com": 1,
     "services.nconemap.gov": 50,
     "www.courtlistener.com": 2
@@ -31,31 +36,29 @@
   },
   "result": {
    "checked": 50,
-   "confirmed": 8,
-   "refuted": 41,
-   "unconfirmed": 1
+   "confirmed": 4,
+   "refuted": 46
   },
-  "seconds": 574,
+  "seconds": 794,
   "selection": {
    "applies": 11927,
-   "due_new": 4709,
-   "due_retry": 1,
-   "not_due_retry": 28,
-   "not_due_ttl": 7189
+   "due_new": 4660,
+   "not_due_retry": 29,
+   "not_due_ttl": 7238
   },
   "source": null,
   "tier": null
  },
- "rows": 7143,
+ "rows": 7193,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 7654512,
+   "bytes": 7700269,
    "file": "000.json",
-   "rows": 7143,
-   "sha256": "6554cf76c89bf63ad461c8b0d2cbd0f2e1cfd78598d5d5720021137fa30978cc"
+   "rows": 7193,
+   "sha256": "756ef0d14a34dea44bd1c52aedf3681d435b312606c5a66fc287593e6c8ec801"
   }
  ],
  "signal": "code_enforcement",

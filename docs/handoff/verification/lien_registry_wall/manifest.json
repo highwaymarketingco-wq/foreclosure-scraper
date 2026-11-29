@@ -3,17 +3,17 @@
  "counts": {
   "confirmed": 0,
   "refuted": 0,
-  "rows": 6110,
+  "rows": 6160,
   "stale": 0,
   "unconfirmed": 0,
-  "wall": 6110
+  "wall": 6160
  },
- "generated_at": "2026-11-29T17:26:24Z",
+ "generated_at": "2026-11-29T19:45:00Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "SMB-LTSEO05",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-11-29T17:26:24Z",
+  "at": "2026-11-29T19:45:00Z",
   "county": null,
   "host": "SMB-LTSEO05",
   "max_rows": 50,
@@ -21,9 +21,14 @@
   "requests": {
    "errors": {},
    "requests": {
-    "gis.charlottenc.gov": 98,
+    "gis.charlottenc.gov": 100,
     "maps.spartanburgcounty.org": 50,
-    "portal-nc.tylertech.cloud": 31,
+    "portal-nc.tylertech.cloud": 35,
+    "roster:buncombecountyso.policetocitizen.com": 1,
+    "roster:cc.southernsoftware.com": 1,
+    "roster:cherokee-so-sc.zuercherportal.com": 1,
+    "roster:guilfordcountysheriff.policetocitizen.com": 1,
+    "roster:oconee-so-sc.zuercherportal.com": 1,
     "roster:pickens-so-sc.zuercherportal.com": 1,
     "services.nconemap.gov": 50,
     "www.courtlistener.com": 2
@@ -33,25 +38,25 @@
    "checked": 50,
    "wall": 50
   },
-  "seconds": 574,
+  "seconds": 794,
   "selection": {
    "applies": 66565,
-   "due_new": 60138,
-   "not_due_ttl": 6427
+   "due_new": 60088,
+   "not_due_ttl": 6477
   },
   "source": null,
   "tier": null
  },
- "rows": 6110,
+ "rows": 6160,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 5440799,
+   "bytes": 5486314,
    "file": "000.json",
-   "rows": 6110,
-   "sha256": "1963af98ad83476c1b61acd9d91263bb85cfbf6bea4be00caf901e93172f0e35"
+   "rows": 6160,
+   "sha256": "81007778a6c9b820e40cdf723b0d00acdfe98eeeda7f43b50703cef0b5cf1eb9"
   }
  ],
  "signal": "lien_registry_wall",
