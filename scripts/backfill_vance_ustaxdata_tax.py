@@ -53,6 +53,9 @@ sys.path.insert(0, str(REPO / "src"))
 
 from foreclosure_scraper.enrichment_tax_aging import enrich_tax_aging  # noqa: E402
 from foreclosure_scraper.enrichment_tax_owed import enrich_tax_owed  # noqa: E402
+from foreclosure_scraper.enrichment_ustaxdata_multiyear_tax import (  # noqa: E402
+    enrich_ustaxdata_multiyear_tax,
+)
 from foreclosure_scraper.enrichment_ustaxdata_tax_search import enrich_ustaxdata  # noqa: E402
 from foreclosure_scraper.models import Listing  # noqa: E402
 from foreclosure_scraper.web_artifact import (  # noqa: E402
@@ -62,7 +65,8 @@ from foreclosure_scraper.web_artifact import (  # noqa: E402
 
 COUNTY = "Vance"
 _LIGHT_FIELDS = _APPEND_SIG_FIELDS + ("raw", "owner_name", "tax_value")
-_WATCH_KEYS = ("ustaxdata_delinquent_tax", "tax_owed", "tax_aging_surfaced", "tax_aging_high",
+_WATCH_KEYS = ("ustaxdata_delinquent_tax", "multi_year_delinquent_tax", "two_year_delinquent",
+              "tax_owed", "tax_aging_surfaced", "tax_aging_high",
               "tax_not_yet_late", "tax_big_old")
 
 
@@ -116,11 +120,22 @@ def _collect_candidates(docs: Path) -> tuple[dict[str, Listing], int, int]:
 
 async def _run_one_batch(listings: list[Listing]) -> dict:
     """One pass of the real, unmodified pipeline chain, in order (main.py's own order:
-    ustaxdata -> tax_owed -> tax_aging)."""
+    ustaxdata -> ustaxdata_multiyear -> tax_owed -> tax_aging).
+
+    ustaxdata_multiyear added 2026-11-29, matching backfill_robeson_alexander_ustaxdata_tax.py:
+    this step never ran for Vance before, so multi_year_delinquent_tax/two_year_delinquent were
+    never written at all (confirmed live: 0/469 Vance rows with a real ustaxdata_delinquent_tax
+    block carried either key). It is STATUS-based, not amount-based (enrichment_ustaxdata_
+    multiyear_tax.py's own docstring), so it does not need Vance's walled detail hop
+    (_DETAIL_WALLED_TENANTS in enrichment_ustaxdata_tax_search.py) to produce a real answer --
+    only tax_owed/tax_aging_surfaced, which need an actual dollar amount, stay blocked by that
+    wall."""
     ustx_stats = await enrich_ustaxdata(listings)
+    myr_stats = enrich_ustaxdata_multiyear_tax(listings)
     owed_stats = enrich_tax_owed(listings)
     aging_stats = enrich_tax_aging(listings)
-    return {"ustaxdata": ustx_stats, "tax_owed": owed_stats, "tax_aging": aging_stats}
+    return {"ustaxdata": ustx_stats, "ustaxdata_multiyear": myr_stats,
+            "tax_owed": owed_stats, "tax_aging": aging_stats}
 
 
 def _build_patches(candidates: dict[str, Listing], before: dict[str, dict]) -> dict[str, dict]:
