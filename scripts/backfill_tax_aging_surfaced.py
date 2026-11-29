@@ -111,8 +111,14 @@ def main() -> int:
     docs = REPO / "docs"
     want_state = (args.state or "").strip().upper() or None
     want_county = (args.county or "").strip() or None
+    # wait=/poll= added 2026-11-29 after repeated live BoardLockBusy crashes under
+    # the Mac's normal concurrent board-writer load (this script holds the lock for
+    # its whole scan+write, so a wait here has no TOCTOU race to create -- unlike
+    # Watauga/Dare/Montgomery's external-shell-retry bug, which needed an outer
+    # attempt loop too; this script's single acquisition is the only one that
+    # happens, so waiting internally fully resolves its contention problem).
     lock = contextlib.nullcontext() if args.dry_run else board_lock(
-        REPO, owner="backfill_tax_aging_surfaced")
+        REPO, owner="backfill_tax_aging_surfaced", wait=600, poll=10)
 
     with lock:
         key_counts: Counter = Counter()
