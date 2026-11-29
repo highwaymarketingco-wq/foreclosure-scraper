@@ -1078,13 +1078,19 @@ def test_nc_heir_estate_parcels_credit_reads_county_gis_keys_not_text():
 
     2026-11-18/19: the NC Lenoir fix (commit 0a29a724, same session) added another real, dedicated
     `COUNTY_GIS["NC:Lenoir"]` entry (its own live-GIS layer, 1,215 real hits) -- 21 is now 22, same
-    kind of legitimate growth, not a regression."""
+    kind of legitimate growth, not a regression.
+
+    2026-11-19 (round 70, commit f26f01a3): Carteret got its own dedicated `COUNTY_GIS["NC:Carteret"]`
+    entry in enrichment_owner_mailing.py (the module nc_heir_estate_parcels.py imports COUNTY_GIS
+    from) -- live-verified 594/600 (99.0%) PIN15 match, OWNER populated 594/594. 22 is now 23, same
+    kind of legitimate growth via the shared registry, not a regression."""
     assert gm.counties_named_in([gm.PKG / gm._NC_HEIR_ESTATE_PARCELS_REL]) == {("NC", "Greene")}
     credit = gm._nc_heir_estate_parcels_credit()
     assert ("NC", "Cleveland") in credit and ("SC", "York") in credit
     assert ("NC", "Hoke") in credit
     assert ("NC", "Lenoir") in credit
-    assert len(credit) == 22
+    assert ("NC", "Carteret") in credit
+    assert len(credit) == 23
 
 
 def test_built_in_code_adds_nc_heir_estate_parcels_credit():
