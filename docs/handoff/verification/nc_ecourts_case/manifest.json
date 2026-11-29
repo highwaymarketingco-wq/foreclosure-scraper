@@ -1,19 +1,19 @@
 {
  "buckets": 2,
  "counts": {
-  "confirmed": 11406,
+  "confirmed": 11453,
   "refuted": 26,
-  "rows": 13037,
-  "stale": 1352,
+  "rows": 13085,
+  "stale": 1353,
   "unconfirmed": 253,
   "wall": 0
  },
- "generated_at": "2026-11-29T00:46:50Z",
+ "generated_at": "2026-11-29T01:21:48Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "SMB-LTSEO05",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-11-29T00:46:50Z",
+  "at": "2026-11-29T01:21:47Z",
   "county": null,
   "host": "SMB-LTSEO05",
   "max_rows": 50,
@@ -23,7 +23,7 @@
    "requests": {
     "gis.charlottenc.gov": 100,
     "maps.spartanburgcounty.org": 50,
-    "portal-nc.tylertech.cloud": 42,
+    "portal-nc.tylertech.cloud": 41,
     "roster:pickens-so-sc.zuercherportal.com": 1,
     "services.nconemap.gov": 50,
     "www.courtlistener.com": 2
@@ -31,39 +31,39 @@
   },
   "result": {
    "checked": 50,
-   "confirmed": 45,
-   "stale": 3,
+   "confirmed": 47,
+   "stale": 1,
    "unconfirmed": 2
   },
-  "seconds": 591,
+  "seconds": 590,
   "selection": {
    "applies": 25671,
-   "due_new": 12987,
+   "due_new": 12939,
    "due_retry": 162,
    "due_ttl": 670,
    "not_due_retry": 102,
-   "not_due_ttl": 11750
+   "not_due_ttl": 11798
   },
   "source": null,
   "tier": null
  },
- "rows": 13037,
+ "rows": 13085,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 8078415,
+   "bytes": 8100309,
    "file": "000.json",
-   "rows": 6561,
-   "sha256": "d17b6d558793beaa38c8aac9a514a7f63c2d813475eb0db201871e535f586737"
+   "rows": 6579,
+   "sha256": "17fc15ffff73dc8eb62489cdf5d7702d35e54ed574545747ab8d98859eab39f0"
   },
   {
    "bucket": 1,
-   "bytes": 7978783,
+   "bytes": 8015418,
    "file": "001.json",
-   "rows": 6476,
-   "sha256": "6cbc4524ec5df285f7cb395a575f9fdafa331700d87e7ac69857515e9ae85cb7"
+   "rows": 6506,
+   "sha256": "43af379d56909e3888deab2106073a83455b0ae0882ec90d909a98ba268b0e69"
   }
  ],
  "signal": "nc_ecourts_case",
