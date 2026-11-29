@@ -1,19 +1,19 @@
 {
  "buckets": 2,
  "counts": {
-  "confirmed": 11032,
+  "confirmed": 11082,
   "refuted": 99,
-  "rows": 11374,
+  "rows": 11424,
   "stale": 83,
   "unconfirmed": 160,
   "wall": 0
  },
- "generated_at": "2026-11-29T04:36:31Z",
+ "generated_at": "2026-11-29T05:21:36Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "SMB-LTSEO05",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-11-29T04:36:30Z",
+  "at": "2026-11-29T05:21:34Z",
   "county": null,
   "host": "SMB-LTSEO05",
   "max_rows": 50,
@@ -23,7 +23,7 @@
    "requests": {
     "gis.charlottenc.gov": 100,
     "maps.spartanburgcounty.org": 50,
-    "portal-nc.tylertech.cloud": 42,
+    "portal-nc.tylertech.cloud": 35,
     "roster:pickens-so-sc.zuercherportal.com": 1,
     "services.nconemap.gov": 50,
     "www.courtlistener.com": 2
@@ -31,40 +31,38 @@
   },
   "result": {
    "checked": 50,
-   "confirmed": 47,
-   "stale": 2,
-   "unconfirmed": 1
+   "confirmed": 50
   },
-  "seconds": 570,
+  "seconds": 555,
   "selection": {
    "applies": 140892,
-   "due_new": 128537,
+   "due_new": 128486,
    "due_retry": 16,
    "due_version": 1,
-   "not_due_retry": 153,
-   "not_due_ttl": 12185,
-   "same_property_queued": 8
+   "not_due_retry": 155,
+   "not_due_ttl": 12234,
+   "same_property_queued": 7
   },
   "source": null,
   "tier": null
  },
- "rows": 11374,
+ "rows": 11424,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 6079133,
+   "bytes": 6101138,
    "file": "000.json",
-   "rows": 5730,
-   "sha256": "2688189998d211322875276d5ccbf6dd7bcf2fab158851eb51fa93460e37289e"
+   "rows": 5754,
+   "sha256": "324513874daec16a1a2982fd4d63f4484177c03e31e05bb5477829b67ba167af"
   },
   {
    "bucket": 1,
-   "bytes": 5953980,
+   "bytes": 5977896,
    "file": "001.json",
-   "rows": 5644,
-   "sha256": "80552a5454b44a81698d21e3ebac678a221ed8ea90635dea3ee7f7c59e237fce"
+   "rows": 5670,
+   "sha256": "53be0b3f664d30856d8ab3e7823fe840283c91ab1d764bee25f853ca59c661a0"
   }
  ],
  "signal": "elderly_disabled",
