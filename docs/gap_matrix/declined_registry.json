@@ -6609,6 +6609,14 @@
       "reason": "Pamlico's tax bill lookup (vdsinc.com/bill-lookup/?instance-id=pamlico-tax, found via web search -- gap_list's own source field only names the bare vdsinc.com domain, which answers no HTTP at all) is a RequireJS single-page app with a genuinely discoverable, command-based JSON API underneath (POST svr/bls, commands CONFIGURATION/LOOKUP_BILLS/GET_BILL_DETAILS/etc, a hardcoded security_token read straight out of the bundled JS -- no browser automation needed to find this). But every command, including the very first CONFIGURATION call, answers {\"rc\":1000,\"msg\":\"Your session is expired or could not be validated... check that cookies are enabled\"} even on a cold GET+POST with a shared cookie jar -- confirmed live 2026-11-29 the GET response sets NO Set-Cookie header at all, meaning the session token this API checks is generated/managed entirely by client-side JS execution (not a header this project's plain HTTP clients can replay). A different mechanism from the qPublic/WebForms __VIEWSTATE class of wall already declined elsewhere in this registry, but the same practical outcome: needs real browser automation to establish a session, which this project does not build for.",
       "confirmed_date": "2026-11-29",
       "confidence": "high"
+    },
+    {
+      "state": "SC",
+      "county": "Saluda",
+      "column": "vacant_lot",
+      "reason": "Own ArcGIS layer (parcel_cache.py PARCEL_LAYERS['Saluda']) was already re-checked live 2026-11-16 for this exact question: the Parcels table carries a LandUse text field, but only 181/15,601 parcels (1.2%) have any value, and a 15-row live sample of the populated ones was 15/15 \"Church\" -- a sparse institutional/exempt-use tag, not a vacant-vs-improved classifier. No improvement-value-equivalent field exists either (Tot_Assesd_Value is one combined figure, not split land/improvement). SqFt_Total exists on the same layer but is dead (only 1/15,601 nonzero per this county's own beds_baths/sqft declined entries, same root cause as those). All three usable signal shapes (text land_use, improvement $, living sqft) are confirmed unusable on this one layer -- this finding existed only as a parcel_cache.py comment and was never logged under vacant_lot specifically; logging it now so it is not re-chased.",
+      "confirmed_date": "2026-11-29",
+      "confidence": "high"
     }
   ]
 }
