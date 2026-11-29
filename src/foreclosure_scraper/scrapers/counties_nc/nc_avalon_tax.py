@@ -134,6 +134,37 @@ _COUNTY_SITES = {
         "state": "NC",
         "guid": "4abcb09d-6cfe-49c3-822c-55fd2ba718fb",
     },
+    # ADDED 2026-11-29 (hermes_handoff gap-sweep follow-up on McDowell's multi_year_delinquent_tax/
+    # rollback_exposure/atty_tax_verified_confirmed wall): docs/enumeration/enum_McDowell.md's own
+    # SWEEP 6/7 already found and live-tested this exact per-county data guid off mcdowellnctax.com's
+    # own homepage bundle (cloudfront.net/css/2e2e0f49.../), with a real live POST returning 647
+    # "SMITH"/2025 unpaid bills (owner, mailing address, situs, parcel, $ due) -- the same Catalis
+    # Avalon/Wildfire platform as Lincoln and the five 2026-11-17 counties above -- but it was never
+    # added here, so the scraper has never actually read it. Re-confirmed live 2026-11-29: the guid
+    # is still present on the current homepage (identical string), so this registration is correct
+    # today, not stale. NOT yet verified end-to-end past that: this file's own CloudFront host
+    # (d1ebsyxxbc7tep.cloudfront.net) is CURRENTLY answering every request with a hard 403 "Request
+    # blocked" (re-confirmed live 2026-11-29 for BOTH this guid and Lincoln's own long-pinned one,
+    # identical error body) -- the same vendor-wide WAF wall already documented above for Stanly/
+    # Martin/Northampton/Hertford/Lenoir, not a problem with this guid or this county. McDowell's
+    # OTHER tax-search presence, bttaxpayerportal.com/ITSPublicMD (counties_nc.nc_its_public_tax.py
+    # does NOT cover it), is a DIFFERENT vendor entirely and was checked separately: it is a real,
+    # live, correctly-named tenant (already used read-only by enrichment_assessor_photo.py for
+    # property-card photos), but its own TaxBillSearch route throws a server-side ASP.NET "Runtime
+    # Error" (HTTP 500, reproduced twice) -- its nav menu and footer show only "Basic Search" /
+    # "Version: 1.0.1.0", the SAME old-build product tier as the already-declared-unreadable Clay/
+    # Swain/Gates portals in that file's UNREADABLE_PORTALS, with no tax-bill-balance module at all.
+    # That is a vendor product-tier gap, not a wiring bug, and adding McDowell there would just 500
+    # on every run for no rows -- deliberately NOT done. This Avalon registration is the one real
+    # free alternative for McDowell's tax-balance signal; wiring it in now is zero-risk by the same
+    # reasoning as the block above (an inert, correctly-configured entry that logs a block signal
+    # and contributes nothing while CloudFront is blocking it, then lights up automatically the
+    # moment that project-wide wall clears, with no further wiring).
+    "mcdowell": {
+        "url": "https://mcdowellnctax.com",
+        "state": "NC",
+        "guid": "2e2e0f49-98ab-4085-b874-0143aacc62ac",
+    },
 }
 
 _CLOUDFRONT_BASE = "https://d1ebsyxxbc7tep.cloudfront.net"

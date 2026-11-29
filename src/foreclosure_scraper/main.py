@@ -828,7 +828,9 @@ DATELESS_OK_SOURCES = {
     # board, independent of the retention fix. Without this, the AGE_EXEMPT_SOURCES addition for
     # these three is a no-op -- the row never gets far enough to need retaining.
     "counties_nc.wnc_rod_foreclosure_starts",    # pre-sale substitution-of-trustee lane; no sale date yet
-    "counties_nc.nc_rod_captcha",                # CCS DevExpress NOD/NOS sweep; no sale type captured at all
+    "counties_nc.nc_rod_captcha",                # 9-county CAPTCHA-gated ROD sweep (Wake/Durham Tyler Self-Service,
+                                                   # Brunswick math-captcha, Iredell/Craven/Greene/Harnett/Randolph/
+                                                   # Stokes CCS DevExpress); no sale type captured at all
     "counties_sc.sc_rod_walled",                 # Beaufort/Clarendon/Jasper ROD lien/probate/foreclosure-start sweep
     # 2026-05 expansion — new sources added in this PR. Without these
     # entries, _active_only would drop their listings whenever sale_date
