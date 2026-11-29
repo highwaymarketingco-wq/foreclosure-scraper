@@ -24,8 +24,13 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 from pathlib import Path
+
+# The board (5,913 MB) is over patch_existing_rows()'s own BOARD_PATCH_MAX_SOURCE_MB
+# ceiling (2,300 MB) -- every batch needs this set, not just the first attempt that hit it.
+os.environ.setdefault("BOARD_PATCH_ALLOW_LARGE", "1")
 
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "src"))
