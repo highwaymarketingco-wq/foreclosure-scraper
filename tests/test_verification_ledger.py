@@ -163,6 +163,50 @@ def test_publish_is_skipped_with_handoff_push_0(monkeypatch, tmp_path):
     assert L.publish_ledgers([tmp_path / "x.json"], "msg") == ("skipped", "HANDOFF_PUSH=0")
 
 
+def _git_init(repo, *args):
+    import subprocess
+    subprocess.run(["git", *args], cwd=repo, capture_output=True, check=True)
+
+
+def test_board_payload_dirty_detects_an_uncommitted_payload_file(tmp_path, monkeypatch):
+    """THE BUG (2026-11-28/29, two confirmed live incidents, two orphaned git stashes).
+    publish_ledgers()'s own pull --rebase --autostash (and the same call in
+    scripts/run_stealth_sources.py / scripts/sos_agent_refresh.py) stashes any dirty
+    board-payload file before rebasing; when the pop conflicts the change is stranded, not
+    restored. This is the guard that must now fire before any of those three calls."""
+    repo = tmp_path
+    _git_init(repo, "init", "-q")
+    _git_init(repo, "config", "user.email", "t@t.com")
+    _git_init(repo, "config", "user.name", "T")
+    (repo / "docs").mkdir()
+    (repo / "docs" / "board.manifest.json").write_text("{}")
+    _git_init(repo, "add", "-A")
+    _git_init(repo, "commit", "-q", "-m", "init")
+
+    # Mock the path-listing subprocess call (board_payload_paths needs the real project's
+    # scripts/ directory, not this scratch repo) so only the git-status half is exercised live.
+    import subprocess as _subprocess
+    real_run = _subprocess.run
+
+    def _fake_run(cmd, *a, **k):
+        if isinstance(cmd, list) and cmd[:2] == ["bash", "-c"]:
+            class _R:
+                stdout = "docs/board.manifest.json\n"
+            return _R()
+        return real_run(cmd, *a, **k)
+
+    monkeypatch.setattr(L.subprocess, "run", _fake_run)
+
+    assert L._board_payload_dirty(repo) is False   # clean right after commit
+
+    (repo / "docs" / "board.manifest.json").write_text('{"changed": true}')
+    assert L._board_payload_dirty(repo) is True   # another process's uncommitted write
+
+    _git_init(repo, "add", "-A")
+    _git_init(repo, "commit", "-q", "-m", "second")
+    assert L._board_payload_dirty(repo) is False   # committed again -- clean once more
+
+
 def test_a_shared_address_never_joins_two_different_parcels():
     """The 2026-10-06 recheck: rows on different parcels that share an address key must not
     land in (or re-key) one another's entry."""
