@@ -616,6 +616,54 @@ def test_a_robeson_parcel_id_block_survives_enrich_tax_owed(monkeypatch):
     assert li.raw["tax_owed"]["balance"] == 410.22   # Pass B now gets a chance to read it
 
 
+def test_vance_detail_fetch_is_skipped_not_attempted(monkeypatch):
+    """Vance's taxbill.cfm (the second hop for a real dollar amount) returns a genuine
+    server-side HTTP 500 for every bill, confirmed live 2026-11-29 -- 371/371 attempts failed
+    across a full-population backfill the same day. Skipping it (rather than attempting and
+    recording the failure every run) means Vance's own search page must still answer normally
+    (bills parse, years_unpaid/status/assessed_value land) while the client never even tries
+    the known-dead detail hop."""
+    import httpx
+
+    class _Resp:
+        def __init__(self, text):
+            self.text, self.status_code = text, 200
+
+        def raise_for_status(self):
+            pass
+
+    calls: list[str] = []
+
+    class _FakeClient:
+        def __init__(self, *a, **k):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *a):
+            return False
+
+        async def get(self, url, *a, **k):
+            calls.append(url)
+            if "taxbill.cfm" in url:
+                raise AssertionError("fetch_detail must not call Vance's walled detail page")
+            unpaid = _ROW_2026_PAID.replace("images/bill_paid.gif", "images/bill_open.gif")
+            return _Resp(_page(unpaid, count=13))
+
+    import foreclosure_scraper.enrichment_ustaxdata_tax_search as mod
+    monkeypatch.setattr(mod.asyncio, "sleep", _no_sleep)
+    monkeypatch.setattr(httpx, "AsyncClient", _FakeClient)
+
+    li = _li(parcel="0210 06002", county="Vance")
+    stats = asyncio.run(enrich_ustaxdata([li]))
+
+    assert stats["bills_detail_fetched"] == 0 and stats["bills_detail_errors"] == 0
+    assert "ustaxdata_delinquent_tax" in li.raw
+    assert li.raw["ustaxdata_delinquent_tax"]["years_unpaid"] == [2026]
+    assert not any("taxbill.cfm" in u for u in calls)
+
+
 def test_enrich_ustaxdata_name_search_unconfirmed_does_not_fabricate_a_match(monkeypatch):
     """A real result set with no address-confirmed account must stamp "unconfirmed", not
     silently adopt the first (possibly wrong-person) row."""

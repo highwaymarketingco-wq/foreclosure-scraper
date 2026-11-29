@@ -153,6 +153,21 @@ TENANTS: dict[str, str] = {
     "Vance": "https://vance.ustaxdata.com/taxlist.cfm",
 }
 
+#: Vance's taxbill.cfm (the second-hop detail fetch bill_detail_url() builds for a real dollar
+#: amount) returns a genuine server-side HTTP 500 ("We're sorry - An Error Occurred") for every
+#: bill, confirmed live 2026-11-29 (a real account/billNo/TaxYear from a just-fetched board row,
+#: curl directly against vance.ustaxdata.com -- not a URL-construction bug on this side, the
+#: taxlist.cfm search page itself works fine). bills_detail_errors=371/371 attempts across a
+#: full-population backfill the same day. This is an external vendor wall specific to this one
+#: tenant's detail page, not Robeson's (whose taxbill.cfm answers normally) -- Vance rows get
+#: years_unpaid / status / assessed_value same as any tenant, just never a real balance/
+#: total_due from this hop, and enrich_tax_owed's Pass B (which needs a money field) correctly
+#: finds nothing to stamp as a result. Skipped below instead of attempted-and-failed every run
+#: (saves 300+ guaranteed-500 requests per full pass); not retried automatically -- recheck by
+#: hand on a later day if this ever matters (the search page itself staying up makes a
+#: transient outage plausible, not a permanent shutdown).
+_DETAIL_WALLED_TENANTS = frozenset({"vance"})
+
 #: Same vendor, parcel-id search REJECTED (board parcel_id doesn't match this vendor's own
 #: account numbering, confirmed live: both are real, live "0 Records" searches, not a fetch
 #: error) -- kept so nobody re-tries a parcelNum search without reading NAME_SEARCH_TENANTS
@@ -398,6 +413,8 @@ async def enrich_ustaxdata(listings: Iterable[Listing]) -> dict:
     async with httpx.AsyncClient(timeout=30.0, headers={"User-Agent": _UA},
                                  follow_redirects=True) as c:
         async def fetch_detail(li: Listing, bill: dict) -> None:
+            if _county_key(li.county) in _DETAIL_WALLED_TENANTS:
+                return
             url = bill_detail_url(li.county, bill.get("account"), bill.get("bill_no"), bill.get("year"))
             if not url:
                 return
