@@ -108,7 +108,31 @@ publish_push() {
     if _publish_timeout "${PUBLISH_FETCH_TIMEOUT:-300}" git -C "$PUBLISH_ROOT" fetch -q origin main >/dev/null 2>&1; then
       if [ "$(_publish_behind "$PUBLISH_ROOT")" -gt 0 ]; then
         # main moved. The rebase rewrites the working tree, so it needs the lock.
-        if board_lock_acquire "$PUBLISH_ROOT" "publish_rebase" "${PUBLISH_REBASE_WAIT:-600}" 1800; then
+        #
+        # SAFETY CHECK added 2026-11-29 (confirmed live incident): --autostash below
+        # stashes any OTHER dirty board-payload file before rebasing and is meant to
+        # pop it back after. When the rebase fails and falls into the `rebase --abort`
+        # branch, git does NOT re-apply that autostash -- `--abort` only restores what
+        # the rebase itself touched, not a stash made before it started. That orphaned
+        # stash is exactly what a concurrent board-patching script's uncommitted write
+        # looks like once lost: `git stash list` showed a real "autostash" entry
+        # (confirmed 2026-11-28 ~19:29) holding docs/listings_part_*.json.gz deltas and
+        # an unrelated script edit that several other processes had not yet committed.
+        # docs/listings_part_*.json.gz are large binaries multiple scripts patch
+        # continuously, so a rebase replaying diverged commits across them is likely to
+        # conflict on exactly this path -- the autostash pop is the one step with no
+        # fallback if that happens. If the board payload is dirty from someone ELSE'S
+        # in-progress write right now, skip the rebase for this run entirely rather
+        # than risk stashing their work into an orphan: the commit this function made
+        # stays local and the next publisher's push carries it (the same designed
+        # fallback already used when a push attempt fails outright, see this
+        # function's own docstring).
+        if command -v board_payload_paths >/dev/null 2>&1 && \
+           [ -n "$(board_payload_paths "$PUBLISH_ROOT" | while IFS= read -r _ppp; do
+                      [ -n "$_ppp" ] && git -C "$PUBLISH_ROOT" status --porcelain -- "$_ppp"
+                    done)" ]; then
+          PUBLISH_PUSH_OUT="skipped rebase: board payload has other uncommitted changes right now (safe deferral, not a failure)"
+        elif board_lock_acquire "$PUBLISH_ROOT" "publish_rebase" "${PUBLISH_REBASE_WAIT:-600}" 1800; then
           git -C "$PUBLISH_ROOT" rebase --autostash origin/main >/dev/null 2>&1 \
             || { git -C "$PUBLISH_ROOT" rebase --abort >/dev/null 2>&1; PUBLISH_PUSH_OUT="rebase onto origin/main failed"; }
           board_lock_release
