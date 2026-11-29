@@ -3,12 +3,12 @@
  "counts": {
   "confirmed": 0,
   "refuted": 0,
-  "rows": 7332,
+  "rows": 7382,
   "stale": 0,
   "unconfirmed": 0,
-  "wall": 7332
+  "wall": 7382
  },
- "generated_at": "2026-11-29T10:06:52Z",
+ "generated_at": "2026-11-29T11:30:18Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "SMB-LTSEO05",
  "kind": "verification_ledger_manifest",
@@ -42,16 +42,16 @@
   "source": null,
   "tier": null
  },
- "rows": 7332,
+ "rows": 7382,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 5563574,
+   "bytes": 5601624,
    "file": "000.json",
-   "rows": 7332,
-   "sha256": "0ca056c0884dc96aec09ecfeffd942633f7b3f8a6ea8ddaf46172206c78c9554"
+   "rows": 7382,
+   "sha256": "9e0454d8e0464b09ad41f6c0685e4331bdae61cf9f606030d3bf4eef2e0eb9f0"
   }
  ],
  "signal": "court_wall",

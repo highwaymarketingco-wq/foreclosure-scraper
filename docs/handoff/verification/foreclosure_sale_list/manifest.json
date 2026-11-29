@@ -8,7 +8,7 @@
   "unconfirmed": 80,
   "wall": 0
  },
- "generated_at": "2026-11-29T10:06:53Z",
+ "generated_at": "2026-11-29T11:32:37Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "SMB-LTSEO05",
  "kind": "verification_ledger_manifest",
@@ -55,7 +55,7 @@
    "bytes": 501267,
    "file": "000.json",
    "rows": 420,
-   "sha256": "8788b16c767a3e0e09b38f383c5fee781cd503a5bdbca9536660145f3179ea70"
+   "sha256": "a5a348dc67647f6c549272e819d77acccd46c3e3d6b6053e70dfe8a84aa21dac"
   }
  ],
  "signal": "foreclosure_sale_list",

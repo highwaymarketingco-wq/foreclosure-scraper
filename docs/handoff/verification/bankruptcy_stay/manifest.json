@@ -8,7 +8,7 @@
   "unconfirmed": 194,
   "wall": 0
  },
- "generated_at": "2026-11-29T10:06:50Z",
+ "generated_at": "2026-11-29T11:26:54Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "SMB-LTSEO05",
  "kind": "verification_ledger_manifest",
@@ -52,7 +52,7 @@
    "bytes": 630387,
    "file": "000.json",
    "rows": 571,
-   "sha256": "ef9698358f00467accaea5a5b319e2f67ea7220f4718383a65070c2aa98b108e"
+   "sha256": "e7aa78da3817aaed7ceb32c3fb43c37b86a4d68ac157fac62fba62e08977b503"
   }
  ],
  "signal": "bankruptcy_stay",

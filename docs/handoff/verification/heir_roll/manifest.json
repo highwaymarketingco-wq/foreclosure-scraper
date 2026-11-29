@@ -1,14 +1,14 @@
 {
  "buckets": 4,
  "counts": {
-  "confirmed": 19861,
+  "confirmed": 19891,
   "refuted": 11,
-  "rows": 20154,
+  "rows": 20184,
   "stale": 64,
   "unconfirmed": 218,
   "wall": 0
  },
- "generated_at": "2026-11-29T10:06:54Z",
+ "generated_at": "2026-11-29T11:34:36Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "SMB-LTSEO05",
  "kind": "verification_ledger_manifest",
@@ -46,37 +46,37 @@
   "source": null,
   "tier": null
  },
- "rows": 20154,
+ "rows": 20184,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 4893270,
+   "bytes": 4897064,
    "file": "000.json",
-   "rows": 5132,
-   "sha256": "97355f03305742d963ef5c0e1afd04d7191577fb7cf9fefd8bed6ffd6913b19a"
+   "rows": 5136,
+   "sha256": "816e286dba20d86aa399874a2c2d7f043ddd23eae9ab603f9cda2e800e0c72b0"
   },
   {
    "bucket": 1,
-   "bytes": 4772758,
+   "bytes": 4781263,
    "file": "001.json",
-   "rows": 5004,
-   "sha256": "5bae53081e15272f75ee785a3549fa36e94947da045fa820358f3ac972093f28"
+   "rows": 5013,
+   "sha256": "1e3c580182c4217a2467c677409ba9fbd2e0b5bb48d4a815df8b2ada88361f6f"
   },
   {
    "bucket": 2,
-   "bytes": 4770330,
+   "bytes": 4778869,
    "file": "002.json",
-   "rows": 5010,
-   "sha256": "48bd9668e478536f6cf7b0453a9f718f3bfb627c67efd19b9644a32836465026"
+   "rows": 5019,
+   "sha256": "2a9b9be6b42530626bef95c1eb5175817b27ab8e3b0289018f91293c00e172bf"
   },
   {
    "bucket": 3,
-   "bytes": 4775554,
+   "bytes": 4783182,
    "file": "003.json",
-   "rows": 5008,
-   "sha256": "a9908e4b61071e54e6c2e1c08e820a33d245069ab54a82defe4da5068e82211e"
+   "rows": 5016,
+   "sha256": "76c90663a41f84db1ed6fc33528dfb626a84f06c1dc8ad109974b57ad42c1ac9"
   }
  ],
  "signal": "heir_roll",

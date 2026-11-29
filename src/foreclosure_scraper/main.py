@@ -3562,6 +3562,19 @@ async def run_enrich_tail(st: TailState) -> dict:
     except Exception:
         log.error("alamance_tax.failed", traceback=traceback.format_exc())
 
+    # Yancey NC CAMA/assessor database (yancey.ias-clt.com): fills bedrooms/bathrooms/
+    # living_sqft/year_built via a direct parcel_id search, no name/address matching
+    # needed. Not a tax source (confirmed CAMA-only, no delinquency data) -- does not
+    # feed multi_year_delinquent_tax/tax_owed, so ordering relative to those is moot.
+    # Gate off with FORECLOSURE_YANCEY_CAMA=0.
+    try:
+        from .enrichment_yancey_cama import enrich_yancey_cama
+        s = await _await_capped(enrich_yancey_cama(enriched), "yancey_cama")
+        if s:
+            enrichment_stats["yancey_cama"] = s
+    except Exception:
+        log.error("yancey_cama.failed", traceback=traceback.format_exc())
+
     # Gaston NC per-parcel tax search (DevNetWedge): multi-year unpaid-bill history, keyed by
     # the board's own parcel_id. Same reason as ustaxdata just above: must run BEFORE
     # enrich_tax_owed, which reads raw['multi_year_delinquent_tax']['total_due'] by exact key.
