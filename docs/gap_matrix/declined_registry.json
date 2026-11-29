@@ -6529,6 +6529,22 @@
       "reason": "Same underlying gap as this registry's own condemned/vacancy/vacant entries for Newberry (2026-11-17): the only confirmed GIS presence is the qPublic/Beacon parcel viewer (map.newberrycounty.net/parcel/), which exposes no accessible REST/JSON layer -- it is a stateful ASP.NET WebForms search page (see the heir_estate entry for this same county, same date, for the live-confirmed mechanism) that needs real browser automation to query, not a GET-able API. No parcel_cache.py entry exists for this county to read a land-use/zoning field from instead, and the obvious statewide GDIT ArcGIS fallback is a confirmed-dead vendor subscription (HTTP 403 SB_0006, this registry's lt_elderly_disabled entry, 2026-11-17). No source for a vacant-vs-improved signal exists for this county today.",
       "confirmed_date": "2026-11-29",
       "confidence": "high"
+    },
+    {
+      "state": "NC",
+      "county": "Chowan",
+      "column": "multi_year_delinquent_tax",
+      "reason": "taxonline.chowancountync.email is alive (HTTPS/443 times out at the TCP level -- a separate, unrelated host misconfiguration -- but plain HTTP/80 answers 200), but its real search page (/itsnet/BasicSearch.aspx, live-fetched 2026-11-29) is a classic stateful ASP.NET WebForms page: __VIEWSTATE/__EVENTTARGET hidden fields, a form that POSTs back to itself (action=\"BasicSearch.aspx\"). This is the SAME structural class of problem counties_sc.sc_qpublic.py's 2026-10-14 disable note already proved cannot be queried by a plain GET/POST -- it needs real form-fill-and-click browser automation, which this project does not build for (standing policy). This is an OLDER generation of the same \"ITS\" tax-portal vendor nc_its_public_tax.py already covers for Onslow/Graham/etc (its own PORTALS dict), but that module's working mechanism (GET -> JSON-returning TaxBillSearch/GetSearchTableData POSTs, no VIEWSTATE) is a NEWER build this county is not running -- Chowan cannot simply be added to that dict.",
+      "confirmed_date": "2026-11-29",
+      "confidence": "high"
+    },
+    {
+      "state": "NC",
+      "county": "Chowan",
+      "column": "rollback_exposure",
+      "reason": "Same underlying wall as this registry's multi_year_delinquent_tax entry for Chowan, same date: the only tax-bill source (taxonline.chowancountync.email/itsnet/BasicSearch.aspx) is a classic ASP.NET WebForms postback page (__VIEWSTATE/__EVENTTARGET), not queryable without real browser automation. No parcel_cache.py PARCEL_LAYERS entry exists for this county either (only a generic county-name-validity set membership, not a wired GIS layer) to read a present-use/deferred field from instead.",
+      "confirmed_date": "2026-11-29",
+      "confidence": "high"
     }
   ]
 }
