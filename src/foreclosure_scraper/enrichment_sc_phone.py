@@ -101,9 +101,20 @@ _WALLED_HINTS = ("people_search", "peoplesearch", "truepeople", "fastpeople")
 AGENT_SOURCES = frozenset({
     "homeharvest_agent", "homeharvest_office", "notice_contact_attorney", "ocr_legal_notice",
 })
-_AGENT_MATCHES = frozenset({"attorney", "attorney_in_notice", "trustee", "listing_agent"})
+#: 2026-11-29: added "self_filed_lien_agent_appointment" after live sampling found this
+#: match value's "owner block" text is routinely a third-party lien-filing SERVICE's own
+#: contact (e.g. one phone shared across 32 distinct, unrelated owner_name values on
+#: self_filed_lien_agent_appointment rows) -- not reliably the property owner's own number,
+#: despite OWNER_OWN_SOURCES below having trusted it unconditionally. 47.9% of all
+#: liensnc_filing phone rows board-wide sit behind a phone shared by 3+ distinct owners.
+_AGENT_MATCHES = frozenset({
+    "attorney", "attorney_in_notice", "trustee", "listing_agent",
+    "self_filed_lien_agent_appointment",
+})
 
-#: The owner's own number, from the owner block of a lien-agent appointment filing.
+#: Sources trusted, by provenance alone, as the owner's own number -- EXCEPT when the
+#: block's own `match` value is independently known to be agent-like (see _AGENT_MATCHES
+#: and _is_agent below, which checks match before this source-level trust applies).
 OWNER_OWN_SOURCES = frozenset({"liensnc_filing"})
 
 #: do_not_dial_reason values the gate wrote itself. Only these are cleared again when a phone
@@ -430,13 +441,16 @@ def _is_walled(source: str) -> bool:
 
 def _is_agent(op: dict) -> bool:
     src = str(op.get("source") or "")
+    # Match-based agent detection overrides source-level OWNER_OWN_SOURCES trust: a known
+    # agent-like match value (e.g. self_filed_lien_agent_appointment) is not the owner's own
+    # number regardless of which source produced it.
+    if str(op.get("match") or "").lower() in _AGENT_MATCHES:
+        return True
     if src in OWNER_OWN_SOURCES:
         return False
     if op.get("role") == "agent":
         return True
-    if src in AGENT_SOURCES or src.startswith("raw."):
-        return True
-    return str(op.get("match") or "").lower() in _AGENT_MATCHES
+    return src in AGENT_SOURCES or src.startswith("raw.")
 
 
 def phone_lane(op) -> str:
@@ -475,11 +489,10 @@ def owner_phone_block_reason(op) -> Optional[str]:
     if op.get("do_not_dial"):
         return str(op.get("do_not_dial_reason") or "do_not_dial")
     src = str(op.get("source") or "")
-    if src not in OWNER_OWN_SOURCES:
-        if _is_walled(src):
-            return WALLED_REASON
-        if _is_agent(op):
-            return "agent_contact"
+    if _is_agent(op):
+        return "agent_contact"
+    if src not in OWNER_OWN_SOURCES and _is_walled(src):
+        return WALLED_REASON
     if src in XREF_SOURCES and op.get("identity_check") != CORROBORATED:
         return GATE_REASON_PREFIX + str(op.get("identity_check") or "unchecked")
     return None
@@ -605,8 +618,10 @@ def flag_lane_phones(listings, apply: bool = False) -> dict:
     * A people-search phone (owner_phone source free_people_search, and every raw.free_phones
       entry) gets do_not_dial True: that lane is walled.
     * A listing-agent, office, attorney or trustee phone gets role "agent": it is a contact
-      for the sale, never counted as the owner's number.
-    liensnc_filing (the owner's own number) is never touched. apply=False counts only.
+      for the sale, never counted as the owner's number. Since 2026-11-29 this also covers
+      liensnc_filing phones matched "self_filed_lien_agent_appointment" -- live sampling found
+      this match value is routinely a third-party lien-filing service's own shared contact,
+      not the owner's; see _AGENT_MATCHES. apply=False counts only.
     """
     stats = {"applied": bool(apply), "scanned": 0, "owner_phones": 0, "walled_flagged": 0,
              "free_phones_flagged": 0, "agent_tagged": 0, "changed": 0}
@@ -619,18 +634,17 @@ def flag_lane_phones(listings, apply: bool = False) -> dict:
         if isinstance(op, dict) and op.get("phone"):
             stats["owner_phones"] += 1
             src = str(op.get("source") or "")
-            if src not in OWNER_OWN_SOURCES:
-                if _is_walled(src):
-                    b = op if apply else dict(op)
-                    t = _set(b, "do_not_dial", True)
-                    t |= _set(b, "do_not_dial_reason", WALLED_REASON)
-                    stats["walled_flagged"] += 1
-                    stats["changed"] += t
-                elif _is_agent(op):
-                    b = op if apply else dict(op)
-                    t = _set(b, "role", "agent")
-                    stats["agent_tagged"] += 1
-                    stats["changed"] += t
+            if src not in OWNER_OWN_SOURCES and _is_walled(src):
+                b = op if apply else dict(op)
+                t = _set(b, "do_not_dial", True)
+                t |= _set(b, "do_not_dial_reason", WALLED_REASON)
+                stats["walled_flagged"] += 1
+                stats["changed"] += t
+            elif _is_agent(op):
+                b = op if apply else dict(op)
+                t = _set(b, "role", "agent")
+                stats["agent_tagged"] += 1
+                stats["changed"] += t
         fp = raw.get("free_phones")
         if isinstance(fp, list):
             for entry in fp:
