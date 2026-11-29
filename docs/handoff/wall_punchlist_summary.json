@@ -1,7 +1,7 @@
 {
- "board_rows": 636657,
+ "board_rows": 637669,
  "by_category": {
-  "uncovered": 165735,
+  "uncovered": 166747,
   "wall": 22472
  },
  "format_version": 1,
@@ -18,7 +18,7 @@
   },
   "comps": {
    "entries": 9559,
-   "generated_at": "2026-11-29T10:41:38Z"
+   "generated_at": "2026-11-29T10:56:50Z"
   },
   "court_wall": {
    "entries": 7332,
@@ -73,7 +73,7 @@
    "generated_at": "2026-11-29T10:06:51Z"
   }
  },
- "listings": 188207,
+ "listings": 189219,
  "uncovered": {
   "by_scraper_source": {
    "city_websites.charlotte_open_data": 4585,
@@ -95,12 +95,12 @@
    "counties_nc.lincoln_vacant": 13232,
    "counties_nc.mcdowell_probate": 378,
    "counties_nc.nc_county_pdf_delinquent_tax": 3200,
+   "counties_nc.nc_its_public_tax": 1012,
    "counties_nc.polk_tax": 1622,
    "counties_nc.transylvania_vacant": 10883,
    "counties_sc.charleston_delinquent_tax": 1757,
    "counties_sc.charleston_energov_history": 2324,
    "counties_sc.charleston_tax_sale_xlsx": 2393,
-   "counties_sc.georgetown_civicengage": 353,
    "counties_sc.sc_probate_notices.yourpickenscounty": 442,
    "counties_sc.sc_public_index": 2517,
    "counties_sc.sc_public_notices": 411,
