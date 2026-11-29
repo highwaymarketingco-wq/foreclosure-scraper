@@ -545,6 +545,10 @@ PARCEL_LAYERS: dict[str, dict] = {
         # a land_use/class field exists here at all. Not the same problem the
         # 2026-10-29 session scoped (it never got far enough to check); re-try once
         # the host answers again.
+        # RE-CONFIRMED STILL DOWN 2026-11-29 (13 days later, same signature -- HTTP 000,
+        # full connection timeout, not a 403/block). This is a genuine, persistent
+        # outage, not a transient blip. Next recheck should be at least several more
+        # days out, not every session.
         "state": "SC",
         "url": "https://gis.aecomonline.net/arcgis/rest/services/CalhounCO/Parcel/MapServer/2/query",
         "id_fields": ["TMS"],
