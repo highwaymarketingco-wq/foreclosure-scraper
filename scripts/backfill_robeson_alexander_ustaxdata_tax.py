@@ -202,8 +202,13 @@ def main() -> int:
 
     import contextlib
     import os
+    # wait=/poll= added 2026-11-29: this script holds the lock for its whole scan+fetch+write,
+    # and a bare board_lock() with no wait raises BoardLockBusy immediately on ordinary
+    # contention, discarding a fully-completed live-fetch batch (confirmed live on
+    # backfill_vance_ustaxdata_tax.py's own identical lock call the same day -- this one got
+    # lucky twice, not fixed). Same pattern as every other backfill this session.
     lock = (contextlib.nullcontext() if args.dry_run
-            else board_lock(REPO, owner="robeson_alexander_ustaxdata_backfill"))
+            else board_lock(REPO, owner="robeson_alexander_ustaxdata_backfill", wait=600, poll=10))
     with lock:
         candidates, total_rows, ambiguous = _collect_candidates(docs)
         print(f"board rows streamed: {total_rows:,}")
