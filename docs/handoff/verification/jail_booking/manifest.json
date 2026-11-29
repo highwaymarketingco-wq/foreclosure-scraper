@@ -8,12 +8,12 @@
   "unconfirmed": 219,
   "wall": 0
  },
- "generated_at": "2026-11-29T09:36:36Z",
+ "generated_at": "2026-11-29T10:06:54Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "SMB-LTSEO05",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-11-29T09:36:36Z",
+  "at": "2026-11-29T10:06:54Z",
   "county": null,
   "host": "SMB-LTSEO05",
   "max_rows": 50,
@@ -21,31 +21,23 @@
   "requests": {
    "errors": {},
    "requests": {
-    "gis.charlottenc.gov": 100,
+    "gis.charlottenc.gov": 98,
     "maps.spartanburgcounty.org": 50,
-    "portal-nc.tylertech.cloud": 34,
-    "roster:74.218.167.200": 1,
-    "roster:cherokee-so-sc.zuercherportal.com": 1,
-    "roster:inmatesinjail.yorkcountygov.com": 1,
-    "roster:laurens-911-sc.zuercherportal.com": 1,
-    "roster:mecksheriffweb.mecklenburgcountync.gov": 1,
-    "roster:oconee-so-sc.zuercherportal.com": 1,
+    "portal-nc.tylertech.cloud": 39,
     "roster:pickens-so-sc.zuercherportal.com": 1,
-    "roster:tepsweb.cityofgastonia.com": 1,
     "services.nconemap.gov": 50,
     "www.courtlistener.com": 2
    }
   },
   "result": {
-   "checked": 42,
-   "unconfirmed": 42
+   "checked": 1,
+   "unconfirmed": 1
   },
-  "seconds": 592,
+  "seconds": 609,
   "selection": {
    "applies": 907,
-   "due_retry": 41,
    "due_ttl": 1,
-   "not_due_retry": 165,
+   "not_due_retry": 206,
    "not_due_ttl": 700
   },
   "source": null,
@@ -60,7 +52,7 @@
    "bytes": 1319202,
    "file": "000.json",
    "rows": 984,
-   "sha256": "c276fb34ddd32333aa44e812499d10b04217d83a04a0b489d4d53263fceac0eb"
+   "sha256": "fb9ce74a45fed80f090774ebcf8b53642343be43ba84499b796da369e0e82ad7"
   }
  ],
  "signal": "jail_booking",
