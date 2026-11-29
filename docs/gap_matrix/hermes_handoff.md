@@ -1,12 +1,12 @@
 # Hermes hand-off -- the walled bucket, triaged
 
-Generated from `gap_list_2026-11-24.csv`. Regenerate with `python scripts/hermes_handoff.py` any time the gap list changes -- this file is a derived view, not hand-maintained.
+Generated from `gap_list_2026-11-29.csv`. Regenerate with `python scripts/hermes_handoff.py` any time the gap list changes -- this file is a derived view, not hand-maintained.
 
 Only **Hermes lane** (CAPTCHA or a required login) actually goes to Hermes. **Bot-wall, build in-house** is ordinary scraper work for this project (existing WAF-bypass/stealth-browser code, applied per-site) -- not a Hermes hand-off. The last two piles need a human policy call or a scheduled recheck, not a scraper at all -- see this script's own module docstring for why.
 
 ## 1. Hermes lane -- CAPTCHA or required login
 
-509 cells, 1,126,823 est_rows_affected combined.
+509 cells, 1,130,893 est_rows_affected combined.
 
 | state | county | column | est_rows | reason | source |
 |---|---|---|---|---|---|
@@ -116,6 +116,9 @@ Only **Hermes lane** (CAPTCHA or a required login) actually goes to Hermes. **Bo
 | NC | Carteret | usps_vacancy | 2,469 | HUD USPS vacancy data needs a registered login | statewide: HUD USPS vacancy data needs a registered login |
 | NC | McDowell | atty_tax_verified_confirmed | 2,468 | CAPTCHA | tax/property card: www.bttaxpayerportal.com |
 | NC | Rockingham | usps_vacancy | 2,311 | HUD USPS vacancy data needs a registered login | statewide: HUD USPS vacancy data needs a registered login |
+| NC | Surry | heir_naming_publication | 2,299 | no Column paper in this county; ncnotices.com bodies are CAPTCHA-walled | statewide: no Column paper in this county; ncnotices.com bod |
+| NC | Surry | quiet_title | 2,299 | no Column paper in this county; ncnotices.com bodies are CAPTCHA-walled | statewide: no Column paper in this county; ncnotices.com bod |
+| NC | Surry | usps_vacancy | 2,299 | HUD USPS vacancy data needs a registered login | statewide: HUD USPS vacancy data needs a registered login |
 | NC | Orange | probate | 2,289 | CAPTCHA | probate: portal-nc.tylertech.cloud |
 | NC | Harnett | probate | 2,260 | CAPTCHA | probate: portal-nc.tylertech.cloud |
 | NC | Lincoln | atty_tax_verified_confirmed | 2,228 | CAPTCHA | tax/property card: www.lincolncountytax.com |
@@ -144,6 +147,7 @@ Only **Hermes lane** (CAPTCHA or a required login) actually goes to Hermes. **Bo
 | NC | Wayne | usps_vacancy | 1,860 | HUD USPS vacancy data needs a registered login | statewide: HUD USPS vacancy data needs a registered login |
 | SC | Jasper | atty_rod_lien_checked | 1,846 | CAPTCHA | register: Courthouse Computer Systems (CCHS) Registrar us6.c |
 | SC | Jasper | usps_vacancy | 1,846 | HUD USPS vacancy data needs a registered login | statewide: HUD USPS vacancy data needs a registered login |
+| NC | Surry | probate | 1,800 | CAPTCHA | probate: portal-nc.tylertech.cloud |
 | NC | Yadkin | usps_vacancy | 1,756 | HUD USPS vacancy data needs a registered login | statewide: HUD USPS vacancy data needs a registered login |
 | NC | Madison | usps_vacancy | 1,715 | HUD USPS vacancy data needs a registered login | statewide: HUD USPS vacancy data needs a registered login |
 | NC | Person | heir_naming_publication | 1,699 | no Column paper in this county; ncnotices.com bodies are CAPTCHA-walled | statewide: no Column paper in this county; ncnotices.com bod |
@@ -179,9 +183,6 @@ Only **Hermes lane** (CAPTCHA or a required login) actually goes to Hermes. **Bo
 | NC | Washington | probate | 1,323 | CAPTCHA | probate: portal-nc.tylertech.cloud |
 | SC | Greenwood | usps_vacancy | 1,303 | HUD USPS vacancy data needs a registered login | statewide: HUD USPS vacancy data needs a registered login |
 | NC | Caswell | usps_vacancy | 1,294 | HUD USPS vacancy data needs a registered login | statewide: HUD USPS vacancy data needs a registered login |
-| NC | Surry | heir_naming_publication | 1,287 | no Column paper in this county; ncnotices.com bodies are CAPTCHA-walled | statewide: no Column paper in this county; ncnotices.com bod |
-| NC | Surry | quiet_title | 1,287 | no Column paper in this county; ncnotices.com bodies are CAPTCHA-walled | statewide: no Column paper in this county; ncnotices.com bod |
-| NC | Surry | usps_vacancy | 1,287 | HUD USPS vacancy data needs a registered login | statewide: HUD USPS vacancy data needs a registered login |
 | NC | Haywood | usps_vacancy | 1,268 | HUD USPS vacancy data needs a registered login | statewide: HUD USPS vacancy data needs a registered login |
 | SC | Newberry | atty_deed_ref | 1,253 | login | register index: newberrysc.avenuinsights.com |
 | SC | Newberry | atty_rod_lien_checked | 1,253 | login | register: Neumo Records Management (formerly Avenu Insights  |
@@ -209,13 +210,12 @@ Only **Hermes lane** (CAPTCHA or a required login) actually goes to Hermes. **Bo
 | NC | Person | probate | 1,064 | CAPTCHA | probate: portal-nc.tylertech.cloud |
 | NC | Sampson | usps_vacancy | 1,041 | HUD USPS vacancy data needs a registered login | statewide: HUD USPS vacancy data needs a registered login |
 | NC | Jackson | quiet_title | 981 | no Column paper in this county; ncnotices.com bodies are CAPTCHA-walled | statewide: no Column paper in this county; ncnotices.com bod |
-| NC | Jackson | usps_vacancy | 981 | HUD USPS vacancy data needs a registered login | statewide: HUD USPS vacancy data needs a registered login |
 
 ...and 309 more rows in this pile (full set in the source gap_list CSV, filtered to this reason pattern).
 
 ## 2. Bot-wall, build in-house -- Cloudflare/WAF, not Hermes
 
-100 cells, 581,496 est_rows_affected combined.
+100 cells, 581,377 est_rows_affected combined.
 
 | state | county | column | est_rows | reason | source |
 |---|---|---|---|---|---|
@@ -241,7 +241,7 @@ Only **Hermes lane** (CAPTCHA or a required login) actually goes to Hermes. **Bo
 | NC | Polk | multi_year_delinquent_tax | 3,386 | bot check (Cloudflare/WAF) | tax/property card: www.polknc.gov |
 | NC | Polk | rollback_exposure | 3,386 | bot check (Cloudflare/WAF) | tax/property card: www.polknc.gov |
 | NC | Polk | tax_aging_surfaced | 3,386 | bot check (Cloudflare/WAF) | tax/property card: www.polknc.gov |
-| SC | Colleton | assessed_value | 3,323 | Cloudflare check on the county property card | county GIS: services1.arcgis.com |
+| SC | Colleton | assessed_value | 3,204 | Cloudflare check on the county property card | county GIS: services1.arcgis.com |
 | NC | Union | multi_year_delinquent_tax | 3,169 | bot check (Cloudflare/WAF) | tax/property card:  |
 | NC | Union | repeat_tax_loss | 3,169 | bot check (Cloudflare/WAF) | tax/property card:  |
 | NC | Union | rollback_exposure | 3,169 | bot check (Cloudflare/WAF) | tax/property card:  |
@@ -322,7 +322,7 @@ Only **Hermes lane** (CAPTCHA or a required login) actually goes to Hermes. **Bo
 
 ## 3. Human judgment call -- NOT a scrape target
 
-293 cells, 441,324 est_rows_affected combined.
+295 cells, 441,363 est_rows_affected combined.
 
 | state | county | column | est_rows | reason | source |
 |---|---|---|---|---|---|
@@ -494,10 +494,12 @@ Only **Hermes lane** (CAPTCHA or a required login) actually goes to Hermes. **Bo
 | NC | Henderson | lt_probate_notice | 23 | verifier is a declared wall | probate: portal-nc.tylertech.cloud |
 | SC | Union | divorce | 23 | verifier is a declared wall | statewide: SC family-court index terms forbid automation |
 | NC | Dare | lt_lis_pendens | 21 | verifier is a declared wall | statewide: NC eCourts Judgment Search (open JSON) + register |
+| NC | Watauga | multi_year_delinquent_tax | 21 | verifier is a declared wall | tax/property card: wataugacounty.org |
 | SC | Orangeburg | lt_lis_pendens | 21 | SC Public Index terms forbid automated querying | statewide: SC Public Index terms forbid automated querying |
 | SC | Berkeley | lt_probate_notice | 20 | verifier is a declared wall | probate: berkeleycountysc.gov |
 | SC | Lancaster | lt_lis_pendens | 19 | SC Public Index terms forbid automated querying | statewide: SC Public Index terms forbid automated querying |
 | NC | Burke | tax_aging_surfaced | 18 | verifier is a declared wall | tax/property card: lrcpwa.ncptscloud.com |
+| NC | Watauga | two_year_delinquent | 18 | verifier is a declared wall | tax/property card: wataugacounty.org |
 | SC | Georgetown | lt_lis_pendens | 18 | SC Public Index terms forbid automated querying | statewide: SC Public Index terms forbid automated querying |
 | SC | Anderson | divorce | 17 | verifier is a declared wall | statewide: SC family-court index terms forbid automation |
 | SC | Greenwood | lt_lis_pendens | 17 | SC Public Index terms forbid automated querying | statewide: SC Public Index terms forbid automated querying |
@@ -524,10 +526,8 @@ Only **Hermes lane** (CAPTCHA or a required login) actually goes to Hermes. **Bo
 | NC | Lenoir | lt_probate_notice | 5 | verifier is a declared wall | probate: portal-nc.tylertech.cloud |
 | NC | Pitt | lt_probate_notice | 5 | verifier is a declared wall | probate: portal-nc.tylertech.cloud |
 | NC | Rowan | lt_probate_notice | 5 | verifier is a declared wall | probate: portal-nc.tylertech.cloud |
-| SC | Jasper | lt_tax_lien | 5 | verifier is a declared wall | tax/property card: jaspercountydelinquenttax.qpaybill.com |
-| NC | Warren | lt_probate_notice | 4 | verifier is a declared wall | probate: portal-nc.tylertech.cloud |
 
-...and 93 more rows in this pile (full set in the source gap_list CSV, filtered to this reason pattern).
+...and 95 more rows in this pile (full set in the source gap_list CSV, filtered to this reason pattern).
 
 ## 4. Stale scope -- needs a periodic recheck, not a wall
 

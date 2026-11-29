@@ -61,6 +61,7 @@ from tenacity import AsyncRetrying, retry_if_exception_type, stop_after_attempt,
 
 from ...base_scraper import BaseScraper
 from ...models import Listing, ListingType, PropertyKind
+from ...validation import NC_COUNTIES as _ALL_NC_COUNTIES
 
 log = structlog.get_logger()
 
@@ -70,21 +71,30 @@ PORTAL_BASE = "https://portal-nc.tylertech.cloud/Portal"
 SEARCH_URL = f"{PORTAL_BASE}/Home/Dashboard/29"
 ROOT = "https://portal-nc.tylertech.cloud"
 
-# NC footprint counties for the eCourts SmartSearch estates track. Mirrors
-# nc_ecourts_lis_pendens.TARGET_COUNTIES exactly so the two eCourts tracks
-# stay in lockstep: 11 WNC/foothills + 5 coastal. Tyler indexes each as
-# "<County> District Court" / "<County> Superior Court"; estates are filed
-# on the Special Proceedings / Estates side of District Court.
-TARGET_COUNTIES = [
-    "Rutherford", "Cleveland", "Henderson", "Polk", "Gaston",
-    "Buncombe", "Transylvania", "McDowell", "Lincoln",
-    "Mitchell", "Burke",
-    # COASTAL NC track (re-admitted via the oceanfront gate once geocoded).
-    "Brunswick", "Pender", "Onslow", "Carteret", "Dare",
-    # 2026-08-19 — sync with lis_pendens TARGET_COUNTIES (remaining coastal NC).
-    "Currituck", "Hyde", "New Hanover",
-    "Beaufort", "Craven", "Pamlico",
-]
+# NC footprint counties for the eCourts SmartSearch estates track.
+#
+# FIXED 2026-11-29: this comment used to say "mirrors nc_ecourts_lis_pendens.
+# TARGET_COUNTIES exactly" and hardcoded the old 20-county WNC/foothills +
+# coastal subset. That stopped being true on 2026-09-23, when
+# nc_ecourts_lis_pendens.py was deliberately widened to
+# `sorted(_ALL_NC_COUNTIES)` (all ~100 NC counties, from validation.py) --
+# this module was never updated to match, so it silently stayed capped at
+# ~20 counties while claiming parity with a sibling that had moved on.
+# Per config.in_scope_distressed's documented policy, probate/estate leads
+# are a DISTRESSED signal (not a flip), so they belong statewide, the same
+# as lis_pendens and divorce already run. Sourced from validation.NC_COUNTIES
+# rather than a second hand-maintained county list, same as lis_pendens.
+#
+# Caveat (unlike lis_pendens): the Smart Search UI this module drives has no
+# batched/multi-county query -- _search_county() below does one full
+# browser round-trip (fill + submit + wait_for_selector) per county, so
+# widening 20 -> 100 counties is NOT free the way it was for lis_pendens'
+# single JSON request. That cost is currently moot in practice because the
+# AWS WAF image-grid blocks the run before the per-county loop ever starts
+# (see enrichment_waf_oss / tyler_waf_token and the module docstring above),
+# but once that wall clears, re-check timeout_s against the real per-county
+# timing before assuming 100 counties fit in the current budget.
+TARGET_COUNTIES = sorted(_ALL_NC_COUNTIES)
 
 # Case-category labels Tyler exposes in the Smart Search "Case Category"
 # dropdown for the estate/decedent record. Tyler tenants vary the exact
