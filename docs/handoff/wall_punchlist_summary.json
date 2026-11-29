@@ -10,55 +10,55 @@
  "ledgers": {
   "bankruptcy_stay": {
    "entries": 571,
-   "generated_at": "2026-11-29T13:32:07Z"
+   "generated_at": "2026-11-29T22:35:10Z"
   },
   "code_enforcement": {
-   "entries": 6996,
-   "generated_at": "2026-11-29T13:32:08Z"
+   "entries": 7293,
+   "generated_at": "2026-11-29T22:35:11Z"
   },
   "comps": {
    "entries": 9559,
-   "generated_at": "2026-11-29T14:16:42Z"
+   "generated_at": "2026-11-29T23:16:47Z"
   },
   "court_wall": {
-   "entries": 7432,
-   "generated_at": "2026-11-29T13:32:08Z"
+   "entries": 7732,
+   "generated_at": "2026-11-29T22:35:11Z"
   },
   "divorce": {
    "entries": 4895,
-   "generated_at": "2026-11-29T13:32:09Z"
+   "generated_at": "2026-11-29T22:35:11Z"
   },
   "elderly_disabled": {
-   "entries": 11774,
-   "generated_at": "2026-11-29T13:32:11Z"
+   "entries": 12074,
+   "generated_at": "2026-11-29T22:35:12Z"
   },
   "foreclosure_rod": {
    "entries": 236,
-   "generated_at": "2026-11-29T13:32:11Z"
+   "generated_at": "2026-11-29T22:35:12Z"
   },
   "foreclosure_sale_list": {
    "entries": 420,
-   "generated_at": "2026-11-29T13:32:11Z"
+   "generated_at": "2026-11-29T22:35:12Z"
   },
   "heir_roll": {
-   "entries": 20254,
-   "generated_at": "2026-11-29T13:32:13Z"
+   "entries": 20554,
+   "generated_at": "2026-11-29T22:35:13Z"
   },
   "jail_booking": {
    "entries": 984,
-   "generated_at": "2026-11-29T13:32:13Z"
+   "generated_at": "2026-11-29T22:35:13Z"
   },
   "lien_registry_wall": {
-   "entries": 5960,
-   "generated_at": "2026-11-29T13:32:14Z"
+   "entries": 6260,
+   "generated_at": "2026-11-29T22:35:14Z"
   },
   "nc_ecourts_case": {
-   "entries": 13517,
-   "generated_at": "2026-11-29T13:32:15Z"
+   "entries": 13805,
+   "generated_at": "2026-11-29T22:35:14Z"
   },
   "probate_heir": {
    "entries": 1066,
-   "generated_at": "2026-11-29T13:32:16Z"
+   "generated_at": "2026-11-29T22:35:15Z"
   },
   "tax_lien": {
    "entries": 103737,
@@ -70,7 +70,7 @@
   },
   "vacant_structure": {
    "entries": 1737,
-   "generated_at": "2026-11-29T13:32:08Z"
+   "generated_at": "2026-11-29T22:35:11Z"
   }
  },
  "listings": 189219,
@@ -208,8 +208,8 @@
    "sc_publicindex": 3962
   },
   "by_wall_state": {
-   "not_yet_labelled": 9389,
-   "recorded": 13083
+   "not_yet_labelled": 9089,
+   "recorded": 13383
   },
   "top_counties": {
    "NC:cabarrus": 299,
