@@ -171,6 +171,28 @@ actual form fields (not `.value =` / `.checked =` DOM assignment) to see if that
 outcome, before concluding anything about the reCAPTCHA score itself -- the score question is still
 provably unanswered either way.
 
+**[TESTED AND RULED OUT 2026-11-30]** Real mouse clicks and real keyboard `send_keys` on the actual
+form fields (`#rmcfrom`, `#rmcto`, `#agreelegal`), followed by a genuine click on the real
+`#send_button` (not `.value=`/`.checked=`, not calling `xmlhttpPost()` directly) -- the most
+realistic interaction possible short of a human physically at the keyboard. Same result as every
+prior method: landed straight back on the Charleston County homepage, not even a trip through
+docviewer. This rules out "distinguishing programmatic DOM interaction from real events" as the
+cause -- it isn't about interaction realism at all. The raw HTTP POST (plain curl, no browser)
+DOES reliably return a valid docviewer link every time; only browser-driven attempts fail, by any
+interaction method tried so far. The real differentiator is something about the BROWSER CONTEXT
+itself (a client-side fingerprint/cookie set before the search even runs, or an automation tell in
+the CDP-driven Chrome session despite nodriver's stealth patches), not how the form gets filled.
+Whoever picks this up next: compare the exact request/response headers and cookies between a
+plain curl POST and a browser-driven one for the SAME search, to find what's actually different --
+that comparison hasn't been done yet and is the real next step.
+
+(Side note for anyone running browser tests on the Oracle VM: hit and fixed a real, separate
+infrastructure bug getting to this result -- nodriver's CDP connection was failing outright with
+"Failed to connect to browser" against this VM's unusually new Playwright-bundled Chromium
+(147.0.7727.0), even though Chrome itself started fine. Fixed by adding `--remote-allow-origins=*`
+to `browser_utils.py`'s default browser args, a known recent Chrome DevTools Protocol requirement.
+This was blocking ALL nodriver-based browser work on this VM, not just this test.)
+
 **4. The Catalis and Avalon CloudFront wall: Lincoln County NC tax (item 10), plus McDowell,
 Georgetown, and Cleveland NC and SC tax.** **[CONFIRMED STILL BLOCKED 2026-11-30]** Live-tested
 2026-11-30 with Playwright real browser (Chrome, non-headless, genuine user-agent):

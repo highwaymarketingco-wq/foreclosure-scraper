@@ -129,6 +129,14 @@ async def start_browser(headless: bool = True, **extra: Any):
     browser_args = list(extra.pop("browser_args", []))
     if headless:
         browser_args.append("--headless=new")
+    # Found live 2026-11-30 on the Oracle VM's Playwright-bundled Chromium (147.0.7727.0,
+    # unusually new): nodriver's own CDP connection step failed outright with "Failed to
+    # connect to browser" even though Chrome itself launched fine and DevTools was
+    # confirmed listening via a direct launch -- a known breaking change in recent
+    # Chrome/Chromium versions requires this flag for the DevTools Protocol connection
+    # nodriver relies on. Always-on rather than version-gated since it's a no-op on
+    # older Chrome.
+    browser_args.append("--remote-allow-origins=*")
     if browser_args:
         kwargs["browser_args"] = browser_args
 
