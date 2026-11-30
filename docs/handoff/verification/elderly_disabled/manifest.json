@@ -1,19 +1,19 @@
 {
  "buckets": 2,
  "counts": {
-  "confirmed": 12138,
+  "confirmed": 12236,
   "refuted": 99,
-  "rows": 12524,
-  "stale": 121,
+  "rows": 12624,
+  "stale": 123,
   "unconfirmed": 166,
   "wall": 0
  },
- "generated_at": "2026-11-30T07:46:23Z",
+ "generated_at": "2026-11-30T09:04:35Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "SMB-LTSEO05",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-11-30T07:46:22Z",
+  "at": "2026-11-30T09:04:34Z",
   "county": null,
   "host": "SMB-LTSEO05",
   "max_rows": 50,
@@ -23,26 +23,24 @@
    "requests": {
     "gis.charlottenc.gov": 100,
     "maps.spartanburgcounty.org": 50,
-    "portal-nc.tylertech.cloud": 28,
+    "portal-nc.tylertech.cloud": 35,
     "roster:anderson-so-sc.zuercherportal.com": 1,
-    "roster:apps.pittcountync.gov": 1,
-    "roster:cc.southernsoftware.com": 3,
+    "roster:brunswick-so-nc.zuercherportal.com": 1,
+    "roster:buncombecountyso.policetocitizen.com": 1,
+    "roster:cc.southernsoftware.com": 2,
     "roster:cherokee-so-sc.zuercherportal.com": 1,
-    "roster:cumberlandsheriffnc.gov": 1,
     "roster:forsythsheriffnc.policetocitizen.com": 1,
-    "roster:guilfordcountysheriff.policetocitizen.com": 1,
     "roster:inmatesinjail.yorkcountygov.com": 1,
-    "roster:mecksheriffweb.mecklenburgcountync.gov": 1,
-    "roster:p2c.lincolnsheriff.org": 1,
-    "roster:p2c.nhcgov.com": 1,
+    "roster:jail.richlandcountysc.gov": 1,
+    "roster:kershaw-so-sc.zuercherportal.com": 1,
+    "roster:laurens-911-sc.zuercherportal.com": 1,
     "roster:pickens-so-sc.zuercherportal.com": 1,
     "roster:rowancountync.policetocitizen.com": 1,
+    "roster:services3.arcgis.com": 1,
     "roster:tepsweb.cityofgastonia.com": 1,
     "roster:union-so-sc.zuercherportal.com": 1,
-    "roster:wakeso.policetocitizen.com": 1,
-    "roster:www2.co.davidson.nc.us": 1,
-    "roster:www2.dconc.gov": 1,
-    "services.nconemap.gov": 51,
+    "roster:www.fcso.org": 1,
+    "services.nconemap.gov": 50,
     "www.courtlistener.com": 2
    }
   },
@@ -50,36 +48,36 @@
    "checked": 50,
    "confirmed": 50
   },
-  "seconds": 881,
+  "seconds": 749,
   "selection": {
    "applies": 140892,
-   "due_new": 127212,
+   "due_new": 127107,
    "due_retry": 16,
    "due_version": 1,
    "not_due_retry": 189,
-   "not_due_ttl": 13474,
-   "same_property_queued": 7
+   "not_due_ttl": 13579,
+   "same_property_queued": 10
   },
   "source": null,
   "tier": null
  },
- "rows": 12524,
+ "rows": 12624,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 6602932,
+   "bytes": 6638996,
    "file": "000.json",
-   "rows": 6298,
-   "sha256": "04041e6568c662881807ac75a3549afca3d933ecdd3f2946bc0ba2849dbaf3db"
+   "rows": 6337,
+   "sha256": "c91463f49aa670c4254eb334ea4fa10aca6ff8d43ae2bb3133d86a0fbe770b4d"
   },
   {
    "bucket": 1,
-   "bytes": 6490999,
+   "bytes": 6547226,
    "file": "001.json",
-   "rows": 6226,
-   "sha256": "2dc8674d4c947036dcc8004d98992cfa2f7287e7737fb475b149df40de726cd9"
+   "rows": 6287,
+   "sha256": "3dc1ea906206809ca80c00cfff7f8f5df481fa4cfeda1db6d00f3d0db6a875f6"
   }
  ],
  "signal": "elderly_disabled",
