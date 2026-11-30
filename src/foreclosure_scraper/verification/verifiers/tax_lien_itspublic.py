@@ -829,6 +829,17 @@ _NEWER_BUILD = {
     #: DiscoveryYear, Description, Address -- read live), Description holding only the bare
     #: parcel id (no acreage suffix needed, the separate Address column carries the situs).
     "Carteret": ("https://www.bttaxpayerportal.com/ITSPublicCE", ITSNET_CELLS),
+    #: added 2026-11-30 (gap_matrix sourced-not-built sweep, atty_tax_verified_confirmed): the
+    #: scraper side (counties_nc/nc_its_public_tax.py) was wired to ITSPublicSU on 2026-11-29
+    #: (the original ITSPublicSY guess 404s), landing 5,113 real 2025 rows, but was never added
+    #: here -- no verifier entry at all, so this county's real rows can never be confirmed for
+    #: this column. Live-checked directly 2026-11-30: a real 2025 search answers 7 named grid
+    #: columns (TaxYear, BillNumber, AccountNumber, AccountName1, Description, OriginalBillAmount,
+    #: TotalDue) -- no DiscoveryYear column and no separate Address column (situs lives in
+    #: Description, same as Onslow/Graham/Transylvania/Catawba), so this is the CELLS layout,
+    #: not ITSNET_CELLS (which needs a DiscoveryYear and a trailing Address column neither
+    #: present here).
+    "Surry": ("https://www.bttaxpayerportal.com/ITSPublicSU", CELLS),
 }
 #: form fields beyond the common ones, read from each page's own .search-value inputs
 _NEWER_EXTRA = {"Granville": dict(model_fields=("AlternateParcelIdentifier",), account_search=False),
