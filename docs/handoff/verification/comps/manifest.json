@@ -8,12 +8,12 @@
   "unconfirmed": 1054,
   "wall": 0
  },
- "generated_at": "2026-11-30T13:16:39Z",
+ "generated_at": "2026-11-30T16:02:07Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "SMB-LTSEO05",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-11-30T13:16:38Z",
+  "at": "2026-11-30T16:02:06Z",
   "county": null,
   "host": "SMB-LTSEO05",
   "max_rows": 300,
@@ -28,7 +28,7 @@
    "checked": 2,
    "unconfirmed": 2
   },
-  "seconds": 3,
+  "seconds": 5,
   "selection": {
    "applies": 9615,
    "due_ttl": 2,
@@ -61,14 +61,14 @@
    "bytes": 5009954,
    "file": "002.json",
    "rows": 2354,
-   "sha256": "dac6d4517bdeedb5e8c07dd5e6ecc347c51b7a75806fa645e1c24cb589feaf56"
+   "sha256": "8abe132d7e7152e8603966314fe82851636190fbdf12bcd4226e74d10fc9e9eb"
   },
   {
    "bucket": 3,
    "bytes": 5023500,
    "file": "003.json",
    "rows": 2362,
-   "sha256": "e810c773a59f3af32c59bba28c9070a953e22a70a813d02e4df6a247bde36db7"
+   "sha256": "070215bb867bbf4c3292601aa0c4120f808169af0dbfda59710ed04c4ac99a69"
   }
  ],
  "signal": "comps",
