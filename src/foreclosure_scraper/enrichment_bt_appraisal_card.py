@@ -125,6 +125,28 @@ _MOORE_APPRAISED_RE = re.compile(r"\bAPPRAISED VALUE:\s*\n?\s*([\d,]+)", re.I)
 _MOORE_BEDROOMS_RE = re.compile(r"\bBedrooms\s*\n?\s*(\d+)", re.I)
 _MOORE_BATHS_RE = re.compile(r"Baths Full/Half\s*\n?\s*(\d+)\s*/\s*(\d+)", re.I)
 _MOORE_YEAR_RE = re.compile(r"AYB/EYB\s*\n?\s*(\d{4})", re.I)
+
+#: FOURTH CARD TEMPLATE (2026-11-29, found testing Caswell County after Warren/Duplin
+#: turned out to be genuine no_tax_year dead ends -- their cache_ids are just differently-
+#: padded strings of the SAME number, not a distinct account-number format the way Moore's
+#: and Yadkin's were; confirmed live, nothing resolves under any year for either county).
+#: Caswell's own board parcel_id already finds a real tax year (2027) on the first probe --
+#: no alt-id fallback involved -- but the card itself ("Caswell County North Carolina
+#: Property Card" banner) is a THIRD distinct layout, a 2D building-characteristics FORM
+#: GRID rather than the other three templates' linear "Label: Value" text. Confirmed live
+#: on a real improved parcel (LIPSCOMB, DALE MICHAEL, 1141 DOLL BRANCH RD): "Market Value:
+#: \n153,131" is a clean, safe label-value pair, same shape as the other templates' total-
+#: value field. Heated sqft sits inside a multi-column "Area Calculation" table (the real
+#: TOTAL-row value shares a line with several OTHER numbers, position-dependent, not a
+#: simple label+value); BDRM/BATH/HBTH values are tangled in a dense form-grid dump where
+#: "BATH" appears TWICE with no clear way to tell full-bath count from half-bath count by
+#: label alone; AYB/EYB both land on "2026" in a position that does not reliably map to
+#: either field. Given this board's zero-tolerance accuracy bar, ONLY appraised_value is
+#: extracted for this template -- heated_sqft/bedrooms/bathrooms/year_built are deliberately
+#: left unattempted rather than risk a wrong (not just missing) value. Revisit only with a
+#: much larger verified sample and a real table-position parser, not a regex guess.
+_CASWELL_MARKET_VALUE_RE = re.compile(r"Market Value:\s*\n?\s*([\d,]+)", re.I)
+
 #: SALES DATA, as pypdf actually extracts it: every field on ITS OWN LINE, in the order
 #: BOOK PAGE MO YR TYPE Q/U V/I PRICE. A single-line row regex matches stray
 #: combinations instead -- it first returned $20,000/2008 for a card whose real sale is
@@ -237,7 +259,10 @@ def parse_card_text(text: str) -> dict:
     # Third template (see _MOORE_SFLA_RE's own comment): this template's own literal
     # banner text, unambiguous.
     is_moore = "MOORE CO. NC PROPERTY CARD" in tu
-    if not is_primary and not is_alt and not is_moore:
+    # Fourth template (see _CASWELL_MARKET_VALUE_RE's own comment): this template's own
+    # literal banner text, unambiguous.
+    is_caswell = "CASWELL COUNTY NORTH CAROLINA PROPERTY CARD" in tu
+    if not is_primary and not is_alt and not is_moore and not is_caswell:
         return {}
     out: dict = {}
     m = _HEATED_RE.search(t)
@@ -262,6 +287,12 @@ def parse_card_text(text: str) -> dict:
         m = _MOORE_APPRAISED_RE.search(t)
         if m:
             out["appraised_value"] = _num(m.group(1))
+    elif is_caswell:
+        m = _CASWELL_MARKET_VALUE_RE.search(t)
+        if m:
+            out["appraised_value"] = _num(m.group(1))
+    # heated_sqft/bedrooms/bathrooms/year_built are deliberately NOT attempted for
+    # is_caswell -- see _CASWELL_MARKET_VALUE_RE's own comment.
     m = _BEDBATH_RE.search(t)
     if m:
         out["bedrooms"], out["bathrooms"], out["half_baths"] = (
