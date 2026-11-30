@@ -26,16 +26,33 @@ the final board write, never around the scrape itself (the scrape is pure networ
 against a vendor that has nothing to do with this project's own board file, so holding the
 lock across it would starve every sibling backfill for the whole multi-hour duration).
 
+CRITICAL FIX 2026-11-30: a ~27-HOUR real run scraped 41,496 accounts successfully, then
+crashed with an UNHANDLED BoardLoadTooLarge exception at the write step (this script never
+had --allow-large support, unlike every sibling backfill script) -- losing the entire
+in-memory scrape (this module caches nothing to disk; `new_rows` existed only in the dead
+process's memory). Fixed two ways: (1) --allow-large / BOARD_PATCH_ALLOW_LARGE=1 support,
+checked gracefully via board_patch_size_state() BEFORE calling patch_existing_rows(), so a
+too-large board now prints a clear message and exits 1 instead of crashing; (2) the scraped
+rows are now ALWAYS dumped to --cache-file (default docs/handoff/greenwood_corebtpay_scrape_
+cache.json) immediately after scraping, before any board interaction at all -- and --from-
+cache <path> re-runs the classify+write step against a previously-saved dump, skipping the
+expensive live scrape entirely, so a future write-step failure (board lock timeout, size
+ceiling, anything) can be recovered from without repeating a 27-hour scrape.
+
 Usage:
     python scripts/backfill_greenwood_corebtpay_tax.py --dry-run   # still scrapes live, just
                                                                      skips the board write
-    python scripts/backfill_greenwood_corebtpay_tax.py
+    python scripts/backfill_greenwood_corebtpay_tax.py --allow-large
+    python scripts/backfill_greenwood_corebtpay_tax.py --from-cache docs/handoff/greenwood_corebtpay_scrape_cache.json --allow-large
 """
 from __future__ import annotations
 
 import argparse
 import asyncio
+import json
+import os
 import sys
+import time
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
@@ -47,8 +64,12 @@ from foreclosure_scraper.scrapers.counties_sc.greenwood_corebtpay_delinquent_tax
     GreenwoodCorebtpayDelinquentTax,
 )
 from foreclosure_scraper.web_artifact import (  # noqa: E402
-    _APPEND_SIG_FIELDS, append_new_rows, board_lock, patch_existing_rows,
+    _APPEND_SIG_FIELDS, BoardChangedSinceLoad, BoardLockBusy, append_new_rows, board_lock,
+    board_patch_size_state, patch_existing_rows,
 )
+
+_DEFAULT_CACHE = REPO / "docs" / "handoff" / "greenwood_corebtpay_scrape_cache.json"
+_RACE_RETRY_LIMIT = 10
 
 
 def _is_greenwood_sc(rec: dict) -> bool:
@@ -65,17 +86,45 @@ async def _fetch_new() -> list[Listing]:
     return rows
 
 
+def _save_cache(rows: list[Listing], path: Path) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps([r.model_dump(mode="json") for r in rows]))
+    tmp.replace(path)
+    print(f"cached {len(rows):,} scraped rows -> {path} "
+          f"({path.stat().st_size / 1e6:.1f} MB) -- safe to re-run the write step from this "
+          f"file via --from-cache if anything below fails.", flush=True)
+
+
+def _load_cache(path: Path) -> list[Listing]:
+    rows = [Listing.model_validate(d) for d in json.loads(path.read_text())]
+    print(f"loaded {len(rows):,} rows from cache {path}", flush=True)
+    return rows
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--allow-large", action="store_true")
+    ap.add_argument("--cache-file", type=Path, default=_DEFAULT_CACHE,
+                     help="Where the live scrape's rows are dumped before any board write "
+                          "(default docs/handoff/greenwood_corebtpay_scrape_cache.json).")
+    ap.add_argument("--from-cache", type=Path, default=None,
+                     help="Skip the live scrape entirely and classify+write from a "
+                          "previously-saved --cache-file dump instead (recovery path).")
     args = ap.parse_args()
 
-    new_rows = asyncio.run(_fetch_new())
-    print(f"scraped: {len(new_rows):,} Greenwood County SC delinquent tax accounts")
-    if not new_rows:
-        print("nothing scraped (blocked, page shape changed, or a genuine zero-row answer) "
-              "-- aborting without touching the board.")
-        return 1
+    if args.from_cache:
+        new_rows = _load_cache(args.from_cache)
+    else:
+        new_rows = asyncio.run(_fetch_new())
+        print(f"scraped: {len(new_rows):,} Greenwood County SC delinquent tax accounts")
+        if not new_rows:
+            print("nothing scraped (blocked, page shape changed, or a genuine zero-row answer) "
+                  "-- aborting without touching the board.")
+            return 1
+        if not args.dry_run:
+            _save_cache(new_rows, args.cache_file)
 
     tax_owed = sum(1 for r in new_rows if isinstance(r.raw, dict) and r.raw.get("tax_owed"))
     total_owed = sum((r.raw or {}).get("tax_owed", {}).get("balance", 0.0) or 0.0
@@ -119,15 +168,35 @@ def main() -> int:
         print("\nDRY RUN -- nothing written.")
         return 0
 
-    with board_lock(REPO, owner="greenwood_corebtpay_tax_backfill", wait=3600, poll=10):
-        if patches:
-            pstats = patch_existing_rows(
-                patches, {"greenwood_corebtpay_patch": len(patches)}, docs_dir=docs_dir)
-            print("patch_existing_rows:", pstats)
-        if appends:
-            astats = append_new_rows(
-                appends, {"greenwood_corebtpay_append": len(appends)}, docs_dir=docs_dir)
-            print("append_new_rows:", astats)
+    patch_size = board_patch_size_state(docs_dir)
+    if not patch_size["ok"] and not args.allow_large:
+        print(f"\nREFUSING (patch): {patch_size['reason']}. Re-run with --allow-large.")
+        return 1
+    if args.allow_large:
+        os.environ["BOARD_PATCH_ALLOW_LARGE"] = "1"
+        os.environ["BOARD_APPEND_ALLOW_LARGE"] = "1"
+
+    for attempt in range(1, _RACE_RETRY_LIMIT + 1):
+        try:
+            with board_lock(REPO, owner="greenwood_corebtpay_tax_backfill", wait=3600, poll=10):
+                if patches:
+                    pstats = patch_existing_rows(
+                        patches, {"greenwood_corebtpay_patch": len(patches)}, docs_dir=docs_dir)
+                    print("patch_existing_rows:", pstats, flush=True)
+                if appends:
+                    astats = append_new_rows(
+                        appends, {"greenwood_corebtpay_append": len(appends)}, docs_dir=docs_dir)
+                    print("append_new_rows:", astats, flush=True)
+            break
+        except (BoardChangedSinceLoad, BoardLockBusy) as exc:
+            if attempt == _RACE_RETRY_LIMIT:
+                print(f"{type(exc).__name__} {_RACE_RETRY_LIMIT}x in a row, giving up: {exc}. "
+                      f"Re-run with --from-cache {args.cache_file} once contention clears.",
+                      flush=True)
+                raise
+            print(f"{type(exc).__name__} (attempt {attempt}/{_RACE_RETRY_LIMIT}), "
+                  f"retrying...", flush=True)
+            time.sleep(5)
     return 0
 
 
