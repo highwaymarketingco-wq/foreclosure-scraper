@@ -193,6 +193,27 @@ infrastructure bug getting to this result -- nodriver's CDP connection was faili
 to `browser_utils.py`'s default browser args, a known recent Chrome DevTools Protocol requirement.
 This was blocking ALL nodriver-based browser work on this VM, not just this test.)
 
+**[THE SCORE QUESTION IS ANSWERED 2026-11-30: IT CAN PASS.]** Ran the exact same search (90-day
+range, same disclaimer checkbox, real clicks and real typing) through a genuinely different
+browser context -- not the VM's nodriver/CDP-automated Chrome, a separate real browser session --
+and it worked completely. Reached `docviewer.charlestoncounty.gov/ROD/Index?postData=...` and got
+**real results: "Showing 1 to 10 of 3,000 entries"**, with real property descriptions ("CHICORA PL
+LT 9 BLK D", "RIVERVIEW TNHOMES HPR UNIT 134", "WRAGGBOROUGH SQ TNHOMES PHS I LT 25", etc.),
+verified by direct JS evaluation against the live DOM, not a screenshot guess. No block, no
+redirect to the homepage, nothing.
+
+**This closes the open question and reframes the real problem.** It was never about DOM
+assignment vs. real clicks (ruled out earlier), and never about IP reputation (ruled out earlier)
+-- it is specifically about the VM's nodriver/CDP-automation fingerprint. Something about a
+CDP-driven Chrome session (launched via `Browser.create()`'s devtools connection, run under Xvfb)
+carries a signal Charleston's reCAPTCHA Enterprise v3 scoring catches, that a non-CDP-automated
+browser session does not. The 27,200-row dataset is real and reachable -- the remaining work is
+making an UNATTENDED, background-runnable scraper pass the same way this one-off interactive
+session did, not proving it's possible (that part is now done). Concrete next step for whoever
+picks this up: try patchright specifically (it patches CDP-detectable signals nodriver may not,
+and is already used successfully elsewhere in this repo, e.g. Columbus) rather than nodriver for
+this one site, and compare its own CDP fingerprint against what a real session presents.
+
 **4. The Catalis and Avalon CloudFront wall: Lincoln County NC tax (item 10), plus McDowell,
 Georgetown, and Cleveland NC and SC tax.** **[CONFIRMED STILL BLOCKED 2026-11-30]** Live-tested
 2026-11-30 with Playwright real browser (Chrome, non-headless, genuine user-agent):
