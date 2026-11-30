@@ -89,7 +89,7 @@ _YEAR_BY_COUNTY: dict[str, str] = {}
 #: Distinct parcel shapes to try per county before giving up on it.
 PROBE_PARCELS = int(os.getenv("BT_CARD_PROBES", "6"))
 
-_HEATED_RE = re.compile(r"HEATED AREA\s+([\d,]+)", re.I)
+_HEATED_RE = re.compile(r"HEATED AREA:?\s*\n?\s*([\d,.]+)", re.I)
 _APPRAISED_RE = re.compile(r"TOTAL APPRAISED VALUE[^\d]{0,40}([\d,]+)", re.I)
 _BEDBATH_RE = re.compile(r"Bedrooms/Bathrooms[^\d]{0,40}(\d+)/(\d+)/(\d+)", re.I)
 _YEAR_RE = re.compile(r"\bAYB\s+(\d{4})", re.I)
@@ -122,9 +122,27 @@ _YEAR_ALT_RE = re.compile(r"Actual Year Built\s*:\s*(\d{4})", re.I)
 #: column layout, not built out this pass).
 _MOORE_SFLA_RE = re.compile(r"TOTAL SFLA:\s*\n?\s*([\d,]+)", re.I)
 _MOORE_APPRAISED_RE = re.compile(r"\bAPPRAISED VALUE:\s*\n?\s*([\d,]+)", re.I)
-_MOORE_BEDROOMS_RE = re.compile(r"\bBedrooms\s*\n?\s*(\d+)", re.I)
-_MOORE_BATHS_RE = re.compile(r"Baths Full/Half\s*\n?\s*(\d+)\s*/\s*(\d+)", re.I)
+#: Colon made OPTIONAL 2026-11-30 (see _PRIMARY_FALLBACK_* below): Moore's own text has no
+#: colon here, so this changes nothing for Moore; it's widened so the SAME regex can also
+#: serve as a last-resort fallback for other primary-shaped counties whose labels carry a
+#: colon (confirmed on Carteret: "BEDROOMS:\n2").
+_MOORE_BEDROOMS_RE = re.compile(r"\bBedrooms:?\s*\n?\s*(\d+)", re.I)
+_MOORE_BATHS_RE = re.compile(r"Baths Full/Half:?\s*\n?\s*(\d+)\s*/\s*(\d+)", re.I)
 _MOORE_YEAR_RE = re.compile(r"AYB/EYB\s*\n?\s*(\d{4})", re.I)
+
+#: LAST-RESORT FALLBACK (2026-11-30, found investigating Carteret via a workflow): Carteret's
+#: card contains the literal substring "HEATED AREA" (so is_primary is already True -- no new
+#: gate needed) but the label is colon-terminated ("HEATED AREA:\n1,184.51"), which the primary
+#: _HEATED_RE above now also tolerates directly. Its appraised-value field is bare "APPRAISED
+#: VALUE:" with no "TOTAL" prefix -- the EXACT same quirk Moore's own card has, so Carteret
+#: reuses _MOORE_APPRAISED_RE/_MOORE_BEDROOMS_RE/_MOORE_BATHS_RE as a FINAL fallback, tried only
+#: when the primary/alt/moore/caswell-specific attempts have ALL already failed (see the elif
+#: chains in parse_card_text() below -- an already-working county's chain always terminates at
+#: its own existing branch before ever reaching this one, so this is zero-risk for McDowell,
+#: Swain, Yadkin, Moore and Caswell, confirmed by re-running their own regression samples).
+#: year_built needed a genuinely new pattern: Carteret spells it "ACTUAL YR BLT:" (confirmed
+#: live, two samples), distinct from both "AYB" (primary) and "Actual Year Built" (Yadkin alt).
+_YEAR_YRBLT_RE = re.compile(r"ACTUAL YR BLT:?\s*\n?\s*(\d{4})", re.I)
 
 #: FOURTH CARD TEMPLATE (2026-11-29, found testing Caswell County after Warren/Duplin
 #: turned out to be genuine no_tax_year dead ends -- their cache_ids are just differently-
@@ -291,6 +309,12 @@ def parse_card_text(text: str) -> dict:
         m = _CASWELL_MARKET_VALUE_RE.search(t)
         if m:
             out["appraised_value"] = _num(m.group(1))
+    elif is_primary:
+        # Carteret-style fallback -- see _YEAR_YRBLT_RE's own comment. Only reached when
+        # the strict primary/alt/moore/caswell attempts above all already failed.
+        m = _MOORE_APPRAISED_RE.search(t)
+        if m:
+            out["appraised_value"] = _num(m.group(1))
     # heated_sqft/bedrooms/bathrooms/year_built are deliberately NOT attempted for
     # is_caswell -- see _CASWELL_MARKET_VALUE_RE's own comment.
     m = _BEDBATH_RE.search(t)
@@ -307,6 +331,11 @@ def parse_card_text(text: str) -> dict:
         if mb and mba:
             out["bedrooms"], out["bathrooms"], out["half_baths"] = (
                 int(mb.group(1)), int(mba.group(1)), int(mba.group(2)))
+    elif is_primary:
+        mb, mba = _MOORE_BEDROOMS_RE.search(t), _MOORE_BATHS_RE.search(t)
+        if mb and mba:
+            out["bedrooms"], out["bathrooms"], out["half_baths"] = (
+                int(mb.group(1)), int(mba.group(1)), int(mba.group(2)))
     m = _YEAR_RE.search(t)
     if m:
         out["year_built"] = int(m.group(1))
@@ -316,6 +345,10 @@ def parse_card_text(text: str) -> dict:
             out["year_built"] = int(m.group(1))
     elif is_moore:
         m = _MOORE_YEAR_RE.search(t)
+        if m:
+            out["year_built"] = int(m.group(1))
+    elif is_primary:
+        m = _YEAR_YRBLT_RE.search(t)
         if m:
             out["year_built"] = int(m.group(1))
     # Sales-history extraction (_SALE_ROW_RE below) stays primary-format-only for now --
