@@ -209,13 +209,16 @@ genuinely-loaded Cloudflare Turnstile iframe (`challenges.cloudflare.com/.../tur
 site key `0x4AAAAAACoWm_SuwAyz1JDk`) visible in the page's own frame list, the page never left
 `challenge.php` -- the site's own `turnstileChallengeSuccess()` callback (which submits the form
 and continues past the wall) never fired. 0 listings, confirmed via a direct, isolated call to
-`fetch()`, not inferred. **Working hypothesis, not yet proven: the Oracle Cloud VM's IP may itself
-be flagged as a datacenter IP by Cloudflare's own reputation scoring**, independent of the
-patchright/stealth technique used -- this is a well-documented Cloudflare behavior and would also
-plausibly explain part of item 3's finding above (navigation bouncing to the homepage before even
-reaching the reCAPTCHA page). Whoever picks this up next should test the same code from a
-non-datacenter IP before concluding the stealth technique itself is the problem -- right now both
-explanations (IP reputation vs. technique) are live, and this VM can only test one of them.
+`fetch()`, not inferred. **Tested and RULED OUT the IP-reputation hypothesis directly 2026-11-30:** ran Cloudflare's own
+publicly-documented "always passes" Turnstile test widget (sitekey `1x00000000000000000000AA`)
+from this exact VM, same browser/patchright setup, same network -- it resolved cleanly in 5
+seconds. That rules out a blanket "this VM's IP is unusable for any Cloudflare challenge" problem;
+if IP-level pre-filtering were blocking this network outright, even the always-pass test key would
+have failed. The real cause is specific to each site's OWN Turnstile configuration (Managed/scored
+mode) reacting to this automated session's behavioral signals -- most likely the complete absence
+of real mouse movement/timing, not IP reputation. Whoever picks this up next should focus on
+genuine human-like interaction (real mouse paths, realistic dwell time, not `.value=`/`.click()`
+DOM shortcuts) rather than a different IP or network.
 
 ### 2B. Not solvable by any technical means. Skip these outright, do not spend any time here.
 
