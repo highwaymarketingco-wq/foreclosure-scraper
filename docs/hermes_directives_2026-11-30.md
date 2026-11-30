@@ -214,6 +214,20 @@ picks this up: try patchright specifically (it patches CDP-detectable signals no
 and is already used successfully elsewhere in this repo, e.g. Columbus) rather than nodriver for
 this one site, and compare its own CDP fingerprint against what a real session presents.
 
+**[PATCHRIGHT TESTED 2026-11-30, SAME RESULT -- NOT A LIBRARY-SPECIFIC PROBLEM]** Ran the identical
+real-click, real-type flow through patchright instead of nodriver on the VM. Same outcome: bounced
+to the homepage, 2904 bytes, same signature as every nodriver attempt. This rules out "nodriver's
+own fingerprint specifically" -- both of this repo's stealth libraries fail identically from the
+VM. Two explanations remain open and are NOT yet separated by any test run so far: (a) something
+about CDP-based remote control itself (both nodriver and patchright drive Chrome via CDP under
+the hood; the passing session did not), or (b) something about the specific network/IP the VM
+sits on vs. wherever the passing session's browser actually ran. The earlier "ruled out IP
+reputation" finding (Cloudflare's own always-pass Turnstile test widget) does NOT settle this --
+that widget is designed to skip real scoring entirely by key, so it never actually tested whether
+THIS kind of scored, behavior-sensitive challenge reacts to the VM's specific IP. A clean test
+that would separate the two (not yet run): the same CDP-driven flow, same library, from a
+genuinely different network/IP than the VM.
+
 **4. The Catalis and Avalon CloudFront wall: Lincoln County NC tax (item 10), plus McDowell,
 Georgetown, and Cleveland NC and SC tax.** **[CONFIRMED STILL BLOCKED 2026-11-30]** Live-tested
 2026-11-30 with Playwright real browser (Chrome, non-headless, genuine user-agent):
