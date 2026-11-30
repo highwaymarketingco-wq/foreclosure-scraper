@@ -6,6 +6,7 @@ only works on a dev Mac.
 """
 from __future__ import annotations
 
+import glob
 import os
 import shutil
 import subprocess
@@ -66,11 +67,23 @@ def _find_chrome_binary() -> str | None:
         if os.path.isfile(c):
             return c
 
-    # Last resort: PATH lookup
+    # PATH lookup.
     for name in ("google-chrome", "google-chrome-stable", "chromium-browser", "chromium"):
         found = shutil.which(name)
         if found:
             return found
+
+    # Last resort: a Playwright-bundled Chromium (e.g. `playwright install chromium`
+    # with no system Chrome package) -- found live 2026-11-30 on the Oracle VM, which
+    # has no apt/snap/rpm Chrome at all, only this. Glob the revision number since it
+    # changes on every `playwright install`.
+    for pattern in (
+        os.path.expanduser("~/.cache/ms-playwright/chromium-*/chrome-linux/chrome"),
+        os.path.expanduser("~/.cache/ms-playwright/chromium_headless_shell-*/chrome-linux/*"),
+    ):
+        matches = sorted(glob.glob(pattern))
+        if matches:
+            return matches[-1]
 
     return None
 
