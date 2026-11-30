@@ -109,19 +109,67 @@ cookie jar state, and WAF challenge frequency across the 100-county loop. Alread
 `nc_ecourts_estates.py`, `tyler_waf_token.py`, `enrichment_waf_oss.py`.
 
 **3. Charleston County SC ROD (item 7). About 27,200 rows.**
-**[INVESTIGATION IN PROGRESS 2026-11-30 14:46 UTC]** Initial reconnaissance completed via HTTP probes
-(no browser session yet). Key findings:
+**[FREE SEARCH CONFIRMED + reCAPTCHA ENTERPRISE V3 WALL CONFIRMED 2026-11-30 15:00 UTC]**
 
-- Confirmed docviewer endpoint exists at `docviewer.charlestoncounty.gov` (HTTP 200, TLS valid)
-- Confirmed reCAPTCHA Enterprise v3 present on login page (site key: `6LecO3ErAAAAANDt6dS8glD-3ufnDo03UqGyRYFR`)
-- Docviewer presents a login form (`/Login/Validate` POST target), NOT a free search form as originally described
-- Original assumption of "free search form redirecting to docviewer" appears incorrect - docviewer itself requires login
-- Main charlestoncounty.gov ROD page URL (`/departments/register-deeds/search-records`) returns 404
-- Need to locate the actual free search interface (if one exists) or confirm the ROD search is login-walled
+Architecture confirmed via live HTTP testing:
+1. **Free search form exists** at `https://www.charlestoncounty.gov/departments/rod/ds-DMNameandDateSearch.php`
+   - Date-range search with name/type filters (Deeds/Mortgages, Grantor/Grantee)
+   - POST to same URL with AJAX (`xmlhttpPost`)
+   - No reCAPTCHA on the search form itself
+   - Requires disclaimer checkbox (`agreelegal=agreelegal`)
+   - 90-day date range tested successfully, returns valid postData redirect
+2. **Docviewer wall** at `https://docviewer.charlestoncounty.gov/ROD/Index?postData=...`
+   - Redirects to `/Home/Index` - reCAPTCHA Enterprise v3 validation page
+   - **Site key: `6LecO3ErAAAAANDt6dS8glD-3ufnDo03UqGyRYFR`** (confirmed in HTML)
+   - **Action: "VALIDATE"** (from `/Scripts/reCaptcha/reCaptchaValidate.js`)
+   - Pure invisible/score-based challenge (no checkbox, no audio fallback)
+   - Auto-submits via `grecaptcha.enterprise.execute()` → token → POST `/Home/Validate`
+   - Page displays "Auto-Validating the request. Please do not refresh or click back button..."
 
-**STATUS:** Requires VM browser session to explore the site properly and determine: (1) whether a free
-search path exists elsewhere, (2) whether the docviewer login wall can be bypassed with a human-driven
-session, or (3) whether this is a credentialed-only source (would need to confirm free registration).
+The search flow works (90-day date range tested with HTTP requests, returns valid encrypted postData). The 
+docviewer requires reCAPTCHA Enterprise v3 score-based validation. Per task spec, **the question is whether
+a normal human-driven stealth browser session (realistic timing, mouse movement, non-headless mode) can
+clear the behavioral score threshold.**
+
+**REQUIRES VM BROWSER TEST:** Per memory/CLAUDE.md ("NEVER run browsers locally -- VM SSH only"), the actual
+browser test must run on the Oracle Cloud VM at `/home/opc/foreclosure-scraper`. HTTP-only reconnaissance is
+complete. Next session with VM access should test with `patchright` or `nodriver` in stealth mode (non-headless,
+realistic delays, mouse movement) to see if the score threshold can be passed without solving.
+
+**SCRAPER SKELETON READY:** The search form flow is fully understood and testable. If the browser test shows
+the reCAPTCHA can be bypassed with stealth techniques, the scraper can be built immediately on this architecture.
+
+**VM BROWSER TEST RUN 2026-11-30: did NOT reach a reCAPTCHA pass/fail verdict -- found a more basic
+problem first.** Ran a real non-headless nodriver session on the Oracle VM (as this item itself
+required). Also found and fixed a real, separate bug while setting this up: `browser_utils.py`'s
+`_find_chrome_binary()` only checked apt/snap/rpm install paths, and this VM (Oracle Linux 9) has
+none of those -- only a Playwright-bundled Chromium at `~/.cache/ms-playwright/chromium-*/`. Fixed
+with a glob fallback, committed, confirmed it now resolves correctly. This was blocking ANY
+nodriver-based browser scraper on this VM, not just this one -- worth knowing for every other item
+on this list that needs a VM browser test.
+
+With Chrome now working: three separate attempts to reach the docviewer's reCAPTCHA page all
+bounced straight back to the Charleston County **homepage** before any validation page rendered --
+(1) navigating directly to a postData token obtained via a separate curl session, (2) performing
+the real AJAX search via `fetch()` from inside the browser's own session then navigating to the
+resulting link, (3) same but navigating via `window.location.href` from inside the search page
+(closer to a real link click, to rule out a missing Referer header). All three landed on the
+homepage, not even a "could not load" error -- consistent, not flaky. A fourth attempt calling the
+page's own REAL `xmlhttpPost()` function (not a hand-rolled fetch) with the form fields set via DOM
+assignment caused the page to navigate away mid-call (`ProtocolException: Inspected target
+navigated or closed`) before any result could be read.
+
+**This changes the open question.** It no longer looks like "does a stealth browser clear the
+Enterprise v3 score" -- it looks like there is an EARLIER layer (on the search submission itself,
+or on how docviewer is reached) that redirects anything it doesn't like back to the homepage before
+reCAPTCHA is even reached, and it may be distinguishing programmatic DOM interaction from a real
+user's mouse/keyboard events specifically (the 4th attempt, which used the site's own real
+submission function, is what triggered the mid-call navigation -- the first three, which skipped
+the real function entirely, got a calmer "redirect to homepage" instead of a live navigation
+event). Next step for whoever picks this up: real mouse clicks and keyboard `send_keys` on the
+actual form fields (not `.value =` / `.checked =` DOM assignment) to see if that changes the
+outcome, before concluding anything about the reCAPTCHA score itself -- the score question is still
+provably unanswered either way.
 
 **4. The Catalis and Avalon CloudFront wall: Lincoln County NC tax (item 10), plus McDowell,
 Georgetown, and Cleveland NC and SC tax.** **[CONFIRMED STILL BLOCKED 2026-11-30]** Live-tested
