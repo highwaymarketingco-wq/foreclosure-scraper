@@ -3,17 +3,17 @@
  "counts": {
   "confirmed": 0,
   "refuted": 0,
-  "rows": 7510,
+  "rows": 7560,
   "stale": 0,
   "unconfirmed": 0,
-  "wall": 7510
+  "wall": 7560
  },
- "generated_at": "2026-11-30T21:22:10Z",
+ "generated_at": "2026-11-30T21:55:51Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "SMB-LTSEO05",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-11-30T21:22:09Z",
+  "at": "2026-11-30T21:55:50Z",
   "county": null,
   "host": "SMB-LTSEO05",
   "max_rows": 50,
@@ -23,14 +23,10 @@
    "requests": {
     "gis.charlottenc.gov": 100,
     "maps.spartanburgcounty.org": 50,
-    "portal-nc.tylertech.cloud": 41,
+    "portal-nc.tylertech.cloud": 40,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:cc.southernsoftware.com": 2,
-    "roster:cherokee-so-sc.zuercherportal.com": 1,
-    "roster:laurens-911-sc.zuercherportal.com": 1,
-    "roster:morgantonpdnc.policetocitizen.com": 1,
     "roster:oconee-so-sc.zuercherportal.com": 1,
-    "roster:p2c.nhcgov.com": 1,
     "roster:pickens-so-sc.zuercherportal.com": 1,
     "roster:union-so-sc.zuercherportal.com": 1,
     "services.nconemap.gov": 50,
@@ -41,25 +37,25 @@
    "checked": 50,
    "wall": 50
   },
-  "seconds": 1516,
+  "seconds": 1140,
   "selection": {
    "applies": 66565,
-   "due_new": 58731,
-   "not_due_ttl": 7834
+   "due_new": 58681,
+   "not_due_ttl": 7884
   },
   "source": null,
   "tier": null
  },
- "rows": 7510,
+ "rows": 7560,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 6700558,
+   "bytes": 6745980,
    "file": "000.json",
-   "rows": 7510,
-   "sha256": "d2a4c2761447d2520e81afe38119bec19bd4a1d961ce1e0c7868274c10d6b7ab"
+   "rows": 7560,
+   "sha256": "d5f0e6a4dbdd790ba6a59982a7df1a63160741da23160770229f19d970b01bb0"
   }
  ],
  "signal": "lien_registry_wall",

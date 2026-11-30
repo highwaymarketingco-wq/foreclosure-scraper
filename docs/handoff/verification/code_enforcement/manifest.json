@@ -1,19 +1,19 @@
 {
  "buckets": 2,
  "counts": {
-  "confirmed": 4079,
-  "refuted": 3919,
-  "rows": 8538,
+  "confirmed": 4085,
+  "refuted": 3963,
+  "rows": 8588,
   "stale": 517,
   "unconfirmed": 23,
   "wall": 0
  },
- "generated_at": "2026-11-30T21:22:01Z",
+ "generated_at": "2026-11-30T21:55:47Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "SMB-LTSEO05",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-11-30T21:22:00Z",
+  "at": "2026-11-30T21:55:46Z",
   "county": null,
   "host": "SMB-LTSEO05",
   "max_rows": 50,
@@ -23,14 +23,10 @@
    "requests": {
     "gis.charlottenc.gov": 100,
     "maps.spartanburgcounty.org": 50,
-    "portal-nc.tylertech.cloud": 41,
+    "portal-nc.tylertech.cloud": 40,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:cc.southernsoftware.com": 2,
-    "roster:cherokee-so-sc.zuercherportal.com": 1,
-    "roster:laurens-911-sc.zuercherportal.com": 1,
-    "roster:morgantonpdnc.policetocitizen.com": 1,
     "roster:oconee-so-sc.zuercherportal.com": 1,
-    "roster:p2c.nhcgov.com": 1,
     "roster:pickens-so-sc.zuercherportal.com": 1,
     "roster:union-so-sc.zuercherportal.com": 1,
     "services.nconemap.gov": 50,
@@ -39,36 +35,36 @@
   },
   "result": {
    "checked": 50,
-   "confirmed": 9,
-   "refuted": 41
+   "confirmed": 6,
+   "refuted": 44
   },
-  "seconds": 1516,
+  "seconds": 1140,
   "selection": {
    "applies": 11927,
-   "due_new": 3318,
+   "due_new": 3268,
    "not_due_retry": 29,
-   "not_due_ttl": 8580
+   "not_due_ttl": 8630
   },
   "source": null,
   "tier": null
  },
- "rows": 8538,
+ "rows": 8588,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 4368861,
+   "bytes": 4384446,
    "file": "000.json",
-   "rows": 4177,
-   "sha256": "fe1eb1d7156f68ee1ad51db742d68d62bcc907dc10df7ed415232a1d7c022403"
+   "rows": 4194,
+   "sha256": "78f401f1b92f84560ee1afd05c583be38b486e57cd11d89bccbd9c9c9d1c995d"
   },
   {
    "bucket": 1,
-   "bytes": 4568801,
+   "bytes": 4599346,
    "file": "001.json",
-   "rows": 4361,
-   "sha256": "4a4c3053d8d1b4ebcb67ddc3c72bf8e1372341c00c16d23e368ed19da5a071bf"
+   "rows": 4394,
+   "sha256": "ad6cf49bf7bbffd118d8f30e6f452e409f01e29fe1d573ff5a4ffe4f1c814d5f"
   }
  ],
  "signal": "code_enforcement",

@@ -8,12 +8,12 @@
   "unconfirmed": 80,
   "wall": 0
  },
- "generated_at": "2026-11-30T21:22:07Z",
+ "generated_at": "2026-11-30T21:55:49Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "SMB-LTSEO05",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-11-30T21:22:07Z",
+  "at": "2026-11-30T21:55:49Z",
   "county": null,
   "host": "SMB-LTSEO05",
   "max_rows": 50,
@@ -23,14 +23,10 @@
    "requests": {
     "gis.charlottenc.gov": 100,
     "maps.spartanburgcounty.org": 50,
-    "portal-nc.tylertech.cloud": 41,
+    "portal-nc.tylertech.cloud": 40,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:cc.southernsoftware.com": 2,
-    "roster:cherokee-so-sc.zuercherportal.com": 1,
-    "roster:laurens-911-sc.zuercherportal.com": 1,
-    "roster:morgantonpdnc.policetocitizen.com": 1,
     "roster:oconee-so-sc.zuercherportal.com": 1,
-    "roster:p2c.nhcgov.com": 1,
     "roster:pickens-so-sc.zuercherportal.com": 1,
     "roster:union-so-sc.zuercherportal.com": 1,
     "services.nconemap.gov": 50,
@@ -41,7 +37,7 @@
    "checked": 50,
    "unconfirmed": 50
   },
-  "seconds": 1516,
+  "seconds": 1140,
   "selection": {
    "applies": 418,
    "due_new": 1,
@@ -60,10 +56,10 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 504418,
+   "bytes": 504540,
    "file": "000.json",
    "rows": 420,
-   "sha256": "f7a07284dea5dc67f27c18d69aca9ab789a89224e764487997335e706f4dde55"
+   "sha256": "cbaa1912dadb967a5c94148d52f009b0d66a215c1cd70fd42af15883c8667d73"
   }
  ],
  "signal": "foreclosure_sale_list",

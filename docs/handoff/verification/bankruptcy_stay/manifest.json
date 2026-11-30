@@ -8,12 +8,12 @@
   "unconfirmed": 194,
   "wall": 0
  },
- "generated_at": "2026-11-30T21:22:00Z",
+ "generated_at": "2026-11-30T21:55:46Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "SMB-LTSEO05",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-11-30T21:22:00Z",
+  "at": "2026-11-30T21:55:46Z",
   "county": null,
   "host": "SMB-LTSEO05",
   "max_rows": 50,
@@ -23,14 +23,10 @@
    "requests": {
     "gis.charlottenc.gov": 100,
     "maps.spartanburgcounty.org": 50,
-    "portal-nc.tylertech.cloud": 41,
+    "portal-nc.tylertech.cloud": 40,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:cc.southernsoftware.com": 2,
-    "roster:cherokee-so-sc.zuercherportal.com": 1,
-    "roster:laurens-911-sc.zuercherportal.com": 1,
-    "roster:morgantonpdnc.policetocitizen.com": 1,
     "roster:oconee-so-sc.zuercherportal.com": 1,
-    "roster:p2c.nhcgov.com": 1,
     "roster:pickens-so-sc.zuercherportal.com": 1,
     "roster:union-so-sc.zuercherportal.com": 1,
     "services.nconemap.gov": 50,
@@ -41,7 +37,7 @@
    "checked": 7,
    "unconfirmed": 7
   },
-  "seconds": 1516,
+  "seconds": 1140,
   "selection": {
    "applies": 465,
    "due_ttl": 7,
@@ -60,7 +56,7 @@
    "bytes": 630387,
    "file": "000.json",
    "rows": 571,
-   "sha256": "0cc8b747e3ff5b8fbe5f95e682200065963761685438dd6623773e44996b08d3"
+   "sha256": "2de1b68613cfbaba772a1493ed52f282f7b9283b60371fe483548fcf1409a149"
   }
  ],
  "signal": "bankruptcy_stay",

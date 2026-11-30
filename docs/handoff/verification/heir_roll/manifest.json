@@ -1,19 +1,19 @@
 {
  "buckets": 4,
  "counts": {
-  "confirmed": 21474,
+  "confirmed": 21524,
   "refuted": 11,
-  "rows": 21804,
+  "rows": 21854,
   "stale": 77,
   "unconfirmed": 242,
   "wall": 0
  },
- "generated_at": "2026-11-30T21:22:09Z",
+ "generated_at": "2026-11-30T21:55:50Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "SMB-LTSEO05",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-11-30T21:22:07Z",
+  "at": "2026-11-30T21:55:49Z",
   "county": null,
   "host": "SMB-LTSEO05",
   "max_rows": 50,
@@ -23,14 +23,10 @@
    "requests": {
     "gis.charlottenc.gov": 100,
     "maps.spartanburgcounty.org": 50,
-    "portal-nc.tylertech.cloud": 41,
+    "portal-nc.tylertech.cloud": 40,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:cc.southernsoftware.com": 2,
-    "roster:cherokee-so-sc.zuercherportal.com": 1,
-    "roster:laurens-911-sc.zuercherportal.com": 1,
-    "roster:morgantonpdnc.policetocitizen.com": 1,
     "roster:oconee-so-sc.zuercherportal.com": 1,
-    "roster:p2c.nhcgov.com": 1,
     "roster:pickens-so-sc.zuercherportal.com": 1,
     "roster:union-so-sc.zuercherportal.com": 1,
     "services.nconemap.gov": 50,
@@ -39,53 +35,52 @@
   },
   "result": {
    "checked": 50,
-   "confirmed": 49,
-   "unconfirmed": 1
+   "confirmed": 50
   },
-  "seconds": 1516,
+  "seconds": 1140,
   "selection": {
    "applies": 44671,
-   "due_new": 22973,
+   "due_new": 22923,
    "due_retry": 115,
    "due_retry_transient": 24,
    "due_ttl": 432,
-   "not_due_retry": 98,
-   "not_due_ttl": 21029
+   "not_due_retry": 99,
+   "not_due_ttl": 21078
   },
   "source": null,
   "tier": null
  },
- "rows": 21804,
+ "rows": 21854,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 5297327,
+   "bytes": 5308807,
    "file": "000.json",
-   "rows": 5558,
-   "sha256": "ea1b42a4eca75a77a5b6adec1ac1b4baec9e1420691db9006f805e46c66e41c9"
+   "rows": 5570,
+   "sha256": "2aea4095b1d2cbd1f2aaf66d637d1f60db8c022356e5ab8eb1015441af0b2024"
   },
   {
    "bucket": 1,
-   "bytes": 5155527,
+   "bytes": 5170874,
    "file": "001.json",
-   "rows": 5406,
-   "sha256": "08aaa3a9823788d96acb97041dfe25f03d8b4fc18c2b7adf08299eff52c3e688"
+   "rows": 5422,
+   "sha256": "9d63adbe01b761574b14d96fc18d327b54de08759bc480634c5b26e46b95b87f"
   },
   {
    "bucket": 2,
-   "bytes": 5129701,
+   "bytes": 5142068,
    "file": "002.json",
-   "rows": 5389,
-   "sha256": "2705413c3017d08990f88d672c1a8482cb29e40542ecab09d9c9dc610d09dad7"
+   "rows": 5402,
+   "sha256": "de677c592fda850c03f4f0b736b48aa28365fd9e5f3ccc45f46ac81bfc257284"
   },
   {
    "bucket": 3,
-   "bytes": 5196306,
+   "bytes": 5204879,
    "file": "003.json",
-   "rows": 5451,
-   "sha256": "3014da4edce72da397180a8729f8e6131dfc53ab89919b2c20e94150a364cc68"
+   "rows": 5460,
+   "sha256": "5aed9635d1a0e7207fca56c3cebdeb375ef505c846fc15940161e63199b252cb"
   }
  ],
  "signal": "heir_roll",
