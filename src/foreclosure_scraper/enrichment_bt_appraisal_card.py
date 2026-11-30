@@ -165,6 +165,23 @@ _YEAR_YRBLT_RE = re.compile(r"ACTUAL YR BLT:?\s*\n?\s*(\d{4})", re.I)
 #: much larger verified sample and a real table-position parser, not a regex guess.
 _CASWELL_MARKET_VALUE_RE = re.compile(r"Market Value:\s*\n?\s*([\d,]+)", re.I)
 
+#: FIFTH CARD TEMPLATE (2026-11-30, found investigating Alleghany via a workflow): no literal
+#: county-name banner ANYWHERE in the PDF (confirmed: 0 occurrences of "ALLEGHANY"), so this
+#: template's own distinctive field phrase doubles as its gate, same approach already used for
+#: Caswell/Moore. Confirmed live on a real improved parcel (BLANTON JUNE A, 24 BEAR PAW LN, a
+#: multi-dwelling property with "CARD NO. 1 of 2"/"CARD NO. 2 of 2"): "BILLABLE LAND VALUE
+#: \n113,000" / "BILLABLE IMPROVEMENT VALUE\n236000" / "TOTAL BILLABLE VALUE\n349,000" -- clean,
+#: colon-free label-then-value pairs. Verified this is PARCEL-level, not building-level, before
+#: trusting it: "TOTAL BILLABLE VALUE" appears TWICE in this 2-card PDF (once per sub-card) with
+#: the IDENTICAL number (349,000) both times, so a plain .search() picking up either occurrence
+#: is safe. heated_sqft/bedrooms/bathrooms/year_built are deliberately NOT attempted -- per the
+#: same investigation, heated area has no single label (only a column-position-dependent "TRUE
+#: GFA"/"TRUE TLA" pair), bedrooms/bathrooms sit in a DWELLING DATA header row whose value-row
+#: length does not match the header count (misaligning everything after the first gap), and
+#: AYB/EYB are themselves column headers with the SAME value-count mismatch. Only the field
+#: confirmed safe is extracted, same discipline as Caswell.
+_ALLEGHANY_TOTAL_RE = re.compile(r"TOTAL BILLABLE VALUE\s*\n?\s*([\d,]+)", re.I)
+
 #: SALES DATA, as pypdf actually extracts it: every field on ITS OWN LINE, in the order
 #: BOOK PAGE MO YR TYPE Q/U V/I PRICE. A single-line row regex matches stray
 #: combinations instead -- it first returned $20,000/2008 for a card whose real sale is
@@ -280,7 +297,11 @@ def parse_card_text(text: str) -> dict:
     # Fourth template (see _CASWELL_MARKET_VALUE_RE's own comment): this template's own
     # literal banner text, unambiguous.
     is_caswell = "CASWELL COUNTY NORTH CAROLINA PROPERTY CARD" in tu
-    if not is_primary and not is_alt and not is_moore and not is_caswell:
+    # Fifth template (see _ALLEGHANY_TOTAL_RE's own comment): no county-name banner exists for
+    # this template, so its own distinctive field phrase is the gate -- "BILLABLE" does not
+    # appear in any of the other four templates' real text.
+    is_alleghany = "TOTAL BILLABLE VALUE" in tu
+    if not is_primary and not is_alt and not is_moore and not is_caswell and not is_alleghany:
         return {}
     out: dict = {}
     m = _HEATED_RE.search(t)
@@ -309,6 +330,10 @@ def parse_card_text(text: str) -> dict:
         m = _CASWELL_MARKET_VALUE_RE.search(t)
         if m:
             out["appraised_value"] = _num(m.group(1))
+    elif is_alleghany:
+        m = _ALLEGHANY_TOTAL_RE.search(t)
+        if m:
+            out["appraised_value"] = _num(m.group(1))
     elif is_primary:
         # Carteret-style fallback -- see _YEAR_YRBLT_RE's own comment. Only reached when
         # the strict primary/alt/moore/caswell attempts above all already failed.
@@ -316,7 +341,7 @@ def parse_card_text(text: str) -> dict:
         if m:
             out["appraised_value"] = _num(m.group(1))
     # heated_sqft/bedrooms/bathrooms/year_built are deliberately NOT attempted for
-    # is_caswell -- see _CASWELL_MARKET_VALUE_RE's own comment.
+    # is_caswell or is_alleghany -- see their own regex comments.
     m = _BEDBATH_RE.search(t)
     if m:
         out["bedrooms"], out["bathrooms"], out["half_baths"] = (
