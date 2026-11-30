@@ -8,12 +8,12 @@
   "unconfirmed": 1054,
   "wall": 0
  },
- "generated_at": "2026-11-30T09:46:36Z",
+ "generated_at": "2026-11-30T10:01:36Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "SMB-LTSEO05",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-11-30T09:46:35Z",
+  "at": "2026-11-30T10:01:36Z",
   "county": null,
   "host": "SMB-LTSEO05",
   "max_rows": 300,
@@ -21,14 +21,14 @@
   "requests": {
    "errors": {},
    "requests": {
-    "gis.buncombecounty.org": 3
+    "gis.buncombecounty.org": 2
    }
   },
   "result": {
    "checked": 2,
    "unconfirmed": 2
   },
-  "seconds": 7,
+  "seconds": 3,
   "selection": {
    "applies": 9615,
    "due_ttl": 2,
@@ -61,14 +61,14 @@
    "bytes": 5009954,
    "file": "002.json",
    "rows": 2354,
-   "sha256": "44999b825b3ad582cfe4a91886c6537970719c82702315bd147dfe062d9bb5a4"
+   "sha256": "93467f4add9305666c9d846ae567d6aa8f6432b164f952e6e7d776389213b915"
   },
   {
    "bucket": 3,
    "bytes": 5023500,
    "file": "003.json",
    "rows": 2362,
-   "sha256": "b7f4a74398c08445ec26b0d161a55969523ab6cec715fd86216fc40964c4cd2c"
+   "sha256": "93b0d9c2ac8a888f2b978939112bf12830cdc9476670668db096c9f2555035cc"
   }
  ],
  "signal": "comps",
