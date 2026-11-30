@@ -1,19 +1,19 @@
 {
  "buckets": 4,
  "counts": {
-  "confirmed": 12684,
+  "confirmed": 12729,
   "refuted": 26,
-  "rows": 14381,
-  "stale": 1415,
+  "rows": 14429,
+  "stale": 1418,
   "unconfirmed": 256,
   "wall": 0
  },
- "generated_at": "2026-11-30T09:32:56Z",
+ "generated_at": "2026-11-30T10:21:43Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "SMB-LTSEO05",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-11-30T09:32:55Z",
+  "at": "2026-11-30T10:21:41Z",
   "county": null,
   "host": "SMB-LTSEO05",
   "max_rows": 50,
@@ -23,63 +23,69 @@
    "requests": {
     "gis.charlottenc.gov": 100,
     "maps.spartanburgcounty.org": 50,
-    "portal-nc.tylertech.cloud": 40,
+    "portal-nc.tylertech.cloud": 36,
+    "roster:74.218.167.200": 1,
+    "roster:cherokee-so-sc.zuercherportal.com": 1,
     "roster:inmatesinjail.yorkcountygov.com": 1,
+    "roster:laurens-911-sc.zuercherportal.com": 1,
+    "roster:mecksheriffweb.mecklenburgcountync.gov": 1,
+    "roster:oconee-so-sc.zuercherportal.com": 1,
     "roster:pickens-so-sc.zuercherportal.com": 1,
+    "roster:tepsweb.cityofgastonia.com": 1,
     "services.nconemap.gov": 50,
     "www.courtlistener.com": 2
    }
   },
   "result": {
    "checked": 50,
-   "confirmed": 46,
-   "stale": 2,
+   "confirmed": 45,
+   "stale": 3,
    "unconfirmed": 2
   },
-  "seconds": 658,
+  "seconds": 586,
   "selection": {
    "applies": 25671,
-   "due_new": 11643,
+   "due_new": 11595,
    "due_retry": 170,
    "due_ttl": 670,
    "not_due_retry": 97,
-   "not_due_ttl": 13091,
+   "not_due_ttl": 13139,
    "same_property_queued": 1
   },
   "source": null,
   "tier": null
  },
- "rows": 14381,
+ "rows": 14429,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 4374892,
+   "bytes": 4389467,
    "file": "000.json",
-   "rows": 3559,
-   "sha256": "0dd9d4debe825407d70203450b9d128a78fed96be9bf6c6523ae0afc8adfdf8b"
+   "rows": 3571,
+   "sha256": "985a096708c69fc7dc20e08346e812d74690fdb35cf5cec946f6bc154a0c12f7"
   },
   {
    "bucket": 1,
-   "bytes": 4491904,
+   "bytes": 4508953,
    "file": "001.json",
-   "rows": 3652,
-   "sha256": "d4ebef5d916ce0bbe437e2b877e0ce6d195239b785eab6e2b6576cdd31e42436"
+   "rows": 3666,
+   "sha256": "68d3f33581c8f9288798e74d2e4cc52d135ad4a752b77659e891e47da19c23df"
   },
   {
    "bucket": 2,
-   "bytes": 4537599,
+   "bytes": 4553437,
    "file": "002.json",
-   "rows": 3686,
-   "sha256": "e8b7800b48c379a84c335f217dfa70b9b6c440d6fa4b67eb7a601d0397bc65ea"
+   "rows": 3699,
+   "sha256": "927a3eb63096192f09a970fcfd75d896aefa76d9e36341d3935756ff58c5f3b2"
   },
   {
    "bucket": 3,
-   "bytes": 4291417,
+   "bytes": 4302440,
    "file": "003.json",
-   "rows": 3484,
-   "sha256": "ef1e01f97ebe6e811579cb8bfa4e8efdcbdf16479c127712d7d8a04037169dee"
+   "rows": 3493,
+   "sha256": "5569ae6f6171ec860e03bc27c882b799cf0d3595db10a3e778aebdd52b17b195"
   }
  ],
  "signal": "nc_ecourts_case",
