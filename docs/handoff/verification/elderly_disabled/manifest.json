@@ -1,19 +1,19 @@
 {
  "buckets": 2,
  "counts": {
-  "confirmed": 11750,
+  "confirmed": 11849,
   "refuted": 99,
-  "rows": 12124,
-  "stale": 109,
+  "rows": 12224,
+  "stale": 110,
   "unconfirmed": 166,
   "wall": 0
  },
- "generated_at": "2026-11-30T00:09:25Z",
+ "generated_at": "2026-11-30T03:07:50Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "SMB-LTSEO05",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-11-30T00:09:25Z",
+  "at": "2026-11-30T03:07:49Z",
   "county": null,
   "host": "SMB-LTSEO05",
   "max_rows": 50,
@@ -23,7 +23,7 @@
    "requests": {
     "gis.charlottenc.gov": 100,
     "maps.spartanburgcounty.org": 50,
-    "portal-nc.tylertech.cloud": 39,
+    "portal-nc.tylertech.cloud": 35,
     "roster:inmatesinjail.yorkcountygov.com": 1,
     "roster:pickens-so-sc.zuercherportal.com": 1,
     "services.nconemap.gov": 50,
@@ -35,36 +35,36 @@
    "confirmed": 49,
    "stale": 1
   },
-  "seconds": 763,
+  "seconds": 931,
   "selection": {
    "applies": 140892,
-   "due_new": 127697,
+   "due_new": 127595,
    "due_retry": 16,
    "due_version": 1,
    "not_due_retry": 189,
-   "not_due_ttl": 12989,
-   "same_property_queued": 9
+   "not_due_ttl": 13091,
+   "same_property_queued": 7
   },
   "source": null,
   "tier": null
  },
- "rows": 12124,
+ "rows": 12224,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 6416683,
+   "bytes": 6465523,
    "file": "000.json",
-   "rows": 6096,
-   "sha256": "611b3e12d570cb0007ee8bba051b8f57248d22022cfb9f55933f2ac49f0fb7db"
+   "rows": 6149,
+   "sha256": "494b7535fb1fcf9c1685fa4fcd7265bc45c992fd41e7779ba13836b96e78436b"
   },
   {
    "bucket": 1,
-   "bytes": 6308596,
+   "bytes": 6351921,
    "file": "001.json",
-   "rows": 6028,
-   "sha256": "48d42e97af0de8f9478c1e26fa191cbb62956ea4fdef2277d58b03e7f7c24aac"
+   "rows": 6075,
+   "sha256": "222f00327d30ce57b0d429f88d484eaf06f5bea256c371e4221d8f7d6cf6757d"
   }
  ],
  "signal": "elderly_disabled",
