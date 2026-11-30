@@ -1,19 +1,19 @@
 {
  "buckets": 2,
  "counts": {
-  "confirmed": 12384,
+  "confirmed": 12432,
   "refuted": 99,
-  "rows": 12774,
-  "stale": 124,
+  "rows": 12824,
+  "stale": 126,
   "unconfirmed": 167,
   "wall": 0
  },
- "generated_at": "2026-11-30T10:43:13Z",
+ "generated_at": "2026-11-30T11:22:20Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "SMB-LTSEO05",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-11-30T10:43:12Z",
+  "at": "2026-11-30T11:22:19Z",
   "county": null,
   "host": "SMB-LTSEO05",
   "max_rows": 50,
@@ -23,7 +23,7 @@
    "requests": {
     "gis.charlottenc.gov": 100,
     "maps.spartanburgcounty.org": 50,
-    "portal-nc.tylertech.cloud": 34,
+    "portal-nc.tylertech.cloud": 37,
     "roster:inmatesinjail.yorkcountygov.com": 1,
     "roster:pickens-so-sc.zuercherportal.com": 1,
     "services.nconemap.gov": 50,
@@ -33,39 +33,38 @@
   "result": {
    "checked": 50,
    "confirmed": 48,
-   "stale": 1,
-   "unconfirmed": 1
+   "stale": 2
   },
-  "seconds": 685,
+  "seconds": 630,
   "selection": {
    "applies": 140892,
-   "due_new": 126954,
+   "due_new": 126895,
    "due_retry": 16,
    "due_version": 1,
-   "not_due_retry": 189,
-   "not_due_ttl": 13732,
-   "same_property_queued": 16
+   "not_due_retry": 191,
+   "not_due_ttl": 13789,
+   "same_property_queued": 9
   },
   "source": null,
   "tier": null
  },
- "rows": 12774,
+ "rows": 12824,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 6707572,
+   "bytes": 6731603,
    "file": "000.json",
-   "rows": 6411,
-   "sha256": "3cdf4f41cc728271d9f51b2a3e82bf811dd389748eb817a2fb9bbd2cade5093d"
+   "rows": 6437,
+   "sha256": "e7dee98c707361d9c6b8af21c564e95674bef5b8cd6135e0135570d0ddd2fad3"
   },
   {
    "bucket": 1,
-   "bytes": 6617770,
+   "bytes": 6639955,
    "file": "001.json",
-   "rows": 6363,
-   "sha256": "d758d005cb6c4a2912b9096b834e3c598a3d206569fea3f44ecfc4697dd04e05"
+   "rows": 6387,
+   "sha256": "6d4a446c7e7285aea8f43900c3c09417fcbc4a7841f1d8df117875e4a78aa20e"
   }
  ],
  "signal": "elderly_disabled",
