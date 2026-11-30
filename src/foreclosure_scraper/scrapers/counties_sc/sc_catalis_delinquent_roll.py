@@ -141,11 +141,25 @@ CATALIS_COUNTIES: dict[str, tuple[str, str]] = {
     "Hampton": ("38077f99-bf3d-48df-8d9a-467eb4de0d64", "https://hamptoncountytax.org"),
     "Fairfield": ("89835e71-6978-4dc5-a0a8-17306a76b81f", "https://fairfieldsctax.com"),
     "Aiken": ("27a11acb-7de9-43e7-a078-f98cfb4fc397", "https://aikencountysctax.com"),
+    # Added 2026-11-30 (Hermes-handoff follow-up): found via the vendor's own public client
+    # directory, POST sturgisdigital.com/service.asmx/getClients {"state": "SC"} -- re-called
+    # live just now and cross-checked the exact title string, not guessed. That directory lists
+    # FOUR distinct Georgetown sub-tenants on this platform; this is the real tax roll
+    # ("Georgetown County - SC", website georgetowncountysctax.com/#/). The other three are NOT
+    # the tax roll: 5852bce5-d731-4f17-8c3e-2f8e8f10a6d0 is "Georgetown County - PCI - SC" (the
+    # watercraft/PCI payment sub-tenant -- an earlier pass wired this wrong one into a different
+    # file by mistake, never here), plus a "Blind Payments" and a "DEV" tenant, both clearly
+    # irrelevant. This whole platform sits behind the same project-wide CloudFront WAF wall as
+    # every other entry in this dict (re-confirmed blocked live 2026-11-30, byte-identical 403 on
+    # d1ebsyxxbc7tep.cloudfront.net) -- inert until that clears, zero risk to add now.
+    "Georgetown": ("e6511ede-9ec6-4387-bdde-cfcab782ceb5", "https://georgetowncountysctax.com"),
 }
 
 #: Cheapest county first. Aiken answers about 3 MB a prefix, so it goes last: if the soft
-#: timeout fires, the small counties are already in self.partial.
-SWEEP_ORDER = ("Pickens", "Chester", "Hampton", "Fairfield", "Aiken")
+#: timeout fires, the small counties are already in self.partial. Georgetown's own data size is
+#: unmeasured (the platform is still fully CloudFront-blocked, see CATALIS_COUNTIES's own
+#: comment), so it goes second-to-last rather than disturb the one measured ordering fact.
+SWEEP_ORDER = ("Pickens", "Chester", "Hampton", "Fairfield", "Georgetown", "Aiken")
 
 #: Server-side result cap per query, observed. A full page means "deepen the prefix".
 PAGE_CAP = 1000
