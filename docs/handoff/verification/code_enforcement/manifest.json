@@ -1,32 +1,34 @@
 {
  "buckets": 2,
  "counts": {
-  "confirmed": 4038,
-  "refuted": 3663,
-  "rows": 8241,
+  "confirmed": 4045,
+  "refuted": 3706,
+  "rows": 8291,
   "stale": 517,
   "unconfirmed": 23,
   "wall": 0
  },
- "generated_at": "2026-11-30T14:35:00Z",
+ "generated_at": "2026-11-30T15:16:26Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "SMB-LTSEO05",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-11-30T14:35:00Z",
+  "at": "2026-11-30T15:16:25Z",
   "county": null,
   "host": "SMB-LTSEO05",
   "max_rows": 50,
   "recheck_only": false,
   "requests": {
-   "errors": {},
+   "errors": {
+    "services.nconemap.gov": 2
+   },
    "requests": {
     "gis.charlottenc.gov": 100,
     "maps.spartanburgcounty.org": 50,
     "portal-nc.tylertech.cloud": 42,
     "roster:inmatesinjail.yorkcountygov.com": 1,
     "roster:pickens-so-sc.zuercherportal.com": 1,
-    "services.nconemap.gov": 50,
+    "services.nconemap.gov": 54,
     "www.courtlistener.com": 2
    }
   },
@@ -35,33 +37,33 @@
    "confirmed": 7,
    "refuted": 43
   },
-  "seconds": 766,
+  "seconds": 1162,
   "selection": {
    "applies": 11927,
-   "due_new": 3615,
+   "due_new": 3565,
    "not_due_retry": 29,
-   "not_due_ttl": 8283
+   "not_due_ttl": 8333
   },
   "source": null,
   "tier": null
  },
- "rows": 8241,
+ "rows": 8291,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 4216698,
+   "bytes": 4236884,
    "file": "000.json",
-   "rows": 4012,
-   "sha256": "713178bbb6d87b98272fdcb406e465b9e74718db553f25c992eac0e96aac751f"
+   "rows": 4034,
+   "sha256": "9e8c06a290ef7a3051d33c3c9e3ed34df17af56d7629b76dc6dc7676c44a88ec"
   },
   {
    "bucket": 1,
-   "bytes": 4447524,
+   "bytes": 4473316,
    "file": "001.json",
-   "rows": 4229,
-   "sha256": "02ad7f8d36098d27a721027f2432299034c536426f52ba22f1cef2b5024d9f58"
+   "rows": 4257,
+   "sha256": "1400d0f1cc3681b727295d7c2701f5f310011b90d73f57190573b53e33be747a"
   }
  ],
  "signal": "code_enforcement",

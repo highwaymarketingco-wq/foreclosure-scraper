@@ -1,70 +1,71 @@
 {
  "buckets": 2,
  "counts": {
-  "confirmed": 12629,
+  "confirmed": 12679,
   "refuted": 99,
-  "rows": 13024,
+  "rows": 13074,
   "stale": 129,
   "unconfirmed": 167,
   "wall": 0
  },
- "generated_at": "2026-11-30T14:35:03Z",
+ "generated_at": "2026-11-30T15:16:28Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "SMB-LTSEO05",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-11-30T14:35:02Z",
+  "at": "2026-11-30T15:16:27Z",
   "county": null,
   "host": "SMB-LTSEO05",
   "max_rows": 50,
   "recheck_only": false,
   "requests": {
-   "errors": {},
+   "errors": {
+    "services.nconemap.gov": 2
+   },
    "requests": {
     "gis.charlottenc.gov": 100,
     "maps.spartanburgcounty.org": 50,
     "portal-nc.tylertech.cloud": 42,
     "roster:inmatesinjail.yorkcountygov.com": 1,
     "roster:pickens-so-sc.zuercherportal.com": 1,
-    "services.nconemap.gov": 50,
+    "services.nconemap.gov": 54,
     "www.courtlistener.com": 2
    }
   },
   "result": {
    "checked": 50,
-   "confirmed": 49,
-   "stale": 1
+   "confirmed": 50
   },
-  "seconds": 766,
+  "seconds": 1162,
   "selection": {
    "applies": 140892,
-   "due_new": 126693,
+   "due_new": 126643,
    "due_retry": 16,
    "due_version": 1,
    "not_due_retry": 191,
-   "not_due_ttl": 13991,
+   "not_due_ttl": 14041,
    "same_property_queued": 7
   },
   "source": null,
   "tier": null
  },
- "rows": 13024,
+ "rows": 13074,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 6835104,
+   "bytes": 6861293,
    "file": "000.json",
-   "rows": 6550,
-   "sha256": "4a563ee3b966d42f9d8882bc35a4ccacdc10b8335f1a42e24456d4637c1fe670"
+   "rows": 6579,
+   "sha256": "93780f511ad4c7832592b1bca663f9654aba1df9747e288188ec8a98003da747"
   },
   {
    "bucket": 1,
-   "bytes": 6720092,
+   "bytes": 6739156,
    "file": "001.json",
-   "rows": 6474,
-   "sha256": "17f3c4a6c797a0506263c4ae1986d70fac9bafc65c8d98675a663e6f9996e479"
+   "rows": 6495,
+   "sha256": "9ffbe69f2f742ff34b504e232e19c19c5074f42cb7cd3c8d6b585d1b084204b2"
   }
  ],
  "signal": "elderly_disabled",

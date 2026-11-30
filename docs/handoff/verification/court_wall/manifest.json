@@ -3,30 +3,32 @@
  "counts": {
   "confirmed": 0,
   "refuted": 0,
-  "rows": 8682,
+  "rows": 8732,
   "stale": 0,
   "unconfirmed": 0,
-  "wall": 8682
+  "wall": 8732
  },
- "generated_at": "2026-11-30T14:35:02Z",
+ "generated_at": "2026-11-30T15:16:27Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "SMB-LTSEO05",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-11-30T14:35:01Z",
+  "at": "2026-11-30T15:16:27Z",
   "county": null,
   "host": "SMB-LTSEO05",
   "max_rows": 50,
   "recheck_only": false,
   "requests": {
-   "errors": {},
+   "errors": {
+    "services.nconemap.gov": 2
+   },
    "requests": {
     "gis.charlottenc.gov": 100,
     "maps.spartanburgcounty.org": 50,
     "portal-nc.tylertech.cloud": 42,
     "roster:inmatesinjail.yorkcountygov.com": 1,
     "roster:pickens-so-sc.zuercherportal.com": 1,
-    "services.nconemap.gov": 50,
+    "services.nconemap.gov": 54,
     "www.courtlistener.com": 2
    }
   },
@@ -34,25 +36,25 @@
    "checked": 50,
    "wall": 50
   },
-  "seconds": 766,
+  "seconds": 1162,
   "selection": {
    "applies": 9035,
-   "due_new": 239,
-   "not_due_ttl": 8796
+   "due_new": 189,
+   "not_due_ttl": 8846
   },
   "source": null,
   "tier": null
  },
- "rows": 8682,
+ "rows": 8732,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 6585565,
+   "bytes": 6622855,
    "file": "000.json",
-   "rows": 8682,
-   "sha256": "77221e3e8f579557d0b9aa0a66ffa9c5badf349f813163506e4c8f4b03d2d112"
+   "rows": 8732,
+   "sha256": "2df9329e915845c492db13e0c5fca4788116b7cf3a5629a89bd44c2a6aa8cdc8"
   }
  ],
  "signal": "court_wall",
