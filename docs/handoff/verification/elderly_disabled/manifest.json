@@ -1,19 +1,19 @@
 {
  "buckets": 2,
  "counts": {
-  "confirmed": 12531,
+  "confirmed": 12580,
   "refuted": 99,
-  "rows": 12924,
-  "stale": 127,
+  "rows": 12974,
+  "stale": 128,
   "unconfirmed": 167,
   "wall": 0
  },
- "generated_at": "2026-11-30T12:21:56Z",
+ "generated_at": "2026-11-30T13:55:11Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "SMB-LTSEO05",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-11-30T12:21:54Z",
+  "at": "2026-11-30T13:55:10Z",
   "county": null,
   "host": "SMB-LTSEO05",
   "max_rows": 50,
@@ -23,7 +23,7 @@
    "requests": {
     "gis.charlottenc.gov": 100,
     "maps.spartanburgcounty.org": 50,
-    "portal-nc.tylertech.cloud": 41,
+    "portal-nc.tylertech.cloud": 35,
     "roster:inmatesinjail.yorkcountygov.com": 1,
     "roster:pickens-so-sc.zuercherportal.com": 1,
     "services.nconemap.gov": 50,
@@ -32,38 +32,39 @@
   },
   "result": {
    "checked": 50,
-   "confirmed": 50
+   "confirmed": 49,
+   "stale": 1
   },
-  "seconds": 610,
+  "seconds": 808,
   "selection": {
    "applies": 140892,
-   "due_new": 126793,
+   "due_new": 126743,
    "due_retry": 16,
    "due_version": 1,
    "not_due_retry": 191,
-   "not_due_ttl": 13891,
+   "not_due_ttl": 13941,
    "same_property_queued": 7
   },
   "source": null,
   "tier": null
  },
- "rows": 12924,
+ "rows": 12974,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 6784221,
+   "bytes": 6810784,
    "file": "000.json",
-   "rows": 6494,
-   "sha256": "c7b4b4daad99896ca1986efe89387decbb5641768c378ed88d614ae18b28c024"
+   "rows": 6523,
+   "sha256": "fd9e530b9fb9f0336d5e74f7cd930dece3cdcf588a24d7f288f4f001548e32c7"
   },
   {
    "bucket": 1,
-   "bytes": 6679716,
+   "bytes": 6698946,
    "file": "001.json",
-   "rows": 6430,
-   "sha256": "5240891a32e13f5749c8209d4564f3ccd76c09435b1572f4acc901087f2cb250"
+   "rows": 6451,
+   "sha256": "0089338db657a0ffb8403624883244f4f03bd1ed1c775c379b5f7a32f0ec1304"
   }
  ],
  "signal": "elderly_disabled",
