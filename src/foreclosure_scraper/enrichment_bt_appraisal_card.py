@@ -93,6 +93,20 @@ _HEATED_RE = re.compile(r"HEATED AREA\s+([\d,]+)", re.I)
 _APPRAISED_RE = re.compile(r"TOTAL APPRAISED VALUE[^\d]{0,40}([\d,]+)", re.I)
 _BEDBATH_RE = re.compile(r"Bedrooms/Bathrooms[^\d]{0,40}(\d+)/(\d+)/(\d+)", re.I)
 _YEAR_RE = re.compile(r"\bAYB\s+(\d{4})", re.I)
+
+#: SECOND CARD TEMPLATE (2026-11-29, found via Yadkin's alt-id fallback above): this same
+#: vendor serves a DIFFERENT card layout for at least Yadkin -- confirmed live, a real
+#: DR Horton card with "Finished Area: 1,680.00", "3 Bedrooms"/"3 Bathrooms" on their own
+#: lines, "Actual Year Built    : 2026", and "TOTAL VALUE\n329,141" instead of this
+#: module's existing "HEATED AREA"/"TOTAL APPRAISED VALUE"/"Bedrooms/Bathrooms X/Y/Z"/
+#: "AYB YYYY" phrasing. These patterns are ONLY ever tried as a FALLBACK, after the
+#: primary regex above already failed to match -- never the other way around, so a
+#: primary-format card (McDowell, Swain, ...) is parsed exactly as before.
+_FINISHED_RE = re.compile(r"Finished Area:\s*([\d,.]+)", re.I)
+_TOTAL_VALUE_RE = re.compile(r"\bTOTAL VALUE\s*\n?\s*([\d,]+)", re.I)
+_BEDROOMS_ALT_RE = re.compile(r"(\d+)\s*Bedrooms\b", re.I)
+_BATHROOMS_ALT_RE = re.compile(r"(\d+)\s*Bathrooms\b", re.I)
+_YEAR_ALT_RE = re.compile(r"Actual Year Built\s*:\s*(\d{4})", re.I)
 #: SALES DATA, as pypdf actually extracts it: every field on ITS OWN LINE, in the order
 #: BOOK PAGE MO YR TYPE Q/U V/I PRICE. A single-line row regex matches stray
 #: combinations instead -- it first returned $20,000/2008 for a card whose real sale is
@@ -189,22 +203,49 @@ def parse_card(pdf_bytes: bytes) -> dict:
 
 def parse_card_text(text: str) -> dict:
     t = re.sub(r"[ \t]+", " ", text or "")
-    if "HEATED AREA" not in t.upper() and "APPRAISED VALUE" not in t.upper():
+    tu = t.upper()
+    is_primary = "HEATED AREA" in tu or "APPRAISED VALUE" in tu
+    # Second template (see _FINISHED_RE's own comment): require BOTH markers, not just
+    # one, so an unrelated document that happens to contain a single stray phrase doesn't
+    # get treated as a real card.
+    is_alt = "FINISHED AREA" in tu and "ACTUAL YEAR BUILT" in tu
+    if not is_primary and not is_alt:
         return {}
     out: dict = {}
     m = _HEATED_RE.search(t)
     if m:
         out["heated_sqft"] = _num(m.group(1))
+    elif is_alt:
+        m = _FINISHED_RE.search(t)
+        if m:
+            out["heated_sqft"] = _num(m.group(1))
     m = _APPRAISED_RE.search(t)
     if m:
         out["appraised_value"] = _num(m.group(1))
+    elif is_alt:
+        m = _TOTAL_VALUE_RE.search(t)
+        if m:
+            out["appraised_value"] = _num(m.group(1))
     m = _BEDBATH_RE.search(t)
     if m:
         out["bedrooms"], out["bathrooms"], out["half_baths"] = (
             int(m.group(1)), int(m.group(2)), int(m.group(3)))
+    elif is_alt:
+        mb, mba = _BEDROOMS_ALT_RE.search(t), _BATHROOMS_ALT_RE.search(t)
+        if mb and mba:
+            out["bedrooms"], out["bathrooms"], out["half_baths"] = (
+                int(mb.group(1)), int(mba.group(1)), 0)
     m = _YEAR_RE.search(t)
     if m:
         out["year_built"] = int(m.group(1))
+    elif is_alt:
+        m = _YEAR_ALT_RE.search(t)
+        if m:
+            out["year_built"] = int(m.group(1))
+    # Sales-history extraction (_SALE_ROW_RE below) stays primary-format-only for now --
+    # the alt template's sales section has a different column layout (DEED BOOK/PAGE/
+    # TYPE/full DATE/QUALIFIED-letter/PRICE, no month+year split, no V/I flag) that was
+    # not built out this pass; the fields above are the real, tested value here.
     sales = []
     for bk, pg, mo, yr, typ, qu, vi, price in _SALE_ROW_RE.findall(text or ""):
         pr = _num(price)
@@ -238,7 +279,8 @@ async def enrich_bt_appraisal_card(listings: Iterable[Listing]) -> dict:
                if li.parcel_id and card_url(li.county or "", li.parcel_id)
                and not li.living_sqft]
     stats = {"eligible": len(targets), "fetched": 0, "parsed": 0, "errors": 0,
-             "filled_sqft": 0, "filled_sale": 0, "filled_value": 0, "not_a_card": 0}
+             "filled_sqft": 0, "filled_sale": 0, "filled_value": 0, "not_a_card": 0,
+             "alt_id_used": 0}
     if not targets:
         return stats
     targets = targets[:MAX_CARDS]
@@ -290,6 +332,49 @@ async def enrich_bt_appraisal_card(listings: Iterable[Listing]) -> dict:
                 await asyncio.sleep(0.4)
             stats["fetched"] += 1
             got = parse_card(r.content)
+            used_url = url
+
+            if not got:
+                # FALLBACK (2026-11-29): the board's own parcel_id is sometimes the wrong
+                # id SHAPE for this vendor -- the same root cause discover_tax_year()'s own
+                # docstring already documents for Moore (a 12-digit GIS PIN fails every
+                # year; an 8-digit account number works). enrichment_parcel_from_address.py
+                # sometimes caches alternate short numeric ids for this SAME row as a side
+                # effect, in raw['parcel_from_address']['cache_ids'] -- live-confirmed
+                # 2026-11-29: 44/44 Yadkin rows carrying such a cached id resolve to a real
+                # PDF via the cached id when the board's own parcel_id fails every time
+                # (Person county's own cache_ids did NOT work; this is additive-only and
+                # changes nothing for a row where the primary id already succeeds, so it
+                # carries no regression risk to the 12 other TENANTS counties).
+                raw0 = li.raw if isinstance(li.raw, dict) else {}
+                pfa = raw0.get("parcel_from_address")
+                cache_ids = pfa.get("cache_ids") if isinstance(pfa, dict) else None
+                if cache_ids:
+                    tried_norm = re.sub(r"[^0-9A-Za-z]", "", li.parcel_id or "")
+                    candidates = sorted(
+                        {re.sub(r"[^0-9A-Za-z]", "", str(x)) for x in cache_ids
+                         if str(x).strip().isdigit()},
+                        key=len)
+                    candidates = [c2 for c2 in candidates if c2 and c2 != tried_norm][:3]
+                    for alt in candidates:
+                        alt_url = card_url(li.county or "", alt)
+                        if not alt_url:
+                            continue
+                        async with sem:
+                            try:
+                                r2 = await c.get(alt_url)
+                                r2.raise_for_status()
+                            except Exception:  # noqa: BLE001
+                                continue
+                            await asyncio.sleep(0.4)
+                        stats["fetched"] += 1
+                        got2 = parse_card(r2.content)
+                        if got2:
+                            got = got2
+                            used_url = alt_url
+                            stats["alt_id_used"] += 1
+                            break
+
             if not got:
                 stats["not_a_card"] += 1
                 # The portal answered, with no card: recorded (no card_url, so doc_inventory does not
@@ -304,7 +389,7 @@ async def enrich_bt_appraisal_card(listings: Iterable[Listing]) -> dict:
             stats["parsed"] += 1
             if not isinstance(li.raw, dict):
                 li.raw = {}
-            li.raw["bt_appraisal_card"] = {**got, "card_url": url}
+            li.raw["bt_appraisal_card"] = {**got, "card_url": used_url}
             if got.get("heated_sqft") and not li.living_sqft:
                 li.living_sqft = got["heated_sqft"]
                 stats["filled_sqft"] += 1
