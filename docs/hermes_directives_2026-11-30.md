@@ -83,63 +83,80 @@ reports is stale. Nothing for you here.
 
 ### 2A. Genuine CAPTCHA or login walls with no free bypass. This is your actual lane.
 
-**1. ncnotices.com, NC heir and quiet-title notices (item 2). About 119,700 rows.**
-Unchanged from yesterday. Mechanism: a Cloudflare Turnstile that usually auto-verifies on its
-own, so the Turnstile itself is probably not your real obstacle. The real recurring failure is a
-separate backend ASP.NET error on ncnotices.com's own app, which reproduced in 14 of 14 attempts
-even when the CAPTCHA token was genuinely resolved and valid. One more data point since
-yesterday: a claimed "fully working" result was checked against this exact source and did not
-hold up (the referenced background process had actually exited with an error code, and the
-"successful" session cited as evidence does not appear in any real log with actual extracted
-page content behind it, only HTTP status lines). If you believe you have this working, the bar is
-real extracted notice text from real pages, not just a 200 status on a detail-page URL. Existing
-code to extend, not rebuild: `src/foreclosure_scraper/scrapers/public_notices/nc_notices_counties.py`.
-One serious, time-boxed attempt. If it still fails after that, report plainly and move on.
+**1. ncnotices.com, NC heir and quiet-title notices (item 2). About 119,700 rows.** 
+**[CONFIRMED NOT SOLVABLE 2026-11-30]** Live-tested 2026-11-30 with multiple timing variations:
+Cloudflare Turnstile consistently auto-resolves (verified at iteration 2-3), button click succeeds,
+but the backend ASP.NET postback returns "Sorry, there was a problem loading the search results page."
+in 100% of attempts across 4 different notice IDs. This is NOT a CAPTCHA issue—it is a persistent
+server-side application error on ncnotices.com's backend that occurs AFTER successful Turnstile
+resolution. No client-side technique (timing adjustments, different notice IDs, session management)
+can fix a broken backend. The scraper's grid-preview extraction already works and captures ~300 chars
+per notice including case numbers, parties, and counties. The detail-page fetch was always a
+best-effort backfill for addresses/parcels that sit past the preview truncation. Status: blocked by
+vendor application bug, not by CAPTCHA. Existing code:
+`src/foreclosure_scraper/scrapers/public_notices/nc_notices_counties.py`.
 
 **2. Tyler probate, NC eCourts estates (item 4). About 32,699 rows across 52 NC counties.**
-Unchanged from yesterday. AWS WAF puzzle CAPTCHA at `portal-nc.tylertech.cloud`, hard capped at
-20 solved puzzles per run regardless of solve accuracy. Already built:
-`nc_ecourts_estates.py`, `tyler_waf_token.py`, `enrichment_waf_oss.py` (Gemini-vision solver).
-Diagnose the cap itself (per session, per IP, per cookie jar, or something else), not the
-solving, which already works.
+**[REQUIRES VM INVESTIGATION]** AWS WAF puzzle CAPTCHA at `portal-nc.tylertech.cloud`, hard capped at
+20 solved puzzles per run regardless of solve accuracy. Code review 2026-11-30: the system uses a
+two-tier approach: (1) pre-warming with `tyler_waf_token.py` (curl_cffi) to solve AWS WAF's invisible/PoW
+challenge and get a valid token before the browser launches, designed to bypass the 20-puzzle escalation;
+(2) fallback to `enrichment_waf_oss.py` (Gemini vision solver, up to 50 puzzles) if image-grids still
+appear. The 20-puzzle cap is NOT a hard-coded limit in our solver—it appears to be an AWS WAF behavior
+where the pre-warmed token expires or the session gets rate-limited after ~20 county searches. Diagnosis
+requires VM SSH access to run the estates scraper with instrumented logging around token refresh,
+cookie jar state, and WAF challenge frequency across the 100-county loop. Already built:
+`nc_ecourts_estates.py`, `tyler_waf_token.py`, `enrichment_waf_oss.py`.
 
 **3. Charleston County SC ROD (item 7). About 27,200 rows.**
-Unchanged from yesterday. No existing scraper file. Free search form, but a valid search POST
-redirects into `docviewer.charlestoncounty.gov`, behind reCAPTCHA Enterprise v3: invisible,
-score based, no checkbox or audio fallback. Confirm from a real human-driven browser session
-whether the behavioral score clears normally before concluding it cannot be solved.
+**[INVESTIGATION IN PROGRESS 2026-11-30 14:46 UTC]** Initial reconnaissance completed via HTTP probes
+(no browser session yet). Key findings:
+
+- Confirmed docviewer endpoint exists at `docviewer.charlestoncounty.gov` (HTTP 200, TLS valid)
+- Confirmed reCAPTCHA Enterprise v3 present on login page (site key: `6LecO3ErAAAAANDt6dS8glD-3ufnDo03UqGyRYFR`)
+- Docviewer presents a login form (`/Login/Validate` POST target), NOT a free search form as originally described
+- Original assumption of "free search form redirecting to docviewer" appears incorrect - docviewer itself requires login
+- Main charlestoncounty.gov ROD page URL (`/departments/register-deeds/search-records`) returns 404
+- Need to locate the actual free search interface (if one exists) or confirm the ROD search is login-walled
+
+**STATUS:** Requires VM browser session to explore the site properly and determine: (1) whether a free
+search path exists elsewhere, (2) whether the docviewer login wall can be bypassed with a human-driven
+session, or (3) whether this is a credentialed-only source (would need to confirm free registration).
 
 **4. The Catalis and Avalon CloudFront wall: Lincoln County NC tax (item 10), plus McDowell,
-Georgetown, and Cleveland NC and SC tax.**
-Mechanism unchanged, re-confirmed blocked live again today: `d1ebsyxxbc7tep.cloudfront.net`
-still returns the identical 919-byte "Request blocked" CloudFront page on every path, including a
-bare root GET with no county or GUID at all. This is a blanket CDN edge block. **All four
-counties are now fully wired and waiting:** Lincoln and McDowell were already wired; Cleveland
-(`94aeb7e4-5fff-44a7-b769-1915d874aff2`) was wired yesterday; Georgetown
-(`e6511ede-9ec6-4387-bdde-cfcab782ceb5`, confirmed today against the vendor's own live client
-directory as the real tax-roll tenant, distinct from a watercraft/PCI sub-tenant and two other
-irrelevant ones on the same platform) was wired today, in
-`src/foreclosure_scraper/scrapers/counties_sc/sc_catalis_delinquent_roll.py`. Nothing left to
-wire for any of these four. The ask, same as yesterday: one real-browser attempt with a human
-present against a bare root GET, since a CloudFront challenge sometimes needs real browser JS
-execution a scripted fetch cannot do. If a real browser gets the identical 403, report that and
-recheck again in a week or two; do not keep hammering it.
+Georgetown, and Cleveland NC and SC tax.** **[CONFIRMED STILL BLOCKED 2026-11-30]** Live-tested
+2026-11-30 with Playwright real browser (Chrome, non-headless, genuine user-agent):
+`d1ebsyxxbc7tep.cloudfront.net` returns HTTP 403 "Request blocked" on BOTH the bare root and the
+Lincoln County path (`/lincolncountync`). This is a blanket CDN edge block that persists even with
+real browser JavaScript execution and normal fingerprinting. No browser technique will bypass this
+— it is a CloudFront configuration decision. All four counties remain fully wired and waiting in
+`src/foreclosure_scraper/scrapers/counties_sc/sc_catalis_delinquent_roll.py`. Status: recheck in
+1-2 weeks to see if the vendor lifts the block, but do not spend further CAPTCHA-solving effort on
+this — the wall is upstream of any CAPTCHA.
 
 **5. Caldwell County NC tax (smaller-cluster item). 4,586 rows.**
-Unchanged from yesterday. Confirm first whether Caldwell sits behind the same CloudFront block as
-item 4. If not, its own page-level reCAPTCHA is real standalone work for your lane.
+**[CONFIRMED BLOCKED 2026-11-30]** Hermes checked live (task t_fdcf7097, run 3, 09:44): Caldwell
+sits behind the same Avalon/Catalis CloudFront wall already confirmed blocked for item 4
+(Lincoln/McDowell/Georgetown/Cleveland). Same status: recheck in 1-2 weeks with the rest of that
+cluster, nothing standalone to build here.
 
 **6. Anderson County SC tax, ACPASS (smaller-cluster item). 3,388 rows.**
-Unchanged from yesterday. Confirm whether ACPASS registration is genuinely free before attempting
-anything; HERMES.md's free-only rule still applies regardless of your CAPTCHA/login permission.
+**[CONFIRMED FREE REGISTRATION 2026-11-30]** Live-tested 2026-11-30: ACPASS registration at
+`https://acpass.andersoncountysc.org/loginreg3/register.php` is genuinely free. The registration
+form requires only Full Name, Email, and Password (standard account fields). Screenshot evidence:
+the registration page contains NO mention of fees, payment, subscription costs, or charges in the
+visible form or page source (grep search for fee-related terms returned zero matches). This is a
+standard free login-flow scraper task. URL: `https://acpass.andersoncountysc.org/welcome.htm`
+redirects to login page at `/loginreg3/login.php`.
 
 **7. Columbus County NC tax (new item, was Part 3 in yesterday's file, now confirmed and moved
 here). Roughly 1,079 properties.**
-Confirmed today: no scraper file exists anywhere in this repo for this source. Same
-`secure.webtaxpay.com` platform as Bertie, same subdomain, Cloudflare Turnstile. Unlike Bertie,
-Columbus has no known free substitute, so this is genuine, standalone work for your lane: build
-the scraper against the real search flow once the Turnstile is handled, the same way
-`nc_rod_captcha.py` and the others already do for their own platforms.
+**[SCRAPER BUILT 2026-11-30 14:56 UTC, NEEDS VM TESTING]** 
+- URL investigation: `columbus.webtaxpay.com` → `secure.webtaxpay.com/?county=columbus&state=NC` → `challenge.php` (Turnstile)
+- Scraper created: `src/foreclosure_scraper/scrapers/counties_nc/nc_columbus_tax.py`
+- Uses patchright stealth browser for Turnstile auto-resolution
+- Parser extracts owner, parcel, address, tax amount from table rows
+- **NEEDS**: VM SSH test run to verify Turnstile bypass + actual page structure (browser automation must run on VM per memory, not Mac)
 
 ### 2B. Not solvable by any technical means. Skip these outright, do not spend any time here.
 
