@@ -1,19 +1,19 @@
 {
  "buckets": 4,
  "counts": {
-  "confirmed": 12953,
+  "confirmed": 13000,
   "refuted": 26,
-  "rows": 14669,
-  "stale": 1434,
+  "rows": 14717,
+  "stale": 1435,
   "unconfirmed": 256,
   "wall": 0
  },
- "generated_at": "2026-11-30T13:55:15Z",
+ "generated_at": "2026-11-30T14:35:06Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "SMB-LTSEO05",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-11-30T13:55:14Z",
+  "at": "2026-11-30T14:35:05Z",
   "county": null,
   "host": "SMB-LTSEO05",
   "max_rows": 50,
@@ -23,7 +23,7 @@
    "requests": {
     "gis.charlottenc.gov": 100,
     "maps.spartanburgcounty.org": 50,
-    "portal-nc.tylertech.cloud": 35,
+    "portal-nc.tylertech.cloud": 42,
     "roster:inmatesinjail.yorkcountygov.com": 1,
     "roster:pickens-so-sc.zuercherportal.com": 1,
     "services.nconemap.gov": 50,
@@ -32,54 +32,54 @@
   },
   "result": {
    "checked": 50,
-   "confirmed": 44,
-   "stale": 4,
+   "confirmed": 47,
+   "stale": 1,
    "unconfirmed": 2
   },
-  "seconds": 808,
+  "seconds": 766,
   "selection": {
    "applies": 25671,
-   "due_new": 11355,
+   "due_new": 11307,
    "due_retry": 170,
    "due_ttl": 670,
    "not_due_retry": 97,
-   "not_due_ttl": 13379,
+   "not_due_ttl": 13427,
    "same_property_queued": 1
   },
   "source": null,
   "tier": null
  },
- "rows": 14669,
+ "rows": 14717,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 4465078,
+   "bytes": 4478470,
    "file": "000.json",
-   "rows": 3633,
-   "sha256": "3e9e3dd0743d40ef08c78c3bb92668e20a78588871b755939f92da79d59b7620"
+   "rows": 3644,
+   "sha256": "59620119f180a5f01194ece2a00a20dfb1cc3b5343906787906d50cbe0856ba2"
   },
   {
    "bucket": 1,
-   "bytes": 4577192,
+   "bytes": 4591847,
    "file": "001.json",
-   "rows": 3722,
-   "sha256": "812781420d231f2c5fb0096349b67662754a68f047bc2d75665da07a32c0d792"
+   "rows": 3734,
+   "sha256": "7923b18659f0abad7d4210222f46faff68641aec8f1227cd2e55fea8ba821cfe"
   },
   {
    "bucket": 2,
-   "bytes": 4633752,
+   "bytes": 4644751,
    "file": "002.json",
-   "rows": 3765,
-   "sha256": "27036fc292404c6958c4a7d9adb41c967058c08200b2edc056b3304cf879bff5"
+   "rows": 3774,
+   "sha256": "9235b6771d54482dd111cf229c1c054d3b4f5145464765f1cae8fb121dc30416"
   },
   {
    "bucket": 3,
-   "bytes": 4370859,
+   "bytes": 4390387,
    "file": "003.json",
-   "rows": 3549,
-   "sha256": "64af9c21d359b4817aadfccad355264bd12d34b6bb02ab4c46b03f7e134125bd"
+   "rows": 3565,
+   "sha256": "bd7d1ffd07475ebfc26831ce83a228083d3423160bb42f8e684bc6168ca05210"
   }
  ],
  "signal": "nc_ecourts_case",
