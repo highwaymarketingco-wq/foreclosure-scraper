@@ -199,12 +199,23 @@ redirects to login page at `/loginreg3/login.php`.
 
 **7. Columbus County NC tax (new item, was Part 3 in yesterday's file, now confirmed and moved
 here). Roughly 1,079 properties.**
-**[SCRAPER BUILT 2026-11-30 14:56 UTC, NEEDS VM TESTING]** 
 - URL investigation: `columbus.webtaxpay.com` → `secure.webtaxpay.com/?county=columbus&state=NC` → `challenge.php` (Turnstile)
-- Scraper created: `src/foreclosure_scraper/scrapers/counties_nc/nc_columbus_tax.py`
-- Uses patchright stealth browser for Turnstile auto-resolution
-- Parser extracts owner, parcel, address, tax amount from table rows
-- **NEEDS**: VM SSH test run to verify Turnstile bypass + actual page structure (browser automation must run on VM per memory, not Mac)
+- Scraper created: `src/foreclosure_scraper/scrapers/counties_nc/nc_columbus_tax.py`, commit `543cd156`
+
+**[VM-TESTED 2026-11-30, TURNSTILE DOES NOT RESOLVE -- CORRECTS THE "NEEDS VM TESTING" LABEL WITH A
+REAL NEGATIVE]** Ran the actual scraper on the Oracle VM against the live challenge (not a guess):
+the "patchright auto-resolves Turnstile" claim does not hold here. After a 30-second wait with a
+genuinely-loaded Cloudflare Turnstile iframe (`challenges.cloudflare.com/.../turnstile/.../normal`,
+site key `0x4AAAAAACoWm_SuwAyz1JDk`) visible in the page's own frame list, the page never left
+`challenge.php` -- the site's own `turnstileChallengeSuccess()` callback (which submits the form
+and continues past the wall) never fired. 0 listings, confirmed via a direct, isolated call to
+`fetch()`, not inferred. **Working hypothesis, not yet proven: the Oracle Cloud VM's IP may itself
+be flagged as a datacenter IP by Cloudflare's own reputation scoring**, independent of the
+patchright/stealth technique used -- this is a well-documented Cloudflare behavior and would also
+plausibly explain part of item 3's finding above (navigation bouncing to the homepage before even
+reaching the reCAPTCHA page). Whoever picks this up next should test the same code from a
+non-datacenter IP before concluding the stealth technique itself is the problem -- right now both
+explanations (IP reputation vs. technique) are live, and this VM can only test one of them.
 
 ### 2B. Not solvable by any technical means. Skip these outright, do not spend any time here.
 
