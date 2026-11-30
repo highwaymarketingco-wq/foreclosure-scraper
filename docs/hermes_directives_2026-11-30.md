@@ -197,6 +197,21 @@ visible form or page source (grep search for fee-related terms returned zero mat
 standard free login-flow scraper task. URL: `https://acpass.andersoncountysc.org/welcome.htm`
 redirects to login page at `/loginreg3/login.php`.
 
+**[STRUCTURAL DEAD END FOR BULK LEAD GENERATION, FOUND 2026-11-30]** Registered a real account
+and built out the login flow, then found the real limitation: ACPASS is a **per-parcel lookup
+tool** (search by owner, account number, or tax map number), not an enumerable delinquent-tax
+list. There is no "show me everything delinquent" view -- you can only confirm the status of a
+parcel you already know about. That means it cannot generate NEW leads on its own; it needs the
+full ~70K+ Anderson County parcel universe as input before it can tell you anything, which is a
+chicken-and-egg problem no login or scraping technique fixes. The "~3,388 rows" estimate this item
+carried was a mislabel -- that figure is Anderson County's total existing board rows from ALL
+sources combined, not a specific ACPASS dataset size; there is no such dataset to estimate. Real
+credentials were registered and work (stored for future reuse, see the untracked scraper skeleton
+at `src/foreclosure_scraper/scrapers/counties_sc/anderson_acpass_tax.py`) -- if Anderson parcels
+are ever enumerated from another source, this becomes a usable per-parcel enrichment check, just
+not a lead source by itself. Closed as a dead end for this item's original purpose; nothing
+further to do here unless a parcel-list source for Anderson shows up elsewhere.
+
 **7. Columbus County NC tax (new item, was Part 3 in yesterday's file, now confirmed and moved
 here). Roughly 1,079 properties.**
 - URL investigation: `columbus.webtaxpay.com` → `secure.webtaxpay.com/?county=columbus&state=NC` → `challenge.php` (Turnstile)
