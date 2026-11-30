@@ -1,19 +1,19 @@
 {
  "buckets": 2,
  "counts": {
-  "confirmed": 12039,
+  "confirmed": 12088,
   "refuted": 99,
-  "rows": 12424,
-  "stale": 120,
+  "rows": 12474,
+  "stale": 121,
   "unconfirmed": 166,
   "wall": 0
  },
- "generated_at": "2026-11-30T06:37:55Z",
+ "generated_at": "2026-11-30T07:01:46Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "SMB-LTSEO05",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-11-30T06:37:55Z",
+  "at": "2026-11-30T07:01:45Z",
   "county": null,
   "host": "SMB-LTSEO05",
   "max_rows": 50,
@@ -23,58 +23,48 @@
    "requests": {
     "gis.charlottenc.gov": 100,
     "maps.spartanburgcounty.org": 50,
-    "portal-nc.tylertech.cloud": 37,
-    "roster:anderson-so-sc.zuercherportal.com": 1,
-    "roster:brunswick-so-nc.zuercherportal.com": 1,
-    "roster:colleton-so-sc.zuercherportal.com": 1,
-    "roster:cumberlandsheriffnc.gov": 1,
-    "roster:kershaw-so-sc.zuercherportal.com": 1,
-    "roster:mecksheriffweb.mecklenburgcountync.gov": 1,
-    "roster:p2c.lincolnsheriff.org": 1,
-    "roster:p2c.nhcgov.com": 1,
+    "portal-nc.tylertech.cloud": 30,
+    "roster:inmatesinjail.yorkcountygov.com": 1,
     "roster:pickens-so-sc.zuercherportal.com": 1,
-    "roster:tepsweb.cityofgastonia.com": 1,
-    "roster:union-so-sc.zuercherportal.com": 1,
-    "roster:wakeso.policetocitizen.com": 1,
     "services.nconemap.gov": 50,
     "www.courtlistener.com": 2
    }
   },
   "result": {
    "checked": 50,
-   "confirmed": 48,
-   "stale": 2
+   "confirmed": 49,
+   "stale": 1
   },
-  "seconds": 661,
+  "seconds": 593,
   "selection": {
    "applies": 140892,
-   "due_new": 127317,
+   "due_new": 127267,
    "due_retry": 16,
    "due_version": 1,
    "not_due_retry": 189,
-   "not_due_ttl": 13369,
-   "same_property_queued": 7
+   "not_due_ttl": 13419,
+   "same_property_queued": 12
   },
   "source": null,
   "tier": null
  },
- "rows": 12424,
+ "rows": 12474,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 6554768,
+   "bytes": 6576956,
    "file": "000.json",
-   "rows": 6246,
-   "sha256": "a292091b98cf702e299390854a2d6978c39743ec9c71ad0533e244f6ad30abb4"
+   "rows": 6270,
+   "sha256": "585c0293b99a2d9676731b524231307889766574b000a18188ae43946f1103fa"
   },
   {
    "bucket": 1,
-   "bytes": 6446554,
+   "bytes": 6470539,
    "file": "001.json",
-   "rows": 6178,
-   "sha256": "313ae5efd00e4be25b0c7391d14fa454e05c29e7db7cebccd542bddc01fd567a"
+   "rows": 6204,
+   "sha256": "86397ff6b2fd93d667676743f4b98fdfe9ac0d02c2e23d494355ac14edc836a0"
   }
  ],
  "signal": "elderly_disabled",
