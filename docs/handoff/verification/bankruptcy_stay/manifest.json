@@ -8,27 +8,31 @@
   "unconfirmed": 194,
   "wall": 0
  },
- "generated_at": "2026-11-30T17:54:37Z",
+ "generated_at": "2026-11-30T20:46:45Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "SMB-LTSEO05",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-11-30T17:54:37Z",
+  "at": "2026-11-30T20:46:45Z",
   "county": null,
   "host": "SMB-LTSEO05",
   "max_rows": 50,
   "recheck_only": false,
   "requests": {
-   "errors": {
-    "services.nconemap.gov": 1
-   },
+   "errors": {},
    "requests": {
     "gis.charlottenc.gov": 100,
     "maps.spartanburgcounty.org": 50,
-    "portal-nc.tylertech.cloud": 28,
-    "roster:inmatesinjail.yorkcountygov.com": 1,
+    "portal-nc.tylertech.cloud": 31,
+    "roster:anderson-so-sc.zuercherportal.com": 1,
+    "roster:buncombecountyso.policetocitizen.com": 1,
+    "roster:cc.southernsoftware.com": 3,
+    "roster:cherokee-so-sc.zuercherportal.com": 1,
+    "roster:guilfordcountysheriff.policetocitizen.com": 1,
+    "roster:laurens-911-sc.zuercherportal.com": 1,
+    "roster:oconee-so-sc.zuercherportal.com": 1,
     "roster:pickens-so-sc.zuercherportal.com": 1,
-    "services.nconemap.gov": 100,
+    "services.nconemap.gov": 50,
     "www.courtlistener.com": 2
    }
   },
@@ -36,7 +40,7 @@
    "checked": 7,
    "unconfirmed": 7
   },
-  "seconds": 1073,
+  "seconds": 1200,
   "selection": {
    "applies": 465,
    "due_ttl": 7,
@@ -55,7 +59,7 @@
    "bytes": 630387,
    "file": "000.json",
    "rows": 571,
-   "sha256": "a727df96be767920f4e1d683e969d376ed9d3e1f4576dc597e3723e6232779a4"
+   "sha256": "f66e7a48f69076c08cdf74b13488351c3ea0736b1657274064163ef701c22645"
   }
  ],
  "signal": "bankruptcy_stay",

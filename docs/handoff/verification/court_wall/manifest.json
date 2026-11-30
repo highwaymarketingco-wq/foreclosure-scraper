@@ -3,58 +3,58 @@
  "counts": {
   "confirmed": 0,
   "refuted": 0,
-  "rows": 8832,
+  "rows": 8871,
   "stale": 0,
   "unconfirmed": 0,
-  "wall": 8832
+  "wall": 8871
  },
- "generated_at": "2026-11-30T17:54:38Z",
+ "generated_at": "2026-11-30T20:46:48Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "SMB-LTSEO05",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-11-30T17:54:37Z",
+  "at": "2026-11-30T20:46:46Z",
   "county": null,
   "host": "SMB-LTSEO05",
   "max_rows": 50,
   "recheck_only": false,
   "requests": {
-   "errors": {
-    "services.nconemap.gov": 1
-   },
+   "errors": {},
    "requests": {
     "gis.charlottenc.gov": 100,
     "maps.spartanburgcounty.org": 50,
-    "portal-nc.tylertech.cloud": 28,
-    "roster:inmatesinjail.yorkcountygov.com": 1,
+    "portal-nc.tylertech.cloud": 31,
+    "roster:anderson-so-sc.zuercherportal.com": 1,
+    "roster:buncombecountyso.policetocitizen.com": 1,
+    "roster:cc.southernsoftware.com": 3,
+    "roster:cherokee-so-sc.zuercherportal.com": 1,
+    "roster:guilfordcountysheriff.policetocitizen.com": 1,
+    "roster:laurens-911-sc.zuercherportal.com": 1,
+    "roster:oconee-so-sc.zuercherportal.com": 1,
     "roster:pickens-so-sc.zuercherportal.com": 1,
-    "services.nconemap.gov": 100,
+    "services.nconemap.gov": 50,
     "www.courtlistener.com": 2
    }
   },
-  "result": {
-   "checked": 50,
-   "wall": 50
-  },
-  "seconds": 1073,
+  "result": {},
+  "seconds": 1200,
   "selection": {
    "applies": 9035,
-   "due_new": 89,
-   "not_due_ttl": 8946
+   "not_due_ttl": 9035
   },
   "source": null,
   "tier": null
  },
- "rows": 8832,
+ "rows": 8871,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 6697289,
+   "bytes": 6726311,
    "file": "000.json",
-   "rows": 8832,
-   "sha256": "e10ef25e6b5a2db061bdf4e38838ac6db881bf009c296317a9bdc2d7b842c618"
+   "rows": 8871,
+   "sha256": "9686bc329a925b25ae752fdaaae0513c7d1e08edd9b661bd7c20c2f55eee447a"
   }
  ],
  "signal": "court_wall",
