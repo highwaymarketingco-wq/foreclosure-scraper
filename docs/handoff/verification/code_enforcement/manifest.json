@@ -1,69 +1,67 @@
 {
  "buckets": 2,
  "counts": {
-  "confirmed": 4045,
-  "refuted": 3706,
-  "rows": 8291,
+  "confirmed": 4055,
+  "refuted": 3746,
+  "rows": 8341,
   "stale": 517,
   "unconfirmed": 23,
   "wall": 0
  },
- "generated_at": "2026-11-30T15:16:26Z",
+ "generated_at": "2026-11-30T15:49:48Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "SMB-LTSEO05",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-11-30T15:16:25Z",
+  "at": "2026-11-30T15:49:48Z",
   "county": null,
   "host": "SMB-LTSEO05",
   "max_rows": 50,
   "recheck_only": false,
   "requests": {
-   "errors": {
-    "services.nconemap.gov": 2
-   },
+   "errors": {},
    "requests": {
     "gis.charlottenc.gov": 100,
     "maps.spartanburgcounty.org": 50,
-    "portal-nc.tylertech.cloud": 42,
+    "portal-nc.tylertech.cloud": 38,
     "roster:inmatesinjail.yorkcountygov.com": 1,
     "roster:pickens-so-sc.zuercherportal.com": 1,
-    "services.nconemap.gov": 54,
+    "services.nconemap.gov": 53,
     "www.courtlistener.com": 2
    }
   },
   "result": {
    "checked": 50,
-   "confirmed": 7,
-   "refuted": 43
+   "confirmed": 10,
+   "refuted": 40
   },
-  "seconds": 1162,
+  "seconds": 785,
   "selection": {
    "applies": 11927,
-   "due_new": 3565,
+   "due_new": 3515,
    "not_due_retry": 29,
-   "not_due_ttl": 8333
+   "not_due_ttl": 8383
   },
   "source": null,
   "tier": null
  },
- "rows": 8291,
+ "rows": 8341,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 4236884,
+   "bytes": 4262783,
    "file": "000.json",
-   "rows": 4034,
-   "sha256": "9e8c06a290ef7a3051d33c3c9e3ed34df17af56d7629b76dc6dc7676c44a88ec"
+   "rows": 4062,
+   "sha256": "f14d232bdb22a0fd3c979edd0d49504e28699e744fc1b53a5811ba561a7264e8"
   },
   {
    "bucket": 1,
-   "bytes": 4473316,
+   "bytes": 4493511,
    "file": "001.json",
-   "rows": 4257,
-   "sha256": "1400d0f1cc3681b727295d7c2701f5f310011b90d73f57190573b53e33be747a"
+   "rows": 4279,
+   "sha256": "b09bfebee9da766dfa35a12fd3678fa74f013703572b5d59f339a004bba89ccc"
   }
  ],
  "signal": "code_enforcement",

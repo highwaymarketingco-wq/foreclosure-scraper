@@ -1,87 +1,83 @@
 {
  "buckets": 4,
  "counts": {
-  "confirmed": 21242,
+  "confirmed": 21292,
   "refuted": 11,
-  "rows": 21554,
+  "rows": 21604,
   "stale": 70,
   "unconfirmed": 231,
   "wall": 0
  },
- "generated_at": "2026-11-30T15:16:30Z",
+ "generated_at": "2026-11-30T15:49:52Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "SMB-LTSEO05",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-11-30T15:16:29Z",
+  "at": "2026-11-30T15:49:51Z",
   "county": null,
   "host": "SMB-LTSEO05",
   "max_rows": 50,
   "recheck_only": false,
   "requests": {
-   "errors": {
-    "services.nconemap.gov": 2
-   },
+   "errors": {},
    "requests": {
     "gis.charlottenc.gov": 100,
     "maps.spartanburgcounty.org": 50,
-    "portal-nc.tylertech.cloud": 42,
+    "portal-nc.tylertech.cloud": 38,
     "roster:inmatesinjail.yorkcountygov.com": 1,
     "roster:pickens-so-sc.zuercherportal.com": 1,
-    "services.nconemap.gov": 54,
+    "services.nconemap.gov": 53,
     "www.courtlistener.com": 2
    }
   },
   "result": {
    "checked": 50,
-   "confirmed": 50,
-   "deferred": 2,
-   "rechecked_after_deferral": 2
+   "confirmed": 50
   },
-  "seconds": 1162,
+  "seconds": 785,
   "selection": {
    "applies": 44671,
-   "due_new": 23223,
+   "due_new": 23173,
    "due_retry": 115,
    "due_retry_transient": 24,
    "due_ttl": 432,
    "not_due_retry": 88,
-   "not_due_ttl": 20789
+   "not_due_ttl": 20839
   },
   "source": null,
   "tier": null
  },
- "rows": 21554,
+ "rows": 21604,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 5233003,
+   "bytes": 5248258,
    "file": "000.json",
-   "rows": 5490,
-   "sha256": "a781620cb801bf7c234c1cc087fc028534dc2eed9ef27a9ce99273044f965664"
+   "rows": 5506,
+   "sha256": "25c25f95e66062f46e3f74fe24b1fe4a7ab06f117ac47b9ad458bb4f30a7fb75"
   },
   {
    "bucket": 1,
-   "bytes": 5101533,
+   "bytes": 5109232,
    "file": "001.json",
-   "rows": 5349,
-   "sha256": "16458a1cb22efd2a81b481f0439cc2b56fb18e9820c1d03236c8dd2963251cda"
+   "rows": 5357,
+   "sha256": "0a79371d6d04126698a2aaed302e8864d43a5424f858c388d99e325a9104962d"
   },
   {
    "bucket": 2,
-   "bytes": 5077912,
+   "bytes": 5087505,
    "file": "002.json",
-   "rows": 5334,
-   "sha256": "82daba7a09b51b4b42b01e1186e89f55491016aab25c547f681679f5b468191a"
+   "rows": 5344,
+   "sha256": "8fb3927ce2fd257ec7694f3d2934936f613531f3dd3796398a74b5fa71a74736"
   },
   {
    "bucket": 3,
-   "bytes": 5130011,
+   "bytes": 5145432,
    "file": "003.json",
-   "rows": 5381,
-   "sha256": "82ea336c10c169be33d084273ad727af39b3cf9f5e05165cdfe1dcfacbe06953"
+   "rows": 5397,
+   "sha256": "ee86fbde08de3c2b3c0ca301109996dbc8b47db3ea93091dc2a5b6d1c2864a04"
   }
  ],
  "signal": "heir_roll",
