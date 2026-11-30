@@ -107,6 +107,24 @@ _TOTAL_VALUE_RE = re.compile(r"\bTOTAL VALUE\s*\n?\s*([\d,]+)", re.I)
 _BEDROOMS_ALT_RE = re.compile(r"(\d+)\s*Bedrooms\b", re.I)
 _BATHROOMS_ALT_RE = re.compile(r"(\d+)\s*Bathrooms\b", re.I)
 _YEAR_ALT_RE = re.compile(r"Actual Year Built\s*:\s*(\d{4})", re.I)
+
+#: THIRD CARD TEMPLATE (2026-11-29, found extending the alt-id fallback to Moore County --
+#: same vendor, a DIFFERENT county, a THIRD distinct layout, headed literally "Moore Co. NC
+#: Property Card"): confirmed live against a real improved parcel (BURGESS, JOHN T, 1690
+#: YOUNGS RD) -- "TOTAL SFLA:\n1,810" for square footage, "APPRAISED VALUE:\n1,410,000"
+#: (bare, no "TOTAL" prefix -- leftmost .search() match lands on the real value, not the
+#: "PRIOR APPRAISED VALUE:" line that always follows it in this layout), "Bedrooms\n1" and
+#: "Baths Full/Half\n2 / 0" each on their own line/pair, "AYB/EYB\n1983 / " (the year is on
+#: the line AFTER "AYB/EYB", not glued to "AYB" the way the primary template's "AYB YYYY"
+#: is). Gate marker is this template's own literal banner text, unambiguous and never
+#: confused with the primary or Yadkin-alt templates. Sales-table extraction stays out of
+#: scope here too, same reasoning as the Yadkin alt template (a third, again-different
+#: column layout, not built out this pass).
+_MOORE_SFLA_RE = re.compile(r"TOTAL SFLA:\s*\n?\s*([\d,]+)", re.I)
+_MOORE_APPRAISED_RE = re.compile(r"\bAPPRAISED VALUE:\s*\n?\s*([\d,]+)", re.I)
+_MOORE_BEDROOMS_RE = re.compile(r"\bBedrooms\s*\n?\s*(\d+)", re.I)
+_MOORE_BATHS_RE = re.compile(r"Baths Full/Half\s*\n?\s*(\d+)\s*/\s*(\d+)", re.I)
+_MOORE_YEAR_RE = re.compile(r"AYB/EYB\s*\n?\s*(\d{4})", re.I)
 #: SALES DATA, as pypdf actually extracts it: every field on ITS OWN LINE, in the order
 #: BOOK PAGE MO YR TYPE Q/U V/I PRICE. A single-line row regex matches stray
 #: combinations instead -- it first returned $20,000/2008 for a card whose real sale is
@@ -204,12 +222,22 @@ def parse_card(pdf_bytes: bytes) -> dict:
 def parse_card_text(text: str) -> dict:
     t = re.sub(r"[ \t]+", " ", text or "")
     tu = t.upper()
-    is_primary = "HEATED AREA" in tu or "APPRAISED VALUE" in tu
+    # Narrowed 2026-11-29 (adding the Moore template below): the FULL "TOTAL APPRAISED
+    # VALUE" phrase, not bare "APPRAISED VALUE" -- Moore's own template contains "APPRAISED
+    # VALUE:" (no "TOTAL") too, so the loose check wrongly classified Moore cards as
+    # primary-format, which cost them nothing functionally (each field already tries its
+    # own specific regex unconditionally before falling back) but was misleading. Verified
+    # safe: McDowell's real, already-working card text contains the full "TOTAL APPRAISED
+    # VALUE" phrase, so this narrowing changes nothing for the primary format.
+    is_primary = "HEATED AREA" in tu or "TOTAL APPRAISED VALUE" in tu
     # Second template (see _FINISHED_RE's own comment): require BOTH markers, not just
     # one, so an unrelated document that happens to contain a single stray phrase doesn't
     # get treated as a real card.
     is_alt = "FINISHED AREA" in tu and "ACTUAL YEAR BUILT" in tu
-    if not is_primary and not is_alt:
+    # Third template (see _MOORE_SFLA_RE's own comment): this template's own literal
+    # banner text, unambiguous.
+    is_moore = "MOORE CO. NC PROPERTY CARD" in tu
+    if not is_primary and not is_alt and not is_moore:
         return {}
     out: dict = {}
     m = _HEATED_RE.search(t)
@@ -219,11 +247,19 @@ def parse_card_text(text: str) -> dict:
         m = _FINISHED_RE.search(t)
         if m:
             out["heated_sqft"] = _num(m.group(1))
+    elif is_moore:
+        m = _MOORE_SFLA_RE.search(t)
+        if m:
+            out["heated_sqft"] = _num(m.group(1))
     m = _APPRAISED_RE.search(t)
     if m:
         out["appraised_value"] = _num(m.group(1))
     elif is_alt:
         m = _TOTAL_VALUE_RE.search(t)
+        if m:
+            out["appraised_value"] = _num(m.group(1))
+    elif is_moore:
+        m = _MOORE_APPRAISED_RE.search(t)
         if m:
             out["appraised_value"] = _num(m.group(1))
     m = _BEDBATH_RE.search(t)
@@ -235,11 +271,20 @@ def parse_card_text(text: str) -> dict:
         if mb and mba:
             out["bedrooms"], out["bathrooms"], out["half_baths"] = (
                 int(mb.group(1)), int(mba.group(1)), 0)
+    elif is_moore:
+        mb, mba = _MOORE_BEDROOMS_RE.search(t), _MOORE_BATHS_RE.search(t)
+        if mb and mba:
+            out["bedrooms"], out["bathrooms"], out["half_baths"] = (
+                int(mb.group(1)), int(mba.group(1)), int(mba.group(2)))
     m = _YEAR_RE.search(t)
     if m:
         out["year_built"] = int(m.group(1))
     elif is_alt:
         m = _YEAR_ALT_RE.search(t)
+        if m:
+            out["year_built"] = int(m.group(1))
+    elif is_moore:
+        m = _MOORE_YEAR_RE.search(t)
         if m:
             out["year_built"] = int(m.group(1))
     # Sales-history extraction (_SALE_ROW_RE below) stays primary-format-only for now --
