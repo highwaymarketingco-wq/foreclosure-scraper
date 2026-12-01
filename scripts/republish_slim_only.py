@@ -1,34 +1,54 @@
 #!/usr/bin/env python3
-"""Republish the board exactly as it stands, to regenerate listings_slim.json(.gz)
-and run_meta.json's board block -- the only two things write_artifact() touches
-that board_selfcheck.py's own comment says ARE regenerated ONLY by a full
-write_artifact() call, never by patch_existing_rows()/append_new_rows() (which
-deliberately leave them stale).
+"""Regenerate listings_slim.json(.gz) and run_meta.json's board block, without
+load_board() or write_artifact() -- both OOM on this board's current size.
 
-No row is added, removed, or modified. This exists because listings_slim.json(.gz)
--- the actual mobile/dashboard payload -- had gone stale (VM: 10 days, Mac: 46
-days; see docs/gap_matrix's own history and the memory note this script's commit
-references) with no automatic job regenerating it, and the one function that can
-(write_artifact()) requires a materialized list[Listing] that load_board() builds
-by ALSO merging the full lazy-detail sidecar (comps/vision/cama) into every row's
-raw -- the single biggest cost in load_board()'s own memory profile. The slim
-projector (_SLIM_RAW in web_artifact.py) does not read comps/vision/cama at all
-(confirmed: grep for those three keys inside _SLIM_RAW returns nothing), so this
-script skips that merge entirely via board_stream.iter_board_rows() (no detail
-keys requested) -- the same lean streaming reader every recent backfill in this
-repo uses instead of load_board() for exactly this reason. write_artifact() itself
-has been memory-safe since its own 2026-10-05 rewrite (see its docstring): the
-only cost proportional to board size left is holding list[Listing] itself, and a
-plain per-row dict (no detail merge) costs ~15-20 KB/row per board_selfcheck.py's
-own measurement -- comfortably survivable even at this board's current ~700-900K
-rows, unlike load_board()'s full-detail hydration, which OOM-killed a 6GB-source
-load_board() call on this exact VM while testing the fix this script replaces
-(dmesg: anon-rss 22GB on a 22GB box).
+HISTORY, READ BEFORE CHANGING THIS AGAIN. v1 of this script streamed
+board_stream.iter_board_rows() (no detail merge -- confirmed slim never reads
+comps/vision/cama) but still HYDRATED every row into a Listing and accumulated
+list[Listing] for write_artifact(), reasoning that write_artifact() itself was
+memory-safe since its own 2026-10-05 rewrite. That held on the Mac (679,969
+rows, ~600MB RSS) but OOM-killed the VM (dmesg: anon-rss 19.8GB on a 22GB box,
+pid 3215704/3216926) on the SAME row count (676,943, confirmed via a separate
+count-only iter_board_rows() pass that cost ~40MB) -- the VM's rows carry FAR
+more raw content per row than the Mac's (continuously enriched by 7+ standing
+wrappers there for months; the Mac's checkout is comparatively lean), so
+list[Listing] itself, not detail-merging, was the real remaining cost.
 
-write_artifact() internally re-merges each row's comps/vision/cama from the
-EXISTING listings_detail.json sidecar by identity key (the "prior detail" join
-described in its own docstring) -- nothing in no_prior_detail_rows/keys here, so
-every row gets that backfill. Detail content is not dropped by this script.
+v2 (this version) never builds list[Listing] and never calls write_artifact()
+at all. For each raw row dict iter_board_rows() yields:
+  1. annotate_stale_links(rec) -- mutates in place, the ONE thing _to_dict()
+     does that _SLIM_TOP carries nothing else of (confirmed: the SC
+     assessed_value fix and legal_description truncation _to_dict() also does
+     touch fields NOT in _SLIM_TOP, so they don't matter for slim; the
+     owner_email repair lives inside _project_slim_record itself already).
+  2. the same invalid-street-address nulling _to_dict() does (street_address
+     IS in _SLIM_TOP -- skipping this would ship court-doc/lien placeholders
+     as if they were real addresses).
+  3. _project_slim_record(rec) -- takes a plain dict (confirmed: no Listing
+     needed), does its own exact _SLIM_RAW-based extraction regardless of
+     whether the input was pre-trimmed by _slim_raw()/RAW_KEEP (it only ever
+     copies what _SLIM_RAW names, so unfiltered input is equivalent, never
+     wrong).
+Only the SMALL projected result is kept (bounded by slim's own ~87MB-gzipped
+footprint for the whole board, the entire reason "slim" exists) -- the raw
+row is discarded immediately after. No list proportional to the FULL board's
+raw content is ever held.
+
+The board_lock() is held ONLY around the final write (slim files +
+run_meta.json's board key), not the long read -- other standing wrappers on
+the VM need that lock far more often than this script runs, so there's no
+reason to hold it for the few minutes the streaming read takes. The count
+this script writes to run_meta.json always matches exactly what it writes to
+listings_slim.json, by construction, regardless of whether listings.json
+itself changed slightly during the read -- boardExpectedCount() only compares
+those two against each other, so self-consistency (not instant-of-read
+perfection against listings.json) is all it needs.
+
+detail_shards is deliberately left OUT of the board block this writes (not
+carried forward from any prior run_meta.json): this script does not touch
+docs/detail_shards/, and a stale shards reference would be worse than none
+(see _emit_slim's own docstring on exactly this). Every OTHER run_meta.json
+key is read and preserved untouched -- only "board" is replaced.
 
     python scripts/republish_slim_only.py --dry-run
     python scripts/republish_slim_only.py
@@ -36,6 +56,8 @@ every row gets that backfill. Detail content is not dropped by this script.
 from __future__ import annotations
 
 import argparse
+import gzip
+import json
 import sys
 from pathlib import Path
 
@@ -44,64 +66,73 @@ sys.path.insert(0, str(REPO / "src"))
 DOCS = REPO / "docs"
 
 
-def _hydrate(d: dict, Listing, ListingType, PropertyKind):
-    fields = {k: v for k, v in d.items() if k in Listing.model_fields}
-    for ef, enum in (("listing_type", ListingType), ("property_kind", PropertyKind)):
-        if isinstance(fields.get(ef), str):
-            try:
-                fields[ef] = enum(fields[ef])
-            except ValueError:
-                fields.pop(ef, None)
-    try:
-        li = Listing.model_validate(fields)
-    except Exception:
-        return None
-    li.raw = d.get("raw") or {}
-    return li
+def _build_slim_rows(annotate_stale_links, is_valid_addr, project_slim_record, iter_board_rows):
+    rows = []
+    dropped = 0
+    for rec in iter_board_rows(DOCS / "listings.json.gz"):
+        if not isinstance(rec, dict):
+            dropped += 1
+            continue
+        annotate_stale_links(rec)
+        if not is_valid_addr(rec.get("street_address")):
+            rec["street_address"] = None
+        rows.append(project_slim_record(rec))
+    return rows, dropped
 
 
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--dry-run", action="store_true",
-                     help="hydrate and count only; no lock, no write")
+                     help="project and count only; no lock, no write")
     ap.add_argument("--wait-seconds", type=float, default=0.0,
                      help="poll for the board lock up to this long instead of "
                           "failing immediately on BoardLockBusy (board_lock()'s "
-                          "own wait param, 5s poll interval)")
+                          "own wait param, 5s poll interval) -- only matters "
+                          "for the final write, not the read")
     args = ap.parse_args()
 
     from foreclosure_scraper.board_stream import iter_board_rows
-    from foreclosure_scraper.models import Listing, ListingType, PropertyKind
+    from foreclosure_scraper.stale_link_fallback import annotate_stale_links
+    from foreclosure_scraper.web_artifact import (
+        _is_valid_street_address, _project_slim_record, _atomic_write_bytes, board_lock,
+    )
 
-    def _load_lean() -> tuple[list, int]:
-        listings = []
-        dropped = 0
-        for d in iter_board_rows(DOCS / "listings.json.gz"):
-            li = _hydrate(d, Listing, ListingType, PropertyKind)
-            if li is None:
-                dropped += 1
-                continue
-            listings.append(li)
-        return listings, dropped
+    rows, dropped = _build_slim_rows(
+        annotate_stale_links, _is_valid_street_address, _project_slim_record, iter_board_rows,
+    )
+    print(f"projected {len(rows):,} rows, dropped {dropped:,} malformed")
 
     if args.dry_run:
-        listings, dropped = _load_lean()
-        print(f"[dry-run] hydrated {len(listings):,} rows, dropped {dropped:,} malformed")
         return 0
 
-    from foreclosure_scraper.web_artifact import write_artifact, board_lock
+    def _write() -> None:
+        parts = [
+            json.dumps(r, ensure_ascii=False, default=str, separators=(",", ":")).encode("utf-8")
+            for r in rows
+        ]
+        body = b"[" + b",".join(parts) + b"]"
+        _atomic_write_bytes(DOCS / "listings_slim.json", body)
+        _atomic_write_bytes(DOCS / "listings_slim.json.gz",
+                             gzip.compress(body, compresslevel=9, mtime=0))
+
+        meta_path = DOCS / "run_meta.json"
+        meta: dict = {}
+        if meta_path.exists():
+            try:
+                meta = json.loads(meta_path.read_text())
+            except Exception:
+                meta = {}
+        if not isinstance(meta, dict):
+            meta = {}
+        meta["board"] = {"schema": "slim-v1", "count": len(rows)}
+        _atomic_write_bytes(
+            meta_path,
+            json.dumps(meta, ensure_ascii=False, default=str, indent=2).encode("utf-8"),
+        )
+        print(f"wrote {DOCS / 'listings_slim.json'} (+.gz) and {meta_path}")
 
     with board_lock(REPO, owner="republish_slim_only", wait=args.wait_seconds):
-        listings, dropped = _load_lean()
-        print(f"hydrated {len(listings):,} rows, dropped {dropped:,} malformed")
-        lp, mp = write_artifact(
-            listings,
-            {"notes": "slim-only republish (scripts/republish_slim_only.py) -- "
-                      "no row added/removed/modified, regenerates listings_slim.json(.gz) "
-                      "and run_meta.json's board block only"},
-            docs_dir=DOCS,
-        )
-        print(f"wrote {lp} and {mp}")
+        _write()
     return 0
 
 
