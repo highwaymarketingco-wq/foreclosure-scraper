@@ -1,73 +1,82 @@
 {
  "buckets": 2,
  "counts": {
-  "confirmed": 13257,
+  "confirmed": 13305,
   "refuted": 99,
-  "rows": 13667,
+  "rows": 13715,
   "stale": 144,
   "unconfirmed": 167,
   "wall": 0
  },
- "generated_at": "2026-12-01T03:50:16Z",
+ "generated_at": "2026-12-01T05:17:14Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "SMB-LTSEO05",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-01T03:50:16Z",
+  "at": "2026-12-01T05:17:14Z",
   "county": null,
   "host": "SMB-LTSEO05",
   "max_rows": 50,
   "recheck_only": false,
   "requests": {
-   "errors": {},
+   "errors": {
+    "roster:buncombecountyso.policetocitizen.com": 1
+   },
    "requests": {
-    "gis.buncombecounty.org": 50,
+    "gis.buncombecounty.org": 40,
     "gis.charlottenc.gov": 100,
-    "maps.spartanburgcounty.org": 50,
-    "portal-nc.tylertech.cloud": 35,
-    "registerofdeeds.buncombenc.gov": 142,
+    "maps.spartanburgcounty.org": 48,
+    "portal-nc.tylertech.cloud": 40,
+    "registerofdeeds.buncombenc.gov": 106,
+    "roster:buncombecountyso.policetocitizen.com": 1,
+    "roster:cc.southernsoftware.com": 1,
+    "roster:cherokee-so-sc.zuercherportal.com": 1,
     "roster:oconee-so-sc.zuercherportal.com": 1,
     "roster:pickens-so-sc.zuercherportal.com": 1,
+    "roster:rowancountync.policetocitizen.com": 1,
+    "roster:union-so-sc.zuercherportal.com": 1,
+    "roster:www2.co.davidson.nc.us": 1,
     "services.nconemap.gov": 50,
+    "tax.buncombenc.gov": 3,
     "vt.ncsbe.gov": 144,
-    "www.courtlistener.com": 21
+    "www.courtlistener.com": 2
    }
   },
   "result": {
    "checked": 50,
-   "confirmed": 49,
-   "stale": 1
+   "confirmed": 48,
+   "unconfirmed": 2
   },
-  "seconds": 1408,
+  "seconds": 2130,
   "selection": {
    "applies": 140892,
-   "due_new": 125988,
-   "due_retry": 16,
+   "due_new": 125938,
+   "due_retry": 24,
    "due_version": 1,
-   "not_due_retry": 191,
-   "not_due_ttl": 14696,
+   "not_due_retry": 183,
+   "not_due_ttl": 14746,
    "same_property_queued": 7
   },
   "source": null,
   "tier": null
  },
- "rows": 13667,
+ "rows": 13715,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 7123378,
+   "bytes": 7144415,
    "file": "000.json",
-   "rows": 6864,
-   "sha256": "22d3b28038746ef7daf10478b421ef229f26c6fdab7fad586869f86ebd53034e"
+   "rows": 6887,
+   "sha256": "3ebeaf2b82520ccb7e74adcb4f90bd3e015b75efd2b4b009c33055a1b2cef3ea"
   },
   {
    "bucket": 1,
-   "bytes": 7022824,
+   "bytes": 7045409,
    "file": "001.json",
-   "rows": 6803,
-   "sha256": "77750bcf7dd2d5d43ff36a8614a392893dfd0ae45723e1f588a0792333e1af35"
+   "rows": 6828,
+   "sha256": "dc9ec259b3afc6928f6e48ac14ae152d857cd6d5328777b35ad7c44739475447"
   }
  ],
  "signal": "elderly_disabled",

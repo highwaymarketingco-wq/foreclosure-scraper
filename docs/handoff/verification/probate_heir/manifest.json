@@ -8,40 +8,49 @@
   "unconfirmed": 490,
   "wall": 0
  },
- "generated_at": "2026-12-01T03:50:20Z",
+ "generated_at": "2026-12-01T05:17:17Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "SMB-LTSEO05",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-01T03:50:20Z",
+  "at": "2026-12-01T05:17:17Z",
   "county": null,
   "host": "SMB-LTSEO05",
   "max_rows": 50,
   "recheck_only": false,
   "requests": {
-   "errors": {},
+   "errors": {
+    "roster:buncombecountyso.policetocitizen.com": 1
+   },
    "requests": {
-    "gis.buncombecounty.org": 50,
+    "gis.buncombecounty.org": 40,
     "gis.charlottenc.gov": 100,
-    "maps.spartanburgcounty.org": 50,
-    "portal-nc.tylertech.cloud": 35,
-    "registerofdeeds.buncombenc.gov": 142,
+    "maps.spartanburgcounty.org": 48,
+    "portal-nc.tylertech.cloud": 40,
+    "registerofdeeds.buncombenc.gov": 106,
+    "roster:buncombecountyso.policetocitizen.com": 1,
+    "roster:cc.southernsoftware.com": 1,
+    "roster:cherokee-so-sc.zuercherportal.com": 1,
     "roster:oconee-so-sc.zuercherportal.com": 1,
     "roster:pickens-so-sc.zuercherportal.com": 1,
+    "roster:rowancountync.policetocitizen.com": 1,
+    "roster:union-so-sc.zuercherportal.com": 1,
+    "roster:www2.co.davidson.nc.us": 1,
     "services.nconemap.gov": 50,
+    "tax.buncombenc.gov": 3,
     "vt.ncsbe.gov": 144,
-    "www.courtlistener.com": 21
+    "www.courtlistener.com": 2
    }
   },
   "result": {
-   "checked": 44,
-   "unconfirmed": 44
+   "checked": 39,
+   "unconfirmed": 39
   },
-  "seconds": 1408,
+  "seconds": 2130,
   "selection": {
    "applies": 1052,
-   "due_retry": 44,
-   "not_due_retry": 434,
+   "due_retry": 39,
+   "not_due_retry": 439,
    "not_due_ttl": 574
   },
   "source": null,
@@ -53,10 +62,10 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 1386287,
+   "bytes": 1390967,
    "file": "000.json",
    "rows": 1066,
-   "sha256": "49eab4ed116fedd72c37075a6e47233d850f9ad3b1125d4afe6bfa5faff3ee99"
+   "sha256": "8b62c5289964a1a075ddca9516ecd78c23a82bbe41a3777b2cc49d9ee6b85346"
   }
  ],
  "signal": "probate_heir",
