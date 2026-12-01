@@ -64,6 +64,10 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--dry-run", action="store_true",
                      help="hydrate and count only; no lock, no write")
+    ap.add_argument("--wait-seconds", type=float, default=0.0,
+                     help="poll for the board lock up to this long instead of "
+                          "failing immediately on BoardLockBusy (board_lock()'s "
+                          "own wait param, 5s poll interval)")
     args = ap.parse_args()
 
     from foreclosure_scraper.board_stream import iter_board_rows
@@ -87,7 +91,7 @@ def main() -> int:
 
     from foreclosure_scraper.web_artifact import write_artifact, board_lock
 
-    with board_lock(REPO, owner="republish_slim_only"):
+    with board_lock(REPO, owner="republish_slim_only", wait=args.wait_seconds):
         listings, dropped = _load_lean()
         print(f"hydrated {len(listings):,} rows, dropped {dropped:,} malformed")
         lp, mp = write_artifact(
