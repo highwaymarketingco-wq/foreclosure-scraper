@@ -8,49 +8,42 @@
   "unconfirmed": 174,
   "wall": 0
  },
- "generated_at": "2026-12-01T05:17:15Z",
+ "generated_at": "2026-12-01T06:03:39Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "SMB-LTSEO05",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-01T05:17:15Z",
+  "at": "2026-12-01T06:03:39Z",
   "county": null,
   "host": "SMB-LTSEO05",
   "max_rows": 50,
   "recheck_only": false,
   "requests": {
-   "errors": {
-    "roster:buncombecountyso.policetocitizen.com": 1
-   },
+   "errors": {},
    "requests": {
-    "gis.buncombecounty.org": 40,
+    "gis.buncombecounty.org": 37,
     "gis.charlottenc.gov": 100,
-    "maps.spartanburgcounty.org": 48,
-    "portal-nc.tylertech.cloud": 40,
-    "registerofdeeds.buncombenc.gov": 106,
+    "maps.spartanburgcounty.org": 50,
+    "portal-nc.tylertech.cloud": 30,
+    "registerofdeeds.buncombenc.gov": 132,
     "roster:buncombecountyso.policetocitizen.com": 1,
-    "roster:cc.southernsoftware.com": 1,
-    "roster:cherokee-so-sc.zuercherportal.com": 1,
-    "roster:oconee-so-sc.zuercherportal.com": 1,
+    "roster:laurens-911-sc.zuercherportal.com": 1,
     "roster:pickens-so-sc.zuercherportal.com": 1,
-    "roster:rowancountync.policetocitizen.com": 1,
     "roster:union-so-sc.zuercherportal.com": 1,
-    "roster:www2.co.davidson.nc.us": 1,
     "services.nconemap.gov": 50,
-    "tax.buncombenc.gov": 3,
-    "vt.ncsbe.gov": 144,
-    "www.courtlistener.com": 2
+    "vt.ncsbe.gov": 165,
+    "www.courtlistener.com": 5
    }
   },
   "result": {
-   "checked": 47,
-   "unconfirmed": 47
+   "checked": 22,
+   "unconfirmed": 22
   },
-  "seconds": 2130,
+  "seconds": 1309,
   "selection": {
    "applies": 184,
-   "due_retry": 47,
-   "not_due_retry": 77,
+   "due_retry": 22,
+   "not_due_retry": 102,
    "not_due_ttl": 60
   },
   "source": null,
@@ -62,10 +55,10 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 397632,
+   "bytes": 400348,
    "file": "000.json",
    "rows": 236,
-   "sha256": "0adfaed9407c86fbf99945b58a0f66f50016f804c00190a28782199a38053206"
+   "sha256": "8996f7d4474195fee1d97813b77eec7d50c7fd2634a23bba99492d1bbaa403d7"
   }
  ],
  "signal": "foreclosure_rod",

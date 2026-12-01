@@ -8,49 +8,43 @@
   "unconfirmed": 194,
   "wall": 0
  },
- "generated_at": "2026-12-01T05:17:13Z",
+ "generated_at": "2026-12-01T06:03:35Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "SMB-LTSEO05",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-01T05:17:12Z",
+  "at": "2026-12-01T06:03:35Z",
   "county": null,
   "host": "SMB-LTSEO05",
   "max_rows": 50,
   "recheck_only": false,
   "requests": {
-   "errors": {
-    "roster:buncombecountyso.policetocitizen.com": 1
-   },
+   "errors": {},
    "requests": {
-    "gis.buncombecounty.org": 40,
+    "gis.buncombecounty.org": 37,
     "gis.charlottenc.gov": 100,
-    "maps.spartanburgcounty.org": 48,
-    "portal-nc.tylertech.cloud": 40,
-    "registerofdeeds.buncombenc.gov": 106,
+    "maps.spartanburgcounty.org": 50,
+    "portal-nc.tylertech.cloud": 30,
+    "registerofdeeds.buncombenc.gov": 132,
     "roster:buncombecountyso.policetocitizen.com": 1,
-    "roster:cc.southernsoftware.com": 1,
-    "roster:cherokee-so-sc.zuercherportal.com": 1,
-    "roster:oconee-so-sc.zuercherportal.com": 1,
+    "roster:laurens-911-sc.zuercherportal.com": 1,
     "roster:pickens-so-sc.zuercherportal.com": 1,
-    "roster:rowancountync.policetocitizen.com": 1,
     "roster:union-so-sc.zuercherportal.com": 1,
-    "roster:www2.co.davidson.nc.us": 1,
     "services.nconemap.gov": 50,
-    "tax.buncombenc.gov": 3,
-    "vt.ncsbe.gov": 144,
-    "www.courtlistener.com": 2
+    "vt.ncsbe.gov": 165,
+    "www.courtlistener.com": 5
    }
   },
   "result": {
-   "checked": 7,
-   "unconfirmed": 7
+   "checked": 11,
+   "unconfirmed": 11
   },
-  "seconds": 2130,
+  "seconds": 1309,
   "selection": {
    "applies": 465,
+   "due_retry": 4,
    "due_ttl": 7,
-   "not_due_retry": 156,
+   "not_due_retry": 152,
    "not_due_ttl": 302
   },
   "source": null,
@@ -62,10 +56,10 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 635985,
+   "bytes": 636441,
    "file": "000.json",
    "rows": 571,
-   "sha256": "e106de3d4aa6958ba6387cce3d6ac66eda7f64c4582dd068041a2cde232216d6"
+   "sha256": "7da4e92d63a83a313909f4af7c0d9f136f5eb35d5fbfe871cc2eb62bf07c5cfe"
   }
  ],
  "signal": "bankruptcy_stay",
