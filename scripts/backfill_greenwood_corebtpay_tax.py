@@ -39,6 +39,27 @@ cache <path> re-runs the classify+write step against a previously-saved dump, sk
 expensive live scrape entirely, so a future write-step failure (board lock timeout, size
 ceiling, anything) can be recovered from without repeating a 27-hour scrape.
 
+SECOND CRITICAL FIX 2026-11-30 (same day, after the ABOVE fix still wasn't enough): an 8+ hour
+run accumulated 239,897 real rows in the scraper's own `self.partial` (updated incrementally
+after every prefix via the scraper's own `on_progress` callback -- see
+GreenwoodCorebtpayDelinquentTax.fetch()'s `_tracking_progress` closure), then the VM's root
+disk filled completely (unrelated incident, see project_vm_disk_full_incident_2026-11-30.md)
+and the process died silently with NO cache file ever written -- because the fix above only
+saves AFTER `await scraper.fetch()` fully returns, and `fetch()` itself never returns until
+BOTH the prefix sweep AND a second, separate, sequential bill-detail GET pass (one request per
+unique account -- for 239,897+ accounts, this pass alone is almost certainly the majority of
+the multi-hour wall-clock time) have both finished. All 239,897 rows were lost with nothing to
+resume from, a second time. Fixed by polling the scraper's OWN `self.partial` attribute on a
+timer WHILE the scrape runs (not by changing the scraper class itself, which stays untouched
+and "real, unmodified" per this script's own design intent) -- `_fetch_new()` now launches
+`scraper.fetch()` as a background asyncio task and a sibling checkpoint loop saves
+`scraper.partial` to --cache-file every CHECKPOINT_S seconds (default 300) until the fetch task
+finishes, so a kill or crash at ANY point loses at most one checkpoint interval's worth of
+progress, not the entire run. The bill-detail pass's per-account progress is NOT separately
+checkpointed (the scraper class has no hook for it), so rows mid-detail-pass checkpoint without
+their situs/legal-description fields until the NEXT checkpoint or the final save picks them up
+-- a real but minor gap, not worth modifying the scraper class to close.
+
 Usage:
     python scripts/backfill_greenwood_corebtpay_tax.py --dry-run   # still scrapes live, just
                                                                      skips the board write
@@ -49,6 +70,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import contextlib
 import json
 import os
 import sys
@@ -70,6 +92,9 @@ from foreclosure_scraper.web_artifact import (  # noqa: E402
 
 _DEFAULT_CACHE = REPO / "docs" / "handoff" / "greenwood_corebtpay_scrape_cache.json"
 _RACE_RETRY_LIMIT = 10
+#: how often the checkpoint loop snapshots scraper.partial to --cache-file while fetch() is
+#: still running (see the module docstring's "SECOND CRITICAL FIX" note).
+CHECKPOINT_S = float(os.getenv("GREENWOOD_CHECKPOINT_S", "300"))
 
 
 def _is_greenwood_sc(rec: dict) -> bool:
@@ -78,9 +103,33 @@ def _is_greenwood_sc(rec: dict) -> bool:
     return county == "greenwood" and state == "SC"
 
 
-async def _fetch_new() -> list[Listing]:
+async def _checkpoint_loop(scraper: GreenwoodCorebtpayDelinquentTax, cache_file: Path) -> None:
+    """Saves scraper.partial to cache_file every CHECKPOINT_S seconds until cancelled (the
+    caller cancels this once scraper.fetch() itself returns). A crash/kill at any point loses
+    at most one interval's progress instead of the whole run -- see the module docstring's
+    "SECOND CRITICAL FIX" note. Never raises: a failed checkpoint is logged and retried next
+    tick, it must not take down the real scrape task alongside it."""
+    while True:
+        await asyncio.sleep(CHECKPOINT_S)
+        partial = getattr(scraper, "partial", None)
+        if not partial:
+            continue
+        try:
+            _save_cache(list(partial), cache_file)
+        except Exception as exc:  # noqa: BLE001 - a checkpoint failure must not kill the scrape
+            print(f"checkpoint save FAILED (will retry in {CHECKPOINT_S:.0f}s): {exc}",
+                  flush=True)
+
+
+async def _fetch_new(cache_file: Path) -> list[Listing]:
     scraper = GreenwoodCorebtpayDelinquentTax()
-    rows = list(await scraper.fetch())
+    checkpoint = asyncio.create_task(_checkpoint_loop(scraper, cache_file))
+    try:
+        rows = list(await scraper.fetch())
+    finally:
+        checkpoint.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await checkpoint
     print(f"scraper outcome={getattr(scraper, 'last_outcome', None)} "
           f"reason={getattr(scraper, 'last_reason', None)!r}")
     return rows
@@ -117,14 +166,15 @@ def main() -> int:
     if args.from_cache:
         new_rows = _load_cache(args.from_cache)
     else:
-        new_rows = asyncio.run(_fetch_new())
+        new_rows = asyncio.run(_fetch_new(args.cache_file))
         print(f"scraped: {len(new_rows):,} Greenwood County SC delinquent tax accounts")
         if not new_rows:
             print("nothing scraped (blocked, page shape changed, or a genuine zero-row answer) "
                   "-- aborting without touching the board.")
             return 1
-        if not args.dry_run:
-            _save_cache(new_rows, args.cache_file)
+        # Final save always overwrites whatever the checkpoint loop last wrote, with the
+        # complete, fully-aggregated (bill-detail-enriched) result.
+        _save_cache(new_rows, args.cache_file)
 
     tax_owed = sum(1 for r in new_rows if isinstance(r.raw, dict) and r.raw.get("tax_owed"))
     total_owed = sum((r.raw or {}).get("tax_owed", {}).get("balance", 0.0) or 0.0
