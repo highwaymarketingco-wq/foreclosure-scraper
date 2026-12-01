@@ -621,6 +621,15 @@ ROSTERS: list[tuple[str, str, str, str]] = [
     # live: 276 real current inmates, no pagination, no session, no CAPTCHA -- even simpler than
     # Horry (plain server-rendered HTML, no hidden JS API to find).
     ("NC", "Johnston", "johnston_bookings", "https://www.johnstonnc.com/sheriffs_office"),
+
+    # Aiken SC -- plain server-rendered HTML form POST, no JS/session/CAPTCHA at all (found
+    # 2026-12-01, same research cycle as Georgetown SC's reCAPTCHA-gated search -- that one was
+    # confirmed unbuildable, this is the clean opposite case, the simplest vendor shape in this
+    # whole file to call). LNAME is a required, prefix-matched field with no "show all" mode --
+    # see _fetch_aiken's own docstring for the full 26-letter-sweep rationale. Verified live:
+    # LNAME="A" alone returned 17 real current detainees with full charge/bond/agency/mugshot
+    # detail on the per-inmate detail page.
+    ("SC", "Aiken", "aiken_dtn", "https://lookups.aikencountysc.gov/DTNSearch"),
 ]
 
 # ROUND 15 DCN WIDENING + NEWLY-LIVE-PORTAL RECHECK (2026-11-17) -- gap_matrix
@@ -4402,6 +4411,136 @@ def _to_int_or_none(v) -> int | None:
         return None
 
 
+_AIKEN_ROW = re.compile(
+    r"href='DtnDspPerDtlPublicFlex\.php\?qSO_NO=(\d+)'[^>]*>.*?</i>\s*([^<]+)</a></td>"
+    r"<td>([^<]*)</td><td>\s*([\d-]*)\s*</td><td>\s*(\d*)\s*</td><td>([^<]*)</td><td>([^<]*)</td>",
+    re.S,
+)
+_AIKEN_DETAIL_SIMPLE = re.compile(
+    r"<b>(Home Address City|Drivers Lic State):</b>\s*([^<]*?)\s*<br")
+_AIKEN_ARREST = re.compile(
+    r"<td align='center'>([^<]*)</td>\s*<td align='center'><font[^>]*>([^<]*)</font></td>"
+    r"<td align='center'>([\d-]+)<br>([\d:]*)</td>", re.S)
+_AIKEN_CHARGE = re.compile(
+    r"<b>Charge:</b>\s*([^<]*?)<BR>\s*<b>Case #:</b>\s*([^&<]*?)&"
+    r".*?<b>Disposition:</b>\s*([^&<]*?)&.*?<b>Bond:</b>\s*\$?([\d,.]*)", re.S)
+_AIKEN_MUGSHOT = re.compile(r"<img src='(/FlexImages/[^']+)'")
+
+
+async def _fetch_aiken_detail(s, so_no: str) -> dict:
+    """One detainee's demographic/charge/bond/mugshot detail. Never raises -- a failed detail
+    fetch just means that row lands with list-page fields only, same degrade-gracefully
+    convention as Johnston NC's own detail hydration."""
+    url = f"https://lookups.aikencountysc.gov/DTNSearch/DtnDspPerDtlPublicFlex.php?qSO_NO={so_no}"
+    try:
+        async for attempt in _vendor_retrying():
+            with attempt:
+                r = await s.get(url, timeout=25)
+    except Exception as exc:  # noqa: BLE001
+        log.warning("jail_scraper.aiken_detail_fail", so_no=so_no, error=str(exc)[:120])
+        return {}
+    text = r.text or ""
+    fields = {k: html.unescape(v).strip() for k, v in _AIKEN_DETAIL_SIMPLE.findall(text)}
+    arrest = _AIKEN_ARREST.search(text)
+    if arrest:
+        fields["agency"] = arrest.group(1).strip()
+        fields["status"] = arrest.group(2).strip()
+    charges = _AIKEN_CHARGE.findall(text)
+    if charges:
+        fields["charges"] = [
+            {
+                "charge": html.unescape(c).strip(),
+                "case_number": cs.strip() or None,
+                "disposition": disp.strip() or None,
+                "bond": bond.strip() or None,
+            }
+            for c, cs, disp, bond in charges
+        ]
+    m = _AIKEN_MUGSHOT.search(text)
+    if m:
+        fields["mugshot_url"] = f"https://lookups.aikencountysc.gov{m.group(1)}"
+    return fields
+
+
+async def _fetch_aiken(target: str) -> list[dict]:
+    """Aiken County SC current in-custody roster -- plain server-rendered HTML form POST +
+    per-inmate detail page, no JS, no session handshake, no CAPTCHA (found 2026-12-01: a much
+    simpler vendor than Georgetown SC's reCAPTCHA-gated search found the same day -- that one
+    was confirmed unbuildable, this one is the opposite, a clean httpx/curl_cffi target).
+
+    List page: POST https://lookups.aikencountysc.gov/DTNSearch/DtnSchInmDspPublic_newFlex.php
+    with LNAME (required), FNAME/InSex/InRace (all optional, default "All"/""). LNAME is a
+    prefix match, not exact -- live-confirmed: LNAME="A" returned 17 real current detainees
+    with surnames from ADAMS through AYERS, LNAME="" was rejected server-side (redirected back
+    to the search form, no results rendered), LNAME="Z"/"Q" returned zero (a real, current
+    empty result, not a failure). This means a 26-request A-Z single-letter sweep gives full
+    current-roster coverage, same prefix-sweep shape already proven elsewhere in this project
+    (Greenwood's own county-tax prefix deepening) -- there is no "show all" / blank-query mode,
+    so the sweep is the only way to get the complete roster rather than a single county-wide
+    request.
+
+    Each list row carries the detainee's own real internal ID (`qSO_NO`, used as `book_id`) as
+    a link to a per-detainee detail page -- live-confirmed structure: Home Address City,
+    Drivers Lic State, Sex/Race/Build/Height/Weight/Hair/Eyes, one or more Agency/Status/Arrest-
+    Date rows (Status seen as "OPEN" on an active booking -- mapped to in_custody; this vendor's
+    own disclaimer states results are scoped to current detainees only, so every row this fetch
+    returns is current by construction), and one or more Charge/Case#/Disposition/Bond blocks
+    (kept as a structured list in `other_charges`, with `charge` holding all charges joined for
+    the shared single-string field) plus a directly-fetchable mugshot path under /FlexImages/.
+    """
+    from curl_cffi.requests import AsyncSession
+
+    list_url = f"{target.rstrip('/')}/DtnSchInmDspPublic_newFlex.php"
+    seen_so_no: set[str] = set()
+    out: list[dict] = []
+    try:
+        async with AsyncSession(impersonate="chrome", verify=False) as s:
+            for letter in "ABCDEFGHIJKLMNOPQRSTUVWXYZ":
+                body = {"LNAME": letter, "FNAME": "", "InSex": "All", "InRace": "All"}
+                try:
+                    async for attempt in _vendor_retrying():
+                        with attempt:
+                            r = await s.post(list_url, data=body, timeout=30)
+                except Exception as exc:  # noqa: BLE001
+                    log.warning("jail_scraper.aiken_letter_fail", letter=letter,
+                                error=str(exc)[:120])
+                    continue
+                rows = _AIKEN_ROW.findall(r.text or "")
+                for so_no, last, first, arrest_date, age, sex, race in rows:
+                    if so_no in seen_so_no:
+                        continue
+                    seen_so_no.add(so_no)
+                    detail = await _fetch_aiken_detail(s, so_no)
+                    await asyncio.sleep(0.3)  # polite pacing, same as Johnston/Spartanburg
+                    charges = detail.get("charges") or []
+                    charge = "; ".join(c["charge"] for c in charges if c.get("charge"))
+                    bond = next((c["bond"] for c in charges if c.get("bond")), None)
+                    out.append({
+                        "last": html.unescape(last).strip(),
+                        "first": html.unescape(first).strip(),
+                        "middle": None,
+                        "dob": None, "age": _to_int_or_none(age),
+                        "arrest_date": arrest_date or None,
+                        "charge": charge[:_CHARGE_CAP],
+                        "other_charges": charges or None,
+                        "total_bond_amount": bond,
+                        "race": html.unescape(race).strip() or race or None,
+                        "sex": html.unescape(sex).strip() or sex or None,
+                        "release_status": "in_custody",
+                        "release_date": None,
+                        "book_id": so_no,
+                        "agency": detail.get("agency"),
+                        "home_address": detail.get("Home Address City"),
+                        "mugshot_url": detail.get("mugshot_url"),
+                    })
+    except Exception as exc:  # noqa: BLE001
+        log.warning("jail_scraper.aiken_fail", target=target, error=str(exc)[:120])
+        return out
+
+    log.info("jail_scraper.aiken_ok", target=target, count=len(out))
+    return out
+
+
 async def _fetch_roster(state: str, county: str, vendor: str, target: str) -> list[dict]:
     """Dispatch to the correct vendor fetcher."""
     try:
@@ -4445,6 +4584,8 @@ async def _fetch_roster(state: str, county: str, vendor: str, target: str) -> li
             return await _fetch_horry(target)
         elif vendor == "johnston_bookings":
             return await _fetch_johnston(target)
+        elif vendor == "aiken_dtn":
+            return await _fetch_aiken(target)
     except Exception as exc:  # noqa: BLE001
         log.warning("jail_scraper.fetch_error", county=county, vendor=vendor,
                     error=str(exc)[:160])
@@ -4631,6 +4772,8 @@ def _to_listing(rec: dict, state: str, county: str) -> Listing:
         source_url = "https://www.horrycountysc.gov/apps/bookings"
     elif state == "NC" and county == "Johnston":
         source_url = "https://www.johnstonnc.com/sheriffs_office/b_jailsearch2s.cfm?sb=cd"
+    elif state == "SC" and county == "Aiken":
+        source_url = "https://lookups.aikencountysc.gov/DTNSearch/dtnSchInmSchPublicFlex.php"
     else:
         source_url = ""
 
