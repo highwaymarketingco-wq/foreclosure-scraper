@@ -193,6 +193,18 @@ PORTALS: dict[str, ITSPortal] = {
     # (e.g. bill 112, account 76260, ABERNATHY JOHN JUNIOR, $168.13 balance, 204 ABERNATHY CR).
     # Surry was NEVER in PORTALS before this fix, so no scraper run has ever landed its data.
     "Surry": ITSPortal("Surry", "https://www.bttaxpayerportal.com/ITSPublicSU", full_model=True),
+    # added 2026-11-30 (user-directed gap-sourcing: Macon was completely absent from
+    # county_records_matrix.json -- a genuinely never-investigated county, not a stale lead).
+    # Live-verified with this file's own GET + form_fields() + fetch_year() call sequence: GET
+    # .../ITSPublicMA/TaxBillSearch answers 200 (16,559 bytes, the full-model page shape), 10
+    # .search-value form fields read, and real multi-year UnpaidBillsOnly data comes back for
+    # three separate years -- 2025: 1,729 records (e.g. account 25269, ABBOTT C A MRS, parcel
+    # 7501129084, $79.68 due); 2024: 1,105 records (same parcel, $86.24 due); 2020: 395 records
+    # (real depth 5 years back, not a one-year fluke). Grid columns are TaxYear/BillNumber/
+    # AccountNumber/AccountName1/Description/OriginalBillAmount/TotalDue -- no Address column,
+    # same layout as Surry/Onslow (situs parsed out of Description, not full_model's separate
+    # Address field despite full_model=True driving the request shape).
+    "Macon": ITSPortal("Macon", "https://tax.maconnc.org/ITSPublicMA", full_model=True),
 }
 
 #: Counties on this vendor that cannot be read (verdicts, not gaps; read live 2026-10-09):

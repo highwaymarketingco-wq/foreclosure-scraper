@@ -840,6 +840,14 @@ _NEWER_BUILD = {
     #: not ITSNET_CELLS (which needs a DiscoveryYear and a trailing Address column neither
     #: present here).
     "Surry": ("https://www.bttaxpayerportal.com/ITSPublicSU", CELLS),
+    #: added 2026-11-30 (user-directed source-finding: Macon was wired into the scraper side
+    #: the same day -- counties_nc/nc_its_public_tax.py's own PORTALS -- and both halves landed
+    #: together, so this county was never without a verifier even briefly). Live-checked
+    #: directly: a real multi-year search (2025: 1,729 rows; 2024: 1,105; 2020: 395) answers the
+    #: same 7 named grid columns as Surry (TaxYear, BillNumber, AccountNumber, AccountName1,
+    #: Description, OriginalBillAmount, TotalDue) -- no DiscoveryYear, no separate Address, situs
+    #: lives in Description -- the CELLS layout, not ITSNET_CELLS.
+    "Macon": ("https://tax.maconnc.org/ITSPublicMA", CELLS),
 }
 #: form fields beyond the common ones, read from each page's own .search-value inputs
 _NEWER_EXTRA = {"Granville": dict(model_fields=("AlternateParcelIdentifier",), account_search=False),
