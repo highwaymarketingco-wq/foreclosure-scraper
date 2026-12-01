@@ -3266,6 +3266,21 @@ _SLIM_RAW: dict[str, str | tuple[str, ...]] = {
     # bankruptcy_tax_combo above. Mirrors the entry appended at the end of _LEAN_RAW in
     # docs/dashboard.js (tests/test_board_slim.py pins them equal).
     "jail_booking": "*",
+    # APPENDED LAST (2026-12-01, found via the SAME web_artifact.slim_dropped_keys diagnostic
+    # on a Greenwood SC corebtpay tax landing -- 40,286 rows, same exact gap class as
+    # jail_booking just above: registered in RAW_KEEP since the scraper shipped 2026-09-30,
+    # never in either slim allowlist). parcel_id/owner/service_address/bills/total_due -- the
+    # delinquent-tax detail the detail panel needs to show WHY a lead is distressed. Whole
+    # block, same shape as the other per-county delinquent-tax producers already "*" above
+    # (billtrax_dorchester_delinquent_tax, florence_tax_inquiry) -- NOTE those two are ALSO
+    # missing from slim (confirmed via a full live-board audit the same cycle: 274 RAW_KEEP
+    # keys are on >=100 live rows and absent from slim, several over 400,000 rows -- see
+    # project memory), not fixed here: this entry covers only the one key this session's own
+    # work actually landed real volume for; the other ~270 are a separate, much larger
+    # decision for the user, not something to bulk-fix unilaterally. Mirrors the entry
+    # appended at the end of _LEAN_RAW in docs/dashboard.js (tests/test_board_slim.py pins
+    # them equal).
+    "greenwood_corebtpay_delinquent_tax": "*",
 }
 
 

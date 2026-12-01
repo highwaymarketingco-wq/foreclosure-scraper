@@ -511,6 +511,13 @@ const _LEAN_RAW = {
   // demographics as one block. Mirrors the entry appended at the end of _SLIM_RAW in
   // web_artifact.py (tests/test_board_slim.py pins them equal).
   jail_booking: "*",
+  // APPENDED LAST (2026-12-01, Greenwood SC corebtpay tax landing, 40,286 rows): parcel_id/
+  // owner/service_address/bills/total_due. Mirrors the entry appended at the end of
+  // _SLIM_RAW in web_artifact.py (tests/test_board_slim.py pins them equal). NOTE: a live-
+  // board audit the same cycle found 274 RAW_KEEP keys missing from slim on >=100 rows each
+  // (several over 400,000) -- this entry covers only the one this session's own work landed
+  // real volume for; the rest need the user's own decision, not a unilateral bulk fix.
+  greenwood_corebtpay_delinquent_tax: "*",
 };
 const _LEAN_RAW_KEYS = Object.keys(_LEAN_RAW);
 const _LEAN_RAW_SCALARS = [
