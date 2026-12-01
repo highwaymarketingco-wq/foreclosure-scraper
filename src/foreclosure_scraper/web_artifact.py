@@ -3281,6 +3281,22 @@ _SLIM_RAW: dict[str, str | tuple[str, ...]] = {
     # appended at the end of _LEAN_RAW in docs/dashboard.js (tests/test_board_slim.py pins
     # them equal).
     "greenwood_corebtpay_delinquent_tax": "*",
+    # APPENDED LAST (2026-12-01, user request: "get the owner emails and dnc scrub as well").
+    # Copied through whole here; the ESCAPE-ARTIFACT REPAIR _to_dict() already applies to the
+    # full board (audit 2026-10-09, column_accuracy -- see that function's own comment) is
+    # applied to this value too, just below the main loop in this function -- raw['owner_email']
+    # is NOT safe to ship verbatim (88% of the 46,978 rows that carried one were measured wrong:
+    # an escape artifact glued a stray 'n'/'r'/'t' onto the address, or best_email was an agent's/
+    # contractor's address with no way to tell it from the owner's). Never read raw['owner_email']
+    # directly for a published value; use enrichment_email_extract.owner_email_of() or
+    # normalized_owner_email_block(), the one correct accessor/repair pair every other reader uses.
+    "owner_email": "*",
+    # APPENDED LAST (2026-12-01, same user request). [{phone, dnc_status, dnc_registered,
+    # internal_dnc, registry_as_of, scrubbed_at, block_reason?}] -- enrichment_dnc.py's own
+    # per-phone National DNC Registry scrub result, read together with owner_phone so a reader can
+    # see WHY a phone is (or isn't) marked do_not_dial. No known defect like owner_email above;
+    # a plain list, copied through verbatim (shape-drift branch, same as qa_flags/also_seen_in).
+    "dnc_scrub": "*",
 }
 
 
@@ -3423,6 +3439,16 @@ def _project_slim_record(rec: dict) -> dict:
     for k in _SLIM_RAW_SCALARS:
         if k in raw:
             r[k] = raw[k]
+
+    # owner_email needs the SAME escape-artifact repair _to_dict() already applies to the full
+    # board (see that function's own comment, audit 2026-10-09 column_accuracy) -- the main loop
+    # above only copies raw['owner_email'] through as-is, which is the KNOWN-WRONG version for
+    # most rows. Repair it here too so slim never ships what the full board already stopped
+    # shipping. r['owner_email'] is our own dict (copied by reference from raw, not mutated) --
+    # normalized_owner_email_block returns a NEW dict, so this assignment cannot reach raw itself.
+    if isinstance(r.get("owner_email"), dict):
+        from .enrichment_email_extract import normalized_owner_email_block
+        r["owner_email"] = normalized_owner_email_block(raw)
 
     asi = raw.get("also_seen_in")
     if isinstance(asi, list):

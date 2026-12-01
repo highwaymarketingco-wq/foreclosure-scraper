@@ -518,6 +518,16 @@ const _LEAN_RAW = {
   // (several over 400,000) -- this entry covers only the one this session's own work landed
   // real volume for; the rest need the user's own decision, not a unilateral bulk fix.
   greenwood_corebtpay_delinquent_tax: "*",
+  // APPENDED LAST (2026-12-01, user request). The build side (web_artifact.py's
+  // _project_slim_record) already repairs the known escape-artifact defect (audit 2026-10-09,
+  // column_accuracy) and resolves best_email to the real owner's address before this ships --
+  // this side is a plain passthrough, no repair logic needed client-side, the value here is
+  // already correct. Mirrors the entry appended at the end of _SLIM_RAW in web_artifact.py.
+  owner_email: "*",
+  // APPENDED LAST (2026-12-01, same user request). Per-phone National DNC Registry scrub
+  // result, read alongside owner_phone. Mirrors the entry appended at the end of _SLIM_RAW in
+  // web_artifact.py (tests/test_board_slim.py pins them equal).
+  dnc_scrub: "*",
 };
 const _LEAN_RAW_KEYS = Object.keys(_LEAN_RAW);
 const _LEAN_RAW_SCALARS = [
