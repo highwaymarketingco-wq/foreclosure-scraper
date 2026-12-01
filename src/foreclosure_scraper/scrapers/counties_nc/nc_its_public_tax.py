@@ -205,6 +205,21 @@ PORTALS: dict[str, ITSPortal] = {
     # same layout as Surry/Onslow (situs parsed out of Description, not full_model's separate
     # Address field despite full_model=True driving the request shape).
     "Macon": ITSPortal("Macon", "https://tax.maconnc.org/ITSPublicMA", full_model=True),
+    # added 2026-11-30 (same gap-sourcing pass as Macon above): a guess at the bare
+    # taxes.haywoodcountync.gov root answers a default IIS placeholder page (nothing deployed
+    # at the domain root), but a fresh web search surfaced the county's real "Tax Bill Search"
+    # page at .../ITSPublic/TaxBillSearch -- note no 2-letter tenant suffix, same bare-"ITSPublic"
+    # shape as Granville's entry above. Live-verified with this file's own GET + form_fields() +
+    # fetch_year() call sequence: GET answers 200 (6,965 bytes), 8 .search-value fields read, and
+    # real multi-year UnpaidBillsOnly data for three separate years -- 2025: 1,173 records (e.g.
+    # account 278143, 222 DEPOT STREET LLC, parcel 8615287644, $180.67 due); 2024: 602 records
+    # (account 267845, $1,437.42 due); 2020: 104 records (real depth 5 years back). Grid columns
+    # include DiscoveryYear AND a separate Address column (TaxYear/BillNumber/AccountNumber/
+    # AccountName1/OriginalBillAmount/TotalDue/DiscoveryYear/Description/Address) -- the ITSNET
+    # layout, same family as Alleghany/Scotland/Carteret/Brunswick above (this scraper module
+    # itself needs no cells distinction, since parse_row_cols() looks up columns by name; only
+    # the verifier side's tax_lien_itspublic.py needs ITSNET_CELLS specifically for this one).
+    "Haywood": ITSPortal("Haywood", "https://taxes.haywoodcountync.gov/ITSPublic", full_model=True),
 }
 
 #: Counties on this vendor that cannot be read (verdicts, not gaps; read live 2026-10-09):
