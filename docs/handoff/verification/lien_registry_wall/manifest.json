@@ -3,17 +3,17 @@
  "counts": {
   "confirmed": 0,
   "refuted": 0,
-  "rows": 7810,
+  "rows": 7860,
   "stale": 0,
   "unconfirmed": 0,
-  "wall": 7810
+  "wall": 7860
  },
- "generated_at": "2026-12-01T03:01:39Z",
+ "generated_at": "2026-12-01T03:50:19Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "SMB-LTSEO05",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-01T03:01:39Z",
+  "at": "2026-12-01T03:50:18Z",
   "county": null,
   "host": "SMB-LTSEO05",
   "max_rows": 50,
@@ -21,42 +21,42 @@
   "requests": {
    "errors": {},
    "requests": {
-    "gis.buncombecounty.org": 25,
+    "gis.buncombecounty.org": 50,
     "gis.charlottenc.gov": 100,
-    "maps.spartanburgcounty.org": 43,
-    "portal-nc.tylertech.cloud": 40,
-    "registerofdeeds.buncombenc.gov": 26,
-    "roster:anderson-so-sc.zuercherportal.com": 1,
+    "maps.spartanburgcounty.org": 50,
+    "portal-nc.tylertech.cloud": 35,
+    "registerofdeeds.buncombenc.gov": 142,
+    "roster:oconee-so-sc.zuercherportal.com": 1,
     "roster:pickens-so-sc.zuercherportal.com": 1,
     "services.nconemap.gov": 50,
-    "tax.buncombenc.gov": 37,
-    "vt.ncsbe.gov": 48,
-    "www.courtlistener.com": 41
+    "vt.ncsbe.gov": 144,
+    "www.courtlistener.com": 21
    }
   },
   "result": {
    "checked": 50,
    "wall": 50
   },
-  "seconds": 887,
+  "seconds": 1408,
   "selection": {
    "applies": 66565,
-   "due_new": 58423,
-   "not_due_ttl": 8142
+   "due_new": 58373,
+   "not_due_ttl": 8192,
+   "same_property_queued": 1
   },
   "source": null,
   "tier": null
  },
- "rows": 7810,
+ "rows": 7860,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 6971076,
+   "bytes": 7016370,
    "file": "000.json",
-   "rows": 7810,
-   "sha256": "7fc5531269a1739f04c2fcf7fb214c5d87550ac4d4b1ad68aaf70198bd17bc81"
+   "rows": 7860,
+   "sha256": "3e26e45d105366bd7c7b0abb37488951c9fc5cec70ec22df5b0388db87fef012"
   }
  ],
  "signal": "lien_registry_wall",

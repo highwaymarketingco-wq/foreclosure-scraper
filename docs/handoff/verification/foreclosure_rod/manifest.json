@@ -1,19 +1,19 @@
 {
  "buckets": 1,
  "counts": {
-  "confirmed": 48,
+  "confirmed": 49,
   "refuted": 1,
   "rows": 236,
   "stale": 10,
-  "unconfirmed": 175,
+  "unconfirmed": 174,
   "wall": 0
  },
- "generated_at": "2026-12-01T03:01:38Z",
+ "generated_at": "2026-12-01T03:50:17Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "SMB-LTSEO05",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-01T03:01:38Z",
+  "at": "2026-12-01T03:50:17Z",
   "county": null,
   "host": "SMB-LTSEO05",
   "max_rows": 50,
@@ -21,28 +21,28 @@
   "requests": {
    "errors": {},
    "requests": {
-    "gis.buncombecounty.org": 25,
+    "gis.buncombecounty.org": 50,
     "gis.charlottenc.gov": 100,
-    "maps.spartanburgcounty.org": 43,
-    "portal-nc.tylertech.cloud": 40,
-    "registerofdeeds.buncombenc.gov": 26,
-    "roster:anderson-so-sc.zuercherportal.com": 1,
+    "maps.spartanburgcounty.org": 50,
+    "portal-nc.tylertech.cloud": 35,
+    "registerofdeeds.buncombenc.gov": 142,
+    "roster:oconee-so-sc.zuercherportal.com": 1,
     "roster:pickens-so-sc.zuercherportal.com": 1,
     "services.nconemap.gov": 50,
-    "tax.buncombenc.gov": 37,
-    "vt.ncsbe.gov": 48,
-    "www.courtlistener.com": 41
+    "vt.ncsbe.gov": 144,
+    "www.courtlistener.com": 21
    }
   },
   "result": {
-   "checked": 9,
-   "unconfirmed": 9
+   "checked": 40,
+   "confirmed": 1,
+   "unconfirmed": 39
   },
-  "seconds": 887,
+  "seconds": 1408,
   "selection": {
    "applies": 184,
-   "due_retry": 9,
-   "not_due_retry": 117,
+   "due_retry": 40,
+   "not_due_retry": 86,
    "not_due_ttl": 58
   },
   "source": null,
@@ -54,10 +54,10 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 386210,
+   "bytes": 391851,
    "file": "000.json",
    "rows": 236,
-   "sha256": "3f3d0328280c024fb72cc9e0d46aaa62d083c16b4613323270e86c20124558a1"
+   "sha256": "88a7f63067fcd2aff895ab26587c6ccc1ed78abc3883ac7aa2e31332c79d9120"
   }
  ],
  "signal": "foreclosure_rod",
