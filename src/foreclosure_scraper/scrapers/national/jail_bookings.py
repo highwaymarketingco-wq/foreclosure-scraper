@@ -604,6 +604,15 @@ ROSTERS: list[tuple[str, str, str, str]] = [
     # requires.
     ("NC", "Alexander", "p2c_centralsquare",
      "https://alexandercountyso.policetocitizen.com|532"),
+
+    # Horry SC -- bespoke React SPA + JSON REST API (found 2026-12-01, after 4 prior rounds
+    # (8/12/13/15) each concluded "no source" via web search + domain-guessing against the now-
+    # dead sheriff.horrycounty.org domain; the real tool migrated to horrycountysc.gov behind a
+    # client-side-only API no static check could find -- see _fetch_horry's own docstring for
+    # the full story). Verified live: 947 currently in custody of 13,710 total booking records
+    # (the rest released/historical, out of this fetcher's scope). No CAPTCHA, no session
+    # handshake, no fingerprinting -- the simplest vendor in this whole file to call.
+    ("SC", "Horry", "horry_bookings", "https://www.horrycountysc.gov/apps/bookings"),
 ]
 
 # ROUND 15 DCN WIDENING + NEWLY-LIVE-PORTAL RECHECK (2026-11-17) -- gap_matrix
@@ -4167,6 +4176,96 @@ async def _fetch_spartanburg_mugshots(target: str) -> list[dict]:
     return out
 
 
+async def _fetch_horry(target: str) -> list[dict]:
+    """Horry County SC current in-custody roster -- a bespoke React SPA + clean JSON REST API.
+
+    FOUND 2026-12-01, after FOUR prior rounds (8, 12, 13, 15 -- see this module's own round-15
+    comment above, ~line 638) each independently concluded "zero genuine county-published
+    roster surfaced" for Horry via web search + vendor-pattern domain-guessing + a homepage-only
+    scan. All 4 rounds were checking a now-DEAD domain (`sheriff.horrycounty.org`, confirmed
+    live 2026-12-01: plain HTTP 500 on every request) that search engines keep surfacing because
+    it's the old, long-indexed one -- the county migrated its whole site to `horrycountysc.gov`
+    at some point, and the real tool now lives at a URL no generic search or domain-guess would
+    find: `/apps/bookings`, a client-side React SPA whose API endpoint is invisible to any
+    static-HTML check (confirmed: the page source has zero literal API-path strings; the
+    endpoint only appears in a minified JS bundle's runtime-constructed request). Found the real
+    shape the way this module's own round-15 comment predicted would be needed -- "a multi-click
+    site crawl or browser session per county" -- by opening the live app in a browser and
+    reading its actual network requests, not guessing.
+
+    API: POST https://www.horrycountysc.gov/apps/bookings/api/bookings/search
+    Body: {"lastName": "", "options": {}} -- live-confirmed REQUIRED shape (2026-12-01): an
+    empty-string `bookingDate`/`releaseDate` 400s with a real ASP.NET Core validation error
+    ("The JSON value could not be converted to System.Nullable`1[System.DateTime]"); omit date
+    fields entirely. Confirmed working from a PLAIN request (curl_cffi, no chrome impersonation,
+    no session/cookie handshake, no CAPTCHA, no auth) -- this vendor fingerprints nothing.
+
+    Returns the FULL booking archive in ONE response, no pagination (live-confirmed 2026-12-01:
+    13,710 records, 9.2MB JSON, 947 with no releaseDate / 12,763 released). This module's own
+    scope is CURRENT in-custody rosters (its top docstring: "Each system returns current
+    in-custody inmates"), matching every other vendor here -- filtered to `releaseDate is None`
+    below, same semantic as Zuercher's `in_custody` concept. The released/historical 12,763 are
+    deliberately NOT landed by this fetcher; if that history is ever wanted it belongs in its
+    own dedicated backfill script (the tax-portal precedent this session: scripts/land_*.py),
+    not blended into a "current roster" scraper's normal run.
+
+    Each record: id, bookingNumber (a real vendor-issued id, used as book_id -- see
+    `_booking_identity`'s own docstring for why a real id beats this module's synthesized
+    name+dob+date hash), bookingDate, releaseDate, gender, name ("LAST, FIRST MIDDLE" -- same
+    comma format `_split_comma_name`/`_comma_middle` already parse), age (int; this vendor
+    publishes no DOB at all, confirmed across every sampled record), ethnicity, arrestingAgency,
+    homeDetention, mugshotToken (not a fetchable URL by itself -- no confirmed image-path
+    pattern, left unmapped rather than guessed), charges[] (chargeNumber, description,
+    bailAmount, disposition, counts, warrantNumber -- joined into one string below, same "; "
+    convention as every other multi-charge vendor in this file).
+    """
+    from curl_cffi.requests import AsyncSession
+
+    url = target.rstrip("/") + "/api/bookings/search"
+    out: list[dict] = []
+    try:
+        async with AsyncSession(impersonate="chrome", verify=False) as s:
+            async for attempt in _vendor_retrying():
+                with attempt:
+                    r = await s.post(url, json={"lastName": "", "options": {}}, timeout=60)
+            recs = r.json() or []
+    except Exception as exc:  # noqa: BLE001
+        log.warning("jail_scraper.horry_fail", target=target, error=str(exc)[:120])
+        return out
+    if not isinstance(recs, list):
+        log.warning("jail_scraper.horry_bad_shape", target=target, type=type(recs).__name__)
+        return out
+
+    for rec in recs:
+        if rec.get("releaseDate"):
+            continue  # this fetcher's scope is the CURRENT roster only -- see docstring
+        parts = _split_comma_name(rec.get("name") or "")
+        if not parts:
+            continue
+        last, first = parts
+        raw_charges = rec.get("charges") or []
+        charge_strs = [c.get("description") or "" for c in raw_charges if isinstance(c, dict)]
+        charge = "; ".join(s for s in charge_strs if s)[:_CHARGE_CAP]
+        out.append({
+            "last": last, "first": first,
+            "middle": _comma_middle(rec.get("name") or "") or None,
+            "dob": None, "age": rec.get("age"),
+            "arrest_date": rec.get("bookingDate"),
+            "charge": charge,
+            "sex": rec.get("gender"),
+            "race": rec.get("ethnicity"),
+            "release_status": "in_custody",
+            "release_date": None,
+            "book_id": rec.get("bookingNumber") or (str(rec["id"]) if rec.get("id") else None),
+            "agency": rec.get("arrestingAgency"),
+            "other_charges": ("; ".join(s for s in charge_strs[1:] if s)[:_CHARGE_CAP]
+                              if len(charge_strs) > 1 else None),
+            "home_detention": bool(rec.get("homeDetention")),
+        })
+    log.info("jail_scraper.horry_ok", target=target, count=len(out), total_fetched=len(recs))
+    return out
+
+
 # ---------------------------------------------------------------------------
 # Vendor dispatcher
 # ---------------------------------------------------------------------------
@@ -4210,6 +4309,8 @@ async def _fetch_roster(state: str, county: str, vendor: str, target: str) -> li
             return await _fetch_jasper_arcgis(target)
         elif vendor == "spartanburg_mugshots":
             return await _fetch_spartanburg_mugshots(target)
+        elif vendor == "horry_bookings":
+            return await _fetch_horry(target)
     except Exception as exc:  # noqa: BLE001
         log.warning("jail_scraper.fetch_error", county=county, vendor=vendor,
                     error=str(exc)[:160])
@@ -4392,6 +4493,8 @@ def _to_listing(rec: dict, state: str, county: str) -> Listing:
         # Same path convention as Rowan/Lexington's p2c_centralsquare human-facing page
         # above -- the AgencyId (532) is an API query param, not part of this URL.
         source_url = "https://alexandercountyso.policetocitizen.com/Inmates"
+    elif state == "SC" and county == "Horry":
+        source_url = "https://www.horrycountysc.gov/apps/bookings"
     else:
         source_url = ""
 
@@ -4450,6 +4553,7 @@ def _to_listing(rec: dict, state: str, county: str) -> Listing:
                 "other_charges": rec.get("other_charges"),
                 "height": rec.get("height"),
                 "weight": rec.get("weight"),
+                "home_detention": rec.get("home_detention"),
                 "scars_marks_tattoos": rec.get("scars_marks_tattoos"),
                 "holding_facility": rec.get("holding_facility"),
                 "booking_agency": rec.get("booking_agency"),
