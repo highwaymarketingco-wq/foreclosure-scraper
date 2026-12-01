@@ -1,19 +1,19 @@
 {
  "buckets": 2,
  "counts": {
-  "confirmed": 13656,
+  "confirmed": 13706,
   "refuted": 99,
-  "rows": 14115,
+  "rows": 14165,
   "stale": 148,
   "unconfirmed": 212,
   "wall": 0
  },
- "generated_at": "2026-12-01T14:23:58Z",
+ "generated_at": "2026-12-01T15:04:40Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "SMB-LTSEO05",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-01T14:23:57Z",
+  "at": "2026-12-01T15:04:38Z",
   "county": null,
   "host": "SMB-LTSEO05",
   "max_rows": 50,
@@ -21,15 +21,11 @@
   "requests": {
    "errors": {},
    "requests": {
-    "gis.charlottenc.gov": 96,
+    "gis.charlottenc.gov": 100,
     "maps.spartanburgcounty.org": 50,
-    "portal-nc.tylertech.cloud": 37,
-    "registerofdeeds.buncombenc.gov": 4,
-    "roster:74.218.167.200": 1,
-    "roster:cherokee-so-sc.zuercherportal.com": 1,
+    "portal-nc.tylertech.cloud": 40,
+    "registerofdeeds.buncombenc.gov": 87,
     "roster:inmatesinjail.yorkcountygov.com": 1,
-    "roster:laurens-911-sc.zuercherportal.com": 1,
-    "roster:mecksheriffweb.mecklenburgcountync.gov": 1,
     "roster:oconee-so-sc.zuercherportal.com": 1,
     "roster:pickens-so-sc.zuercherportal.com": 1,
     "services.nconemap.gov": 50,
@@ -40,36 +36,36 @@
    "checked": 50,
    "confirmed": 50
   },
-  "seconds": 1003,
+  "seconds": 765,
   "selection": {
    "applies": 140892,
-   "due_new": 125527,
+   "due_new": 125477,
    "due_retry": 55,
    "due_version": 1,
    "not_due_retry": 197,
-   "not_due_ttl": 15112,
+   "not_due_ttl": 15162,
    "same_property_queued": 14
   },
   "source": null,
   "tier": null
  },
- "rows": 14115,
+ "rows": 14165,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 7332964,
+   "bytes": 7356906,
    "file": "000.json",
-   "rows": 7094,
-   "sha256": "ce84d09edefa255b1699d516353ad0ea2408c555aa208a3bb8ab0db91117cf92"
+   "rows": 7120,
+   "sha256": "69b4698d5039b4cf582d5c52d7ea47e3d454a5f69750827faf1c0d64e0a79a0f"
   },
   {
    "bucket": 1,
-   "bytes": 7220311,
+   "bytes": 7242413,
    "file": "001.json",
-   "rows": 7021,
-   "sha256": "e9ae281d380c6f9ec3c42280140674c76f9f2a81fbe4fef6a2fdf91d010945e6"
+   "rows": 7045,
+   "sha256": "5af3883b6020b723f5540bef8ba09176897c863a319908321337541df855f458"
   }
  ],
  "signal": "elderly_disabled",

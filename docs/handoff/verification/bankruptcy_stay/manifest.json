@@ -8,12 +8,12 @@
   "unconfirmed": 193,
   "wall": 0
  },
- "generated_at": "2026-12-01T14:23:56Z",
+ "generated_at": "2026-12-01T15:04:37Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "SMB-LTSEO05",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-01T14:23:56Z",
+  "at": "2026-12-01T15:04:37Z",
   "county": null,
   "host": "SMB-LTSEO05",
   "max_rows": 50,
@@ -21,15 +21,11 @@
   "requests": {
    "errors": {},
    "requests": {
-    "gis.charlottenc.gov": 96,
+    "gis.charlottenc.gov": 100,
     "maps.spartanburgcounty.org": 50,
-    "portal-nc.tylertech.cloud": 37,
-    "registerofdeeds.buncombenc.gov": 4,
-    "roster:74.218.167.200": 1,
-    "roster:cherokee-so-sc.zuercherportal.com": 1,
+    "portal-nc.tylertech.cloud": 40,
+    "registerofdeeds.buncombenc.gov": 87,
     "roster:inmatesinjail.yorkcountygov.com": 1,
-    "roster:laurens-911-sc.zuercherportal.com": 1,
-    "roster:mecksheriffweb.mecklenburgcountync.gov": 1,
     "roster:oconee-so-sc.zuercherportal.com": 1,
     "roster:pickens-so-sc.zuercherportal.com": 1,
     "services.nconemap.gov": 50,
@@ -40,7 +36,7 @@
    "checked": 7,
    "unconfirmed": 7
   },
-  "seconds": 1003,
+  "seconds": 765,
   "selection": {
    "applies": 465,
    "due_ttl": 7,
@@ -59,7 +55,7 @@
    "bytes": 648440,
    "file": "000.json",
    "rows": 571,
-   "sha256": "57db36a56c3d05ec405d0d8fe1316bb8fb23c53b2428d0e7e0da6ca4e14200ca"
+   "sha256": "b70129b9a6e2e6068a0bdc4499882e68744397cb15d5d4f8263704917ffd033b"
   }
  ],
  "signal": "bankruptcy_stay",
