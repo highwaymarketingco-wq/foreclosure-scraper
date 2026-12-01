@@ -507,6 +507,10 @@ const _LEAN_RAW = {
   // APPENDED LAST (2026-10-09 audit, call_ready): the call-ready gate (lane, tier, rank, reason,
   // unmet codes). Mirrors the entry appended at the end of _SLIM_RAW in web_artifact.py.
   call_ready: "*",
+  // APPENDED LAST (2026-12-01, Aiken SC jail_booking landing): charges/bond/mugshot/agency/
+  // demographics as one block. Mirrors the entry appended at the end of _SLIM_RAW in
+  // web_artifact.py (tests/test_board_slim.py pins them equal).
+  jail_booking: "*",
 };
 const _LEAN_RAW_KEYS = Object.keys(_LEAN_RAW);
 const _LEAN_RAW_SCALARS = [

@@ -3257,6 +3257,15 @@ _SLIM_RAW: dict[str, str | tuple[str, ...]] = {
     # dashboard filters and the export read. Whole block: rebuilt every run (rule 3: whole here keeps
     # it out of the shards). Mirrors the entry appended at the end of _LEAN_RAW in docs/dashboard.js.
     "call_ready": "*",
+    # APPENDED LAST (2026-12-01, found via web_artifact.slim_dropped_keys on the Aiken SC
+    # jail_booking landing — 380 rows, confirming this was on 0 of the slim payload's rows
+    # despite being in RAW_KEEP since national.jail_bookings shipped): charges/bond/mugshot/
+    # agency/demographics, read together as one profile the detail panel shows for
+    # contactability (DOB is deliberately NOT carried by this producer — age/race/sex only,
+    # see jail_bookings.py's own redaction note). Whole block, same reasoning as fullmer/
+    # bankruptcy_tax_combo above. Mirrors the entry appended at the end of _LEAN_RAW in
+    # docs/dashboard.js (tests/test_board_slim.py pins them equal).
+    "jail_booking": "*",
 }
 
 
