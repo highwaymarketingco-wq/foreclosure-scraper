@@ -189,6 +189,12 @@ ROSTERS: list[tuple[str, str, str, str]] = [
     ("NC", "Gaston", "tyler_inmate_inquiry",
      "https://tepsweb.cityofgastonia.com/NewWorld.InmateInquiry/GastonCounty"),
 
+    # Lancaster SC — same Tyler New World InmateInquiry vendor as Gaston above, zero new code
+    # needed (found 2026-12-01: lacoso.net/detention's "Click Here" link points straight at it,
+    # same vendor-URL shape, different host+agency code -- real site research, not guessing).
+    ("SC", "Lancaster", "tyler_inmate_inquiry",
+     "https://inmate.lancastercountysc.net/NewWorld.InmateInquiry/SC0290000"),
+
     # York SC — standalone ASP.NET WebForms DataGrid (no vendor-product match; a county-built
     # system, not one of the 4 vendors above). No source existed for York at all before this
     # (gap_matrix: jail_booking/jail_booking_new/atty_obituary_match all "no source known").
@@ -4674,6 +4680,9 @@ def _to_listing(rec: dict, state: str, county: str) -> Listing:
     elif state == "NC" and county == "Gaston":
         source_url = ("https://tepsweb.cityofgastonia.com/"
                       "NewWorld.InmateInquiry/GastonCounty?InCustody=True")
+    elif state == "SC" and county == "Lancaster":
+        source_url = ("https://inmate.lancastercountysc.net/"
+                      "NewWorld.InmateInquiry/SC0290000?InCustody=True")
     # BACKFILL 2026-11-05: the 16 counties below (York through Alamance) were added to
     # ROSTERS across several earlier 2026-11-05 builds but never got a branch here --
     # flagged independently by multiple concurrent build agents the same day. Filling the
