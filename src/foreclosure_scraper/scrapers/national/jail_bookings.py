@@ -613,6 +613,14 @@ ROSTERS: list[tuple[str, str, str, str]] = [
     # (the rest released/historical, out of this fetcher's scope). No CAPTCHA, no session
     # handshake, no fingerprinting -- the simplest vendor in this whole file to call.
     ("SC", "Horry", "horry_bookings", "https://www.horrycountysc.gov/apps/bookings"),
+
+    # Johnston NC -- plain ColdFusion-rendered HTML table + per-inmate detail page (found
+    # 2026-12-01, same cycle/method as Horry above: another of the already-4x-checked top-10
+    # "no source" counties, cracked by a fresh targeted web search that surfaced the county's own
+    # real domain directly -- see _fetch_johnston's own docstring for the full story). Verified
+    # live: 276 real current inmates, no pagination, no session, no CAPTCHA -- even simpler than
+    # Horry (plain server-rendered HTML, no hidden JS API to find).
+    ("NC", "Johnston", "johnston_bookings", "https://www.johnstonnc.com/sheriffs_office"),
 ]
 
 # ROUND 15 DCN WIDENING + NEWLY-LIVE-PORTAL RECHECK (2026-11-17) -- gap_matrix
@@ -771,6 +779,14 @@ def _parse_date(s: str | None) -> datetime | None:
             return datetime.strptime(s, fmt)
         except (ValueError, TypeError):
             continue
+    # Long-month US format ("November 17, 2026" -- Johnston NC's own ColdFusion
+    # date display, 2026-12-01). Added here rather than normalized inside that one
+    # fetcher since this is a common enough government-site date style other
+    # future vendors may also print as-is.
+    try:
+        return datetime.strptime(s, "%B %d, %Y")
+    except (ValueError, TypeError):
+        pass
     return None
 
 
@@ -4270,6 +4286,122 @@ async def _fetch_horry(target: str) -> list[dict]:
 # Vendor dispatcher
 # ---------------------------------------------------------------------------
 
+_JOHNSTON_ROW = re.compile(
+    # FOUND 2026-12-01 live: a charge description can contain a literal, un-escaped "<="
+    # (e.g. "STAT SEX OFF WITH CHILD<=15"), which a naive [^<]* class wrongly reads as the
+    # start of a new tag and silently drops that whole row. ".*?" (lazy, anchored on the
+    # real "</font>" literal that follows) handles embedded "<" correctly; re.DOTALL keeps
+    # this tolerant of any stray newline inside a cell the same way.
+    r'<TR>\s*<td><A HREF="[^"]*nameid=(\d+)"[^>]*><font[^>]*><b>([^<]+)</b></font></a></td>\s*'
+    r'<td><font[^>]*>\s*(.*?)\s*</font></td>\s*'
+    r'<td><font[^>]*>\s*(.*?)\s*</font></td>', re.S)
+_JOHNSTON_DETAIL_FIELD = re.compile(
+    r'<b>(Age|Race|Sex|Booking Date):</b>(?:&nbsp;)*\s*([^<]*?)\s*</p>')
+_JOHNSTON_MUGSHOT = re.compile(r'<img class="i2" src="([^"]+)"')
+
+
+async def _fetch_johnston_detail(s, nameid: str) -> dict:
+    """One inmate's Age/Race/Sex/Booking Date + mugshot URL. Never raises -- a failed detail
+    fetch just means that one row lands with list-page fields only (name/charge/arrest date),
+    same degrade-gracefully convention as every other detail-hydrating vendor in this file."""
+    url = f"https://www.johnstonnc.com/sheriffs_office/b_jailsearch3.cfm?nameid={nameid}"
+    try:
+        async for attempt in _vendor_retrying():
+            with attempt:
+                r = await s.get(url, timeout=25)
+    except Exception as exc:  # noqa: BLE001
+        log.warning("jail_scraper.johnston_detail_fail", nameid=nameid, error=str(exc)[:120])
+        return {}
+    text = r.text or ""
+    fields = {k: v for k, v in _JOHNSTON_DETAIL_FIELD.findall(text)}
+    m = _JOHNSTON_MUGSHOT.search(text)
+    if m:
+        fields["mugshot_url"] = m.group(1)
+    return fields
+
+
+async def _fetch_johnston(target: str) -> list[dict]:
+    """Johnston County NC current in-custody roster -- plain ColdFusion-rendered HTML table +
+    per-inmate detail page, both server-rendered (no JS, no session, no CAPTCHA).
+
+    FOUND 2026-12-01, same cycle and method as Horry SC above: this was one of the already-4x-
+    checked (rounds 8/12/13/15) top-10 "no source" counties, re-tried with a fresh, targeted web
+    search rather than the generic domain-guessing those rounds used, and the county's own real
+    domain (johnstonnc.com, not a third-party aggregator) surfaced directly.
+
+    List page: GET https://www.johnstonnc.com/sheriffs_office/b_jailsearch2s.cfm?sb=cd -- a
+    single, unpaginated HTML table, live-confirmed 2026-12-01: 276 real current inmates, 276
+    unique `nameid` values (no pagination needed, the whole roster is one response). Each row:
+    name (as a link carrying the real per-inmate `nameid`, used as `book_id`), primary charge
+    (often blank -- a fresh booking with charges not yet entered, e.g. RODRIGUEZ booked same-day
+    with no charge shown), arrest date.
+
+    Detail page: GET .../b_jailsearch3.cfm?nameid=<id> -- Age, Race, Sex, Booking Date (a
+    SEPARATE date from the list page's Arrest Date -- live-confirmed different on a real row:
+    DAVIS TONYA booked and arrested the same day here, but the two dates can differ for a
+    multi-charge or re-arrest history) and a real, directly-fetchable mugshot at
+    `/files/sheriffs_dept/arrest_data/<nameid>.jpg`, no auth. Fetched per row with this file's
+    own polite pacing convention (same 0.3s used by `_fetch_spartanburg_mugshots` for the same
+    list+detail shape) -- 276 rows at that pace is a few minutes, not a quick call, same
+    trade-off Spartanburg already makes for a small-county two-step vendor.
+
+    This vendor publishes no DOB (confirmed: the detail page has Age only, same redaction
+    policy as Buncombe/Union). `charge` on the list page is sometimes genuinely blank (not a
+    parse failure -- a fresh booking the vendor hasn't entered a charge for yet, e.g. RODRIGUEZ
+    above); kept as an empty string rather than invented, same "never invented" discipline as
+    every other producer in this project.
+    """
+    from curl_cffi.requests import AsyncSession
+
+    list_url = f"{target.rstrip('/')}/b_jailsearch2s.cfm?sb=cd"
+    out: list[dict] = []
+    try:
+        async with AsyncSession(impersonate="chrome", verify=False) as s:
+            async for attempt in _vendor_retrying():
+                with attempt:
+                    r = await s.get(list_url, timeout=30)
+            rows = _JOHNSTON_ROW.findall(r.text or "")
+            if not rows:
+                log.warning("jail_scraper.johnston_no_rows", target=target)
+                return out
+
+            for nameid, name, charge, arrest_date in rows:
+                parts = _split_comma_name(html.unescape(name))
+                if not parts:
+                    continue
+                last, first = parts
+                detail = await _fetch_johnston_detail(s, nameid)
+                await asyncio.sleep(0.3)  # polite pacing, same as Spartanburg's own
+                charge = html.unescape(charge).strip()
+                out.append({
+                    "last": last, "first": first,
+                    "middle": _comma_middle(html.unescape(name)) or None,
+                    "dob": None, "age": _to_int_or_none(detail.get("Age")),
+                    "arrest_date": arrest_date or None,
+                    "booking_date_raw": detail.get("Booking Date") or None,
+                    "charge": charge[:_CHARGE_CAP],
+                    "race": detail.get("Race") or None,
+                    "sex": detail.get("Sex") or None,
+                    "release_status": "in_custody",
+                    "release_date": None,
+                    "book_id": nameid,
+                    "mugshot_url": detail.get("mugshot_url"),
+                })
+    except Exception as exc:  # noqa: BLE001
+        log.warning("jail_scraper.johnston_fail", target=target, error=str(exc)[:120])
+        return out
+
+    log.info("jail_scraper.johnston_ok", target=target, count=len(out))
+    return out
+
+
+def _to_int_or_none(v) -> int | None:
+    try:
+        return int(str(v).strip())
+    except (TypeError, ValueError):
+        return None
+
+
 async def _fetch_roster(state: str, county: str, vendor: str, target: str) -> list[dict]:
     """Dispatch to the correct vendor fetcher."""
     try:
@@ -4311,6 +4443,8 @@ async def _fetch_roster(state: str, county: str, vendor: str, target: str) -> li
             return await _fetch_spartanburg_mugshots(target)
         elif vendor == "horry_bookings":
             return await _fetch_horry(target)
+        elif vendor == "johnston_bookings":
+            return await _fetch_johnston(target)
     except Exception as exc:  # noqa: BLE001
         log.warning("jail_scraper.fetch_error", county=county, vendor=vendor,
                     error=str(exc)[:160])
@@ -4495,6 +4629,8 @@ def _to_listing(rec: dict, state: str, county: str) -> Listing:
         source_url = "https://alexandercountyso.policetocitizen.com/Inmates"
     elif state == "SC" and county == "Horry":
         source_url = "https://www.horrycountysc.gov/apps/bookings"
+    elif state == "NC" and county == "Johnston":
+        source_url = "https://www.johnstonnc.com/sheriffs_office/b_jailsearch2s.cfm?sb=cd"
     else:
         source_url = ""
 
@@ -4554,6 +4690,11 @@ def _to_listing(rec: dict, state: str, county: str) -> Listing:
                 "height": rec.get("height"),
                 "weight": rec.get("weight"),
                 "home_detention": rec.get("home_detention"),
+                # Johnston NC's own vendor distinguishes arrest date (above, `booking_date`,
+                # the only date this shared schema has a slot for) from a separate booking
+                # date on the same inmate -- carried through as its own raw string (not
+                # re-parsed into the shared field) rather than silently dropped.
+                "booking_date_raw": rec.get("booking_date_raw"),
                 "scars_marks_tattoos": rec.get("scars_marks_tattoos"),
                 "holding_facility": rec.get("holding_facility"),
                 "booking_agency": rec.get("booking_agency"),
