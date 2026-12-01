@@ -8,12 +8,12 @@
   "unconfirmed": 19,
   "wall": 0
  },
- "generated_at": "2026-12-01T10:13:00Z",
+ "generated_at": "2026-12-01T12:03:23Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "SMB-LTSEO05",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-01T10:13:00Z",
+  "at": "2026-12-01T12:03:23Z",
   "county": null,
   "host": "SMB-LTSEO05",
   "max_rows": 50,
@@ -24,24 +24,28 @@
     "gis.charlottenc.gov": 100,
     "maps.spartanburgcounty.org": 50,
     "portal-nc.tylertech.cloud": 42,
-    "registerofdeeds.buncombenc.gov": 26,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:brunswick-so-nc.zuercherportal.com": 1,
-    "roster:colleton-so-sc.zuercherportal.com": 1,
+    "roster:buncombecountyso.policetocitizen.com": 1,
+    "roster:cc.southernsoftware.com": 2,
+    "roster:cherokee-so-sc.zuercherportal.com": 1,
+    "roster:forsythsheriffnc.policetocitizen.com": 1,
+    "roster:jail.richlandcountysc.gov": 1,
     "roster:kershaw-so-sc.zuercherportal.com": 1,
-    "roster:mecksheriffweb.mecklenburgcountync.gov": 1,
+    "roster:laurens-911-sc.zuercherportal.com": 1,
     "roster:oconee-so-sc.zuercherportal.com": 1,
-    "roster:p2c.nhcgov.com": 1,
     "roster:pickens-so-sc.zuercherportal.com": 1,
+    "roster:rowancountync.policetocitizen.com": 1,
+    "roster:services3.arcgis.com": 1,
     "roster:tepsweb.cityofgastonia.com": 1,
     "roster:union-so-sc.zuercherportal.com": 1,
-    "roster:wakeso.policetocitizen.com": 1,
+    "roster:www.fcso.org": 1,
     "services.nconemap.gov": 50,
-    "www.courtlistener.com": 17
+    "www.courtlistener.com": 2
    }
   },
   "result": {},
-  "seconds": 670,
+  "seconds": 696,
   "selection": {
    "applies": 1737,
    "not_due_retry": 19,
@@ -56,10 +60,10 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 1520947,
+   "bytes": 1523305,
    "file": "000.json",
    "rows": 1737,
-   "sha256": "c8e38c9e31db29a0789f9d91484568618f15d175f5e5a314bd15d0fe9f97d50f"
+   "sha256": "2eae90bdc4e4be91d9d57cefda33cdf489c0dee15d0f6bf6993990a3dd4eda21"
   }
  ],
  "signal": "vacant_structure",
