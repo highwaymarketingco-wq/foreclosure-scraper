@@ -8,12 +8,12 @@
   "unconfirmed": 490,
   "wall": 0
  },
- "generated_at": "2026-12-01T00:25:25Z",
+ "generated_at": "2026-12-01T03:01:41Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "SMB-LTSEO05",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-01T00:25:25Z",
+  "at": "2026-12-01T03:01:40Z",
   "county": null,
   "host": "SMB-LTSEO05",
   "max_rows": 50,
@@ -21,22 +21,28 @@
   "requests": {
    "errors": {},
    "requests": {
-    "devsvcs.gastonianc.gov": 1,
-    "gis.charlottenc.gov": 98,
-    "maps.spartanburgcounty.org": 50,
-    "portal-nc.tylertech.cloud": 35,
-    "roster:cc.southernsoftware.com": 1,
-    "roster:cherokee-so-sc.zuercherportal.com": 1,
+    "gis.buncombecounty.org": 25,
+    "gis.charlottenc.gov": 100,
+    "maps.spartanburgcounty.org": 43,
+    "portal-nc.tylertech.cloud": 40,
+    "registerofdeeds.buncombenc.gov": 26,
+    "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:pickens-so-sc.zuercherportal.com": 1,
     "services.nconemap.gov": 50,
-    "www.courtlistener.com": 2
+    "tax.buncombenc.gov": 37,
+    "vt.ncsbe.gov": 48,
+    "www.courtlistener.com": 41
    }
   },
-  "result": {},
-  "seconds": 1416,
+  "result": {
+   "checked": 8,
+   "unconfirmed": 8
+  },
+  "seconds": 887,
   "selection": {
    "applies": 1052,
-   "not_due_retry": 478,
+   "due_retry": 8,
+   "not_due_retry": 470,
    "not_due_ttl": 574
   },
   "source": null,
@@ -48,10 +54,10 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 1380039,
+   "bytes": 1381003,
    "file": "000.json",
    "rows": 1066,
-   "sha256": "8c17e237eeee86135e6f2a853df8edbb4656bb9251df8cbdc12cd90c820a4082"
+   "sha256": "b20aeb40aded374eef0cd61383ed306b25e7c3689034b58fc9c9253f6ec1bc2d"
   }
  ],
  "signal": "probate_heir",

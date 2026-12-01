@@ -3,17 +3,17 @@
  "counts": {
   "confirmed": 0,
   "refuted": 0,
-  "rows": 7660,
+  "rows": 7810,
   "stale": 0,
   "unconfirmed": 0,
-  "wall": 7660
+  "wall": 7810
  },
- "generated_at": "2026-12-01T00:25:24Z",
+ "generated_at": "2026-12-01T03:01:39Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "SMB-LTSEO05",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-01T00:25:24Z",
+  "at": "2026-12-01T03:01:39Z",
   "county": null,
   "host": "SMB-LTSEO05",
   "max_rows": 50,
@@ -21,41 +21,42 @@
   "requests": {
    "errors": {},
    "requests": {
-    "devsvcs.gastonianc.gov": 1,
-    "gis.charlottenc.gov": 98,
-    "maps.spartanburgcounty.org": 50,
-    "portal-nc.tylertech.cloud": 35,
-    "roster:cc.southernsoftware.com": 1,
-    "roster:cherokee-so-sc.zuercherportal.com": 1,
+    "gis.buncombecounty.org": 25,
+    "gis.charlottenc.gov": 100,
+    "maps.spartanburgcounty.org": 43,
+    "portal-nc.tylertech.cloud": 40,
+    "registerofdeeds.buncombenc.gov": 26,
+    "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:pickens-so-sc.zuercherportal.com": 1,
     "services.nconemap.gov": 50,
-    "www.courtlistener.com": 2
+    "tax.buncombenc.gov": 37,
+    "vt.ncsbe.gov": 48,
+    "www.courtlistener.com": 41
    }
   },
   "result": {
    "checked": 50,
    "wall": 50
   },
-  "seconds": 1416,
+  "seconds": 887,
   "selection": {
    "applies": 66565,
-   "due_new": 58581,
-   "not_due_ttl": 7984,
-   "same_property_queued": 8
+   "due_new": 58423,
+   "not_due_ttl": 8142
   },
   "source": null,
   "tier": null
  },
- "rows": 7660,
+ "rows": 7810,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 6836677,
+   "bytes": 6971076,
    "file": "000.json",
-   "rows": 7660,
-   "sha256": "de18d45be1d16dd51208ba8c8f7452241fb61c4787a1f83c5c8b8587ec593a85"
+   "rows": 7810,
+   "sha256": "7fc5531269a1739f04c2fcf7fb214c5d87550ac4d4b1ad68aaf70198bd17bc81"
   }
  ],
  "signal": "lien_registry_wall",

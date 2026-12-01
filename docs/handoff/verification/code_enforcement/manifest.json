@@ -1,19 +1,19 @@
 {
  "buckets": 2,
  "counts": {
-  "confirmed": 4096,
-  "refuted": 4051,
-  "rows": 8687,
+  "confirmed": 4115,
+  "refuted": 4182,
+  "rows": 8837,
   "stale": 517,
   "unconfirmed": 23,
   "wall": 0
  },
- "generated_at": "2026-12-01T00:25:20Z",
+ "generated_at": "2026-12-01T03:01:36Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "SMB-LTSEO05",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-01T00:25:19Z",
+  "at": "2026-12-01T03:01:35Z",
   "county": null,
   "host": "SMB-LTSEO05",
   "max_rows": 50,
@@ -21,51 +21,51 @@
   "requests": {
    "errors": {},
    "requests": {
-    "devsvcs.gastonianc.gov": 1,
-    "gis.charlottenc.gov": 98,
-    "maps.spartanburgcounty.org": 50,
-    "portal-nc.tylertech.cloud": 35,
-    "roster:cc.southernsoftware.com": 1,
-    "roster:cherokee-so-sc.zuercherportal.com": 1,
+    "gis.buncombecounty.org": 25,
+    "gis.charlottenc.gov": 100,
+    "maps.spartanburgcounty.org": 43,
+    "portal-nc.tylertech.cloud": 40,
+    "registerofdeeds.buncombenc.gov": 26,
+    "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:pickens-so-sc.zuercherportal.com": 1,
     "services.nconemap.gov": 50,
-    "www.courtlistener.com": 2
+    "tax.buncombenc.gov": 37,
+    "vt.ncsbe.gov": 48,
+    "www.courtlistener.com": 41
    }
   },
   "result": {
    "checked": 50,
-   "confirmed": 7,
-   "refuted": 42,
-   "unconfirmed": 1
+   "confirmed": 6,
+   "refuted": 44
   },
-  "seconds": 1416,
+  "seconds": 887,
   "selection": {
    "applies": 11927,
-   "due_new": 3168,
-   "due_retry": 1,
-   "not_due_retry": 28,
-   "not_due_ttl": 8730
+   "due_new": 3019,
+   "not_due_retry": 29,
+   "not_due_ttl": 8879
   },
   "source": null,
   "tier": null
  },
- "rows": 8687,
+ "rows": 8837,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 4429002,
+   "bytes": 4507266,
    "file": "000.json",
-   "rows": 4242,
-   "sha256": "c55cd7968e4864f37dceb47bbf7cbc90b67b75321560454cb29b32078252e7fb"
+   "rows": 4327,
+   "sha256": "370b0966a8b8134f2fe3e8bc7d551be703c5136cc3bfd5cc04cc697feaaa09ff"
   },
   {
    "bucket": 1,
-   "bytes": 4645870,
+   "bytes": 4705801,
    "file": "001.json",
-   "rows": 4445,
-   "sha256": "6cd0be22df02af70dd58fbb850d24c96097b819eb22619c85401df9e87b008d7"
+   "rows": 4510,
+   "sha256": "3e6ccc880bd2be29acaa0432675b52eb22c49c89ae5a9c53197660606a5d619b"
   }
  ],
  "signal": "code_enforcement",

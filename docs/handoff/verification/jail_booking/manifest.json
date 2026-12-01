@@ -1,19 +1,19 @@
 {
  "buckets": 1,
  "counts": {
-  "confirmed": 543,
+  "confirmed": 541,
   "refuted": 26,
   "rows": 984,
-  "stale": 194,
+  "stale": 196,
   "unconfirmed": 219,
   "wall": 0
  },
- "generated_at": "2026-12-01T00:25:24Z",
+ "generated_at": "2026-12-01T03:01:39Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "SMB-LTSEO05",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-01T00:25:24Z",
+  "at": "2026-12-01T03:01:39Z",
   "county": null,
   "host": "SMB-LTSEO05",
   "max_rows": 50,
@@ -21,31 +21,31 @@
   "requests": {
    "errors": {},
    "requests": {
-    "devsvcs.gastonianc.gov": 1,
-    "gis.charlottenc.gov": 98,
-    "maps.spartanburgcounty.org": 50,
-    "portal-nc.tylertech.cloud": 35,
-    "roster:cc.southernsoftware.com": 1,
-    "roster:cherokee-so-sc.zuercherportal.com": 1,
+    "gis.buncombecounty.org": 25,
+    "gis.charlottenc.gov": 100,
+    "maps.spartanburgcounty.org": 43,
+    "portal-nc.tylertech.cloud": 40,
+    "registerofdeeds.buncombenc.gov": 26,
+    "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:pickens-so-sc.zuercherportal.com": 1,
     "services.nconemap.gov": 50,
-    "www.courtlistener.com": 2
+    "tax.buncombenc.gov": 37,
+    "vt.ncsbe.gov": 48,
+    "www.courtlistener.com": 41
    }
   },
   "result": {
    "checked": 50,
-   "confirmed": 33,
-   "deferred": 1,
-   "rechecked_after_deferral": 1,
-   "stale": 15,
-   "unconfirmed": 2
+   "confirmed": 40,
+   "stale": 9,
+   "unconfirmed": 1
   },
-  "seconds": 1416,
+  "seconds": 887,
   "selection": {
    "applies": 907,
-   "due_ttl": 133,
+   "due_ttl": 134,
    "not_due_retry": 206,
-   "not_due_ttl": 568
+   "not_due_ttl": 567
   },
   "source": null,
   "tier": null
@@ -56,10 +56,10 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 1371313,
+   "bytes": 1386989,
    "file": "000.json",
    "rows": 984,
-   "sha256": "a4056e058e0ff13b529c36b5bab96b7788b402689f2efc9b32df8e9813a41086"
+   "sha256": "137cbe824030ac0e589364cc66ca5005438a4c705a8a1c773c30c08bdcf0a5cd"
   }
  ],
  "signal": "jail_booking",
