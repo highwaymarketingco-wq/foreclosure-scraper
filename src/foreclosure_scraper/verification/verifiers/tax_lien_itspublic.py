@@ -848,6 +848,13 @@ _NEWER_BUILD = {
     #: Description, OriginalBillAmount, TotalDue) -- no DiscoveryYear, no separate Address, situs
     #: lives in Description -- the CELLS layout, not ITSNET_CELLS.
     "Macon": ("https://tax.maconnc.org/ITSPublicMA", CELLS),
+    #: added 2026-11-30 (same gap-sourcing pass as Macon above, wired alongside the scraper side
+    #: so this county is never without a verifier even briefly). Live-checked directly: a real
+    #: multi-year search (2025: 1,173 rows; 2024: 602; 2020: 104) answers 9 named grid columns
+    #: INCLUDING DiscoveryYear and a separate Address column (TaxYear, BillNumber, AccountNumber,
+    #: AccountName1, OriginalBillAmount, TotalDue, DiscoveryYear, Description, Address) -- the
+    #: ITSNET_CELLS layout (same family as Alleghany/Scotland/Carteret/Brunswick), not CELLS.
+    "Haywood": ("https://taxes.haywoodcountync.gov/ITSPublic", ITSNET_CELLS),
 }
 #: form fields beyond the common ones, read from each page's own .search-value inputs
 _NEWER_EXTRA = {"Granville": dict(model_fields=("AlternateParcelIdentifier",), account_search=False),
