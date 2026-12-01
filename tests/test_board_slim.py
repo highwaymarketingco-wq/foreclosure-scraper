@@ -485,3 +485,59 @@ def test_slim_allowlist_matches_client():
     # order matters too: it is the key order of every record in the slim file,
     # and a stable order is what keeps the committed .gz from churning.
     assert list(ours) == list(client_raw)
+
+
+def test_slim_repairs_the_escape_artifact_in_owner_email():
+    """owner_email must reach slim through the SAME repair _to_dict() already applies to the
+    full board (enrichment_email_extract.normalized_owner_email_block, audit 2026-10-09
+    column_accuracy) -- not the raw, frequently-wrong value. 'npat@x.test' is the real
+    'pat@x.test' with a JSON-dump-newline artifact glued to the front; the fix must remove
+    the leading 'n' because 'pat@x.test' (not 'npat@x.test') is present elsewhere in raw."""
+    rec = {
+        "raw": {
+            "owner_email": {
+                "emails": [{"email": "npat@x.test", "source": "scan", "classification": "other"}],
+                "best_email": "npat@x.test",
+                "best_classification": "other",
+            },
+            # the real address, unescaped, elsewhere in raw -- what repair_escape_artifact
+            # cross-checks against to know 'n' was a dump artifact and not a real leading letter
+            "liensnc": {"owner_text": "Owner: Pat Smith <pat@x.test>"},
+        },
+    }
+    out = _project_slim_record(rec)
+    oe = out["raw"]["owner_email"]
+    assert oe["best_email"] == "pat@x.test"
+    assert oe["best_classification"] == "owner"
+    assert oe["emails"][0]["email"] == "pat@x.test"
+    assert oe["emails"][0]["classification"] == "owner"
+
+
+def test_slim_owner_email_with_no_repairable_artifact_passes_through():
+    rec = {"raw": {"owner_email": {"email": "jane@example.com", "source": "liensnc_filing"}}}
+    out = _project_slim_record(rec)
+    assert out["raw"]["owner_email"]["email"] == "jane@example.com"
+
+
+def test_slim_owner_email_absent_does_not_crash_or_add_the_key():
+    out = _project_slim_record({"raw": {"grade": {"overall": "B"}}})
+    assert "owner_email" not in out["raw"]
+
+
+def test_slim_carries_dnc_scrub_as_a_plain_list():
+    rec = {"raw": {"dnc_scrub": [
+        {"phone": "8035550100", "dnc_status": "on_registry", "dnc_registered": True,
+         "internal_dnc": False, "registry_as_of": "2026-11-01", "scrubbed_at": "2026-11-15"},
+    ]}}
+    out = _project_slim_record(rec)
+    assert out["raw"]["dnc_scrub"] == rec["raw"]["dnc_scrub"]
+
+
+def test_slim_owner_email_does_not_mutate_the_input_raw_dict():
+    """normalized_owner_email_block returns a NEW dict -- the original rec['raw']['owner_email']
+    must be untouched, same invariant _project_slim_record documents for every other block."""
+    original = {"email": "npat@x.test", "source": "x"}
+    rec = {"raw": {"owner_email": dict(original),
+                   "liensnc": {"owner_text": "pat@x.test"}}}
+    _project_slim_record(rec)
+    assert rec["raw"]["owner_email"] == original
