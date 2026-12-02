@@ -415,6 +415,10 @@ ROSTERS = [
     # held_for_agency field: "Perquimans County Sheriff's Office" is a real value in this
     # portal's data). Zero new fetcher code, same subdomain Pasquotank already uses.
     ("NC", "Perquimans", "zuercher", "pasquotank-911-nc"),
+    # Craven NC -- same joint Albemarle District Jail portal, confirmed live 2026-12-02: the
+    # real held_for_agency string is "CRA Craven County" (2 current records). Flagged by jail
+    # research round 2 but never actually registered until now. Zero new fetcher code.
+    ("NC", "Craven", "zuercher", "pasquotank-911-nc"),
     ("NC", "Cabarrus", "p2c_jqgrid", "https://onlineservices.cabarruscounty.us/p2c"),
     ("NC", "Iredell", "p2c_jqgrid", "https://p2c.iredellcountync.gov"),
     ("SC", "Kershaw", "zuercher", "kershaw-so-sc"),

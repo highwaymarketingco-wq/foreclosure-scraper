@@ -361,6 +361,16 @@ ROSTERS: list[tuple[str, str, str, str]] = [
     # same subdomain Pasquotank already uses.
     ("NC", "Perquimans", "zuercher", "pasquotank-911-nc"),
 
+    # Craven NC -- jail research round 2 (2026-12-02) flagged this county as a real
+    # held_for_agency value on the SAME joint Albemarle District Jail portal above, but it was
+    # never actually registered (only Pasquotank/Perquimans were). Live-reconfirmed 2026-12-02:
+    # the exact string is "CRA Craven County" (not a plain "Craven County Sheriff's Office"
+    # like the other agencies on this portal), with 2 current records at verification time.
+    # Same acceptable-imprecision tradeoff as Pasquotank/Perquimans above (_fetch_zuercher
+    # discards held_for_agency, consumed name-only, no per-record county filter anywhere in
+    # this pipeline). Zero new fetcher code, same subdomain.
+    ("NC", "Craven", "zuercher", "pasquotank-911-nc"),
+
     # Cabarrus NC — CentralSquare P2C jqGrid (classic ASP.NET/jqGrid; this instance's own footer
     # still reads "powered by Superion's P2C engine", Superion being the pre-merger predecessor
     # brand of CentralSquare -- same engine lineage as Cleveland/Lincoln above) (found via live
