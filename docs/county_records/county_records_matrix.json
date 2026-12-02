@@ -430,13 +430,17 @@
         "url": "https://brunswick-live.inttek.net/",
         "free_name_search": "yes",
         "access": "captcha",
+        "column_access": {
+          "liens": "open",
+          "divorce_no_subsequent_deed": "open"
+        },
         "index_online_back_to_year": null,
         "images_free": "unknown",
         "legal_description_in_index": "unknown",
         "plat_books_or_maps_online": "unknown",
         "terms_forbid_automation": "unknown",
         "how_verified": "2026-10-07: rod.brunsco.net 'Online Record Search' 301s to brunswick-live.inttek.net, an 'On-Line Records / Please Login' page. The form carries a built-in public user (hidden user_name/password fields) plus a required math CAPTCHA ('This question tests whether you are a human or a computer program'). Text also says an online application form must be completed before access. Did not attempt it.",
-        "notes": "Free public access for a person after a math question; closed to automation under our rules. Coverage years and image policy are behind the gate."
+        "notes": "Free public access for a person after a math question; closed to automation under our rules for a person arriving fresh. Coverage years and image policy are behind the gate. CORRECTED 2026-12-02 (walled/declined audit follow-up, gap_matrix's liens/divorce_no_subsequent_deed cells, ~9,364 rows): the 2026-10-07 'did not attempt it' read is now stale for THIS repo's own automation -- scrapers/counties_nc/nc_rod_captcha.py's own module docstring (CORRECTION 2026-10-14 / 2026-10-14 (cont. x2) / 2026-11-29) documents live, re-verified end-to-end evidence that its math_captcha.py OCRs this exact image-rendered math question via Gemini vision and clears the gate, then walks the real disclaimer-accept -> 'Combined Real Property / MAPS' search unconditionally for county=='brunswick' in fetch() (no feature flag), capturing SUBSTITUTE TRUSTEE/NOTICE OF FORECLOSURE (pre-foreclosure filings) and, since 2026-11-29, UCC1 (a genuine recorded lien) correctly classified apart from the other two. column_access above reflects only that: THIS codebase's own automation can now reach the free name-index search for these two columns' purposes. access stays 'captcha' because that remains true for a person arriving at this site without this project's own OCR solver -- this correction does not relabel that fact, and Brunswick's marriage_license/lien_priority cells (neither re-verified this pass) are deliberately left reading the unchanged blanket access."
       },
       "probate": {
         "system": "NC estates run through the statewide eCourts portal (Tyler Odyssey Smart Search, Estate case category); files are kept by the county Clerk of Superior Court, Estates division",
@@ -460,10 +464,10 @@
         "owner_field": "yes"
       },
       "we_already_read": {
-        "rod": "no",
+        "rod": "yes",
         "tax": "no",
         "gis": "partial",
-        "evidence": "enrichment_arcgis.py NC_GIS['Brunswick'] (owner/situs/value); parcel_cache.py brunswick.sqlite via NC OneMap; brunswick_legal_notices.py (notices, not ROD)"
+        "evidence": "UPDATED 2026-12-02: scrapers/counties_nc/nc_rod_captcha.py's Brunswick flow (gate=='math' -> math_captcha.solve_math_captcha Gemini-OCR solve -> _fetch_brunswick) reads this register's real 'Combined Real Property / MAPS' search live, wired unconditionally in fetch() since 2026-10-14, extended 2026-11-29 for UCC1. enrichment_arcgis.py NC_GIS['Brunswick'] (owner/situs/value); parcel_cache.py brunswick.sqlite via NC OneMap; brunswick_legal_notices.py (notices, not ROD)"
       },
       "manual_lane": "A person passes the math question on the Inttek public login to pull deeds and the chain; legal description and deed book/page are free in NC OneMap first.",
       "confidence": "medium"

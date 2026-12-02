@@ -1679,6 +1679,143 @@ def test_lt_divorce_notice_sc_wall_is_untouched():
     assert gm.source_status(gm.SPECS["lt_divorce_notice"], "SC", None)[0] == "walled"
 
 
+# ---------------------------------------------------------------- 2026-12-02 NC/Brunswick rod-wall sweep
+#
+# The same walled/declined audit as the SC divorce sweep above (wf_94059dc8-e35,
+# project_walled_declined_audit_COMPLETE_2026-12-02.md), a DIFFERENT finding: NC/Brunswick's
+# liens + divorce_no_subsequent_deed cells (~9,364 rows combined: 9,271 + 93, the exact
+# est_rows_affected the 2026-12-02 14:49 gap_matrix snapshot recorded for these two cells before
+# this fix) read "walled (CAPTCHA)" from source_status()'s family=="rod" branch reading
+# county_records_matrix.json#NC/Brunswick's rod.access ("captcha", dated 2026-10-07, "did not
+# attempt it"). That is now stale for THIS repo's own automation:
+# scrapers/counties_nc/nc_rod_captcha.py's own module docstring, re-verified against the real
+# fetch()/_COUNTY_SITES code this pass (not just trusted from the research claim), documents
+# live evidence that its math_captcha.py OCRs Brunswick's image-rendered math question via
+# Gemini vision and clears the gate, unconditionally for county=="brunswick" in fetch() (no
+# feature flag -- gate_cleared only gates on solve_math_captcha's own return value), then
+# _fetch_brunswick walks the real disclaimer-accept -> "Combined Real Property / MAPS" search,
+# wired 2026-10-14 and extended 2026-11-29 to also classify UCC1 as LIEN_CLAIM (a genuine
+# recorded lien) instead of the old code's blanket (wrong) LIS_PENDENS.
+#
+# UNLIKE the SC divorce fix, there is no stale `walls=` Spec entry to remove here (grep confirms
+# neither "liens" nor "divorce_no_subsequent_deed" ever had an NC walls= entry) -- the stale fact
+# lives in the matrix file's rod.access field instead, read for EVERY family=="rod" column via
+# the SAME _access_status() call, which would also sweep up Brunswick's marriage_license/
+# lien_priority cells (neither independently re-verified this pass) if the blanket field itself
+# were relabeled. source_status()'s rod.column_access override previously could only TIGHTEN a
+# column's verdict (an ACCESS_WALL key, or "none" -> unknown) past the blanket access, never
+# loosen one below it -- extending it to also recognize an ACCESS_FREE value lets these two
+# columns' verdicts loosen without touching rod.access itself, so Brunswick's other rod-family
+# columns and quiet_title.county_records's own separate "where a person goes" reading of this
+# SAME access field (a human arriving without this project's own OCR solver still sees a real
+# CAPTCHA -- that fact has not changed) are both left exactly as they were.
+
+
+def test_rod_column_access_can_loosen_below_the_blanket_wall():
+    """The new ACCESS_FREE branch in source_status()'s family=="rod" case: a column-specific
+    "open"/"disclaimer_click" override now reads free even though the blanket rod.access is a
+    real ACCESS_WALL key, but only for the column that names it -- a sibling column on the SAME
+    crec with no column_access entry of its own still reads the unmodified blanket verdict."""
+    crec = dict(MATRIX_REC, rod={**MATRIX_REC["rod"], "column_access": {"liens": "open"}})
+    assert gm.source_status(gm.SPECS["liens"], "NC", crec, "liens")[0] == "free"
+    # atty_rod_lien_checked has no column_access entry on this crec -- unaffected
+    assert gm.source_status(gm.SPECS["atty_rod_lien_checked"], "NC", crec, "atty_rod_lien_checked")[:2] == \
+        ("walled", "CAPTCHA")
+    # disclaimer_click, the OTHER ACCESS_FREE token, loosens the same way
+    crec2 = dict(MATRIX_REC, rod={**MATRIX_REC["rod"], "column_access": {"liens": "disclaimer_click"}})
+    assert gm.source_status(gm.SPECS["liens"], "NC", crec2, "liens")[0] == "free"
+
+
+def test_rod_column_access_wall_and_none_values_are_unchanged():
+    """Non-regression guard for the two PRE-EXISTING column_access branches (an ACCESS_WALL key
+    still tightens; "none" still reads unknown) -- the new ACCESS_FREE branch sits strictly
+    AFTER both in source_status(), so neither existing behavior can be reached or altered by it."""
+    tighten = dict(MATRIX_REC, rod={**MATRIX_REC["rod"], "access": "open",
+                                     "column_access": {"marriage_license": "login"}})
+    assert gm.source_status(gm.SPECS["marriage_license"], "NC", tighten, "marriage_license")[:2] == \
+        ("walled", "login")
+    no_source = dict(MATRIX_REC, rod={**MATRIX_REC["rod"], "column_access": {"marriage_license": "none"}})
+    assert gm.source_status(gm.SPECS["marriage_license"], "NC", no_source, "marriage_license")[0] == "unknown"
+
+
+def test_column_access_free_override_was_unreachable_before_this_fix():
+    """Zero-blast-radius guard over the REAL matrix: before this pass, no county anywhere used
+    an ACCESS_FREE token ("open"/"disclaimer_click") as a column_access value, so the new branch
+    this fix adds to source_status() was dead code for every existing record except the two new
+    Brunswick entries this same fix writes. If this ever fails, some OTHER county/column just
+    started relying on the new branch too and needs its own explicit, reviewed test."""
+    m = gm.load_matrix(gm.REPO / "docs" / "county_records" / "county_records_matrix.json")
+    affected = [(st, co, col, v) for (st, co), crec in m.items()
+                for col, v in (crec.get("rod") or {}).get("column_access", {}).items()
+                if str(v).lower() in gm.ACCESS_FREE]
+    assert affected == [("NC", "Brunswick", "liens", "open"),
+                         ("NC", "Brunswick", "divorce_no_subsequent_deed", "open")]
+
+
+def test_brunswick_nc_liens_and_divorce_no_subsequent_deed_wall_removed():
+    """The real fix, against the real matrix file: both cells' source_status() no longer reads
+    walled, and classify_cell() -- fed the real built_in_code() credit for each column -- lands
+    on the classification the underlying facts actually support, not just "not walled"."""
+    m = gm.load_matrix(gm.REPO / "docs" / "county_records" / "county_records_matrix.json")
+    brunswick = m[("NC", "Brunswick")]
+    assert brunswick["rod"]["access"] == "captcha"          # the blanket field is deliberately untouched
+    credit = gm.built_in_code()
+
+    liens_src = gm.source_status(gm.SPECS["liens"], "NC", brunswick, "liens")
+    assert liens_src[0] == "free"
+    assert ("NC", "Brunswick") not in credit["liens"]        # genuinely not wired to raw.liens/raw.rod yet
+    assert gm.classify_cell(gm.SPECS["liens"], 9271, 0, False, "no", liens_src) == "sourced-not-built"
+
+    dnsd_src = gm.source_status(gm.SPECS["divorce_no_subsequent_deed"], "NC", brunswick,
+                                 "divorce_no_subsequent_deed")
+    assert dnsd_src[0] == "free"
+    assert ("NC", "Brunswick") in credit["divorce_no_subsequent_deed"]   # every NC county, Brunswick included
+    assert gm.classify_cell(gm.SPECS["divorce_no_subsequent_deed"], 93, 0, False, "code", dnsd_src) == \
+        "built-but-low-yield"
+
+
+def test_brunswick_nc_probate_cells_stay_walled():
+    """Explicitly out of this fix's scope: probate and atty_probate_case point at NC's statewide
+    Tyler eCourts portal (family=="probate", crec["probate"]["access"]), a completely different
+    system and JSON block from the rod-family fix above, and were NOT independently verified by
+    today's research. Both must still read walled -- a regression here would mean the fix
+    leaked into the wrong family."""
+    m = gm.load_matrix(gm.REPO / "docs" / "county_records" / "county_records_matrix.json")
+    brunswick = m[("NC", "Brunswick")]
+    assert brunswick["probate"]["access"] == "captcha"
+    for col in ("probate", "atty_probate_case"):
+        src = gm.source_status(gm.SPECS[col], "NC", brunswick, col)
+        assert src[0] == "walled" and src[1] == "CAPTCHA", (col, src)
+
+
+def test_brunswick_nc_other_rod_columns_unaffected():
+    """marriage_license and lien_priority are also family=="rod" for Brunswick but have no
+    column_access entry of their own -- they must still fall through to the UNCHANGED blanket
+    rod.access ("captcha") exactly as before this fix. (On the live board both already read
+    built-but-low-yield via ran=True, which would mask a status regression here -- this test
+    pins the STATUS itself, independent of ran, so a future re-run that resets ran cannot
+    silently surface a wall this fix was never meant to touch.)"""
+    m = gm.load_matrix(gm.REPO / "docs" / "county_records" / "county_records_matrix.json")
+    brunswick = m[("NC", "Brunswick")]
+    for col in ("marriage_license", "lien_priority"):
+        src = gm.source_status(gm.SPECS[col], "NC", brunswick, col)
+        assert src[0] == "walled" and src[1] == "CAPTCHA", (col, src)
+
+
+def test_brunswick_quiet_title_sheet_still_shows_the_real_captcha():
+    """quiet_title.county_records.where_to_look() reads this SAME rod.access field for a
+    completely different purpose (a human-facing 'where to look' sheet, via its own separate
+    ACCESS_WORDS table) -- deliberately NOT read through column_access at all, so it still
+    correctly tells a person a real math CAPTCHA stands in front of the search. This is WHY the
+    fix above loosens via column_access instead of relabeling rod.access itself: relabeling would
+    have also broken this sheet for a person without this project's own OCR solver."""
+    from foreclosure_scraper.quiet_title import county_records as qt_cr
+    w = qt_cr.where_to_look("Brunswick", "NC")
+    assert w.found and w.rod_access == "captcha"
+    assert w.rod_script_ok is False
+    assert "CAPTCHA" in w.rod_person_needed or "captcha" in w.rod_person_needed.lower()
+
+
 # ---------------------------------------------------------------- 2026-11-16 email (SC) no-free-source sweep
 
 def test_email_declined_statewide_for_sc():

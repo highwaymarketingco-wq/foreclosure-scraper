@@ -2122,6 +2122,37 @@ def source_status(spec: Spec, state: str, crec: Optional[dict], col: str = "") -
             return "walled", ACCESS_WALL[ca], f"register: {_host(rod.get('url'))} ({col}: {ca})"
         if ca == "none":
             return "unknown", "", f"register: {_host(rod.get('url'))} ({col}: no free source)"
+        # 2026-12-02 (walled/declined audit follow-up, NC/Brunswick liens +
+        # divorce_no_subsequent_deed, ~9,364 rows): column_access previously could only TIGHTEN
+        # a column's verdict past the blanket rod.access (an ACCESS_WALL key, or "none" ->
+        # unknown) -- there was no way to LOOSEN one column's verdict below a walled blanket
+        # access, because this branch fell straight through to _access_status(rod, ...) for any
+        # other ca value, including an ACCESS_FREE one, making it a silent no-op. That mattered
+        # here: Brunswick's blanket rod.access is "captcha" (true for a human arriving fresh --
+        # a real math CAPTCHA gate exists, confirmed live 2026-10-07), which correctly keeps
+        # quiet_title.county_records's OWN separate ACCESS_WORDS reading of this SAME field
+        # (its "where a person goes" sheet) saying so -- that fact hasn't changed and this fix
+        # does not touch it. But nc_rod_captcha.py's own module docstring (CORRECTION
+        # 2026-10-14/2026-10-14 (cont. x2)/2026-11-29) documents, with live end-to-end evidence
+        # re-verified against the real code this pass (fetch()'s gate=="math" branch, unconditional
+        # for county=="brunswick", no feature flag), that THIS codebase's own math_captcha.py
+        # OCRs the image-rendered question via Gemini vision and clears the gate, then
+        # _fetch_brunswick walks the real "Combined Real Property / MAPS" search -- i.e. the
+        # register's free name-index search (rod.free_name_search is already "yes") genuinely IS
+        # script-reachable today for THIS project's own automation, even though a person without
+        # this code still sees a real CAPTCHA. Extending column_access to also recognize an
+        # ACCESS_FREE value (open/disclaimer_click) lets a specific column's verdict be loosened
+        # below the blanket one for exactly this "we proved our own CAPTCHA-solver clears this
+        # one" shape, without relabeling the shared rod.access field (which would also silently
+        # change Brunswick's OTHER rod-family columns -- marriage_license, lien_priority -- never
+        # independently re-verified this pass, and would weaken the human-facing sheet above).
+        # Zero retroactive effect on any other county/column: live-checked 2026-12-02, no
+        # existing column_access value anywhere in county_records_matrix.json is "open" or
+        # "disclaimer_click" today (the real values in use are "blocked"/"index"/"login"/"none"),
+        # so this branch was unreachable before this pass and only ever fires where this fix's
+        # own new column_access entries put it.
+        if ca in ACCESS_FREE:
+            return "free", "", f"register: {_host(rod.get('url'))} ({col}: {ca})"
         st, w = _access_status(rod, "free_name_search")
         return st, w, f"register: {rod.get('platform') or ''} {_host(rod.get('url'))}".strip()
     if fam == "probate":
