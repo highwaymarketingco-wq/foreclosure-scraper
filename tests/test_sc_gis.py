@@ -20,8 +20,10 @@ from foreclosure_scraper.enrichment_arcgis import SC_GIS
 #: Counties validated live 2026-08-12 (owner + situs both resolve).
 #: Georgetown uses a split-situs concat (StreetNumber+StreetName) via layer 2.
 #: Charleston resolves owner on layer 61 then PID-joins layer 1 for the situs.
+#: Hampton (added 2026-12-02) also uses a split-situs concat
+#: (Street_Number_E911+Street_Name_E911).
 BUILT = {"Spartanburg", "Laurens", "Pickens", "Colleton", "Beaufort",
-         "Georgetown", "Charleston"}
+         "Georgetown", "Charleston", "Hampton"}
 
 #: Situs + value/deed/sale resolve live, but owner is a confirmed genuine
 #: dead end (server-side masked, not a naming mismatch) — re-verified
@@ -88,6 +90,33 @@ def test_anderson_situs_is_pinned_to_phys_addr():
     assert SC_GIS["Anderson"]["addr_field"] == "PHYS_ADDR"
 
 
+def test_hampton_situs_is_a_concat_of_the_e911_pair():
+    # Hampton's situs is split E911-style (Street_Number_E911 + Street_Name_E911),
+    # no single situs column -- same shape as Georgetown/Buncombe's concat sentinel.
+    assert SC_GIS["Hampton"]["addr_field"] == (
+        "__concat:Street_Number_E911+Street_Name_E911__"
+    )
+
+
+def test_hampton_parcel_id_fields_are_aliased():
+    # Without this, SC_GIS address-matching would resolve owner/situs/value but
+    # silently never write li.parcel_id for Hampton -- the whole point of this gap.
+    from foreclosure_scraper.enrichment_arcgis import FIELD_ALIASES
+
+    assert "Parcel_polygons_TMS" in FIELD_ALIASES["parcel_id"]
+    assert "Map_Number" in FIELD_ALIASES["parcel_id"]
+
+
+def test_hampton_assessed_ratio_field_is_deliberately_not_aliased_as_tax_value():
+    # Tot_Assesd_Value is SC's 4%/6% owner-occupancy RATIO of the real appraised
+    # value (Tot_Market_Appr) -- live-confirmed 2026-12-02. Aliasing it as
+    # tax_value would silently understate every Hampton value ~16-25x.
+    from foreclosure_scraper.enrichment_arcgis import FIELD_ALIASES
+
+    assert "Tot_Assesd_Value" not in FIELD_ALIASES["tax_value"]
+    assert "Tot_Market_Appr" in FIELD_ALIASES["tax_value"]
+
+
 def test_anderson_owner_field_is_deliberately_not_aliased():
     # TAXOWNSTR is Anderson's only owner-shaped column and is always-null
     # server-side (re-verified 2026-09-30 on both public Anderson hosts). It
@@ -97,6 +126,66 @@ def test_anderson_owner_field_is_deliberately_not_aliased():
     from foreclosure_scraper.enrichment_arcgis import FIELD_ALIASES
 
     assert "TAXOWNSTR" not in FIELD_ALIASES["owner_name"]
+
+
+# Real attributes captured live 2026-12-02 for Hampton parcel 079-04-03-004.
+# (137 Main St, Brunson) -- the one sampled row with a full, non-exempt record.
+_HAMPTON_REAL_ATTRS = {
+    "Parcel_polygons_TMS": "079-04-03-004.",
+    "Map_Number": "079-04-03-004.",
+    "Deed_Book": "433",
+    "Deed_Page": "327",
+    "Tot_Market_Appr": "90,500",
+    "Tot_Assesd_Value": "3,620",
+    "Street_Number_E911": "137",
+    "Street_Name_E911": "MAIN",
+    "Name1": "MIXSON  LINDA M",
+    "Name2": "LIFE EST",
+    "_match_confident": True,  # required for _apply_attrs to write parcel_id at all
+}
+
+
+def test_hampton_stitch_situs_rebuilds_the_e911_pair():
+    from foreclosure_scraper.enrichment_arcgis import _concat_fields, _stitch_situs
+
+    fields = _concat_fields(SC_GIS["Hampton"]["addr_field"])
+    assert fields == ("Street_Number_E911", "Street_Name_E911")
+    assert _stitch_situs(_HAMPTON_REAL_ATTRS, fields) == "137 MAIN"
+
+
+def test_apply_attrs_fills_hampton_sample_correctly():
+    """Drives the real _apply_attrs code path against a captured real Hampton
+    record, same convention as test_montgomery_arcgis.py. Starts parcel_id
+    empty to prove the TMS/Map_Number alias actually fills it (the whole point
+    of this gap) -- and that tax_value lands on the real appraised figure, not
+    the 4%/6% assessed-ratio figure."""
+    from foreclosure_scraper.enrichment_arcgis import _apply_attrs
+    from foreclosure_scraper.models import Listing
+
+    li = Listing(source="t", source_url="https://x", state="SC", county="Hampton",
+                 street_address="137 Main St")
+    attrs = dict(_HAMPTON_REAL_ATTRS)
+    attrs["SITUS_ADDR"] = "137 MAIN"  # what _arcgis_query stashes via _stitch_situs
+
+    filled = _apply_attrs(li, attrs)
+
+    assert filled > 0
+    assert li.parcel_id == "079-04-03-004."
+    assert li.raw["gis"]["owner"] == "MIXSON  LINDA M"
+    # 90500.0, not the 3,620 assessed-ratio figure -- and not a ValueError-swallowed
+    # None, which float("90,500") would have silently produced before this fix.
+    assert li.tax_value == 90500.0
+
+
+def test_clean_numeric_str_strips_commas_and_dollar_signs():
+    from foreclosure_scraper.enrichment_arcgis import _clean_numeric_str
+
+    assert _clean_numeric_str("90,500") == "90500"
+    assert _clean_numeric_str("$1,234.50") == "1234.50"
+    assert float(_clean_numeric_str("90,500")) == 90500.0
+    assert _clean_numeric_str(90500) == 90500          # numeric input: no-op
+    assert _clean_numeric_str(90500.0) == 90500.0
+    assert _clean_numeric_str(None) is None
 
 
 @pytest.mark.skipif(

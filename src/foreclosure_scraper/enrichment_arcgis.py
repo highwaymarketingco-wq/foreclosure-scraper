@@ -309,6 +309,22 @@ SC_GIS: dict[str, dict[str, Any]] = {
         "url": "https://gis.cityofandersonsc.com/arcgis/rest/services/WaterUtilities/County_Parcels/FeatureServer/0/query",
         "addr_field": "PHYS_ADDR",
     },
+    "Hampton": {
+        # services8.arcgis.com, county's own ArcGIS Online org (hamptoncountyscgis),
+        # Parcels_Published_view/FeatureServer/1 — live-verified 2026-12-02, 14,871
+        # parcels. Situs is split E911-style (no single column); stitch on read.
+        # Parcel id: Parcel_polygons_TMS (100% populated) and Map_Number (99.5%)
+        # carry the IDENTICAL value on every sampled row — both added to
+        # FIELD_ALIASES["parcel_id"] below, TMS first for the fuller coverage.
+        # Owner Name1/Name2 (Name1 already aliased). Value: Tot_Market_Appr is the
+        # real appraised figure — Tot_Assesd_Value is SC's 4%/6% owner-occupancy
+        # RATIO of that same figure (confirmed live: $90,500 appr -> $3,620 assessed
+        # = 4.00% for an owner-occupied parcel; $39,500 -> $2,370 = 6.00% for an LLC
+        # rental), the same trap already flagged for Aiken/Oconee — do NOT alias
+        # Tot_Assesd_Value as tax_value, it would understate every value ~16-25x.
+        "url": "https://services8.arcgis.com/6eabNhFouHU5vuYk/arcgis/rest/services/Parcels_Published_view/FeatureServer/1/query",
+        "addr_field": "__concat:Street_Number_E911+Street_Name_E911__",
+    },
     # WALLED (no free county-native owner+situs) — see docs/walls_register.md:
     #   Cherokee, Union (WAF-403), Oconee (owner has no situs; situs points
     #   exist on unlinked E911 layers with no parcel key to join on).
@@ -548,7 +564,13 @@ FIELD_ALIASES = {
     "parcel_id": ("PIN", "TMS", "REID", "PARCELNUMBER", "parno", "pinnum",
                   "MAPNUMBER", "pid", "PARID", "pid_long", "PARNO",
                   # Cleveland Basemap: GIS_PID == COUNTY_PID (the tax account no.)
-                  "GIS_PID"),
+                  "GIS_PID",
+                  # SC Hampton (2026-12-02, SC_GIS): Parcel_polygons_TMS and
+                  # Map_Number carry the identical value; TMS first (100% vs 99.5%
+                  # populated). Map_Number is already an established id_fields
+                  # convention elsewhere in parcel_cache.py (Darlington, Barnwell,
+                  # Saluda, Hampton itself, Chester).
+                  "Parcel_polygons_TMS", "Map_Number"),
     "owner_name": ("OwnerName", "OWNAM1", "Owner1", "PROPERTY_OWNER",
                    "full_owner_name", "owner", "ownname", "NAME1", "OWNER_NAME",
                    "Name1", "Name", "OWNER", "NAMECO",
@@ -645,7 +667,13 @@ FIELD_ALIASES = {
                   # appraised" semantics of the other GisFile_Appraised-style
                   # aliases above).
                   "MarketProp",
-                  "TotASVCur"),  # Montgomery NC webgis.net (total assessed value)
+                  "TotASVCur",  # Montgomery NC webgis.net (total assessed value)
+                  # SC Hampton (2026-12-02, SC_GIS): Tot_Market_Appr is the real
+                  # appraised figure. NOT Tot_Assesd_Value — live-confirmed that's
+                  # the SC 4%/6% owner-occupancy RATIO of Tot_Market_Appr (e.g.
+                  # $90,500 appr -> $3,620 assessed = 4.00%), the same class of
+                  # trap already flagged for Aiken/Oconee above.
+                  "Tot_Market_Appr"),
     "deed_book": ("DEEDBK", "Deed_Book", "DEED_BK", "DeedBook", "DB",
                   # SC SCDOT: Charleston=DEED_BOOK_, Anderson=DBOOK,
                   # Beaufort=Book, Laurens=DEEDBOOK
@@ -892,6 +920,17 @@ def situs_city_zip(attrs: dict[str, Any]) -> tuple[str | None, str | None, str |
     city = _clean_part(_ci_get(v, "PROP_CITY")) or None
     z = re.sub(r"\D", "", _clean_part(_ci_get(v, "PROP_ZIP")))[:5] or None
     return street, city, (z if z and len(z) == 5 else None)
+
+
+def _clean_numeric_str(v: Any) -> Any:
+    """Strip thousands-commas/currency symbols a layer may format a numeric
+    field with as plain text (e.g. SC Hampton's Tot_Market_Appr publishes
+    "90,500" as esriFieldTypeString, not a number) -- float("90,500") raises
+    ValueError, silently dropping the value under the surrounding try/except.
+    A no-op for values that are already numeric or have nothing to strip."""
+    if isinstance(v, str):
+        return v.replace(",", "").replace("$", "").strip()
+    return v
 
 
 def _pick(attrs: dict[str, Any], candidates: tuple[str, ...]) -> Any:
@@ -1544,12 +1583,12 @@ def _apply_attrs(li: Listing, attrs: dict[str, Any]) -> int:
             land = _pick(attrs, FIELD_ALIASES["land_value"]) or 0
             imp = _pick(attrs, FIELD_ALIASES["improvement_value"]) or 0
             try:
-                tv = float(land) + float(imp)
+                tv = float(_clean_numeric_str(land)) + float(_clean_numeric_str(imp))
             except (ValueError, TypeError):
                 tv = None
         if tv:
             try:
-                maybe("tax_value", float(tv))
+                maybe("tax_value", float(_clean_numeric_str(tv)))
             except (ValueError, TypeError):
                 pass
 
