@@ -146,6 +146,11 @@ SC_ROD_CONFIG = {
     # GovOS CountyFusion by name (rod/sc_countyfusion.py): the no-credential 'Login as Guest' button and
     # a plain Accept click-through; live 2026-10-09. The county-wide sweep covers every row.
     ("SC", "Sumter"):        ("sc_countyfusion", "FORECLOSURE_SC_COUNTYFUSION_ROD", "1"),
+    # Charleston's own docviewer app by name (rod/sc_charleston.py); no CAPTCHA, no login, just a
+    # ToS/disclaimer checkbox (standing-authorized). Live-verified 2026-12-02 (real JSON index rows
+    # for a SMITH search), but never yet run against real board owners, so OFF until the owner turns
+    # it on same as every other first-time platform addition in this file.
+    ("SC", "Charleston"):    ("sc_charleston", "FORECLOSURE_SC_CHARLESTON_ROD", "0"),
 }
 SC_CHAIN_ONLY_CONFIG = {
     ("SC", "Oconee"):        ("publicsearch", "FORECLOSURE_SC_PUBLICSEARCH_ROD", "1"),

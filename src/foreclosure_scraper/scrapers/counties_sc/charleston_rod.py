@@ -1,23 +1,13 @@
 """Charleston County SC ROD — adverse instruments.
 
-**SOURCE:** charlestoncounty.gov Register of Deeds search
-**WALL:** reCAPTCHA Enterprise v3 on docviewer.charlestoncounty.gov
-
-Per Claude's directive 2026-11-29:
-- Search form at charlestoncounty.gov is FREE (no login, no CAPTCHA)
-- Valid search POST redirects into docviewer.charlestoncounty.gov
-- Doc viewer sits behind reCAPTCHA Enterprise v3: invisible, score-based, NO checkbox, NO audio fallback
-- Nothing to click, v3 scores whole session behavior
-- Ask: Confirm from real browser session whether behavioral score clears normally
-
-**APPROACH:**
-1. Build scraper for free search form
-2. Test whether normal human-driven session clears reCAPTCHA Enterprise v3 score
-3. If still blocks under genuinely human-driven session, that's legitimate result to report
-
-**SCALE:** About 27,200 rows
-
-**STATUS:** New work, no existing code to extend
+**STATUS (2026-12-02):** the "reCAPTCHA Enterprise v3" wall this file used to record does NOT
+hold up — live-traced end to end with plain curl (no browser, no impersonation tier), the real
+flow has no CAPTCHA, no login, anywhere: see rod/sc_charleston.py for the full traced flow and a
+real `search_by_name(state, county, name)` implementation. That module is the real integration
+point (registered in enrichment_generic_rod.SC_ROD_CONFIG, the generic by-owner-name ROD credit
+pipeline every other SC register platform in this codebase goes through) — THIS file's
+BaseScraper shape (a no-arg, whole-county fetch()) was never the right fit for a name-indexed
+search-by-owner register, which is why it stays a no-op below rather than being built out further.
 """
 from __future__ import annotations
 
