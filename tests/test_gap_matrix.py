@@ -1952,9 +1952,13 @@ def test_lexington_sc_quiet_title_sheet_still_shows_the_real_login_wall():
 
 def test_orangeburg_sc_liens_and_atty_rod_lien_checked_wall_removed():
     """The real fix, against the real matrix file: both cells' source_status() no longer reads
-    walled. Unlike Lexington, neither column is credited yet (no SWEEP_COUNTIES entry for
-    Orangeburg today), so classify_cell() lands on "sourced-not-built" -- a free source exists,
-    nothing has wired it to the board yet -- the same shape as Brunswick's "liens" cell."""
+    walled. UPDATED 2026-12-02 (same day, later commit 30720248): Orangeburg is now registered in
+    enrichment_county_lien_sweep.py's SWEEP_COUNTIES (OrangeburgScrodReader), so built_in_code()
+    DOES credit both columns -- classify_cell() lands on "built-but-low-yield" (real code exists
+    and runs; the live-board rows just haven't been (re-)checked against it yet), not
+    "sourced-not-built" anymore. This test originally pinned the intermediate state (wall removed,
+    nothing wired yet) -- that state no longer exists, so the assertions below reflect the current
+    real pipeline instead of the snapshot at the time this test was written."""
     m = gm.load_matrix(gm.REPO / "docs" / "county_records" / "county_records_matrix.json")
     orangeburg = m[("SC", "Orangeburg")]
     assert orangeburg["rod"]["access"] == "login"          # the blanket field is deliberately untouched
@@ -1962,14 +1966,14 @@ def test_orangeburg_sc_liens_and_atty_rod_lien_checked_wall_removed():
 
     liens_src = gm.source_status(gm.SPECS["liens"], "SC", orangeburg, "liens")
     assert liens_src[:2] == ("free", "")
-    assert ("SC", "Orangeburg") not in credit["liens"]      # genuinely not wired to raw.liens/raw.rod yet
-    assert gm.classify_cell(gm.SPECS["liens"], 4712, 0, False, "no", liens_src) == "sourced-not-built"
+    assert ("SC", "Orangeburg") in credit["liens"]          # now wired via SWEEP_COUNTIES (30720248)
+    assert gm.classify_cell(gm.SPECS["liens"], 4712, 0, False, "code", liens_src) == "built-but-low-yield"
 
     checked_src = gm.source_status(gm.SPECS["atty_rod_lien_checked"], "SC", orangeburg, "atty_rod_lien_checked")
     assert checked_src[:2] == ("free", "")
-    assert ("SC", "Orangeburg") not in credit["atty_rod_lien_checked"]
-    assert gm.classify_cell(gm.SPECS["atty_rod_lien_checked"], 4712, 0, False, "no", checked_src) == \
-        "sourced-not-built"
+    assert ("SC", "Orangeburg") in credit["atty_rod_lien_checked"]
+    assert gm.classify_cell(gm.SPECS["atty_rod_lien_checked"], 4712, 0, False, "code", checked_src) == \
+        "built-but-low-yield"
 
 
 def test_orangeburg_sc_probate_cell_stays_unaffected():
