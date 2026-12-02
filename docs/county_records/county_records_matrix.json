@@ -4052,11 +4052,11 @@
         "notes": "Free for a person to search in a browser. Portal home fetched 2026-10-07 (HTTP 200, links to Smart Search). Repo walls docs record an AWS-WAF image CAPTCHA on Smart Search for automated use, so estate lookups are a manual lane. Estate files opened before the county's eCourts go-live may exist only on paper or microfilm at the Clerk of Superior Court estates division."
       },
       "tax": {
-        "url": "https://gis.co.surry.nc.us/ITSPublic/TaxBillSearch",
+        "url": "https://www.bttaxpayerportal.com/ITSPublicSU",
         "free_by_parcel": "yes",
         "shows_bill_history": "yes",
         "access": "open",
-        "notes": "County-hosted BT ITSPublic (opened 2026-10-07): Tax Bill Search by name, account, parcel number or bill number with Tax Year 2016-2026 and unpaid-only filter; also Real Estate Search and Sales Search. The bttaxpayerportal.com/ITSPublicSU tenant is a dead stub (repo)."
+        "notes": "CORRECTED 2026-12-02 (tax_aging_surfaced gap-sweep, both URLs live re-checked): the 2026-10-07 note below had the two hosts backwards. gis.co.surry.nc.us/ITSPublic/TaxBillSearch answers HTTP 200 for the page itself but is the OLD ITS 1.0 build stub -- 0 .search-value form fields on the page, and its own GetSearchTablePartial and GetSearchTableData JSON routes both answer HTTP 404 -- the same no-working-search signature this file already uses for the Clay/Swain/Gates 'unreadable' verdicts, not a usable tax-bill search. The real, live, full-model tenant is www.bttaxpayerportal.com/ITSPublicSU/TaxBillSearch (HTTP 200, 10 search-value form fields, real jqGrid results) -- already wired into counties_nc/nc_its_public_tax.py's PORTALS dict since 2026-11-29 (live-verified there with 5,113 real 2025 unpaid-bill records) and already restated into the shared raw['multi_year_delinquent_tax'] key by enrichment_its_public_multiyear_tax.py's generic, not-county-restricted bridge; see we_already_read below. (The repo's OWN prior 'SU tenant is a dead stub' finding, enrichment_bt_appraisal_card.py's REJECTED_TENANTS, tested a DIFFERENT bttaxpayerportal.com sub-app on this same tenant -- the bare /ITSPublicSU/ AppraisalCard/CAMA landing page, a 142-byte stub -- not /ITSPublicSU/TaxBillSearch; the host is multi-tenant AND multi-product, so that dead verdict does not generalize to the tax-bill search sub-app. Original 2026-10-07 note, now known to have the two hosts swapped: county-hosted BT ITSPublic has by-name/account/parcel/bill search with Tax Year 2016-2026 and unpaid-only filter, also Real Estate Search and Sales Search -- that description is the SU tenant's TaxBillSearch, not the gis.co.surry.nc.us host.)"
       },
       "gis": {
         "url": "https://www.gis.surryinfo.net",
@@ -4067,9 +4067,9 @@
       },
       "we_already_read": {
         "rod": "no",
-        "tax": "no",
+        "tax": "yes",
         "gis": "yes",
-        "evidence": "parcel_cache.py NC OneMap fallback; nc_heir_estate_parcels.py / civicplus name lists; enrichment_bt_appraisal_card.py rejects the SU tenant as dead"
+        "evidence": "UPDATED 2026-12-02: counties_nc/nc_its_public_tax.py PORTALS['Surry'] (www.bttaxpayerportal.com/ITSPublicSU/TaxBillSearch, wired 2026-11-29) + enrichment_its_public_multiyear_tax.py's generic bridge into raw['multi_year_delinquent_tax'], read by enrichment_tax_aging.enrich_tax_aging() for raw['tax_aging_surfaced']/raw['tax_aging_high']. parcel_cache.py NC OneMap fallback; nc_heir_estate_parcels.py / civicplus name lists. enrichment_bt_appraisal_card.py's rejection of the SU tenant is for a different sub-app (the bare AppraisalCard/CAMA landing page), not this TaxBillSearch product -- see tax.notes above."
       },
       "manual_lane": "Search and view online for free; to print certified or plain copies a person needs a print login or a visit to the Dobson office.",
       "confidence": "high"

@@ -133,3 +133,37 @@ def test_enrich_not_county_restricted_runs_on_any_its_public_portal():
         "https://tax.onslowcountync.gov/ITSPublicON", bills)})
     stats = enrich_its_public_multiyear_tax([li])
     assert stats["qualified"] == 1
+
+
+def test_enrich_covers_surry_without_any_new_code():
+    """docs/gap_matrix flagged NC/Surry's tax_aging_surfaced as 'sourced-not-built' with
+    next_action 'add a tax-roll reader for tax/property card: gis.co.surry.nc.us' -- but
+    that URL is a dead ITS 1.0 build stub (live-checked 2026-12-02: 0 search-value form
+    fields; GetSearchTablePartial/GetSearchTableData both answer HTTP 404, same signature
+    as the Clay/Swain/Gates verdicts above). The REAL live tenant, already wired into
+    nc_its_public_tax.py's PORTALS dict since 2026-11-29, is bttaxpayerportal.com/ITSPublicSU
+    -- and this module is not county-restricted (see the Onslow test above), so it already
+    covers Surry with zero new code. This test pins that down with a real fixture: the 2025
+    bill (bill 112, account 76260, ABERNATHY JOHN JUNIOR, $168.13 balance) is the exact
+    row nc_its_public_tax.py's own 2026-11-29 live-check comment cites; the 2024 bill is a
+    representative second year (not itself live-pulled) added only to clear this module's
+    MIN_YEARS=2 gate, the same convention test_build_block_qualifies_multi_year_matured
+    above already uses for Duplin."""
+    bills = [
+        {"year": 2024, "bill": "B-2024", "balance": 145.90, "original_levy": 145.90, "status": None},
+        {"year": 2025, "bill": "112", "balance": 168.13, "original_levy": 168.13, "status": None},
+    ]
+    li = _li(parcel="76260", county="Surry", raw={"nc_its_public_tax": {
+        **_source_block("https://www.bttaxpayerportal.com/ITSPublicSU", bills),
+        "county": "Surry", "account": "76260", "owner": "ABERNATHY JOHN JUNIOR",
+    }})
+    stats = enrich_its_public_multiyear_tax([li])
+    assert stats["eligible"] == 1 and stats["qualified"] == 1
+    block = li.raw["multi_year_delinquent_tax"]
+    assert block["years"] == [2024, 2025]
+    # enrich_its_public_multiyear_tax() (unlike build_block() above) takes no `today` override
+    # and uses the real date.today() -- both 2024 and 2025 are long past their Jan 6 NC
+    # delinquent date by now, so both count as matured.
+    assert block["years_delinquent"] == 2
+    assert block["total_due"] == 314.03
+    assert "ITSPublicSU" in block["source_url"]
