@@ -636,6 +636,24 @@ ROSTERS: list[tuple[str, str, str, str]] = [
     # LNAME="A" alone returned 17 real current detainees with full charge/bond/agency/mugshot
     # detail on the per-inmate detail page.
     ("SC", "Aiken", "aiken_dtn", "https://lookups.aikencountysc.gov/DTNSearch"),
+
+    # Carteret NC -- unblocked 2026-12-01 by explicit user authorization to click through the
+    # county site's "I Agree" disclaimer (previously flagged, correctly not clicked
+    # autonomously). Real tool: 150 current in-custody inmates verified live, full charge/bond/
+    # court detail per person. See _fetch_carteret's own docstring for the pagination gotcha
+    # (a plain ?gvInmates-page=N query string works; the grid's own client-side postback does
+    # NOT need to be replicated).
+    ("NC", "Carteret", "carteret_dxgrid", "https://inmateinfo.carteretcountync.gov"),
+
+    # Chesterfield SC -- same Southern Software Citizen Connect vendor already wired for
+    # Henderson/Polk/Transylvania/Rutherford/Duplin/Berkeley/Harnett/Anson/Stokes/Scotland/
+    # Dorchester/Sampson/Surry/Edgecombe/Greene/Yancey above, zero new fetcher code. AgencyID
+    # found via jailexchange.com's link to the real vendor-hosted system (county's own two web
+    # properties have no online roster at all -- 98-bed Detention Center, chronically
+    # overcrowded, no digital booking system of its own). Live-verified both steps of the real
+    # _fetch_citizen_connect flow 2026-12-02: 312 real current inmates, e.g. CHARLES BOYD
+    # ALLEN, DOB 01/26/1975, BookingID 10058420. No CAPTCHA, no login wall.
+    ("SC", "Chesterfield", "citizen_connect", "ChesterfieldCoDetCtr|"),
 ]
 
 # ROUND 15 DCN WIDENING + NEWLY-LIVE-PORTAL RECHECK (2026-11-17) -- gap_matrix
@@ -4547,6 +4565,125 @@ async def _fetch_aiken(target: str) -> list[dict]:
     return out
 
 
+_CARTERET_ROW = re.compile(
+    r"<a href='/inmate-details\?id=([^&']+)&bid=([^']+)'>\s*([^<]+?)\s*</a>\s*</td>"
+    r"<td class=\"dxgv dx-ar\">(\d*)</td><td class=\"dxgv\">([^<]*)</td>"
+    r"<td class=\"dxgv\">([^<]*)</td><td class=\"dxgv\">([^<]*)</td>", re.S)
+_CARTERET_KV = re.compile(
+    r"<td[^>]*font-weight:bold;[^>]*>([^<]+)</td><td[^>]*>([^<]*)</td>")
+_CARTERET_CHARGE_ROW = re.compile(
+    r"<a href='/inmates\?s=true[^']*'>\s*([^<]+?)\s*</a>\s*</td>"
+    r"<td class=\"dxgv\"[^>]*>([^<]*)</td><td class=\"dxgv\"[^>]*>([^<]*)</td>"
+    r"<td class=\"dxgv\"[^>]*>([^<]*)</td><td class=\"dxgv dx-ar\"[^>]*>([^<]*)</td>"
+    r"<td class=\"dxgv\"[^>]*>([^<]*)</td><td class=\"dxgv\"[^>]*>([^<]*)</td>", re.S)
+
+
+async def _fetch_carteret_detail(s, id_: str, bid: str) -> dict:
+    """One inmate's Race/Sex/Admit Date/Admit Time/Confining Agency + full charge list (charge/
+    offense_date/court_type/court_date/bond/bond_type/arresting_agency, one row per charge --
+    live-confirmed up to 7 charges on one person). Never raises -- a failed detail fetch just
+    means that row lands with list-page fields only, same degrade-gracefully convention as
+    every other detail-hydrating vendor in this file."""
+    url = f"https://inmateinfo.carteretcountync.gov/inmate-details?id={id_}&bid={bid}"
+    try:
+        async for attempt in _vendor_retrying():
+            with attempt:
+                r = await s.get(url, timeout=25)
+    except Exception as exc:  # noqa: BLE001
+        log.warning("jail_scraper.carteret_detail_fail", id=id_, error=str(exc)[:120])
+        return {}
+    text = r.text or ""
+    fields = {k.strip(): html.unescape(v).strip() for k, v in _CARTERET_KV.findall(text)}
+    charges = [
+        {
+            "charge": html.unescape(c).strip(), "offense_date": od.strip() or None,
+            "court_type": ct.strip() or None, "court_date": cd.strip() or None,
+            "bond": bond.strip() or None, "bond_type": bt.strip() or None,
+            "arresting_agency": aa.strip() or None,
+        }
+        for c, od, ct, cd, bond, bt, aa in _CARTERET_CHARGE_ROW.findall(text)
+    ]
+    return {
+        "name_id": fields.get("Name ID"), "race": fields.get("Race"), "sex": fields.get("Sex"),
+        "admit_date": fields.get("Admit Date"), "admit_time": fields.get("Admit Time"),
+        "confining_agency": fields.get("Confining Agency"), "charges": charges,
+    }
+
+
+async def _fetch_carteret(target: str) -> list[dict]:
+    """Carteret County NC current in-custody roster -- plain server-rendered HTML (DevExpress
+    ASPxGridView, but server-side GET pagination, NOT the client's VIEWSTATE/__EVENTTARGET
+    postback path -- see this function's own pagination note below) + per-inmate detail page
+    with a full charge list. Found 2026-12-01: a real, live tool
+    (carteretcountync.gov/874/Inmate-Search) previously flagged as blocked behind an "I Agree"
+    disclaimer the permission system correctly would not click autonomously -- now unblocked by
+    explicit user authorization (see project memory: ToS/disclaimer clicks authorized). The
+    disclaimer's own "I Agree" link points straight at the real tool's base URL
+    (inmateinfo.carteretcountync.gov), which needs no disclaimer acknowledgment of its own to
+    answer a plain GET -- there is no cookie/session/token the disclaimer page sets that this
+    fetcher would need to carry over.
+
+    PAGINATION, the one real gotcha. Clicking the grid's own "next page" control in a browser
+    fires a classic ASP.NET WebForms __VIEWSTATE/__EVENTTARGET postback (confirmed live via
+    read_network_requests + the page's own hidden __VIEWSTATE input) -- the exact pattern this
+    project already treats as a dead end for production scraping (see
+    feedback_webforms_postback_dead_end.md). That postback is NOT needed: a plain
+    `?gvInmates-page=<n>` query string on the SAME GET also works (confirmed live: page 2 of 2
+    returned cleanly with no VIEWSTATE/session carried over at all), because DevExpress MVC
+    extensions honor a server-side initial-page-index query param independently of their own
+    client-side AJAX callback mechanism. Only 2 pages exist today (150 inmates, 100/page); this
+    walks pages until a page returns no new rows rather than hardcoding "2".
+    """
+    from curl_cffi.requests import AsyncSession
+
+    base = target.rstrip("/")
+    out: list[dict] = []
+    try:
+        async with AsyncSession(impersonate="chrome", verify=False) as s:
+            page = 1
+            while True:
+                url = f"{base}/inmates" if page == 1 else f"{base}/inmates?gvInmates-page={page}"
+                async for attempt in _vendor_retrying():
+                    with attempt:
+                        r = await s.get(url, timeout=30)
+                rows = _CARTERET_ROW.findall(r.text or "")
+                if not rows:
+                    break
+                for id_, bid, name, age, race, sex, admit_date in rows:
+                    parts = _split_comma_name(html.unescape(name))
+                    if not parts:
+                        continue
+                    last, first = parts
+                    detail = await _fetch_carteret_detail(s, id_, bid)
+                    await asyncio.sleep(0.3)  # polite pacing, same as Johnston/Aiken
+                    charges = detail.get("charges") or []
+                    charge = "; ".join(c["charge"] for c in charges if c.get("charge"))
+                    bond = next((c["bond"] for c in charges if c.get("bond")), None)
+                    out.append({
+                        "last": last, "first": first,
+                        "middle": _comma_middle(html.unescape(name)) or None,
+                        "dob": None, "age": _to_int_or_none(age),
+                        "arrest_date": admit_date or detail.get("admit_date") or None,
+                        "booking_date_raw": detail.get("admit_time"),
+                        "charge": charge[:_CHARGE_CAP],
+                        "other_charges": charges or None,
+                        "total_bond_amount": bond,
+                        "race": html.unescape(race).strip() or detail.get("race") or None,
+                        "sex": html.unescape(sex).strip() or detail.get("sex") or None,
+                        "release_status": "in_custody",
+                        "release_date": None,
+                        "book_id": detail.get("name_id") or id_,
+                        "agency": detail.get("confining_agency"),
+                    })
+                page += 1
+    except Exception as exc:  # noqa: BLE001
+        log.warning("jail_scraper.carteret_fail", target=target, error=str(exc)[:120])
+        return out
+
+    log.info("jail_scraper.carteret_ok", target=target, count=len(out))
+    return out
+
+
 async def _fetch_roster(state: str, county: str, vendor: str, target: str) -> list[dict]:
     """Dispatch to the correct vendor fetcher."""
     try:
@@ -4592,6 +4729,8 @@ async def _fetch_roster(state: str, county: str, vendor: str, target: str) -> li
             return await _fetch_johnston(target)
         elif vendor == "aiken_dtn":
             return await _fetch_aiken(target)
+        elif vendor == "carteret_dxgrid":
+            return await _fetch_carteret(target)
     except Exception as exc:  # noqa: BLE001
         log.warning("jail_scraper.fetch_error", county=county, vendor=vendor,
                     error=str(exc)[:160])
@@ -4783,6 +4922,8 @@ def _to_listing(rec: dict, state: str, county: str) -> Listing:
         source_url = "https://www.johnstonnc.com/sheriffs_office/b_jailsearch2s.cfm?sb=cd"
     elif state == "SC" and county == "Aiken":
         source_url = "https://lookups.aikencountysc.gov/DTNSearch/dtnSchInmSchPublicFlex.php"
+    elif state == "NC" and county == "Carteret":
+        source_url = "https://www.carteretcountync.gov/874/Inmate-Search"
     else:
         source_url = ""
 

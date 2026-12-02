@@ -506,6 +506,16 @@ ROSTERS = [
     # never against the live endpoint; the eventual board run that exercises this entry for
     # real should go through a timeout-guarded dry run first, not a blind full run.
     ("NC", "Carteret", "carteret_dxgrid", "https://inmateinfo.carteretcountync.gov"),
+    # SC Chesterfield -- genuinely new county (zero prior registration anywhere, found by
+    # jail research round 2, 2026-12-02). Same Southern Software Citizen Connect vendor
+    # already wired above for Henderson/Polk/Transylvania/Duplin/Berkeley/Harnett/Anson/
+    # Rutherford/Stokes/Scotland/Dorchester/Sampson/Surry/Edgecombe/Greene/Yancey -- zero new
+    # fetcher or dispatch code, just this ROSTERS tuple. AgencyID found via jailexchange.com's
+    # link to the agency's real vendor-hosted system (NOT the "{County}Co{State}" convention
+    # the newer entries use). Live-verified directly (both steps of the real
+    # _fetch_citizen_connect flow, not just an HTTP-200 probe): 312 real current inmates,
+    # e.g. CHARLES BOYD ALLEN, DOB 01/26/1975, BookingID 10058420. No CAPTCHA, no login wall.
+    ("SC", "Chesterfield", "citizen_connect", "ChesterfieldCoDetCtr|"),
 ]
 
 # (state, county, vendor, target) for the PER-NAME search vendors — no bulk
