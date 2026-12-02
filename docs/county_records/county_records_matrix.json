@@ -6198,13 +6198,17 @@
         "url": "https://countyfusion14.govos.com/countyweb/loginDisplay.action?countyname=LexingtonSC",
         "free_name_search": "yes",
         "access": "login",
+        "column_access": {
+          "atty_rod_lien_checked": "open",
+          "liens": "open"
+        },
         "index_online_back_to_year": 1984,
         "images_free": "yes",
         "legal_description_in_index": "yes",
         "plat_books_or_maps_online": "unknown",
         "terms_forbid_automation": "unknown",
         "how_verified": "2026-10-07: lex-co.sc.gov/departments/register-deeds says online records run from 8/1/1984 with images from 1/1/1997, searchable by name, book/page or legal description. Its 'ROD Online Services' link redirects to countyfusion14.govos.com, whose page says documents 'can be printed free of charge' and 'As of 1/1/2026, you will be required to create a User Name and Password'. No guest button is shown. Stopped at login.",
-        "notes": "Free but account-only since 2026-01-01. Terms behind login not read."
+        "notes": "Free but account-only since 2026-01-01. Terms behind login not read. CORRECTED 2026-12-02 (walled/declined audit follow-up, gap_matrix's atty_rod_lien_checked/liens cells, ~65K rows): the 2026-10-07 'no guest button is shown ... stopped at login' read remains true for a person arriving at this tenant fresh -- access stays 'login' and this correction does not relabel that fact (Lexington's marriage_license/lien_priority cells, neither independently re-verified this pass, are deliberately left reading the unchanged blanket access, same as the Brunswick NC precedent this column_access shape follows). But THIS repo's own automation has since proved two independent, already-working paths past that wall, live-verified 2026-11-29 (commit d1999cc2 + same-day follow-up 63acf2a6): (1) a real paid CountyFusion account (credentials in .secrets/countyfusion/username.txt + password.txt, confirmed present on disk) drives scrapers/counties_sc/sc_countyfusion_rod.py (auto-discovered by scrapers/_registry.py, run by main.py's all_scrapers() loop, no feature flag), confirmed live 100/100 rows with real recorded/book/page/doc_type after fixing two silent column-index/name-parsing bugs in 63acf2a6; (2) a zero-credential guest-login POST (public=true, empty username/password -- the exact form Sumter's visible 'Login as Guest' button sends) is accepted server-side even though this tenant's own login page renders no visible guest button, confirmed live via rod/sc_countyfusion.py's FusionCounty(guest_verified=True, alt_row_layout=True) and wired into enrichment_county_lien_sweep.py's SWEEP_COUNTIES[('SC','Lexington')] (called from main.py's enrichment phase, on by default unless FORECLOSURE_COUNTY_LIEN_SWEEP=0, which is not set anywhere in this repo's .env/cron/launchd) -- 342 real adverse instruments in a 180-day test. column_access above reflects only that: the atty_rod_lien_checked/liens name-index search is script-reachable today for this project's own automation, the same narrow scope as the Brunswick fix this mirrors."
       },
       "probate": {
         "system": "County-run estate search on lex-co.com (Estate 1865-1994, Estate 1995-present, marriage indexes), reached through an acknowledgement disclaimer. Not a southcarolinaprobate.net participant.",

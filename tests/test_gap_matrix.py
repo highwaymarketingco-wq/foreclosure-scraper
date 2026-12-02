@@ -1739,17 +1739,22 @@ def test_rod_column_access_wall_and_none_values_are_unchanged():
 
 
 def test_column_access_free_override_was_unreachable_before_this_fix():
-    """Zero-blast-radius guard over the REAL matrix: before this pass, no county anywhere used
-    an ACCESS_FREE token ("open"/"disclaimer_click") as a column_access value, so the new branch
-    this fix adds to source_status() was dead code for every existing record except the two new
-    Brunswick entries this same fix writes. If this ever fails, some OTHER county/column just
-    started relying on the new branch too and needs its own explicit, reviewed test."""
+    """Zero-blast-radius guard over the REAL matrix: before the Brunswick fix, no county anywhere
+    used an ACCESS_FREE token ("open"/"disclaimer_click") as a column_access value, so the branch
+    this fix added to source_status() was dead code for every existing record except the two
+    Brunswick entries that fix wrote. 2026-12-02 (same walled/declined audit, SC/Lexington ROD
+    liens follow-up, ~65K rows): SC/Lexington's rod.column_access now adds two more entries, same
+    shape -- see test_lexington_sc_* below for the real fix this guard is pinning. If this ever
+    fails for a DIFFERENT county/column than the four listed here, that one just started relying
+    on the branch too and needs its own explicit, reviewed test."""
     m = gm.load_matrix(gm.REPO / "docs" / "county_records" / "county_records_matrix.json")
     affected = [(st, co, col, v) for (st, co), crec in m.items()
                 for col, v in (crec.get("rod") or {}).get("column_access", {}).items()
                 if str(v).lower() in gm.ACCESS_FREE]
     assert affected == [("NC", "Brunswick", "liens", "open"),
-                         ("NC", "Brunswick", "divorce_no_subsequent_deed", "open")]
+                         ("NC", "Brunswick", "divorce_no_subsequent_deed", "open"),
+                         ("SC", "Lexington", "atty_rod_lien_checked", "open"),
+                         ("SC", "Lexington", "liens", "open")]
 
 
 def test_brunswick_nc_liens_and_divorce_no_subsequent_deed_wall_removed():
@@ -1814,6 +1819,101 @@ def test_brunswick_quiet_title_sheet_still_shows_the_real_captcha():
     assert w.found and w.rod_access == "captcha"
     assert w.rod_script_ok is False
     assert "CAPTCHA" in w.rod_person_needed or "captcha" in w.rod_person_needed.lower()
+
+
+# ---------------------------------------------------------------------- 2026-12-02 SC/Lexington ROD liens fix
+#
+# Same walled/declined audit as the Brunswick fix above (wf_94059dc8-e35,
+# project_walled_declined_audit_COMPLETE_2026-12-02.md / project_walled_audit_major_debunks_2026-12-02.md),
+# a DIFFERENT county, same shape: SC/Lexington's atty_rod_lien_checked + liens cells (~65K rows
+# combined) read "walled (login)" from source_status()'s family=="rod" branch reading
+# county_records_matrix.json#SC/Lexington's rod.access ("login", dated 2026-10-07, "No guest button
+# is shown. Stopped at login."). That read is still true for a person arriving at this tenant fresh
+# -- but stale for THIS repo's own automation, which has since proved two independent, already-
+# working, already-wired paths past it, both live-verified 2026-11-29:
+#
+#   1. scrapers/counties_sc/sc_countyfusion_rod.py drives a real PAID CountyFusion account
+#      (credentials in .secrets/countyfusion/, confirmed present on disk). Re-verified against the
+#      real code this pass (not just trusted from the research claim): it is auto-discovered by
+#      scrapers/_registry.py's discover() and run by main.py's all_scrapers() loop like any other
+#      scraper, with no feature-flag gate in its own fetch() -- only the credential-file check.
+#      Commit d1999cc2 (16:36) did NOT touch this file; a separate, same-day follow-up commit
+#      63acf2a6 (16:45) fixed its own copy of the exact column-index + get_names() bugs
+#      rod/sc_countyfusion.py's docstring below also describes, live-verified there 100/100 rows
+#      with real recorded/book/page/doc_type, 100/100 grantors, 56/100 grantees.
+#   2. rod/sc_countyfusion.py's FusionCounty("Lexington", guest_verified=True, alt_row_layout=True)
+#      -- a zero-credential guest-login POST (public=true, empty username/password, the exact form
+#      Sumter's own visible "Login as Guest" button sends) accepted server-side even though this
+#      tenant's loginDisplay.action page renders no visible guest button of its own. Wired into
+#      enrichment_county_lien_sweep.py's SWEEP_COUNTIES[("SC", "Lexington")] (added 2026-11-29,
+#      same date as d1999cc2), which main.py calls directly (enrich_county_lien_sweep(enriched) in
+#      the enrichment phase) and which runs ON BY DEFAULT unless FORECLOSURE_COUNTY_LIEN_SWEEP=0 --
+#      confirmed NOT set anywhere in this repo's .env/.env.example/cron/launchd. Live-verified: 342
+#      real adverse instruments in a 180-day test.
+#
+# UNLIKE the SC divorce fix elsewhere in this file, there is no stale `walls=` Spec entry to remove
+# -- the stale fact lives in the matrix file's rod.access field, read for EVERY family=="rod"
+# column via the SAME _access_status() call, which would also sweep up Lexington's marriage_license/
+# lien_priority cells (neither independently re-verified this pass -- marriage records in SC run
+# through a different office/system than the deed/lien index, the same distinction this file's
+# own NC column_access entries already draw for dozens of other counties) if the blanket field
+# itself were relabeled. So this fix follows the Brunswick precedent exactly: rod.column_access
+# gets "open" for just the two verified columns; rod.access itself stays "login".
+
+
+def test_lexington_sc_liens_and_atty_rod_lien_checked_wall_removed():
+    """The real fix, against the real matrix file: both cells' source_status() no longer reads
+    walled, and this repo's own code already names Lexington for both columns' producers (so a
+    live run has real work to do here, not just a relabeled wall)."""
+    m = gm.load_matrix(gm.REPO / "docs" / "county_records" / "county_records_matrix.json")
+    lexington = m[("SC", "Lexington")]
+    assert lexington["rod"]["access"] == "login"          # the blanket field is deliberately untouched
+    credit = gm.built_in_code()
+
+    liens_src = gm.source_status(gm.SPECS["liens"], "SC", lexington, "liens")
+    assert liens_src[:2] == ("free", "")
+    assert ("SC", "Lexington") in credit["liens"]           # sc_countyfusion_rod.py + enrichment_county_lien_sweep.py
+
+    checked_src = gm.source_status(gm.SPECS["atty_rod_lien_checked"], "SC", lexington, "atty_rod_lien_checked")
+    assert checked_src[:2] == ("free", "")
+    assert ("SC", "Lexington") in credit["atty_rod_lien_checked"]
+
+
+def test_lexington_sc_probate_cell_stays_walled():
+    """Explicitly out of this fix's scope: probate (and any probate-family column) reads a
+    completely separate JSON block (crec["probate"], family=="probate") from the rod-family fix
+    above -- a real, independently-confirmed-live reCAPTCHA v2 challenge on lex-co.com/ProbateSearch,
+    untouched by this pass. A regression here would mean the fix leaked into the wrong family."""
+    m = gm.load_matrix(gm.REPO / "docs" / "county_records" / "county_records_matrix.json")
+    lexington = m[("SC", "Lexington")]
+    assert lexington["probate"]["access"] == "captcha"
+    src = gm.source_status(gm.SPECS["probate"], "SC", lexington, "probate")
+    assert src[:2] == ("walled", "CAPTCHA")
+
+
+def test_lexington_sc_other_rod_columns_unaffected():
+    """marriage_license and lien_priority are also family=="rod" for Lexington but have no
+    column_access entry of their own -- they must still fall through to the UNCHANGED blanket
+    rod.access ("login") exactly as before this fix."""
+    m = gm.load_matrix(gm.REPO / "docs" / "county_records" / "county_records_matrix.json")
+    lexington = m[("SC", "Lexington")]
+    for col in ("marriage_license", "lien_priority"):
+        src = gm.source_status(gm.SPECS[col], "SC", lexington, col)
+        assert src[:2] == ("walled", "login"), (col, src)
+
+
+def test_lexington_sc_quiet_title_sheet_still_shows_the_real_login_wall():
+    """quiet_title.county_records.where_to_look() reads this SAME rod.access field for a
+    completely different purpose (a human-facing 'where to look' sheet) -- deliberately NOT read
+    through column_access at all, so it still correctly tells a person this tenant asks for a
+    login. This is WHY the fix above loosens via column_access instead of relabeling rod.access
+    itself: relabeling would have also broken this sheet for a person without the project's own
+    paid account or guest-POST bypass."""
+    from foreclosure_scraper.quiet_title import county_records as qt_cr
+    w = qt_cr.where_to_look("Lexington", "SC")
+    assert w.found and w.rod_access == "login"
+    assert w.rod_script_ok is False
+    assert "login" in w.rod_person_needed.lower()
 
 
 # ---------------------------------------------------------------- 2026-11-16 email (SC) no-free-source sweep
