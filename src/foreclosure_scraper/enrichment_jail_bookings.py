@@ -303,6 +303,7 @@ from .scrapers.national.jail_bookings import (
     _fetch_johnston,
     _fetch_aiken,
     _fetch_carteret,
+    _fetch_georgetown,
 )
 
 log = structlog.get_logger()
@@ -521,6 +522,16 @@ ROSTERS = [
     # _fetch_citizen_connect flow, not just an HTTP-200 probe): 312 real current inmates,
     # e.g. CHARLES BOYD ALLEN, DOB 01/26/1975, BookingID 10058420. No CAPTCHA, no login wall.
     ("SC", "Chesterfield", "citizen_connect", "ChesterfieldCoDetCtr|"),
+    # SC Georgetown -- genuinely new county, no prior registration anywhere (found 2026-12-02).
+    # A 2026-12-01 pass wrongly flagged this as reCAPTCHA-gated/unbuildable; corrected the same
+    # day its real shape was re-verified live: plain server-rendered HTML, the FULL
+    # current-plus-historical roster pre-embedded in one GET, no JS/session/pagination/CAPTCHA
+    # (the page's ~48 "captcha" substrings all belong to an unrelated sitewide shopping-cart
+    # form handler, confirmed by reading the JS directly). See _fetch_georgetown's own
+    # docstring for the full field shape; this fetcher is historical-inclusive by design
+    # (release_date populated when present) rather than current-roster-only.
+    ("SC", "Georgetown", "georgetown_bookings",
+     "https://www.gcsheriff.org/enforcement-division/booking-and-release/"),
 ]
 
 # (state, county, vendor, target) for the PER-NAME search vendors — no bulk
@@ -1025,6 +1036,8 @@ async def _load_roster(state: str, county: str, vendor: str, target: str,
         recs = await _fetch_aiken(target)
     elif vendor == "carteret_dxgrid":
         recs = await _fetch_carteret(target)
+    elif vendor == "georgetown_bookings":
+        recs = await _fetch_georgetown(target)
     else:
         log.warning("jail.unknown_vendor", county=county, vendor=vendor)
         recs = []

@@ -641,9 +641,9 @@ ROSTERS: list[tuple[str, str, str, str]] = [
     ("NC", "Johnston", "johnston_bookings", "https://www.johnstonnc.com/sheriffs_office"),
 
     # Aiken SC -- plain server-rendered HTML form POST, no JS/session/CAPTCHA at all (found
-    # 2026-12-01, same research cycle as Georgetown SC's reCAPTCHA-gated search -- that one was
-    # confirmed unbuildable, this is the clean opposite case, the simplest vendor shape in this
-    # whole file to call). LNAME is a required, prefix-matched field with no "show all" mode --
+    # 2026-12-01, same research cycle that first (wrongly) flagged Georgetown SC as
+    # reCAPTCHA-gated -- Georgetown was corrected and built 2026-12-02, see its own ROSTERS
+    # entry below). LNAME is a required, prefix-matched field with no "show all" mode --
     # see _fetch_aiken's own docstring for the full 26-letter-sweep rationale. Verified live:
     # LNAME="A" alone returned 17 real current detainees with full charge/bond/agency/mugshot
     # detail on the per-inmate detail page.
@@ -666,6 +666,17 @@ ROSTERS: list[tuple[str, str, str, str]] = [
     # _fetch_citizen_connect flow 2026-12-02: 312 real current inmates, e.g. CHARLES BOYD
     # ALLEN, DOB 01/26/1975, BookingID 10058420. No CAPTCHA, no login wall.
     ("SC", "Chesterfield", "citizen_connect", "ChesterfieldCoDetCtr|"),
+
+    # Georgetown SC -- plain server-rendered HTML, the FULL current+historical roster
+    # pre-embedded in one page (no JS/session/pagination). A 2026-12-01 pass wrongly flagged
+    # this as "reCAPTCHA-gated, confirmed unbuildable" (see the old comments near Aiken/Carteret
+    # above, now corrected) -- re-verified live 2026-12-02: a plain curl with just a realistic
+    # UA (no curl_cffi impersonation even needed) returned HTTP 200 with 5,001 real booking
+    # records, today's date among them. The ~48 "captcha" substrings on the page all live inside
+    # a sitewide, unrelated shopping-cart form-handler script, confirmed by reading the actual
+    # surrounding JS -- they never gate this page's own data. See _fetch_georgetown's own
+    # docstring for the full field shape and historical-inclusive scope rationale.
+    ("SC", "Georgetown", "georgetown_bookings", "https://www.gcsheriff.org/enforcement-division/booking-and-release/"),
 ]
 
 # ROUND 15 DCN WIDENING + NEWLY-LIVE-PORTAL RECHECK (2026-11-17) -- gap_matrix
@@ -4500,9 +4511,9 @@ async def _fetch_aiken_detail(s, so_no: str) -> dict:
 
 async def _fetch_aiken(target: str) -> list[dict]:
     """Aiken County SC current in-custody roster -- plain server-rendered HTML form POST +
-    per-inmate detail page, no JS, no session handshake, no CAPTCHA (found 2026-12-01: a much
-    simpler vendor than Georgetown SC's reCAPTCHA-gated search found the same day -- that one
-    was confirmed unbuildable, this one is the opposite, a clean httpx/curl_cffi target).
+    per-inmate detail page, no JS, no session handshake, no CAPTCHA (found 2026-12-01: a clean
+    httpx/curl_cffi target). Georgetown SC was wrongly flagged as reCAPTCHA-gated/unbuildable
+    the same research cycle -- corrected and built 2026-12-02, see `_fetch_georgetown`.
 
     List page: POST https://lookups.aikencountysc.gov/DTNSearch/DtnSchInmDspPublic_newFlex.php
     with LNAME (required), FNAME/InSex/InRace (all optional, default "All"/""). LNAME is a
@@ -4696,6 +4707,134 @@ async def _fetch_carteret(target: str) -> list[dict]:
     return out
 
 
+_GT_DOB = re.compile(r"Date of Birth:\s*([\d-]+)")
+_GT_BOOKING = re.compile(r"Booking date:\s*([\d-]+ [\d:]+)")
+_GT_RELEASE = re.compile(r"Release date:\s*([\d-]+ [\d:]+)")
+_GT_AGENCY = re.compile(r"Arresting agency:\s*([^\n]+)")
+_GT_AGE = re.compile(r"(\d+)\s*years? old")
+_GT_SEX = re.compile(r"\b(MALE|FEMALE)\b")
+_GT_MUGSHOT_ID = re.compile(r"/([0-9a-f]{8}-[0-9a-f-]{27})")
+
+
+async def _fetch_georgetown(target: str) -> list[dict]:
+    """Georgetown County SC booking-and-release roster -- plain server-rendered HTML, the
+    FULL current-plus-historical record set pre-embedded in one response (no JS, no session,
+    no pagination, no CAPTCHA, found/re-verified live 2026-12-02).
+
+    STALE "unbuildable" FINDING CORRECTED: a 2026-12-01 research pass flagged this county as
+    "reCAPTCHA-gated... confirmed unbuildable" (see the old comments this fix removes, near the
+    Aiken/Carteret ROSTERS entries). Live-reconfirmed 2026-12-02 with a plain curl + a realistic
+    browser UA (no cookies, no curl_cffi impersonation even needed): HTTP 200, 4.8MB body, 5,001
+    "Booking date:" matches. The page DOES contain ~48 literal "captcha"/"recaptcha" substrings,
+    but every one of them lives inside this site's shared, sitewide Finalsite-style form-handler
+    JS (an invisible-reCAPTCHA hook wired to an unrelated shopping-cart/contact-form submit
+    handler) -- confirmed by reading the surrounding JS directly, not assumed. It never fires for
+    this page's own booking data, which is server-rendered and present on first load with no
+    additional request. The 2026-12-01 check most likely used a bare client with no UA/cookies
+    that tripped a generic bot-wall never actually gated by a real CAPTCHA challenge.
+
+    Record shape: `<div class="... sheriffItem" data-meta-name="last, first middle"
+    data-meta-release="YYYY-MM-DD or empty" data-meta-booking="YYYY-MM-DD">`, containing a
+    mugshot `<img srclazy="...">`, an `<h2>Last, First Middle</h2>` (title case, used for
+    last/first/middle via `_split_comma_name`/`_comma_middle` -- the data-meta-name attribute is
+    lowercase and kept only as a release/current-status signal), sex + age free text, `Date of
+    Birth:`, `Booking date:` (date+time, more precise than the data-meta-booking date-only
+    attribute), an optional `Release date:` (date+time; its PRESENCE, not the data attribute
+    alone, is this fetcher's release/in-custody signal) and an optional `Arresting agency:` line,
+    followed by a `<ul>` of one `<li>` per charge, with `Bond: &dollar;<amount>` appended inside
+    at most one of them. Unlike Horry/Johnston (current-roster-only vendors), this page's own
+    "Booking AND Release" scope is historical-inclusive by design (live-confirmed records back to
+    at least mid-2025) -- this fetcher keeps BOTH current and released rows rather than
+    discarding released ones, since that is this specific source's actual value: a `release_date`
+    is populated when present instead of being treated as out-of-scope.
+
+    No numeric booking/case ID is exposed anywhere in the markup. When present, the mugshot URL's
+    own UUID segment is used as `book_id` (a stable per-record key); when a record has no mugshot
+    (rare), `book_id` is left `None` rather than inventing one.
+    """
+    from bs4 import BeautifulSoup
+    from curl_cffi.requests import AsyncSession
+
+    out: list[dict] = []
+    try:
+        async with AsyncSession(impersonate="chrome", verify=False) as s:
+            async for attempt in _vendor_retrying():
+                with attempt:
+                    r = await s.get(target, timeout=45)
+    except Exception as exc:  # noqa: BLE001
+        log.warning("jail_scraper.georgetown_fail", target=target, error=str(exc)[:120])
+        return out
+
+    soup = BeautifulSoup(r.text or "", "html.parser")
+    items = soup.find_all("div", class_="sheriffItem")
+    if not items:
+        log.warning("jail_scraper.georgetown_no_rows", target=target)
+        return out
+
+    for item in items:
+        h2 = item.find("h2")
+        if not h2:
+            continue
+        parts = _split_comma_name(h2.get_text(strip=True))
+        if not parts:
+            continue
+        last, first = parts
+        body = item.get_text("\n")
+
+        charges: list[str] = []
+        bond: str | None = None
+        ul = item.find("ul")
+        if ul:
+            for li in ul.find_all("li", recursive=False):
+                lines = [ln.strip() for ln in li.get_text("\n").split("\n") if ln.strip()]
+                charge_lines = [ln for ln in lines if not ln.startswith("Bond:")]
+                bond_lines = [ln for ln in lines if ln.startswith("Bond:")]
+                if charge_lines:
+                    charges.append(" ".join(charge_lines))
+                if bond is None and bond_lines:
+                    m = re.search(r"[\d,]+\.?\d*", bond_lines[0])
+                    if m:
+                        bond = m.group(0)
+
+        release_m = _GT_RELEASE.search(body)
+        mugshot_url = None
+        img = item.find("img")
+        if img and img.get("srclazy"):
+            mugshot_url = img["srclazy"]
+        book_id = None
+        if mugshot_url:
+            m = _GT_MUGSHOT_ID.search(mugshot_url)
+            if m:
+                book_id = m.group(1)
+
+        age_m = _GT_AGE.search(body)
+        sex_m = _GT_SEX.search(body)
+        dob_m = _GT_DOB.search(body)
+        booking_m = _GT_BOOKING.search(body)
+        agency_m = _GT_AGENCY.search(body)
+
+        out.append({
+            "last": last, "first": first,
+            "middle": _comma_middle(h2.get_text(strip=True)) or None,
+            "dob": dob_m.group(1) if dob_m else None,
+            "age": _to_int_or_none(age_m.group(1)) if age_m else None,
+            "sex": sex_m.group(1) if sex_m else None,
+            "arrest_date": booking_m.group(1) if booking_m else None,
+            "booking_date_raw": booking_m.group(1) if booking_m else None,
+            "charge": "; ".join(charges)[:_CHARGE_CAP] or None,
+            "other_charges": charges[1:] or None,
+            "total_bond_amount": bond,
+            "agency": agency_m.group(1).strip() if agency_m else None,
+            "release_status": "released" if release_m else "in_custody",
+            "release_date": release_m.group(1) if release_m else None,
+            "book_id": book_id,
+            "mugshot_url": mugshot_url,
+        })
+
+    log.info("jail_scraper.georgetown_ok", target=target, count=len(out))
+    return out
+
+
 async def _fetch_roster(state: str, county: str, vendor: str, target: str) -> list[dict]:
     """Dispatch to the correct vendor fetcher."""
     try:
@@ -4743,6 +4882,8 @@ async def _fetch_roster(state: str, county: str, vendor: str, target: str) -> li
             return await _fetch_aiken(target)
         elif vendor == "carteret_dxgrid":
             return await _fetch_carteret(target)
+        elif vendor == "georgetown_bookings":
+            return await _fetch_georgetown(target)
     except Exception as exc:  # noqa: BLE001
         log.warning("jail_scraper.fetch_error", county=county, vendor=vendor,
                     error=str(exc)[:160])
@@ -4936,6 +5077,8 @@ def _to_listing(rec: dict, state: str, county: str) -> Listing:
         source_url = "https://lookups.aikencountysc.gov/DTNSearch/dtnSchInmSchPublicFlex.php"
     elif state == "NC" and county == "Carteret":
         source_url = "https://www.carteretcountync.gov/874/Inmate-Search"
+    elif state == "SC" and county == "Georgetown":
+        source_url = "https://www.gcsheriff.org/enforcement-division/booking-and-release/"
     else:
         source_url = ""
 

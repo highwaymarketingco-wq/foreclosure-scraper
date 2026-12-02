@@ -1,7 +1,7 @@
 """Aiken County SC -- plain server-rendered HTML form POST + per-inmate detail page, no JS/
-session/CAPTCHA (2026-12-01). Found the same research cycle as Georgetown SC's reCAPTCHA-gated
-search -- that one was confirmed unbuildable, this is the clean opposite case. LNAME is a
-required, prefix-matched field with no "show all" mode, so the real fetcher sweeps A-Z (26
+session/CAPTCHA (2026-12-01). The same research cycle wrongly flagged Georgetown SC as
+reCAPTCHA-gated/unbuildable -- corrected and built 2026-12-02 (see test_jail_bookings_georgetown.py).
+LNAME is a required, prefix-matched field with no "show all" mode, so the real fetcher sweeps A-Z (26
 POSTs); these tests fake just a couple of letters to keep the fixture small while still
 exercising the full sweep/dedupe/detail-hydration path. No network -- a fake curl_cffi session
 serves hand-built HTML matching the real vendor's live markup (captured 2026-12-01)."""
