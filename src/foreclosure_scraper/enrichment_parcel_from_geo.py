@@ -97,10 +97,18 @@ log = structlog.get_logger()
 # unresolved here rather than silently attached to a random neighbour's
 # parcel).
 #
+# Aiken verified live 2026-12-02: `gis.cityofaikensc.gov`'s
+# `PublicGIS/MapServer/13` (the exact URL PARCEL_LAYERS["Aiken"]["url"] already
+# points at) answers geometryType=esriGeometryPoint with a real PARCEL_ASR —
+# e.g. a point at (33.5718, -81.7770) in downtown Aiken returns "087-14-01-001",
+# and a second point in North Augusta (same county, same layer) returns a
+# different real parcel — confirming the layer covers the whole county, not
+# just the city of Aiken proper, despite being hosted on the city's own server.
+#
 # Only add a county here after live-verifying ITS OWN layer answers a
 # geometry query the same way -- do not assume it from the attribute-query
 # entry in PARCEL_LAYERS alone.
-NATIVE_SC_POINT_CAPABLE: frozenset[str] = frozenset({"Anderson"})
+NATIVE_SC_POINT_CAPABLE: frozenset[str] = frozenset({"Anderson", "Aiken"})
 
 # NC statewide parcel layer (same service already used by enrichment_owner_mailing
 # / enrichment_bankruptcy_property). One consistent schema across all 100 NC

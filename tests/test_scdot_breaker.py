@@ -117,6 +117,26 @@ def test_native_fallback_used_when_scdot_walled_for_a_capable_county():
     assert c.seen == [native_url]   # SCDOT was never touched (walled + short-circuited)
 
 
+def test_native_fallback_used_for_aiken():
+    """Aiken is the second county live-verified (2026-12-02) to answer a geometry
+    query on its OWN layer (PARCEL_LAYERS["Aiken"], hosted by the City of Aiken,
+    a different host from SCDOT). When SCDOT is walled, this must be tried too."""
+    A.mark_scdot_walled()
+    li = Listing(source="t", source_url="https://x", state="SC", county="Aiken",
+                 latitude=33.5718, longitude=-81.7770,
+                 property_kind=PropertyKind.SINGLE_FAMILY,
+                 listing_type=ListingType.FORECLOSURE_SALE)
+    from foreclosure_scraper.parcel_cache import PARCEL_LAYERS
+    native_url = PARCEL_LAYERS["Aiken"]["url"]
+    c = _FakeClient([{"features": [{"attributes": {"PARCEL_ASR": "087-14-01-001"}}]}])
+
+    pid, source = asyncio.run(G._parcel_from_point_sc(c, li))
+
+    assert pid == "087-14-01-001"
+    assert source == "native_point:Aiken"
+    assert c.seen == [native_url]   # SCDOT was never touched (walled + short-circuited)
+
+
 def test_native_fallback_not_tried_for_a_non_capable_county():
     """Spartanburg has no live-verified geometry capability recorded, so a walled
     SCDOT must still return empty with zero HTTP calls — no guessing at a layer
