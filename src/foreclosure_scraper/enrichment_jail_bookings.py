@@ -483,6 +483,16 @@ ROSTERS = [
     # jail_booking and jail_booking_new, same single-ROSTERS-entry pattern as every other
     # county in this list.
     ("NC", "Moore", "dcn_export", "https://webapps.moorecountync.gov/dcn/inmates"),
+    # SC Lancaster -- already in national.jail_bookings.ROSTERS (found 2026-12-01 via
+    # lacoso.net/detention's own "Click Here" link) but never ported to THIS module's ROSTERS,
+    # same gap as the Horry/Johnston/Aiken sync just above. Zero new fetcher OR dispatch code:
+    # tyler_inmate_inquiry is the SAME vendor already wired here for Gaston NC
+    # (_fetch_tyler_inmate_inquiry, already imported and already dispatched below), so this is
+    # the Moore sub-case -- one ROSTERS tuple, nothing else. _hydrate_tyler_hits' `bases` dict
+    # (built generically from every ROSTERS row with this vendor) and bulk_covered/bulk_needed
+    # below pick up a second tyler_inmate_inquiry county with no further changes.
+    ("SC", "Lancaster", "tyler_inmate_inquiry",
+     "https://inmate.lancastercountysc.net/NewWorld.InmateInquiry/SC0290000"),
 ]
 
 # (state, county, vendor, target) for the PER-NAME search vendors — no bulk
