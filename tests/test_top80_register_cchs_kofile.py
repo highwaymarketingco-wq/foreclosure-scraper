@@ -689,8 +689,12 @@ def test_registry_names_every_county_and_its_readers():
     # Lexington added 2026-11-29: same CountyFusion/GovOS platform as Sumter, guest-login
     # verified live server-side even though this tenant renders no visible guest button
     # (see rod/sc_countyfusion.py's FusionCounty.guest_verified).
+    # Orangeburg added 2026-12-02: legacy SCROD classic-ASP portal, plain username/password
+    # login already proven live by scrapers/counties_sc/orangeburg_scrod.py.
     nc = {"Orange", "Stanly", "Surry", "Beaufort", "Watauga", "Johnston", *CS.HOSTED_CCHS}
-    assert set(ES.SWEEP_COUNTIES) == {("NC", c) for c in nc} | {("SC", "Sumter"), ("SC", "Oconee"), ("SC", "Lexington")}
+    assert set(ES.SWEEP_COUNTIES) == {("NC", c) for c in nc} | {
+        ("SC", "Sumter"), ("SC", "Oconee"), ("SC", "Lexington"), ("SC", "Orangeburg"),
+    }
     assert [j.kind for j in ES.SWEEP_COUNTIES[("NC", "Beaufort")]] == ["lien", "marriage"]
     assert [j.kind for j in ES.SWEEP_COUNTIES[("NC", "Watauga")]] == ["lien", "marriage"]
     assert [j.kind for j in ES.SWEEP_COUNTIES[("NC", "Johnston")]] == ["marriage"]

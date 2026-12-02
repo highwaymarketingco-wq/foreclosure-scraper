@@ -86,6 +86,12 @@ SWEEP_COUNTIES: dict[tuple[str, str], tuple[Job, ...]] = {
     # leads via a separate, already-shipping, credentialed login -- the two serve different stages.
     ("SC", "Lexington"): (Job("lien", lambda: CS.CountyFusionReader("Lexington")),),
     ("SC", "Oconee"): (Job("lien", lambda: CS.PublicSearchReader("oconee")),),
+    # 2026-12-02: Orangeburg's legacy SCROD classic-ASP portal (orangeburgscrod.org) -- a plain
+    # username/password login already proven live by scrapers/counties_sc/orangeburg_scrod.py
+    # (which independently creates new leads from the same two tables; this job instead checks
+    # them against existing board rows' owner names, the thing that signal cell actually needed).
+    # No CAPTCHA, no token; FederalLiens/MechLiens are the two confirmed-adverse tables.
+    ("SC", "Orangeburg"): (Job("lien", lambda: CS.OrangeburgScrodReader("Orangeburg")),),
 }
 
 

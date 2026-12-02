@@ -678,6 +678,92 @@ class PublicSearchReader(Reader):
             pass
 
 
+def _orangeburg_date_to_iso(s: Optional[str]) -> Optional[str]:
+    """The register's Recorded-Date cell is 'MM/DD/YYYY' (same format as the InputBeginDate/
+    InputEndDate query params this reader sends) -- converted to ISO so PartyIndex's _neg() sort
+    key compares correctly. None, not raised, on anything that doesn't parse."""
+    try:
+        return datetime.strptime((s or "").strip(), "%m/%d/%Y").date().isoformat()
+    except ValueError:
+        return None
+
+
+class OrangeburgScrodReader(Reader):
+    """Orangeburg County SC's legacy 'SCROD' classic-ASP portal (orangeburgscrod.org) -- a plain
+    username/password login, no CAPTCHA, no CSRF token (scrapers/counties_sc/orangeburg_scrod.py,
+    which this reader borrows its parsers from verbatim: _parse_rows/_dedupe_mech_rows/_is_active
+    are pure functions with no transport dependency). That module's own fetch() builds brand-new
+    standalone Listings from the two adverse tables (FederalLiens, MechLiens) rather than checking
+    them against existing board rows by owner name -- the thing THIS registry's PartyIndex-based
+    sweep does. Reimplemented here with synchronous httpx.Client (county_sweeps.sweep() calls
+    open()/read()/close() from a worker thread via asyncio.to_thread, not a coroutine, the same
+    reason every sibling Reader in this file uses a sync transport) instead of duplicating the
+    orangeburg_scrod module's async-httpx login/search -- the two tables have no page cap in any
+    confirmed-live sample (orangeburg_scrod.py's own docstring: 174/224 rows in a ~2yr window, no
+    pagination parameter anywhere in InstrumentsIndex.asp's querystring), so `read()` never reports
+    overflow."""
+    label = "orangeburg_scrod_sweep"
+    state = "SC"
+    types = 2  # FederalLiens + MechLiens, the two confirmed-adverse tables; StateLiens is empty (confirmed live 2026-11-11)
+
+    def __init__(self, county: str = "Orangeburg", client: Optional[httpx.Client] = None) -> None:
+        from ..scrapers.counties_sc import orangeburg_scrod as OB
+        self.OB = OB
+        self.county = county
+        self.client = client
+        self._owns_client = client is None
+
+    def open(self) -> None:
+        if self.client is None:
+            self.client = httpx.Client(timeout=30.0, follow_redirects=True)
+        user_path, pass_path = self.OB._SECRETS / "username.txt", self.OB._SECRETS / "password.txt"
+        if not user_path.exists() or not pass_path.exists():
+            raise RuntimeError(f"missing credentials at {self.OB._SECRETS}")
+        username, password = user_path.read_text().strip(), pass_path.read_text().strip()
+        self.client.get(self.OB._BASE)
+        resp = self.client.post(f"{self.OB._BASE}LoginAction.asp", data={
+            "txtUserName": username, "txtPassword": password, "cmdSubmit": "Login",
+        })
+        ok = "welcome.asp" in str(resp.url).lower() or "Logout1.asp" in resp.text
+        if not ok:
+            raise RuntimeError(f"login failed: {resp.url}")
+
+    def read(self, a: date, b: date) -> tuple[list[dict], bool]:
+        out: list[dict] = []
+        from_str, to_str = a.strftime("%m/%d/%Y"), b.strftime("%m/%d/%Y")
+        for table in ("FederalLiens", "MechLiens"):
+            resp = self.client.get(f"{self.OB._BASE}InstrumentsIndex.asp", params={
+                "Table": table, "BaseSearch": "RecordedDate",
+                "InputBeginDate": from_str, "InputEndDate": to_str,
+            })
+            if resp.status_code != 200 or not resp.text:
+                continue
+            rows = self.OB._parse_rows(resp.text, table)
+            if table == "MechLiens":
+                rows = self.OB._dedupe_mech_rows(rows)
+            for rec in rows:
+                if not self.OB._is_active(table, rec):
+                    continue
+                if table == "FederalLiens":
+                    parties = [rec.get("primary")]
+                else:
+                    parties = [p for p in (rec.get("primary"), rec.get("secondary")) if p]
+                out.append({
+                    "t": (rec.get("doctype") or table)[:60],
+                    "d": _orangeburg_date_to_iso(rec.get("recorded")),
+                    "b": None, "p": None, "i": rec.get("instrument"),
+                    "fs": parties[:MAX_PARTIES], "gs": [],
+                })
+        return out, False
+
+    def close(self) -> None:
+        if self._owns_client and self.client is not None:
+            try:
+                self.client.close()
+            except Exception:  # noqa: BLE001
+                pass
+
+
 def parse_publicsearch_doc_types(page_html: str) -> list[tuple[str, str]]:
     """[(code, description)] of the document-type options the PublicSearch root page embeds as JSON."""
     import html as _h
