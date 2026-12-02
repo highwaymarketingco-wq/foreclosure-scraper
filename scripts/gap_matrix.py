@@ -1276,10 +1276,29 @@ SPECS: dict[str, Spec] = {
                                           "scrapers/counties_nc/craven_tax_table.py"),
                                doc="raw.tax_aging_surfaced.status != 'current' and years_delinquent > 0; "
                                    "checked = tax roll read"),
+    # SC `walls=` entry REMOVED 2026-12-02 (walled/declined audit, wf_94059dc8-e35): it was
+    # stale and directly contradicted by enrichment_sc_divorce.py, this column's own live
+    # producer -- its own module docstring documents a reproduced, compliant, FREE flow (no
+    # CAPTCHA / login / paywall defeated; FCCMS PublicAccess has none on this name-index
+    # search) and is "RE-ENABLED 2026-10-02 per owner direction" + genuinely wired into
+    # main.py's real pipeline (not a dead/unwired script), default-on
+    # (FORECLOSURE_SC_DIVORCE defaults to "1", unset in .env/.env.example). All 46 SC
+    # counties are literal code (enrichment_sc_divorce.py's _COUNTY_CODE dict), so
+    # code_counties["divorce"] already credits built="code" for every one of them. With the
+    # stale wall, classify_cell() read "walled" for any SC county this HOT/stale-first capped
+    # producer simply hadn't reached yet this cycle (ran=False) -- status=="walled" is checked
+    # BEFORE built=="code" there, by design (see the sibling divorce_no_subsequent_deed guard
+    # test) -- even though the code demonstrably already runs there. Removing it lets those
+    # cells fall through to source_status()'s "unknown" default (no `fam == "court"` branch
+    # exists), which correctly reads "built-but-low-yield" once ran=False and built=="code" --
+    # same bucket divorce_no_subsequent_deed's own 2026-11-16 fix uses for this exact shape.
+    # 33 cells / 167,532 rows, confirmed live (project_walled_audit_major_debunks_2026-12-02.md,
+    # project_walled_declined_audit_COMPLETE_2026-12-02.md). lt_divorce_notice's OWN separate
+    # `walls=` entry (a different column, below) is untouched -- its 46 empty cells are a
+    # distinct, still-genuinely-unbuilt question this audit explicitly left open.
     "divorce": Spec(_S, "row", "court", applies="person", ledger="divorce",
                     producers=("enrichment_nc_divorce.py", "enrichment_sc_divorce.py"),
                     statewide=(("NC", "NC eCourts Judgment Search (open JSON)"),),
-                    walls=(("SC", "SC family-court index terms forbid automation"),),
                     doc="raw.divorce.case_count > 0 or cases non-empty; checked = the divorce wrapper is present"),
     "probate": Spec(_S, "county", "probate", applies="person", ledger="probate_heir",
                     # enrichment_probate_search.py is RETIRED 2026-10-09 (deploy/oracle/

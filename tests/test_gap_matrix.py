@@ -1612,6 +1612,73 @@ def test_divorce_no_subsequent_deed_walled_counties_stay_walled():
     assert gm.declined_override("NC", "Mecklenburg", "storm_damage", None) is None
 
 
+# ---------------------------------------------------------------- 2026-12-02 divorce (SC) stale-wall sweep
+
+def test_divorce_sc_wall_removed():
+    """The walled/declined audit (wf_94059dc8-e35, project_walled_audit_major_debunks_2026-12-02.md
+    / project_walled_declined_audit_COMPLETE_2026-12-02.md) found this column's SC `walls=` entry
+    stale: enrichment_sc_divorce.py (this column's own live producer) is default-on
+    (FORECLOSURE_SC_DIVORCE, unset anywhere in .env), genuinely wired into main.py's real
+    pipeline ("RE-ENABLED 2026-10-02 per owner direction"), and its own module docstring
+    documents a reproduced, compliant, FREE flow against the SC Family Court FCCMS
+    PublicAccess portal -- no CAPTCHA, login or paywall defeated (it has none on this
+    party-name search). The Spec must carry no SC wall any more."""
+    assert "SC" not in dict(gm.SPECS["divorce"].walls)
+    assert gm.source_status(gm.SPECS["divorce"], "SC", None)[0] != "walled"
+
+
+def test_divorce_sc_reclassifies_from_walled_to_built_but_low_yield():
+    """Before the fix, any SC county enrichment_sc_divorce.py's own HOT/stale-first capped
+    schedule simply hadn't reached yet this cycle (ran=False) read 'walled' purely from the
+    stale Spec attribute, EVEN THOUGH all 46 SC counties are literal code there
+    (_COUNTY_CODE), so built_in_code() already credits built='code' for every one of them.
+    classify_cell() checks status == 'walled' before built == 'code' by design (same guard
+    test_divorce_no_subsequent_deed_walled_counties_stay_walled documents for the sibling
+    column) -- so a stale wall silently overrides a real code credit. After the fix,
+    source_status() falls through to its 'unknown' default (no `fam == 'court'` branch
+    exists) and these cells read 'built-but-low-yield' -- the same bucket
+    divorce_no_subsequent_deed's own 2026-11-16 fix uses for this exact (built='code',
+    status='unknown', ran=False) shape -- not 'sourced-not-built' or 'no source known'. This
+    is the live audit's reported 33 cells / 167,532 rows."""
+    spec = gm.SPECS["divorce"]
+    src = gm.source_status(spec, "SC", None)
+    assert src[0] == "unknown"
+    before_credit = gm.classify_cell(spec, 100, 0, False, "no", src)
+    after_credit = gm.classify_cell(spec, 100, 0, False, "code", src)
+    assert before_credit == "no source known"
+    assert after_credit == "built-but-low-yield"
+
+
+def test_divorce_sc_already_ran_counties_unaffected():
+    """A SC county where enrichment_sc_divorce.py has already checked or hit a real row this
+    cycle (ran=True) already read 'built-but-low-yield' before this fix too -- classify_cell()
+    returns on `ran` before it ever looks at `src`, so removing the stale wall changes nothing
+    for a county the producer has already actually touched. Guards against the fix being read
+    as new behavior for counties the audit's own 'ALREADY BUILT+RUNNING, finding real matches'
+    finding refers to."""
+    spec = gm.SPECS["divorce"]
+    walled_shaped_src = ("walled", "SC family-court index terms forbid automation", "statewide: ...")
+    assert gm.classify_cell(spec, 100, 0, True, "code", walled_shaped_src) == "built-but-low-yield"
+
+
+def test_divorce_nc_statewide_free_unaffected_by_sc_wall_removal():
+    """NC's own `statewide=` entry (NC eCourts Judgment Search) was never conditioned on the SC
+    wall -- dict(spec.walls).get('NC') was always None whether or not an SC entry existed.
+    Guard against a careless edit widening or narrowing the NC side."""
+    assert gm.source_status(gm.SPECS["divorce"], "NC", None) == ("free", "", "statewide: NC eCourts Judgment Search (open JSON)")
+
+
+def test_lt_divorce_notice_sc_wall_is_untouched():
+    """lt_divorce_notice is a DIFFERENT column (scope='feed', the listing-type itself, not the
+    row-level divorce signal) with its OWN separate walls= entry and its own still-open
+    question (46 empty cells, a genuinely unbuilt feed per the same audit) -- explicitly out of
+    this fix's scope. It must still read walled for SC; this fix touches only the 'divorce'
+    Spec."""
+    assert dict(gm.SPECS["lt_divorce_notice"].walls).get("SC") == \
+        "SC family-court index (Public Index/FCCMS) terms forbid automation"
+    assert gm.source_status(gm.SPECS["lt_divorce_notice"], "SC", None)[0] == "walled"
+
+
 # ---------------------------------------------------------------- 2026-11-16 email (SC) no-free-source sweep
 
 def test_email_declined_statewide_for_sc():
