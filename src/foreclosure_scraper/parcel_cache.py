@@ -549,6 +549,36 @@ PARCEL_LAYERS: dict[str, dict] = {
         # full connection timeout, not a 403/block). This is a genuine, persistent
         # outage, not a transient blip. Next recheck should be at least several more
         # days out, not every session.
+        #
+        # RE-CONFIRMED STILL DOWN AGAIN 2026-12-02 (vacant_lot gap-matrix follow-up, this
+        # session; 3 days earlier than the 11-29 note's own "not before ~12-05" guidance,
+        # done anyway because this round's task required a fresh live check rather than
+        # trusting the standing note). 5 separate live probes today, same exact signature
+        # every time: the service root (?f=json) AND this layer's own /2?f=json (tried
+        # twice, once with a 20s and once with a patient 30s timeout, plus one full -v
+        # trace against the bare /arcgis/rest/services root) all hang with ZERO bytes
+        # returned -- curl exit 28, never a 403/404/error-JSON. Meanwhile the AECOM web-
+        # adaptor FRONT END is demonstrably alive and fast: the Esri Web AppBuilder viewer
+        # HTML (gis.aecomonline.net/Calhounparcel/) returns 200 in 0.66s, the bare /arcgis/
+        # path 302-redirects to the exact rest/services URL that then hangs in 0.44s, and
+        # the county's own public AGOL webmap item's /data?f=json (a DIFFERENT host,
+        # www.arcgis.com, not this one) returns clean JSON in 0.41s. That split -- instant
+        # front end, dead-silent backend -- is the same "web adaptor up, ArcGIS Server
+        # instance down/unreachable behind it" shape documented on 11-16 and 11-29, now a
+        # 3rd/4th independent confirmation spanning 16+ days. This is also what today's
+        # separate lt_elderly_disabled sibling-signal check for this same county found
+        # (same 3-attempt curl-28 signature, up to 50s); note for anyone skimming that
+        # research note in isolation -- its one-line summary ("no usable exemption field")
+        # is easy to misread as "reached the schema and it lacked the field." It did NOT
+        # reach any schema at all, same as here. Net: could not check for a `land_use` or
+        # `improvement_value` field (the two shapes enrichment_vacant_landuse.py's gate
+        # recognizes) because the data endpoint itself never answers -- so NO field is
+        # mapped below this round. gap_matrix's "sourced-not-built" / "add the county
+        # parcel layer ... to parcel_cache" next_action is itself stale on top of the
+        # outage: this layer has been registered in PARCEL_LAYERS since 2026-09-15 (for
+        # owner_mailing, below) -- "add the layer" was never the real blocker here, a live
+        # backend to query is. Do not re-check again before a few more days out from
+        # 2026-12-02 (i.e. not before ~2026-12-06/07) absent a new lead.
         "state": "SC",
         "url": "https://gis.aecomonline.net/arcgis/rest/services/CalhounCO/Parcel/MapServer/2/query",
         "id_fields": ["TMS"],
