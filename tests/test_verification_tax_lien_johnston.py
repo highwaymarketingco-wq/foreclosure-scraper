@@ -203,6 +203,17 @@ def test_applies_only_to_johnston_nc_rows_with_a_tax_claim():
     assert not V.applies(_row(listing_type="distressed", raw={}))
 
 
+def test_applies_defers_to_the_crosswalk_verifier_on_its_own_claim():
+    """2026-12-02: a row the crosswalk scraper has already matched (its own raw block present)
+    is tax_lien_johnston_crosswalk's claim, not this live-portal verifier's -- without this
+    exclusion the sweep's "first applicable verifier of a signal owns the row" rule would hand
+    this verifier every such row by alphabetical module-name luck alone, starving the verifier
+    actually built to answer them (see applies()'s own 2026-12-02 comment)."""
+    assert not V.applies(_row(raw={"johnston_delinquent_tax_crosswalk": {"legacy_parcel": "08019024"}}))
+    # a genuinely portal-shaped row with no crosswalk block is unaffected
+    assert V.applies(_row())
+
+
 def test_parcel_of_recognizes_the_real_shapes_and_rejects_junk():
     assert V.parcel_of(_row(parcel_id="01E08015R")) == "01E08015R"
     assert V.parcel_of(_row(parcel_id="01011021a")) == "01011021A"   # case-normalized

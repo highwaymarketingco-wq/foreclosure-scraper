@@ -138,6 +138,11 @@ SERVICE_PATH = "/service/johnston_county_property_tax"
 #: "01011021A"). Used only to sanity-check a row's parcel before spending a browser session on it.
 _PARCEL_RE = re.compile(r"^\d{2}[A-Z]?\d{4,7}[A-Z]{0,2}$")
 
+#: scrapers.counties_nc.johnston_delinquent_tax_crosswalk.RAW_KEY, duplicated on purpose (same
+#: reason as _PARCEL_RE's own hot-path style): a row carrying this block is
+#: tax_lien_johnston_crosswalk's own claim, never this verifier's to answer.
+_CROSSWALK_RAW_KEY = "johnston_delinquent_tax_crosswalk"
+
 _NAME = __name__.rsplit(".", 1)[-1]
 
 
@@ -145,6 +150,20 @@ def applies(row: dict) -> bool:
     if str(tc.g(row, "state") or "").strip().upper() != "NC":
         return False
     if str(tc.g(row, "county") or "").strip().replace(" County", "").lower() != COUNTY:
+        return False
+    # ADDED 2026-12-02 (tax_lien_johnston_crosswalk built: gap_matrix atty_tax_verified_confirmed,
+    # 1,897 applicable, 0 confirmed). Without this, claims_property_tax(row, False) below is True
+    # for EVERY Johnston row the crosswalk scraper has ever matched too (its own listing_type is
+    # "tax_lien"), and the sweep's "first applicable verifier of a signal owns the row" rule
+    # (scripts/verification_sweep.py select(), done.add(v.signal)) would hand this verifier EVERY
+    # one of those rows by alphabetical module-name luck alone -- "tax_lien_johnston" sorts before
+    # "tax_lien_johnston_crosswalk" -- starving the very verifier built to answer them (this one's
+    # own parcel_of() already rejects their 12-digit PIN outright; see this module's own
+    # 2026-11-21 note just below _PARCEL_RE's... no, see the docstring's WHY section). None of the
+    # 8 rows this verifier can genuinely reach (a real portal-shaped parcel_id) carry the
+    # crosswalk's own block either -- that scraper only ever writes a 12-digit NC OneMap PIN as
+    # parcel_id, on an appended OR a patched row alike -- so this costs this verifier nothing real.
+    if tc.raw_of(row).get(_CROSSWALK_RAW_KEY) is not None:
         return False
     return tc.claims_property_tax(row, False)
 

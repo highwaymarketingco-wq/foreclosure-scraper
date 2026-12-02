@@ -227,6 +227,26 @@ class Fetcher:
     async def get_json(self, url: str, **kw: Any) -> Any:
         return json.loads(await self.get_text(url, **kw))
 
+    async def get_bytes(self, url: str, *, timeout: Optional[float] = None,
+                        impersonate: bool = False) -> bytes:
+        """Raw bytes, same pacing/retry/counts as get_text -- for a non-UTF-8 payload (a
+        UTF-16 export, a PDF) where letting httpx guess the text encoding would silently
+        corrupt it (confirmed live 2026-12-02: Johnston County NC's own delinquent-tax .txt
+        export is UTF-16 with a BOM; httpx's `.text` auto-detection decodes it as UTF-8 and
+        turns every character into mangled garbage with stray NUL bytes -- get_text() must
+        never be used for that file). Not captured to capture_dir (text-only by design here);
+        a verifier needing a recorded bytes fixture builds it by hand, as every other
+        binary-payload verifier already does."""
+        from ..http_client import get_bytes   # lazy: the network stack only when fetching
+        host = _host(url)
+        await self._pace(host)
+        self.requests[host] += 1
+        try:
+            return await get_bytes(url, timeout=timeout or self.timeout, impersonate=impersonate)
+        except Exception:
+            self.errors[host] += 1
+            raise
+
     def form_session(self, *, impersonate: str = "chrome", verify: bool = False):
         """A cookie session for a WebForms search (see FORM SESSIONS above); use it as
         `async with client.form_session() as s:`. verify=False and Chrome TLS mirror
@@ -274,6 +294,15 @@ class ReplayFetcher:
 
     async def get_json(self, url: str, **kw: Any) -> Any:
         return json.loads(await self.get_text(url, **kw))
+
+    async def get_bytes(self, url: str, **_: Any) -> bytes:
+        self.asked.append(url)
+        if url not in self.responses:
+            raise LookupError(f"no recorded response for {url}")
+        body = self.responses[url]
+        if isinstance(body, BaseException):
+            raise body
+        return body
 
     def form_session(self, **_: Any) -> _ReplayFormSession:
         return _ReplayFormSession(self)
