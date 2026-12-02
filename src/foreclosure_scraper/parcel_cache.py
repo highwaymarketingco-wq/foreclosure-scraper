@@ -1364,6 +1364,30 @@ PARCEL_LAYERS["Georgetown"] = {
 #: does not, for a different and now-confirmed reason). Not chased further: Beacon/qPublic
 #: (Schneider Corp, from the enumeration doc above) remains the one real, unexplored lead for
 #: Union's actual CAMA attributes, and is a curl_cffi/impersonate project, not a WTH one.
+#:
+#: RE-CHECKED 2026-12-02 (vacant_lot gap-matrix follow-up, this session): gap_matrix's own
+#: latest snapshot (docs/gap_matrix/gap_matrix_2026-12-02.json) still lists SC/Union/vacant_lot
+#: as gap_class "sourced-not-built", source "county GIS: services6.arcgis.com", next_action
+#: "add the county parcel layer ... to parcel_cache" -- STALE on two independently-checked
+#: counts, not assumed:
+#:   1. services6.arcgis.com/VLA0ImJ33zhtGEaP is NOT a Union layer -- it is the Buncombe NC/
+#:      Oconee SC/Pickens SC counties.multi_year_delinquent_tax org (docs/SOURCE_REGISTER.md).
+#:      The cited source is misattributed/boilerplate, not a real per-county check. (Also not
+#:      this layer: enrichment_arcgis.py's SC_GIS dict flags Union WAF-403 from its 2026-08-12
+#:      round, but that is the OWNER/SITUS resolution path, a different module/purpose/endpoint
+#:      than this vacant-lot parcel_cache entry -- a third, unrelated Union reference.)
+#:   2. The registration this next_action asks for already happened below, 2026-11-29. Live
+#:      re-queried services8.arcgis.com/7YUdLQ8pDBKU1XYI's Parcels/FeatureServer/4 directly
+#:      today (not trusting the 2026-11-29 write-up): service root returns clean JSON, no WAF/
+#:      403; count=118,059 (unchanged); SQFT=0-or-NULL=27,696 (unchanged, exact match); FMV_IMPRV
+#:      =0 on all 118,059 (the trap above is still real); PID/ACCTNO sample ("01006001",
+#:      "01009001C") is still the same short alphanumeric scheme; PHYSSTRADD is live and
+#:      populated ("8822 NC 742 HWY", "6121 CARPENTER RD" sampled). Nothing has drifted.
+#: The real open item, unchanged, is exactly what scripts/backfill_union_vacant_lot.py's own
+#: docstring already says: replace the PID/TMS join (zero matches) with an address-based one
+#: (PHYSSTRADD vs the board's street_address) -- NOT a parcel_cache registration gap. Not
+#: attempted here: building/validating that join needs a live board-data test run, out of
+#: scope for a source/enrichment-wiring-only pass.
 
 #: ALLENDALE SC -- vacant_lot round 62 (2026-11-19), NEW county checked on the WTH tgis
 #: platform (gap_matrix's sourced-not-built list still named this county's ONLY recorded
