@@ -3838,6 +3838,20 @@ async def run_enrich_tail(st: TailState) -> dict:
     except Exception:
         log.error("qpaybill_detail_value.failed", traceback=traceback.format_exc())
 
+    # SC Catalis/Sturgis delinquent-tax roll (Pickens/Chester/Hampton/Fairfield/Aiken/Georgetown)
+    # multi-year unpaid-bill history — a pure, no-network restatement of the per-parcel depth
+    # counties_sc.sc_catalis_delinquent_roll already aggregates into its own raw['catalis_roll']
+    # key, into the shared raw['multi_year_delinquent_tax'] contract (see that module's own
+    # docstring; same pattern as qpaybill_mydt just above, different vendor). Must run BEFORE
+    # enrich_tax_owed, same reason as qpaybill_mydt.
+    try:
+        from .enrichment_catalis_multiyear_tax import enrich_catalis_multiyear_tax
+        s = enrich_catalis_multiyear_tax(enriched)
+        if s:
+            enrichment_stats["catalis_mydt"] = s
+    except Exception:
+        log.error("catalis_mydt.failed", traceback=traceback.format_exc())
+
     # Wake NC per-parcel tax search (services.wake.gov, PIN->REID bridged via NC OneMap):
     # multi-year unpaid-bill history, keyed by the board's own parcel_id. Same reason as
     # ustaxdata/gaston_mydt above: must run BEFORE enrich_tax_owed, which reads

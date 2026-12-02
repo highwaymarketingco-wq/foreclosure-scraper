@@ -765,7 +765,32 @@ SPECS: dict[str, Spec] = {
                                                  # Moore board rows currently carry a qualifying multi-year
                                                  # block -- a real, measured zero-yield-so-far result once
                                                  # this fix lands, not a wiring gap.
-                                                 "scrapers/counties_nc/nc_its_public_tax.py"),
+                                                 "scrapers/counties_nc/nc_its_public_tax.py",
+                                                 # 2026-12-02: SC Aiken "sourced-not-built" ask (gap
+                                                 # list next_action: "add a tax-roll reader for tax/
+                                                 # property card: aikencountysctax.com"). That reader
+                                                 # already existed (scrapers/counties_sc/
+                                                 # sc_catalis_delinquent_roll.py, Aiken since
+                                                 # 2026-09-21) and already aggregates the full
+                                                 # multi-year history per parcel into its own
+                                                 # raw['catalis_roll'] key -- the gap was identical in
+                                                 # shape to qpaybill's/Gaston's/ptscloud's own fixes:
+                                                 # nothing ever restated it under THIS shared key.
+                                                 # enrichment_catalis_multiyear_tax.py is that
+                                                 # restatement (pure, no network, does not touch the
+                                                 # scraper itself). Listed here rather than that
+                                                 # (fully vendor-generic, no county names) module
+                                                 # because counties_named_in()'s blanket grep needs a
+                                                 # literal county name in real code, and this file's
+                                                 # own CATALIS_COUNTIES dict is where Aiken/Chester/
+                                                 # Hampton/Fairfield/Georgetown actually live --
+                                                 # ALSO over-credits Pickens (same dict, literal name),
+                                                 # which never qualifies (its own CountyRule keeps the
+                                                 # original one-bill-per-row shape, no 'years' list) --
+                                                 # a cosmetic single-county over-credit, the same class
+                                                 # the qpaybill module's own docstring already flagged
+                                                 # and left alone for Horry/Sumter.
+                                                 "scrapers/counties_sc/sc_catalis_delinquent_roll.py"),
                                       doc="raw.multi_year_delinquent_tax present; checked = the tax roll was read "
                                           "(any property-tax block on the row)"),
     "repeat_tax_loss": Spec(_S, "derived", "tax", producers=("enrichment_repeat_tax_loss.py",),
