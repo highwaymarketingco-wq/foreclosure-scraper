@@ -302,6 +302,7 @@ from .scrapers.national.jail_bookings import (
     _fetch_horry,
     _fetch_johnston,
     _fetch_aiken,
+    _fetch_carteret,
 )
 
 log = structlog.get_logger()
@@ -493,6 +494,18 @@ ROSTERS = [
     # below pick up a second tyler_inmate_inquiry county with no further changes.
     ("SC", "Lancaster", "tyler_inmate_inquiry",
      "https://inmate.lancastercountysc.net/NewWorld.InmateInquiry/SC0290000"),
+    # NC Carteret -- already in national.jail_bookings.ROSTERS (built+tested 2026-12-01,
+    # unblocked by explicit user authorization to click through the county's "I Agree"
+    # disclaimer; see _fetch_carteret's own docstring) but never ported to THIS module's
+    # ROSTERS, same gap as the Horry/Johnston/Aiken and Lancaster syncs above. Zero new
+    # fetcher code -- same already-imported _fetch_carteret, same 3-piece pattern (import +
+    # dispatch branch + this tuple). NOTE: the national-scraper fetcher's own live dry-run has
+    # hung twice against the real site (same stuck-single-TCP-connection signature both times;
+    # see project memory "carteret-confirmed-hang-twice") -- root cause not yet identified.
+    # This wiring is source-only and was verified with mocked/fixture HTTP responses alone,
+    # never against the live endpoint; the eventual board run that exercises this entry for
+    # real should go through a timeout-guarded dry run first, not a blind full run.
+    ("NC", "Carteret", "carteret_dxgrid", "https://inmateinfo.carteretcountync.gov"),
 ]
 
 # (state, county, vendor, target) for the PER-NAME search vendors — no bulk
@@ -995,6 +1008,8 @@ async def _load_roster(state: str, county: str, vendor: str, target: str,
         recs = await _fetch_johnston(target)
     elif vendor == "aiken_dtn":
         recs = await _fetch_aiken(target)
+    elif vendor == "carteret_dxgrid":
+        recs = await _fetch_carteret(target)
     else:
         log.warning("jail.unknown_vendor", county=county, vendor=vendor)
         recs = []
