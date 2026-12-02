@@ -5079,6 +5079,12 @@ def _to_listing(rec: dict, state: str, county: str) -> Listing:
         source_url = "https://www.carteretcountync.gov/874/Inmate-Search"
     elif state == "SC" and county == "Georgetown":
         source_url = "https://www.gcsheriff.org/enforcement-division/booking-and-release/"
+    elif state == "SC" and county == "Chesterfield":
+        # Same gap the ROUND 16 FIX comment above already documents once: wired into ROSTERS
+        # (citizen_connect, AgencyID=ChesterfieldCoDetCtr) but never given a branch here, so
+        # every Chesterfield booking would silently land with source_url="" via the catch-all.
+        # Caught by the Georgetown build (2026-12-02) flagging it as a sibling risk.
+        source_url = f"{CITIZEN_CONNECT_BASE}/bookingsearch/index.php?AgencyID=ChesterfieldCoDetCtr"
     else:
         source_url = ""
 

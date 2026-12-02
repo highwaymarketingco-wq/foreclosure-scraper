@@ -111,3 +111,15 @@ async def test_a_different_name_does_not_match_chesterfield(monkeypatch):
 
     assert res["matched"] == 0
     assert "jail_booking" not in other.raw
+
+
+def test_national_scraper_to_listing_does_not_silently_drop_the_source_url():
+    # ROUND 16 FIX's own documented failure mode (national/jail_bookings.py's _to_listing
+    # takes only (rec, state, county), never the ROSTERS target string, so a county missing
+    # its own elif branch there silently gets source_url="" via the catch-all) recurred for
+    # Chesterfield after this sync -- caught 2026-12-02 by the Georgetown build flagging it
+    # as a sibling risk, fixed by adding Chesterfield's own branch. Pin it so it can't regress.
+    listing = scraper._to_listing(_cc_card(), "SC", "Chesterfield")
+    assert listing.source_url == (
+        f"{scraper.CITIZEN_CONNECT_BASE}/bookingsearch/index.php?AgencyID=ChesterfieldCoDetCtr"
+    )
