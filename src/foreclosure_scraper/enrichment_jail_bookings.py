@@ -299,6 +299,9 @@ from .scrapers.national.jail_bookings import (
     _fetch_richland_kendo,
     _fetch_jasper_arcgis,
     _fetch_spartanburg_mugshots,
+    _fetch_horry,
+    _fetch_johnston,
+    _fetch_aiken,
 )
 
 log = structlog.get_logger()
@@ -462,6 +465,24 @@ ROSTERS = [
     # ROSTERS lists in the same pass per round 12's own precedent.
     ("NC", "Alexander", "p2c_centralsquare",
      "https://alexandercountyso.policetocitizen.com|532"),
+    # ROSTER SYNC 2026-12-02 (research workflow wf_e3adde83-c7e, "no source known" sweep) --
+    # Horry/Johnston/Aiken fetchers landed in national.jail_bookings.ROSTERS on 2026-12-01 for
+    # standalone lead-gen, but never ported to THIS module's ROSTERS, so their own-county
+    # owners never got cross-referenced (same-county jail_booking) and no other county's owner
+    # could be flagged as newly booked there (jail_booking_new). Zero new fetcher code -- same
+    # already-imported fetchers, same pattern as the York/Stokes/Scotland syncs above.
+    ("SC", "Horry", "horry_bookings", "https://www.horrycountysc.gov/apps/bookings"),
+    ("NC", "Johnston", "johnston_bookings", "https://www.johnstonnc.com/sheriffs_office"),
+    ("SC", "Aiken", "aiken_dtn", "https://lookups.aikencountysc.gov/DTNSearch"),
+    # NC Moore -- genuinely new county (zero prior registration anywhere, same sweep). Same
+    # Southern Software DCN vendor already wired for Lee NC/Darlington SC above
+    # (_fetch_dcn_export, already dispatched below) -- confirmed via byte-for-byte
+    # control-marker match against the real page (gvInmates ASPxGridView, __VIEWSTATE,
+    # gvInmates$footer0$export postback). Verified live twice 2026-12-02 (in-custody count
+    # moved 215->216 between two reads minutes apart). One entry here resolves BOTH
+    # jail_booking and jail_booking_new, same single-ROSTERS-entry pattern as every other
+    # county in this list.
+    ("NC", "Moore", "dcn_export", "https://webapps.moorecountync.gov/dcn/inmates"),
 ]
 
 # (state, county, vendor, target) for the PER-NAME search vendors — no bulk
@@ -958,6 +979,12 @@ async def _load_roster(state: str, county: str, vendor: str, target: str,
         recs = await _fetch_spartanburg_mugshots(target)
     elif vendor == "p2c_jqgrid":
         recs = await _fetch_p2c_jqgrid(target)
+    elif vendor == "horry_bookings":
+        recs = await _fetch_horry(target)
+    elif vendor == "johnston_bookings":
+        recs = await _fetch_johnston(target)
+    elif vendor == "aiken_dtn":
+        recs = await _fetch_aiken(target)
     else:
         log.warning("jail.unknown_vendor", county=county, vendor=vendor)
         recs = []
