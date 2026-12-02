@@ -6479,13 +6479,17 @@
         "url": "https://www.orangeburgscrod.org/",
         "free_name_search": "yes",
         "access": "login",
+        "column_access": {
+          "atty_rod_lien_checked": "open",
+          "liens": "open"
+        },
         "index_online_back_to_year": null,
         "images_free": "yes",
         "legal_description_in_index": "unknown",
         "plat_books_or_maps_online": "unknown",
         "terms_forbid_automation": "no",
         "how_verified": "2026-10-07: orangeburgscrod.org landing says access is 'by subscription only' but 'granted free of charge to all registered subscribers'; login with a username/password (set up via AccountNew.asp); images are PDFs. Disclaimer is a reliance/warranty disclaimer plus the SC Code 30-2-50 notice (no commercial solicitation using personal information from public records). No automation clause seen.",
-        "notes": "Free account required. The 30-2-50 notice is a use restriction relevant to lead marketing."
+        "notes": "Free account required. The 30-2-50 notice is a use restriction relevant to lead marketing. CORRECTED 2026-12-02 (walled/declined audit follow-up, gap_matrix's atty_rod_lien_checked/liens cells, ~4,712 rows): the 2026-10-07 read above remains true for a person arriving at this tenant fresh -- access stays 'login' and this correction does not relabel that fact (Orangeburg's marriage_license/lien_priority cells, neither independently re-verified this pass, are deliberately left reading the unchanged blanket access, same as the Brunswick NC / Lexington SC precedents this column_access shape follows). But THIS repo's own automation has since proved a free, already-registered account past that wall: scrapers/counties_sc/orangeburg_scrod.py logs in via a plain username/password POST (no CAPTCHA, no CSRF token) using credentials already on disk at .secrets/orangeburg_scrod/username.txt + password.txt (dated 2026-11-11, confirmed present), auto-discovered by scrapers/_registry.py's discover() (foreclosure_scraper.scrapers.counties_sc package) and run by main.py's all_scrapers() loop with no feature-flag gate. Its own module docstring documents the login+search confirmed live 2026-11-11 against FederalLiens (174 rows/~2yr window) and MechLiens (224 rows/~2yr window), each table's instrument rows carrying a taxpayer/party name this project's own Listing objects already expose. column_access above reflects only that: the atty_rod_lien_checked/liens name-index search is script-reachable today for this project's own automation, the same narrow scope as the Brunswick/Lexington fixes this mirrors. NOT yet credited as built (see enrichment_county_lien_sweep.py's SWEEP_COUNTIES -- Orangeburg is not registered there): this scraper's own shape is a county-wide lien-table sweep that emits brand-new Listing rows, not yet a per-existing-board-row owner-name match against the register (the shape SWEEP_COUNTIES' other Readers provide and atty_rod_lien_checked's own credit function reads via raw['rod_lien_sweep']). That bridge is a separate, still-open follow-up; this correction only fixes the wall misclassification, which was independently wrong regardless of whether the bridge ships."
       },
       "probate": {
         "system": "Orangeburg County Probate Court. Listed in the southcarolinaprobate.net dropdown but the repo's 2026-10-02 probe returned 'no records'. A volunteer genealogy index (General Index to Probate Court 1865-1947) is at ogsgs.org.",

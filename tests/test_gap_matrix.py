@@ -1744,9 +1744,10 @@ def test_column_access_free_override_was_unreachable_before_this_fix():
     this fix added to source_status() was dead code for every existing record except the two
     Brunswick entries that fix wrote. 2026-12-02 (same walled/declined audit, SC/Lexington ROD
     liens follow-up, ~65K rows): SC/Lexington's rod.column_access now adds two more entries, same
-    shape -- see test_lexington_sc_* below for the real fix this guard is pinning. If this ever
-    fails for a DIFFERENT county/column than the four listed here, that one just started relying
-    on the branch too and needs its own explicit, reviewed test."""
+    shape -- see test_lexington_sc_* below for the real fix this guard is pinning. SAME DAY, SC/
+    Orangeburg ROD liens follow-up (~4,712 rows): two more entries, see test_orangeburg_sc_* below.
+    If this ever fails for a DIFFERENT county/column than the six listed here, that one just
+    started relying on the branch too and needs its own explicit, reviewed test."""
     m = gm.load_matrix(gm.REPO / "docs" / "county_records" / "county_records_matrix.json")
     affected = [(st, co, col, v) for (st, co), crec in m.items()
                 for col, v in (crec.get("rod") or {}).get("column_access", {}).items()
@@ -1754,7 +1755,9 @@ def test_column_access_free_override_was_unreachable_before_this_fix():
     assert affected == [("NC", "Brunswick", "liens", "open"),
                          ("NC", "Brunswick", "divorce_no_subsequent_deed", "open"),
                          ("SC", "Lexington", "atty_rod_lien_checked", "open"),
-                         ("SC", "Lexington", "liens", "open")]
+                         ("SC", "Lexington", "liens", "open"),
+                         ("SC", "Orangeburg", "atty_rod_lien_checked", "open"),
+                         ("SC", "Orangeburg", "liens", "open")]
 
 
 def test_brunswick_nc_liens_and_divorce_no_subsequent_deed_wall_removed():
@@ -1911,6 +1914,97 @@ def test_lexington_sc_quiet_title_sheet_still_shows_the_real_login_wall():
     paid account or guest-POST bypass."""
     from foreclosure_scraper.quiet_title import county_records as qt_cr
     w = qt_cr.where_to_look("Lexington", "SC")
+    assert w.found and w.rod_access == "login"
+    assert w.rod_script_ok is False
+    assert "login" in w.rod_person_needed.lower()
+
+
+# ---------------------------------------------------------------------- 2026-12-02 SC/Orangeburg ROD liens fix
+#
+# Same walled/declined audit as the Brunswick/Lexington fixes above (wf_94059dc8-e35,
+# project_walled_declined_audit_COMPLETE_2026-12-02.md), a third county, same shape:
+# SC/Orangeburg's atty_rod_lien_checked + liens cells (~4,712 rows) read "walled (login)" from
+# source_status()'s family=="rod" branch reading county_records_matrix.json#SC/Orangeburg's
+# rod.access ("login", dated 2026-10-07). That read is still true for a person arriving at this
+# tenant fresh -- but stale for THIS repo's own automation: scrapers/counties_sc/orangeburg_scrod.py
+# logs in via a plain username/password POST (no CAPTCHA, no CSRF token) with credentials already
+# on disk (.secrets/orangeburg_scrod/username.txt + password.txt, dated 2026-11-11, confirmed
+# present), auto-discovered by scrapers/_registry.py's discover() and run by main.py's
+# all_scrapers() loop with no feature-flag gate. Its own module docstring documents the login and
+# a FederalLiens/MechLiens search confirmed live 2026-11-11.
+#
+# UNLIKE Lexington (already wired into enrichment_county_lien_sweep.py's SWEEP_COUNTIES on
+# 2026-11-29), Orangeburg is NOT yet registered there: orangeburg_scrod.py's own shape is a
+# county-wide sweep that emits brand-new Listing rows (like sc_countyfusion_rod.py does for
+# Lexington's "liens" discovery side), not yet a per-existing-board-row owner-name match against
+# the register (the shape SWEEP_COUNTIES' Readers provide, which atty_rod_lien_checked's own
+# precise credit function -- _county_lien_sweep_lien_credit() -- reads via raw['rod_lien_sweep']).
+# So this fix's expected outcome is the BRUNSWICK shape (wall removed, but still not credited as
+# built -- "sourced-not-built"), not the Lexington shape (wall removed AND already credited).
+# Bridging that credit gap is a separate, still-open follow-up (no Reader for this ASP platform
+# exists yet in rod/county_sweeps.py); this fix only corrects the wall misclassification, which was
+# independently wrong regardless of whether that bridge ships.
+
+
+def test_orangeburg_sc_liens_and_atty_rod_lien_checked_wall_removed():
+    """The real fix, against the real matrix file: both cells' source_status() no longer reads
+    walled. Unlike Lexington, neither column is credited yet (no SWEEP_COUNTIES entry for
+    Orangeburg today), so classify_cell() lands on "sourced-not-built" -- a free source exists,
+    nothing has wired it to the board yet -- the same shape as Brunswick's "liens" cell."""
+    m = gm.load_matrix(gm.REPO / "docs" / "county_records" / "county_records_matrix.json")
+    orangeburg = m[("SC", "Orangeburg")]
+    assert orangeburg["rod"]["access"] == "login"          # the blanket field is deliberately untouched
+    credit = gm.built_in_code()
+
+    liens_src = gm.source_status(gm.SPECS["liens"], "SC", orangeburg, "liens")
+    assert liens_src[:2] == ("free", "")
+    assert ("SC", "Orangeburg") not in credit["liens"]      # genuinely not wired to raw.liens/raw.rod yet
+    assert gm.classify_cell(gm.SPECS["liens"], 4712, 0, False, "no", liens_src) == "sourced-not-built"
+
+    checked_src = gm.source_status(gm.SPECS["atty_rod_lien_checked"], "SC", orangeburg, "atty_rod_lien_checked")
+    assert checked_src[:2] == ("free", "")
+    assert ("SC", "Orangeburg") not in credit["atty_rod_lien_checked"]
+    assert gm.classify_cell(gm.SPECS["atty_rod_lien_checked"], 4712, 0, False, "no", checked_src) == \
+        "sourced-not-built"
+
+
+def test_orangeburg_sc_probate_cell_stays_unaffected():
+    """Explicitly out of this fix's scope: probate (and atty_probate_case) point at a completely
+    separate JSON block (crec["probate"], family=="probate") from the rod-family fix above.
+    Orangeburg's probate.access is already null/unset (not a declared wall at all -- the matrix
+    records it as 'no modern online estate index found', a genuinely different fact than a login
+    wall), so the correct regression guard is that it stays "unknown", not "walled" -- copying the
+    Brunswick/Lexington template's exact wording here would assert something false for this
+    county. A change here would mean the fix leaked into the wrong family regardless of which
+    status it flipped to."""
+    m = gm.load_matrix(gm.REPO / "docs" / "county_records" / "county_records_matrix.json")
+    orangeburg = m[("SC", "Orangeburg")]
+    assert orangeburg["probate"]["access"] is None
+    for col in ("probate", "atty_probate_case"):
+        src = gm.source_status(gm.SPECS[col], "SC", orangeburg, col)
+        assert src[0] == "unknown", (col, src)
+
+
+def test_orangeburg_sc_other_rod_columns_unaffected():
+    """marriage_license and lien_priority are also family=="rod" for Orangeburg but have no
+    column_access entry of their own -- they must still fall through to the UNCHANGED blanket
+    rod.access ("login") exactly as before this fix."""
+    m = gm.load_matrix(gm.REPO / "docs" / "county_records" / "county_records_matrix.json")
+    orangeburg = m[("SC", "Orangeburg")]
+    for col in ("marriage_license", "lien_priority"):
+        src = gm.source_status(gm.SPECS[col], "SC", orangeburg, col)
+        assert src[:2] == ("walled", "login"), (col, src)
+
+
+def test_orangeburg_sc_quiet_title_sheet_still_shows_the_real_login_wall():
+    """quiet_title.county_records.where_to_look() reads this SAME rod.access field for a
+    completely different purpose (a human-facing 'where to look' sheet) -- deliberately NOT read
+    through column_access at all, so it still correctly tells a person this tenant asks for a
+    login. This is WHY the fix above loosens via column_access instead of relabeling rod.access
+    itself: relabeling would have also broken this sheet for a person without this project's own
+    already-registered free account."""
+    from foreclosure_scraper.quiet_title import county_records as qt_cr
+    w = qt_cr.where_to_look("Orangeburg", "SC")
     assert w.found and w.rod_access == "login"
     assert w.rod_script_ok is False
     assert "login" in w.rod_person_needed.lower()
