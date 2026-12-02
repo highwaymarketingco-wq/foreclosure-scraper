@@ -349,6 +349,18 @@ ROSTERS: list[tuple[str, str, str, str]] = [
     # joint, so it likely also covers Camden County NC bookings if that's ever useful.
     ("NC", "Pasquotank", "zuercher", "pasquotank-911-nc"),
 
+    # Perquimans NC -- no standalone jail; inmates are held at this SAME joint Albemarle
+    # District Jail (confirmed by jail research round 2, 2026-12-02). Live-reconfirmed by
+    # fetching the real portal and inspecting the raw held_for_agency field on every record
+    # (which _fetch_zuercher itself discards, same as every other zuercher ROSTERS entry --
+    # this vendor's data is consumed name-only, with no per-record county filter anywhere in
+    # this pipeline, same acceptable-imprecision tradeoff the Pasquotank entry above already
+    # makes): "Perquimans County Sheriff's Office" IS a real held_for_agency value in this
+    # portal's live data, alongside Pasquotank/Camden/Chowan/Gates/Currituck/Craven/Martin/Wake
+    # -- a broader joint-coverage set than the page's own title names. Zero new fetcher code,
+    # same subdomain Pasquotank already uses.
+    ("NC", "Perquimans", "zuercher", "pasquotank-911-nc"),
+
     # Cabarrus NC — CentralSquare P2C jqGrid (classic ASP.NET/jqGrid; this instance's own footer
     # still reads "powered by Superion's P2C engine", Superion being the pre-merger predecessor
     # brand of CentralSquare -- same engine lineage as Cleveland/Lincoln above) (found via live

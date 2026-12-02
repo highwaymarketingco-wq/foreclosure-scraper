@@ -409,6 +409,11 @@ ROSTERS = [
     ("NC", "Harnett", "citizen_connect", "HarnettCoNC|NC0430000"),
     ("NC", "Anson", "citizen_connect", "AnsonCoNC|NC0040000"),
     ("NC", "Pasquotank", "zuercher", "pasquotank-911-nc"),
+    # Perquimans NC -- no standalone jail, shares the joint Albemarle District Jail with
+    # Pasquotank above (same Zuercher portal, confirmed live 2026-12-02 by inspecting the raw
+    # held_for_agency field: "Perquimans County Sheriff's Office" is a real value in this
+    # portal's data). Zero new fetcher code, same subdomain Pasquotank already uses.
+    ("NC", "Perquimans", "zuercher", "pasquotank-911-nc"),
     ("NC", "Cabarrus", "p2c_jqgrid", "https://onlineservices.cabarruscounty.us/p2c"),
     ("NC", "Iredell", "p2c_jqgrid", "https://p2c.iredellcountync.gov"),
     ("SC", "Kershaw", "zuercher", "kershaw-so-sc"),
