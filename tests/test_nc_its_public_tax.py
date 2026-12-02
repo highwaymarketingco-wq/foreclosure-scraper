@@ -351,10 +351,13 @@ def test_portals_rotate_their_starting_county_by_day_of_year(monkeypatch, _fast)
     # Carteret added 2026-11-16 (gap_matrix follow-up: live-checked, not actually unreadable --
     # round 2's own "not in PORTALS at all" claim the same day never checked UNREADABLE_PORTALS,
     # which never names Carteret) -- appended last, after Brunswick. Moore added 2026-11-17
-    # (round 17, same shape), appended last after Carteret.
+    # (round 17, same shape), appended last after Carteret. Surry added 2026-11-29 (the
+    # original "unreadable, same old build as Clay" verdict was wrong -- never probed at its
+    # real ITSPublicSU tenant slug), Macon and Haywood added 2026-11-30 (both net-new counties)
+    # -- all three appended last, after Moore.
     assert order == ["Onslow", "Graham", "Alleghany", "Anson", "Caswell", "Duplin", "Granville",
                       "Harnett", "Jones", "Person", "Scotland", "Yadkin", "Brunswick", "Carteret",
-                      "Moore"]
+                      "Moore", "Surry", "Macon", "Haywood"]
     real = httpx.AsyncClient  # captured once: two sequential monkeypatch.setattr calls below must
                               # both subclass the TRUE original, not each other's patched Fake
 
@@ -435,7 +438,9 @@ def test_the_newer_build_portals_are_configured_and_the_unreadable_ones_have_a_r
     for c in NEWER:
         assert m.PORTALS[c].full_model and m.PORTALS[c].base.startswith("https://")
     assert not m.PORTALS["Onslow"].full_model and not m.PORTALS["Graham"].full_model
-    assert set(m.UNREADABLE_PORTALS) == {"Clay", "Swain", "Surry", "Warren", "Gates"}
+    # Surry REMOVED 2026-11-29 (PORTALS above): the original verdict was wrong, never
+    # actually probed at its real ITSPublicSU tenant slug.
+    assert set(m.UNREADABLE_PORTALS) == {"Clay", "Swain", "Warren", "Gates"}
     assert not (set(m.UNREADABLE_PORTALS) & set(m.PORTALS))
 
 
