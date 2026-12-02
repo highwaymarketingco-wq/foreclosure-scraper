@@ -191,3 +191,93 @@ def test_to_listing_with_detail_prefers_document_details_fields():
     assert li.raw["rowan_detail"]["returned_to"]["returned_to"] == "NELSON & GALBREATH LLC"
     assert li.raw["rowan_detail"]["detail_url"] == row["detail_url"]
     assert li.source_url == row["detail_url"]
+
+
+# ---------------------------------------------------------------------- 2026-12-02 CORRECTION tests
+#
+# See the module docstring's 2026-12-02 CORRECTION: fetch() used to discard every non-deed row
+# (mortgages, liens, judgments, satisfactions) before building a Listing from it, even though the
+# search above it already fetched every one of those kinds on every run (Kind is left unselected
+# at the search level -- see the module docstring's live-verification evidence). These tests pin
+# that every row -- not just deed rows -- now gets a Listing with a raw['rod'] block, classified
+# through the SAME shared rod/classify.classify_rod_docs() every other ROD county in this codebase
+# (Gaston/CCHS/Aumentum/Spartanburg) uses, instead of being silently thrown away.
+
+def test_is_deed_kind_still_distinguishes_deed_from_non_deed():
+    """_is_deed_kind is no longer a Listing-building filter (see fetch()'s own 2026-12-02
+    CORRECTION comment) but it still drives that log line's deed/non-deed split, so it must still
+    correctly separate Rowan's real deed-conveyance Kind codes from everything else."""
+    assert mod._is_deed_kind("DEED") is True
+    assert mod._is_deed_kind("TRS/D") is True
+    assert mod._is_deed_kind("EXR/ DEED") is True
+    assert mod._is_deed_kind("D/T") is False       # Deed of Trust -- a mortgage, not a conveyance
+    assert mod._is_deed_kind("LIEN") is False
+    assert mod._is_deed_kind("SAT") is False
+    assert mod._is_deed_kind(None) is False
+
+
+def test_to_listing_stamps_raw_rod_for_a_deed_row():
+    """A plain deed row's raw['rod'] correctly shows a checked, non-adverse instrument -- the same
+    shape atty_rod_lien_checked/liens read, just correctly negative for a deed."""
+    rows = mod._parse_results(_RESULTS_HTML)
+    li = mod._to_listing("counties_nc.nc_rowan_cott", rows[1])      # kind == "DEED"
+    rod = li.raw["rod"]
+    assert rod["instrument_count"] == 1
+    assert rod["kinds"] == {"DEED": 1}
+    assert rod["has_adverse_lien"] is False
+    assert rod["has_mortgage"] is False
+    assert rod["source"] == "rowan_cott"
+
+
+def test_to_listing_stamps_raw_rod_for_a_mortgage_row():
+    """The REAL regression this fix closes: a D/T (Deed of Trust = mortgage) row -- previously
+    discarded by fetch()'s _is_deed_kind filter before any Listing was ever built from it -- now
+    gets a Listing whose raw['rod'] correctly flags has_mortgage."""
+    rows = mod._parse_results(_RESULTS_HTML)
+    li = mod._to_listing("counties_nc.nc_rowan_cott", rows[0])      # kind == "D/T"
+    assert mod._is_deed_kind(rows[0]["kind"]) is False               # confirms this WAS being discarded
+    rod = li.raw["rod"]
+    assert rod["instrument_count"] == 1
+    assert rod["has_mortgage"] is True
+    assert rod["has_adverse_lien"] is False
+    assert rod["mortgage_count"] == 1
+
+
+def test_to_listing_stamps_raw_rod_adverse_for_lien_and_judgment_kinds():
+    """A real lien/judgment Kind (this ROD office indexes both under CONSOLIDATED REAL PROPERTY,
+    per the module docstring) classifies as has_adverse_lien -- the positive signal
+    scripts/gap_matrix.py's checked_columns()/positive_columns() read for the "liens" column."""
+    for kind in ("LIEN", "JUDGMENT", "TAX LIEN"):
+        row = {"kind": kind, "date_filed": "09/14/2026", "grantors": ["SMITH, JOHN"],
+               "grantees": ["ACME FINANCE"], "book_page": "100/200"}
+        li = mod._to_listing("counties_nc.nc_rowan_cott", row)
+        rod = li.raw["rod"]
+        assert rod["has_adverse_lien"] is True, (kind, rod)
+        assert rod["instrument_count"] == 1
+
+
+def test_to_listing_stamps_raw_rod_satisfaction_count_for_sat_kind():
+    """A satisfaction/release Kind is still a real, checked ROD instrument (instrument_count=1,
+    satisfying atty_rod_lien_checked) even though it is not itself an adverse lien."""
+    row = {"kind": "SAT", "date_filed": "09/14/2026", "grantors": ["BANK"],
+           "grantees": ["SMITH, JOHN"], "book_page": "100/201"}
+    li = mod._to_listing("counties_nc.nc_rowan_cott", row)
+    rod = li.raw["rod"]
+    assert rod["instrument_count"] == 1
+    assert rod["satisfaction_count"] == 1
+    assert rod["has_adverse_lien"] is False
+
+
+def test_rod_doc_for_row_parses_the_filed_date():
+    """_rod_doc_for_row parses date_filed ("MM/DD/YYYY", this grid's own format) into a real
+    datetime so classify_rod_docs()'s newest-first sort and instruments[]["date"] both work;
+    an unparseable or missing date degrades to None rather than raising."""
+    doc = mod._rod_doc_for_row({"date_filed": "09/14/2026", "kind": "DEED"}, [], [])
+    assert doc.recorded_date is not None
+    assert doc.recorded_date.year == 2026 and doc.recorded_date.month == 9 and doc.recorded_date.day == 14
+
+    bad = mod._rod_doc_for_row({"date_filed": "not-a-date", "kind": "DEED"}, [], [])
+    assert bad.recorded_date is None
+
+    missing = mod._rod_doc_for_row({"kind": "DEED"}, [], [])
+    assert missing.recorded_date is None

@@ -35,9 +35,10 @@ Guest session flow (live-verified 2026-10-13):
      search with valid 28-day dates set AFTER a Kind selection reliably
      fails the page's "valid date range" JS check, even though the exact
      same dates set with no Kind selection succeed) -- so this fetches
-     every Index=CRP kind in the window and filters to deed-like kinds
-     in Python afterward (``_is_deed_kind``), where it's free and can't
-     corrupt any page state.
+     every Index=CRP kind in the window (deeds, deeds of trust/mortgages,
+     satisfactions, liens, judgments, affidavits -- everything this ROD
+     office indexes under Real Property) and classifies each row in
+     Python afterward, where it's free and can't corrupt any page state.
   5. the real results grid (table id ``...cpgvInstruments``) is a normal
      ASP.NET GridView -- NOT the generic ``table tr`` the old code guessed at
   6. each row's Book/Page cell is a ``__doPostBack`` link to a real
@@ -47,6 +48,31 @@ Guest session flow (live-verified 2026-10-13):
      session cookie, and the browser Back button reliably returns to the
      exact same results grid), so a budget-capped click/parse/go_back loop
      per row is safe.
+
+CORRECTION 2026-12-02 (walled/declined audit follow-up,
+project_walled_declined_audit_COMPLETE_2026-12-02.md, NC/Rowan
+atty_rod_lien_checked + liens, ~9,532 rows): this file already fetched
+every one of those instrument kinds on every run (see step 4 above), but
+a line right after the search -- ``rows = [r for r in all_rows if
+_is_deed_kind(r.get("kind"))]`` -- discarded every non-deed row (every
+mortgage, lien, judgment and satisfaction) before any Listing was ever
+built from it, so the lien/judgment data this ROD office was already
+serving, every run, never reached the board. Fixed by building a Listing
+for every row regardless of kind (``_is_deed_kind`` now only splits the
+run's own log line into deed vs. non-deed counts) and by classifying each
+row's Kind through ``rod.classify.classify_rod_docs()`` + ``rod.inst_class``
+-- the SAME shared classifier every other ROD county in this codebase
+(Gaston/CCHS/Aumentum/Spartanburg, see rod/classify.py's own docstring)
+uses to turn a Kind label into ``raw['rod']`` (instrument_count,
+has_adverse_lien, has_mortgage, kinds, ...) -- rather than inventing a
+Rowan-only keyword list. Each row here is its own independently recorded
+instrument (this is a county-wide date-range sweep, not a single
+property's full register history like the Gaston/CCHS shape), so each is
+wrapped as its own one-element RodDoc list; a deed row's own raw['rod']
+correctly shows no adverse lien, a lien/mortgage/judgment row's shows one.
+This is what scripts/gap_matrix.py's rod_checked()/checked_columns() read
+for atty_rod_lien_checked/liens -- see that file's producers-tuple fix for
+this county, landed in the same pass.
 
 The document IMAGE itself (the HTML5Viewer's actual page bitmap) is served
 through a LEADTOOLS viewer via a session-scoped
@@ -75,6 +101,8 @@ from tenacity import AsyncRetrying, retry_if_exception_type, stop_after_attempt,
 
 from ...base_scraper import BaseScraper, OUTCOME_OK
 from ...models import Listing, ListingType, PropertyKind
+from ...rod.classify import classify_rod_docs
+from ...rod.models import RodDoc
 
 log = structlog.get_logger()
 
@@ -184,6 +212,30 @@ def _parse_detail(html: str) -> dict[str, Any]:
     return info
 
 
+def _rod_doc_for_row(row: dict[str, Any], grantor_names: list[str], grantee_names: list[str]) -> RodDoc:
+    """One RodDoc for this row's own recorded instrument -- see the module
+    docstring's 2026-12-02 CORRECTION. This is a county-wide date-range
+    sweep, not a single property's full register history, so there is no
+    natural "the complete stack for this parcel" grouping the way Gaston/
+    CCHS/Aumentum have; each row is classified on its own instead."""
+    date_filed = row.get("date_filed")
+    recorded_date = None
+    if date_filed:
+        try:
+            recorded_date = datetime.strptime(date_filed, "%m/%d/%Y")
+        except ValueError:
+            recorded_date = None
+    return RodDoc(
+        county="Rowan",
+        state="NC",
+        doc_type=row.get("kind") or "",
+        recorded_date=recorded_date,
+        book=row.get("book_page") or None,
+        grantor="; ".join(grantor_names) or None,
+        grantee="; ".join(grantee_names) or None,
+    )
+
+
 def _to_listing(slug: str, row: dict[str, Any]) -> Listing:
     book_page = row.get("book_page") or ""
     detail = row.get("detail") or {}
@@ -215,6 +267,16 @@ def _to_listing(slug: str, row: dict[str, Any]) -> Listing:
             "detail_url": row.get("detail_url") if detail else None,
         },
     }
+    # 2026-12-02 CORRECTION (see module docstring): classify this row's own
+    # Kind through the SAME shared rod/classify.classify_rod_docs() every
+    # other ROD county in this codebase uses, so a mortgage/lien/judgment
+    # row's raw['rod'] correctly shows has_adverse_lien/has_mortgage, and a
+    # plain deed's shows neither. scripts/gap_matrix.py's rod_checked() and
+    # checked_columns() read raw['rod'] for atty_rod_lien_checked/liens --
+    # previously unreachable for non-deed rows because fetch() discarded
+    # them before any Listing (and thus any raw dict) was ever built.
+    raw["rod"] = classify_rod_docs([_rod_doc_for_row(row, grantor_names, grantee_names)],
+                                    "rowan_cott")
 
     return Listing(
         source=slug,
@@ -414,8 +476,16 @@ class NcRowanCottScraper(BaseScraper):
 
                 html = await page.content()
                 all_rows = _parse_results(html)
-                rows = [r for r in all_rows if _is_deed_kind(r.get("kind"))]
-                log.info("nc_rowan_cott.search_done", total=len(all_rows), deeds=len(rows))
+                # 2026-12-02 CORRECTION (see module docstring): every row becomes its
+                # own Listing now, regardless of kind -- deeds, mortgages, liens,
+                # judgments and satisfactions alike -- instead of discarding every
+                # non-deed row here before a Listing was ever built from it.
+                # _is_deed_kind is now purely informational (this log line's own
+                # deed/non-deed split); it no longer gates which rows survive.
+                rows = all_rows
+                deed_count = sum(1 for r in rows if _is_deed_kind(r.get("kind")))
+                log.info("nc_rowan_cott.search_done", total=len(all_rows), deeds=deed_count,
+                         non_deed=len(all_rows) - deed_count)
 
                 budget = _MAX_DETAIL_FETCHES
                 on_results_page = True

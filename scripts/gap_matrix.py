@@ -1030,7 +1030,20 @@ SPECS: dict[str, Spec] = {
                                                # same way rod_checked() does). Precise credit below
                                                # (_county_lien_sweep_lien_credit), not a blanket text
                                                # match, for the same reason.
-                                               "enrichment_county_lien_sweep.py", "rod/county_sweeps.py"),
+                                               "enrichment_county_lien_sweep.py", "rod/county_sweeps.py",
+                                               # 2026-12-02 (walled/declined audit follow-up,
+                                               # project_walled_declined_audit_COMPLETE_2026-12-02.md,
+                                               # NC/Rowan atty_rod_lien_checked + liens, ~9,532 rows):
+                                               # nc_rowan_cott.py's own date-range sweep already fetched
+                                               # every recorded-instrument kind (deeds, mortgages, liens,
+                                               # judgments, satisfactions) on every run but discarded all
+                                               # but the deed rows before building a Listing; fixed to
+                                               # classify every row via rod/classify.classify_rod_docs()
+                                               # (same shared classifier as the other producers in this
+                                               # tuple) and stamp raw['rod'] on it, same as that county's
+                                               # entry in county_records_matrix.json#NC/Rowan's
+                                               # column_access, fixed in the same pass.
+                                               "scrapers/counties_nc/nc_rowan_cott.py"),
                   doc="raw.liens present; checked = a register-of-deeds pull is on the row (raw.rod)"),
     "child_support": Spec(_S, "derived", "court", applies="court_case",
                           producers=("enrichment_case_detail.py", "enrichment_nc_case_status_tyler.py"),
@@ -1613,7 +1626,13 @@ SPECS: dict[str, Spec] = {
                                              "enrichment_generic_rod.py", "enrichment_spartanburg_rod.py",
                                              "scrapers/counties_nc/nc_rod_logan.py", "scrapers/counties_sc/sc_rod_acclaim.py",
                                              "scrapers/counties_sc/sc_rod_cott.py",
-                                             "enrichment_county_lien_sweep.py", "rod/county_sweeps.py"),
+                                             "enrichment_county_lien_sweep.py", "rod/county_sweeps.py",
+                                             # 2026-12-02 (walled/declined audit follow-up, same fix as
+                                             # this column's sibling "liens" Spec above -- see its own
+                                             # comment for the full finding): nc_rowan_cott.py now stamps
+                                             # raw['rod'] (instrument_count) on every row via the shared
+                                             # classify_rod_docs(), not just deed rows.
+                                             "scrapers/counties_nc/nc_rowan_cott.py"),
                                   doc="a register-of-deeds instrument pull on the row (raw.rod with instrument_count, "
                                       "rod_docs or nc_rod)"),
     "atty_deed_chain_fetched": Spec(_F, "row", "gis_deed", producers=("enrichment_deed_chain.py",),

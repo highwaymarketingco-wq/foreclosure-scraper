@@ -3760,11 +3760,11 @@
         "plat_books_or_maps_online": "unknown",
         "terms_forbid_automation": "no",
         "how_verified": "2026-10-07: rod.rowancountync.gov redirects to the eSearch 'Account Sign In' page, which carries a 'Sign in as a Guest' button. Page text: 'Available Historical Index Dates to search 1753-1921; Available Historical Image Dates to search 1753-1875 (Record Books 1-50); for all other dates see the Certified Dates tab', and 'Select and Pay for desired subscription, if required' for new accounts. No automation language. Did not sign in.",
-        "notes": "Guest access is a button, not credentials, but the page also talks about paid subscriptions 'if required', so some features (likely images or printing) may be paid. Modern-era coverage dates sit behind the Certified Dates page. Page loads an invisible reCAPTCHA v3 script. 2026-10-11 recheck: one plain GET answered HTTP 200 with the eSearch 'Account Sign In' page (guest button present, reCAPTCHA v3 script only, no Cloudflare challenge). The challenge seen on 10-07 and 10-09 did not appear this time.",
+        "notes": "Guest access is a button, not credentials, but the page also talks about paid subscriptions 'if required', so some features (likely images or printing) may be paid. Modern-era coverage dates sit behind the Certified Dates page. Page loads an invisible reCAPTCHA v3 script. 2026-10-11 recheck: one plain GET answered HTTP 200 with the eSearch 'Account Sign In' page (guest button present, reCAPTCHA v3 script only, no Cloudflare challenge). The challenge seen on 10-07 and 10-09 did not appear this time. CORRECTED 2026-12-02 (walled/declined audit follow-up, gap_matrix's atty_rod_lien_checked/liens cells, ~9,532 rows): liens/atty_rod_lien_checked's 'blocked' column_access below was stale -- it predates scrapers/counties_nc/nc_rowan_cott.py (built 2026-10-13), which replaced an older generic WAF-sniffing reader that misread this plain login page as a block and silently returned 0 rows forever. The rewritten scraper's own module docstring documents the real guest-session flow live-verified 2026-10-13 (no CAPTCHA, no credentials), re-confirmed clean again 2026-11-04 (project_rowan_nc_cott_already_built_dormant_2026-11-04.md) and again during today's audit -- consistent with this same block's own 10-11 note above (challenge seen 10-07/10-09, gone by 10-11). column_access reflects only that this register's free name-index search is genuinely script-reachable for liens/atty_rod_lien_checked today; marriage_license (a different index on the same install, not re-verified this pass) is deliberately left unchanged.",
         "column_access": {
           "marriage_license": "blocked",
-          "liens": "blocked",
-          "atty_rod_lien_checked": "blocked"
+          "liens": "open",
+          "atty_rod_lien_checked": "open"
         }
       },
       "probate": {
@@ -3789,10 +3789,10 @@
         "notes": "County GIS viewer not opened. Field answers from NC OneMap statewide parcels measured 2026-10-07: 79,802 of 83,292 parcels carry deed book/page, 67,341 carry a short assessor legal."
       },
       "we_already_read": {
-        "rod": "no",
+        "rod": "yes",
         "tax": "no",
         "gis": "yes",
-        "evidence": "parcel_cache.py NC OneMap fallback; arcgis_distress_layers.py mentions Rowan; no ROD or tax reader"
+        "evidence": "scrapers/counties_nc/nc_rowan_cott.py (Cott eSearch guest session, built 2026-10-13; widened 2026-12-02 to classify every recorded-instrument kind -- not just deeds -- via rod/classify.classify_rod_docs()); parcel_cache.py NC OneMap fallback; arcgis_distress_layers.py mentions Rowan; no tax reader"
       },
       "manual_lane": "Sign in as guest for the index; if images or older books need a paid subscription, a person must view them at the Salisbury register of deeds office.",
       "confidence": "medium"

@@ -1746,14 +1746,18 @@ def test_column_access_free_override_was_unreachable_before_this_fix():
     liens follow-up, ~65K rows): SC/Lexington's rod.column_access now adds two more entries, same
     shape -- see test_lexington_sc_* below for the real fix this guard is pinning. SAME DAY, SC/
     Orangeburg ROD liens follow-up (~4,712 rows): two more entries, see test_orangeburg_sc_* below.
-    If this ever fails for a DIFFERENT county/column than the six listed here, that one just
-    started relying on the branch too and needs its own explicit, reviewed test."""
+    SAME DAY, NC/Rowan atty_rod_lien_checked + liens follow-up (~9,532 rows): two more entries, see
+    test_rowan_nc_* below. If this ever fails for a DIFFERENT county/column than the eight listed
+    here, that one just started relying on the branch too and needs its own explicit, reviewed
+    test."""
     m = gm.load_matrix(gm.REPO / "docs" / "county_records" / "county_records_matrix.json")
     affected = [(st, co, col, v) for (st, co), crec in m.items()
                 for col, v in (crec.get("rod") or {}).get("column_access", {}).items()
                 if str(v).lower() in gm.ACCESS_FREE]
     assert affected == [("NC", "Brunswick", "liens", "open"),
                          ("NC", "Brunswick", "divorce_no_subsequent_deed", "open"),
+                         ("NC", "Rowan", "liens", "open"),
+                         ("NC", "Rowan", "atty_rod_lien_checked", "open"),
                          ("SC", "Lexington", "atty_rod_lien_checked", "open"),
                          ("SC", "Lexington", "liens", "open"),
                          ("SC", "Orangeburg", "atty_rod_lien_checked", "open"),
@@ -2008,6 +2012,137 @@ def test_orangeburg_sc_quiet_title_sheet_still_shows_the_real_login_wall():
     assert w.found and w.rod_access == "login"
     assert w.rod_script_ok is False
     assert "login" in w.rod_person_needed.lower()
+
+
+# -------------------------------------------------------------------------- 2026-12-02 NC/Rowan ROD liens fix
+#
+# Same walled/declined audit as the Brunswick/Lexington/Orangeburg fixes above (wf_94059dc8-e35,
+# project_walled_declined_audit_COMPLETE_2026-12-02.md), a fourth county, a DIFFERENT shape again:
+# NC/Rowan's atty_rod_lien_checked + liens cells (4,766 applicable rows each, 9,532 combined) read
+# "walled (bot check (Cloudflare/WAF))" purely from county_records_matrix.json#NC/Rowan's
+# column_access.{liens,atty_rod_lien_checked} = "blocked" (ACCESS_WALL maps "blocked" to that exact
+# wall text). Unlike Brunswick/Lexington/Orangeburg, Rowan's BLANKET rod.access was never a wall in
+# the first place -- it already reads "disclaimer_click" (an ACCESS_FREE token), and that block's
+# own "how_verified"/"notes" already recorded the real story: a Cloudflare-shaped challenge was seen
+# 2026-10-07/10-09, gone again by 2026-10-11. The stale "blocked" column_access override predates
+# scrapers/counties_nc/nc_rowan_cott.py (built 2026-10-13), which replaced an older generic
+# WAF-sniffing reader that misread this site's plain guest-login page as a block and silently
+# returned 0 rows forever; the rewrite's own module docstring documents the real guest-session flow
+# live-verified 2026-10-13 (no CAPTCHA, no credentials), re-confirmed again 2026-11-04
+# (project_rowan_nc_cott_already_built_dormant_2026-11-04.md).
+#
+# This fix goes one step further than the three precedents above: nc_rowan_cott.py's own date-range
+# sweep ALREADY fetched every recorded-instrument kind (deeds, mortgages, liens, judgments,
+# satisfactions) on every run, but discarded every non-deed row before a Listing was ever built from
+# it -- so even with the wall lifted, atty_rod_lien_checked/liens would have stayed genuinely
+# unbuilt. Fixed in the same pass (see that file's own module docstring CORRECTION) to classify
+# every row via the shared rod/classify.classify_rod_docs(), stamping raw['rod'] (instrument_count,
+# has_adverse_lien, has_mortgage, kinds) on every row regardless of kind -- and both Specs' producers
+# tuples now name the file. So, unlike Brunswick/Orangeburg's "sourced-not-built" outcome, Rowan
+# lands on the Lexington shape: wall removed AND already credited as built.
+
+
+def test_rowan_nc_liens_and_atty_rod_lien_checked_wall_removed():
+    """The real fix, against the real matrix file: both cells' source_status() no longer reads
+    walled, this repo's own code now names Rowan for both columns' producers (nc_rowan_cott.py,
+    fixed in the same pass to stamp raw['rod'] on every row, not just deeds), and classify_cell()
+    lands on "built-but-low-yield" -- the Lexington shape, not Brunswick/Orangeburg's
+    "sourced-not-built" -- because this fix also wired the scraper, not just the wall."""
+    m = gm.load_matrix(gm.REPO / "docs" / "county_records" / "county_records_matrix.json")
+    rowan = m[("NC", "Rowan")]
+    assert rowan["rod"]["access"] == "disclaimer_click"     # the blanket field is deliberately untouched
+    credit = gm.built_in_code()
+
+    liens_src = gm.source_status(gm.SPECS["liens"], "NC", rowan, "liens")
+    assert liens_src[:2] == ("free", "")
+    assert ("NC", "Rowan") in credit["liens"]
+    assert gm.classify_cell(gm.SPECS["liens"], 4766, 0, False, "code", liens_src) == "built-but-low-yield"
+
+    checked_src = gm.source_status(gm.SPECS["atty_rod_lien_checked"], "NC", rowan, "atty_rod_lien_checked")
+    assert checked_src[:2] == ("free", "")
+    assert ("NC", "Rowan") in credit["atty_rod_lien_checked"]
+    assert gm.classify_cell(gm.SPECS["atty_rod_lien_checked"], 4766, 0, False, "code", checked_src) == \
+        "built-but-low-yield"
+
+
+def test_rowan_nc_probate_cell_stays_walled():
+    """Explicitly out of this fix's scope: probate and atty_probate_case point at NC's statewide
+    Tyler eCourts portal (family=="probate", crec["probate"]["access"]), a completely different
+    system and JSON block from the rod-family fix above, and were NOT independently verified by
+    today's research. Both must still read walled -- a regression here would mean the fix leaked
+    into the wrong family."""
+    m = gm.load_matrix(gm.REPO / "docs" / "county_records" / "county_records_matrix.json")
+    rowan = m[("NC", "Rowan")]
+    assert rowan["probate"]["access"] == "captcha"
+    for col in ("probate", "atty_probate_case"):
+        src = gm.source_status(gm.SPECS[col], "NC", rowan, col)
+        assert src[:2] == ("walled", "CAPTCHA"), (col, src)
+
+
+def test_rowan_nc_marriage_license_unaffected():
+    """marriage_license is also family=="rod" for Rowan and has its OWN column_access entry
+    ("blocked", never re-verified this pass -- a different index on the same Cott install) -- it
+    must still read walled exactly as before this fix, since this fix touched only the liens/
+    atty_rod_lien_checked keys on the same column_access dict."""
+    m = gm.load_matrix(gm.REPO / "docs" / "county_records" / "county_records_matrix.json")
+    rowan = m[("NC", "Rowan")]
+    assert rowan["rod"]["column_access"]["marriage_license"] == "blocked"
+    src = gm.source_status(gm.SPECS["marriage_license"], "NC", rowan, "marriage_license")
+    assert src[:2] == ("walled", "bot check (Cloudflare/WAF)")
+
+
+def test_rowan_nc_lien_priority_was_already_free_unaffected():
+    """lien_priority is also family=="rod" for Rowan but has NO column_access entry of its own, so
+    it falls straight through to the blanket rod.access -- which was ALREADY "disclaimer_click" (an
+    ACCESS_FREE token) before this fix. Unlike the Brunswick/Lexington/Orangeburg precedents (whose
+    blanket access was a real wall token), this column was never walled to begin with; this fix
+    must not change that either way."""
+    m = gm.load_matrix(gm.REPO / "docs" / "county_records" / "county_records_matrix.json")
+    rowan = m[("NC", "Rowan")]
+    assert "lien_priority" not in rowan["rod"].get("column_access", {})
+    src = gm.source_status(gm.SPECS["lien_priority"], "NC", rowan, "lien_priority")
+    assert src[:2] == ("free", "")
+
+
+def test_rowan_nc_quiet_title_sheet_unaffected_by_column_access():
+    """quiet_title.county_records.where_to_look() reads the SAME blanket rod.access field
+    ("disclaimer_click") for a completely different purpose (a human-facing 'where to look' sheet)
+    -- deliberately NOT read through column_access at all. Unlike the Brunswick/Lexington/
+    Orangeburg precedents, there was never a real CAPTCHA/login wall here for this sheet to
+    preserve -- it already told a person a disclaimer click is needed, before and after this fix."""
+    from foreclosure_scraper.quiet_title import county_records as qt_cr
+    w = qt_cr.where_to_look("Rowan", "NC")
+    assert w.found and w.rod_access == "disclaimer_click"
+    assert w.rod_script_ok is False
+    assert "disclaimer" in w.rod_person_needed.lower()
+
+
+def test_rowan_nc_cott_rod_shape_satisfies_rod_checked_for_every_kind():
+    """End-to-end proof that the SCRAPER half of this fix (nc_rowan_cott.py classifying every row,
+    not just deed rows, via the shared rod/classify.classify_rod_docs()) produces exactly the
+    raw['rod'] shape scripts/gap_matrix.py's own rod_checked()/checked_columns() read for
+    atty_rod_lien_checked/liens -- the real integration point between the two halves of this fix,
+    not just that each half looks right in isolation."""
+    from foreclosure_scraper.scrapers.counties_nc import nc_rowan_cott as rowan_mod
+
+    for kind, expect_adverse, expect_mortgage in (
+        ("DEED", False, False),
+        ("D/T", False, True),
+        ("LIEN", True, False),
+        ("JUDGMENT", True, False),
+        ("SAT", False, False),
+    ):
+        row = {"kind": kind, "date_filed": "09/14/2026", "grantors": ["SMITH, JOHN"],
+               "grantees": ["ACME FINANCE"], "book_page": "100/200"}
+        li = rowan_mod._to_listing("counties_nc.nc_rowan_cott", row)
+        rod = li.raw.get("rod")
+        assert isinstance(rod, dict) and rod.get("instrument_count") == 1, (kind, rod)
+        assert rod.get("has_adverse_lien") is expect_adverse, (kind, rod)
+        assert rod.get("has_mortgage") is expect_mortgage, (kind, rod)
+        # The exact shape scripts/gap_matrix.py's rod_checked() reads (raw.rod.instrument_count):
+        assert gm.rod_checked(li.raw) is True, (kind, li.raw)
+        # checked_columns()'s own "liens" check (raw.get("rod") truthy) -- see that function's body.
+        assert bool(li.raw.get("rod")) is True, kind
 
 
 # ---------------------------------------------------------------- 2026-11-16 email (SC) no-free-source sweep
