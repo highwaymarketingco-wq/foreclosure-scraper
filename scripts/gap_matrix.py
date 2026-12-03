@@ -790,7 +790,17 @@ SPECS: dict[str, Spec] = {
                                                  # a cosmetic single-county over-credit, the same class
                                                  # the qpaybill module's own docstring already flagged
                                                  # and left alone for Horry/Sumter.
-                                                 "scrapers/counties_sc/sc_catalis_delinquent_roll.py"),
+                                                 "scrapers/counties_sc/sc_catalis_delinquent_roll.py",
+                                                 # 2026-12-03: Dare/Davie built tonight
+                                                 # (enrichment_dare_tax_search.py,
+                                                 # enrichment_davie_tax_search.py) both already write
+                                                 # raw['multi_year_delinquent_tax'] directly (confirmed
+                                                 # by grep of their own source) via
+                                                 # enrichment_ustaxdata_multiyear_tax.py's shared
+                                                 # build_block() -- same producers-tuple-omission class
+                                                 # as Moore's round-19 fix above, just never added here.
+                                                 "enrichment_dare_tax_search.py",
+                                                 "enrichment_davie_tax_search.py"),
                                       doc="raw.multi_year_delinquent_tax present; checked = the tax roll was read "
                                           "(any property-tax block on the row)"),
     "repeat_tax_loss": Spec(_S, "derived", "tax", producers=("enrichment_repeat_tax_loss.py",),
@@ -1280,13 +1290,22 @@ SPECS: dict[str, Spec] = {
                                            "scrapers/counties_sc/sc_catalis_delinquent_roll.py",
                                            # 2026-11-17 (round 18): see multi_year_delinquent_tax's
                                            # own comment above for the live evidence.
-                                           "scrapers/counties_nc/craven_tax_table.py"),
+                                           "scrapers/counties_nc/craven_tax_table.py",
+                                           # 2026-12-03: see multi_year_delinquent_tax's own comment
+                                           # above -- same Dare/Davie producers-tuple omission.
+                                           "enrichment_dare_tax_search.py",
+                                           "enrichment_davie_tax_search.py"),
                                 doc="raw.two_year_delinquent.is_two_year_plus is true; checked = tax roll read"),
     "tax_aging_surfaced": Spec(_S, "row", "tax", ledger="tax_lien|lien_registry_wall",
                                producers=("enrichment_tax_aging.py",
                                           # 2026-11-17 (round 18): see multi_year_delinquent_tax's
                                           # own comment above for the live evidence.
                                           "scrapers/counties_nc/craven_tax_table.py"),
+                               # 2026-12-03: Dare/Davie need NO separate entry here -- confirmed
+                               # (enrichment_tax_aging.py lines 136/185) it's a generic restatement
+                               # that reads ANY county's raw['multi_year_delinquent_tax'] and writes
+                               # raw['tax_aging_surfaced'] itself; already-listed and covers them
+                               # transitively the moment their multi_year_delinquent_tax write runs.
                                doc="raw.tax_aging_surfaced.status != 'current' and years_delinquent > 0; "
                                    "checked = tax roll read"),
     # SC `walls=` entry REMOVED 2026-12-02 (walled/declined audit, wf_94059dc8-e35): it was
