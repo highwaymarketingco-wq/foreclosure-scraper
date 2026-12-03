@@ -13,10 +13,6 @@ CAPTCHA / no ToS-scrape wall). Live-verified 2026-07-02:
   * Spartanburg SC — Property_Damage_Assessments/25 (1531, Palmetto+Red Cross)
     and Palmetto_Property_Damage/2 (696). Both carry Parcel_ID + full Address +
     Building_Damage + Estimated_Loss; Palmetto also carries Occupancy_type.
-  * Henderson NC — HC_DamageAssessments2024_PublicView/24 (19,571; 16,923
-    parcel-keyed). Carries PARCELID + TYPDAMAGE (Affected/Minor/Major/Destroyed)
-    + STRLOSS (structure-loss $) + HOMETYPE. No street-address column, so this
-    one joins by parcel only.
   * Buncombe NC — NC_BuncombeCnty_PPDR_Dashboard_Helene_RT2024/0 (1461). A
     Private-Property-Debris-Removal parcel join: pin + Address + the
     residential/commercial flag + service requested + ROE status.
@@ -96,6 +92,58 @@ unchecked cells remain untouched for a future pass: SC Bamberg, NC Watauga,
 SC Abbeville, SC Aiken, NC Ashe, SC Allendale, NC Mitchell, NC Alleghany, SC
 Saluda, NC Macon, SC McCormick, NC Yancey, NC Avery, SC Chester, NC
 Alexander, SC Hampton, SC Fairfield, NC Swain (all under ~690 est_rows each).
+
+HENDERSON NC CORRECTION (2026-12-02) — gap_matrix flagged Henderson NC as
+"built-but-low-yield" (~3,990 board rows, ~0 matched) and scoped it as a
+PIN<->REID crosswalk problem: damage layer keyed on the county's PIN, board's
+parcel_id on its REID. Investigated live. Both halves of that premise are
+wrong, and so is the fix it implies:
+
+  (1) The "henderson_damage_2024" source below (apTfC6SUmnNfnxuF /
+      HC_DamageAssessments2024_PublicView/24) was NEVER Henderson County, NC.
+      Its own AGOL item description says "Created for: Hillsborough County"
+      and cites Florida's Public Record Law; every sampled row's geometry
+      lands at ~27.9-28.0N/-82.1-82.6W, which is the Tampa Bay area, not
+      Hendersonville NC (~35.3N/-82.45W). "HC" is Hillsborough County, FL, not
+      Henderson County — collided on the abbreviation, and "HC_
+      DamageAssessments2024_PublicView" / the ESF3_TYPDAMAGE coded-value
+      domain is a generic FEMA ESF-3 template name many jurisdictions deploy
+      verbatim, so the title match alone was never good evidence. (Even the
+      old unit-test fixture for this source was, unknowingly, a verbatim copy
+      of a real Hillsborough FL row.) The ~0 match rate was never a key-format
+      mismatch: there is no Henderson NC row in this dataset to match, under
+      any key scheme. The source has been removed rather than "fixed," since
+      no crosswalk repairs a layer that is simply the wrong state's data.
+  (2) The live board's Henderson NC parcel_id (sampled across every
+      contributing source — nc_ptscloud_delinquent_tax, liensnc,
+      nc_heir_estate_parcels, henderson_code_violations,
+      nc_ecourts_lis_pendens, hendersonville_flood_zone_structures,
+      nc_ust_incidents, nc_dam_safety) is already a bare 10-digit PIN (e.g.
+      "9595172885", "0603526044") — the same shape as the county's own PIN
+      field, confirmed live against gisweb.hendersoncountync.gov/arcgis/rest/
+      services/Parcels/FeatureServer/0 (PIN "0506010728" vs REID "10006489" —
+      REID is the shorter, differently-scoped field). There is no PIN/REID
+      mismatch to cross over on the board side either.
+  (3) A real replacement was searched for and not found. Henderson County's
+      own ArcGIS Server (gisweb.hendersoncountync.gov) was enumerated folder
+      by folder — root, Geoprocessing, GISWeb, Permitting, Planning, Tax,
+      Utilities — and carries Parcels/Addresses/Roads/Flood_Data/
+      Landslide_Data/imagery/LIDAR/Subdivisions/Districts, nothing
+      damage-or-severity-shaped. The county's AGOL org has zero items
+      matching "damage". General AGOL search for "Henderson County NC Helene
+      damage assessment" / "... structural damage" surfaces only
+      orthoimagery, a road-assessment layer, and a StoryMap — no
+      parcel/structure-level severity dataset. Henderson NC joins the file's
+      existing 58-county "no source known" bucket; it should move there in
+      gap_matrix rather than stay "built-but-low-yield".
+  (4) If a genuine Henderson NC damage layer ever surfaces, the join source
+      to reach for is gisweb.hendersoncountync.gov's own Parcels/
+      FeatureServer/0: it carries PIN + REID + LOCATION_ADDR +
+      Centroid_Latitude/Centroid_Longitude on the same row, live-verified
+      2026-12-02, so it can crosswalk PIN<->REID directly or support a
+      lat/lng join against the board's own coordinates (99.8% of Henderson
+      NC board rows — 3,981 of 3,990 — carry both), without needing to touch
+      this enricher's matching code at all.
 """
 from __future__ import annotations
 
@@ -114,9 +162,10 @@ log = structlog.get_logger()
 
 ENV_OFF = "FORECLOSURE_HELENE_DAMAGE_OFF"
 
-#: Per-layer row ceiling. The biggest live layer (Henderson) is ~19.6k, so this
-#: is headroom, not a filter — hitting it means the layer grew past what we
-#: believe it is and the join index would be silently short.
+#: Per-layer row ceiling. The biggest live layer (Buncombe's ATC-45 placard
+#: roll) is ~11k, so this is headroom, not a filter — hitting it means the
+#: layer grew past what we believe it is and the join index would be
+#: silently short.
 _MAX_ROWS_PER_LAYER = 60000
 
 # ---- Source registry -------------------------------------------------------
@@ -162,28 +211,6 @@ SOURCES: list[dict[str, Any]] = [
         "join": ("parcel", "address"),
         "county": "Spartanburg",
         "state": "SC",
-    },
-    {
-        "key": "henderson_damage_2024",
-        "label": "Henderson County Damage Assessments 2024 (Helene)",
-        "url": (
-            "https://services.arcgis.com/apTfC6SUmnNfnxuF/arcgis/rest/services/"
-            "HC_DamageAssessments2024_PublicView/FeatureServer/24/query"
-        ),
-        "parcel_field": "PARCELID",
-        "addr_field": None,               # no street-address column on this layer
-        "damage_field": "TYPDAMAGE",
-        "loss_field": "STRLOSS",
-        "occupancy_field": "HOMETYPE",
-        "structure_field": "HOMETYPE",
-        "zip_field": None,
-        "join": ("parcel",),
-        "county": "Henderson",
-        "state": "NC",
-        # Only rows that are actually a structure damage rating are useful; the
-        # layer also holds roadway/utility inspection rows with TYPDAMAGE like
-        # "Inaccessible" and no parcel.
-        "where": "PARCELID IS NOT NULL",
     },
     {
         "key": "buncombe_ppdr",

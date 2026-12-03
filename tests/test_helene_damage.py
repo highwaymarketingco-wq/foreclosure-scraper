@@ -47,10 +47,6 @@ _SPART_PALMETTO_ROWS = [
      "Occupancy_type": "owned", "Structure_Type": "Single Family",
      "Zip_Code": "29307"},
 ]
-_HENDERSON_ROWS = [
-    {"PARCELID": "U-03-29-17-0CB-000000-00030.0", "TYPDAMAGE": "Major",
-     "STRLOSS": 154669, "HOMETYPE": "Detached Home"},
-]
 
 
 def _patch(monkeypatch, mapping):
@@ -85,16 +81,41 @@ def test_address_join_when_no_parcel(monkeypatch):
     assert li.raw["storm_damage"]["damage_level"] == "Destroyed"
 
 
-def test_henderson_parcel_only(monkeypatch):
-    _patch(monkeypatch, {"henderson_damage_2024": _HENDERSON_ROWS})
-    li = _lead(county="Henderson", state="NC",
-               parcel_id="U-03-29-17-0CB-000000-00030.0")
+def test_no_henderson_nc_source_registered(monkeypatch):
+    """Regression guard (2026-12-02): a prior 'henderson_damage_2024' entry
+    pointed at apTfC6SUmnNfnxuF/HC_DamageAssessments2024_PublicView, which is
+    Hillsborough County, FL (confirmed live: the AGOL item's own description
+    says "Created for: Hillsborough County" and cites FL public-records law;
+    every sampled row's geometry lands in the Tampa Bay area, not
+    Hendersonville NC). "HC" collided with "Henderson County" on the
+    abbreviation alone. No source in the registry may claim Henderson/NC
+    again without first re-verifying the layer's actual jurisdiction (not
+    just its title) — see the module docstring's 2026-12-02 correction for
+    what was checked and came up empty.
+    """
+    assert not any(
+        s.get("county") == "Henderson" and s.get("state") == "NC"
+        for s in mod.SOURCES
+    )
+
+
+def test_henderson_nc_lead_has_no_active_source(monkeypatch):
+    """With no real Henderson NC source registered, a Henderson-only batch
+    must fetch nothing and match nothing — not silently stamp wrong-county
+    data, and not error."""
+    fetched = []
+
+    async def fake_fetch(c, src):
+        fetched.append(src["key"])
+        return []
+
+    monkeypatch.setattr(mod, "_fetch_layer", fake_fetch)
+    li = _lead(county="Henderson", state="NC", parcel_id="9595172885")
     stats = asyncio.run(mod.enrich_with_helene_damage([li]))
-    assert stats["matched"] == 1
-    sd = li.raw["storm_damage"]
-    assert sd["damage_level"] == "Major"
-    assert sd["estimated_loss"] == 154669.0
-    assert sd["occupancy"] == "Detached Home"
+    assert fetched == []
+    assert stats["targets"] == 0
+    assert stats["matched"] == 0
+    assert "storm_damage" not in li.raw
 
 
 def test_buncombe_derives_level_from_service(monkeypatch):
