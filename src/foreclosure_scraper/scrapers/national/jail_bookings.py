@@ -372,6 +372,22 @@ ROSTERS: list[tuple[str, str, str, str]] = [
     # this pipeline). Zero new fetcher code, same subdomain.
     ("NC", "Craven", "zuercher", "pasquotank-911-nc"),
 
+    # Martin NC -- same joint Albemarle District Jail portal, flagged alongside Wake by a
+    # 2026-12-03 research pass as an unregistered held_for_agency value. Live-reconfirmed
+    # (independently, via direct curl against the real API, not just _fetch_zuercher, which
+    # discards this field): the exact string is a clean "Martin County" (no odd label prefix,
+    # unlike Craven's "CRA Craven County" above), with 5 current records, all genuine NC state
+    # holds/charges as the PRIMARY hold reason (e.g. "Pre Release Hold for Martin County",
+    # "State for Martin County", trafficking/larceny charges, sentencing entries) -- same shape
+    # as Craven, more volume. Wake was flagged by the same pass but REJECTED: its one record's
+    # primary hold is a federal ICE/INS detainer with Wake only a secondary, ancillary entry
+    # ("Wak - Wake County Sheriff", odd truncated prefix, 1 record ever) -- not real Wake County
+    # jail population, so no ROSTERS entry was added for it (a large, populous county would be
+    # a false-positive generator against this mostly-unrelated 177-name roster). Same
+    # acceptable-imprecision tradeoff as Pasquotank/Perquimans/Craven above. Zero new fetcher
+    # code, same subdomain.
+    ("NC", "Martin", "zuercher", "pasquotank-911-nc"),
+
     # Cabarrus NC — CentralSquare P2C jqGrid (classic ASP.NET/jqGrid; this instance's own footer
     # still reads "powered by Superion's P2C engine", Superion being the pre-merger predecessor
     # brand of CentralSquare -- same engine lineage as Cleveland/Lincoln above) (found via live

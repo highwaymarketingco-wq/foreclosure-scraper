@@ -420,6 +420,14 @@ ROSTERS = [
     # real held_for_agency string is "CRA Craven County" (2 current records). Flagged by jail
     # research round 2 but never actually registered until now. Zero new fetcher code.
     ("NC", "Craven", "zuercher", "pasquotank-911-nc"),
+    # Martin NC -- same joint Albemarle District Jail portal, confirmed live 2026-12-03
+    # (independently re-verified, not just taken on the research pass's word): clean
+    # "Martin County" held_for_agency string, 5 current records, all genuine NC state
+    # charges/holds as the primary reason. Wake was flagged by the same pass but rejected --
+    # its single record's primary hold is a federal ICE detainer, Wake only secondary, and the
+    # label itself ("Wak - Wake County Sheriff") is anomalous -- not real registerable data, no
+    # ROSTERS entry added. Zero new fetcher code, same subdomain.
+    ("NC", "Martin", "zuercher", "pasquotank-911-nc"),
     ("NC", "Cabarrus", "p2c_jqgrid", "https://onlineservices.cabarruscounty.us/p2c"),
     ("NC", "Iredell", "p2c_jqgrid", "https://p2c.iredellcountync.gov"),
     ("SC", "Kershaw", "zuercher", "kershaw-so-sc"),
