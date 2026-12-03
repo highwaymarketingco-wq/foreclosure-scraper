@@ -144,6 +144,80 @@ wrong, and so is the fix it implies:
       lat/lng join against the board's own coordinates (99.8% of Henderson
       NC board rows — 3,981 of 3,990 — carry both), without needing to touch
       this enricher's matching code at all.
+
+ROUND 16 — STATE/FEDERAL ANGLE RULED OUT (2026-12-02) — a research report proposed
+trying national/state-level damage sources instead of per-county GIS hunting, to
+cover the 18-county unchecked tail (Bamberg/Watauga/Abbeville/Aiken/Ashe/
+Allendale/Mitchell/Alleghany/Saluda/Macon/McCormick/Yancey/Avery/Chester/
+Alexander/Hampton/Fairfield/Swain) in one shot, or even surface parcel-level data
+the county-GIS research missed for the 40 already-checked cells. All three
+candidates were live-verified (curl/httpx only) and NONE pan out — each fails for
+a different structural reason, not a coverage gap:
+
+  * NWS Damage Assessment Toolkit (DAT) — REAL, no auth. Root:
+    services.dat.noaa.gov/arcgis/rest/services/nws_damageassessmenttoolkit/
+    DamageViewer/FeatureServer, layer 0 "Damage Points SDE" (242,063 rows
+    all-time, nationwide). But its schema (stormdate, efscale, windspeed,
+    damage_txt, dod_txt, lat/lon — NO parcel_id, NO address) confirms it is an
+    Enhanced-Fujita WIND-SURVEY point tool (the "damage indicator" method NWS
+    field teams use to estimate wind speed from trees/poles/outbuildings), not a
+    comprehensive post-hurricane structural-damage canvas — the same wrong-shape
+    category this file already ruled out for the Rutherford/McDowell/Polk
+    flood-footprint and the Union SC tornado-swath dead ends above. Queried live
+    for the Helene window (2024-09-24..10-10) across a generous NC+SC bounding
+    box: 473 points total, 85% (404) are tree-damage indicators, only 17 are
+    residential-structure indicators (FR12 / manufactured-home) in the whole
+    two-state area, and 8 of those 17 sit in central Georgia (FFC office), not
+    SC. The remainder is 0-1 isolated points per county at most (one "Roaring
+    River" tornado point in Wilkes NC — already in the 40-checked bucket — and
+    a few single CAE-office points near the Saluda/Abbeville/McCormick/
+    Edgefield area). Zero of the 18 unchecked counties get anything resembling
+    a usable dataset; this is noise, not a source.
+  * OpenFEMA v2 (fema.gov/api/open/v2/IndividualsAndHouseholdsProgramValid
+    Registrations and the sibling IHP/IA datasets) — REAL, no auth, and
+    substantial (282,707 live-confirmed rows for NC's DR-4827 alone; SC's
+    DR-4829 is comparably large). Individual-applicant rows carry genuinely
+    rich severity fields (homeDamage, destroyed, roofDamage/Amount,
+    foundationDamage/Amount, floodDamage/Amount, rpfvl/ppfvl FEMA-verified-loss
+    dollars, habitabilityRepairsRequired) — but the live schema (checked against
+    an actual returned row, every key enumerated) has NO street address, NO
+    parcel ID, and NO lat/lon; only damagedZipCode + damagedCity + county + fips.
+    This is deliberate (Privacy Act / Stafford Act redaction on individual
+    disaster-assistance records), not a coverage limitation, and it holds for
+    every dataset in this OpenFEMA family — there is no address-resolving field
+    to add on a future recheck. Fails on "parcel/structure-level" by
+    construction, same disqualifying shape as a zip/city aggregate even though
+    the underlying rows are individual-level.
+  * NC Helene Hub (nc-helene-data-nu.hub.arcgis.com) — REAL, no auth (confirmed
+    live: distinct page title "North Carolina Helene Data" + a working DCAT
+    feed listing 22 items, vs. four other guessed hub subdomains that all fall
+    back to the generic empty "ArcGIS Hub" shell). Run by an "ABLE_NU" /
+    org KUeKSLlMUcWvuPRM account (reads as a university-affiliated recovery-data
+    site, not a core NCEM/state-government brand, though it covers NC Helene
+    counties broadly). Its "Damage Assessment" catalog item is a static page
+    with zero embedded FeatureServer/MapServer references (checked the raw
+    HTML); its "Hurricane Helene Damage Assessment" item is a Survey123
+    self-report FEEDBACK FORM — the same collects-reports-publishes-nothing
+    shape already ruled out for Beaufort SC / Kershaw SC / Greenwood SC. The
+    only REAL FeatureServer layers anywhere on the site are
+    intersect_HAND_with_Helene_Counties_version2_WFL1 (NC_County boundaries +
+    HAND_County_Joined_merged) — HAND = Height Above Nearest Drainage, a
+    flood-risk model joined to county polygons, i.e. the identical
+    flood-inundation-footprint wrong shape (HAZUS-coded, no per-structure
+    damage rating, no estimated-loss field) already documented above for
+    Rutherford/McDowell/Polk. Everything else on the site (water quality, well
+    water, health-department contacts, recovery dashboards) is unrelated to
+    structural damage. No usable layer exists here at any grain.
+
+Net result: the storm_damage 18-county unchecked tail and the 40-county
+checked-dead-end bucket are BOTH UNCHANGED by this round — "no source known"
+was already the correct gap_matrix classification for all of them and stays
+correct; this was a negative result on the state/federal ANGLE itself, not a
+per-county determination, so no declined_registry entry was added (nothing here
+overrides an incorrect "sourced-not-built"/"walled" heuristic — the existing
+"no source known" classification already matches reality). No code change to
+SOURCES; the 18-county tail is still open for a future round that finds a real
+per-county or per-region GIS layer.
 """
 from __future__ import annotations
 
