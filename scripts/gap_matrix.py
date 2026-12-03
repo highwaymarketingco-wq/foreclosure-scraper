@@ -1718,12 +1718,19 @@ SPECS: dict[str, Spec] = {
                                            "scrapers/public_notices/funeral_home_rss.py",
                                            "scrapers/public_notices/obituary_feeds.py",
                                            "scrapers/public_notices/echovita_obituaries.py",
-                                           "scrapers/national/legacy_obituaries.py"),
+                                           "scrapers/national/legacy_obituaries.py",
+                                           "enrichment_richland_polaris_obituary.py"),
                                 doc="raw.obituary present or life_event == 'death'. 2026-11-11: "
                                     "producers list was stale (only 2 of 5 live obituary readers "
                                     "listed); legacy_obituaries.py was also silently uncredited "
                                     "for a separate reason until that date -- it built raw['legacy'] "
-                                    "instead of raw['obituary'], see its own module docstring."),
+                                    "instead of raw['obituary'], see its own module docstring. "
+                                    "2026-12-03: added enrichment_richland_polaris_obituary.py -- "
+                                    "SC/Richland only, a live per-owner lookup against Richland "
+                                    "Library's Polaris catalog (not a feed scraper like the other "
+                                    "five), writes raw.obituary with citation_only=True and no "
+                                    "death_date (citation-level only: who/what paper/when, not "
+                                    "the full obituary text)."),
     "atty_rod_lien_checked": Spec(_F, "row", "rod",
                                   # 2026-11-17 ("no source known" probate/liens research round):
                                   # enrichment_county_lien_sweep.py (+ the rod/county_sweeps.py it

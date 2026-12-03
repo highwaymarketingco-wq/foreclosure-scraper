@@ -1,0 +1,69 @@
+
+
+
+
+
+
+    <script type="text/javascript">
+        $(document).ready(function () {         
+            $(".c-title-detail-actions__oneclick").on("click", function (e) {
+                var id = $(this).attr('data-recordid');
+
+                $("#oneclick_" + id).addClass('c-title-detail__disable_a_href');
+                var strOK = "OK";
+                PlaceOneClickHoldRequest(id, strOK, e);
+            });
+
+            
+                        
+       });
+    </script>
+
+
+
+
+
+
+
+
+<div id="searchResultsDIV">
+
+</div>
+
+
+
+
+
+
+
+<script type="text/javascript" defer="defer">
+
+    $(document).ready(function ($) {
+        GetCloudLibraryPrivilegesWrapper("", false);
+    });
+
+    $(document).ready(function ($) {
+        GetAxis360PrivilegesWrapper("", false);
+    });
+    $(document).ready(function ($) {
+        GetOverdrivePrivilegesWrapper("", false);
+    });
+
+    $(document).ready(function ($) {
+        GetRBdigitalPrivilegesWrapper("", false);
+
+        var isPresent = document.getElementById('IsRBdigitalLicensedID');
+        if (isPresent == null) {
+            RemoveAvailabiltyForNotLicensed();
+        }
+    });
+
+    $(document).ready(function ($) {
+        GetRestrictedWrapper();
+    });
+   
+    initializeBibliographicHover();
+
+
+
+</script>
