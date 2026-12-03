@@ -905,7 +905,20 @@ SPECS: dict[str, Spec] = {
                                         # (the filename itself matches _county_patterns()'s
                                         # ['"/_]greenville(['"_.]|...) regex), no SWEEP_COUNTIES-
                                         # style precise-credit function needed.
-                                        "scrapers/counties_sc/greenville_marriage_license.py"),
+                                        "scrapers/counties_sc/greenville_marriage_license.py",
+                                        # 2026-12-03: Richland SC's MarriageLicenseCertifiedCopy
+                                        # (Probate Court's certified-copy portal, free/un-walled,
+                                        # live-verified) -- a SECOND exception to the statewide SC
+                                        # decline, but a CONFIRMATION-only shape, not a discovery
+                                        # one: the real search requires both parties' full names
+                                        # already known (both server-side required -- a deliberate
+                                        # mismatched-name live probe returned a real, dynamic "0
+                                        # licenses found", not a payment funnel), so it only fires
+                                        # on a board row whose own owner_name already names two
+                                        # full co-owners. Credited the same way as Greenville, by
+                                        # this tuple's own blanket grep ('richland' matches
+                                        # _county_patterns()'s regex the same way).
+                                        "scrapers/counties_sc/richland_marriage_license.py"),
                              doc="raw.marriage_license present",
                              ambiguity="10/1 counts the {'status': 'no_match'} wrapper as a hit; the second "
                                        "view counts only a found license; enrichment_marriage_license.py "
@@ -917,9 +930,15 @@ SPECS: dict[str, Spec] = {
                                        "SC is blanket-declined statewide (declined_registry.json: licenses "
                                        "sit with county PROBATE COURT, not the Register of Deeds this "
                                        "project's SC ROD adapters reach) EXCEPT Greenville (2026-12-03), "
-                                       "whose own site runs a free public name search at apps/MLSearch -- "
-                                       "the other 45 SC counties were not independently re-checked and stay "
-                                       "declined; no equivalent was found for Horry/Berkeley/Anderson"),
+                                       "whose own site runs a free public name search at apps/MLSearch, AND "
+                                       "Richland (2026-12-03), whose MarriageLicenseCertifiedCopy portal "
+                                       "only CONFIRMS a marriage between two already-named co-owners (both "
+                                       "full names are server-side required) rather than discovering an "
+                                       "unknown spouse the way Greenville's search can -- real yield there "
+                                       "is narrow, limited to rows whose owner_name already carries two "
+                                       "full person names. The other 44 SC counties were not independently "
+                                       "re-checked and stay declined; no equivalent was found for "
+                                       "Horry/Berkeley/Anderson"),
     "bankruptcy_stay": Spec(_S, "row", "federal", applies="bankrupt_stay_eligible", ledger="bankruptcy_stay",
                             producers=("enrichment_bankruptcy_stay.py",),
                             statewide=(("NC", "CourtListener/RECAP (federal)"), ("SC", "CourtListener/RECAP (federal)")),

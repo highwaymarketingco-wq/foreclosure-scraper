@@ -3263,6 +3263,21 @@ async def run() -> int:
     except Exception:
         log.error("greenville_marriage_license.failed", traceback=traceback.format_exc())
 
+    # Richland County SC marriage-license CONFIRMATION check (MarriageLicenseCertifiedCopy, the
+    # Probate Court's certified-copy-order portal) -- a second, separate exception to the SC
+    # statewide marriage_license decline, alongside Greenville above. Unlike Greenville's
+    # single-name discovery search, Richland's own search REQUIRES both parties' full names
+    # already known, so this only CONFIRMS a marriage between two co-owners a board row already
+    # names -- it can never discover an unknown spouse. See the module's own docstring.
+    try:
+        from .scrapers.counties_sc.richland_marriage_license import enrich_richland_marriage
+        s = await _await_capped(
+            enrich_richland_marriage(enriched), "richland_marriage_license",
+            default_s=int(float(os.environ.get("FORECLOSURE_RICHLAND_MARRIAGE_BUDGET_S", "600")) + 60))
+        if s and "skipped" not in s: enrichment_stats["richland_marriage_license"] = s
+    except Exception:
+        log.error("richland_marriage_license.failed", traceback=traceback.format_exc())
+
     # Register-of-deeds counties whose search only runs in a browser (Harris: Mecklenburg, Carteret;
     # Logan Blazor and Remote Access: Catawba, Cumberland, Union, Vance, Davie, Yadkin ...). Capped per
     # platform per run and by FORECLOSURE_NC_ROD_RENDER_BUDGET_S; every platform OFF until its env flag is 1.
