@@ -724,7 +724,14 @@ SPECS: dict[str, Spec] = {
     # overrode that per-county verdict and the gap list mislabeled Charleston's cell "walled"
     # even though its data is open and already on the board -- it now reads
     # built-not-verified (needs a verifier, not a human lane), which is what it actually is.
-    "lt_lis_pendens": Spec(_S, "feed", "court", ledger="foreclosure_rod|nc_ecourts_case|court_wall",
+    # 2026-12-03 (same-day follow-up, commit fa238109): that verifier now exists --
+    # verification/verifiers/sc_public_index_charleston.py live-rechecks exactly these rows
+    # (case number + party names against jcmsweb.charlestoncounty.org, Charleston's own
+    # plain-curl_cffi copy of the index, no stealth browser needed). Added to ledger= below so
+    # a real verification_sweep --signal sc_public_index_charleston run gets credited here
+    # instead of reading "built-not-verified" forever despite a verifier existing.
+    "lt_lis_pendens": Spec(_S, "feed", "court",
+                           ledger="foreclosure_rod|nc_ecourts_case|court_wall|sc_public_index_charleston",
                            statewide=(("NC", "NC eCourts Judgment Search (open JSON) + register indexes"),),
                            walls=(("SC", "SC Public Index gated behind an F5/Shape JS 'Client "
                                         "Challenge' bot detector (not a ToS restriction)"),),

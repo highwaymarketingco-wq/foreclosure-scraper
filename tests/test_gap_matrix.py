@@ -1290,7 +1290,8 @@ def test_sc_quiet_title_only_reaches_column_legal_notices_18_county_footprint():
 
 def test_ledger_signals_accepts_several_verifier_signals():
     assert gm.ledger_signals(gm.SPECS["lt_divorce_notice"]) == ("nc_ecourts_case", "divorce")
-    assert gm.ledger_signals(gm.SPECS["lt_lis_pendens"]) == ("foreclosure_rod", "nc_ecourts_case", "court_wall")
+    assert gm.ledger_signals(gm.SPECS["lt_lis_pendens"]) == (
+        "foreclosure_rod", "nc_ecourts_case", "court_wall", "sc_public_index_charleston")
     assert gm.ledger_signals(gm.SPECS["heir_estate"]) == ("probate_heir", "heir_roll")
     assert gm.ledger_signals(gm.SPECS["address"]) == ()
 
