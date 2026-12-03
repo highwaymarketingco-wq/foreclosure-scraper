@@ -36,13 +36,13 @@ A parcel with no record on file renders a short "CONTACT TAX OFFICE ... FOR CERT
 message instead of a table (live-confirmed both shapes 2026-11-28; see tests/fixtures/
 dare_taxcert_*.html, captured verbatim from the real site that day).
 
-THE PIN CROSSWALK (added 2026-12-03, closing most of the 84% gap above). Dare's own GeoServer
+THE PIN CROSSWALK (added 2026-12-02, closing most of the 84% gap above). Dare's own GeoServer
 WFS layer Production:tax_polygons24 -- already configured as enrichment_arcgis.NC_WFS["Dare"]
 for OTHER field enrichment (owner/value/situs via address search); its own altid/parid fields
 just were never read before this change -- carries BOTH the board's 12-digit PIN
 (altid/altidmaster) and this portal's own 9-digit tax-parcel-number (parid) on the SAME feature
 row. One CQL_FILTER altid='<pin>' GetFeature call therefore resolves the crosswalk with no
-second layer (gis_polygons) needed. Live-verified 2026-12-03 against 7 independently-pulled
+second layer (gis_polygons) needed. Live-verified 2026-12-02 against 7 independently-pulled
 PIN/parcel pairs (not just reproducing an earlier report's one sample): every pair's taxcert.php
 round-trip returned a real bill table whose owner name matched the WFS feature's own own1 field,
 including one (009547000, ROY VANCE A) with a genuine live unpaid balance. The raw PIN itself

@@ -1,5 +1,5 @@
 """enrichment_dare_tax_search.py's pure parsing against real captured responses (2026-11-28,
-tests/fixtures/dare_taxcert_*.html) plus the 2026-12-03 PIN -> 9-digit tax-parcel-number
+tests/fixtures/dare_taxcert_*.html) plus the 2026-12-02 PIN -> 9-digit tax-parcel-number
 crosswalk (crosswalk_url/parse_crosswalk_response/crosswalk_pin). See that module's docstring
 for the live site shape and the crosswalk's own live-verification evidence."""
 from __future__ import annotations
@@ -36,7 +36,7 @@ def test_parses_no_record_sentinel_as_empty():
 
 
 def test_eligible_accepts_both_the_9digit_and_the_12digit_pin_shape():
-    """2026-12-03: the 12-digit board PIN shape is now eligible too -- it gets crosswalked to a
+    """2026-12-02: the 12-digit board PIN shape is now eligible too -- it gets crosswalked to a
     9-digit tax-parcel-number inside enrich_dare_tax_search() before any fetch, rather than
     being excluded at the door the way it was before the crosswalk existed."""
     nine_digit = Listing.model_construct(state="NC", county="Dare", parcel_id="014822090",
@@ -171,7 +171,7 @@ def test_enrich_writes_dare_delinquent_tax_and_two_year_always():
 
 
 def test_enrich_crosswalks_a_12digit_pin_row_then_fetches_its_bills():
-    """2026-12-03: the end-to-end replacement for the old "skips 12-digit rows entirely"
+    """2026-12-02: the end-to-end replacement for the old "skips 12-digit rows entirely"
     behavior -- a PIN row that crosswalks successfully gets the SAME treatment a native 9-digit
     row always got, plus a `tax_parcel` breadcrumb recording the resolved value."""
     wfs_json = ('{"features": [{"properties": {"altid": "054913144650", '

@@ -13,7 +13,7 @@ atty_tax_verified_confirmed's own Spec (scripts/gap_matrix.py) carries NO produc
 all -- like every sibling tax_lien cell, it is driven purely by a ledger="tax_lien" 'confirmed'
 verdict from verification_sweep.py -- and no verifier module existed for this county at all.
 
-THE CROSSWALK (live-verified 2026-12-03, round-tripped against 7 independently-pulled
+THE CROSSWALK (live-verified 2026-12-02, round-tripped against 7 independently-pulled
 PIN/parcel pairs, not just reproducing an earlier research pass's one sample -- see
 enrichment_dare_tax_search.py's own docstring, THE PIN CROSSWALK, for the full detail). Dare's
 own GeoServer WFS layer Production:tax_polygons24 (already configured as

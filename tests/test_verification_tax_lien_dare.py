@@ -25,7 +25,7 @@ ALLPAID_HTML = (FIXTURES / "dare_taxcert_allpaid.html").read_text()
 NORECORD_HTML = (FIXTURES / "dare_taxcert_norecord.html").read_text()
 
 #: a live-shaped WFS GetFeature response: exactly one feature, the altid/parid pair this
-#: verifier's own module docstring live-verified 2026-12-03 (OT ENTERPRISES LLC)
+#: verifier's own module docstring live-verified 2026-12-02 (OT ENTERPRISES LLC)
 WFS_SINGLE_MATCH = ('{"features": [{"properties": {"altid": "054913144650", '
                     '"parid": "014822090", "own1": "OT ENTERPRISES, LLC"}}]}')
 WFS_NO_MATCH = '{"features": []}'

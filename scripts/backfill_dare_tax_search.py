@@ -4,7 +4,7 @@ tax.darecountync.gov/taxcert.php (enrichment_dare_tax_search.py) and patch raw['
 delinquent_tax'] + raw['multi_year_delinquent_tax'] + raw['two_year_delinquent'] onto the
 board. Mirrors scripts/backfill_watauga_tax_search.py's board-patch mechanics exactly.
 
-As of 2026-12-03 this reaches BOTH Dare parcel shapes: the ~50 rows already carrying the plain
+As of 2026-12-02 this reaches BOTH Dare parcel shapes: the ~50 rows already carrying the plain
 9-digit tax-parcel-number, and the ~84% carrying the board's 12-digit PIN, crosswalked live to
 their 9-digit number first (enrichment_dare_tax_search.crosswalk_pin(), that module's own
 docstring). A PIN the crosswalk cannot resolve to exactly one WFS feature is simply skipped
