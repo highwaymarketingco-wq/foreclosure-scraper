@@ -579,8 +579,41 @@ PARCEL_LAYERS: dict[str, dict] = {
         # owner_mailing, below) -- "add the layer" was never the real blocker here, a live
         # backend to query is. Do not re-check again before a few more days out from
         # 2026-12-02 (i.e. not before ~2026-12-06/07) absent a new lead.
+        #
+        # FIXED 2026-12-02 (lt_elderly_disabled round 14, later the same day as the
+        # "RE-CONFIRMED STILL DOWN AGAIN" note above -- this is the new lead that note
+        # said to wait for). The AECOM host is still genuinely dead -- nothing above is
+        # wrong -- but it turns out to be a STALE endpoint, not the county's only one.
+        # Calhoun's own official Assessor page (calhouncounty.sc.gov/node/44) links a
+        # county-run Esri Experience Builder app (AGOL item
+        # 8c841cabb5e64878b55cabf687a95688, owner shamilton@calhouncounty.sc.gov --
+        # confirmed the real SC county. NOT gis.calhouncounty.org, a same-session dead
+        # end: that domain's own MapServer lists Anniston/Jacksonville/Fort McClellan/
+        # Pelham Range layers -- Calhoun County, ALABAMA, a pure name collision, not
+        # this county). The Experience app's own data config points at a real, live,
+        # fast replacement: services5.arcgis.com/B3Zo1xqTw8CidOoF/arcgis/rest/services/
+        # WebParcels/FeatureServer/0 -- 13,905 parcels (returnCountOnly, live 2026-12-02),
+        # same TMS join key, and the IDENTICAL field names this entry's map already uses
+        # (TMS, Name1/Name2, Mailing_Address, Mailing_City_State_ZIP, Property_Address,
+        # Acres, Tot_Market_Appr, Sale_Price all present verbatim) -- so only the url
+        # below changed; the map dict needed no edits.
+        #
+        # Full 27-field schema pulled live from the new layer (the check this fix was
+        # made for): OBJECTID, TMS, Name1, Name2, Owner, Mailing_Address,
+        # Mailing_City_State, Mailing_ZIP_Code, Mailing_City_State_ZIP, Sale_Price,
+        # Sale_Date, Deed_Book, Deed_Page, Plat_Book, Plat_Page, Property_Street_Number,
+        # Property_Street_Name, Property_Address, Subdiv, District, Fire_Code, Lots,
+        # Acres, Tot_Market_Appr, Test_Date, Shape__Area, Shape__Length. No Exempt/
+        # Homestead/Senior/Disabled/Blind-shaped field anywhere -- genuinely no personal
+        # tax-exemption signal on this county's real, current, live parcel layer
+        # (declined_registry.json, SC/Calhoun/lt_elderly_disabled). This also answers
+        # the vacant_lot question the "RE-CONFIRMED STILL DOWN" notes above left open:
+        # no land_use/class field and no improvement-value-shaped field exists either
+        # (Tot_Market_Appr is the only money field, a combined total, same as before) --
+        # vacant_lot stays correctly unmapped here, now because the schema says so, not
+        # because the host is unreachable.
         "state": "SC",
-        "url": "https://gis.aecomonline.net/arcgis/rest/services/CalhounCO/Parcel/MapServer/2/query",
+        "url": "https://services5.arcgis.com/B3Zo1xqTw8CidOoF/arcgis/rest/services/WebParcels/FeatureServer/0/query",
         "id_fields": ["TMS"],
         "map": {"owner": ["Name1", "Name2"], "address": "Property_Address",
                 "owner_mailing": ["Mailing_Address", "Mailing_City_State_ZIP"],

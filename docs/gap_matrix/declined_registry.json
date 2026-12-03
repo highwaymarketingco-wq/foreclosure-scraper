@@ -6633,6 +6633,62 @@
       "reason": "Same finding as this county's lt_tax_lien entry -- tax_lien_paystar.py (the verifier this column depends on) confirmed genuinely 403-blocked live 2026-11-29, not a stale circuit-breaker state.",
       "confirmed_date": "2026-11-29",
       "confidence": "high"
+    },
+    {
+      "state": "SC",
+      "county": "Calhoun",
+      "column": "lt_elderly_disabled",
+      "reason": "The registered parcel_cache.py URL (gis.aecomonline.net/.../CalhounCO/Parcel/MapServer/2) was confirmed dead again live today (90s+ timeout, the same signature a same-day vacant_lot check also hit 5 times). Found the county's real, current replacement (linked from its own Assessor page, calhouncounty.sc.gov/node/44, via an Esri Experience Builder app) -- services5.arcgis.com/B3Zo1xqTw8CidOoF/.../WebParcels/FeatureServer/0, 13,905 live parcels -- and checked its full 27-field schema directly: no Exempt/Homestead/Senior/Disabled/Blind-shaped field anywhere. parcel_cache.py's PARCEL_LAYERS['Calhoun'] now points at this live URL (fixed the same round, benefits owner_mailing/vacant_lot too).",
+      "confirmed_date": "2026-12-02",
+      "confidence": "high"
+    },
+    {
+      "state": "SC",
+      "county": "Union",
+      "column": "lt_elderly_disabled",
+      "reason": "PARCEL_LAYERS['Union'] (a real, live layer registered earlier the same day for vacant_lot) has a 70-field schema checked live for this column: DESC1_DESC is the only field with any 'EXEMPT' value ('EXEMPT- COMMERCIAL' 96 rows, 'CEMETERY EXEMPT' 80, 'EXEMPT- RESIDENTIAL' 47, 'PARTIAL EXEMPTION' 33, alongside RESIDENTIAL/FARM/COMMERCIAL/GOVT-SCHOOL-CHURCH/INDUSTRIAL land-class codes) -- an institutional/use-class exemption, the same trap as Lancaster's EXN/EXG, not an age/disability personal homestead flag. LUV_YES_NO is the present-use (ag/forest) deferral flag, not this signal (4,816 'Y' rows track almost exactly with DESC1_DESC='FARM''s 4,818 rows).",
+      "confirmed_date": "2026-12-02",
+      "confidence": "high"
+    },
+    {
+      "state": "SC",
+      "county": "Lee",
+      "column": "lt_elderly_disabled",
+      "reason": "No dedicated parcel_cache.py layer exists, and a targeted ArcGIS Online title search ('Lee County' AND 'South Carolina' AND parcel) returned zero results. SC DNR's own live parcel-viewer directory (arcweb.dnr.sc.gov/.../SC_County_Parcel_Viewers) confirms the county's only public property system is qpublic.schneidercorp.com (AppID=913) -- live-checked today, returns an active Cloudflare Turnstile challenge ('Just a moment...', challenges.cloudflare.com referenced in the CSP header), a bot-detection gate this project does not bypass. (leeco.us, a plausible county-GIS-department guess, 301-redirects to leecountyal.gov -- Lee County, Alabama, a name collision, not this county.)",
+      "confirmed_date": "2026-12-02",
+      "confidence": "high"
+    },
+    {
+      "state": "SC",
+      "county": "Allendale",
+      "column": "lt_elderly_disabled",
+      "reason": "Same qpublic.schneidercorp.com wall as Lee/Fairfield (AppID=900, live-confirmed Cloudflare Turnstile challenge today), plus a second, independent wall: SC DNR's own parcel-viewer directory specifically flags this county login_required=yes (live-reconfirmed via a 403 on the same AppID). No dedicated parcel_cache.py layer or AGOL-indexed parcel item exists for this county (targeted title search returned zero results).",
+      "confirmed_date": "2026-12-02",
+      "confidence": "high"
+    },
+    {
+      "state": "SC",
+      "county": "McCormick",
+      "column": "lt_elderly_disabled",
+      "reason": "Two independently confirmed walls. (1) SC DNR's directory's own current URL (thinkopengis.mccormick.sc.wthtechnology.com) is the same WTH Technology 'tgis' viewer platform already declined for Dillon/Marlboro/Chesterfield/Marion/Williamsburg/Kershaw -- live-tested today, root 200 but /arcgis/rest/services and /server/rest/services both 404. (2) The one AGOL-indexed item ('Parcels - SC - McCormick County', owner GDITAdmin) is hosted on SC DOT's own smpesri.scdot.org server, which returns HTTP 499 'Token Required' on both the service root and this county's own layer (id 34) -- the same token-wall class already declined for Jasper SC.",
+      "confirmed_date": "2026-12-02",
+      "confidence": "high"
+    },
+    {
+      "state": "SC",
+      "county": "Chester",
+      "column": "lt_elderly_disabled",
+      "reason": "PARCEL_LAYERS['Chester'] (a real, live layer registered earlier the same day for vacant_lot) has only 31 fields, checked live and in full for this column: no Exempt/Homestead/Senior/Disabled/Blind-shaped field by name. The one field that could be mis-read as exemption-shaped from its name, FEAT_CODE, is a geometry/feature-type code (Parcel/Road/Railroad/Hole/Easement, live distinct-value check), not a tax-exemption flag. Chester's only other public system, beacon.schneidercorp.com (Schneider's 'Beacon' viewer, SC DNR directory AppID=217), is the same vendor family as this project's already-documented qPublic no-bulk-REST-API finding.",
+      "confirmed_date": "2026-12-02",
+      "confidence": "high"
+    },
+    {
+      "state": "SC",
+      "county": "Fairfield",
+      "column": "lt_elderly_disabled",
+      "reason": "Round 13's 2026-11-16 check used a guessed qPublic URL (403) rather than the county's real one. SC DNR's own live parcel-viewer directory gives the real URL (qpublic.schneidercorp.com AppID=796), checked properly this round: it returns an active Cloudflare Turnstile challenge ('Just a moment...', challenges.cloudflare.com in the CSP header), the same bot-detection wall confirmed today for Lee's and Allendale's AppIDs -- this corrects round 13's guess with the real URL while confirming the same underlying conclusion (qPublic+Cloudflare, now evidenced rather than assumed).",
+      "confirmed_date": "2026-12-02",
+      "confidence": "high"
     }
   ]
 }

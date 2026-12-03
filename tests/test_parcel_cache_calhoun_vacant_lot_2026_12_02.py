@@ -15,6 +15,15 @@ confirmed to exist, let alone carry real values -- there is nothing to map. Thes
 the CURRENT (unmapped) state so a later "obvious" fix -- guessing a land_use or
 improvement_value field name without a live re-check -- fails here instead of silently
 shipping an unverified mapping against a host nobody has successfully queried.
+
+UPDATED SAME DAY (lt_elderly_disabled round 14, later 2026-12-02): the AECOM host above is
+still genuinely dead -- that finding is correct and unchanged -- but it turned out to be a
+stale endpoint, not the county's only one. Calhoun's real, current parcel layer is now
+services5.arcgis.com/B3Zo1xqTw8CidOoF/.../WebParcels/FeatureServer/0 (see parcel_cache.py's
+own "FIXED 2026-12-02" note on the Calhoun entry for the live verification). Its full,
+live-checked 27-field schema still has no land_use/class or improvement-value-shaped field,
+so test_calhoun_has_no_vacant_lot_signal_mapped()'s conclusion is unchanged and still holds
+-- only the url assertion below needed updating to the new host.
 """
 from __future__ import annotations
 
@@ -25,7 +34,7 @@ def test_calhoun_entry_is_well_formed():
     cfg = pc.PARCEL_LAYERS["Calhoun"]
     assert cfg["state"] == "SC"
     assert cfg["url"].startswith("https://") and cfg["url"].endswith("/query")
-    assert cfg["url"].startswith("https://gis.aecomonline.net/")
+    assert cfg["url"].startswith("https://services5.arcgis.com/B3Zo1xqTw8CidOoF/")
     assert cfg["id_fields"], "no join key"
     assert set(cfg["map"]) <= set(pc._COLS), "map names a column the cache table does not have"
     # Calhoun was registered for the owner_mailing gap (512 board rows at 0% mailing,
