@@ -1076,9 +1076,20 @@ SPECS: dict[str, Spec] = {
                                   "covers on purpose, so still-unbuilt in-footprint counties stay visible "
                                   "as a real gap rather than being hidden along with the out-of-footprint "
                                   "ones"),
+    # 2026-12-03 (doc/xlsx source audit follow-up): walls= used to read "needs a registered
+    # login" -- technically true but misleading, since it implies any registrant gets in. Per
+    # enrichment_usps_vacancy.py's own docstring, HUD restricts USPS vacancy registration to
+    # governmental entities and non-profits with a "stated purpose" sublicense agreement -- a
+    # hard eligibility restriction this project categorically cannot pass, not a login wall a
+    # commercial actor could get past by registering. Corrected wording only; still correctly
+    # walled either way.
     "usps_vacancy": Spec(_S, "county", "usps", producers=("enrichment_usps_vacancy.py",),
-                         walls=(("NC", "HUD USPS vacancy data needs a registered login"),
-                                ("SC", "HUD USPS vacancy data needs a registered login")),
+                         walls=(("NC", "HUD USPS vacancy data is restricted to governmental/"
+                                       "non-profit registrants (eligibility wall, not a login"
+                                       " any registrant could pass)"),
+                                ("SC", "HUD USPS vacancy data is restricted to governmental/"
+                                       "non-profit registrants (eligibility wall, not a login"
+                                       " any registrant could pass)")),
                          doc="raw.usps_vacancy present"),
     "liens": Spec(_S, "row", "rod", producers=("enrichment_dew_liens.py", "enrichment_irs_lien.py",
                                                "enrichment_lien_stack.py",
