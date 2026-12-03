@@ -2455,3 +2455,112 @@ def test_jail_booking_new_fix_does_not_disturb_established_jail_booking_screen_c
     assert jb["ran"] is True and jb["target"] == jb["app"] == 1     # unchanged: the pre-existing fix
     jbn = roll["cells"][("NC", "Transylvania", "jail_booking_new")]
     assert jbn["ran"] is False and jbn["target"] == 0               # independent column, no bleed-through
+
+
+# ---------------------------------------------------------------------- 2026-12-03 SC/Charleston ROD stale-CAPTCHA fix
+#
+# A parallel verify pass (research round investigating charleston_liens_stale_status) re-checked
+# why SC/Charleston's liens-family cells read zero hits, and found the REASON given was wrong, not
+# just the wall itself: county_records_matrix.json#SC/Charleston's rod.access has read "captcha"
+# since 2026-10-07 ("the name/date search results hand off to the county's document viewer, which
+# loads reCAPTCHA"). source_status()'s family=="rod" branch reads that SAME blanket field for
+# every rod-family column with no column_access override of its own, so liens,
+# atty_rod_lien_checked AND lien_priority all read "walled (CAPTCHA)" even though this repo's own
+# rod/sc_charleston.py (commit c9a503a9, live-verified 2026-12-02 with plain curl: a real SMITH
+# search returned JSON index rows via the docviewer's Index/LoadData endpoints) traced that exact
+# flow end to end and found no CAPTCHA anywhere -- a full-text scan of every page in it, the
+# docviewer Index page included, found zero recaptcha/captcha/g-recaptcha/grecaptcha hits. The
+# only gate is the same accuracy-disclaimer checkbox the matrix record already named.
+#
+# UNLIKE the Brunswick/Lexington/Orangeburg fixes above (where a human arriving fresh still sees a
+# REAL wall and only this project's own automation -- a math-CAPTCHA OCR solver, a paid account, a
+# guest-login bypass -- proves a path past it for specific columns), Charleston's wall claim itself
+# does not hold up for ANYONE, scripted or human: there never was a CAPTCHA on this flow, so the
+# correct fix is to correct the blanket rod.access field itself (captcha -> disclaimer_click, the
+# same token already used for Abbeville/Barnwell/Berkeley/Colleton/... on the same shape of
+# disclaimer-click-then-free-search platform), not to add a narrow column_access carve-out. This
+# also fixes quiet_title.county_records.where_to_look()'s human-facing sheet, which reads the SAME
+# field for a different purpose: it was telling an attorney Charleston's register sits behind "a
+# CAPTCHA ... stands in front of the search", which was never true either.
+#
+# rod.column_access still marks marriage_license "blocked" (SC marriage licenses come from the
+# probate court, not this register, per the matrix's own notes -- a different office, a different
+# fact, untouched by this fix) and crec["probate"] (a completely separate JSON block/family) was
+# already "free" before and after. The flag that gates rod/sc_charleston.py itself
+# (SC_ROD_CONFIG[("SC", "Charleston")], default "0" in enrichment_generic_rod.py) is deliberately
+# NOT touched by this fix -- flipping it on is a standing human go-live decision, same as every
+# other first-time platform addition in that registry, not something a classification fix decides.
+
+def test_charleston_sc_rod_access_corrected_from_captcha():
+    """The real fix, against the real matrix file: the blanket field itself changes, unlike the
+    Brunswick/Lexington/Orangeburg precedents where it was deliberately left alone."""
+    m = gm.load_matrix(gm.REPO / "docs" / "county_records" / "county_records_matrix.json")
+    charleston = m[("SC", "Charleston")]
+    assert charleston["rod"]["access"] == "disclaimer_click"
+    assert charleston["rod"]["free_name_search"] == "yes"
+
+
+def test_charleston_sc_liens_family_walls_removed():
+    """liens, atty_rod_lien_checked and lien_priority are all family=="rod" with no column_access
+    entry of their own for Charleston -- all three fall through to the blanket field, so all three
+    must stop reading walled once it is corrected (not just the two the original research flagged)."""
+    m = gm.load_matrix(gm.REPO / "docs" / "county_records" / "county_records_matrix.json")
+    charleston = m[("SC", "Charleston")]
+    for col in ("liens", "atty_rod_lien_checked", "lien_priority"):
+        src = gm.source_status(gm.SPECS[col], "SC", charleston, col)
+        assert src[:2] == ("free", ""), (col, src)
+
+
+def test_charleston_sc_liens_and_atty_rod_lien_checked_land_on_built_but_low_yield():
+    """This repo's own enrichment_generic_rod.py SC_ROD_CONFIG dict already names
+    ("SC", "Charleston") for the sc_charleston platform -- built_in_code() credits liens and
+    atty_rod_lien_checked "code" for this county, so with the wall gone classify_cell() lands on
+    "built-but-low-yield" (code genuinely reaches this county; it just hasn't been run against
+    real board owners yet), not "sourced-not-built"."""
+    m = gm.load_matrix(gm.REPO / "docs" / "county_records" / "county_records_matrix.json")
+    charleston = m[("SC", "Charleston")]
+    credit = gm.built_in_code()
+    for col in ("liens", "atty_rod_lien_checked"):
+        assert ("SC", "Charleston") in credit[col]
+        src = gm.source_status(gm.SPECS[col], "SC", charleston, col)
+        assert gm.classify_cell(gm.SPECS[col], 1000, 0, False, "code", src) == "built-but-low-yield"
+
+
+def test_charleston_sc_lien_priority_lands_on_sourced_not_built():
+    """lien_priority's only producer (rod/enrich.py) does not name Charleston -- built_in_code()
+    correctly does NOT credit it "code" here, so even with the wall gone this cell lands on
+    "sourced-not-built" (a free source exists; nothing reads it for this derived column yet), an
+    honest class, not "built-but-low-yield"."""
+    m = gm.load_matrix(gm.REPO / "docs" / "county_records" / "county_records_matrix.json")
+    charleston = m[("SC", "Charleston")]
+    assert ("SC", "Charleston") not in gm.built_in_code()["lien_priority"]
+    src = gm.source_status(gm.SPECS["lien_priority"], "SC", charleston, "lien_priority")
+    assert gm.classify_cell(gm.SPECS["lien_priority"], 1000, 0, False, "no", src) == "sourced-not-built"
+
+
+def test_charleston_sc_marriage_license_and_probate_unaffected():
+    """marriage_license keeps its own column_access=="blocked" override (a different office's
+    system, not re-verified by this pass) and crec["probate"] is a completely separate JSON block
+    -- neither must move just because the rod-family blanket field was corrected."""
+    m = gm.load_matrix(gm.REPO / "docs" / "county_records" / "county_records_matrix.json")
+    charleston = m[("SC", "Charleston")]
+    assert charleston["rod"]["column_access"]["marriage_license"] == "blocked"
+    ml_src = gm.source_status(gm.SPECS["marriage_license"], "SC", charleston, "marriage_license")
+    assert ml_src[0] == "walled" and ml_src[1] != "CAPTCHA"      # still blocked, just not via the rod CAPTCHA path
+    assert charleston["probate"]["access"] == "open"
+    for col in ("probate", "atty_probate_case"):
+        src = gm.source_status(gm.SPECS[col], "SC", charleston, col)
+        assert src[0] == "free"
+
+
+def test_charleston_sc_quiet_title_sheet_no_longer_claims_a_captcha():
+    """quiet_title.county_records.where_to_look() reads this SAME rod.access field for a
+    human-facing 'where to look' sheet. UNLIKE the Lexington/Orangeburg precedents (where the
+    sheet is deliberately left showing a real login wall a human still hits), Charleston's old
+    CAPTCHA claim was never true for a human either -- the sheet must now say so, not keep
+    repeating a debunked claim just because gap_matrix's own view changed."""
+    from foreclosure_scraper.quiet_title import county_records as qt_cr
+    w = qt_cr.where_to_look("Charleston", "SC")
+    assert w.found and w.rod_access == "disclaimer_click"
+    assert "captcha" not in w.rod_person_needed.lower()
+    assert "disclaimer" in w.rod_person_needed.lower()
