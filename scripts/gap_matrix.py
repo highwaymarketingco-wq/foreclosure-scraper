@@ -1579,9 +1579,21 @@ SPECS: dict[str, Spec] = {
                              # inside its own 180.0s `timeout_s` -- 5,080 live cases -> 2,789 real leads,
                              # landed via the new `scripts/land_charleston_energov_history.py`. Same shape
                              # as `project_round8_sources_landed_2026-11-16.md`: "wired wasn't run."
+                             # 2026-12-03: added scrapers/counties_nc/cityofgreenvillenc_code_enforcement.py
+                             # (Pitt County -- City of Greenville EnerGov self-service Code Cases).
+                             # Scope is Greenville city + adjacent ETJ, not full unincorporated Pitt
+                             # County (see that module's own docstring) -- do not read a "built" cell
+                             # for Pitt here as full-county coverage. The module's search backend was
+                             # confirmed live-broken (unconditional HTTP 500) the night it was built,
+                             # so it ships 0 real rows today; same reason this tuple already carries
+                             # asheville_code_enforcement.py (also currently 0-emitting) above --
+                             # a wired-but-not-yet-returning-data source still belongs in this tuple
+                             # so it reads as "built" rather than "no source known" the moment either
+                             # backend heals.
                              producers=("enrichment_code_enforcement.py", "enrichment_charlotte_code.py",
                                         "enrichment_greensboro_code.py", "scrapers/counties_nc/asheville_code_enforcement.py",
                                         "scrapers/counties_nc/gastonia_code_enforcement.py",
+                                        "scrapers/counties_nc/cityofgreenvillenc_code_enforcement.py",
                                         "scrapers/counties_sc/charleston_energov_history.py",
                                         "scrapers/counties_generic/arcgis_distress_layers.py"),
                              doc="raw.code_enforcement condemned/has_open/severe (or True); checked = wrapper present"),
