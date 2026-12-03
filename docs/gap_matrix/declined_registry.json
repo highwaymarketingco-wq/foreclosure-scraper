@@ -6689,6 +6689,14 @@
       "reason": "Round 13's 2026-11-16 check used a guessed qPublic URL (403) rather than the county's real one. SC DNR's own live parcel-viewer directory gives the real URL (qpublic.schneidercorp.com AppID=796), checked properly this round: it returns an active Cloudflare Turnstile challenge ('Just a moment...', challenges.cloudflare.com in the CSP header), the same bot-detection wall confirmed today for Lee's and Allendale's AppIDs -- this corrects round 13's guess with the real URL while confirming the same underlying conclusion (qPublic+Cloudflare, now evidenced rather than assumed).",
       "confirmed_date": "2026-12-02",
       "confidence": "high"
+    },
+    {
+      "state": "NC",
+      "county": "Franklin",
+      "column": "atty_tax_verified_confirmed",
+      "reason": "Round 62 (2026-11-19) already declined Franklin's multi_year_delinquent_tax/two_year_delinquent/tax_aging_surfaced/rollback_exposure on www.franklincountytax.us (iasWorld commonsearch.aspx?mode=realprop: board parcel_ids are GIS-PIN-shaped, e.g. \"1873-40-1402\"/\"2831-72-7238\", unlike the portal's own short PARID; every sampled PIN, dashed and undashed, returned zero results). atty_tax_verified_confirmed shares the identical blocker by direct mechanism, not analogy: its own Spec (gap_matrix.py) only ever fires from a tax_lien verdict of confirmed/refuted/stale -- it is never independently produced by any scraper -- and no tax_lien verifier exists for Franklin (no tax_lien_franklin.py; Franklin is absent from every generic/shared verifier's county list: tax_lien_itspublic.py, nc_avalon_tax.py, union_delinquent_tax.py, craven_tax_table.py). Re-verified live and independently twice more since the Round 62 finding: (1) 2026-12-02, full frmMainSubmit('Search') mechanics replicated (hdAction=Search, POST to CommonSearch.aspx?mode=REALPROP, not the lowercase GET-seed mode), 5 POSTs across both sampled GIS-PINs (dashed/undashed) all returned the blank-form-re-render signature (no grid, no DXEmptyRow, no \"Displaying\" count) this iasWorld page type uses for \"no match\"; (2) 2026-12-03, re-ran the same real-mechanics POST fresh (new httpx session, no cached state) against \"1873-40-1402\" dashed and undashed -- identical zero-match signature both times (HTTP 200, inpParid echoed back, no grid/DXEmptyRow/Displaying marker). No ArcGIS REST/AGOL bridge exists under Franklin's domain either (see this registry's own condemned/vacancy/vacant entries, 2026-11-17, two targeted searches, clean dead end), so there is no Craven-style bulk workaround, and the project's own convention forbids owner-name matching for this verifier class (would attach one person's bill history to a different lead). No GIS-PIN<->PARID crosswalk was found or is guessed; absent one, this column cannot resolve for Franklin.",
+      "confirmed_date": "2026-12-03",
+      "confidence": "high"
     }
   ]
 }
