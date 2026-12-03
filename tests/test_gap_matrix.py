@@ -846,13 +846,20 @@ def test_county_lien_sweep_lien_credit_reads_real_registry_not_text():
     2026-11-29: SC/Lexington joined as a real lien job -- CountyFusionReader("Lexington"), the
     same zero-credential guest mechanism as Sumter's (live-verified: guest login succeeds on
     countyfusion14.govos.com even though that tenant's page renders no visible guest button;
-    342 real adverse instruments swept in a 180-day window). 32 -> 33."""
+    342 real adverse instruments swept in a 180-day window). 32 -> 33.
+
+    2026-12-02: SC/Orangeburg joined too -- OrangeburgScrodReader (commit 30720248, the
+    Orangeburg lien-sweep registration from the same-day walled/declined-audit cheap-fixes
+    batch), a sync httpx reader for www.orangeburgscrod.org live-verified with 109 real records
+    (81 FederalLiens + 28 MechLiens). This general test's hardcoded total count was never bumped
+    when that registration landed -- only the Orangeburg-specific test
+    (test_orangeburg_sc_liens_and_atty_rod_lien_checked_wall_removed) was fixed at the time. 33 -> 34."""
     credit = gm._county_lien_sweep_lien_credit()
     assert ("NC", "Johnston") not in credit, "Johnston has a marriage job only, no lien job"
-    assert len(credit) == 33
+    assert len(credit) == 34
     for st, co in (("NC", "Orange"), ("NC", "Stanly"), ("NC", "Surry"), ("NC", "Beaufort"),
                    ("NC", "Watauga"), ("NC", "Burke"), ("NC", "Lincoln"), ("NC", "Henderson"),
-                   ("SC", "Sumter"), ("SC", "Lexington"), ("SC", "Oconee")):
+                   ("SC", "Sumter"), ("SC", "Lexington"), ("SC", "Oconee"), ("SC", "Orangeburg")):
         assert (st, co) in credit, f"{st}/{co} has a real lien job in SWEEP_COUNTIES"
 
 
