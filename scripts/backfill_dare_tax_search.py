@@ -2,9 +2,13 @@
 """Backfill: fetch each eligible NC Dare parcel's real-estate tax bill history LIVE from
 tax.darecountync.gov/taxcert.php (enrichment_dare_tax_search.py) and patch raw['dare_
 delinquent_tax'] + raw['multi_year_delinquent_tax'] + raw['two_year_delinquent'] onto the
-board. Mirrors scripts/backfill_watauga_tax_search.py's board-patch mechanics exactly --
-see that script and enrichment_dare_tax_search.py's own docstring for why this only ever
-touches the ~50 Dare rows with a 9-digit (not 12-digit PIN) parcel_id.
+board. Mirrors scripts/backfill_watauga_tax_search.py's board-patch mechanics exactly.
+
+As of 2026-12-03 this reaches BOTH Dare parcel shapes: the ~50 rows already carrying the plain
+9-digit tax-parcel-number, and the ~84% carrying the board's 12-digit PIN, crosswalked live to
+their 9-digit number first (enrichment_dare_tax_search.crosswalk_pin(), that module's own
+docstring). A PIN the crosswalk cannot resolve to exactly one WFS feature is simply skipped
+(stats['crosswalk_misses']), same as before this change for any other ineligible row.
 
 Usage:
     python scripts/backfill_dare_tax_search.py --dry-run --max-rows 10
@@ -76,8 +80,8 @@ def main() -> int:
 
     docs = REPO / "docs"
     candidates, before = _collect_candidates(docs, args.max_rows)
-    print(f"NC Dare candidates with a 9-digit parcel_id, not yet fetched: {len(candidates):,} "
-          f"(this invocation capped at --max-rows {args.max_rows:,})")
+    print(f"NC Dare candidates (9-digit or 12-digit-PIN parcel_id), not yet fetched: "
+          f"{len(candidates):,} (this invocation capped at --max-rows {args.max_rows:,})")
     if not candidates:
         print("\nnothing to do.")
         return 0
