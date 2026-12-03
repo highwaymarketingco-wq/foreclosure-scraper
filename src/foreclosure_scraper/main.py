@@ -3249,6 +3249,20 @@ async def run() -> int:
     except Exception:
         log.error("register_checks.failed", traceback=traceback.format_exc())
 
+    # Greenville County SC marriage-license search (apps/MLSearch, the Clerk/Probate Court's own
+    # portal -- NOT the appsAS400/Probate app greenville_probate.py reads). marriage_license is
+    # blanket-declined for the rest of SC (SC marriage licenses sit with the county PROBATE COURT,
+    # never the Register of Deeds this project's SC ROD adapters reach); Greenville is the one
+    # confirmed exception with a real, free, un-walled name search. See the module's own docstring.
+    try:
+        from .scrapers.counties_sc.greenville_marriage_license import enrich_greenville_marriage
+        s = await _await_capped(
+            enrich_greenville_marriage(enriched), "greenville_marriage_license",
+            default_s=int(float(os.environ.get("FORECLOSURE_GREENVILLE_MARRIAGE_BUDGET_S", "600")) + 60))
+        if s and "skipped" not in s: enrichment_stats["greenville_marriage_license"] = s
+    except Exception:
+        log.error("greenville_marriage_license.failed", traceback=traceback.format_exc())
+
     # Register-of-deeds counties whose search only runs in a browser (Harris: Mecklenburg, Carteret;
     # Logan Blazor and Remote Access: Catawba, Cumberland, Union, Vance, Davie, Yadkin ...). Capped per
     # platform per run and by FORECLOSURE_NC_ROD_RENDER_BUDGET_S; every platform OFF until its env flag is 1.

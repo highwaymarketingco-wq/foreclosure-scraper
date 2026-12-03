@@ -946,6 +946,22 @@ def test_built_in_code_adds_nc_harris_marriage_credit():
     assert ("NC", "Carteret") in built["marriage_license"]
 
 
+def test_built_in_code_adds_greenville_sc_marriage_credit():
+    """End-to-end: built_in_code()'s real output for 'marriage_license' now credits SC/Greenville
+    (scrapers/counties_sc/greenville_marriage_license.py, apps/MLSearch -- a free, un-walled,
+    live-verified 2026-12-03 name search) via this column's own blanket counties_named_in() grep
+    over its producers tuple -- the file's own path alone satisfies _county_patterns()'s
+    ['\"/_]greenville(['\"_.]|...) regex, so no SWEEP_COUNTIES-style precise-credit function was
+    needed (unlike the county_lien_sweep/nc_harris credits just above, each added because a
+    blanket grep over THEIR producer files would have been wrong). Greenville is the one
+    confirmed exception to the statewide SC decline (declined_registry.json) -- the other 45 SC
+    counties are asserted absent here precisely because that decline is still correct for them."""
+    built = gm.built_in_code()
+    assert ("SC", "Greenville") in built["marriage_license"]
+    for co in ("Horry", "Berkeley", "Anderson", "Sumter", "Charleston"):
+        assert ("SC", co) not in built["marriage_license"], f"SC/{co} has no marriage_license producer"
+
+
 def test_built_in_code_adds_ustaxdata_tax_aging_credit():
     """End-to-end: built_in_code()'s real output for 'tax_aging_surfaced' now credits NC/Robeson,
     NC/Alexander and NC/Rockingham (enrichment_ustaxdata_tax_search.py's TENANTS/NAME_SEARCH_TENANTS

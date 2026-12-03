@@ -897,7 +897,15 @@ SPECS: dict[str, Spec] = {
                                         # _COUNTY_LIEN_SWEEP_REL's own docstring in built_in_code()
                                         # for why its county credit is read from SWEEP_COUNTIES
                                         # directly rather than via this tuple's own blanket grep.
-                                        "enrichment_county_lien_sweep.py", "rod/county_sweeps.py"),
+                                        "enrichment_county_lien_sweep.py", "rod/county_sweeps.py",
+                                        # 2026-12-03: Greenville SC's apps/MLSearch (Clerk/Probate
+                                        # Court marriage-license name search, free/un-walled, live-
+                                        # verified) -- the one real exception to the statewide SC
+                                        # decline below. Credited by this tuple's own blanket grep
+                                        # (the filename itself matches _county_patterns()'s
+                                        # ['"/_]greenville(['"_.]|...) regex), no SWEEP_COUNTIES-
+                                        # style precise-credit function needed.
+                                        "scrapers/counties_sc/greenville_marriage_license.py"),
                              doc="raw.marriage_license present",
                              ambiguity="10/1 counts the {'status': 'no_match'} wrapper as a hit; the second "
                                        "view counts only a found license; enrichment_marriage_license.py "
@@ -905,7 +913,13 @@ SPECS: dict[str, Spec] = {
                                        "the 6 Cott counties enrichment_register_checks.py's marriage-index "
                                        "search reaches. Buncombe has none: its only marriage lane depended "
                                        "on the retired module, and enrichment_aumentum_rod.py's own fetch "
-                                       "discards the marriage rows it already pulls (2026-10-16 gap-sweep)"),
+                                       "discards the marriage rows it already pulls (2026-10-16 gap-sweep). "
+                                       "SC is blanket-declined statewide (declined_registry.json: licenses "
+                                       "sit with county PROBATE COURT, not the Register of Deeds this "
+                                       "project's SC ROD adapters reach) EXCEPT Greenville (2026-12-03), "
+                                       "whose own site runs a free public name search at apps/MLSearch -- "
+                                       "the other 45 SC counties were not independently re-checked and stay "
+                                       "declined; no equivalent was found for Horry/Berkeley/Anderson"),
     "bankruptcy_stay": Spec(_S, "row", "federal", applies="bankrupt_stay_eligible", ledger="bankruptcy_stay",
                             producers=("enrichment_bankruptcy_stay.py",),
                             statewide=(("NC", "CourtListener/RECAP (federal)"), ("SC", "CourtListener/RECAP (federal)")),
