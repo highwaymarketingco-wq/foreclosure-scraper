@@ -740,9 +740,33 @@ SPECS: dict[str, Spec] = {
     "lt_hoa_sale": Spec(_S, "feed", "notices", statewide=NOTICES, doc="listing_type == hoa_sale",
                         ambiguity="10/2 note: a working source exists but its rows are typed foreclosure_sale"),
     "lt_distressed": Spec(_S, "feed", "county_layers", doc="listing_type == distressed (generic distress layers)"),
+    # 2026-12-03 (gap_matrix classification audit, follow-up to the lt_lis_pendens/Charleston fix
+    # above): walls= used to read "SC family-court index (Public Index/FCCMS) terms forbid
+    # automation" -- inaccurate on two counts. (1) ToS framing: this project's standing policy
+    # never treats robots.txt/ToS alone as a wall. (2) FCCMS itself is not walled at all --
+    # enrichment_sc_divorce.py already queries it live, default-on, for all 46 SC counties (its
+    # own docstring documents a compliant, free, no-CAPTCHA/login/paywall PublicPersonSearch
+    # flow), which is exactly why the sibling "divorce" Spec's SC wall was removed outright on
+    # 2026-12-02 (see that Spec's own comment above). The real, structural reason this COLUMN (a
+    # feed of NEW listing_type==divorce_notice leads, unlike the "divorce" Spec's augmentation of
+    # an already-known lead) stays unbuilt: FCCMS's PublicPersonSearch only looks up a PARTY NAME
+    # already on hand -- it is not a bulk/date-indexed feed and cannot surface a new lead with no
+    # existing owner_name to search. The other candidate source, SC Public Index
+    # (publicindex.sccourts.org), is a separate, foreclosure-focused portal -- confirmed by
+    # sc_public_index_lis_pendens.py's own docstring, which hardcodes Circuit Court/Common
+    # Pleas/case-subtype "420 Foreclosure"; nothing in this codebase confirms it even carries a
+    # Family Court / domestic-relations option -- and is gated behind the same F5/Shape JS
+    # "Client Challenge" bot detector as the lis_pendens fix above: a technical wall, not a ToS
+    # one. No walls_except carve-out applies here (unlike lis_pendens/Charleston): this is a
+    # uniform SC-wide gap with no per-county exception, so only the wording changes.
     "lt_divorce_notice": Spec(_S, "feed", "court", ledger="nc_ecourts_case|divorce",
                               statewide=(("NC", "NC eCourts Judgment Search (open JSON)"),),
-                              walls=(("SC", "SC family-court index (Public Index/FCCMS) terms forbid automation"),),
+                              walls=(("SC", "no public bulk/date-indexed feed of SC family-court "
+                                            "filings for NEW-lead discovery: FCCMS supports only "
+                                            "name-lookup of an already-known person, and SC "
+                                            "Public Index (a separate, foreclosure-focused "
+                                            "portal) is gated behind an F5/Shape JS 'Client "
+                                            "Challenge' bot detector, not a ToS restriction"),),
                               doc="listing_type == divorce_notice"),
     "lt_probate_notice": Spec(_S, "feed", "notices", statewide=NOTICES, ledger="probate_heir|court_wall", verify_family="probate", doc="listing_type == probate_notice"),
     "lt_estate_lead": Spec(_S, "feed", "probate", ledger="probate_heir|heir_roll|court_wall", verify_family="probate", doc="listing_type == estate_lead"),

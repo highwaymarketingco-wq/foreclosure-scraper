@@ -1675,15 +1675,62 @@ def test_divorce_nc_statewide_free_unaffected_by_sc_wall_removal():
     assert gm.source_status(gm.SPECS["divorce"], "NC", None) == ("free", "", "statewide: NC eCourts Judgment Search (open JSON)")
 
 
-def test_lt_divorce_notice_sc_wall_is_untouched():
+def test_lt_divorce_notice_sc_wall_verdict_unaffected_by_divorce_spec_fix():
     """lt_divorce_notice is a DIFFERENT column (scope='feed', the listing-type itself, not the
     row-level divorce signal) with its OWN separate walls= entry and its own still-open
     question (46 empty cells, a genuinely unbuilt feed per the same audit) -- explicitly out of
-    this fix's scope. It must still read walled for SC; this fix touches only the 'divorce'
-    Spec."""
-    assert dict(gm.SPECS["lt_divorce_notice"].walls).get("SC") == \
-        "SC family-court index (Public Index/FCCMS) terms forbid automation"
+    the 2026-12-02 divorce-Spec fix's scope. It must still read walled for SC; that fix touched
+    only the 'divorce' Spec. (The wall's WORDING was separately corrected 2026-12-03 -- see the
+    wording-accuracy tests below -- but the walled VERDICT itself is unchanged by either fix.)"""
     assert gm.source_status(gm.SPECS["lt_divorce_notice"], "SC", None)[0] == "walled"
+
+
+# ---------------------------------------------------------------- 2026-12-03 lt_divorce_notice (SC) wall wording fix
+#
+# Same bug class as the lt_lis_pendens/Charleston fix below, found by the same gap_matrix
+# classification audit pass: lt_divorce_notice's SC walls= entry read "SC family-court index
+# (Public Index/FCCMS) terms forbid automation" -- inaccurate on two counts. (1) ToS framing:
+# this project's standing policy never treats robots.txt/ToS alone as a wall. (2) FCCMS itself
+# is not walled at all -- enrichment_sc_divorce.py already queries it live, default-on, for all
+# 46 SC counties (its own docstring documents a compliant, free, no-CAPTCHA/login/paywall
+# PublicPersonSearch flow), which is exactly why the sibling "divorce" Spec's SC wall was
+# removed outright on 2026-12-02 (the tests immediately above). The real, structural reason
+# THIS column (a feed of NEW listing_type==divorce_notice leads, unlike the "divorce" Spec's
+# augmentation of an already-known lead) stays unbuilt: FCCMS's PublicPersonSearch only looks
+# up a party name already on hand -- it cannot surface a new lead with no existing owner_name
+# to search -- and the other candidate, SC Public Index, is a separate, foreclosure-focused
+# portal (sc_public_index_lis_pendens.py's own docstring hardcodes Circuit Court/Common
+# Pleas/case-subtype "420 Foreclosure"; nothing confirms it even has a family-court option)
+# gated behind the same F5/Shape JS "Client Challenge" bot detector as the lis_pendens fix
+# below -- a technical wall, not a ToS one. Unlike lis_pendens/Charleston, this is a uniform
+# SC-wide gap with no per-county exception, so no walls_except carve-out is added here --
+# wording only.
+
+def test_lt_divorce_notice_sc_wall_wording_is_accurate_not_tos():
+    """The wall text must no longer claim a ToS/terms objection (this project's standing policy:
+    ToS/robots.txt alone is never a wall) and must name the real structural mechanism instead."""
+    wall = dict(gm.SPECS["lt_divorce_notice"].walls).get("SC")
+    assert wall is not None
+    assert "terms forbid" not in wall.lower()
+    assert "fccms" in wall.lower() or "name-lookup" in wall.lower()
+    assert "f5" in wall.lower() or "shape" in wall.lower() or "bot" in wall.lower()
+
+
+def test_lt_divorce_notice_sc_still_walled_no_carve_out():
+    """Unlike lis_pendens/Charleston, this column's SC gap is uniform across all 46 counties --
+    no walls_except carve-out applies, so every SC county (and a county missing from the
+    matrix) reads walled the same way."""
+    assert gm.SPECS["lt_divorce_notice"].walls_except == ()
+    spartanburg = {"state": "SC", "county": "Spartanburg"}
+    assert gm.source_status(gm.SPECS["lt_divorce_notice"], "SC", spartanburg)[0] == "walled"
+    assert gm.source_status(gm.SPECS["lt_divorce_notice"], "SC", None)[0] == "walled"
+
+
+def test_lt_divorce_notice_nc_statewide_unaffected_by_wording_fix():
+    """NC's own statewide= entry (eCourts Judgment Search) was never conditioned on the SC
+    wall; guard against the wording edit having widened or narrowed it."""
+    assert gm.source_status(gm.SPECS["lt_divorce_notice"], "NC", None) == \
+        ("free", "", "statewide: NC eCourts Judgment Search (open JSON)")
 
 
 # ---------------------------------------------------------------- 2026-12-03 lis_pendens (SC/Charleston) wall sweep
