@@ -86,6 +86,7 @@ import asyncio
 import base64
 import hashlib
 import html
+import json
 import math
 import re
 import zipfile
@@ -687,6 +688,30 @@ ROSTERS: list[tuple[str, str, str, str]] = [
     # surrounding JS -- they never gate this page's own data. See _fetch_georgetown's own
     # docstring for the full field shape and historical-inclusive scope rationale.
     ("SC", "Georgetown", "georgetown_bookings", "https://www.gcsheriff.org/enforcement-division/booking-and-release/"),
+
+    # Beaufort SC -- bespoke county-built DataTables app, no vendor-product match (not
+    # Zuercher/P2C/Citizen Connect/Tyler/anything else in this file). Found 2026-12-02 by a
+    # dedicated jail research pass after confirming no existing ROSTERS entry reaches this
+    # county under any guise (checked the Jasper arcgis joint-tenancy angle specifically --
+    # live-queried that FeatureServer's own Agency field, only value is "JCDC", no Beaufort
+    # rows -- and every SC Zuercher/Citizen-Connect tenant already wired, all single-county).
+    # Live-reconfirmed independently 2026-12-02 (not just trusted from the research report):
+    # GET https://apps.beaufortcountysc.gov/inmate-inquiry/?source=current-name returns HTTP
+    # 200, 225 current in-custody records, each one's full JSON pre-embedded server-side in
+    # `window.beaufortMugshotsData = [...]` -- no AJAX call needed, just regex-extract +
+    # json.loads. A bare curl / python-requests default UA gets HTTP 403 (server:
+    # awselb/2.0) -- confirmed this is a trivial "UA must start with Mozilla" filter, nothing
+    # more (curl -A "Mozilla/5.0" alone, no cookies/session, -> 200); this file's own
+    # curl_cffi chrome impersonation clears it with zero special-casing. robots.txt is wide
+    # open (Disallow: empty). Richer schema than most vendors here: full DOB on every row,
+    # full street address (cityStateZip + street -- uncommon among existing vendors),
+    # height/weight, two independent real numeric ids (bookingNumber/inmateNumber, either
+    # usable as book_id), and a properly multi-agency/multi-charge arrests[] structure (one
+    # record can span 2+ arresting agencies, each with its own officer + charges[], live-
+    # verified e.g. AHLERS ANDREW MICHAEL, booked 11/19/26 13:42, released 11/23/26 15:44,
+    # Bluffton PD habitual-traffic-offender charge + a separate Beaufort Co SO domestic-
+    # violence arrest). See _fetch_beaufort_mugshots' own docstring for the full field shape.
+    ("SC", "Beaufort", "beaufort_mugshots", "https://apps.beaufortcountysc.gov/inmate-inquiry/"),
 ]
 
 # ROUND 15 DCN WIDENING + NEWLY-LIVE-PORTAL RECHECK (2026-11-17) -- gap_matrix
@@ -4845,6 +4870,198 @@ async def _fetch_georgetown(target: str) -> list[dict]:
     return out
 
 
+# ---------------------------------------------------------------------------
+# Beaufort SC -- bespoke county-built DataTables app (own JSON embedded
+# server-side inline, no vendor-product match; see ROSTERS entry above)
+# ---------------------------------------------------------------------------
+
+_BEAUFORT_DATA_RE = re.compile(r"window\.beaufortMugshotsData\s*=\s*(\[.*?\]);", re.S)
+
+
+def _beaufort_datetime(date_str: str | None, time_str: str | None) -> str | None:
+    """Combine this vendor's separate 'MM/DD/YY' date + 'HH:MM' (24h) time strings into one
+    string this file's own `_parse_date` already recognizes ('%m/%d/%Y %H:%M'). Booking and
+    release EVENTS are always 2000s, so a bare 2-digit year is safely widened to 20YY here --
+    unlike `dob`, which is kept as the vendor's own raw 'MM/DD/YY' string per this file's usual
+    convention (every other fetcher stores DOB as-is rather than re-parsing it; a birth year
+    is genuinely ambiguous between 19xx/20xx in a way a booking/release year never is)."""
+    if not date_str:
+        return None
+    date_str = date_str.strip()
+    m = re.match(r"^(\d{1,2})/(\d{1,2})/(\d{2})$", date_str)
+    if m:
+        mm, dd, yy = m.groups()
+        date_str = f"{mm}/{dd}/20{yy}"
+    time_str = (time_str or "").strip()
+    return f"{date_str} {time_str}" if time_str else date_str
+
+
+def _beaufort_held(rec: dict) -> bool:
+    """True while still in custody. This vendor's own "still held" marker is the LITERAL
+    string "Confined" in releaseDate (releaseTime then reads "0"), not an empty/null field --
+    confirmed live 2026-12-02 against the real current-name feed (every one of 225 rows
+    carried exactly this pair while held) and the released-15d feed (every row there carries a
+    real releaseDate/releaseTime pair instead, e.g. "11/23/26"/"15:44")."""
+    rd = (rec.get("releaseDate") or "").strip()
+    return rd == "" or rd.lower() == "confined"
+
+
+async def _fetch_beaufort_mugshots(target: str) -> list[dict]:
+    """Beaufort County SC current in-custody roster -- bespoke county-built DataTables app,
+    no vendor-product match (not Zuercher/P2C/Citizen Connect/Tyler/anything else in this
+    file).
+
+    FOUND 2026-12-02 by a dedicated jail research pass, after confirming no existing ROSTERS
+    entry reaches this county under any guise (the one plausible angle -- Jasper SC's
+    joint-tenancy-style ArcGIS portal above, since Jasper/Beaufort are adjacent Lowcountry SC
+    counties -- was checked directly: that FeatureServer's own `Agency` field has exactly one
+    distinct value, "JCDC", no Beaufort rows at all).
+
+    `target` is the app's base URL; this fetcher appends `?source=current-name`, the feed
+    documented (and live-confirmed 2026-12-02) to carry the current in-custody population only
+    -- matching this module's own scope ("Each system returns current in-custody inmates").
+    The vendor also serves `booked-72h`/`booked-90d`/`released-15d` views off the same base
+    URL (bonus history signal, not needed for current-roster coverage) -- not fetched here to
+    keep this source's request count the same "one GET" shape as Horry/Johnston above.
+
+    Access: a bare curl / python-requests default UA gets HTTP 403 (`server: awselb/2.0`) --
+    live-isolated 2026-12-02 to a trivial "UA must start with Mozilla" filter, nothing more
+    (`curl -A "Mozilla/5.0"` alone, no cookies, no session/CSRF token -> HTTP 200; robots.txt on
+    this host is wide open, `Disallow:` empty, moot given this project's policy anyway). This
+    file's own curl_cffi chrome impersonation already sends a full, realistic header set and
+    clears this with zero special-casing, the same as every other vendor below.
+
+    No AJAX call needed: each GET's HTML embeds the ENTIRE dataset server-side as JSON in one
+    inline `<script>` tag, `window.beaufortMugshotsData = [ {...}, ... ];` -- extracted here by
+    regex + `json.loads()` (the vendor's own `\\/`-escaped JSON parses cleanly).
+
+    Live-verified 2026-12-02 (independently, not just trusted from the research report): 225
+    current records on `current-name`. Per-record schema -- richer than most vendors in this
+    file: `lastName`/`firstName`/`middleName`/`suffix` (already split by the vendor, no
+    comma/space name-parsing needed, unlike every Citizen-Connect/Zuercher/Tyler county above),
+    `dateOfBirth` ('MM/DD/YY', full DOB on every row), `race`/`sex`/`raceGender`, `bookingDate`/
+    `bookingTime` + `releaseDate`/`releaseTime` (the literal "Confined"/"0" in-custody marker --
+    see `_beaufort_held`), `street`/`cityStateZip` (a full street address, uncommon among
+    existing vendors here), `height`/`weight`, `bookingNumber`/`inmateNumber` (two independent
+    real numeric ids, either usable as `book_id` -- `bookingNumber` preferred as the
+    per-booking, not per-person, id), `imageUrl` (a direct public mugshot on Wasabi S3, no
+    auth), `savinUrl` (a VINELink courtesy link only, not a dependency) and `arrests[]` ->
+    `{agency, officer, charges[] -> {statute, warrant, offense, bond, court}}` -- a real
+    multi-agency/multi-charge structure (164/225 live rows carry 2+ charges or 2+ arrests).
+    Sample real record: AHLERS ANDREW MICHAEL, DOB 01/14/78, booked 11/19/26 13:42 (seen on the
+    released-15d feed, released 11/23/26 15:44), 70 STINGRAY DR / Hilton Head Isl SC 29926,
+    booking #62475 / inmate #13410, 2 arrests -- Bluffton PD (habitual traffic offender) +
+    Beaufort County Sheriff's Ofc (domestic violence 3rd degree + a second charge).
+
+    Every charge across every arrest is flattened into one list (same "; "-joined `charge` +
+    list-of-dicts `other_charges` convention as Aiken/Georgetown above); `agency` takes the
+    FIRST arrest's agency (same single-agency-field convention `_to_listing`/`_apply_hit`
+    already expect). `total_bond_amount` sums every charge's own bond (live data shows this
+    vendor always prints a real numeric string here, e.g. "0.00", never blank -- summed only
+    when at least one charge's bond actually parses, so an all-blank-bond record still reports
+    None rather than a misleading 0).
+    """
+    from curl_cffi.requests import AsyncSession
+
+    base = target if target.endswith("/") else target + "/"
+    url = base + "?source=current-name"
+    out: list[dict] = []
+    try:
+        async with AsyncSession(impersonate="chrome", verify=False) as s:
+            async for attempt in _vendor_retrying():
+                with attempt:
+                    r = await s.get(url, timeout=30)
+    except Exception as exc:  # noqa: BLE001
+        log.warning("jail_scraper.beaufort_fail", target=target, error=str(exc)[:120])
+        return out
+
+    m = _BEAUFORT_DATA_RE.search(r.text or "")
+    if not m:
+        log.warning("jail_scraper.beaufort_no_data", target=target)
+        return out
+    try:
+        recs = json.loads(m.group(1))
+    except (json.JSONDecodeError, ValueError) as exc:
+        log.warning("jail_scraper.beaufort_bad_json", target=target, error=str(exc)[:120])
+        return out
+    if not isinstance(recs, list):
+        log.warning("jail_scraper.beaufort_bad_shape", target=target,
+                    type=type(recs).__name__)
+        return out
+
+    for rec in recs:
+        if not isinstance(rec, dict):
+            continue
+        last = (rec.get("lastName") or "").strip().upper()
+        first = (rec.get("firstName") or "").strip().upper()
+        if not last or not first:
+            continue
+        middle = (rec.get("middleName") or "").strip().upper() or None
+
+        charge_entries: list[dict] = []
+        for arrest in rec.get("arrests") or []:
+            if not isinstance(arrest, dict):
+                continue
+            agency = arrest.get("agency")
+            officer = arrest.get("officer")
+            for ch in arrest.get("charges") or []:
+                if not isinstance(ch, dict):
+                    continue
+                offense = (ch.get("offense") or "").strip()
+                if not offense:
+                    continue
+                charge_entries.append({
+                    "offense": offense, "statute": ch.get("statute"),
+                    "warrant": ch.get("warrant"), "bond": ch.get("bond"),
+                    "court": ch.get("court"), "agency": agency, "officer": officer,
+                })
+
+        charge = "; ".join(c["offense"] for c in charge_entries)[:_CHARGE_CAP]
+        other_charges = charge_entries[1:] or None
+
+        bond_total = None
+        if charge_entries:
+            total, seen = 0.0, False
+            for c in charge_entries:
+                bond_str = re.sub(r"[^0-9.]", "", c.get("bond") or "")
+                if bond_str:
+                    try:
+                        total += float(bond_str)
+                        seen = True
+                    except ValueError:
+                        pass
+            bond_total = total if seen else None
+
+        street = (rec.get("street") or "").strip()
+        city_state_zip = (rec.get("cityStateZip") or "").strip()
+        home_address = ", ".join(p for p in (street, city_state_zip) if p) or None
+
+        held = _beaufort_held(rec)
+
+        out.append({
+            "last": last, "first": first, "middle": middle,
+            "dob": rec.get("dateOfBirth") or None,
+            "race": rec.get("race") or None,
+            "sex": rec.get("sex") or None,
+            "arrest_date": _beaufort_datetime(rec.get("bookingDate"), rec.get("bookingTime")),
+            "charge": charge,
+            "other_charges": other_charges,
+            "agency": charge_entries[0]["agency"] if charge_entries else None,
+            "total_bond_amount": bond_total,
+            "height": rec.get("height") or None,
+            "weight": rec.get("weight") or None,
+            "home_address": home_address,
+            "release_status": "in_custody" if held else "released",
+            "release_date": (None if held else
+                              _beaufort_datetime(rec.get("releaseDate"), rec.get("releaseTime"))),
+            "mugshot_url": rec.get("imageUrl") or None,
+            "book_id": rec.get("bookingNumber") or rec.get("inmateNumber") or None,
+        })
+
+    log.info("jail_scraper.beaufort_ok", target=target, count=len(out))
+    return out
+
+
 async def _fetch_roster(state: str, county: str, vendor: str, target: str) -> list[dict]:
     """Dispatch to the correct vendor fetcher."""
     try:
@@ -4894,6 +5111,8 @@ async def _fetch_roster(state: str, county: str, vendor: str, target: str) -> li
             return await _fetch_carteret(target)
         elif vendor == "georgetown_bookings":
             return await _fetch_georgetown(target)
+        elif vendor == "beaufort_mugshots":
+            return await _fetch_beaufort_mugshots(target)
     except Exception as exc:  # noqa: BLE001
         log.warning("jail_scraper.fetch_error", county=county, vendor=vendor,
                     error=str(exc)[:160])
@@ -5095,6 +5314,11 @@ def _to_listing(rec: dict, state: str, county: str) -> Listing:
         # every Chesterfield booking would silently land with source_url="" via the catch-all.
         # Caught by the Georgetown build (2026-12-02) flagging it as a sibling risk.
         source_url = f"{CITIZEN_CONNECT_BASE}/bookingsearch/index.php?AgencyID=ChesterfieldCoDetCtr"
+    elif state == "SC" and county == "Beaufort":
+        # The human-facing county landing page (links out to the real app) rather than the
+        # bare API base this fetcher's own ROSTERS target uses -- same convention as Jasper's
+        # ArcGIS Experience-viewer link above vs. its raw FeatureServer query URL.
+        source_url = "https://www.beaufortcountysc.gov/detention-center/inmate-inquiry-system.html"
     else:
         source_url = ""
 

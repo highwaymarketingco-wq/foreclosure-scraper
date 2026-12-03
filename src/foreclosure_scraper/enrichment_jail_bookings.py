@@ -304,6 +304,7 @@ from .scrapers.national.jail_bookings import (
     _fetch_aiken,
     _fetch_carteret,
     _fetch_georgetown,
+    _fetch_beaufort_mugshots,
 )
 
 log = structlog.get_logger()
@@ -536,6 +537,16 @@ ROSTERS = [
     # (release_date populated when present) rather than current-roster-only.
     ("SC", "Georgetown", "georgetown_bookings",
      "https://www.gcsheriff.org/enforcement-division/booking-and-release/"),
+    # SC Beaufort -- genuinely new county (zero prior registration anywhere, found by a
+    # dedicated jail research pass 2026-12-02; the only "Beaufort" previously in this codebase
+    # was Beaufort NC, an unrelated county in national.jail_bookings' own round-15 "no source
+    # known" bucket comment). Bespoke county-built DataTables app, no vendor-product match --
+    # see _fetch_beaufort_mugshots' own docstring in jail_bookings.py for the full field shape
+    # and live-verification detail (225 current in-custody records, full DOB + street address
+    # + multi-agency/multi-charge structure on every row). Zero shared-vendor code to reuse --
+    # this needed a brand-new import + dispatch branch here, same as Horry/Johnston/Aiken/
+    # Carteret/Georgetown above, not the Lancaster/Moore/Chesterfield reused-vendor sub-case.
+    ("SC", "Beaufort", "beaufort_mugshots", "https://apps.beaufortcountysc.gov/inmate-inquiry/"),
 ]
 
 # (state, county, vendor, target) for the PER-NAME search vendors — no bulk
@@ -1042,6 +1053,8 @@ async def _load_roster(state: str, county: str, vendor: str, target: str,
         recs = await _fetch_carteret(target)
     elif vendor == "georgetown_bookings":
         recs = await _fetch_georgetown(target)
+    elif vendor == "beaufort_mugshots":
+        recs = await _fetch_beaufort_mugshots(target)
     else:
         log.warning("jail.unknown_vendor", county=county, vendor=vendor)
         recs = []
