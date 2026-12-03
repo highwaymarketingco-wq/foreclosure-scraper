@@ -1686,6 +1686,73 @@ def test_lt_divorce_notice_sc_wall_is_untouched():
     assert gm.source_status(gm.SPECS["lt_divorce_notice"], "SC", None)[0] == "walled"
 
 
+# ---------------------------------------------------------------- 2026-12-03 lis_pendens (SC/Charleston) wall sweep
+#
+# gap_matrix classification audit, 2026-12-03: lt_lis_pendens's SC walls= entry read "SC Public
+# Index terms forbid automated querying" -- inaccurate (this project's standing policy never
+# treats ToS/robots.txt alone as a wall) and, independent of the wording, blanket over every SC
+# county. verification/verifiers/court_walls.py's own card_of() already excludes Charleston from
+# this exact wall ("Charleston's own copy of the index is open; no verifier reads it yet, so its
+# rows carry no label") -- confirmed live against the real board: Charleston carries 1,406 real
+# lt_lis_pendens rows (1,327 source=national.sc_public_index, which IS in
+# court_walls.SC_INDEX_SOURCES), none flagged walled by that verifier. source_status() had no
+# way to carve a county out of a `walls=` entry (only `statewide_except` existed, the
+# mirror-image field for `statewide=`), so the blanket SC wall silently overrode court_walls.py's
+# own per-county verdict for Charleston specifically. Fix: (1) correct the wall text to name the
+# real mechanism (an F5/Shape JS bot challenge, not a ToS objection), matching
+# sc_public_index_lis_pendens.py's own docstring; (2) add `walls_except` (same shape as
+# `statewide_except`, opposite field) and set lt_lis_pendens.walls_except=(("SC", "Charleston"),).
+# Unlike the 2026-12-02 divorce-SC fix above (which removed its walls= entry outright, because
+# that Spec's producer is free for ALL 46 SC counties), lis_pendens's wall is still real for the
+# other 30 SC counties -- sc_public_index_lis_pendens.py's own docstring confirms the F5/Shape
+# challenge is live on PISearch.aspx -- so removing the entry entirely would have been wrong.
+
+def test_lt_lis_pendens_sc_wall_wording_is_accurate_not_tos():
+    """The wall text must no longer claim a ToS/terms objection (this project's standing policy:
+    ToS/robots.txt alone is never a wall) and must name the real mechanism."""
+    wall = dict(gm.SPECS["lt_lis_pendens"].walls).get("SC")
+    assert wall is not None
+    assert "terms forbid" not in wall.lower()
+    assert "f5" in wall.lower() or "shape" in wall.lower() or "bot" in wall.lower()
+
+
+def test_lt_lis_pendens_charleston_wall_removed():
+    """Charleston is carved out of the SC wall: court_walls.py's own card_of() already excludes
+    it (its SC Public Index copy is open), confirmed live with 1,406 real board rows."""
+    charleston = {"state": "SC", "county": "Charleston"}
+    assert gm.source_status(gm.SPECS["lt_lis_pendens"], "SC", charleston)[0] != "walled"
+
+
+def test_lt_lis_pendens_other_sc_counties_stay_walled():
+    """Every other SC county keeps the walled verdict -- the fix narrows the wall to one named
+    county, it does not remove it."""
+    spartanburg = {"state": "SC", "county": "Spartanburg"}
+    src = gm.source_status(gm.SPECS["lt_lis_pendens"], "SC", spartanburg)
+    assert src[0] == "walled"
+    assert "charleston" not in src[1].lower()
+    # a county missing from the matrix (crec=None) can never match walls_except either --
+    # the except list only loosens a verdict for a county the matrix actually names.
+    assert gm.source_status(gm.SPECS["lt_lis_pendens"], "SC", None)[0] == "walled"
+
+
+def test_lt_lis_pendens_nc_statewide_free_unaffected():
+    """NC's own statewide= entry (eCourts Judgment Search) was never conditioned on the SC wall
+    or the new walls_except field; guard against a careless edit widening or narrowing it."""
+    assert gm.source_status(gm.SPECS["lt_lis_pendens"], "NC", None) == \
+        ("free", "", "statewide: NC eCourts Judgment Search (open JSON) + register indexes")
+
+
+def test_walls_except_requires_a_matching_matrix_record():
+    """walls_except only loosens a verdict for a county the matrix record actually names (same
+    guard statewide_except already uses) -- a Spec carrying walls_except for a county must not
+    accidentally read free for every county, or with no matrix record at all."""
+    spec = gm.Spec(gm._S, "feed", "court", walls=(("SC", "test wall"),),
+                   walls_except=(("SC", "Charleston"),))
+    assert gm.source_status(spec, "SC", None)[0] == "walled"              # no crec at all
+    assert gm.source_status(spec, "SC", {"state": "SC", "county": "Anderson"})[0] == "walled"  # wrong county
+    assert gm.source_status(spec, "SC", {"state": "SC", "county": "Charleston"})[0] != "walled"
+
+
 # ---------------------------------------------------------------- 2026-12-02 NC/Brunswick rod-wall sweep
 #
 # The same walled/declined audit as the SC divorce sweep above (wf_94059dc8-e35,

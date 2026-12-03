@@ -592,6 +592,12 @@ class Spec:
                                    # there the state's `walls` entry (if any) applies instead
     sources: tuple = ()       # ((state, source name), ...): a free statewide source NOT yet read
     walls: tuple = ()         # ((state, wall), ...): the state's source is walled
+    walls_except: tuple = ()  # ((state, county), ...): counties the state's `walls` entry does NOT
+                              # cover (a verifier's own per-row logic -- e.g. court_walls.card_of() --
+                              # already excludes them because that county's copy of the source is
+                              # open) -- there source_status() reads past the wall exactly as it
+                              # would for a county with no statewide/wall verdict at all. Mirrors
+                              # statewide_except, same shape, opposite field.
     doc: str = ""             # how the column is computed (README)
     ambiguity: str = ""       # where the 10/1 definition is ambiguous
 
@@ -704,9 +710,25 @@ SPECS: dict[str, Spec] = {
                             doc="listing_type == sheriff_sale",
                             ambiguity="NC forecloses by trustee/clerk, SC by Master-in-Equity; sheriff "
                                       "execution sales of land are rare, so 0 is expected"),
+    # 2026-12-03 (gap_matrix classification audit): walls= used to read "SC Public Index terms
+    # forbid automated querying" -- inaccurate. The real blocker, per
+    # sc_public_index_lis_pendens.py's own docstring, is an F5/Shape JS "Client Challenge" bot
+    # detector on PISearch.aspx (court_walls.py kind A, the same family as the SC SoS/CAPTCHA
+    # walls elsewhere in this file) -- not a ToS objection; this project's standing policy never
+    # treats robots.txt/ToS alone as a wall. Separately, court_walls.py's own card_of()
+    # (verification/verifiers/court_walls.py) already excludes Charleston from this exact wall
+    # ("Charleston's own copy of the index is open; no verifier reads it yet, so its rows carry
+    # no label"). Confirmed live: Charleston carries 1,406 real board rows for this column
+    # (1,327 source=national.sc_public_index, which IS in court_walls.SC_INDEX_SOURCES), none
+    # flagged by that verifier. Without walls_except, source_status()'s blanket per-state lookup
+    # overrode that per-county verdict and the gap list mislabeled Charleston's cell "walled"
+    # even though its data is open and already on the board -- it now reads
+    # built-not-verified (needs a verifier, not a human lane), which is what it actually is.
     "lt_lis_pendens": Spec(_S, "feed", "court", ledger="foreclosure_rod|nc_ecourts_case|court_wall",
                            statewide=(("NC", "NC eCourts Judgment Search (open JSON) + register indexes"),),
-                           walls=(("SC", "SC Public Index terms forbid automated querying"),),
+                           walls=(("SC", "SC Public Index gated behind an F5/Shape JS 'Client "
+                                        "Challenge' bot detector (not a ToS restriction)"),),
+                           walls_except=(("SC", "Charleston"),),
                            doc="listing_type == lis_pendens"),
     "lt_tax_lien": Spec(_S, "feed", "tax", ledger="tax_lien|lien_registry_wall|nc_ecourts_case", doc="listing_type == tax_lien"),
     "lt_tax_sale": Spec(_S, "feed", "tax", ledger="tax_lien|lien_registry_wall|foreclosure_sale_list", doc="listing_type == tax_sale"),
@@ -2144,6 +2166,9 @@ def source_status(spec: Spec, state: str, crec: Optional[dict], col: str = "") -
     if sw:
         return "free", "", f"statewide: {sw}"
     wall = dict(spec.walls).get(state)
+    if wall and spec.walls_except and crec and \
+            (state, canonical_county(crec.get("county"))) in set(spec.walls_except):
+        wall = None
     if wall:
         return "walled", wall, f"statewide: {wall}"
     known = dict(spec.sources).get(state)
