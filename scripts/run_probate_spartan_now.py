@@ -52,6 +52,8 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--budget-s", type=float, default=1400.0)
     ap.add_argument("--counties", default="Greenwood,Newberry,Calhoun")
+    ap.add_argument("--dry-run", action="store_true",
+                     help="enrich + report the would-be patch count; skip the board_lock/write")
     args = ap.parse_args()
     os.environ[ENV_BUDGET] = str(args.budget_s)
     os.environ.setdefault("BOARD_PATCH_ALLOW_LARGE", "1")
@@ -78,6 +80,9 @@ def main() -> int:
             patches[key] = {"raw": patch}
 
     print(f"rows with a real probate match to patch: {len(patches):,}")
+    if args.dry_run:
+        print(f"DRY RUN: would patch {len(patches):,} rows; no board_lock acquired, no write performed.")
+        return 0
     if not patches:
         print("nothing to patch this run (indexes may still be building -- rerun to resume).")
         return 0
