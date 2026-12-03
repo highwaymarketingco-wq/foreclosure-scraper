@@ -846,8 +846,8 @@
       "state": "NC",
       "county": "Gaston",
       "column": "lt_elderly_disabled",
-      "reason": "Live-reconfirmed 2026-11-16 (gis.gastoncountync.gov PublicGIS/Parcels/FeatureServer/11, EXEMPT_COD field): every sampled value is institutional (GOV, CLMI) -- the same institutional-only finding enrichment_tax_relief.py already documented for this county's Exempt-coded parcels (2026-08-06).",
-      "confirmed_date": "2026-11-16",
+      "reason": "SUPERSEDED 2026-12-03: the GIS EXEMPT_COD field below is still confirmed institutional-only (GOV, CLMI) -- that specific finding has not changed. But gastonnc.devnetwedge.com's own per-parcel 'Exclusions' panel (the SAME parcel page tax_lien_devnet.py/enrichment_gaston_multiyear_tax.py already fetch for Payment History) is a real, separate, live source the GIS layer never exposes: 6 of 80 live-sampled individual-owner parcels carried an ACTIVE 'ELDERLY OR DISABLED' (NC G.S. 105-277.1) or 'DISABLED VETERANS' (105-277.1C) exclusion row. scrapers/counties_nc/gaston_elderly.py now reads it (module docstring has the full live evidence); this cell should read built-but-low-yield going forward, not declined. Original 2026-11-16 finding, kept for the record: \"Live-reconfirmed 2026-11-16 (gis.gastoncountync.gov PublicGIS/Parcels/FeatureServer/11, EXEMPT_COD field): every sampled value is institutional (GOV, CLMI) -- the same institutional-only finding enrichment_tax_relief.py already documented for this county's Exempt-coded parcels (2026-08-06).\"",
+      "confirmed_date": "2026-12-03",
       "confidence": "high"
     },
     {

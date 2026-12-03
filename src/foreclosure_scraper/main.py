@@ -3604,6 +3604,23 @@ async def run_enrich_tail(st: TailState) -> dict:
     except Exception:
         log.error("gaston_mydt.failed", traceback=traceback.format_exc())
 
+    # Gaston NC per-parcel elderly/disabled/veteran tax EXCLUSION (DevNetWedge "Exclusions"
+    # panel, the same parcel page gaston_mydt just above and tax_lien_devnet.py already fetch):
+    # lt_elderly_disabled gap-sweep fix, 2026-12-03. The county GIS EXEMPT_COD field stays a
+    # confirmed institutional-only dead end (docs/gap_matrix/declined_registry.json); this reads
+    # a different, real per-parcel field the GIS layer never exposes. A confirmed hit upgrades
+    # the row's listing_type to ELDERLY_DISABLED (scrapers/counties_nc/gaston_elderly.py's own
+    # module docstring explains why that is an enrichment-style reassignment, not a second
+    # competing Listing). No ordering dependency on enrich_tax_owed/gaston_mydt. Capped/budgeted
+    # per run; gate off with FORECLOSURE_GASTON_ELDERLY=0.
+    try:
+        from .scrapers.counties_nc.gaston_elderly import enrich_with_gaston_elderly
+        s = await _await_capped(enrich_with_gaston_elderly(enriched), "gaston_elderly")
+        if s:
+            enrichment_stats["gaston_elderly"] = s
+    except Exception:
+        log.error("gaston_elderly.failed", traceback=traceback.format_exc())
+
     # Nash NC per-parcel tax search (Munis Citizen Self Service, nashcountync.munisselfservice.com):
     # multi-year unpaid-bill history, keyed by the board's own parcel_id (realistic ceiling ~612 of
     # 2,090 rows -- see enrichment_nash_multiyear_tax.py's own docstring for the parcel_id-shape
