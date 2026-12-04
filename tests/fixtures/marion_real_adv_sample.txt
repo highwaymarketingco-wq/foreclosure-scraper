@@ -1,0 +1,19 @@
+
+ PRINT-DATE: 11/01/2026        MARION COUNTY ADVERTISEMENT LIST                       
+                                      FOR TAX YEAR-2025
+        NAME                            TAX-MAP-NUMBER       ACRES   LOTS    BLDG      TOTAL DUE
+ 000039 ABUDAYYA RABAH HUSNI           065-00-00-077-000               1                  431.82
+ 000042 ABUDAYYA RABAH HUSNI           514-03-01-000-000               1                1,078.64
+ 000062 ADAMS ERICA                    104-01-00-043-000               1      1         1,468.59
+ 000089 ADINORAIN VENGARIDOO           414-01-05-000-000               1      1         1,740.75
+ 000143 ALFANCO ERNEST EST ETAL        046-00-00-049-000               1                  268.20
+ 000487 APAC-CAROLINA INC              555-00-00-157-000               1                  835.04
+ 000586 ASKINS WILLIAM THOMAS          513-06-08-000-000               1                  633.82
+ 000699 AVANT KALIFA EST               518-12-08-000-000               1      1         1,751.59
+ 000986 BARNHILL LARRY                 159-00-00-020-000    12.44                         271.10
+ 000987 BARNHILL LARRY                 159-00-00-078-000     5.14             2           509.38
+ 027257 YOUNG LATRAVIA P               707-07-06-000-000     1.00                         383.60
+ 027366 2 BLESSED, LLC                 054-00-00-166-000               1                  356.79
+ 027367 2 BLESSED, LLC                 503-08-01-000-000               1      2        15,654.00
+ 027402 812 S MAIN ST                  414-03-34-000-000               1                  393.75
+
