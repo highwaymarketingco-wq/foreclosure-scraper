@@ -918,7 +918,7 @@
       "state": "NC",
       "county": "Buncombe",
       "column": "condemned",
-      "reason": "Live-checked 2026-11-16, three angles: (1) Asheville's own Accela code-enforcement feed (gis.ashevillenc.gov/server/rest/services/Permits/AccelaServicesView/MapServer/0), the only case-level candidate, is frozen -- a live outStatistics MAX(date_opened) query returns 2018-12-14 (1544745600000ms), confirming the WHOLE feed (not just a filtered subset) stopped syncing years ago, same dead-feed class already rejected for Greensboro's code_housing layer 2026-10-28. (2) The county's own 'Accela' MapServer (gis.buncombecounty.org/arcgis/rest/services/Accela/MapServer/0, layer Bun.DBO.PROPERTY) is the 135,459-row parcel/tax master only (pinnum/owner/TaxValue/LandUse fields), no case, status or condition column at all. (3) The only condition-named AGOL item, 'Real Estate Appraisal Building Conditions 2018' (services6.arcgis.com/VLA0ImJ33zhtGEaP/.../Real_Estate_Appraisal_Physical_Condition_2018), is a 6-row CODE-LOOKUP table (N/U/F/G/P/R -> NORMAL/UNSOUND/FAIR/GOOD/POOR/RENOVATED) with no parcel/address join key at all, not per-parcel data -- confirmed by fetching all 6 rows. A prior round (2026-09-28/2026-11-10 discovery passes, see arcgis_distress_layers.py's own comments) already swept Buncombe's full ~600-service AGOL org for a code/violation-named layer and found none; this pass independently confirmed the condition-table and county-Accela dead ends too.",
+      "reason": "Live-checked 2026-11-16, three angles: (1) Asheville's own Accela code-enforcement feed (gis.ashevillenc.gov/server/rest/services/Permits/AccelaServicesView/MapServer/0), the only case-level candidate, is frozen -- a live outStatistics MAX(date_opened) query returns 2018-12-14 (1544745600000ms), confirming the WHOLE feed (not just a filtered subset) stopped syncing years ago, same dead-feed class already rejected for Greensboro's code_housing layer 2026-10-28. (2) The county's own 'Accela' MapServer (gis.buncombecounty.org/arcgis/rest/services/Accela/MapServer/0, layer Bun.DBO.PROPERTY) is the 135,459-row parcel/tax master only (pinnum/owner/TaxValue/LandUse fields), no case, status or condition column at all. (3) The only condition-named AGOL item, 'Real Estate Appraisal Building Conditions 2018' (services6.arcgis.com/VLA0ImJ33zhtGEaP/.../Real_Estate_Appraisal_Physical_Condition_2018), is a 6-row CODE-LOOKUP table (N/U/F/G/P/R -> NORMAL/UNSOUND/FAIR/GOOD/POOR/RENOVATED) with no parcel/address join key at all, not per-parcel data -- confirmed by fetching all 6 rows. A prior round (2026-09-28/2026-11-10 discovery passes, see arcgis_distress_layers.py's own comments) already swept Buncombe's full ~600-service AGOL org for a code/violation-named layer and found none; this pass independently confirmed the condition-table and county-Accela dead ends too. ADDITIONAL CONFIRMATION 2026-12-04: exhaustively checked the two live Buncombe/Asheville permit PORTALS (a different angle than the frozen ArcGIS feed above) -- aca-prod.accela.com/BUNCOMBECONC (read every module's full Record/Permit Type dropdown, ~119 distinct values across Building/Planning/Air Quality/Fire/Environmental Health/Well&Septic/Tax, no Code Enforcement module exists at all) and simplicity.ashevillenc.gov (live, current, data-backed -- its Type-column filter, confirmed functional, returns 0 rows for \"condemn\"/\"unsafe\"/\"minimum\" over a 365-day window). Neither portal exposes a condemnation/unsafe-structure/minimum-housing record type under any wording. Three independent dead ends on this column now. One residual thread not checked: Buncombe COUNTY's own code-enforcement function (separate from these city/county PERMIT systems) was not independently searched for its own standalone case tracker.",
       "confirmed_date": "2026-11-16",
       "confidence": "high"
     },
@@ -6222,7 +6222,7 @@
       "state": "SC",
       "county": "Orangeburg",
       "column": "beds_baths",
-      "reason": "scripts/backfill_orangeburg_assessed_value.py's own module docstring (live-verified 2026-11-16) already settled this: gis2.orangeburgcounty.org (the only known source for this column, its CLU_mtc CAMA popup layer) is unreachable (raw TCP connect timeout on port 443, confirmed from two independent probes the same day, while the county's own main site on a DIFFERENT host answers normally -- an on-prem server outage, not a general network problem). The only other candidate, qpaybill_delinquent_roll.py's own TaxesDetailsType4.aspx detail page (the SAME page this script's assessed_value fix already reads live), was fetched for a real Orangeburg parcel and grepped for every bed/bath/sqft-shaped label (bed, bath, sq ft, square feet, heated, living area, dwelling) -- zero matches, the same dead end already confirmed for Lexington's identical qpaybill vendor software (commit 535e71d0). The configured ArcGIS parcel_cache layer for this county (PARCEL_LAYERS['Orangeburg'], Main_Public_Tax_Parcel_Map_WFL1) was also checked directly against its own cached 124,447 rows and carries zero bedrooms/bathrooms/living_sqft fields -- it maps only owner/owner_mailing/acreage, no CAMA fields at all. No live, reachable source for this column exists today; pending gis2's recovery, the only known lead.",
+      "reason": "scripts/backfill_orangeburg_assessed_value.py's own module docstring (live-verified 2026-11-16) already settled this: gis2.orangeburgcounty.org (the only known source for this column, its CLU_mtc CAMA popup layer) is unreachable (raw TCP connect timeout on port 443, confirmed from two independent probes the same day, while the county's own main site on a DIFFERENT host answers normally -- an on-prem server outage, not a general network problem). The only other candidate, qpaybill_delinquent_roll.py's own TaxesDetailsType4.aspx detail page (the SAME page this script's assessed_value fix already reads live), was fetched for a real Orangeburg parcel and grepped for every bed/bath/sqft-shaped label (bed, bath, sq ft, square feet, heated, living area, dwelling) -- zero matches, the same dead end already confirmed for Lexington's identical qpaybill vendor software (commit 535e71d0). The configured ArcGIS parcel_cache layer for this county (PARCEL_LAYERS['Orangeburg'], Main_Public_Tax_Parcel_Map_WFL1) was also checked directly against its own cached 124,447 rows and carries zero bedrooms/bathrooms/living_sqft fields -- it maps only owner/owner_mailing/acreage, no CAMA fields at all. No live, reachable source for this column exists today; pending gis2's recovery, the only known lead. ADDITIONAL CONFIRMATION 2026-12-03: qpublic.schneidercorp.com and the ArcGIS Experience app both load without a CAPTCHA, but qPublic's actual search RESULTS are login-gated (\"Access Restricted\"), and the Experience app's own parcel popup exposes only Owner/Parcel#/Account#/Old Map# -- no bed/bath fields anywhere, and its \"Assessor Information\" link just routes back to the same login wall. Two independent dead ends on this column now, not one.",
       "confirmed_date": "2026-11-16",
       "confidence": "high"
     },
@@ -6801,6 +6801,70 @@
       "reason": "enrichment_arcgis.py's registered layer (Tax_Parcels/FeatureServer/0) is dead -- live-queried 2026-12-04, it 400s \"Invalid URL\" (the service was renamed to TaxParcels_public_.../FeatureServer/0, which is live but carries zero sale-price/sale-date/deed fields, CAMA assessment values only). The only layers in Burke's ArcGIS Online org that DO carry sale/deed fields (Tax_Sales_FS plus the Sales_2023/2024_FS family -- LOCATION_ADDR/Sale_Price/DEED_DATE/DEED_BOOK/DEED_PAGE/REVENUE_STAMPS) are frozen annual snapshots whose newest recorded deed, live-verified via outStatistics, is 2024-06-06 -- roughly 2.5 years stale, with no 2025/2026 snapshot published anywhere in the org's 136 services. Every comp this verifier would check comes from a 180-day sold-comps pool, so nothing could ever resolve -- the same staleness dead end that correctly killed Pickens SC.",
       "confirmed_date": "2026-12-04",
       "confidence": "high"
+    },
+    {
+      "state": "SC",
+      "county": "Cherokee",
+      "column": "comps",
+      "reason": "No live, anonymous ArcGIS REST service exists for Cherokee County SC at all (round-2 comps research, 2026-12-04). The registered SC_LAYER index (11) points at SCDOT's statewide mirror, re-confirmed token-walled live today (its own metadata endpoint returns HTTP 200 + {\"error\":{\"code\":499,\"message\":\"Token Required\"}}); the only AGO-hosted service matching the county's name is Cherokee County GEORGIA, not SC; and the state's own DNR directory of county parcel viewers lists Cherokee's only link as qPublic, which is CAPTCHA/reCAPTCHA/disclaimer-gated -- a standing wall this project does not bypass. Fresh web searches and direct subdomain probes found no alternate county-hosted endpoint; the county's own GIS page cites a vacant GIS Analyst position causing a map-update backlog.",
+      "confirmed_date": "2026-12-04",
+      "confidence": "high"
+    },
+    {
+      "state": "SC",
+      "county": "Oconee",
+      "column": "comps",
+      "reason": "No layer pairing a situs address with a real residential sale price and sale date exists anywhere in Oconee County SC's public ArcGIS footprint (round-2 comps research, 2026-12-04) -- confirmed by live-listing EVERY service on both of the county's hosting platforms (65 on-prem services at arcserver2.oconeesc.com, 57 AGOL FeatureServers at services1.arcgis.com/UOvRn2Rvzysthh3i). Parcel/owner layers have deed_book/deed_page but no situs and no price/date at all; the only layers with Sale_Date/price-shaped fields are delinquent-tax/Forfeited-Land-Commission auction records, a different transaction type entirely, unusable as a comps reference. The shared SCDOT MapServer (Oconee=layer 37) is live-reconfirmed still token-walled today. The non-ArcGIS fallback, Schneider qPublic's CAMA Sales List, is already documented in this codebase as Cloudflare-403-walled and out of scope regardless (not ArcGIS).",
+      "confirmed_date": "2026-12-04",
+      "confidence": "high"
+    },
+    {
+      "state": "NC",
+      "county": "McDowell",
+      "column": "comps",
+      "reason": "Neither of McDowell County NC's two distinct ArcGIS parcel sources has a usable sale-price field (round-2 comps research, 2026-12-04). The layer already registered in enrichment_arcgis.py/parcel_cache.py (services9.arcgis.com, generic NC-OneMap schema) has its \"saledate\" field 100% NULL across all 32,829 rows, and its only value-like field (\"parval\") is the current tax-assessed value, not a sale price. The county's own authoritative GIS service (found only by tracing mcdowellnc.gov's public WebGIS.net map app -- www.webgis.net/arcgis/rest/services/NC/McDowell/MapServer/2) has deed-date fields that are frequently corrupted garbage (SaleYear1 values of 9500, 3017, 2044 observed live) and carries NO sale-price field and NO excise-tax-stamps field anywhere -- nothing to compare a claimed comp price against.",
+      "confirmed_date": "2026-12-04",
+      "confidence": "high"
+    },
+    {
+      "state": "SC",
+      "county": "Union",
+      "column": "comps",
+      "reason": "No ArcGIS layer exists for Union County SC with both a situs address and a sale price/date field, reachable without defeating a wall (round-2 comps research, 2026-12-04). Not registered in enrichment_arcgis.py's SC_GIS (already flagged WALLED there); the one AGOL alternative (UNION_SC_PARCELS_WFL1 and its sibling layers) carries zero price/date/deed fields anywhere; the county's own documented ArcGIS portal path (unionco.org/unioncomaps) now 404s outright, and the domain looks largely decommissioned; the county's real property-record system (qPublic/Schneider) sits behind a live Cloudflare bot-challenge (403) and is a per-parcel-card lookup, not a bulk-queryable layer, even if unwalled.",
+      "confirmed_date": "2026-12-04",
+      "confidence": "high"
+    },
+    {
+      "state": "SC",
+      "county": "Greenville",
+      "column": "comps",
+      "reason": "A new failure mode, distinct from dead-URL/frozen-snapshot/year-only-date/corrupted-price: situs-field unreliability (round-2 comps research, 2026-12-04). Greenville County's own GIS (gcgis.org) exposes no public ArcGIS parcel/sales layer at all -- its parcel web app calls a proprietary ASP.NET Web API, not a queryable FeatureServer/MapServer. The one standard ArcGIS layer with real SLPRICE/DEEDTE fields (citygis.greenvillesc.gov, genuinely county-wide) passed all three live data-quality checks clean (fresh, real day-level dates, no corruption) -- but its only address-shaped fields (STREET/CITY/STATE/ZIP5) are hard-confirmed to be the owner's MAILING address, not situs (CITY values include towns in Germany/Greece/Puerto Rico; 8.6% of ZIP5 values fall outside the local 296xx range). The one genuine situs layer on the same server (\"Address Points\") has no PIN and no sale fields at all, with no exposed join key to the parcel/sales layer.",
+      "confirmed_date": "2026-12-04",
+      "confidence": "high"
+    },
+    {
+      "state": "NC",
+      "county": "Union",
+      "column": "rollback_exposure",
+      "reason": "A research pass proposed an ArcGIS REST layer (index 157) for Union County NC's present-use-value rollback/deferred-value exposure. Live-checked 2026-12-03: the layer is live (returns valid JSON) but is an Annotation SubLayer (\"Parcel\" map-label TEXT, nested under \"Lot Dimensions\") with \"fields\": null -- no attribute schema exists on this layer at all, so no PUV/deferred-value field is possible on it regardless of what the layer name suggests. Do not re-propose this exact layer for rollback_exposure; a genuinely different, real parcel-attribute layer (not a label/annotation layer) would be needed.",
+      "confirmed_date": "2026-12-03",
+      "confidence": "high"
+    },
+    {
+      "state": "SC",
+      "county": "Horry",
+      "column": "marriage_license",
+      "reason": "No public marriage-license search tool exists for Horry County SC. Checked the county's own site directly (2026-12-03): no dedicated marriage-license application of any kind was found, unlike Greenville/Richland/Anderson's own dedicated Probate Court portals. Horry's register-side marriage_license cell is a separate, independently-classified \"unknown (no free source)\" question, unaffected by this finding.",
+      "confirmed_date": "2026-12-03",
+      "confidence": "medium"
+    },
+    {
+      "state": "SC",
+      "county": "Berkeley",
+      "column": "marriage_license",
+      "reason": "Berkeley County SC's probate portal is a PAID certified-copy ORDER form that requires both spouses' names already known before it will even run a search -- the same confirmation-only shape as Richland (not a discovery search like Greenville's/Anderson's), but weaker: Richland's own equivalent search is free, this one carries a certified-copy fee just to search. Not independently useful enough to build given Richland's own cheaper, already-built equivalent covers the same confirmation-only role. Not re-proposed without a materially different (free, or genuinely single-party-searchable) mechanism.",
+      "confirmed_date": "2026-12-03",
+      "confidence": "medium"
     }
   ]
 }
