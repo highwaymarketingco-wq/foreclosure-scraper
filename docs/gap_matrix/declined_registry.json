@@ -6769,6 +6769,38 @@
       "reason": "Same reCAPTCHA wall (inmatesearch.charlestoncounty.org) as jail_booking for this county -- see that entry.",
       "confirmed_date": "2026-12-04",
       "confidence": "high"
+    },
+    {
+      "state": "SC",
+      "county": "Spartanburg",
+      "column": "comps",
+      "reason": "Live-confirmed 2026-12-04 on maps.spartanburgcounty.org GIS/CAMA_Parcels/FeatureServer/0: the layer has a usable situs field (PropertyLocation) and a sale-date field (SaleDate), but its sale-price field (SaleAmount, esriFieldTypeInteger) has a well-documented uninitialized-memory corruption defect -- it returns non-null garbage (e.g. 1065353216, ~$1.07-1.2B, the float32 bit-pattern for 1.0 reinterpreted as an int32) for blank/no-recent-sale parcels instead of null, independently confirmed in this codebase's own enrichment_arcgis.py and enrichment_gis_derived.py. A ceiling filter can only exclude the one specific garbage band already observed, not rule out other uninitialized values landing inside a plausible residential price range -- unacceptable for an 8%-tolerance drift detector. Already named as a correctly-rejected dead end in comps_gaston.py's and comps_lincoln.py's own module docstrings (2026-12-01); this is a live reconfirmation, not a new finding.",
+      "confirmed_date": "2026-12-04",
+      "confidence": "high"
+    },
+    {
+      "state": "SC",
+      "county": "Pickens",
+      "column": "comps",
+      "reason": "Live-reconfirmed 2026-12-04 (see project_pickens_comps_too_stale_2026-12-01.md): the layer (services1.arcgis.com/.../Pickens_Open_data/FeatureServer/6) has real, well-populated SALEP/SALEDT/LOCADD fields, but excluding garbage sentinel SALEDT values (5555-05-05, 2032-07-25), the newest REAL sale anywhere in the 66,417-parcel layer is still 2026-02-20 -- far outside the 180-day sold-comps window every comps verifier shares, and the populated-row count is essentially static (31,127 vs 31,123 three days apart). Every comp's date gap would exceed DATE_TOLERANCE_DAYS, so the verdict would be permanently unconfirmed, never a working drift detector. Also has no deed-book/page field at all, unlike every comps template. Already named as a correctly-rejected dead end in comps_gaston.py's and comps_lincoln.py's own module docstrings (2026-12-01).",
+      "confirmed_date": "2026-12-04",
+      "confidence": "high"
+    },
+    {
+      "state": "SC",
+      "county": "Anderson",
+      "column": "comps",
+      "reason": "Live-confirmed 2026-12-04 on both of enrichment_arcgis.py's registered mirror hosts (gis.cityofandersonsc.com County_Parcels/FeatureServer/0 and propertyviewer.andersoncountysc.org NewPropertyViewer/MapServer/5, identical schema): the layer has a usable situs field (PHYS_ADDR) and a usable numeric sale-price field (SALE_PRICE), but its ONLY sale-date-related field is SALE_YEAR -- a bare calendar year (esriFieldTypeInteger, e.g. 2024) with no month or day. Every comps verifier in this codebase depends on a day-level date to compute the deed-vs-claimed-sale gap against DATE_TOLERANCE_DAYS (45 days), the core mechanic behind match/mismatch (\"the SAME closing\") -- a year-only field cannot support that: a single recorded SALE_YEAR would spuriously match any comp claiming any sale in that same year and cannot distinguish a genuine same-closing match from a coincidental same-year resale. Architecturally insufficient, not a missing-field technicality.",
+      "confirmed_date": "2026-12-04",
+      "confidence": "high"
+    },
+    {
+      "state": "NC",
+      "county": "Burke",
+      "column": "comps",
+      "reason": "enrichment_arcgis.py's registered layer (Tax_Parcels/FeatureServer/0) is dead -- live-queried 2026-12-04, it 400s \"Invalid URL\" (the service was renamed to TaxParcels_public_.../FeatureServer/0, which is live but carries zero sale-price/sale-date/deed fields, CAMA assessment values only). The only layers in Burke's ArcGIS Online org that DO carry sale/deed fields (Tax_Sales_FS plus the Sales_2023/2024_FS family -- LOCATION_ADDR/Sale_Price/DEED_DATE/DEED_BOOK/DEED_PAGE/REVENUE_STAMPS) are frozen annual snapshots whose newest recorded deed, live-verified via outStatistics, is 2024-06-06 -- roughly 2.5 years stale, with no 2025/2026 snapshot published anywhere in the org's 136 services. Every comp this verifier would check comes from a 180-day sold-comps pool, so nothing could ever resolve -- the same staleness dead end that correctly killed Pickens SC.",
+      "confirmed_date": "2026-12-04",
+      "confidence": "high"
     }
   ]
 }
