@@ -1,5 +1,5 @@
 """Harris Recording Solutions 'ROD Web Access' (Aumentum Recorder), real-estate name index, in a
-headless browser: Mecklenburg and Carteret. The search form is ASP.NET WebForms with Infragistics
+headless browser: Mecklenburg, Carteret and Moore. The search form is ASP.NET WebForms with Infragistics
 editors whose values travel in client-state JSON, so the adapter types into the page the way a
 person does instead of building the post (rod/nc_render.py; the Spartanburg precedent).
 
@@ -18,7 +18,11 @@ FLOW (live-checked 2026-10-07 on Carteret and Mecklenburg)
      '(+)' after a name means more parties on the document (the detail page, not opened).
      Next page: #OptionsBar1_imgNext (up to PAGE_CAP pages).
 WHAT IS NOT READ: the detail page and the document images.
-MOORE runs the same app but answered the disclaimer postback with HTTP 403 on 2026-10-07: walled.
+MOORE runs the same app. It answered the disclaimer postback with HTTP 403 on 2026-10-07, but a
+headless Playwright session on the VM on 2026-12-04 accepted the disclaimer and rendered the grid
+(258 records for SMITH JOHN, same column keys). Moore needs real keystrokes in the party box
+(rp.type_into) and a wait for SearchResults.aspx; a bare fill() leaves Infragistics empty
+('Please enter search criteria.').
 """
 from __future__ import annotations
 
@@ -54,9 +58,10 @@ class HarrisCounty:
 COUNTIES: dict[str, HarrisCounty] = {
     "Mecklenburg": HarrisCounty("https://meckrod.manatron.com"),
     "Carteret": HarrisCounty("https://deeds.carteretcountync.gov"),
+    "Moore": HarrisCounty("https://rod.moorecountync.gov"),
 }
 
-WALLED_COUNTIES = ("Moore",)
+WALLED_COUNTIES: tuple[str, ...] = ()
 
 
 def _txt(el) -> str:

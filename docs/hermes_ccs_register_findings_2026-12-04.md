@@ -28,3 +28,29 @@ Turnstile/WAF bypass, no login. No scraper code was built: no county's real sear
    field, press Search, see if the results grid renders. If yes, write a reader under
    src/foreclosure_scraper/rod/ for Harris Access Web UI (also covers other Harris NC counties).
 2. Harnett/Randolph/Stokes/Greene: stay as operator-cleared-session readers only.
+
+## Moore follow-up
+
+Result: YES. A real JS browser on the VM (Playwright chromium, DISPLAY=:99, 2026-12-04) gets a real results grid from rod.moorecountync.gov. No CAPTCHA, no 403 on the disclaimer (the 2026-10-07 403 in nc_harris.py is no longer reproduced), no WAF barrier met.
+
+Interaction sequence that works:
+1. GET https://rod.moorecountync.gov/ ; click "Click here to acknowledge the disclaimer" ; wait ~3s for the postback.
+2. goto /RealEstate/SearchEntry.aspx.
+3. Click #cphNoMargin_f_txtParty and TYPE with real keystrokes ("SMITH JOHN", 60ms delay), press Tab.
+4. Click #cphNoMargin_SearchButtons1_btnSearch ; wait for URL /RealEstate/SearchResults.aspx.
+Failure mode found on the way: pg.fill() on the party box leaves Infragistics empty and the page returns "Please enter search criteria." (this is why hand-built POSTs failed too). Keystrokes fix it.
+Result: "Showing Records 1 through 25 (258 records found)", 11 pages, same WebDataGrid column keys as Mecklenburg/Carteret. Evidence: docs/handoff/moore_harris_results_2026-12-04.png (entry form shot) and tests/fixtures/moore_harris_results.html (rendered results).
+Marriage: Marriage/SearchEntry.aspx via the existing marriage_search("Moore", ...) returned 28 licences for SMITH JOHN (license_no, applied/married dates, groom, bride, status).
+
+Same product: Mecklenburg (meckrod.manatron.com) and Carteret (deeds.carteretcountync.gov) were already on rod/nc_harris.py. Moore is the third; no other NC county in this doc uses it.
+
+Code: no new reader needed. rod/nc_harris.py is already the generic Harris adapter (per-county root, real estate by party/side/date, marriage). Change: Moore added to COUNTIES, WALLED_COUNTIES emptied, Moore added to RENDER_ROD_CONFIG (OFF by default, FORECLOSURE_NC_HARRIS_ROD=1 enables). Not covered: doc-type filter (the adapter filters by party/side/date only).
+
+Live run on the VM through the adapter (search_by_name_status_sync("NC","Moore","SMITH JOHN",10)): 10 RodDocs, e.g.
+- 1994-07-22 DEED book 1018 page 404 inst 184133, SMITH JOHN -> ALDRIDGE CATHERINE H
+- 1998-12-30 DEED OF TRUST 1460/156 inst 98022821, SMITH JOHN / AKA -> PACESETTER CORPORATION
+- 2000-08-08 CANCELLATION 1647/391 inst 2000011511
+- 2005-12-27 QUIT CLAIM DEED 2948/535 inst 2005025505, PINEBLUFF TOWN OF -> SMITH JOHN
+Marriage rows: 1986-04-26 license 19860302 SMITH JOHN ANDREW / SANZ KAREN EILEEN (status R), plus 4 older.
+
+Tests: tests/test_nc_rod_harris.py 11 passed (new test_moore_rendered_results_fixture_parses on the saved fixture; registry test updated); tests/test_gap_matrix.py 147 passed. tests/test_top80_register_ors.py has 2 failures (Charleston 'disclaimer_click' != 'captcha'); they fail identically with my changes stashed, so pre-existing. The full suite was not run end to end (gap_matrix alone takes ~18 min).

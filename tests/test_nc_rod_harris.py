@@ -194,4 +194,16 @@ def test_registry_entries_are_off_by_default():
         assert g.RENDER_ROD_CONFIG[("NC", county)] == ("nc_harris", hz.ENV_FLAG, "0")
         assert ("NC", county) not in g.ROD_CONFIG                          # not run by enrich_generic_rod
         assert chain_registry()[("NC", county)][0] == "nc_harris"
-    assert ("NC", "Moore") not in g.RENDER_ROD_CONFIG
+    assert "Moore" in hz.COUNTIES and not hz.WALLED_COUNTIES
+
+
+def test_moore_rendered_results_fixture_parses():
+    """Real rendered SearchResults.aspx from rod.moorecountync.gov (VM Playwright, 2026-12-04, SMITH JOHN)."""
+    import pathlib
+    html = (pathlib.Path(__file__).parent / "fixtures" / "moore_harris_results.html").read_text()
+    rows, found, pages = hz.parse_results(html)
+    assert found == 258 and pages == 11 and len(rows) == 25
+    first = rows[0]
+    assert (first.recorded, first.instrument_no, first.book, first.page, first.doc_type) == (
+        "1994-07-22", "184133", "1018", "404", "DEED")
+    assert "ALDRIDGE CATHERINE H" in first.grantees and any("SMITH JOHN" in g for g in first.grantors)

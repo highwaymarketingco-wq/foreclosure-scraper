@@ -166,9 +166,10 @@ CHAIN_ONLY_CONFIG.update({k: v for k, v in SC_CHAIN_ONLY_CONFIG.items() if k not
 #: already carry raw['rod']), NOT by enrich_generic_rod; enrichment_rod_chain reads them for the
 #: chain. Same entry shape, all OFF until the platform flag is 1.
 RENDER_ROD_CONFIG = {
-    # Harris 'ROD Web Access' (rod/nc_harris.py); Moore runs it too but answered with HTTP 403
+    # Harris 'ROD Web Access' (rod/nc_harris.py)
     ("NC", "Mecklenburg"):   ("nc_harris", "FORECLOSURE_NC_HARRIS_ROD", "0"),
     ("NC", "Carteret"):      ("nc_harris", "FORECLOSURE_NC_HARRIS_ROD", "0"),
+    ("NC", "Moore"):         ("nc_harris", "FORECLOSURE_NC_HARRIS_ROD", "0"),
     # Logan 'Public Records' Blazor (rod/nc_logan_blazor.py); proven live: Catawba, Cumberland, Union
     ("NC", "Catawba"):       ("nc_logan_blazor", "FORECLOSURE_NC_LOGAN_BLAZOR_ROD", "0"),
     ("NC", "Cumberland"):    ("nc_logan_blazor", "FORECLOSURE_NC_LOGAN_BLAZOR_ROD", "0"),
