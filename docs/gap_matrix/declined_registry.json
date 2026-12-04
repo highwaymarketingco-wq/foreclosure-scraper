@@ -6713,6 +6713,30 @@
       "reason": "The gap list's own named source for this column, \"tax/property card: yancey.ias-clt.com\", is a copy-pasted placeholder for Yancey's whole tax cluster, not an independently verified source for this column: enrichment_yancey_cama.py (built 2026-11-29) already live-checked that host and its own docstring names this exact column as not buildable there; re-confirmed live 2026-12-03 with a fresh request (parcel.list.php?p_parid=98620452787000 -> parcel.detail.php?id=98620452787000001, title \"Yancey County, NC : Assessor Database:\") -- the full 22-field schema (Acres, Appraised Bldg/Land, Attic, Basment, Bedrooms, Card, Full/Half Baths, LUC, Living Area, Living Units, Parcel ID, Picture, Rooms, Sketch, Story Height, Street Name/Number, Style, Total, Year Built, Zoning) has zero delinquent/balance/paid/bill/collector field, confirmed by both grep of the live page and the module's own prior finding. The real tax-bill portal is a separate host, yancey.webtaxpay.com, which redirects (2 hops) straight to secure.webtaxpay.com/challenge.php, a Cloudflare Turnstile \"Verification Required\" bot-check page -- confirmed live 2026-12-03 (title literally \"Verification Required\", cf-turnstile widget with data-sitekey=\"0x4AAAAAACoWm_SuwAyz1JDk\", the SAME sitekey already confirmed bot-walled for Mitchell County NC on 2026-11-17 on this same webtaxpay vendor, which is also already confirmed bot-walled for Franklin County NC elsewhere in this registry). A hard CAPTCHA gate before any search form or data loads on the only real source; the CAMA host has no tax data to read instead. This column's own Spec also only ever fires from a tax_lien verdict, never independently -- absent any tax-bill read for Yancey, it has nothing to verify against either.",
       "confirmed_date": "2026-12-03",
       "confidence": "high"
+    },
+    {
+      "state": "NC",
+      "county": "Wilkes",
+      "column": "atty_tax_verified_confirmed",
+      "reason": "Round 62 (2026-11-19) already declined Wilkes's multi_year_delinquent_tax/two_year_delinquent/tax_aging_surfaced on parcelinfo.wilkescounty.net (iasWorld commonsearch.aspx?mode=realprop: the search half works for plain-digit board parcel_ids, but the matched row's own Datalet mode= list -- address/advanced/alt_id/asmt_main/commercial_summary/dweldat_charac/land_summary/link/oby_det/profileall/realprop/sales/sales_summary/sketch/value_history -- has no tax-bill/payment mode at all; tax_bills_int (Rowan's own working mode name) and parcel/summary/taxbill guesses all 500 on the real matched row). atty_tax_verified_confirmed shares the identical blocker by direct mechanism, not analogy, matching the same reasoning this registry already logged for Franklin NC (2026-12-03): its own Spec (gap_matrix.py) has no producers tuple and fires ONLY from a tax_lien ledger verdict (confirmed/refuted/stale) -- never independently produced by any scraper. No tax_lien_wilkes.py exists, and Wilkes is absent from every shared verifier's county list (tax_lien_itspublic.py, nc_avalon_tax.py, union_delinquent_tax.py, craven_tax_table.py). The underlying iasWorld instance is configured Assessor/CAMA-only with no tax-collection system exposed at all -- there is no tax-bill data anywhere on this host for a verifier to check claims against, so none can be built here.",
+      "confirmed_date": "2026-12-04",
+      "confidence": "high"
+    },
+    {
+      "state": "SC",
+      "county": "Fairfield",
+      "column": "atty_tax_verified_confirmed",
+      "reason": "Fairfield is CATALIS_COUNTIES['Fairfield'] in scrapers/counties_sc/sc_catalis_delinquent_roll.py (GUID 89835e71-6978-4dc5-a0a8-17306a76b81f), the same Catalis/Sturgis CloudFront host (d1ebsyxxbc7tep.cloudfront.net) already confirmed walled for Pickens/Chester/Hampton/Aiken. This registry's existing Fairfield rollback_exposure entry (2026-11-16) only tested the block against Chester's GUID and was flagged 'medium' confidence pending an independent test of Fairfield's own. That test was run live 2026-12-04, POSTing the module's own real request shape (_headers()/payload) straight to .../data/89835e71-.../Records: HTTP 403 \"request could not be satisfied\" -- the identical CloudFront wall, now Fairfield-GUID-confirmed directly. atty_tax_verified_confirmed's own Spec (gap_matrix.py) has no producers tuple and fires only from a tax_lien ledger verdict; no tax_lien verifier reads Fairfield (absent from tax_lien_itspublic.py/nc_avalon_tax.py/union_delinquent_tax.py/craven_tax_table.py's county lists), and none could be built against a roll that 403s on every request regardless of GUID.",
+      "confirmed_date": "2026-12-04",
+      "confidence": "high"
+    },
+    {
+      "state": "SC",
+      "county": "Fairfield",
+      "column": "tax_aging_surfaced",
+      "reason": "Same Catalis/Sturgis CloudFront wall as Fairfield's atty_tax_verified_confirmed entry above (see it for the live 403 evidence, now independently confirmed against Fairfield's own GUID, not just Chester's borrowed one). tax_aging_surfaced's only live path for Fairfield would be enrichment_catalis_multiyear_tax.py reading that same blocked Catalis roll. Checked whether this is merely a producers-tuple wiring gap (tax_aging_surfaced's Spec omits the Catalis module where two_year_delinquent's does not) -- it is not: wiring the module in now would be actively misleading, since the underlying roll data is unreachable regardless of wiring, not merely unwired. No scraper written; the source itself is dead, not missing code.",
+      "confirmed_date": "2026-12-04",
+      "confidence": "high"
     }
   ]
 }

@@ -1165,11 +1165,11 @@
         "notes": "Free for a person in a browser; a plain GET on 2026-10-07 got HTTP 405 'Human Verification' (AWS WAF CAPTCHA), so not automatable under our rules. Wills and pre-eCourts estate files are on paper/microfilm at the clerk's office."
       },
       "tax": {
-        "url": "https://gis.cravencountync.gov/apps/taxBillSearch/",
-        "free_by_parcel": "unknown",
+        "url": "https://gis.cravencountync.gov/arcgis/rest/services/mMaps/Property/MapServer/17",
+        "free_by_parcel": "yes",
         "shows_bill_history": "unknown",
-        "access": "unknown",
-        "notes": "Tax Administration page links a 'Copy of Property Tax Notice' app on the county GIS server (not opened). The BT portal tenant CR cited by third-party sites was rejected by the repo as a 142-byte stub with no county name."
+        "access": "open",
+        "notes": "CORRECTED 2026-12-04: the taxBillSearch front-end URL above was never opened (2026-10-07) and is stale -- one layer deeper, this project's own craven_tax_table.py (built 2026-11-17) and verification/verifiers/tax_lien_craven.py (commit eca65246, 2026-12-01) already read a real, open, unauthenticated ArcGIS REST table at this URL: layer 'TaxTable', type Table, displayField BilledName, fields include BilledName/CurrentTaxpayerName/MailingAddress/TaxRoll_TotalDue/TaxRoll_IsActive. Live-reconfirmed 2026-12-04: GET ?f=json returns that exact schema, and a live query (TaxRoll_TotalDue>0) returns real current taxpayer-of-record rows, e.g. 'MCROY, DAN WINFRED & MCROY, CAROL' owing $1,819.04 and '724 OAK STREET LLC' owing $648.17. No login, no CAPTCHA, no terms click. This was a bookkeeping gap, not a missing source -- the reader code already exists and already runs for this county; this record was simply pointing at the wrong, never-opened URL."
       },
       "gis": {
         "url": "https://gis.cravencountync.gov/maps/map.htm",
@@ -6268,8 +6268,8 @@
         "url": "https://www.marionsc.org/how_do_i/online_payments.php",
         "free_by_parcel": "unknown",
         "shows_bill_history": "unknown",
-        "access": "open",
-        "notes": "Treasurer's 'Search, View, and Pay Current Taxes' page embeds a Catalis widget (d1ebsyxxbc7tep.cloudfront.net, tenant 7426f91e-...) - the same vendor/API sc_catalis_delinquent_roll.py reads for Pickens/Hampton, but Marion is not in its CATALIS_COUNTIES. marioncounty.qpaybill.com answers with a form but no tax-year data (repo found 0 rows). Search options not tested."
+        "access": "unknown",
+        "notes": "CORRECTED 2026-12-04: the Catalis-widget claim below (access=open since 2026-10-07) no longer holds live. Both Treasurer 'Search, View, and Pay Current Taxes' links resolve to this same URL, which today is a bare stub ('Online Payments take at least 24 hours to Process') -- a live network-capture found ZERO third-party widget calls (no Catalis, CloudFront, qpaybill, PayStar), independently re-confirmed the same day by a plain fetch (52KB generic Revize-CMS page, no catalis/qpaybill/iframe markup anywhere). marioncounty.qpaybill.com still answers only a generic Springbrook/PUBLIQ error with no Marion-specific form (matches the original 0-row finding). qpublic.schneidercorp.com (the neighboring county's platform) is Cloudflare-challenge-walled even for a real browser, no AppID reachable without solving a CAPTCHA. The county likely had a working Catalis search as of the original note and it has since broken or been pulled; marionsc.org actively maintains this page, so this is 'unknown' (no free source currently reachable) rather than a permanent wall -- pending a cooldown recheck, not a hard decline. ORIGINAL 2026-10-07 note, now superseded: Treasurer's page embeds a Catalis widget (d1ebsyxxbc7tep.cloudfront.net, tenant 7426f91e-...), the same vendor/API sc_catalis_delinquent_roll.py reads for Pickens/Hampton, but Marion was never in its CATALIS_COUNTIES."
       },
       "gis": {
         "url": "https://marionsc.wthgis.com/",

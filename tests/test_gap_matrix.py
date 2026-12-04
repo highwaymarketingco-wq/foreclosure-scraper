@@ -2598,3 +2598,56 @@ def test_charleston_sc_quiet_title_sheet_no_longer_claims_a_captcha():
     assert w.found and w.rod_access == "disclaimer_click"
     assert "captcha" not in w.rod_person_needed.lower()
     assert "disclaimer" in w.rod_person_needed.lower()
+
+
+# ---------------------------------------------------------------- tax round 4 handoff (2026-12-04):
+# Craven NC was already a working source wrongly recorded as unknown (a bookkeeping gap, not a
+# research gap); Marion SC was the opposite -- recorded "open" since 2026-10-07 off a Catalis
+# widget that is no longer live. Wilkes NC/Fairfield SC atty_tax_verified_confirmed(+tax_aging_
+# surfaced for Fairfield) are genuine dead ends, each sharing an already-declined sibling's exact
+# mechanism (Wilkes: Round 62's iasWorld CAMA-only finding; Fairfield: the Catalis/Sturgis
+# CloudFront wall, now GUID-confirmed for Fairfield itself, not just borrowed from Chester).
+
+def test_craven_nc_tax_table_source_corrected_not_stale_frontend():
+    """craven_tax_table.py / verification/verifiers/tax_lien_craven.py (2026-11-17/2026-12-01)
+    already read a real, open, unauthenticated ArcGIS REST TaxTable layer one hop past the
+    taxBillSearch front-end this record used to name and that was never actually opened
+    (2026-10-07). Re-verified live 2026-12-04 before recording this fix."""
+    m = gm.load_matrix(gm.REPO / "docs" / "county_records" / "county_records_matrix.json")
+    craven = m[("NC", "Craven")]
+    assert craven["tax"]["access"] == "open"
+    assert craven["tax"]["free_by_parcel"] == "yes"
+    assert "MapServer/17" in craven["tax"]["url"]
+    src = gm.source_status(gm.SPECS["atty_tax_verified_confirmed"], "NC", craven, "atty_tax_verified_confirmed")
+    assert src[:2] == ("free", ""), src
+
+
+def test_marion_sc_tax_portal_corrected_from_stale_open_to_unknown():
+    """The Catalis-widget claim recorded 2026-10-07 (access=open) no longer holds live: a
+    2026-12-04 network capture plus an independent plain fetch both found the page is a bare,
+    non-functional stub (generic Revize CMS, zero Catalis/CloudFront/qpaybill/iframe markup).
+    Flagged "unknown" (no free source currently reachable) rather than a permanent wall, since
+    marionsc.org actively maintains the page -- a cooldown recheck, not a hard decline, so this
+    does NOT get a declined_registry.json entry."""
+    m = gm.load_matrix(gm.REPO / "docs" / "county_records" / "county_records_matrix.json")
+    marion = m[("SC", "Marion")]
+    assert marion["tax"]["access"] == "unknown"
+    src = gm.source_status(gm.SPECS["atty_tax_verified_confirmed"], "SC", marion, "atty_tax_verified_confirmed")
+    assert src[0] != "free", src
+
+
+def test_wilkes_nc_and_fairfield_sc_atty_tax_and_tax_aging_now_declined():
+    """Freshly registered this pass (2026-12-04): NC Wilkes atty_tax_verified_confirmed shares
+    Round 62's already-declined iasWorld CAMA-only dead end, the same mechanism this registry
+    already used for Franklin NC's own atty_tax_verified_confirmed entry (2026-12-03). SC
+    Fairfield atty_tax_verified_confirmed and tax_aging_surfaced share the Catalis/Sturgis
+    CloudFront wall, now confirmed against Fairfield's own GUID rather than Chester's borrowed
+    one. All three must actually override an opportunity-shaped class, not just exist as text;
+    untouched sibling columns for the same two counties must stay exactly as passed in."""
+    got = gm.declined_override("NC", "Wilkes", "atty_tax_verified_confirmed", "sourced-not-built")
+    assert got is not None and got.startswith("declined ("), got
+    for col in ("atty_tax_verified_confirmed", "tax_aging_surfaced"):
+        got = gm.declined_override("SC", "Fairfield", col, "sourced-not-built")
+        assert got is not None and got.startswith("declined ("), (col, got)
+    assert gm.declined_override("NC", "Wilkes", "rollback_exposure", "sourced-not-built") == "sourced-not-built"
+    assert gm.declined_override("SC", "Fairfield", "multi_year_delinquent_tax", "sourced-not-built") == "sourced-not-built"
