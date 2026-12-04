@@ -1,0 +1,82 @@
+<head>
+<title>Florence County Taxes Inquiry</title>
+</head>
+<body bgcolor=#f0f0f0 link=white alink=white vlink=white>
+<center>
+<table cellpadding=0><tr>
+<td><center><font color=black>Date: Dec 04, 2026
+</font></center></td>
+<td width=50></td>
+<td><font color=brown size=+2><center>
+Florence County Taxes Inquiry</font></center>
+</td>
+<td width=50></td>
+<td><center><font color=black>Time: 15:08
+</font></center></td>
+</tr>
+</table>
+<hr>
+<font color=blue size=+1>
+<center>
+<table cellpadding=2 border=0><tr>
+<td width=200><center>
+<font color=black size=-1>
+Map/Block/Parcel
+</font>
+<font color=brown size=-1>
+01012 01 215
+</font>
+</td>
+<td width=200><font color=blue size=+1>
+<center>Property Card File</td>
+<td width=200 align=center><font color=black>
+<font size=-1>Year 2017 File
+</font></td>
+</tr></table>
+<hr>
+<form>
+<input type=button value="Close This Window" OnClick='window.close()'>
+<table border=1><td><font color=blue>
+<pre><font size=-1>
+FLORENCE COUNTY TAX ASSESSOR<br>Property Card Record for MBP: 01012-01-215   TAX YEAR: 2026      9/19/26  14:10:38     PAGE:  43708
+------------------------ PROPERTY LOCATION Address ------------------------------=== PROPERTY BILLING NAME/ADDRESS ===
+   Number: 03245   Suffix:                                                           A-1 STORAGE LLC
+   Street Name: CASHUA                 Street Suffix: DR
+   City: FLORENCE          State: SC  Zip: 29501 0000                                PO BOX 4396
+   District: 100   Land Class: CI COMMERCIAL IMPROVED                                FLORENCE             SC29502
+   Legal Desc: KINGSBURY PARK L 15P&16
+         Land Characteristic Selections
+   01 Topography           1                     Level
+   02 Street               1                     Paved
+   03 Utilities            1                     All Public Utilities
+   04 Fronting Traffic     3                     Light
+   05 Ownership            1                     Private
+  L A N D  Gross Acres: Site Value                 .00
+---------------------------------------------------------------------------------------------------------------------
+  C O M M E R C I A L  MBP: 01012-01-215 BUILDING ID#: 001 SUFFIX#: 000
+ Category: 429 AUTOMOTIVE SERVICE CENTERS                 Yr.Built: 1993  Area Sq.Ft:   2,400
+  Improvement Cost with Additions:     151,544.64    Yard/Other Bldg Values:             Total Buildings Value:     151,544.64
+---------------------------------------------------------------------------------------------------------------------
+  C O M M E R C I A L  MBP: 01012-01-215 BUILDING ID#: 002 SUFFIX#: 000
+ Category: 416 MINI-WAREHOUSES                            Yr.Built: 2005  Area Sq.Ft:   4,600
+  Improvement Cost with Additions:  82,271.00    Yard/Other Bldg Values:   8,428.21  Total Buildings Value:  90,699.21
+---------------------------------------------------------------------------------------------------------------------
+  C O M M E R C I A L  MBP: 01012-01-215 BUILDING ID#: 003 SUFFIX#: 000
+ Category: 416 MINI-WAREHOUSES                            Yr.Built: 2005  Area Sq.Ft:   4,600
+  Improvement Cost with Additions:  76,394.50    Yard/Other Bldg Values:             Total Buildings Value:  76,394.50
+---------------------------------------------------------------------------------------------------------------------
+  C O M M E R C I A L  MBP: 01012-01-215 BUILDING ID#: 004 SUFFIX#: 000
+ Category: 416 MINI-WAREHOUSES                            Yr.Built: 2005  Area Sq.Ft:   2,400
+  Improvement Cost with Additions:  42,924.00    Yard/Other Bldg Values:             Total Buildings Value:  42,924.00
+  Improvement Cost with Additions:        .00   Yard/Other Bldg Values:                        Total Buildings Value:
+----------------------------------------------------------------------------------------------------------------------
+    --- Totals for MBP ---
+ # Buildings:   4   Building Value:     361,562.35    Land Market Value:     37,375.00
+ Market Acres:       .00    Use Acres:       .00    Land Use Value:       .00
+ Bld/Land Use Total:     361,562.35    Bld/Land Mar.Total:     398,937.35    6% Bld Value:     361,561    # of 6% Blds:          4
+ Rental Acres:     0    Rental Acres Value:      0    Ren.Acres-Mar:     0    Ren.Acres Value-Mar:      0
+    Transfer Date: 04/03   DEED Book: A731  Page: 1158   Sales Price:    150,000
+</pre></td>
+</table>
+<hr>
+<hr>

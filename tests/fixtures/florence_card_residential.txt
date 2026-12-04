@@ -1,0 +1,78 @@
+
+Florence County Taxes Inquiry
+
+
+
+
+Date: Dec 04, 2026
+
+
+
+Florence County Taxes Inquiry
+
+
+Time: 15:08
+
+
+
+
+
+
+
+
+
+Map/Block/Parcel
+
+
+90046 08 010
+
+
+
+Property Card File
+
+Year 2017 File
+
+
+
+
+
+
+
+FLORENCE COUNTY TAX ASSESSORProperty Card Record for MBP: 90046-08-010   TAX YEAR: 2026      9/19/26  14:10:38     PAGE:  68755
+------------------------ PROPERTY LOCATION Address ------------------------------=== PROPERTY BILLING NAME/ADDRESS ===
+   Number: 01305   Suffix:                                                           WHARTON ANDREW WILLIAM &
+   Street Name: KING                   Street Suffix: AV                             EWART RONA B
+   City: FLORENCE          State: SC  Zip: 00000 0000                                1305 KING AVE
+   District: 110   Land Class: RI RESIDENTIAL IMPROVED                               FLORENCE             SC29501
+   Legal Desc: KING AVE LT 11
+         Land Characteristic Selections
+   01 Topography           1                     Level
+   02 Street               1                     Paved
+   03 Utilities            1                     All Public Utilities
+   03 Utilities            2                     Public Water
+   03 Utilities            3                     Public Sewer
+   03 Utilities            4                     Gas
+   04 Fronting Traffic     3                     Light
+   05 Ownership            1                     Private
+  L A N D  Lots:            Eff Frontage:   60  Eff Depth:     160
+  L A N D  Gross Acres: Site Value                 .00
+----------------------------------------------------------------------------------------------------------------------
+  R E S I D E N T I A L   MBP: 90046-08-010   BUILDING ID#: 001   SUFFIX#: 000
+  Building Use Code:   RESIDENTIAL 1 FAMILY            Age Erected: 1958  Grade: D   Story Height: 1HF  1 1/2 STORY FINISHED 2ND FL.
+  Bedrooms: 03   Full Bath: 2   Half Bath: 0   Fireplaces:    Heating & Air Conditioning: 4 HTG & AC
+  Total Living Area:  2,424   Exterior Wall Construction: F STUD FRAME   02 SF-METAL/VINYL SID.
+  Ext.Feat.Code:  15   Description: FR UTL         Area:    105
+  OBY Code:   1 GARAGE                      Size: (len,wid,ht)   12   18   AREA:    216
+  OBY Code:   8 SHELTER                     Size: (len,wid,ht)   10    8   AREA:     80
+  Improvement Cost with Additions:        .00   Yard/Other Bldg Values:             +NH%: 30   Total Buildings Value:     103,971.5
+----------------------------------------------------------------------------------------------------------------------
+    --- Totals for MBP ---
+ # Buildings:   3   Building Value:     103,971.54    Land Market Value:     12,000.00
+ Market Acres:       .00    Use Acres:       .00    Land Use Value:       .00
+ Bld/Land Use Total:     103,971.54    Bld/Land Mar.Total:     115,971.54    6% Bld Value:       0    # of 6% Blds:          0
+ Rental Acres:     0    Rental Acres Value:      0    Ren.Acres-Mar:     0    Ren.Acres Value-Mar:      0
+    Transfer Date: 07/20   DEED Book: 0864  Page: 0990   Sales Price:     80,000
+
+
+
+
