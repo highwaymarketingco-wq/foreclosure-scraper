@@ -918,7 +918,19 @@ SPECS: dict[str, Spec] = {
                                         # full co-owners. Credited the same way as Greenville, by
                                         # this tuple's own blanket grep ('richland' matches
                                         # _county_patterns()'s regex the same way).
-                                        "scrapers/counties_sc/richland_marriage_license.py"),
+                                        "scrapers/counties_sc/richland_marriage_license.py",
+                                        # 2026-12-04: Anderson SC's ACPASS Probate_Search.htm
+                                        # (Probate Court's own marriage-license search, free/
+                                        # un-walled, live-verified) -- a THIRD exception to the
+                                        # statewide SC decline. Single-party discovery search like
+                                        # Greenville's, not Richland's dual-name-required shape --
+                                        # but the Bride/Groom radio genuinely restricts which side
+                                        # matches (confirmed live: a Groom-side and Bride-side
+                                        # search for the same surname return disjoint license
+                                        # sets), so the module always searches both sides and
+                                        # merges them. Credited the same way as Greenville/
+                                        # Richland, by this tuple's own blanket grep.
+                                        "scrapers/counties_sc/anderson_marriage_license.py"),
                              doc="raw.marriage_license present",
                              ambiguity="10/1 counts the {'status': 'no_match'} wrapper as a hit; the second "
                                        "view counts only a found license; enrichment_marriage_license.py "
@@ -1325,7 +1337,25 @@ SPECS: dict[str, Spec] = {
                                                               # own Currituck population mostly isn't the
                                                               # large-acreage present-use shape), not a
                                                               # wiring gap.
-                                                              "enrichment_currituck_rollback_exposure.py"),
+                                                              "enrichment_currituck_rollback_exposure.py",
+                                                              # Bertie NC (2026-12-03): the county's own public
+                                                              # Tax Mapping "Shape File Downloads" page
+                                                              # (co.bertie.nc.us/departments/tm/shapedownload.html)
+                                                              # links a plain, unauthenticated MontyData.zip ->
+                                                              # MONTYDATA.dbf with a literal DEFRVAL field --
+                                                              # live-confirmed across the full 19,099-parcel file:
+                                                              # LANDVAL + BLDGVAL - DEFRVAL == TAXVAL exactly on
+                                                              # every row, 3,031 parcels (15.9%) nonzero, $187.8M
+                                                              # deferred county-wide. The county's live tax-bill
+                                                              # site (bertie.webtaxpay.com) and ArcGIS parcels
+                                                              # layer (both already walled/field-less per
+                                                              # declined_registry.json) are bypassed entirely --
+                                                              # this is a separate, CAPTCHA-free shapefile export.
+                                                              # See enrichment_bertie_rollback_exposure.py's own
+                                                              # docstring for the live evidence and the parcel-join
+                                                              # derivation (GEOPIN/GEOPINF10 vs this board's own
+                                                              # bare-10-digit/zero-padded-15 parcel_id split).
+                                                              "enrichment_bertie_rollback_exposure.py"),
                               doc="raw.rollback_exposure present (present-use/ag deferral rollback)"),
     "jail_booking": Spec(_S, "county", "jail", applies="person", ledger="jail_booking",
                          producers=("enrichment_jail_bookings.py", "scrapers/national/jail_bookings.py",

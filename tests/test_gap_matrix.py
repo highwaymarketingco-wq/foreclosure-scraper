@@ -953,14 +953,13 @@ def test_built_in_code_adds_greenville_sc_marriage_credit():
     over its producers tuple -- the file's own path alone satisfies _county_patterns()'s
     ['\"/_]greenville(['\"_.]|...) regex, so no SWEEP_COUNTIES-style precise-credit function was
     needed (unlike the county_lien_sweep/nc_harris credits just above, each added because a
-    blanket grep over THEIR producer files would have been wrong). Greenville is ONE of two
-    confirmed exceptions to the statewide SC decline (declined_registry.json; the other is
-    Richland, asserted in test_built_in_code_adds_richland_sc_marriage_credit below) -- the other
-    44 SC counties are asserted absent here precisely because that decline is still correct for
-    them."""
+    blanket grep over THEIR producer files would have been wrong). Greenville is ONE of three
+    confirmed exceptions to the statewide SC decline (declined_registry.json; the others are
+    Richland and Anderson, asserted in their own tests below) -- the other 43 SC counties are
+    asserted absent here precisely because that decline is still correct for them."""
     built = gm.built_in_code()
     assert ("SC", "Greenville") in built["marriage_license"]
-    for co in ("Horry", "Berkeley", "Anderson", "Sumter", "Charleston"):
+    for co in ("Horry", "Berkeley", "Sumter", "Charleston"):
         assert ("SC", co) not in built["marriage_license"], f"SC/{co} has no marriage_license producer"
 
 
@@ -973,10 +972,26 @@ def test_built_in_code_adds_richland_sc_marriage_credit():
     single-name discovery search, Richland's own search only CONFIRMS a marriage between two
     already-named co-owners (both full names are server-side required) -- a narrower real yield,
     but the SAME 'county-specific built credit wins over the state-wide decline' mechanism
-    (declined_override()) applies here too. The other 44 SC counties stay correctly excluded."""
+    (declined_override()) applies here too. The other 43 SC counties stay correctly excluded."""
     built = gm.built_in_code()
     assert ("SC", "Richland") in built["marriage_license"]
-    for co in ("Horry", "Berkeley", "Anderson", "Sumter", "Charleston"):
+    for co in ("Horry", "Berkeley", "Sumter", "Charleston"):
+        assert ("SC", co) not in built["marriage_license"], f"SC/{co} has no marriage_license producer"
+
+
+def test_built_in_code_adds_anderson_sc_marriage_credit():
+    """End-to-end: built_in_code()'s real output for 'marriage_license' now ALSO credits
+    SC/Anderson (scrapers/counties_sc/anderson_marriage_license.py, ACPASS Probate_Search.htm --
+    free, un-walled, live-verified 2026-12-04 name search, a Groom-side-plus-Bride-side merged
+    search) via the same blanket counties_named_in() grep the Greenville/Richland credits above
+    use -- 'anderson' matches _county_patterns()'s regex the same way, so again no
+    SWEEP_COUNTIES-style precise-credit function was needed. Like Greenville, this is a
+    single-party DISCOVERY search (not Richland's dual-name-required confirmation shape) -- the
+    THIRD confirmed exception to the statewide SC decline. The other 43 SC counties stay
+    correctly excluded."""
+    built = gm.built_in_code()
+    assert ("SC", "Anderson") in built["marriage_license"]
+    for co in ("Horry", "Berkeley", "Sumter", "Charleston"):
         assert ("SC", co) not in built["marriage_license"], f"SC/{co} has no marriage_license producer"
 
 

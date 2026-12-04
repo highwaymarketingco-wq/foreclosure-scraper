@@ -3287,6 +3287,21 @@ async def run() -> int:
     except Exception:
         log.error("richland_marriage_license.failed", traceback=traceback.format_exc())
 
+    # Anderson County SC marriage-license search (acpass.andersoncountysc.org/Probate_Search.htm,
+    # the Probate Court's own ACPASS portal) -- a third exception to the SC statewide
+    # marriage_license decline, alongside Greenville and Richland above. Single-party discovery
+    # search like Greenville's (not Richland's dual-name-required confirmation-only shape), but
+    # the Bride/Groom radio genuinely restricts which side matches, so this module always issues
+    # both searches and merges them. See the module's own docstring.
+    try:
+        from .scrapers.counties_sc.anderson_marriage_license import enrich_anderson_marriage
+        s = await _await_capped(
+            enrich_anderson_marriage(enriched), "anderson_marriage_license",
+            default_s=int(float(os.environ.get("FORECLOSURE_ANDERSON_MARRIAGE_BUDGET_S", "600")) + 60))
+        if s and "skipped" not in s: enrichment_stats["anderson_marriage_license"] = s
+    except Exception:
+        log.error("anderson_marriage_license.failed", traceback=traceback.format_exc())
+
     # Register-of-deeds counties whose search only runs in a browser (Harris: Mecklenburg, Carteret;
     # Logan Blazor and Remote Access: Catawba, Cumberland, Union, Vance, Davie, Yadkin ...). Capped per
     # platform per run and by FORECLOSURE_NC_ROD_RENDER_BUDGET_S; every platform OFF until its env flag is 1.
