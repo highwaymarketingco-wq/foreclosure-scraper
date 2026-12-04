@@ -164,7 +164,10 @@ def _parse_csv(text: str) -> list[dict]:
     rows: list[dict] = []
     reader = csv.DictReader(io.StringIO(text))
     for row in reader:
-        rows.append(row)
+        # The county's export header drifted to "Primary Source " (trailing space) on
+        # 2026-12-04, which made every row miss the RE filter (5,720 rows -> 0 parcels, with
+        # an HTTP 200). Normalise header and value whitespace.
+        rows.append({(k or "").strip(): v for k, v in row.items()})
     return rows
 
 

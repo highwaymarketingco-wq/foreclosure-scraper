@@ -100,3 +100,15 @@ def test_main_registers_union_as_dateless_ok():
     delinquent-tax source already in DATELESS_OK_SOURCES)."""
     from foreclosure_scraper import main as m
     assert "counties_nc.union_delinquent_tax" in m.DATELESS_OK_SOURCES
+
+
+def test_parse_csv_tolerates_header_trailing_space_2026_12_04():
+    """County export header drifted to 'Primary Source ' (trailing space); that silently
+    zeroed every row (5,720 rows -> 0 parcels). Keys must be whitespace-normalised."""
+    from foreclosure_scraper.scrapers.counties_nc import union_delinquent_tax as u
+
+    text = ("Property Display Name,Property Key,Year,Primary Source ,Balance Due\r\n"
+            "\"EVANS, WILLIE P HEIRS\",09125043,2022,RE,\"$14,356.27\"\r\n")
+    rows = u._parse_csv(text)
+    assert "Primary Source" in rows[0]
+    assert len(u.build_listings(rows)) == 1
