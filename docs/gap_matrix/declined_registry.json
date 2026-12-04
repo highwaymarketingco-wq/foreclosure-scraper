@@ -6769,6 +6769,38 @@
       "reason": "Same JailTracker CAPTCHA wall as jail_booking for this county -- see that entry.",
       "confirmed_date": "2026-12-04",
       "confidence": "high"
+    },
+    {
+      "state": "SC",
+      "county": "Orangeburg",
+      "column": "jail_booking",
+      "reason": "Same platform as Greenwood/Charleston SC (omsweb.public-safety-cloud.com/jtclientweb/jailtracker/index/Orangeburg_County_SC) -- the tenant resolves even though orangeburgcounty.org's own Sheriff's Office page and site search surface no public roster link at all. Live-confirmed the identical mandatory image CAPTCHA gates the entire roster. Platform-wide wall.",
+      "confirmed_date": "2026-12-04",
+      "confidence": "high"
+    },
+    {
+      "state": "SC",
+      "county": "Orangeburg",
+      "column": "jail_booking_new",
+      "reason": "Same JailTracker CAPTCHA wall as jail_booking for this county -- see that entry.",
+      "confirmed_date": "2026-12-04",
+      "confidence": "high"
+    },
+    {
+      "state": "SC",
+      "county": "Williamsburg",
+      "column": "jail_booking",
+      "reason": "Same platform as Greenwood/Charleston/Orangeburg SC (omsweb.public-safety-cloud.com/jtclientweb/jailtracker/index/Williamsburg_County_SC) -- live-confirmed the identical mandatory image CAPTCHA gates the entire roster. Platform-wide wall.",
+      "confirmed_date": "2026-12-04",
+      "confidence": "high"
+    },
+    {
+      "state": "SC",
+      "county": "Williamsburg",
+      "column": "jail_booking_new",
+      "reason": "Same JailTracker CAPTCHA wall as jail_booking for this county -- see that entry.",
+      "confirmed_date": "2026-12-04",
+      "confidence": "high"
     }
   ]
 }
