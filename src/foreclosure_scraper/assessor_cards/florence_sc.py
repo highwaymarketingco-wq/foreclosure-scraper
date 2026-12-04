@@ -16,6 +16,9 @@ from __future__ import annotations
 
 import re
 
+import httpx
+from tenacity import AsyncRetrying, retry_if_exception_type, stop_after_attempt, wait_exponential_jitter
+
 from ..http_client import client
 from .base import CardResult, CardSale, money
 
@@ -112,11 +115,23 @@ async def fetch(li) -> CardResult | None:
     if not key:
         return None
     params = {"step": "2", "map": key[0], "block": key[1], "parcel": key[2]}
-    async with client(timeout=30.0, headers=_UA) as c:
-        try:
-            r = await c.get(_URL, params=params)
-        except Exception:  # noqa: BLE001
-            return None
+    # http_client.client()'s own docstring: "retries=0 ... callers already wrap their own
+    # AsyncRetrying" -- a bare try/except around it (the shape this had before) silently
+    # turned one transient TransportError/timeout into "no card for this parcel", not
+    # distinguishable from a genuine non-match. Same bug class already fixed tonight in
+    # richland_tax_sale_sealed_bid.py and its own cited siblings.
+    try:
+        async with client(timeout=30.0, headers=_UA) as c:
+            async for attempt in AsyncRetrying(
+                stop=stop_after_attempt(3),
+                wait=wait_exponential_jitter(initial=1, max=8),
+                retry=retry_if_exception_type((httpx.TransportError, httpx.TimeoutException)),
+                reraise=True,
+            ):
+                with attempt:
+                    r = await c.get(_URL, params=params)
+    except (httpx.TransportError, httpx.TimeoutException):
+        return None
     if getattr(r, "status_code", 200) != 200:
         return None
     return parse_card(r.text, f"{_URL}?step=2&map={key[0]}&block={key[1]}&parcel={key[2]}")
