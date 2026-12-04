@@ -747,6 +747,15 @@ ROSTERS: list[tuple[str, str, str, str]] = [
     # Bluffton PD habitual-traffic-offender charge + a separate Beaufort Co SO domestic-
     # violence arrest). See _fetch_beaufort_mugshots' own docstring for the full field shape.
     ("SC", "Beaufort", "beaufort_mugshots", "https://apps.beaufortcountysc.gov/inmate-inquiry/"),
+
+    # Newberry SC -- jail research round 4 (2026-12-03) flagged this as "no source
+    # known" with its own interactive inmate search down; the county's detention-
+    # center page instead links a periodic bulletin PDF (same family as Orange NC's
+    # periodic-PDF pattern above, but a genuinely new vendor -- different layout,
+    # different staleness cadence). See _fetch_newberry_pdf_bulletin's own docstring
+    # for the live-verified link mechanism, PDF shape, and staleness-gate rationale.
+    ("SC", "Newberry", "newberry_pdf_bulletin",
+     "https://www.newberrycounty.gov/sheriffs-office/newberry-county-detention-center/inmate-search"),
 ]
 
 # ROUND 15 DCN WIDENING + NEWLY-LIVE-PORTAL RECHECK (2026-11-17) -- gap_matrix
@@ -5114,6 +5123,270 @@ async def _fetch_beaufort_mugshots(target: str) -> list[dict]:
     return out
 
 
+# ---------------------------------------------------------------------------
+# Newberry County SC -- periodically-republished bulletin PDF, same family as
+# Orange NC's "orange_pdf_viewer" pattern above (dynamic PDF-link discovery +
+# a staleness gate), but NOT the same vendor -- no vendor-product match, and
+# the PDF itself has a totally different layout (flowing text, no real
+# column grid, so Orange's x0-bucketing code does not apply here).
+# ---------------------------------------------------------------------------
+# Jail research round 4 (2026-12-03) flagged this county as "no source known"
+# with its own interactive inmate-search tool down ("Due to technical
+# difficulties the inmate search is temporary unavailable"). The county's own
+# detention-center page instead links a periodic "Prisoners/Charges Booked In
+# by Date Range" bulletin PDF via a "View the latest bookings" button. That
+# href changes on every republish (confirmed below) -- never hardcode a dated
+# filename.
+#
+# Live-verified 2026-12-03 (build pass): GET
+# https://www.newberrycounty.gov/sheriffs-office/newberry-county-detention-
+# center/inmate-search returns HTTP 200, plain server-rendered HTML (no JS
+# needed) with a literal anchor
+#   <a class="btn btn-primary" href="/sites/default/files/uploads/departments/
+#   sheriff-s-office/11-09-2026-to-11-16-2026.pdf">View the latest bookings...
+# -- the href is a plain Drupal file-upload-field link baked into the initial
+# HTML response, not a client-rendered widget. Fetching that PDF returned a
+# real 8-page, 35-booking bulletin: `NAME - PREFIX-NNNNNNN - AGE CHARGE`
+# records (prefixes NP-/SO-/HP-/GS-/SL-/PP-/WP- observed, more than the
+# research report's own NP-/SO-/HP-/GS- sample), each optionally followed by
+# a `Released MM/DD/YYYY - DISPOSITION` line -- 6 of the 35 records carried
+# NO Released line at all (e.g. EPPS, JEFFREY MARCUS - WP-0002890, still in
+# custody as of this bulletin), settling the research memory's open question
+# of whether an in-custody record is distinguishable: it is, by the simple
+# absence of a Released line, never a separate explicit flag.
+#
+# This same fetch, run again later the same night, returned the IDENTICAL
+# file (same filename, same Content-Length 114760, same Last-Modified Fri,
+# 20 Nov 2026 14:28:06 GMT) -- no new bulletin appeared in the few hours
+# between checks, which is expected regardless of real cadence and proves
+# nothing either way. The genuine update cadence (does the county republish
+# weekly and merely fall behind, or has this bulletin been abandoned) is
+# still UNCONFIRMED. This is a periodic staff-posted bulletin, not a live
+# feed -- treat every run's data as "the most recent bulletin anyone has
+# found", not as a current snapshot.
+_NEWBERRY_LATEST_LINK_RE = re.compile(
+    r'href="([^"]+\.pdf)"[^>]*>\s*View the latest bookings', re.IGNORECASE)
+# Fallback if the page is restructured and that exact link text changes: any
+# PDF under this department's own upload path. Still never a guessed/dated
+# filename -- just a looser match on the SAME live href already on the page.
+_NEWBERRY_SHERIFF_PDF_RE = re.compile(
+    r'href="([^"]*sheriff[^"]*\.pdf)"', re.IGNORECASE)
+_NEWBERRY_HEADER_RE = re.compile(
+    r"^(\d{2}/\d{2}/\d{4})\s+Prisoners/Charges Booked In by Date Range\s+Page\s+\d+$")
+_NEWBERRY_DATE_RE = re.compile(r"^(\d{2}/\d{2}/\d{4})$")
+_NEWBERRY_BOOKING_RE = re.compile(
+    r"^([A-Z][A-Z'.\- ]*,\s*[A-Z][A-Za-z'.\- ]*)\s*-\s*([A-Z]{2}-\d+)\s*-\s*(\d{1,3})\s+(.+)$")
+_NEWBERRY_RELEASE_RE = re.compile(r"^Released\s+(\d{2}/\d{2}/\d{4})(?:\s*-\s*(.*))?$")
+
+# This bulletin is NOT a daily "current detainees" snapshot like Orange NC's
+# (hence Orange's tight 3-day gate) -- it covers a full week-long date range
+# per publish and, on the one real sample seen so far, was itself generated
+# ~4 days after that window closed (window ended 11/16, generated 11/20).
+# Measuring staleness in single-digit days against THIS source's own cadence
+# would misfire on every normal publish, not just abandoned ones. 21 days
+# (3 weeks: slack for the observed ~4-day publish lag plus a full missed
+# cycle) is a deliberately generous, explicitly-reasoned heuristic given the
+# genuinely unconfirmed cadence -- not tuned to any one run's data. If the
+# county has truly abandoned this bulletin, a future run will correctly age
+# past this and fail closed (empty list + warning) rather than serve
+# indefinitely-stale data as if it were current.
+_NEWBERRY_MAX_STALE_DAYS = 21
+
+
+def _parse_newberry_pdf(pdf_bytes: bytes) -> tuple[list[dict], datetime | None]:
+    """Pure: parse Newberry SC's 'Prisoners/Charges Booked In by Date Range' bulletin.
+
+    Unlike Orange NC's report, this PDF has no fixed-position column grid at all --
+    pdfplumber's plain page.extract_text() already returns clean, orderly lines, so
+    this parses those lines with regex instead of Orange's x0-coordinate word
+    bucketing (_orange_col_for/_orange_group_lines/_orange_bucket do not apply to a
+    completely different layout).
+
+    Per-page structure (live-verified 2026-12-03, 8 pages / 35 records):
+      - Line 1 of every page: "MM/DD/YYYY Prisoners/Charges Booked In by Date Range
+        Page N" -- the bulletin's own generation date (used for the staleness gate,
+        same role as Orange's "User: ... MM/DD/YYYY HH:MM:SS" banner), repeated
+        unchanged on every page; only page 1's copy is kept.
+      - A bare "MM/DD/YYYY" line sets the booking date context for every record
+        that follows, until the next such bare-date line.
+      - A booking record starts with "LAST, FIRST MIDDLE - PREFIX-NNNNNNN - AGE
+        CHARGE" (same "Last, First Middle" comma convention _split_comma_name/
+        _comma_middle already handle for every other vendor in this file).
+      - Zero or more continuation lines follow: either "Released MM/DD/YYYY -
+        DISPOSITION [more charge text]" (this booking was released -- the
+        DISPOSITION/trailing text is folded into other_charges, same forgiving
+        spirit as Orange's multi-line charge folding) or a bare continuation line
+        (a wrapped/second/third charge with no disposition of its own). A record
+        with NO Released line anywhere in its block is still in custody -- live-
+        confirmed on 6/35 real records (e.g. EPPS, JEFFREY MARCUS - WP-0002890),
+        settling the open question in this build's own research memory: there is
+        no separate in-custody flag, only the absence of a Released line.
+      - The next booking-start line (or end of document) closes out the current
+        record, identically to Orange's `current` accumulator -- correctly spans
+        page breaks since `current`/`book_date` are never reset per page.
+
+    Returns (records, report_ts) -- records carry raw_name/book_id/age/arrest_date/
+    charges(list)/release_status/release_date; report_ts is this bulletin's own
+    generation timestamp, used by the caller to gate staleness before trusting this
+    as "the latest bookings" rather than silently serving a long-abandoned bulletin.
+    """
+    import io
+
+    import pdfplumber
+
+    records: list[dict] = []
+    current: dict | None = None
+    book_date: str | None = None
+    report_ts: datetime | None = None
+
+    with pdfplumber.open(io.BytesIO(pdf_bytes)) as pdf:
+        for page_no, page in enumerate(pdf.pages):
+            text = page.extract_text() or ""
+            for raw_line in text.splitlines():
+                line = raw_line.strip()
+                if not line:
+                    continue
+
+                hm = _NEWBERRY_HEADER_RE.match(line)
+                if hm:
+                    if page_no == 0 and report_ts is None:
+                        report_ts = _parse_date(hm.group(1))
+                    continue
+
+                dm = _NEWBERRY_DATE_RE.match(line)
+                if dm:
+                    book_date = dm.group(1)
+                    continue
+
+                bm = _NEWBERRY_BOOKING_RE.match(line)
+                if bm:
+                    if current is not None:
+                        records.append(current)
+                    current = {
+                        "raw_name": bm.group(1).strip(),
+                        "book_id": bm.group(2),
+                        "age": bm.group(3),
+                        "arrest_date": book_date,
+                        "charges": [bm.group(4).strip()],
+                        "release_status": "in_custody",
+                        "release_date": None,
+                    }
+                    continue
+
+                rm = _NEWBERRY_RELEASE_RE.match(line)
+                if rm:
+                    if current is not None:
+                        current["release_status"] = "released"
+                        current["release_date"] = rm.group(1)
+                        tail = (rm.group(2) or "").strip()
+                        if tail:
+                            current["charges"].append(tail)
+                    continue
+
+                # Bare continuation line: a wrapped/extra charge with no
+                # disposition of its own. Discarded if no record is open yet
+                # (shouldn't happen on a well-formed bulletin, same defensive
+                # stance as Orange's banner-line handling).
+                if current is not None:
+                    current["charges"].append(line)
+        if current is not None:
+            records.append(current)
+
+    return records, report_ts
+
+
+def _newberry_record_to_dict(rec: dict) -> dict | None:
+    """Convert one parsed bulletin record into this scraper's common inmate-dict
+    schema. Shares _split_comma_name/_comma_middle/_CHARGE_CAP with Orange's own
+    `_orange_record_to_dict` -- only the upstream parse differs, not this schema
+    mapping."""
+    parts = _split_comma_name(rec["raw_name"])
+    if not parts:
+        return None
+    last, first = parts
+    middle = _comma_middle(rec["raw_name"]) or None
+
+    charges = [c for c in rec.get("charges", []) if c]
+    charge = (charges[0] if charges else "")[:_CHARGE_CAP]
+    other_charges = "; ".join(charges[1:])[:_CHARGE_CAP] if len(charges) > 1 else None
+
+    return {
+        "last": last, "first": first, "middle": middle,
+        "book_id": rec.get("book_id"),
+        "age": rec.get("age"),
+        "arrest_date": rec.get("arrest_date"),
+        "charge": charge,
+        "other_charges": other_charges,
+        "release_status": rec.get("release_status") or "in_custody",
+        "release_date": rec.get("release_date"),
+    }
+
+
+async def _fetch_newberry_pdf_bulletin(target: str) -> list[dict]:
+    """Newberry County SC -- periodic 'Prisoners/Charges Booked In by Date Range'
+    bulletin PDF, linked off the county's own (currently broken) inmate-search page
+    via a "View the latest bookings" button whose href changes on every republish.
+
+    Handshake: GET the inmate-search page, find that live href straight out of the
+    page's own server-rendered markup (no JS needed, confirmed live 2026-12-03),
+    falling back to any PDF under this department's own upload path if the exact
+    link text ever changes. GET that PDF, then verify freshness against the
+    bulletin's OWN "MM/DD/YYYY Prisoners/Charges..." generation stamp on page 1 --
+    more trustworthy than any HTTP header, which a CDN could cache -- before
+    trusting it as "the latest bookings". More than _NEWBERRY_MAX_STALE_DAYS old
+    fails closed (empty list + a warning) rather than silently shipping a bulletin
+    nobody has refreshed in a long time; see that constant's own comment for why
+    this source needs a much longer gate than Orange NC's 3-day one.
+
+    Verified live 2026-12-03: 35 parsed records (29 released, 6 still in custody),
+    generation stamp 11/20/2026 (13 days old at verification time -- within gate).
+    """
+    from curl_cffi.requests import AsyncSession
+
+    try:
+        async with AsyncSession(impersonate="chrome", verify=False) as s:
+            async for attempt in _vendor_retrying():
+                with attempt:
+                    r = await s.get(target, timeout=30)
+            body = r.text or ""
+
+            m = _NEWBERRY_LATEST_LINK_RE.search(body)
+            if not m:
+                # Primary "View the latest bookings" link text not found (page
+                # restructured) -- fall back to any sheriff's-office PDF link.
+                m = _NEWBERRY_SHERIFF_PDF_RE.search(body)
+            if not m:
+                log.warning("jail_scraper.newberry_no_pdf_url", target=target)
+                return []
+            pdf_url = urljoin(target, html.unescape(m.group(1)))
+
+            async for attempt in _vendor_retrying():
+                with attempt:
+                    pr = await s.get(pdf_url, timeout=45)
+            if pr.status_code != 200 or not pr.content:
+                log.warning("jail_scraper.newberry_pdf_fetch_fail", url=pdf_url,
+                            status=pr.status_code)
+                return []
+
+            records, report_ts = _parse_newberry_pdf(pr.content)
+
+            if report_ts is not None:
+                age_days = (datetime.utcnow() - report_ts).days
+                if age_days > _NEWBERRY_MAX_STALE_DAYS:
+                    log.warning("jail_scraper.newberry_stale_pdf", url=pdf_url,
+                                report_ts=report_ts.isoformat(), age_days=age_days)
+                    return []
+            else:
+                log.warning("jail_scraper.newberry_no_timestamp", url=pdf_url)
+    except Exception as exc:  # noqa: BLE001
+        log.warning("jail_scraper.newberry_fail", target=target, error=str(exc)[:160])
+        return []
+
+    out = [d for d in (_newberry_record_to_dict(rec) for rec in records) if d]
+    log.info("jail_scraper.newberry_ok", target=target, count=len(out))
+    return out
+
+
 async def _fetch_roster(state: str, county: str, vendor: str, target: str) -> list[dict]:
     """Dispatch to the correct vendor fetcher."""
     try:
@@ -5165,6 +5438,8 @@ async def _fetch_roster(state: str, county: str, vendor: str, target: str) -> li
             return await _fetch_georgetown(target)
         elif vendor == "beaufort_mugshots":
             return await _fetch_beaufort_mugshots(target)
+        elif vendor == "newberry_pdf_bulletin":
+            return await _fetch_newberry_pdf_bulletin(target)
     except Exception as exc:  # noqa: BLE001
         log.warning("jail_scraper.fetch_error", county=county, vendor=vendor,
                     error=str(exc)[:160])
@@ -5379,6 +5654,12 @@ def _to_listing(rec: dict, state: str, county: str) -> Listing:
         # for this tenant (cdn.myocv.com/ocvapps/a109928001/.../a109_stanly_badge.png).
         # So the fetcher's own ROSTERS target doubles as the human-facing link here.
         source_url = "https://www.stanlysheriff.us/inmatelist"
+    elif state == "SC" and county == "Newberry":
+        # The human-facing detention-center page this fetcher's own ROSTERS target
+        # already is (the page that links the live bulletin PDF), not the PDF url
+        # itself -- same convention as Jasper/Beaufort above.
+        source_url = ("https://www.newberrycounty.gov/sheriffs-office/"
+                      "newberry-county-detention-center/inmate-search")
     else:
         source_url = ""
 

@@ -305,6 +305,7 @@ from .scrapers.national.jail_bookings import (
     _fetch_carteret,
     _fetch_georgetown,
     _fetch_beaufort_mugshots,
+    _fetch_newberry_pdf_bulletin,
 )
 
 log = structlog.get_logger()
@@ -566,6 +567,15 @@ ROSTERS = [
     # label fallback) for why this county needed a small shared-parser generalization, not
     # a new vendor; charge stays empty here, a genuine site-side gap.
     ("NC", "Stanly", "sheriffapp_ocv", "https://www.stanlysheriff.us/inmatelist"),
+    # SC Newberry -- jail research round 4 (2026-12-03): own interactive inmate
+    # search is down; the detention-center page instead links a periodic bulletin
+    # PDF, same family as Orange NC's periodic-PDF pattern but a genuinely new
+    # vendor (different layout, different staleness cadence -- see
+    # _fetch_newberry_pdf_bulletin's own docstring in jail_bookings.py). Zero
+    # shared-vendor code to reuse, same "brand-new import + dispatch branch" case
+    # as Beaufort above.
+    ("SC", "Newberry", "newberry_pdf_bulletin",
+     "https://www.newberrycounty.gov/sheriffs-office/newberry-county-detention-center/inmate-search"),
 ]
 
 # (state, county, vendor, target) for the PER-NAME search vendors — no bulk
@@ -1074,6 +1084,8 @@ async def _load_roster(state: str, county: str, vendor: str, target: str,
         recs = await _fetch_georgetown(target)
     elif vendor == "beaufort_mugshots":
         recs = await _fetch_beaufort_mugshots(target)
+    elif vendor == "newberry_pdf_bulletin":
+        recs = await _fetch_newberry_pdf_bulletin(target)
     else:
         log.warning("jail.unknown_vendor", county=county, vendor=vendor)
         recs = []
