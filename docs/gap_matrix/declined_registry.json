@@ -6737,6 +6737,38 @@
       "reason": "Same Catalis/Sturgis CloudFront wall as Fairfield's atty_tax_verified_confirmed entry above (see it for the live 403 evidence, now independently confirmed against Fairfield's own GUID, not just Chester's borrowed one). tax_aging_surfaced's only live path for Fairfield would be enrichment_catalis_multiyear_tax.py reading that same blocked Catalis roll. Checked whether this is merely a producers-tuple wiring gap (tax_aging_surfaced's Spec omits the Catalis module where two_year_delinquent's does not) -- it is not: wiring the module in now would be actively misleading, since the underlying roll data is unreachable regardless of wiring, not merely unwired. No scraper written; the source itself is dead, not missing code.",
       "confirmed_date": "2026-12-04",
       "confidence": "high"
+    },
+    {
+      "state": "SC",
+      "county": "Greenwood",
+      "column": "jail_booking",
+      "reason": "Real source found: greenwoodcounty-sc.gov/detention-center links the JailTracker roster (omsweb.public-safety-cloud.com/jtclientweb/jailtracker/index/Greenwood_County_SC), a Blazor WebAssembly app. Live-confirmed via browser: a mandatory image CAPTCHA (\"Please Enter the 4 Characters in the Image Below\") gates the entire roster -- no way to view any inmate data without solving it. Platform-wide wall, not county-specific (same gate on Charleston_County_SC).",
+      "confirmed_date": "2026-12-04",
+      "confidence": "high"
+    },
+    {
+      "state": "SC",
+      "county": "Greenwood",
+      "column": "jail_booking_new",
+      "reason": "Same JailTracker CAPTCHA wall as jail_booking for this county -- see that entry.",
+      "confirmed_date": "2026-12-04",
+      "confidence": "high"
+    },
+    {
+      "state": "SC",
+      "county": "Charleston",
+      "column": "jail_booking",
+      "reason": "Same platform as Greenwood SC (omsweb.public-safety-cloud.com/jtclientweb/jailtracker/index/Charleston_County_SC) -- live-confirmed the identical mandatory image CAPTCHA gates the entire roster. Platform-wide wall.",
+      "confirmed_date": "2026-12-04",
+      "confidence": "high"
+    },
+    {
+      "state": "SC",
+      "county": "Charleston",
+      "column": "jail_booking_new",
+      "reason": "Same JailTracker CAPTCHA wall as jail_booking for this county -- see that entry.",
+      "confirmed_date": "2026-12-04",
+      "confidence": "high"
     }
   ]
 }
