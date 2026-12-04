@@ -25,6 +25,7 @@ from datetime import datetime
 from typing import Iterable
 
 import structlog
+from tenacity import AsyncRetrying, retry_if_exception_type, stop_after_attempt, wait_exponential_jitter
 
 from ...base_scraper import BaseScraper
 from ...models import Listing, ListingType, PropertyKind
@@ -69,10 +70,27 @@ class RichlandTaxSaleSealedBid(BaseScraper):
 
     async def fetch(self) -> Iterable[Listing]:
         from curl_cffi.requests import AsyncSession
+        from curl_cffi.requests.exceptions import (
+            ConnectionError as CCConnectionError, ConnectTimeout, ReadTimeout, Timeout,
+        )
 
         out: list[Listing] = []
         async with AsyncSession() as s:
-            r = await s.get(PAGE_URL, impersonate="chrome", timeout=40)
+            # Same single-fetch-gates-everything shape as richland_flc.py's own fetch(), and
+            # the same fix already applied there (and to arcgis_webmap.query_features,
+            # the Column legal-notice API scraper, spartan_weekly_legals.py, bid4assets.py)
+            # tonight -- a bare curl_cffi call has no retry of its own, so a single transient
+            # ConnectTimeout/ReadTimeout silently reported an empty result, indistinguishable
+            # from a genuine 0-row day. curl_cffi raises its own exception hierarchy, not
+            # httpx's (confirmed in this project's venv, curl_cffi 0.13.0).
+            async for attempt in AsyncRetrying(
+                stop=stop_after_attempt(3),
+                wait=wait_exponential_jitter(initial=1, max=8),
+                retry=retry_if_exception_type((CCConnectionError, ConnectTimeout, ReadTimeout, Timeout)),
+                reraise=True,
+            ):
+                with attempt:
+                    r = await s.get(PAGE_URL, impersonate="chrome", timeout=40)
             if r.status_code != 200:
                 log.warning("richland_sealed.page_fail", status=r.status_code)
                 return out
@@ -80,7 +98,14 @@ class RichlandTaxSaleSealedBid(BaseScraper):
             if not url:
                 log.warning("richland_sealed.no_xlsx_link")
                 return out
-            x = await s.get(url, impersonate="chrome", timeout=40)
+            async for attempt in AsyncRetrying(
+                stop=stop_after_attempt(3),
+                wait=wait_exponential_jitter(initial=1, max=8),
+                retry=retry_if_exception_type((CCConnectionError, ConnectTimeout, ReadTimeout, Timeout)),
+                reraise=True,
+            ):
+                with attempt:
+                    x = await s.get(url, impersonate="chrome", timeout=40)
             if x.status_code != 200 or x.content[:2] != b"PK":
                 log.warning("richland_sealed.bad_download", status=x.status_code, n=len(x.content))
                 return out
