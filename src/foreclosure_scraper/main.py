@@ -694,6 +694,8 @@ DATELESS_OK_SOURCES = {
     # a standing "who currently owes" list, same reasoning as every other
     # SC county delinquent-tax source in this list.
     "counties_sc.dillon_delinquent_tax",
+    # Marion's tax-sale advertisement .txt lists: standing "who owes" roll, no per-parcel date.
+    "counties_sc.marion_tax_sale_advertisement",
     # Berkeley's paystar.io delinquent-tax roll carries no per-parcel date
     # either -- a standing "who currently owes" list, same reasoning as
     # every other SC county delinquent-tax source in this list.
