@@ -6742,7 +6742,7 @@
       "state": "SC",
       "county": "Greenwood",
       "column": "jail_booking",
-      "reason": "Real source found: greenwoodcounty-sc.gov/detention-center links the JailTracker roster (omsweb.public-safety-cloud.com/jtclientweb/jailtracker/index/Greenwood_County_SC), a Blazor WebAssembly app. Live-confirmed via browser: a mandatory image CAPTCHA (\"Please Enter the 4 Characters in the Image Below\") gates the entire roster -- no way to view any inmate data without solving it. Platform-wide wall, not county-specific (same gate on Charleston_County_SC).",
+      "reason": "Real source found: greenwoodcounty-sc.gov/detention-center links the JailTracker roster (omsweb.public-safety-cloud.com/jtclientweb/jailtracker/index/Greenwood_County_SC), a Blazor WebAssembly app. Live-confirmed via browser: a mandatory image CAPTCHA (\"Please Enter the 4 Characters in the Image Below\") gates the entire roster -- no way to view any inmate data without solving it. CAUTION for any other county on this exact URL pattern: the app renders this identical CAPTCHA page for ANY slug, including a nonexistent county (tested with a made-up name) -- that is NOT by itself evidence a tenant is real. The only reliable signal is the JSON body of the .../Offender/<slug>/AgencyOptions network call: a real tenant returns a specific agencyFriendlyName (Greenwood's is \"Greenwood Co SC\"); an invalid slug returns the literal fallback string \"Roster\". Confirmed this way for Greenwood specifically.",
       "confirmed_date": "2026-12-04",
       "confidence": "high"
     },
@@ -6758,7 +6758,7 @@
       "state": "SC",
       "county": "Charleston",
       "column": "jail_booking",
-      "reason": "Same platform as Greenwood SC (omsweb.public-safety-cloud.com/jtclientweb/jailtracker/index/Charleston_County_SC) -- live-confirmed the identical mandatory image CAPTCHA gates the entire roster. Platform-wide wall.",
+      "reason": "CORRECTED 2026-12-04: an earlier version of this entry claimed Charleston was on the same JailTracker platform as Greenwood SC (omsweb.public-safety-cloud.com/.../Charleston_County_SC) -- that was a false positive. That URL's CAPTCHA page renders for ANY slug, including nonexistent ones (see the Greenwood entry's own caution); checking the real signal (the .../AgencyOptions response body) showed Charleston_County_SC returns the generic \"Roster\" fallback, meaning it is NOT a real tenant on that platform. Charleston's ACTUAL inmate search is a different system entirely: inmatesearch.charlestoncounty.org, linked directly from charlestoncounty.gov/departments/sheriff/. Live-confirmed via the page's own accessibility tree: a real Google reCAPTCHA (\"Please complete the reCAPTCHA verification\", a reCAPTCHA presentation element) gates the search form. Declined conclusion unchanged -- still a real CAPTCHA wall -- but on the correct vendor/evidence.",
       "confirmed_date": "2026-12-04",
       "confidence": "high"
     },
@@ -6766,39 +6766,7 @@
       "state": "SC",
       "county": "Charleston",
       "column": "jail_booking_new",
-      "reason": "Same JailTracker CAPTCHA wall as jail_booking for this county -- see that entry.",
-      "confirmed_date": "2026-12-04",
-      "confidence": "high"
-    },
-    {
-      "state": "SC",
-      "county": "Orangeburg",
-      "column": "jail_booking",
-      "reason": "Same platform as Greenwood/Charleston SC (omsweb.public-safety-cloud.com/jtclientweb/jailtracker/index/Orangeburg_County_SC) -- the tenant resolves even though orangeburgcounty.org's own Sheriff's Office page and site search surface no public roster link at all. Live-confirmed the identical mandatory image CAPTCHA gates the entire roster. Platform-wide wall.",
-      "confirmed_date": "2026-12-04",
-      "confidence": "high"
-    },
-    {
-      "state": "SC",
-      "county": "Orangeburg",
-      "column": "jail_booking_new",
-      "reason": "Same JailTracker CAPTCHA wall as jail_booking for this county -- see that entry.",
-      "confirmed_date": "2026-12-04",
-      "confidence": "high"
-    },
-    {
-      "state": "SC",
-      "county": "Williamsburg",
-      "column": "jail_booking",
-      "reason": "Same platform as Greenwood/Charleston/Orangeburg SC (omsweb.public-safety-cloud.com/jtclientweb/jailtracker/index/Williamsburg_County_SC) -- live-confirmed the identical mandatory image CAPTCHA gates the entire roster. Platform-wide wall.",
-      "confirmed_date": "2026-12-04",
-      "confidence": "high"
-    },
-    {
-      "state": "SC",
-      "county": "Williamsburg",
-      "column": "jail_booking_new",
-      "reason": "Same JailTracker CAPTCHA wall as jail_booking for this county -- see that entry.",
+      "reason": "Same reCAPTCHA wall (inmatesearch.charlestoncounty.org) as jail_booking for this county -- see that entry.",
       "confirmed_date": "2026-12-04",
       "confidence": "high"
     }
