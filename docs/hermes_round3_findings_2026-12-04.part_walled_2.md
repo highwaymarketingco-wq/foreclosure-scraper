@@ -36,3 +36,8 @@ These confirm the walls still stand at the host level. No alternative source was
 
 ## 4. Test suite
 tests/test_florence_sc_card.py + tests/test_assessor_card.py: 23 passed. tests/test_arv_sanity.py has 11 failures that reproduce identically on a clean checkout of HEAD (pre-existing, unrelated). Full-suite run was still in progress at handoff (/tmp/fullsuite2.log).
+
+## 5. Additional live probes, run 5 (2026-12-04, python urllib, Mozilla UA)
+- NC OneMap parcel layer https://services.nconemap.gov/secure/rest/services/NC1Map_Parcels/FeatureServer/0 : HTTP 200 unauthenticated; query with cntyname='Hoke' returned fields incl. parno, ownname, improvval, landval, parval, mailadd. This is the free statewide source for owner, mailing address and appraised value on the NC rows; it carries no taxpayer/bill status, so the delinquent-tax rows (Burke..Camden) stay UNRESOLVED for tax status. It is already the alternative named in the batch's own manual-lane notes.
+- York SC: www.yorkcountysc.gov and yorkcountygov.com both HTTP 403 from plain urllib. York beds_baths remains UNRESOLVED; no county CGI card equivalent was found this run.
+- Status of rows beyond Florence: UNRESOLVED (per-row work not done; only host-level and NC OneMap probes). NC probate x87 share the Tyler portal CAPTCHA wall (see part_walled_1.md section 5).
