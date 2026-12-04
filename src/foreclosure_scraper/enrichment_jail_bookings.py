@@ -555,6 +555,17 @@ ROSTERS = [
     # this needed a brand-new import + dispatch branch here, same as Horry/Johnston/Aiken/
     # Carteret/Georgetown above, not the Lancaster/Moore/Chesterfield reused-vendor sub-case.
     ("SC", "Beaufort", "beaufort_mugshots", "https://apps.beaufortcountysc.gov/inmate-inquiry/"),
+    # NC Stanly -- jail research round 4 (2026-12-03): same "TheSheriffApp.com" / OCV
+    # platform already proven for SC Florence above (vendor "sheriffapp_ocv", already
+    # imported) -- zero new fetcher code, just this roster line. Old p2c.stanlycountync.gov
+    # CentralSquare P2C tenant is dead (Cloudflare 521); Sheriff migrated to this standalone
+    # OCV build. Independently live-verified: 112 in-custody records, 112/112 unique real
+    # Inmate IDs, exact match on the research report's own named sample (HAYMAN, DOROTHY
+    # ELIZABETH, Inmate ID 10013652). See jail_bookings.py's ROSTERS comment + the widened
+    # _parse_sheriffapp_ocv_entry/_sheriffapp_ocv_booking_date_iso (Gender/Booked-Date
+    # label fallback) for why this county needed a small shared-parser generalization, not
+    # a new vendor; charge stays empty here, a genuine site-side gap.
+    ("NC", "Stanly", "sheriffapp_ocv", "https://www.stanlysheriff.us/inmatelist"),
 ]
 
 # (state, county, vendor, target) for the PER-NAME search vendors — no bulk

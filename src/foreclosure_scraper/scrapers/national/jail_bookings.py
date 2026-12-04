@@ -485,6 +485,25 @@ ROSTERS: list[tuple[str, str, str, str]] = [
     # PEACE AGGRAVATED IN NATURE, Arresting Agency FLORENCE City - SC0210100.
     ("SC", "Florence", "sheriffapp_ocv", "https://www.fcso.org/inmatesearchfeed"),
 
+    # Stanly NC -- jail research round 4 (2026-12-03): same "TheSheriffApp.com" /
+    # OCV platform as Florence SC above, zero new fetcher code, just this roster
+    # entry. The old p2c.stanlycountync.gov CentralSquare P2C tenant is dead
+    # (Cloudflare 521, decommissioned); the Sheriff migrated to this standalone
+    # OCV build. Independently live-verified (not just trusted from the research
+    # report): GET with header RSC:1 returns the same text/x-component flight
+    # stream as Florence; 112 total in-custody records across 3 pages
+    # (50+50+12), 112/112 unique real Inmate IDs, 0 synth-hash fallback. Exact
+    # cross-check against the report's own named sample: HAYMAN, DOROTHY
+    # ELIZABETH, Inmate ID 10013652, age 49, race W -- byte-for-byte match, not a
+    # hallucinated writeup. This site's content HTML uses "Gender"/"Booked Date"
+    # instead of Florence's "Sex"/"Booking Date" and carries no per-charge
+    # "Description:" lines at all (a `chargeArray` field on the raw entry is only
+    # a column-header template, never populated with values in this feed) --
+    # _parse_sheriffapp_ocv_entry widened with a Gender/Booked-Date fallback (see
+    # its own comment) so age/race/sex/booked-date all populate for this county;
+    # charge stays empty, a genuine site-side gap, not a parse bug.
+    ("NC", "Stanly", "sheriffapp_ocv", "https://www.stanlysheriff.us/inmatelist"),
+
     # Durham NC -- standalone ASP.NET WebForms "Inmate Population Search" (IPS), no
     # vendor-product match (county-built system, same category as York SC above) (found
     # via live web research 2026-11-05, verified real inmate data loads). IMPORTANT: a
@@ -2743,10 +2762,22 @@ def _sheriffapp_ocv_booking_date_iso(raw: str | None) -> str | None:
     it through _parse_date()'s FIRST (ISO) format instead, which does take that
     exact shape -- full seconds precision kept, and _parse_date itself stays
     untouched.
+
+    Stanly County NC (jail research round 4, 2026-12-03) -- the same site-build's
+    "Booked Date" line prints a trailing zone abbreviation, e.g. "12/03/2026
+    21:32:00 EST", which the original regex (anchored with no trailing-text
+    allowance) rejected outright, silently falling through to `return raw` and
+    then failing every _parse_date() format too (none of its US patterns carry
+    seconds+zone-text). The optional trailing `[A-Z]{2,4}` group below absorbs and
+    discards that abbreviation -- Florence's original zone-less strings still
+    match the same as before.
     """
     if not raw:
         return None
-    m = re.match(r"^(\d{1,2})/(\d{1,2})/(\d{4})\s+(\d{1,2}):(\d{2}):(\d{2})$", raw.strip())
+    m = re.match(
+        r"^(\d{1,2})/(\d{1,2})/(\d{4})\s+(\d{1,2}):(\d{2}):(\d{2})(?:\s+[A-Z]{2,4})?$",
+        raw.strip(),
+    )
     if not m:
         return raw
     mo, d, y, h, mi, s = m.groups()
@@ -2801,8 +2832,13 @@ def _parse_sheriffapp_ocv_entry(entry: dict, chunk_map: dict[str, str]) -> dict 
         "middle": _comma_middle(title) or None,
         "age": singles.get("Age") or None,
         "race": singles.get("Race") or None,
-        "sex": singles.get("Sex") or None,
-        "arrest_date": _sheriffapp_ocv_booking_date_iso(singles.get("Booking Date")),
+        # Stanly NC (round 4, 2026-12-03) labels this "Gender" rather than
+        # Florence's "Sex" and "Booked Date" rather than "Booking Date" -- same
+        # OCV platform, different site-build field labels. Original labels tried
+        # first so Florence's existing output is unchanged.
+        "sex": (singles.get("Sex") or singles.get("Gender")) or None,
+        "arrest_date": _sheriffapp_ocv_booking_date_iso(
+            singles.get("Booking Date") or singles.get("Booked Date")),
         "charge": (charge_descs[0] if charge_descs else "")[:_CHARGE_CAP],
         "other_charges": ("; ".join(charge_descs[1:])[:_CHARGE_CAP] or None)
                          if len(charge_descs) > 1 else None,
@@ -5335,6 +5371,14 @@ def _to_listing(rec: dict, state: str, county: str) -> Listing:
         # bare API base this fetcher's own ROSTERS target uses -- same convention as Jasper's
         # ArcGIS Experience-viewer link above vs. its raw FeatureServer query URL.
         source_url = "https://www.beaufortcountysc.gov/detention-center/inmate-inquiry-system.html"
+    elif state == "NC" and county == "Stanly":
+        # Unlike Florence's split feed ("/inmatesearchfeed") vs. human page
+        # ("/inmatesearch"), Stanly's own OCV build serves both the full HTML page
+        # AND the RSC:1 flight-stream off this SAME route -- live-confirmed: a
+        # bare GET (no RSC header) returns a normal 200 text/html page branded
+        # for this tenant (cdn.myocv.com/ocvapps/a109928001/.../a109_stanly_badge.png).
+        # So the fetcher's own ROSTERS target doubles as the human-facing link here.
+        source_url = "https://www.stanlysheriff.us/inmatelist"
     else:
         source_url = ""
 
