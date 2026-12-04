@@ -1,204 +1,202 @@
-"""tax_lien, ustaxdata.com tenants (NC): is there a real delinquent property-tax balance on this
-parcel today?
+"""tax_lien_ustaxdata v1 (the ustaxdata.com vendor -- Robeson/Vance/Alexander/Rockingham NC):
+is there a real delinquent property-tax balance on this parcel, re-checked live against the
+SAME search enrichment_ustaxdata_tax_search.py already reads.
 
-A tax_lien adapter beside tax_lien_buncombe (the reference) and tax_lien_perquimans: same
-SIGNAL, same GOVERNS, same verdict meanings, one tax_lien ledger. No existing verifier read
-ustaxdata.com at all before this (confirmed by grepping every tax_lien_*.py's own vendor
-hostname -- see project_verify_layer_survey_2026-11-16.md, Finding 2 -- tax_aging_surfaced's
-Rockingham cell, 24 rows, was one of 7 counties that cell flagged `built-not-verified`).
+WHY THIS EXISTS (2026-12-04, Round 3 gap-batch follow-up). atty_tax_verified_confirmed's own
+Spec (scripts/gap_matrix.py) carries NO producers tuple at all -- like every sibling tax_lien
+cell, it is driven purely by a ledger="tax_lien" 'confirmed' verdict from verification_sweep.py
+-- and no verifier module existed for this vendor at all, despite enrichment_ustaxdata_tax_
+search.py already enriching 4 real counties. This reuses that module's own TENANTS/
+NAME_SEARCH_TENANTS registries, search_url()/search_url_by_name()/parse_results()/
+bill_detail_url()/parse_bill_detail() -- fragile, single-correct-answer parsing with no safety
+value in a second, independently-drifting copy, same discipline tax_lien_dare.py already
+applies to enrichment_dare_tax_search.py.
 
-GENERIC OVER THE LIVE REGISTRY, NOT A HARDCODED COUNTY (the code_enforcement_adl.py fix-shape):
-applies()/verify() read enrichment_ustaxdata_tax_search.py's own TENANTS (direct parcel-number
-search: currently Robeson) and NAME_SEARCH_TENANTS (owner-name search, address-confirmed:
-currently Alexander, Rockingham) dicts every call, so a future tenant that module adds is
-covered here for free, with no edit to this file.
+ONE TENANT HAS NO WORKING DOLLAR AMOUNT AT ALL -- CONFIRMED HONESTLY, NOT FUDGED. The vendor's
+summary table (parse_results()) gives a `status` per bill -- paid/unpaid/partial, read directly
+off the vendor's own bill_paid.gif/bill_open.gif/bill_partial.gif icon, never inferred -- plus
+either a `taxable_value` (assessed value) or, on tenants whose list page itself labels that same
+column "Taxes Owed" (Vance, confirmed live 2026-12-04), a real `total_due` straight off the list
+page, no second hop needed. Where neither is available the real dollar figure lives one hop
+deeper on taxbill.cfm (bill_detail_url/parse_bill_detail). That hop is a genuine, long-standing
+wall on Alexander specifically -- enrichment_ustaxdata_tax_search.py's own docstring already
+documented this live 2026-10-16 ("Connection Timeout Alexander County Tax Record Application...
+We are experiencing technical difficulties", HTTP 200, not a bill), re-confirmed live 2026-12-04
+by an independent Hermes research pass on the same host. Robeson and Rockingham's detail hop
+works fine (that module's own docstring, 2026-10-16 / 2026-10-20) and Vance no longer needs it
+(the list-page fix above), so those three reach `confirmed` with a real total_due the same way
+tax_lien_dare.py does. Alexander alone reaches `confirmed` from the summary table's own status
+icon with NO dollar figure at all -- not a fabricated or guessed number, the same "still_listed
+on the county's own roll, no dollar amount available" shape tax_lien_york.py already uses for
+York's published list. Evidence always says plainly whether total_due is a real number or
+genuinely unavailable.
 
-REUSES enrichment_ustaxdata_tax_search.py's OWN pure parsing/query-building functions verbatim,
-unedited: search_url, search_url_by_name, parse_results, _confirm_by_address, bill_detail_url,
-parse_bill_detail. Only the HTTP transport is rebuilt (`client.get_text`, the sweep's Fetcher/
-ReplayFetcher, in place of that module's own httpx client) -- confirmed live 2026-11-16 that no
-session/cookie is needed for either the search page or the bill-detail page (a plain GET on
-each, the same shape that module's own enrich_ustaxdata() already uses).
+VERDICTS (same shape as tax_lien_dare.py -- applies() only ever matches a row already claiming
+property-tax delinquency, so there is no 'refuted' branch here either):
+  confirmed    at least one bill, for a MATURED (tax_calendar.completed_delinquent_years) levy
+               year, reads unpaid/partial on the live search -- with a real total_due when one
+               is available (Robeson/Rockingham's detail hop, or Vance's own list-page column),
+               status-only otherwise (Alexander, evidence['total_due_unavailable'] = True).
+  stale        the search answers a genuine 0-match ("no_record"), or every matured year now
+               reads paid.
+  unconfirmed  no usable search path for this row (no parcel id for a TENANTS county, no
+               owner_name/street_address for a NAME_SEARCH_TENANTS county, or a name search
+               that couldn't be confirmed to one account -- _confirm_by_address's own fail-
+               closed policy, never guessed between two same-named people), or the live
+               fetch/parse itself failed.
+  refuted      never (see above).
 
-THE SUMMARY TABLE HAS NO DOLLAR AMOUNT (enrichment module's own finding, repeated here because
-it drives this verifier's own two-hop shape): a year's real balance lives one click deeper, on
-taxbill.cfm. This verifier only fetches that detail page for years the summary itself marks
-unpaid/partial (at most MAX_DETAIL_FETCHES, newest first -- parse_results() already orders
-newest-first), never the whole history of a parcel that is current.
-
-LIVE-CONFIRMED 2026-11-16 (tests/fixtures/verification/tax_lien_ustaxdata.json.gz, captured
-through the real Fetcher against the real site):
-  Rockingham, 3 real board rows (WEBSTER RICHARD heirs/1090 K Fork Rd, HALL ELMA WATKINS
-  estate/1398 Anglin Mill Rd, DILLARD S ARTHUR heirs/1535 Price Rd): name search + address
-  confirms exactly one account each, every one carries a real 2025/2026 unpaid balance that
-  matches the board's own cached raw['ustaxdata_delinquent_tax'] almost to the cent -> confirmed.
-  Robeson parcel 021903073 (the enrichment module's own 2026-10-16 example, re-fetched live
-  today): still 13/13 bills paid -> stale, were this row's own claim ever to name it.
-  Robeson, a made-up parcel number: 0 records -> unconfirmed, parcel_not_found.
-
-VERDICTS (mirrors tax_lien_perquimans's own rule: this vendor shows what is owed now, not what
-the board's own aging/list snapshot held):
-  confirmed    a matched account's unpaid/partial year's own taxbill.cfm shows a real amount
-               still owed (> 0) today. Evidence: the amount due, the years checked.
-  stale        the matched account carries bill history (so the search did find it) but no
-               unpaid/partial year at all, or every unpaid/partial year's own detail page reads
-               $0.00 now: the delinquency the board named has been paid since.
-  unconfirmed  no usable search key (TENANTS: no parcel_id on the row; NAME_SEARCH_TENANTS: no
-               owner_name, or an owner_name but no street_address to confirm an account with) /
-               the county isn't a tenant of either registry / the search answered zero records
-               (parcel_not_found) / NAME_SEARCH_TENANTS found bills but no single account
-               address-matches (ambiguous_account) / every unpaid/partial detail page it tried
-               came back with no readable "TOTAL" figure, e.g. Alexander's own known taxbill.cfm
-               outage (detail_unreadable) / the site did not answer (fetch_failed, retried in
-               RETRY_DAYS).
-  refuted      never: same rule as every sibling tax_lien verifier here.
-
-Evidence is a whitelist (public ledger): no owner names, no mailing lines. The vendor's own
-account number is published (bills_matched's `account`) -- it is the vendor's own search
-result identifying a tax account, not a person's name, the same choice tax_lien_itspublic.py's
-evidence already makes for AccountNumber.
+Evidence is a whitelist (public ledger): parcel id/account, years, status, total_due when
+known -- no owner name, no address.
 """
 from __future__ import annotations
 
 from datetime import date
 from typing import Any, Optional
 
+from ...enrichment_ustaxdata_tax_search import (
+    _DETAIL_WALLED_TENANTS,
+    _NAME_SEARCH_TENANTS_CI,
+    _TENANTS_CI,
+    _confirm_by_address,
+    _county_key,
+    bill_detail_url,
+    parse_bill_detail,
+    parse_results,
+    search_url,
+    search_url_by_name,
+)
+from ...tax_calendar import completed_delinquent_years
 from ..core import VerificationResult, result
 from . import _tax_common as tc
 
 SIGNAL = "tax_lien"
 VERSION = "v1"
-TTL_DAYS = 14
-RETRY_DAYS = 7
-SOURCE = "ustaxdata.com (NC county tax-bill search)"
+TTL_DAYS = 30            # a balance/status changes when paid; same cadence as sibling tax verifiers
+RETRY_DAYS = 7           # an unreadable search is retried after a week
+SOURCE = "ustaxdata.com"
 GOVERNS = tc.GOVERNS
 governs_for = tc.governs_for
-priority = tc.flag_priority
 ROW_SUMMARY_EXCLUDE = ("owner_name",)
-TRANSIENT_REASONS = ("fetch_failed", "detail_unreadable")
 
-#: at most this many unpaid/partial years' own taxbill.cfm fetched per row, newest first (module
-#: doc, THE SUMMARY TABLE HAS NO DOLLAR AMOUNT) -- bounds the per-row network cost the same way
-#: _tax_common.MAX_HISTORY_BILLS bounds Buncombe/PTS Cloud's own bill-history reads
-MAX_DETAIL_FETCHES = 6
+STATE = "NC"
+RAW_KEY = "ustaxdata_delinquent_tax"   # enrichment_ustaxdata_tax_search.py's own raw block name
 
 _NAME = __name__.rsplit(".", 1)[-1]
-_BLOCK_KEY = "ustaxdata_delinquent_tax"
+
+#: Every county this vendor covers (either search path), lowercased.
+_ALL_TENANTS = set(_TENANTS_CI) | set(_NAME_SEARCH_TENANTS_CI)
 
 
-def _utx():
-    """enrichment_ustaxdata_tax_search.py, imported on first use (the registry imports every
-    verifier; the full enrichment stack must not load in just to answer applies())."""
-    from ... import enrichment_ustaxdata_tax_search as m
-    return m
+def _own_claim(row: Any) -> Optional[dict]:
+    blk = tc.raw_of(row).get(RAW_KEY)
+    return blk if isinstance(blk, dict) else None
 
 
-def _block(row: Any) -> Optional[dict]:
-    b = tc.raw_of(row).get(_BLOCK_KEY)
-    return b if isinstance(b, dict) else None
-
-
-def applies(row: dict) -> bool:
-    if str(tc.g(row, "state") or "").strip().upper() != "NC":
+def applies(row: Any) -> bool:
+    if str(tc.g(row, "state") or "").strip().upper() != STATE:
         return False
-    m = _utx()
-    key = m._county_key(tc.g(row, "county"))
-    if key not in m._TENANTS_CI and key not in m._NAME_SEARCH_TENANTS_CI:
+    county = _county_key(tc.g(row, "county"))
+    if county not in _ALL_TENANTS:
         return False
-    return tc.claims_property_tax(row, _block(row) is not None)
+    has_search_path = bool(
+        (county in _TENANTS_CI and str(tc.g(row, "parcel_id") or "").strip())
+        or (county in _NAME_SEARCH_TENANTS_CI and tc.g(row, "owner_name") and tc.g(row, "street_address"))
+    )
+    return has_search_path and tc.claims_property_tax(row, _own_claim(row) is not None)
 
 
-def _res(verdict: str, ev: dict) -> VerificationResult:
-    return result(SIGNAL, verdict, tc.pick(ev, _KEYS), source=SOURCE, version=VERSION, verifier=_NAME)
+def _res(verdict: str, evidence: dict) -> VerificationResult:
+    return result(SIGNAL, verdict, evidence, source=SOURCE, version=VERSION, verifier=_NAME)
 
 
-_KEYS = ("reason", "url", "county", "account", "bills_on_account", "years_checked",
-         "amount_due", "checked_on", "error")
-
-
-async def _fetch_detail(client: Any, county: str, bill: dict, ev: dict) -> Optional[float]:
-    """The real amount still owed on one unpaid/partial bill, or None when the detail page
-    carried no readable figure (Alexander's own known outage; parse_bill_detail degrades to {}
-    rather than guessing, module doc)."""
-    m = _utx()
-    url = m.bill_detail_url(county, bill.get("account"), bill.get("bill_no"), bill.get("year"))
+async def _fetch_search(client: Any, county: str, row: Any) -> tuple[list[dict], bool, Optional[str]]:
+    """Returns (bills, by_name, account). account is the one name-search-confirmed account
+    (NAME_SEARCH_TENANTS counties only), or None when the search is by parcel id already."""
+    key = _county_key(county)
+    pid = str(tc.g(row, "parcel_id") or "").strip()
+    url = search_url(county, pid) if key in _TENANTS_CI else None
+    by_name = url is None
+    if by_name:
+        url = search_url_by_name(county, tc.g(row, "owner_name"))
     if not url:
-        return None
-    try:
-        html = await client.get_text(url, timeout=30)
-    except Exception:  # noqa: BLE001 - one unreadable year never fails the whole row
-        return None
-    return m.parse_bill_detail(html).get("amount_owed")
+        return [], by_name, None
+    html = await client.get_text(url)
+    bills = parse_results(html)
+    account = None
+    if by_name and bills:
+        account = _confirm_by_address(bills, tc.g(row, "street_address"))
+        if account is None:
+            return [], by_name, None  # ambiguous/unconfirmed -- caller reports unconfirmed
+        bills = [b for b in bills if b.get("account") == account]
+    return bills, by_name, account
 
 
-async def verify(row: dict, client: Any, *, today: Optional[date] = None) -> VerificationResult:
+async def verify(row: Any, client: Any, *, today: Optional[date] = None) -> VerificationResult:
     today = today or date.today()
-    m = _utx()
     county = tc.g(row, "county")
-    key = m._county_key(county)
-    ev: dict[str, Any] = {"county": county, "checked_on": today.isoformat()}
+    key = _county_key(county)
 
-    if key in m._TENANTS_CI:
-        parcel = str(tc.g(row, "parcel_id") or "").strip()
-        if not parcel:
-            return _res("unconfirmed", dict(ev, reason="parcel_unresolvable"))
-        url = m.search_url(county, parcel)
-        ev["url"] = url
-        try:
-            bills = m.parse_results(await client.get_text(url, timeout=30))
-        except Exception as exc:  # noqa: BLE001 - every outcome is an answer
-            return _res("unconfirmed", dict(ev, reason="fetch_failed",
-                                            error=f"{type(exc).__name__}: {str(exc)[:120]}"))
-        if not bills:
-            return _res("unconfirmed", dict(ev, reason="parcel_not_found"))
-        account = bills[0].get("account")
-        mine = [b for b in bills if b.get("account") == account] if account else bills
-    elif key in m._NAME_SEARCH_TENANTS_CI:
-        owner = tc.g(row, "owner_name")
-        addr = tc.g(row, "street_address")
-        if not owner:
-            return _res("unconfirmed", dict(ev, reason="owner_unresolvable"))
-        url = m.search_url_by_name(county, owner)
-        if not url:
-            return _res("unconfirmed", dict(ev, reason="owner_unresolvable"))
-        ev["url"] = url
-        try:
-            bills = m.parse_results(await client.get_text(url, timeout=30))
-        except Exception as exc:  # noqa: BLE001 - every outcome is an answer
-            return _res("unconfirmed", dict(ev, reason="fetch_failed",
-                                            error=f"{type(exc).__name__}: {str(exc)[:120]}"))
-        if not bills:
-            return _res("unconfirmed", dict(ev, reason="owner_not_found"))
-        if not addr:
-            return _res("unconfirmed", dict(ev, reason="ambiguous_account"))
-        account = m._confirm_by_address(bills, addr)
-        if not account:
-            return _res("unconfirmed", dict(ev, reason="ambiguous_account"))
-        mine = [b for b in bills if b.get("account") == account]
-    else:  # pragma: no cover - applies() already gates this; defensive only
-        return _res("unconfirmed", dict(ev, reason="not_a_tenant"))
+    try:
+        bills, by_name, account = await _fetch_search(client, county, row)
+    except Exception as exc:  # noqa: BLE001 - the verifier answers unconfirmed on this
+        return _res("unconfirmed", {"reason": "fetch_failed",
+                                    "error": f"{type(exc).__name__}: {str(exc)[:200]}"})
 
-    ev["account"] = account
-    ev["bills_on_account"] = len(mine)
-    if not mine:
-        return _res("unconfirmed", dict(ev, reason="account_empty"))
-    unpaid = [b for b in mine if b.get("status") in ("unpaid", "partial")][:MAX_DETAIL_FETCHES]
-    if not unpaid:
-        return _res("stale", dict(ev, reason="paid_since_snapshot",
-                                  note="the vendor shows every year on this account paid today"))
-    ev["years_checked"] = [b.get("year") for b in unpaid]
-    total = 0.0
-    any_readable = False
-    for b in unpaid:
-        amt = await _fetch_detail(client, county, b, ev)
-        if amt is None:
-            continue
-        any_readable = True
-        total = round(total + amt, 2)
-    if not any_readable:
-        return _res("unconfirmed", dict(ev, reason="detail_unreadable"))
-    ev["amount_due"] = total
-    if total > 0:
+    if by_name and not bills and account is None:
+        return _res("unconfirmed", {"reason": "name_search_unconfirmed"})
+    if not bills:
+        return _res("stale", {"reason": "no_record"})
+
+    all_years = sorted({b["year"] for b in bills})
+    unpaid = [b for b in bills if b.get("status") in ("unpaid", "partial")]
+    unpaid_years = sorted({b["year"] for b in unpaid})
+    matured = completed_delinquent_years(unpaid_years, STATE, county, today)
+    ev: dict[str, Any] = {"all_years": all_years, "account": account}
+    if not matured:
+        ev["reason"] = "not_yet_delinquent" if unpaid else "paid_since_snapshot"
+        return _res("stale", ev)
+
+    matured_bills = [b for b in unpaid if b["year"] in matured]
+    detail_walled = key in _DETAIL_WALLED_TENANTS
+    # parse_results() itself can already carry a real total_due per bill (the vendor's list
+    # page labels its own balance column "Taxes Owed" on some tenants, e.g. Vance -- confirmed
+    # live 2026-12-04, same discovery enrich_ustaxdata()'s own fetch_detail() now skips on) --
+    # trust that over fetching the detail hop again for the same bill, same policy as that
+    # function. Only a bill with NO list-page total_due and a non-walled tenant needs the hop.
+    need_detail = [b for b in matured_bills
+                   if "total_due" not in b and not detail_walled]
+    if need_detail:
+        async def fetch_one(b: dict) -> None:
+            url = bill_detail_url(county, b.get("account"), b.get("bill_no"), b.get("year"))
+            if not url:
+                return
+            try:
+                html = await client.get_text(url)
+            except Exception:  # noqa: BLE001 - leaves this bill's total_due unset, not wrong
+                return
+            got = parse_bill_detail(html)
+            if "amount_owed" in got:
+                b["total_due"] = got["amount_owed"]
+
+        for b in need_detail:
+            await fetch_one(b)
+    amounts = [b["total_due"] for b in matured_bills if b.get("total_due")]
+    total_due: Optional[float] = round(sum(amounts), 2) if amounts else None
+
+    ev.update(years=matured, years_delinquent=len(matured))
+    if total_due is not None:
+        ev.update(total_due=total_due, under_500=total_due < 500.0,
+                  balance_under_25=total_due < tc.DE_MINIMIS)
         return _res("confirmed", ev)
-    return _res("stale", dict(ev, reason="paid_since_snapshot",
-                              note="every unpaid/partial year's own bill page now reads $0.00"))
+    if detail_walled:
+        # Status-only confirmation -- the vendor's own icon says unpaid/partial for a matured
+        # year, but its detail page (the only place with a dollar figure) is a known, long-
+        # standing wall for this tenant (module docstring). Never invent a number: say plainly
+        # it is unavailable, the same "still_listed, no amount" shape tax_lien_york.py uses.
+        ev["total_due_unavailable"] = True
+        return _res("confirmed", ev)
+    # Detail hop is NOT walled for this tenant but still returned nothing usable this run
+    # (a transient fetch/parse miss) -- unconfirmed, not a guessed confirm/stale.
+    ev["reason"] = "detail_unreadable"
+    return _res("unconfirmed", ev)

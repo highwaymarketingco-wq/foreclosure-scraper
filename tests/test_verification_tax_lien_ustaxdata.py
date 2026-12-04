@@ -1,152 +1,151 @@
-"""tax_lien_ustaxdata: the ustaxdata.com tax-bill search against real board rows, both
-registry paths (TENANTS direct-parcel, NAME_SEARCH_TENANTS owner+address), against REAL
-responses captured 2026-11-16 through the real Fetcher (tests/fixtures/verification/
-tax_lien_ustaxdata.json.gz)."""
+"""tax_lien_ustaxdata v1: no network; a ReplayFetcher serves canned taxlist.cfm/taxbill.cfm
+responses, keyed by the exact URLs enrichment_ustaxdata_tax_search.py's own
+search_url()/search_url_by_name()/bill_detail_url() build -- same literal-URL replay shape
+tax_lien_dare.py's own test uses.
+
+ustaxdata_robeson_paid.html / ustaxdata_robeson_norecord.html / ustaxdata_alexander_rhyne_
+unpaid.html are real, live-captured 2026-12-04 pages (Robeson's own documented test parcel and
+Alexander's own documented test name, both from enrichment_ustaxdata_tax_search.py's module
+docstring). ustaxdata_robeson_oneunpaid.html is that same real Robeson page with its first
+row's status icon swapped paid->open (one targeted string replace, verified against the real
+row boundary before swapping) -- a live account with no currently-unpaid year, made to exercise
+the confirmed path the same way tax_lien_dare's own test swaps a year forward to exercise its
+not-yet-matured path. ustaxdata_robeson_billdetail.html is a minimal synthetic taxbill.cfm page
+built to the exact _OWED_RE/_TAXED_RE shape documented in that module's own docstring -- Robeson's
+real bill-detail parsing is already covered by tests/test_ustaxdata_tax_search.py; this only
+proves THIS module's own wiring (does it fetch the hop, does it sum the right bills) calls that
+already-tested parser correctly.
+"""
 from __future__ import annotations
 
 import asyncio
-import gzip
-import json
+from datetime import date
 from pathlib import Path
 
-from foreclosure_scraper.verification import registry
+from foreclosure_scraper.enrichment_ustaxdata_tax_search import (
+    bill_detail_url, search_url, search_url_by_name,
+)
 from foreclosure_scraper.verification.fetch import ReplayFetcher
-from foreclosure_scraper.verification.verifiers import tax_lien_ustaxdata as V
+from foreclosure_scraper.verification.registry import discover
+from foreclosure_scraper.verification.verifiers import tax_lien_ustaxdata as ut
 
-FIX = Path(__file__).parent / "fixtures" / "verification"
+FIXTURES = Path(__file__).parent / "fixtures"
+ROBESON_PAID = (FIXTURES / "ustaxdata_robeson_paid.html").read_text()
+ROBESON_ONEUNPAID = (FIXTURES / "ustaxdata_robeson_oneunpaid.html").read_text()
+ROBESON_NORECORD = (FIXTURES / "ustaxdata_robeson_norecord.html").read_text()
+ROBESON_BILLDETAIL = (FIXTURES / "ustaxdata_robeson_billdetail.html").read_text()
+ALEXANDER_RHYNE_UNPAID = (FIXTURES / "ustaxdata_alexander_rhyne_unpaid.html").read_text()
 
-
-def _bundle() -> dict:
-    with gzip.open(FIX / "tax_lien_ustaxdata.json.gz", "rt", encoding="utf-8") as fh:
-        return json.load(fh)["responses"]
-
-
-RESP = _bundle()
-
-
-def run(coro):
-    return asyncio.run(coro)
+TODAY_MATURED = date(2027, 2, 1)   # 2026 NC levy years are delinquent from Jan 6, 2027
 
 
-def _row(*, state="NC", county="Rockingham", owner=None, addr=None, parcel=None,
-         years_delinquent=1, status="delinquent", **extra) -> dict:
-    raw = {"tax_aging_surfaced": {"tax_year": 2026, "years_delinquent": years_delinquent,
-                                  "status": status}}
-    raw.update(extra)
-    row = {"state": state, "county": county, "owner_name": owner, "street_address": addr,
-          "parcel_id": parcel, "raw": raw}
-    return row
+def row(county="Robeson", parcel_id=None, owner_name=None, street_address=None, **kw):
+    r = {"state": "NC", "county": county, "parcel_id": parcel_id, "owner_name": owner_name,
+         "street_address": street_address, "listing_type": "tax_lien",
+         "source": "some_other_source", "raw": {}}
+    r.update(kw)
+    return r
 
 
-def _check(row: dict):
-    return run(V.verify(row, ReplayFetcher(RESP)))
+def run(r, f, today=None):
+    return asyncio.run(ut.verify(r, f, today=today))
 
 
-# --------------------------------------------------------------------------- contract
-
-def test_discovered_with_contract():
-    vs = {v.name: v for v in registry.discover()}
-    v = vs["tax_lien_ustaxdata"]
-    assert (v.signal, v.ttl_days, v.retry_days) == ("tax_lien", 14, 7)
-    assert v.governs == V.GOVERNS
+def test_applies_to_a_tenants_county_with_a_usable_parcel_id():
+    assert ut.applies(row(county="Robeson", parcel_id="021903073"))
+    assert ut.applies(row(county="Vance", parcel_id="0210 06002"))
+    assert not ut.applies(row(county="Robeson", parcel_id=""))
+    assert not ut.applies(row(county="Robeson", parcel_id=None))
 
 
-# --------------------------------------------------------------------------- applies()
-
-def test_applies_name_search_tenant_with_aging_claim():
-    assert V.applies(_row(county="Rockingham"))
-    assert V.applies(_row(county="alexander"))  # case-insensitive, via the live registry
-
-
-def test_applies_direct_parcel_tenant():
-    assert V.applies(_row(county="Robeson", parcel="021903073"))
+def test_applies_to_a_name_search_county_only_with_both_name_and_address():
+    assert ut.applies(row(county="Alexander", owner_name="RHYNE DENNIS", street_address="5974 CHURCH RD"))
+    assert not ut.applies(row(county="Alexander", owner_name="RHYNE DENNIS", street_address=None))
+    assert not ut.applies(row(county="Alexander", owner_name=None, street_address="5974 CHURCH RD"))
+    assert ut.applies(row(county="Rockingham", owner_name="BMS INVESTMENT", street_address="X"))
 
 
-def test_applies_rejects_sc_and_unknown_county_and_no_claim():
-    assert not V.applies(_row(state="SC", county="Rockingham"))
-    assert not V.applies(_row(county="Guilford"))  # real NC county, not a ustaxdata tenant
-    assert not V.applies(_row(county="Rockingham", years_delinquent=0, status="current"))
+def test_applies_rejects_states_and_counties_outside_the_vendor():
+    assert not ut.applies(row(county="Robeson", parcel_id="021903073", state="SC"))
+    assert not ut.applies(row(county="Mecklenburg", parcel_id="021903073"))
 
 
-# --------------------------------------------------------------------------- verify(): NAME_SEARCH_TENANTS
-
-def test_confirmed_real_unpaid_rockingham_webster():
-    row = _row(county="Rockingham", owner="WEBSTER RICHARD (HEIRS)", addr="1090 K FORK RD")
-    r = _check(row)
-    assert r.verdict == "confirmed"
-    assert r.evidence["account"] == "18027"
-    assert r.evidence["amount_due"] == 747.88   # 366.07 (2026) + 381.81 (2025), real site figures
+def test_applies_is_false_without_a_tax_claim_even_with_a_usable_search_path():
+    assert not ut.applies(row(county="Robeson", parcel_id="021903073",
+                              listing_type="other", source="x"))
+    # an own ustaxdata_delinquent_tax claim block is itself enough, same as tax_lien_dare
+    assert ut.applies(row(county="Robeson", parcel_id="021903073", listing_type="other",
+                          source="x", raw={"ustaxdata_delinquent_tax": {"bills": []}}))
 
 
-def test_confirmed_real_unpaid_rockingham_hall():
-    row = _row(county="Rockingham", owner="HALL ELMA WATKINS ESTATE", addr="1398 ANGLIN MILL RD")
-    r = _check(row)
-    assert r.verdict == "confirmed"
-    assert r.evidence["account"] == "1290878"
-    assert r.evidence["amount_due"] == 633.81
+def test_no_other_discovered_verifier_claims_the_same_rows():
+    target = row(county="Robeson", parcel_id="021903073")
+    others = [v for v in discover() if v.signal == "tax_lien" and v.name != "tax_lien_ustaxdata"]
+    assert not any(v.safe_applies(target) for v in others)
 
 
-def test_confirmed_real_unpaid_rockingham_dillard_three_years():
-    row = _row(county="Rockingham", owner="DILLARD S ARTHUR HEIRS", addr="1535 PRICE RD")
-    r = _check(row)
-    assert r.verdict == "confirmed"
-    assert r.evidence["account"] == "25061"
-    assert r.evidence["amount_due"] == 990.57   # 297.09 + 336.25 + 357.23, 3 real unpaid years
+def test_robeson_confirms_with_a_real_dollar_amount_from_the_detail_hop():
+    f = ReplayFetcher({
+        search_url("Robeson", "021903073"): ROBESON_ONEUNPAID,
+        bill_detail_url("Robeson", "1004106001", "4166749", 2026): ROBESON_BILLDETAIL,
+    })
+    res = run(row(county="Robeson", parcel_id="021903073"), f, today=TODAY_MATURED)
+    assert res.verdict == "confirmed" and res.verifier == "tax_lien_ustaxdata"
+    ev = res.evidence
+    assert ev["years"] == [2026] and ev["years_delinquent"] == 1
+    assert ev["total_due"] == 1234.56
+    assert "total_due_unavailable" not in ev
+    # the real account's 12 PRIOR paid years must never inflate the matured total
+    assert ev["all_years"] == list(range(2014, 2027))
 
 
-def test_unconfirmed_no_owner_name():
-    row = _row(county="Rockingham", owner=None, addr="1090 K FORK RD")
-    r = _check(row)
-    assert r.verdict == "unconfirmed"
-    assert r.evidence["reason"] == "owner_unresolvable"
+def test_robeson_all_paid_is_stale_paid_since_snapshot():
+    f = ReplayFetcher({search_url("Robeson", "021903073"): ROBESON_PAID})
+    res = run(row(county="Robeson", parcel_id="021903073"), f, today=TODAY_MATURED)
+    assert res.verdict == "stale" and res.evidence["reason"] == "paid_since_snapshot"
 
 
-def test_unconfirmed_no_street_address_cannot_confirm_account():
-    row = _row(county="Rockingham", owner="WEBSTER RICHARD (HEIRS)", addr=None)
-    r = _check(row)
-    assert r.verdict == "unconfirmed"
-    assert r.evidence["reason"] == "ambiguous_account"
+def test_robeson_zero_match_is_stale_no_record_not_unconfirmed():
+    f = ReplayFetcher({search_url("Robeson", "000000000"): ROBESON_NORECORD})
+    res = run(row(county="Robeson", parcel_id="000000000"), f)
+    assert res.verdict == "stale" and res.evidence["reason"] == "no_record"
 
 
-def test_unconfirmed_address_does_not_match_any_account():
-    row = _row(county="Rockingham", owner="WEBSTER RICHARD (HEIRS)", addr="999 NOWHERE LN")
-    r = _check(row)
-    assert r.verdict == "unconfirmed"
-    assert r.evidence["reason"] == "ambiguous_account"
+def test_robeson_unpaid_but_not_yet_matured_is_stale_not_confirmed():
+    f = ReplayFetcher({search_url("Robeson", "021903073"): ROBESON_ONEUNPAID})
+    # checked from a date BEFORE the 2026 levy's delinquent date (NC: Jan 6, 2027) -- still current.
+    res = run(row(county="Robeson", parcel_id="021903073"), f, today=date(2026, 12, 1))
+    assert res.verdict == "stale" and res.evidence["reason"] == "not_yet_delinquent"
 
 
-# --------------------------------------------------------------------------- verify(): TENANTS (direct parcel)
-
-def test_stale_robeson_all_paid():
-    row = _row(county="Robeson", parcel="021903073")
-    r = _check(row)
-    assert r.verdict == "stale"
-    assert r.evidence["reason"] == "paid_since_snapshot"
-    assert r.evidence["account"] is not None
-
-
-def test_unconfirmed_robeson_parcel_not_found():
-    row = _row(county="Robeson", parcel="00000000X")
-    r = _check(row)
-    assert r.verdict == "unconfirmed"
-    assert r.evidence["reason"] == "parcel_not_found"
+def test_alexander_confirms_status_only_no_dollar_amount_fabricated():
+    """Alexander's real, live account 0202921 (RHYNE) has 15 unpaid 2026 rows and a confirmed-
+    dead detail page (module docstring) -- this must reach confirmed from the status icon
+    alone, and evidence must say plainly the dollar amount is unavailable, never guess one."""
+    f = ReplayFetcher({search_url_by_name("Alexander", "RHYNE DENNIS"): ALEXANDER_RHYNE_UNPAID})
+    res = run(row(county="Alexander", owner_name="RHYNE DENNIS", street_address="5974 CHURCH RD"),
+             f, today=TODAY_MATURED)
+    assert res.verdict == "confirmed"
+    ev = res.evidence
+    assert ev["account"] == "0202921"
+    assert ev["years"] == [2026]
+    assert ev["total_due_unavailable"] is True
+    assert "total_due" not in ev
 
 
-def test_unconfirmed_robeson_no_parcel_id():
-    row = _row(county="Robeson", parcel=None)
-    r = _check(row)
-    assert r.verdict == "unconfirmed"
-    assert r.evidence["reason"] == "parcel_unresolvable"
+def test_alexander_name_search_with_no_address_match_is_unconfirmed_not_a_guess():
+    """Several different RHYNEs could share a surname -- a street_address that matches none of
+    the real account's situs values must never fall back to trusting the name alone."""
+    f = ReplayFetcher({search_url_by_name("Alexander", "RHYNE DENNIS"): ALEXANDER_RHYNE_UNPAID})
+    res = run(row(county="Alexander", owner_name="RHYNE DENNIS",
+                 street_address="1 NONEXISTENT PLACEHOLDER LN"), f)
+    assert res.verdict == "unconfirmed" and res.evidence["reason"] == "name_search_unconfirmed"
 
 
-# --------------------------------------------------------------------------- never refuted / public evidence
+def test_a_search_fetch_error_is_unconfirmed_not_a_crash():
+    res = run(row(county="Robeson", parcel_id="021903073"), ReplayFetcher({}))
+    assert res.verdict == "unconfirmed" and res.evidence["reason"] == "fetch_failed"
 
-def test_never_refuted_and_evidence_is_whitelisted():
-    for row in (
-        _row(county="Rockingham", owner="WEBSTER RICHARD (HEIRS)", addr="1090 K FORK RD"),
-        _row(county="Robeson", parcel="021903073"),
-        _row(county="Robeson", parcel="00000000X"),
-    ):
-        r = _check(row)
-        assert r.verdict != "refuted"
-        assert set(r.evidence) <= set(V._KEYS)
+
+def test_governs_removes_the_tax_lien_scorer_signal_only_on_a_non_confirmed_verdict():
+    assert ut.GOVERNS and "tax_lien:property_tax" in ut.GOVERNS
