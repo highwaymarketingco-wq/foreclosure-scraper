@@ -127,7 +127,7 @@ def _write(patches, args, docs) -> int:
     for i in range(0, len(keys), args.batch):
         chunk = {k: patches[k] for k in keys[i:i + args.batch]}
         try:
-            with board_lock(REPO, owner="backfill_qpaybill_sc_assessed_value", wait=300, poll=10):
+            with board_lock(REPO, owner="backfill_qpaybill_sc_assessed_value", wait=3600, poll=10):
                 res = patch_existing_rows(chunk, {"source": "backfill_qpaybill_sc_assessed_value"}, docs_dir=docs)
         except BoardLockBusy as exc:
             print(f"board lock busy, batch lost: {exc}")

@@ -222,7 +222,7 @@ def main() -> int:
 
         if patches and not args.dry_run:
             try:
-                with board_lock(owner="backfill_florence_assessor_card", wait=300):
+                with board_lock(owner="backfill_florence_assessor_card", wait=3600):
                     result = patch_existing_rows(patches, {"source": "backfill_florence_assessor_card"})
                 print(f"  round {rnd + 1} write result: {result}")
                 total_applied += len(patches)
