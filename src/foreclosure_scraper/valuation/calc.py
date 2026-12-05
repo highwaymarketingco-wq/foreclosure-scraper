@@ -2428,7 +2428,12 @@ def compute(li: Listing) -> Calc:
     # no longer a side figure. See that block's own comment and
     # grading.py's module docstring for why.
     _av, _asrc = _anchor_value(li)
-    if _av and _av > 0:
+    # A LAND lead whose land-anchor check already rejected THIS SAME _anchor_value(li)
+    # figure as implausible for its acreage ("land_ppa_ceiling", appended above from
+    # LAND_ANCHOR_REFUSED_MARKER) must not turn around and adopt that identical number
+    # as the as-is anchor too -- that would publish a deal verdict off a number the
+    # engine itself just refused as an ARV input, two steps earlier in this same call.
+    if _av and _av > 0 and "land_ppa_ceiling" not in arv_flags:
         out.as_is_value = float(_av)
         out.as_is_source = _asrc
         out.offer_low = round(_av * AS_IS_OFFER_LOW_PCT, -2)
