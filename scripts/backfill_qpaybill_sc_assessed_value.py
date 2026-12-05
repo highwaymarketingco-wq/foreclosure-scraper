@@ -21,6 +21,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import collections
+import json
 import sys
 from pathlib import Path
 
@@ -34,6 +35,7 @@ from foreclosure_scraper.web_artifact import (  # noqa: E402
     BoardLockBusy, _APPEND_SIG_FIELDS, board_lock, patch_existing_rows,
 )
 
+_STAGED = REPO / "logs" / "backfill_qpaybill_sc_assessed_value.staged.json"
 _FIELDS = _APPEND_SIG_FIELDS + ("raw", "state", "county", "assessed_value", "market_value")
 
 
@@ -88,8 +90,13 @@ def main() -> int:
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--max", type=int, default=500, help="parcels fetched this invocation (fair share per county)")
     ap.add_argument("--batch", type=int, default=500)
+    ap.add_argument("--replay", action="store_true",
+                    help="write the patches staged by a prior run whose board-lock wait failed (no refetch)")
     args = ap.parse_args()
     docs = REPO / "docs"
+    if args.replay:
+        patches = json.loads(_STAGED.read_text())
+        return _write(patches, args, docs)
 
     cands, collisions = _collect(docs)
     per = collections.Counter(li.county for li in cands.values())
@@ -109,6 +116,12 @@ def main() -> int:
         for k, p in list(patches.items())[:3]:
             print(" sample", k, p["assessed_value"], p.get("market_value"))
         return 0
+    _STAGED.parent.mkdir(parents=True, exist_ok=True)
+    _STAGED.write_text(json.dumps(patches))   # survives a lost board-lock wait; see --replay
+    return _write(patches, args, docs)
+
+
+def _write(patches, args, docs) -> int:
     keys = list(patches)
     applied = 0
     for i in range(0, len(keys), args.batch):
@@ -122,6 +135,8 @@ def main() -> int:
         applied += res["applied"]
         print(f"batch {i // args.batch + 1}: {res}")
     print(f"applied {applied:,}/{len(patches):,}")
+    if applied == len(patches):
+        _STAGED.unlink(missing_ok=True)
     return 0
 
 
