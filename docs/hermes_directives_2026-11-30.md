@@ -228,6 +228,29 @@ THIS kind of scored, behavior-sensitive challenge reacts to the VM's specific IP
 that would separate the two (not yet run): the same CDP-driven flow, same library, from a
 genuinely different network/IP than the VM.
 
+**[CDP VS NETWORK-IP TEST RUN 2026-12-04 -- CDP-DRIVEN PATCHRIGHT PASSES FROM A DIFFERENT NETWORK; CDP ITSELF IS NOT THE CAUSE]**
+Ran the exact patchright flow (real clicks, real keyboard typing with 90 ms delay, mouse move,
+disclaimer click, real `#send_button` click, headed Chromium, 90-day range) from this Mac, which sits
+on a residential Charter/Spectrum connection (public IP 35.148.176.51, ipinfo: Spartanburg SC, AS20115
+Charter Communications). The VM was not reachable from this session (no VM host in env, ssh to an
+empty host refused), so this is the "different network, same library, same CDP-driven flow" test and
+not a same-session A/B. Script: `scripts/charleston_rod_patchright_probe.py`. Result, observed:
+- Navigation chain: search form -> `docviewer.charlestoncounty.gov/ROD/Index?postData=...` (it did
+  traverse `/Home/Index` in one run, the reCAPTCHA validate page, then auto-advanced to ROD/Index).
+  No bounce to the county homepage in either of 2 runs.
+- Final page: HTML 104,450 bytes (the VM failure signature was 2,904 bytes), 10 result rows in the
+  table; first row `CHICORA PL LT 9 BLK D | 1426 | 454 | KIAVI FUNDING LLC | M | 11/09/2026 | MTG`.
+  Identical content to the earlier passing non-VM session.
+Conclusion: CDP-based remote control (patchright) is NOT sufficient to trigger the homepage bounce.
+Hypothesis (a) is ruled out as a sole cause. The remaining cause is something that differs between
+this Mac and the Oracle VM: the network/IP (datacenter ASN vs residential) OR the host/browser
+environment (Linux + Xvfb + bundled Chromium 147 vs macOS headed Chromium). This test changes
+network AND OS together, so it does not separate those two. Still unrun, and the next clean step:
+on the VM, route the same patchright script through a different egress (e.g. an SSH `-D` SOCKS tunnel
+back to this Mac's residential IP, free, via `--proxy-server=socks5://...`). If it passes, it is the
+IP/ASN; if it still bounces, it is the Linux/Xvfb browser environment. Note a residential tunnel
+is a free technique but only viable for a one-off scrape, not a hosted/unattended job.
+
 **4. The Catalis and Avalon CloudFront wall: Lincoln County NC tax (item 10), plus McDowell,
 Georgetown, and Cleveland NC and SC tax.** **[CONFIRMED STILL BLOCKED 2026-11-30]** Live-tested
 2026-11-30 with Playwright real browser (Chrome, non-headless, genuine user-agent):
@@ -291,6 +314,31 @@ mode) reacting to this automated session's behavioral signals -- most likely the
 of real mouse movement/timing, not IP reputation. Whoever picks this up next should focus on
 genuine human-like interaction (real mouse paths, realistic dwell time, not `.value=`/`.click()`
 DOM shortcuts) rather than a different IP or network.
+
+**[RESOLVED 2026-12-04, VM-TESTED -- TURNSTILE PASSES WITH HUMAN-LIKE INPUT, REAL DATA FETCHED]**
+Ran on the Oracle VM (patchright, headless=False, DISPLAY=:99). Recipe: load entry URL, random
+mouse start point, 2-3s dwell, 4 cubic-bezier mouse paths (35-60 steps, 6-22ms/step, smoothstep
+easing) with 0.4-1.2s pauses, small wheel scroll down/up, 8s total dwell, then a bezier move to
+the Turnstile iframe checkbox (iframe bbox x=459 y=384 300x65, click ~30px in from left) with a
+0.3-0.7s hover, mousedown, 60-140ms hold, mouseup. Result: page left `challenge.php` for
+`index.php?county=columbus&state=NC` (title "NC Tax Roll") within 5s of the click, 4 of 4 runs.
+The earlier "never auto-resolves" negative was right: it is NOT auto-resolve, the checkbox needs
+a real pointer click preceded by real mouse movement. Confirmed real data, not just "wall gone":
+POST `search.php` (search[search_by]=name, search[status]=UNPAID, term SMITH) returned
+"Showing 1 to 10 of 751 entries", e.g. `SMITH ALFRED & ALEASE | bill 2661454 | 2026 | map 64338 |
+205 CANAL COVE RD | R | 6317.00 | UNPAID`. Note: an empty search term does NOT list everything
+(no results), so enumeration is by surname term; results page is a DataTable with a
+`hit_list_length` page-size select (100) and `button.paginate_button.next` paging.
+Scraper `nc_columbus_tax.py` rewritten (human-like Turnstile pass, real column parser, surname
+enumeration, bill# dedupe). Full run via `scripts/run_scoped_scrapers.py --slugs
+counties_nc.nc_columbus_tax --no-board` on the VM: **3,771 unique UNPAID bills scraped in 718s**
+(10 surname terms; the directive's ~1,079 estimate was low). Caveats: (a) that run hit a
+30s select timeout on one later term (page not on index.php after a prior search); a fix
+(re-goto ENTRY_URL when not on index.php) was added afterward and is NOT re-run end to end;
+(b) the run dropped all rows as dateless because the VM copy lacked the new
+`DATELESS_OK_SOURCES` entry in `main.py` (added locally, needs deploy to VM); (c) SEARCH_TERMS
+is 10 common surnames, not exhaustive coverage of Columbus; widen it for more rows. Nothing was
+applied to the board.
 
 ### 2B. Not solvable by any technical means. Skip these outright, do not spend any time here.
 
