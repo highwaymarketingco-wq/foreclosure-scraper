@@ -457,6 +457,36 @@ AS_IS_FLAGS_WEAK = frozenset({
 })
 assert AS_IS_FLAGS_WEAK <= ARV_FLAGS_WEAK_EVIDENCE
 
+# Letter-withholding ARV/bid anomalies that are NOT a claim about the as-is
+# anchor (AS_IS_FLAGS_* above) -- they are a claim that the ARV-and-bid
+# arithmetic itself is internally implausible or circular. The 2026-11-10
+# re-pointing correctly stopped an ARV-vs-anchor DISAGREEMENT
+# (`arv_above_anchor(_extreme)`, `rehab_not_deducted`, ...) from withholding
+# the as-is letter -- disagreeing with the anchor says nothing about the
+# anchor's own quality (see test_arv_far_above_anchor_is_withheld_not_
+# published, which asserts the letter DOES still publish "D" for
+# arv_above_anchor_extreme). But it also silently stopped withholding the
+# letter for these five, which are a different claim -- not "the ARV
+# disagrees with the anchor" but "this number cannot be trusted at all":
+#   - `bid_proxy_arv`: the ARV IS the bid times a constant, so it describes
+#     nothing about the property.
+#   - `arv_above_plausible_max` / `arv_implies_implausible_roi` /
+#     `placeholder_opening_bid`: anomaly_flags()'s own three garbage-in
+#     tests -- an ARV over $2M in these counties, a >400% ROI, or a bid
+#     under 5% of ARV (a placeholder figure, not a real acquisition cost).
+#   - `arv_above_list_price`: the ARV contradicts a real, transactable
+#     retail asking price.
+# A letter computed beside one of these is not neutral-but-cautious, it is
+# confidently wrong about data the engine itself has already called garbage.
+LETTER_ANOMALY_FLAGS = frozenset({
+    "bid_proxy_arv",
+    "arv_above_plausible_max",
+    "arv_implies_implausible_roi",
+    "placeholder_opening_bid",
+    "arv_above_list_price",
+})
+assert LETTER_ANOMALY_FLAGS <= (ARV_FLAGS_CONTRADICTED | ARV_FLAGS_WEAK_EVIDENCE)
+
 # Deliberately NOT "any unrecognised flag fails safe to weak" the way
 # `arv_trust` does. `arv_trust`'s fail-safe default is correct there because
 # EVERY flag in calc.py's vocabulary is about the ARV, so an unknown one is
@@ -1145,7 +1175,7 @@ def grade(li: Listing, c: _calc.Calc | None = None) -> Grade:
     # flags still null the secondary money (they are members of
     # ARV_FLAGS_CONTRADICTED), they simply no longer reach this letter.
     suspect_asis = set(getattr(c, "arv_flags", None) or []) & (
-        AS_IS_FLAGS_CONTRADICTED | AS_IS_FLAGS_WEAK)
+        AS_IS_FLAGS_CONTRADICTED | AS_IS_FLAGS_WEAK | LETTER_ANOMALY_FLAGS)
     anomalous = bool(suspect_asis)
     if anomalous:
         why = ("Unrated — the as-is anchor failed a sanity check ("
