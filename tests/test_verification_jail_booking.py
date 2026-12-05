@@ -316,8 +316,12 @@ def test_counties_without_a_bulk_roster_are_unconfirmed_without_a_fetch(monkeypa
     res = run(gvl, _Client())
     assert res.verdict == "unconfirmed" and res.evidence["reason"] == "per_name_search_vendor"
     assert res.evidence["vendor"] == "lansa"
-    other = _row(owner="DOE JANE Q", county="Pickens",
-                 stamp=_stamp(county="Pickens", matched="JANE DOE"))
+    # Chester, SC has neither a bulk roster nor a per-name search vendor registered (confirmed
+    # against the live ROSTERS/SEARCH_ROSTERS lists 2026-12-05). Pickens, SC was this test's
+    # original choice but got a real bulk roster registered on 2026-10-22 -- it now legitimately
+    # takes the full roster-fetch path instead of this early no-roster branch.
+    other = _row(owner="DOE JANE Q", county="Chester",
+                 stamp=_stamp(county="Chester", matched="JANE DOE"))
     assert run(other, _Client()).evidence["reason"] == "no_roster_for_county"
     assert sum(z.posts.values()) == 0
 
@@ -334,9 +338,9 @@ def test_one_roster_fetch_per_county_per_run(monkeypatch):
             _row(owner="NOBODY SOME X", stamp=_stamp(matched="SOME NOBODY"))]
 
     async def sweep():
-        out = [await v.verify(r, client) for r in rows]
+        out = [await v.verify(r, client, today=TODAY) for r in rows]
         # concurrent callers share the in-flight load too
-        out += await asyncio.gather(*(v.verify(r, client) for r in rows))
+        out += await asyncio.gather(*(v.verify(r, client, today=TODAY) for r in rows))
         return out
 
     verdicts = [r.verdict for r in asyncio.run(sweep())]
