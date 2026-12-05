@@ -515,7 +515,7 @@ def test_a_parcel_group_keeps_the_other_liens_signal():
     roll = _li(dict(roll_row(), **on_parcel), [_vrec("refuted")])
     irs = _li(IRS_ROW, [_vrec("refuted")])
     alone = _li(dict(roll_row(), county="Henderson", parcel_id="9528188661"), [_vrec("refuted")])
-    ds.score_board([roll, irs, alone], previous_path=None)
+    ds.score_board([roll, irs, alone], previous_path=None, today=TODAY)
     assert "tax_lien" in roll.raw["distress_stack"]["signals"]
     assert "tax_lien" in irs.raw["distress_stack"]["signals"]
     assert "tax_lien" not in (alone.raw["distress_stack"].get("signals") or [])
@@ -562,8 +562,8 @@ def test_irs_mixed_row_keeps_the_lien_and_loses_the_paid_property_tax(pages, ver
     assert "recorded_debt" not in _facet_signals(checked, TODAY)
     # the lead-signal stack (scorer signals + facets) after a full score_board (each row alone:
     # score_board unions a parcel's rows)
-    ds.score_board([plain], previous_path=None)
-    ds.score_board([checked], previous_path=None)
+    ds.score_board([plain], previous_path=None, today=TODAY)
+    ds.score_board([checked], previous_path=None, today=TODAY)
     assert {"tax_lien", "recorded_debt"} <= set(_signal_stack(plain, TODAY)["signals"])
     stack = set(_signal_stack(checked, TODAY)["signals"])
     assert "tax_lien" in stack and "recorded_debt" not in stack

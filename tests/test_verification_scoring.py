@@ -84,7 +84,7 @@ def test_score_board_tiers_follow_the_verdict():
     # two parcels: score_board unions signals across a parcel group, and on the real board
     # every row of a parcel gets the same verdict (one ledger entry per property)
     plain, refuted = _lead(), _lead([_vrec("refuted")], parcel="961895417400000")
-    ds.score_board([plain, refuted], previous_path=None)
+    ds.score_board([plain, refuted], previous_path=None, today=TODAY)
     assert "tax_lien" in plain.raw["distress_stack"]["signals"]
     assert "tax_lien" not in (refuted.raw["distress_stack"].get("signals") or [])
     assert refuted.raw["distress_stack"]["score"] < plain.raw["distress_stack"]["score"]
@@ -111,4 +111,4 @@ def test_lead_signal_facets_follow_the_same_rule():
 
 def test_confirmed_is_readable_for_a_badge():
     li = _lead([_vrec("confirmed")])
-    assert core.verdict_badges(li.raw) == {"tax_lien": "confirmed"}
+    assert core.verdict_badges(li.raw, now=datetime(2026, 10, 5, tzinfo=timezone.utc)) == {"tax_lien": "confirmed"}

@@ -528,7 +528,7 @@ def test_refuted_or_stale_lifts_the_stay_cap_and_both_signals(verdict):
     assert c.stay is None
     assert "bankruptcy" not in {s[0] for s in c.signals}
     assert not ({"bankruptcy", "bankruptcy_stay"} & _facet_signals(li, TODAY))
-    ds.score_board([li], previous_path=None)
+    ds.score_board([li], previous_path=None, today=TODAY)
     assert "stay" not in li.raw["distress_stack"]
 
 
