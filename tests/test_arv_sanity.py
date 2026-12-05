@@ -826,6 +826,24 @@ def test_a_placeholder_opening_bid_takes_the_verdict_but_not_the_bid():
     assert c.max_bid_70 == 180_000.0 and c.roi_pct == 90.0
 
 
+def test_a_placeholder_bid_takes_the_verdict_even_with_a_clean_as_is_anchor():
+    """The test above leaves `as_is_value` unset, so `deal_status` is nulled by
+    as_is_trust's OWN "no anchor" branch regardless of the placeholder flag --
+    it never actually exercises the flag's effect on a REAL as-is verdict.
+    deal_status is bid-vs-as-is-offer-band (calc.py's "Deal status" block), so
+    a $1,000 placeholder bid makes GREAT unconditional there too, independent
+    of how good the as-is anchor is. A clean, trusted as_is_value must not
+    rescue a verdict built on a bid that isn't real."""
+    c = vcalc.Calc(arv_expected=300_000.0, arv_confidence="HIGH",
+                   max_bid_70=180_000.0, roi_pct=90.0, as_is_value=250_000.0,
+                   deal_status="GREAT", deal_message="below max viable bid", notes=[])
+    assert grading.apply_arv_trust_gate(c, opening_bid=1_000.0) == "weak"
+    assert "placeholder_opening_bid" in c.arv_flags
+    assert c.deal_status is None and c.deal_message is None
+    assert c.max_bid_70 == 180_000.0 and c.roi_pct == 90.0, (
+        "the flip-side money is untouched -- only the as-is verdict is about this bid")
+
+
 @pytest.mark.parametrize("arv,roi,bid", [
     (1_989_000.0, 829.0, 1000.0),      # implausible ROI + placeholder bid
     (2_400_000.0, 120.0, 900_000.0),   # implausible ARV

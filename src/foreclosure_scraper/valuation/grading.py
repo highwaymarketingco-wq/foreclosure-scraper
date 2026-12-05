@@ -518,7 +518,26 @@ def as_is_trust(arv_flags, as_is_value) -> str:
     return _TRUST_OK
 
 
-def _asis_gate_note(level: str) -> str:
+def _asis_gate_note(level: str, *, placeholder_bid: bool = False) -> str:
+    if level == _TRUST_OK and placeholder_bid:
+        # `placeholder_opening_bid` is a claim about `opening_bid` itself, not
+        # about the as-is anchor -- as_is_trust() only ever asks "is the
+        # ANCHOR good" (AS_IS_FLAGS_*), so a clean anchor reaches here even
+        # though calc.py's deal_status block (the "Deal status" comment,
+        # ~line 2673) reads that SAME bid directly: `bid <= offer_target` /
+        # `bid <= offer_max`. A $1,000 placeholder makes GREAT unconditional
+        # regardless of how good the as-is anchor is -- the gap grading.py's
+        # own comment on this flag already named ("deal_status is literally
+        # bid <= max_bid * 0.95, so a $1,000 placeholder makes GREAT
+        # unconditional") but which stopped being enforced once deal_status
+        # was re-pointed off max_bid_70 onto this as-is formula.
+        return (
+            "No deal verdict published: the opening bid is a placeholder "
+            "figure (under 5% of the comp-built ARV), not the real "
+            "acquisition cost. This verdict is bid-vs-as-is-offer-band, so a "
+            "placeholder bid would make GREAT unconditional no matter how "
+            "good the as-is anchor is."
+        )
     if level == _TRUST_WITHHELD:
         return (
             "No deal verdict published: there is no as-is anchor (county "
@@ -734,9 +753,13 @@ def apply_arv_trust_gate(c: "_calc.Calc", opening_bid=None) -> str:
 
     # ---- PRIMARY: the as-is-anchored verdict --------------------------------
     asis_level = as_is_trust(flags, getattr(c, "as_is_value", None))
-    if asis_level != _TRUST_OK:
+    # `placeholder_opening_bid` nulls the verdict even on a TRUST_OK anchor --
+    # see _asis_gate_note's own comment: the bid it's about is a direct input
+    # to deal_status's formula, not a claim about the anchor.
+    placeholder_bid = "placeholder_opening_bid" in flags
+    if asis_level != _TRUST_OK or placeholder_bid:
         if _null_fields(c, ARV_VERDICT_FIELDS):
-            _append_note(c, _asis_gate_note(asis_level))
+            _append_note(c, _asis_gate_note(asis_level, placeholder_bid=placeholder_bid))
 
     return level
 
@@ -826,9 +849,15 @@ def gate_calc_dict(calc: dict) -> str:
 
     # ---- PRIMARY: the as-is-anchored verdict --------------------------------
     asis_level = as_is_trust(flags, calc.get("as_is_value"))
-    if asis_level != _TRUST_OK:
+    # See apply_arv_trust_gate's own comment: a placeholder bid nulls the
+    # verdict even on a TRUST_OK anchor. Reads whatever is already in
+    # `flags` -- this path cannot newly DERIVE the flag (no opening_bid here,
+    # see this function's own docstring above), only see one a prior
+    # compute()+grade() pass already recorded.
+    placeholder_bid = "placeholder_opening_bid" in (flags or ())
+    if asis_level != _TRUST_OK or placeholder_bid:
         if _pop_fields(calc, ARV_VERDICT_FIELDS):
-            _append_note_dict(calc, _asis_gate_note(asis_level))
+            _append_note_dict(calc, _asis_gate_note(asis_level, placeholder_bid=placeholder_bid))
 
     return level
 
