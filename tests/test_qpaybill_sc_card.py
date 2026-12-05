@@ -120,3 +120,13 @@ def test_fetch_none_without_key_or_on_bad_status(monkeypatch):
     assert asyncio.run(qb.fetch(_li(pid=""))) is None
     assert asyncio.run(qb.fetch(SimpleNamespace(county="Colleton", parcel_id="x", raw={}))) is None
     assert asyncio.run(qb.fetch(_li(county="Horry"))) is None
+
+
+def test_lancaster_map_number_with_embedded_spaces():
+    # Real Lancaster bills print "Map Number: 0120 -00-039.00 Acres: ..." (live 2026-12-04);
+    # a whitespace-delimited capture read only "0120" and rejected every such bill.
+    page = ("<td>Total Appraisal: 15,400</td><td>Total Assessed: 920</td>"
+            "<td>Map Number: 0120 -00-039.00</td><td>Acres: .00</td>")
+    r = qb.parse_bill(page, "0120 -00-039.00", "u")
+    assert r.market_value == 15400.0 and r.assessed_value == 920.0
+    assert qb.parse_bill(page, "0120 -00-040.00", "u") is None

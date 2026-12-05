@@ -49,7 +49,8 @@ _DROP = re.compile(r"(?is)<(script|style)\b.*?</\1>")
 _TAG = re.compile(r"<[^>]+>")
 _APPR = re.compile(r"Total Appraisal:\s*([\d,]+(?:\.\d+)?)")
 _ASSD = re.compile(r"Total Assessed:\s*([\d,]+(?:\.\d+)?)")
-_MAP = re.compile(r"Map Number:\s*([^\s|]+)")
+# Lancaster map numbers contain spaces ("0120 -00-039.00"): read up to the next labelled field.
+_MAP = re.compile(r"Map Number:\s*(.+?)\s+(?:Acres|PIN|Buildings|Lots|Description|Property Address):")
 
 
 def _norm(s: str | None) -> str:
