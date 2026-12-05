@@ -240,6 +240,8 @@ def _apply(li: Listing, res, stats: dict) -> None:
         stats["filled_price"] += 1
     if li.market_value is None and res.market_value:
         li.market_value = res.market_value
+    if not li.assessed_value and getattr(res, "assessed_value", None):
+        li.assessed_value = res.assessed_value
     li.raw["assessor_card"] = prov
 
 

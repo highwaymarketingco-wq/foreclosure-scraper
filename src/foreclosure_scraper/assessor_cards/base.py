@@ -81,6 +81,7 @@ class CardResult:
     bedrooms: float | None = None
     bathrooms: float | None = None
     market_value: float | None = None     # card's appraised total
+    assessed_value: float | None = None   # taxable (assessed) value, when the card states it
     sales: list[CardSale] = field(default_factory=list)
 
     def arms_length_sale(self) -> CardSale | None:
