@@ -165,9 +165,13 @@ def test_arv_far_above_anchor_is_withheld_not_published():
     assert c.arv_expected is None, "a 15x-over-anchor ARV must not publish"
     assert c.arv_withheld == 300000
     assert "arv_above_anchor_extreme" in (c.arv_flags or [])
-    # The derived money must go with it — a blank bid is the point.
-    assert c.max_bid_70 is None and c.roi_pct is None and c.deal_status is None
-    assert grading.grade(li, c).overall is None
+    # The ARV-derived secondary money must go with it — a blank bid is the point.
+    assert c.max_bid_70 is None and c.roi_pct is None
+    # The PRIMARY verdict is AS-IS anchored, not ARV anchored (re-pointed 2026-11-10,
+    # grading.as_is_trust): arv_above_anchor_extreme is an ARV-vs-anchor disagreement,
+    # not a defect in the anchor itself, so the as-is verdict still stands.
+    assert c.deal_status == "NEGOTIATE"
+    assert grading.grade(li, c).overall == "D"
 
 
 def test_land_gets_a_looser_anchor_band_than_a_house():
@@ -846,8 +850,8 @@ def test_a_clean_lead_still_gets_both_a_letter_and_a_verdict():
     li = _li(state="NC", county="Gaston", opening_bid=90_000.0, living_sqft=1500.0,
              year_built=1995)
     c = vcalc.Calc(arv_expected=300_000.0, arv_confidence="HIGH",
-                   max_bid_70=180_000.0, roi_pct=42.0, deal_status="GREAT",
-                   deal_message="below max viable bid", notes=[])
+                   max_bid_70=180_000.0, roi_pct=42.0, as_is_value=250_000.0,
+                   deal_status="GREAT", deal_message="below max viable bid", notes=[])
     g = grading.grade(li, c)
     assert g.overall in ("A", "B", "C", "D", "F")
     assert c.deal_status == "GREAT" and c.max_bid_70 == 180_000.0
@@ -1260,8 +1264,13 @@ def test_a_present_use_assessment_cannot_delete_a_published_asking_price():
         "a deferred-value assessment may not delete a market price")
     assert "arv_above_anchor" in (c.arv_flags or []), "but it must be disclosed"
     grading.grade(li, c)
-    assert c.max_bid_70 is None and c.deal_status is None, (
-        "contradicted: the number is published, the money is not")
+    assert c.max_bid_70 is None, (
+        "contradicted: no money derived from an ARV the anchor disputes")
+    # The AS-IS verdict (as_is_trust, re-pointed 2026-11-10) is anchored to the
+    # tax value directly, which arv_above_anchor does not impugn, so it still
+    # publishes -- an ARV-vs-anchor disagreement is not evidence the anchor
+    # itself is wrong.
+    assert c.deal_status == "NEGOTIATE"
 
 
 # ---------------------------------------------------------------------------
@@ -1307,7 +1316,10 @@ def test_the_rehab_flag_never_blanks_the_bid_it_captions():
     assert c.max_bid_70 is not None, (
         "blanking 9,190 bids over a term that is unknowable without a building "
         "size would remove most of the board's economics")
-    assert c.deal_status is None
+    # Since the 2026-11-10 as-is re-pointing, deal_status is built purely from
+    # the as-is anchor, not from max_bid_70 or rehab deduction -- a flag about
+    # the ARV's own construction must not reach as_is_trust's narrow gate.
+    assert c.deal_status is not None
 
 
 # ---------------------------------------------------------------------------
