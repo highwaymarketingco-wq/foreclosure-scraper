@@ -3044,6 +3044,7 @@ const _ARV_BAD_FLAGS = {
   arv_above_anchor_extreme: "the ARV was past the hard multiple of the county appraisal and was withheld",
   ppsf_ceiling: "the implied $/sqft is above anything this market supports — the comps or the sqft are wrong",
   floor_raise_large: "the county/sale floor multiplied the comp ARV by more than 2.5× — confirm the assessor record belongs to this property",
+  floor_raise_large_anchor_disputed: "the county market value multiplied the comp ARV by more than 2.5× — confirm the assessor record belongs to this property; this same record is also the as-is anchor, so the deal verdict is withheld too",
   floor_rejected_extreme: "the county record and the comps disagree by more than 6× and only one of them is right",
   comp_kind_mismatch: "priced off site-built comps, but the county calls this manufactured housing",
   cama_class_mismatch: "the assessor row joined to this lead describes a commercial building — the parcel join is wrong",
@@ -3233,6 +3234,11 @@ const _ARV_FLAG_NOTE = {
   stale_sale_floor: /^Recorded sale \(.+NOT used as an ARV floor/i,
   floor_rejected_extreme: /floor limit/i,
   floor_raise_large: /raised .+ by the county\/sale floor/i,
+  // Same calc.py note text as floor_raise_large above (the mv/sale_amt split
+  // added 2026-12-05 only changes which flag name is appended, not the
+  // sentence calc.py writes) — identical pattern, listed under its own flag
+  // name so this table's lookup still resolves it directly.
+  floor_raise_large_anchor_disputed: /raised .+ by the county\/sale floor/i,
   // `^ARV proxy from bid` missed calc.py's land path entirely — the note it
   // writes there is "Land ARV proxy from bid × 1.5 (150,000)", which does not
   // start with "ARV". Measured on the live board: 134 notes matched, 815 did

@@ -148,11 +148,31 @@ def test_grade_applies_the_gate_because_it_is_the_shared_seam():
 
 def test_financial_subgrade_is_neutral_on_a_contradicted_arv():
     """The overall letter was already withheld on these, but the per-dimension
-    `financial` letter still published — and it is 100% a function of bid/ARV."""
+    `financial` letter still published — and it is 100% a function of bid/ARV.
+
+    Uses floor_raise_large_anchor_disputed, not plain floor_raise_large: the
+    2026-12-05 split means only the mv-driven variant impugns the as-is
+    anchor (AS_IS_FLAGS_CONTRADICTED) and withholds the letter. Plain
+    floor_raise_large (sale-driven) correctly does NOT withhold it any more —
+    same reasoning that keeps arv_above_anchor out — see
+    test_sale_driven_floor_raise_keeps_its_letter below."""
     li = _li(property_kind=PropertyKind.SINGLE_FAMILY, opening_bid=60000.0)
-    g = grading.grade(li, _calc(["floor_raise_large"]))
+    g = grading.grade(li, _calc(["floor_raise_large_anchor_disputed"]))
     assert g.overall is None
     assert g.financial_score == 50, "a contradicted ARV must not score financials"
+
+
+def test_sale_driven_floor_raise_keeps_its_letter():
+    """Plain `floor_raise_large` (sale_amt-driven, the ~58% majority per the
+    2026-12-05 shard sample) never touches the as-is anchor at all -- it
+    stays OUT of AS_IS_FLAGS_*, same shape as arv_above_anchor. The letter
+    must still publish, same as it does for arv_above_anchor_extreme (see
+    test_arv_sanity.py::test_arv_far_above_anchor_is_withheld_not_published)."""
+    li = _li(property_kind=PropertyKind.SINGLE_FAMILY, opening_bid=60000.0)
+    g = grading.grade(li, _calc(["floor_raise_large"]))
+    assert g.overall is not None, "a sale-driven floor raise does not impugn the as-is anchor"
+    # Still ARV-level CONTRADICTED (unchanged) -- the flip-side money is gone.
+    assert grading.apply_arv_trust_gate(_calc(["floor_raise_large"])) == "contradicted"
 
 
 # ---------------------------------------------------------------------------

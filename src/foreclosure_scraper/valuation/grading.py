@@ -181,8 +181,22 @@ ARV_FLAGS_CONTRADICTED = frozenset({
     # with no other flag at all.
     "arv_land_sqft_mismatch",
     # The county/sale floor multiplied the comp ARV by >2.5x. calc honoured it
-    # but says "confirm the assessor record belongs to this property". 374.
+    # but says "confirm the assessor record belongs to this property". 374
+    # before the 2026-12-05 split below; ~58% of those (sale_amt-driven) kept
+    # this name, ~34% (mv-driven) moved to floor_raise_large_anchor_disputed.
     "floor_raise_large",
+    # Same >2.5x comp-vs-floor disagreement as floor_raise_large immediately
+    # above, split out 2026-12-05 for the ~34% of cases where `mv` (county
+    # market_value) was the actual driver of floor_val -- the SAME field
+    # `_anchor_value()` reads FIRST when building the as-is anchor a few
+    # hundred lines later in calc.py. Unlike the sale_amt-driven majority
+    # (which stays plain `floor_raise_large` and does NOT impugn the as-is
+    # anchor), this variant means the as-is verdict is about to be built from
+    # the exact county record this block just flagged as disagreeing with the
+    # comps by a large margin -- see AS_IS_FLAGS_CONTRADICTED below, where
+    # this flag is ALSO listed (an anchor-identity concern, not merely an
+    # ARV-vs-anchor disagreement like arv_above_anchor).
+    "floor_raise_large_anchor_disputed",
     # The floor disagreed with the comps by >6x and was rejected. calc kept the
     # comp number, but the two records differ by 6x and only one is right. 283.
     "floor_rejected_extreme",
@@ -439,6 +453,15 @@ AS_IS_FLAGS_CONTRADICTED = frozenset({
     # serialized dict (built before that veto existed, or by some other
     # writer) still fails safe instead of silently trusting a known-bad join.
     "cama_class_mismatch",
+    # calc's floor-raise split (2026-12-05): `mv` disagreed with the comps by
+    # >2.5x AND `mv` is the SAME field the as-is anchor below is about to be
+    # built from -- not "two adjacent records, pick one" (that is
+    # county_values_disagree, WEAK below) but "the record itself may not
+    # describe this parcel", the calc.py note's own words. The sale_amt-driven
+    # majority (plain `floor_raise_large`) is deliberately NOT here: a
+    # disagreeing SALE says nothing about the as-is anchor, which never reads
+    # sale_amt at all -- same reasoning that keeps arv_above_anchor out.
+    "floor_raise_large_anchor_disputed",
 })
 # Both of the above are also in ARV_FLAGS_CONTRADICTED -- enforced, not just
 # commented, so the two vocabularies cannot quietly drift apart.

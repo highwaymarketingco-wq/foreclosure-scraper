@@ -2233,7 +2233,25 @@ def compute(li: Listing) -> Calc:
             )
         else:
             if floor_val > FLOOR_RAISE_NOTABLE_MULT * old_arv:
-                arv_flags.append("floor_raise_large")
+                # Two drivers can produce this same raise and they are not the
+                # same claim. `mv` is the SAME field `_anchor_value()` reads
+                # FIRST when it later builds the as-is anchor -- when `mv` is
+                # what pushed floor_val past the comps, the as-is verdict is
+                # about to be built from the exact record this block just
+                # flagged as disagreeing with the comps by >2.5x, an anchor-
+                # IDENTITY concern (the note below literally says "confirm the
+                # assessor record belongs to this property") -- same shape as
+                # cama_class_mismatch / anchor_shared_across_parcels, both
+                # AS_IS_FLAGS_CONTRADICTED members in grading.py. `sale_amt` is
+                # a field `_anchor_value()` never reads at all, so when IT is
+                # the driver instead, the as-is anchor is untouched and
+                # uninvolved -- same shape as arv_above_anchor, which stays
+                # OUT of AS_IS_FLAGS_*. Sampled 12/41 board shards 2026-12-05:
+                # ~34% mv-driven, ~58% sale-driven, ~8% no arv_expected at all.
+                if mv is not None and floor_val == mv:
+                    arv_flags.append("floor_raise_large_anchor_disputed")
+                else:
+                    arv_flags.append("floor_raise_large")
                 arv_conf = "LOW"
                 out.notes.append(
                     f"ARV was raised {floor_val / old_arv:.1f}× by the county/sale floor — a "
