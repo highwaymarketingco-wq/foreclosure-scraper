@@ -416,6 +416,26 @@ LAYERS: tuple[Layer, ...] = (
         has_attachments=True,
     ),
     Layer(
+        # Haywood County Substantial Damage Assessment (Helene), the county's own public
+        # Survey123 results layer. Verified live 2026-12-04: 524 rows, unauthenticated, each with
+        # property_address + pid + owner name (place_holder_for_pulling_proper) + condition +
+        # estimated_percent_damage. Haywood storm_damage was previously a no-source-known gap.
+        # Phone-number columns (owners_/occupant_/inspectors_*) are deliberately NOT requested.
+        # Rows with no address and no pid are dropped by the shared emit guards.
+        slug="haywood_storm_damage",
+        state="NC", county="Haywood",
+        url=("https://services3.arcgis.com/45j8gvzBhu8XKZTH/arcgis/rest/services/"
+             "survey123_692207e26a534b409ca9d65a010cc411_results/FeatureServer/0"),
+        listing_type=ListingType.DISTRESSED,
+        fields=("place_holder_for_pulling_proper", "property_address", "pid", "zip_code",
+                "what_is_the_overall_condition_o", "estimated_percent_damage_reside",
+                "building_value", "date_and_time_of_inspection"),
+        parcel="pid", owner_last="place_holder_for_pulling_proper",
+        situs="property_address", zip_="zip_code",
+        detail="what_is_the_overall_condition_o", process="storm_damage",
+        source_page="https://www.haywoodcountync.gov/",
+    ),
+    Layer(
         # New Hanover (Wilmington) DEMOLITION permits — teardown / condemned-structure
         # signal for the coastal county. `WORK_CLASS LIKE '%Demolition%'` isolates the
         # ~1,708 demolition rows out of the 100k+ permit file (routine permits are noise
@@ -533,11 +553,17 @@ LAYERS: tuple[Layer, ...] = (
         # Vacant Building only) + 126 Demolition rows below = 1,020 total,
         # exactly matching the original unsplit where= clause's count -- no
         # double-fetch, no row lost.
-        where=("CaseStatus IN ('In Violation','Open') AND "
-               "(Problem LIKE '%Boarded Building%' OR Problem LIKE 'Vacant Building%') "
-               "AND Problem NOT LIKE '%Demolition%'"),
-        fields=("CaseNum", "OpenedDate", "Problem", "CaseStatus", "ADDRESS"),
-        situs="ADDRESS", detail="Problem", process="code_enforcement",
+        # 2026-12-06: service re-published behind the ArcGIS World Geocoding
+        # pipeline since the 2026-11-17 verification above (live outFields
+        # check: the bare CaseNum/OpenedDate/Problem/ADDRESS fields no longer
+        # exist -- the geocoding pass added its own NEW bare CaseStatus and
+        # pushed the original data columns behind a USER_ prefix). Renamed to
+        # match the live schema; same data, same semantics, new names only.
+        where=("USER_CaseStatus IN ('In Violation','Open') AND "
+               "(USER_Problem LIKE '%Boarded Building%' OR USER_Problem LIKE 'Vacant Building%') "
+               "AND USER_Problem NOT LIKE '%Demolition%'"),
+        fields=("USER_CaseNum", "USER_OpenedDate", "USER_Problem", "USER_CaseStatus", "USER_ADDRESS"),
+        situs="USER_ADDRESS", detail="USER_Problem", process="code_enforcement",
         # See Layer.vacancy docstring: the where= clause above already restricts
         # every row here to a Boarded Building / Vacant Building case, so this
         # layer's rows are vacant-structure evidence by construction.
@@ -568,9 +594,11 @@ LAYERS: tuple[Layer, ...] = (
         url=("https://services1.arcgis.com/Mnt8FoJcogKtoVBs/arcgis/rest/services/"
              "CodeViolationProperty/FeatureServer/0"),
         listing_type=ListingType.DISTRESSED,
-        where="CaseStatus IN ('In Violation','Open') AND Problem LIKE '%Demolition%'",
-        fields=("CaseNum", "OpenedDate", "Problem", "CaseStatus", "ADDRESS"),
-        situs="ADDRESS", detail="Problem", process="code_enforcement",
+        # 2026-12-06: same USER_-prefix schema change as columbia_code_vacant_boarded
+        # above (same underlying service/layer) -- see that Layer's comment.
+        where="USER_CaseStatus IN ('In Violation','Open') AND USER_Problem LIKE '%Demolition%'",
+        fields=("USER_CaseNum", "USER_OpenedDate", "USER_Problem", "USER_CaseStatus", "USER_ADDRESS"),
+        situs="USER_ADDRESS", detail="USER_Problem", process="code_enforcement",
         condemned=True, vacancy=True,
         source_page="https://www.columbiasc.gov/",
     ),
@@ -1469,6 +1497,15 @@ class ArcgisDistressLayers(BaseScraper):
         # them up front is the same trade already made for Greenville and
         # Lincoln above: a first-week flake on any one of them must not
         # discard every other county's rows the way Clinton's did.
+        #
+        # new_hanover_demolition_permits added 2026-12-06: gis.nhcgov.com is
+        # returning a hard HTTP 500 "Application Error" at the ArcGIS Web
+        # Adaptor level, confirmed on 3 independent checks (the live harvest's
+        # own 2 retries, plus a standalone metadata probe minutes later) -- a
+        # real outage on their single county host, not our query. Same trade
+        # as Clinton/Lincoln: losing this one layer must not discard the other
+        # 29 (2026-12-06's run lost a 226,162-row Greenville layer plus
+        # everything else to exactly this kind of single-host failure).
         guard = LayerHarvest(
             self.slug, [lay.slug for lay in LAYERS],
             tolerate=("laurens_county_owned", "pickens_county_owned",
@@ -1476,7 +1513,8 @@ class ArcgisDistressLayers(BaseScraper):
                       "greenville_unpaid_tax_parcels",
                       "durham_open_code_violations",
                       "rockhill_code_housing", "rockhill_code_demolition",
-                      "rockhill_code_exterior_major"),
+                      "rockhill_code_exterior_major",
+                      "new_hanover_demolition_permits"),
             attempts=3)
         async with client(timeout=45.0) as c:
             with guard:
