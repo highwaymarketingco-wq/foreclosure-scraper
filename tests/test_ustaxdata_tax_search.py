@@ -561,7 +561,13 @@ def test_a_confirmed_name_search_block_survives_enrich_tax_owed(monkeypatch):
     assert stats["unbound"]["rows_scrubbed"] == 0
     assert stats["unbound"]["by_reason"] == {}
     assert "ustaxdata_delinquent_tax" in li.raw   # not scrubbed as "no_evidence"
-    assert li.raw["tax_owed"]["balance"] == 410.22   # Pass B now gets a chance to read it
+    # 2026-12-04: Alexander's taxbill.cfm detail hop is now a documented, confirmed-live wall
+    # (_DETAIL_WALLED_TENANTS) -- fetch_detail() correctly skips it rather than trusting this
+    # test's own mocked "$410.22" response, which was never real (the live page returns a
+    # "Connection Timeout" error, not a bill). So Pass B gets no money field for this tenant
+    # and correctly stamps nothing, rather than a fabricated balance.
+    assert "balance" not in li.raw["ustaxdata_delinquent_tax"]
+    assert "tax_owed" not in li.raw
 
 
 def test_a_robeson_parcel_id_block_survives_enrich_tax_owed(monkeypatch):
@@ -704,3 +710,33 @@ def test_enrich_ustaxdata_name_search_unconfirmed_does_not_fabricate_a_match(mon
 def test_bill_detail_url_now_resolves_for_a_name_search_tenant():
     url = bill_detail_url("Alexander", "0202921", "2218297", 2026)
     assert url == "https://alexander.ustaxdata.com/taxbill.cfm?ownerID=0202921&billNo=2218297&TaxYear=2026"
+
+
+def test_parse_results_vance_taxes_owed_column():
+    """Vance's list page labels column 7 'Taxes Owed' (balance), not 'Taxable Value'.
+    Live-captured shape 2026-12-04 (vance.ustaxdata.com/taxlist.cfm?lastName=williams)."""
+    from foreclosure_scraper.enrichment_ustaxdata_tax_search import parse_results
+
+    def row(n, yr, bal, img):
+        # Cell wrapper must be <font color="#000000">...</font> -- _CELL_TEXT_RE (and every
+        # other real captured fixture in this file, e.g. _ROW_2026_PAID above) requires it;
+        # a plain <div> (this helper's first draft) makes every _CELL_TEXT_RE.search() miss
+        # and silently drops the whole row, which is why this test was failing before the
+        # fixture used the real site's own markup shape.
+        return ('<tr valign="middle" class="style16"><td>%d</td>'
+                '<td><font color="#000000">%s</font></td>'
+                '<td><font color="#000000">'
+                '<a href="account.cfm?parcelID=x">1009983 </a></font></td>'
+                '<td><font color="#000000">9727000</font></td>'
+                '<td><font color="#000000">WILLIAMS RUSSELL / ...</font></td>'
+                '<td><font color="#000000">&nbsp;1320 PARHAM ST</font></td>'
+                '<td><font color="#000000"><img src="images/%s.gif"></font></td>'
+                '<td><font color="#000000">$ %s</font></td></tr>' % (n, yr, img, bal))
+    html = ("<p>2 Records Found</p><table><tr><th>Line</th><th>Taxes Owed</th></tr>"
+            + row(1, 2026, "1,206.29", "bill_partial") + row(2, 2025, "0.00", "bill_paid")
+            + "</table>")
+    bills = parse_results(html)
+    assert [b["year"] for b in bills] == [2026, 2025]
+    assert bills[0]["total_due"] == 1206.29 and bills[0]["status"] == "partial"
+    assert bills[1]["total_due"] == 0.0 and bills[1]["status"] == "paid"
+    assert all(b["taxable_value"] is None for b in bills)

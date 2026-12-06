@@ -106,6 +106,11 @@ def main() -> int:
                     help="Stop after inspecting this many board rows (testing)")
     ap.add_argument("--state", default=None, help="Restrict to one state (e.g. NC)")
     ap.add_argument("--county", default=None, help="Restrict to one county (e.g. Brunswick)")
+    ap.add_argument("--chunk-size", type=int, default=CHECKPOINT_EVERY,
+                    help="patch_existing_rows() batch size (default 20,000). See "
+                         "project_qpaybill_detail_value_corruption_incident_2026-11-29 -- a "
+                         "12,727-row single patch call corrupted unrelated rows; pass 500-1000 "
+                         "for a large run until that is root-caused.")
     args = ap.parse_args()
 
     docs = REPO / "docs"
@@ -186,8 +191,8 @@ def main() -> int:
 
         items = list(patches.items())
         applied_total = 0
-        for i in range(0, len(items), CHECKPOINT_EVERY):
-            chunk = dict(items[i:i + CHECKPOINT_EVERY])
+        for i in range(0, len(items), args.chunk_size):
+            chunk = dict(items[i:i + args.chunk_size])
             stats = patch_existing_rows(
                 chunk, {"backfill_tax_aging_surfaced": f"chunk={i}"}, docs_dir=docs)
             applied_total += stats["applied"]

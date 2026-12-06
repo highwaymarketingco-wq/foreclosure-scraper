@@ -166,7 +166,17 @@ TENANTS: dict[str, str] = {
 #: (saves 300+ guaranteed-500 requests per full pass); not retried automatically -- recheck by
 #: hand on a later day if this ever matters (the search page itself staying up makes a
 #: transient outage plausible, not a permanent shutdown).
-_DETAIL_WALLED_TENANTS = frozenset({"vance"})
+#:
+#: Alexander's taxbill.cfm has the SAME shape of wall, just a different failure mode: a live
+#: "Connection Timeout Alexander County Tax Record Application... We are experiencing technical
+#: difficulties" page, HTTP 200 (not a bill), confirmed live 2026-10-16 (this module's own
+#: docstring) and re-confirmed independently 2026-12-04. Was NOT added here when Vance was --
+#: an oversight caught 2026-12-04 while wiring tax_lien_ustaxdata.py, which reuses this exact
+#: constant: without it, every Alexander detail fetch wastes a request on a useless 200 page
+#: and parse_bill_detail() correctly finds no "TOTAL" match (returns {}), so the practical
+#: effect was "never a dollar amount" either way -- this just stops attempting the guaranteed-
+#: useless fetch, same saving Vance already gets.
+_DETAIL_WALLED_TENANTS = frozenset({"vance", "alexander"})
 
 #: Same vendor, parcel-id search REJECTED (board parcel_id doesn't match this vendor's own
 #: account numbering, confirmed live: both are real, live "0 Records" searches, not a fetch
@@ -302,6 +312,10 @@ def parse_results(html: str) -> list[dict]:
     if not html or "Records" not in html or _ZERO_RECORDS_RE.search(html):
         return []
     out: list[dict] = []
+    # Vance's list page labels column 7 "Taxes Owed" (the bill's outstanding balance, $0.00 when
+    # paid) where Robeson/Rockingham label it "Taxable Value" -- live-verified 2026-12-04. Same
+    # cell position, different meaning; read it as the balance, never as an assessed value.
+    owed_col = bool(re.search(r"<th[^>]*>\s*Taxes Owed\s*</th>", html, re.I))
     for raw_row in html.split('<tr valign="middle" class="style16">')[1:]:
         chunk = raw_row.split("</tr>")[0]
         cells = _cells(chunk)
@@ -316,7 +330,8 @@ def parse_results(html: str) -> list[dict]:
         situs_m = _CELL_TEXT_RE.search(cells[5])
         status_m = _IMG_RE.search(cells[6])
         value_m = _CELL_TEXT_RE.search(cells[7])
-        out.append({
+        cell7 = value_m.group(1) if value_m else None
+        row_out = {
             "year": int(year_m.group(1).strip()),
             "tax_year": int(year_m.group(1).strip()),
             "account": acct_m.group(1).strip() if acct_m else None,
@@ -325,8 +340,11 @@ def parse_results(html: str) -> list[dict]:
             "situs": re.sub(r"\s+", " ", situs_m.group(1).replace("&nbsp;", " ")).strip() or None
                      if situs_m else None,
             "status": _STATUS_MAP.get(status_m.group(1), "unknown") if status_m else "unknown",
-            "taxable_value": _money(value_m.group(1) if value_m else None),
-        })
+            "taxable_value": None if owed_col else _money(cell7),
+        }
+        if owed_col and cell7 is not None and re.search(r"\d", cell7):
+            row_out["total_due"] = _money(cell7) or 0.0
+        out.append(row_out)
     return out
 
 
@@ -413,8 +431,8 @@ async def enrich_ustaxdata(listings: Iterable[Listing]) -> dict:
     async with httpx.AsyncClient(timeout=30.0, headers={"User-Agent": _UA},
                                  follow_redirects=True) as c:
         async def fetch_detail(li: Listing, bill: dict) -> None:
-            if _county_key(li.county) in _DETAIL_WALLED_TENANTS:
-                return
+            if _county_key(li.county) in _DETAIL_WALLED_TENANTS or "total_due" in bill:
+                return   # walled tenant, or the list page already stated the balance (Vance)
             url = bill_detail_url(li.county, bill.get("account"), bill.get("bill_no"), bill.get("year"))
             if not url:
                 return
