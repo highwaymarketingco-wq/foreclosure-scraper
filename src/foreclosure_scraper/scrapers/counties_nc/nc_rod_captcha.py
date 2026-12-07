@@ -751,6 +751,17 @@ _BRUNSWICK_INSTITUTION_WORDS = {
 }
 
 
+def _direct_trs(table: Any) -> list:
+    """A <table>'s own rows, whether or not a <tbody> sits between them.
+    Raw httpx HTML has none; Playwright's page.content() serializes the DOM,
+    where the browser has inserted <tbody> -- a bare recursive=False walk then
+    finds 0 rows (the real cause of Brunswick found=0 on every browser run)."""
+    rows = table.find_all("tr", recursive=False)
+    for sect in table.find_all(["thead", "tbody", "tfoot"], recursive=False):
+        rows.extend(sect.find_all("tr", recursive=False))
+    return rows
+
+
 def _brunswick_is_institutional(name: str | None) -> bool:
     """True if a Grantor/Grantee name reads as a lender/trustee/servicer,
     not the actual distressed homeowner. Defensive: empty/None -> True.
@@ -1188,7 +1199,11 @@ class NcRodCaptchaScraper(BaseScraper):
                 args=["--no-sandbox", "--disable-gpu"],
             )
 
+            import os as _os
+            _only = {c.strip().lower() for c in _os.environ.get("NC_ROD_ONLY", "").split(",") if c.strip()}
             for county, cfg in _COUNTY_SITES.items():
+                if _only and county.lower() not in _only:
+                    continue
                 page = None
                 try:
                     page = await browser.new_page()
@@ -1267,6 +1282,23 @@ class NcRodCaptchaScraper(BaseScraper):
                                                 grecaptcha.getResponse = function() {{ return "{token}"; }};
                                             }}
                                         ''')
+                                        # CCS DevExpress sites (Craven/Greene/Harnett/
+                                        # Randolph/Stokes) validate server-side: the widget's
+                                        # data-callback (onCaptchaCompleted) POSTs the token to
+                                        # /<Site>/Home/ValidateCaptcha and only then hides the
+                                        # modal. Merely setting g-recaptcha-response never
+                                        # cleared it (every search -> search_timeout, found=0).
+                                        try:
+                                            await page.evaluate(
+                                                "(t) => { if (typeof onCaptchaCompleted === 'function') onCaptchaCompleted(t); }",
+                                                token)
+                                            try:
+                                                await page.wait_for_selector(
+                                                    "#captchaModal", state="hidden", timeout=15000)
+                                            except Exception:
+                                                pass
+                                        except Exception as exc:
+                                            log.warning("nc_rod_captcha.callback_failed", county=county, error=str(exc)[:120])
                                         log.info("nc_rod_captcha.2captcha_success", county=county)
                                         gate_cleared = True
                                     else:
@@ -1296,6 +1328,18 @@ class NcRodCaptchaScraper(BaseScraper):
                             log.warning("nc_rod_captcha.gate_blocked", county=county)
                             await page.close()
                             continue
+
+                    if county == "brunswick":
+                        # Reached here when the image-math gate was NOT cleared by
+                        # solve_math_captcha but the WAF fallback cleared it. The
+                        # math-branch Brunswick flow above was skipped, so without
+                        # this the generic <table> parser ran (never matches this
+                        # platform) and the log reported a cumulative count.
+                        county_results = await self._fetch_brunswick(page, entry_url)
+                        results.extend(county_results)
+                        await page.close()
+                        log.info("nc_rod_captcha.county_done", county=county, found=len(county_results))
+                        continue
 
                     if county == "wake":
                         # Wake's real gate is a genuine Google reCAPTCHA checkbox --
@@ -1399,10 +1443,14 @@ class NcRodCaptchaScraper(BaseScraper):
                     await page.wait_for_load_state("networkidle", timeout=15000)
 
                     html = await page.content()
-                    results.extend(self._parse_html(html, county, entry_url))
+                    county_results = self._parse_html(html, county, entry_url)
+                    results.extend(county_results)
 
                     await page.close()
-                    log.info("nc_rod_captcha.county_done", county=county, found=len(results))
+                    # Per-county count (was len(results) -- the CUMULATIVE
+                    # total, which mis-credited Durham's 2000 rows to
+                    # whichever generic-path county ran next).
+                    log.info("nc_rod_captcha.county_done", county=county, found=len(county_results))
 
                 except Exception as exc:
                     log.warning("nc_rod_captcha.county_error", county=county, error=str(exc)[:200])
@@ -1671,8 +1719,11 @@ class NcRodCaptchaScraper(BaseScraper):
             if total_pages > 1:
                 try:
                     last_link = page.locator(f"a:text-is('{total_pages}')").first
-                    await last_link.click()
-                    await page.wait_for_load_state("domcontentloaded", timeout=20000)
+                    # click() returns before the navigation commits; reading
+                    # page.content() right after raced the old page (found=0 then
+                    # "Execution context was destroyed"). Wait for the nav itself.
+                    async with page.expect_navigation(wait_until="load", timeout=30000):
+                        await last_link.click()
                 except Exception as exc:
                     log.warning("nc_rod_captcha.brunswick_lastpage_failed", doc_type=doc_type, error=str(exc)[:160])
 
@@ -1690,12 +1741,12 @@ class NcRodCaptchaScraper(BaseScraper):
                          page_num=pages_fetched, found=len(page_results))
                 if pages_fetched >= _BRUNSWICK_MAX_PAGES:
                     break
-                prev_btn = await page.query_selector("#prev_page")
-                if not prev_btn:
-                    break
                 try:
-                    await prev_btn.click()
-                    await page.wait_for_load_state("domcontentloaded", timeout=20000)
+                    prev_btn = await page.query_selector("#prev_page")
+                    if not prev_btn:
+                        break
+                    async with page.expect_navigation(wait_until="load", timeout=30000):
+                        await prev_btn.click()
                 except Exception as exc:
                     log.warning("nc_rod_captcha.brunswick_prevpage_failed", error=str(exc)[:160])
                     break
@@ -1746,7 +1797,7 @@ class NcRodCaptchaScraper(BaseScraper):
             # and a `string=` predicate search never matches. get_text()
             # instead.
             found = False
-            for tr in t.find_all("tr", recursive=False):
+            for tr in _direct_trs(t):
                 for td in tr.find_all("td", recursive=False):
                     if td.get_text(" ", strip=True).startswith("Filing Date:"):
                         found = True
@@ -1759,7 +1810,7 @@ class NcRodCaptchaScraper(BaseScraper):
         if results_table is None:
             return []
 
-        rows = results_table.find_all("tr", recursive=False)
+        rows = _direct_trs(results_table)
         groups: dict[tuple[str, str], dict] = {}
         order: list[tuple[str, str]] = []
         i, n = 0, len(rows)
@@ -2294,6 +2345,21 @@ class NcRodCaptchaScraper(BaseScraper):
         operational reason as Iredell's own clearance not surviving a fresh
         tab (live-reverified on Craven this pass)."""
         out: list[Listing] = []
+        # After the reCAPTCHA clears, these CCS sites show a modal "Online
+        # Services Disclaimer" with an Accept button over the Advanced search
+        # form (live 2026-12-06, Craven screenshot). Until it is accepted the
+        # in-page search never runs -> every county search_timeout, found=0.
+        try:
+            accept = page.locator(
+                "button:visible:text-is('Accept'), a:visible:text-is('Accept'), "
+                "input[type=button][value='Accept']:visible, input[type=submit][value='Accept']:visible"
+            ).first
+            if await accept.count():
+                await accept.click(timeout=8000)
+                await page.wait_for_timeout(1500)
+                log.info("nc_rod_captcha.ccs_disclaimer_accepted", county=county_cap.lower())
+        except Exception as exc:
+            log.warning("nc_rod_captcha.ccs_disclaimer_failed", county=county_cap.lower(), error=str(exc)[:160])
         try:
             docs = await ccs_devexpress.discover_recent_distress_via_browser(
                 page, "NC", county_cap, days_back=days_back, max_pages=max_pages,

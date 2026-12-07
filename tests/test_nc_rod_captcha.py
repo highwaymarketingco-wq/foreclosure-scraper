@@ -1361,3 +1361,16 @@ def test_ccs_doc_to_listing_shared_helper_used_by_all_five_wrappers():
             [_LIVE_CRAVEN_STR_ROW], "NC", county_cap, _CRAVEN_HEADER_MAP)
         li = wrapper(docs[0], "x")
         assert li is not None and li.county == county_cap, county_lower
+
+
+def test_direct_trs_sees_rows_with_and_without_tbody():
+    """Brunswick browser runs returned found=0: Playwright's page.content()
+    wraps rows in <tbody>, which a bare recursive=False walk never saw."""
+    from bs4 import BeautifulSoup
+    from foreclosure_scraper.scrapers.counties_nc.nc_rod_captcha import _direct_trs
+
+    raw = BeautifulSoup("<table><tr><td>a</td></tr><tr><td>b</td></tr></table>", "html.parser").table
+    wrapped = BeautifulSoup(
+        "<table><tbody><tr><td>a</td></tr><tr><td>b</td></tr></tbody></table>", "html.parser").table
+    assert len(_direct_trs(raw)) == 2
+    assert len(_direct_trs(wrapped)) == 2
