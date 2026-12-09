@@ -97,8 +97,11 @@ def test_publication_county_is_the_fallback(listings):
 
 
 def test_out_of_footprint_row_is_dropped(rows):
-    columbus = next(r for r in rows if r["county_meta"] == "Columbus")
-    assert M._to_listing(columbus, _SLUG) is None
+    # Columbus joined FOOTPRINT 2026-12-08 (t_4ad40627); Mecklenburg is still out.
+    src = next(r for r in rows if r["county_meta"] == "Columbus")
+    row = {k: (v.replace("Columbus", "Mecklenburg").replace("COLUMBUS", "MECKLENBURG")
+               if isinstance(v, str) else v) for k, v in src.items()}
+    assert M._to_listing(row, _SLUG) is None
 
 
 def test_every_listing_is_in_footprint_and_nc(listings):
@@ -319,8 +322,8 @@ def test_fetch_dedupes_by_notice_id_across_pages(monkeypatch):
     monkeypatch.setattr(M, "_render_queries", _fake_render)
     monkeypatch.setattr(M, "_enrich_missing_addresses", _no_op_backfill)
     out = asyncio.run(M.NCNoticesCounties().fetch())
-    assert len(out) == 6   # 7 fixture rows, 1 out-of-footprint
-    assert len({li.source_url for li in out}) == 6
+    assert len(out) == 7   # 7 fixture rows, all in footprint since Columbus was added
+    assert len({li.source_url for li in out}) == 7
 
 
 def test_fetch_survives_a_render_that_returns_nothing(monkeypatch):
@@ -567,7 +570,7 @@ def test_fetch_survives_a_broken_backfill(monkeypatch):
     monkeypatch.setattr(M, "_render_queries", _fake_render)
     monkeypatch.setattr(M, "_enrich_missing_addresses", _broken_backfill)
     out = asyncio.run(M.NCNoticesCounties().fetch())
-    assert len(out) == 6   # the run still completes and returns its leads
+    assert len(out) == 7   # the run still completes and returns its leads
 
 
 def test_fetch_wires_in_the_detail_backfill_when_enabled(monkeypatch):

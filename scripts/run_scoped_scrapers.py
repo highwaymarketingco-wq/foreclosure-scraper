@@ -236,6 +236,29 @@ def _sigs_of(li) -> set:
         out.add(("k", li.dedupe_key()))
     except Exception:  # noqa: BLE001
         pass
+    # state_contamination registry-record identity (2026-12-08, task t_e8d9fce1). The board
+    # publish step nulls street_address when it is not a mailable address ('RT. 18, BOX 400',
+    # 'BUILDING A-5024-A'), so such a row sits on the board with only the shared static
+    # 'url:<registry page>' key, while a fresh scrape of the SAME record still carries the raw
+    # address -> signatures never meet -> re-added as "new" every round (measured: 784
+    # incidents x115 copies). The registry's own record id (raw block, never nulled) is the
+    # stable identity. Scoped to this source family only; dedupe_key() is untouched.
+    try:
+        if "state_contamination" in str(li.source or ""):
+            blk = (li.raw or {}).get("state_contamination") or {}
+            rid = blk.get("IncidentNumber") or blk.get("NID_ID")
+            if rid is not None and str(rid).strip():
+                out.add(("scid", str(li.source), str(rid).strip()))
+            # Layers with no numeric id (nc_ust_incidents rows w/o IncidentNumber,
+            # nc_inactive_hazardous): the registry's own raw name+address+city triple.
+            nm = blk.get("IncidentName") or blk.get("SITENAME")
+            ad = blk.get("Address") or blk.get("SITEADDR")
+            if nm and ad:
+                out.add(("scna", str(li.source), str(nm).strip().lower(), str(ad).strip().lower(),
+                         str(blk.get("CityTown") or blk.get("SITECITY") or "").strip().lower(),
+                         str(blk.get("USTNum") or "").strip().lower()))
+    except Exception:  # noqa: BLE001
+        pass
     return out
 
 
