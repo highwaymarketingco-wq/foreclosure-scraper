@@ -2,10 +2,12 @@
 from __future__ import annotations
 
 import asyncio
+import importlib
 import logging
 import os
 import re
 import sys
+import time
 import traceback
 from collections import Counter
 from dataclasses import dataclass, field
@@ -76,6 +78,35 @@ def _setup_logging() -> None:
 
 
 log = structlog.get_logger()
+
+
+class _PacedSession:
+    """Sleeps before every GET/POST of the wrapped session (mirrors the backfill scripts'
+    _PacedSession, 1.0 s) so the sync live-lookup enrichers stay polite to small county servers."""
+
+    def __init__(self, inner, delay_s: float = 1.0):
+        self._inner = inner
+        self._delay_s = delay_s
+
+    def get(self, *a, **k):
+        time.sleep(self._delay_s)
+        return self._inner.get(*a, **k)
+
+    def post(self, *a, **k):
+        time.sleep(self._delay_s)
+        return self._inner.post(*a, **k)
+
+
+def _run_paced_sync_enricher(fn, listings, kind: str) -> dict:
+    """Run a sync session-taking enricher (blocking; call via asyncio.to_thread) with a paced
+    session and a per-run row cap (PACED_ENRICH_MAX_ROWS, default 50)."""
+    if kind == "curl":
+        from curl_cffi import requests as creq
+        sess = _PacedSession(creq.Session(impersonate="chrome"))
+    else:
+        import httpx
+        sess = _PacedSession(httpx.Client(timeout=25, follow_redirects=True))
+    return fn(listings, session=sess, max_rows=int(os.environ.get("PACED_ENRICH_MAX_ROWS", "50")))
 
 
 async def _await_capped(coro, name: str, default_s: int = 900):
@@ -590,6 +621,7 @@ def _coastal_county_source(li: Listing) -> bool:
 # inventory, not historical events. For everything else (court rosters, law-firm
 # trustee calendars, tax-sale lists, public notices) we require a parseable date.
 DATELESS_OK_SOURCES = {
+    "counties_nc.nc_avalon_tax",           # Avalon/Catalis tax bills: standing balance, no sale date (wired 2026-12-09; WAF-walled until cleared)
     "counties_nc.nc_columbus_tax",         # webtaxpay unpaid bills: standing balance, no date (2026-12-04)
     "counties_sc.sc_richland_probate",     # Richland Estate Inquiry: a filed estate is a standing condition, no sale date
     "national.usmarshals_realproperty",   # audit 2026-10-09: federal sale lists carry no filing date
@@ -3742,6 +3774,65 @@ async def run_enrich_tail(st: TailState) -> dict:
             enrichment_stats["hertford_rollback"] = s
     except Exception:
         log.error("hertford_rollback.failed", traceback=traceback.format_exc())
+
+    # Wiring-completion pass (kanban t_5849d24f, 2026-12-09): rollback_exposure enrichers that were
+    # built with their own backfill script but never called from the real pipeline (the 46b5a2695b
+    # "rollback_exposure wired" commit added Davidson/Haywood/Macon modules only). Same pattern as
+    # the Pender/Durham/Yancey/Hertford blocks above: own try/except, module-level ENABLED gate
+    # (FORECLOSURE_<COUNTY>_ROLLBACK=0 turns each off), _await_capped, stats only when matched.
+    for _mod, _fn, _tag in (
+        ("enrichment_bertie_rollback_exposure", "enrich_bertie_rollback_exposure", "bertie_rollback"),
+        ("enrichment_davidson_rollback_exposure", "enrich_davidson_rollback_exposure", "davidson_rollback"),
+        ("enrichment_haywood_rollback_exposure", "enrich_haywood_rollback_exposure", "haywood_rollback"),
+        ("enrichment_macon_rollback_exposure", "enrich_macon_rollback_exposure", "macon_rollback"),
+        ("enrichment_watauga_rollback_exposure", "enrich_watauga_rollback_exposure", "watauga_rollback"),
+        ("enrichment_bt_sibling_rollback_exposure", "enrich_bt_sibling_rollback_exposure",
+         "bt_sibling_rollback"),
+    ):
+        try:
+            _m = importlib.import_module(f"foreclosure_scraper.{_mod}")
+            s = await _await_capped(getattr(_m, _fn)(enriched), _tag)
+            if s and s.get("matched"):
+                enrichment_stats[_tag] = s
+        except Exception:
+            log.error(f"{_tag}.failed", traceback=traceback.format_exc())
+
+    # Sampson NC multi-year delinquent tax (module has its own ENABLED / MAX_ROWS / BUDGET_S gates;
+    # FORECLOSURE_SAMPSON_MYDT=0 turns it off).
+    try:
+        from .enrichment_sampson_multiyear_tax import enrich_with_sampson_multiyear_tax
+        s = await _await_capped(enrich_with_sampson_multiyear_tax(enriched), "sampson_mydt")
+        if s and s.get("attempted"):
+            enrichment_stats["sampson_mydt"] = s
+    except Exception:
+        log.error("sampson_mydt.failed", traceback=traceback.format_exc())
+
+    # Live per-row tax/obituary lookups that are SYNCHRONOUS and take a session (Davie, Dare,
+    # Watauga tax search; Richland Polaris obituary). Their backfill scripts wrap the session in a
+    # 1.0 s pacer and cap rows per run; do the same here, off the event loop, under a phase cap.
+    # Each skips rows it already checked (raw[SRC_KEY] stamp), so a per-run cap converges over runs.
+    # Gate off with FORECLOSURE_<DAVIE|DARE|WATAUGA>_TAX_SEARCH=0 / FORECLOSURE_RICHLAND_OBITUARY=0;
+    # row cap via PACED_ENRICH_MAX_ROWS (default 50, same as the backfill scripts).
+    for _mod, _fn, _tag, _gate, _kind in (
+        ("enrichment_davie_tax_search", "enrich_davie_tax_search", "davie_tax_search",
+         "FORECLOSURE_DAVIE_TAX_SEARCH", "curl"),
+        ("enrichment_dare_tax_search", "enrich_dare_tax_search", "dare_tax_search",
+         "FORECLOSURE_DARE_TAX_SEARCH", "curl"),
+        ("enrichment_watauga_tax_search", "enrich_watauga_tax_search", "watauga_tax_search",
+         "FORECLOSURE_WATAUGA_TAX_SEARCH", "curl"),
+        ("enrichment_richland_polaris_obituary", "enrich_richland_polaris_obituary",
+         "richland_polaris_obituary", "FORECLOSURE_RICHLAND_OBITUARY", "httpx"),
+    ):
+        if os.environ.get(_gate) == "0":
+            continue
+        try:
+            _m = importlib.import_module(f"foreclosure_scraper.{_mod}")
+            s = await _await_capped(
+                asyncio.to_thread(_run_paced_sync_enricher, getattr(_m, _fn), enriched, _kind), _tag)
+            if s and (s.get("matched") or s.get("qualified") or s.get("two_year_written")):
+                enrichment_stats[_tag] = s
+        except Exception:
+            log.error(f"{_tag}.failed", traceback=traceback.format_exc())
 
     # Iredell NC per-parcel tax search (classic ITS.NET TaxBill.aspx, same vendor tax_lien_itsnet.py
     # already drives for Iredell/Chowan tax-lien verification): multi-year unpaid-bill history.
