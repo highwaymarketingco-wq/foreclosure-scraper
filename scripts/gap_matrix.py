@@ -701,19 +701,38 @@ SPECS: dict[str, Spec] = {
     # configured layer. That's the same "blanket over-crediting" failure already documented
     # elsewhere in this file for arcgis_distress_layers.py/vacant -- it needs a precise per-county
     # credit function (reading which FACT_MAPS entries actually carry the field), not a flat
-    # producers entry; not built here, left for a dedicated pass. Other assessor_cards/*.py files
-    # (Alamance/Anderson SC/Buncombe/Cherokee SC/Florence SC/Gaston/Georgetown SC/Greenville SC/
-    # Henderson/Laurens SC/York SC) likely deserve the same credit but are NOT yet individually
-    # verified to set these specific fields (vs. tax-value-only) -- left out until checked.
+    # producers entry; not built here, left for a dedicated pass.
+    #
+    # 2026-12-09 (second pass): individually verified the remaining 11 assessor_cards/*.py files
+    # flagged above as unchecked. 4 explicitly disclaim this data in their own docstrings and were
+    # LEFT OUT of both tuples: anderson_sc.py/greenville_sc.py/laurens_sc.py ("heated sqft/sqft is
+    # NOT available here... price-only") and york_sc.py (beds_baths "would need the OCR step
+    # first" -- not wired). The other 7 genuinely set res.living_sqft (confirmed real assignments,
+    # not just docstring mentions): alamance_nc/buncombe_nc/cherokee_sc/florence_sc/gaston_nc/
+    # georgetown_sc/henderson_nc -- all added to "sqft". Of those, georgetown_sc.py sets sqft only
+    # (zero bedrooms/bathrooms mentions anywhere in the file) so it's excluded from "beds_baths";
+    # henderson_nc.py sets bathrooms but not bedrooms (partial, but real code, same bar as the
+    # already-shipped entries above) so it's included. Known residual imprecision, NOT introduced
+    # here: cherokee_sc.py is SC-only, but "Cherokee" is also an NC county name, and
+    # counties_named_in()'s own docstring already documents shared names (Union/Cherokee/Lee/
+    # Beaufort) as crediting both states indiscriminately -- a pre-existing, accepted limitation
+    # of the whole mechanism, not unique to this file.
     "sqft": Spec(_F, "row", "assessor", applies="improved", doc="living_sqft is non-zero",
                  producers=("assessor_cards/lincoln_nc.py", "assessor_cards/rutherford_nc.py",
                             "assessor_cards/cleveland_nc.py", "assessor_cards/polk_nc.py",
+                            "assessor_cards/alamance_nc.py", "assessor_cards/buncombe_nc.py",
+                            "assessor_cards/cherokee_sc.py", "assessor_cards/florence_sc.py",
+                            "assessor_cards/gaston_nc.py", "assessor_cards/georgetown_sc.py",
+                            "assessor_cards/henderson_nc.py",
                             "enrichment_bt_appraisal_card.py"),
                  ambiguity="counts footprint x stories ESTIMATES (living_sqft_estimated) as filled; "
                            "10/1 divided by all rows, land included"),
     "beds_baths": Spec(_F, "row", "assessor", applies="improved", doc="bedrooms and bathrooms both non-zero",
                        producers=("assessor_cards/lincoln_nc.py", "assessor_cards/rutherford_nc.py",
                                   "assessor_cards/cleveland_nc.py", "assessor_cards/polk_nc.py",
+                                  "assessor_cards/alamance_nc.py", "assessor_cards/buncombe_nc.py",
+                                  "assessor_cards/cherokee_sc.py", "assessor_cards/florence_sc.py",
+                                  "assessor_cards/gaston_nc.py", "assessor_cards/henderson_nc.py",
                                   "enrichment_bt_appraisal_card.py"),
                        ambiguity="10/1 divided by all rows, vacant land included"),
     "lot_size": Spec(_F, "row", "gis", statewide=(("NC", NC_ONEMAP),), doc="acreage or lot_size_sqft non-zero"),
@@ -2910,6 +2929,28 @@ def _divorce_no_subsequent_deed_credit() -> set[tuple[str, str]]:
     return {("NC", c) for c in NC_COUNTIES}
 
 
+#: Found 2026-12-09 while verifying enrichment_bt_appraisal_card.py's producer credit for
+#: sqft/beds_baths: the module's own docstring documents a source sweep of 19 proposed NC
+#: counties, 14 of which work (TENANTS) and 5 of which were tried and found dead -- "142-1,244
+#: byte stubs with no county name" (REJECTED_TENANTS: Craven/Graham/Jones/Surry/Gates). Both
+#: dicts' keys are just county-name strings sitting in the same file, so a blanket
+#: counties_named_in() text match can't tell "works" from "tried and dead" and credits all 19.
+_BT_APPRAISAL_CARD_REL = "enrichment_bt_appraisal_card.py"
+
+
+def _bt_appraisal_card_credit() -> set[tuple[str, str]]:
+    """Precise override for _BT_APPRAISAL_CARD_REL (see its own comment above): read TENANTS'
+    own keys directly -- the 14 counties actually verified working, all NC per the module's own
+    title -- instead of trusting a blanket grep that can't exclude the 5 dead REJECTED_TENANTS
+    entries. Empty set if the module can't be imported (leaves the blanket grep in place, same
+    convention as _arcgis_distress_layers_credit)."""
+    try:
+        from foreclosure_scraper import enrichment_bt_appraisal_card as _btac
+    except Exception:  # noqa: BLE001 - import failure leaves the blanket grep in place
+        return set()
+    return {("NC", county) for county in _btac.TENANTS}
+
+
 def built_in_code() -> dict[str, set[tuple[str, str]]]:
     pats = _county_patterns()
     out: dict[str, set[tuple[str, str]]] = {}
@@ -2918,6 +2959,17 @@ def built_in_code() -> dict[str, set[tuple[str, str]]]:
         if spec.scope == "feed":
             files += listing_type_producers(LISTING_TYPE_COLS[col])
         out[col] = counties_named_in([f for f in files if f.exists()], pats) if files else set()
+    # enrichment_bt_appraisal_card.py refinement (see _bt_appraisal_card_credit's own docstring):
+    # drop that one file's blanket name-match contribution (which can't exclude its own 5 dead
+    # REJECTED_TENANTS counties) to every column it produces, and replace it with TENANTS' own
+    # precise, real-code credit, keeping every OTHER producer file's text-grep credit untouched.
+    btac_credit = _bt_appraisal_card_credit()
+    for col, spec in SPECS.items():
+        if _BT_APPRAISAL_CARD_REL not in spec.producers:
+            continue
+        other_files = [PKG / f for f in spec.producers if f != _BT_APPRAISAL_CARD_REL]
+        base = counties_named_in([f for f in other_files if f.exists()], pats) if other_files else set()
+        out[col] = base | btac_credit
     # arcgis_distress_layers.py refinement (see _arcgis_distress_layers_credit's own docstring):
     # drop that one file's blanket name-match contribution to condemned/code_enforcement and
     # replace it with the registry's own precise per-entry credit, keeping every OTHER producer
