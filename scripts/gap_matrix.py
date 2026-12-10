@@ -699,9 +699,16 @@ SPECS: dict[str, Spec] = {
     # credits ~130 counties indiscriminately (verified live) -- including Hoke and Mitchell NC,
     # which this project's own audit confirmed genuinely have NO sqft/bed/bath field on their
     # configured layer. That's the same "blanket over-crediting" failure already documented
-    # elsewhere in this file for arcgis_distress_layers.py/vacant -- it needs a precise per-county
-    # credit function (reading which FACT_MAPS entries actually carry the field), not a flat
-    # producers entry; not built here, left for a dedicated pass.
+    # elsewhere in this file for arcgis_distress_layers.py/vacant.
+    #
+    # 2026-12-09 (third pass): built the precise per-county credit function for parcel_cache.py
+    # flagged above as missing -- _parcel_cache_credit() calls resolve_layer_cfg(county, state),
+    # the SAME resolution the real enrichment path uses, for every real NC/SC county, and checks
+    # the resolved map for living_sqft / bedrooms+bathrooms. Live-tested: 12 counties for sqft,
+    # 7 for beds_baths -- nowhere near the ~130 a blanket grep would produce, and correctly
+    # excludes Hoke/Mitchell (both fall through to the generic NC OneMap config, whose own map
+    # has none of these three fields). Added to both producers tuples below; see built_in_code()
+    # for the override wiring.
     #
     # 2026-12-09 (second pass): individually verified the remaining 11 assessor_cards/*.py files
     # flagged above as unchecked. 4 explicitly disclaim this data in their own docstrings and were
@@ -724,7 +731,7 @@ SPECS: dict[str, Spec] = {
                             "assessor_cards/cherokee_sc.py", "assessor_cards/florence_sc.py",
                             "assessor_cards/gaston_nc.py", "assessor_cards/georgetown_sc.py",
                             "assessor_cards/henderson_nc.py",
-                            "enrichment_bt_appraisal_card.py"),
+                            "enrichment_bt_appraisal_card.py", "parcel_cache.py"),
                  ambiguity="counts footprint x stories ESTIMATES (living_sqft_estimated) as filled; "
                            "10/1 divided by all rows, land included"),
     "beds_baths": Spec(_F, "row", "assessor", applies="improved", doc="bedrooms and bathrooms both non-zero",
@@ -733,7 +740,7 @@ SPECS: dict[str, Spec] = {
                                   "assessor_cards/alamance_nc.py", "assessor_cards/buncombe_nc.py",
                                   "assessor_cards/cherokee_sc.py", "assessor_cards/florence_sc.py",
                                   "assessor_cards/gaston_nc.py", "assessor_cards/henderson_nc.py",
-                                  "enrichment_bt_appraisal_card.py"),
+                                  "enrichment_bt_appraisal_card.py", "parcel_cache.py"),
                        ambiguity="10/1 divided by all rows, vacant land included"),
     "lot_size": Spec(_F, "row", "gis", statewide=(("NC", NC_ONEMAP),), doc="acreage or lot_size_sqft non-zero"),
     "assessed_value": Spec(_F, "row", "gis", statewide=(("NC", NC_ONEMAP),),
@@ -2951,6 +2958,49 @@ def _bt_appraisal_card_credit() -> set[tuple[str, str]]:
     return {("NC", county) for county in _btac.TENANTS}
 
 
+#: 2026-12-09: parcel_cache.py was deliberately left OUT of sqft/beds_baths' producers tuples
+#: (see the long comment above those two Specs) because a blanket counties_named_in() grep
+#: against it credits ~130 counties indiscriminately -- it's a ~100-county ArcGIS-layer
+#: registry, so nearly every county name in NC+SC appears in the file somewhere, regardless of
+#: whether that county's OWN layer actually publishes the field. The precise replacement: call
+#: parcel_cache.resolve_layer_cfg(county, state) -- the SAME function the real enrichment path
+#: uses -- for every real NC/SC county, and check the resolved config's own "map" dict for
+#: living_sqft (sqft) or both bedrooms AND bathrooms (beds_baths, matching that Spec's own
+#: doc="bedrooms and bathrooms both non-zero"). This also correctly returns nothing for any NC
+#: county that only has the generic NC OneMap statewide fallback (nc_onemap_cfg's own map has
+#: none of these three fields), which a text grep could never distinguish from a county with a
+#: real dedicated layer.
+_PARCEL_CACHE_REL = "parcel_cache.py"
+
+
+def _parcel_cache_credit() -> dict[str, set[tuple[str, str]]]:
+    """Precise override for _PARCEL_CACHE_REL (see its own comment above): resolve every real
+    NC/SC county's actual layer config via resolve_layer_cfg() -- the same resolution the
+    enrichment path itself uses, NC OneMap fallback included -- and credit 'sqft' only where
+    that county's own resolved map carries living_sqft, and 'beds_baths' only where it carries
+    BOTH bedrooms and bathrooms. Empty dict if the module can't be imported (leaves the blanket
+    grep in place, same convention as _arcgis_distress_layers_credit)."""
+    try:
+        from foreclosure_scraper import parcel_cache as _pc
+        from foreclosure_scraper.validation import NC_COUNTIES, SC_COUNTIES
+    except Exception:  # noqa: BLE001 - import failure leaves the blanket grep in place
+        return {}
+    sqft: set[tuple[str, str]] = set()
+    beds_baths: set[tuple[str, str]] = set()
+    for state, counties in (("NC", NC_COUNTIES), ("SC", SC_COUNTIES)):
+        for county in counties:
+            try:
+                cfg = _pc.resolve_layer_cfg(county, state)
+            except Exception:  # noqa: BLE001 - one bad county must not drop the rest
+                continue
+            m = (cfg or {}).get("map", {})
+            if m.get("living_sqft"):
+                sqft.add((state, county))
+            if m.get("bedrooms") and m.get("bathrooms"):
+                beds_baths.add((state, county))
+    return {"sqft": sqft, "beds_baths": beds_baths}
+
+
 def built_in_code() -> dict[str, set[tuple[str, str]]]:
     pats = _county_patterns()
     out: dict[str, set[tuple[str, str]]] = {}
@@ -2970,6 +3020,19 @@ def built_in_code() -> dict[str, set[tuple[str, str]]]:
         other_files = [PKG / f for f in spec.producers if f != _BT_APPRAISAL_CARD_REL]
         base = counties_named_in([f for f in other_files if f.exists()], pats) if other_files else set()
         out[col] = base | btac_credit
+    # parcel_cache.py refinement (see _parcel_cache_credit's own docstring): drop that one
+    # file's blanket name-match contribution (unusable -- it's a ~100-county registry, so the
+    # text match hits nearly every county regardless of whether that county's own layer
+    # actually has the field) to sqft/beds_baths, and replace it with resolve_layer_cfg()'s own
+    # precise, real-code credit, keeping every OTHER producer file's text-grep credit untouched.
+    pcache_credit = _parcel_cache_credit()
+    for col, precise in pcache_credit.items():
+        spec = SPECS[col]
+        if _PARCEL_CACHE_REL not in spec.producers:
+            continue
+        other_files = [PKG / f for f in spec.producers if f != _PARCEL_CACHE_REL]
+        base = counties_named_in([f for f in other_files if f.exists()], pats) if other_files else set()
+        out[col] = base | precise
     # arcgis_distress_layers.py refinement (see _arcgis_distress_layers_credit's own docstring):
     # drop that one file's blanket name-match contribution to condemned/code_enforcement and
     # replace it with the registry's own precise per-entry credit, keeping every OTHER producer
