@@ -1026,6 +1026,42 @@ class RosterIndex(dict):
         self.same_name.setdefault(key, []).append(rec)
 
 
+_ROSTER_TIMEOUT_S = 120  # see _load_roster_guarded's docstring
+
+
+async def _load_roster_guarded(state: str, county: str, vendor: str, target: str,
+                               dry_run: bool = False):
+    """Same contract as `_load_roster`, but bounded: the bulk lane runs every
+    county's `_load_roster` concurrently via one `asyncio.gather()`, so a
+    single vendor fetch that never returns (no exception, just blocks)
+    silently hangs the ENTIRE run forever -- confirmed live 2026-12-09
+    (backfill_jail_bookings_owner_match.py rounds 122 and 123 both froze
+    right after Aiken SC with the process alive at ~0% CPU for 25-30+
+    minutes; individual HTTP calls inside the `_fetch_*` vendors mostly DO
+    have their own 20-60s timeouts, but nothing bounds a multi-step flow --
+    login + paginate, or an unbounded retry loop -- as a whole). Wrapping
+    each call here, not inside `_load_roster` itself, keeps `_load_roster`'s
+    own return contract ((state, county), RosterIndex) the single source of
+    truth for a successful fetch; a timeout just manufactures the same
+    "unhealthy, empty" shape `_load_roster` already produces for a real
+    empty-fetch failure (RosterIndex() defaults to healthy=False), so every
+    existing downstream consumer (match_rosters, rosters_unhealthy) needs no
+    changes at all. No `history_path` passthrough: the bulk-lane call site this
+    wraps never passed one either (always the pipeline's own default), and a
+    handful of tests monkeypatch `_load_roster` with a stub matching that exact
+    narrower signature -- adding the extra kwarg here broke them (TypeError:
+    unexpected keyword argument 'history_path'), confirmed live 2026-12-09.
+    """
+    try:
+        return await asyncio.wait_for(
+            _load_roster(state, county, vendor, target, dry_run=dry_run),
+            timeout=_ROSTER_TIMEOUT_S)
+    except asyncio.TimeoutError:
+        log.warning("jail.roster_timeout", county=county, vendor=vendor,
+                   timeout_s=_ROSTER_TIMEOUT_S)
+        return (state, county), RosterIndex()
+
+
 async def _load_roster(state: str, county: str, vendor: str, target: str,
                        dry_run: bool = False, history_path=None):
     # history_path: the jail_roster_history sidecar to judge health against and record
@@ -1743,7 +1779,7 @@ async def enrich_jail_bookings(listings: list[Listing],
     bulk_needed = [(s, c, v, t) for s, c, v, t in ROSTERS
                    if any((li.state, _county(li)) == (s, c) for li in listings)]
     rosters = dict(await asyncio.gather(
-        *[_load_roster(s, c, v, t, dry_run=dry_run)
+        *[_load_roster_guarded(s, c, v, t, dry_run=dry_run)
           for s, c, v, t in bulk_needed])) if bulk_needed else {}
     gate_stats: dict = {}
     counts["matched"] += len(match_rosters(listings, rosters, today=today, stats=gate_stats))
