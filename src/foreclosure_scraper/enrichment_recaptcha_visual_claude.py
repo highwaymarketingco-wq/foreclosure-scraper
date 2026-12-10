@@ -105,7 +105,7 @@ Return ONLY the JSON, no explanation."""
         # Use AsyncAnthropic SDK (same as enrichment_vision.py)
         client = AsyncAnthropic(api_key=api_key, max_retries=2, timeout=30.0)
         resp = await client.messages.create(
-            model="claude-sonnet-4-5-20250929",  # Same model as enrichment_vision.py uses
+            model="claude-sonnet-5-5",  # claude-sonnet-4-5-20250929 retired 2026-11-30
             max_tokens=100,
             system=system_prompt,
             messages=[{"role": "user", "content": content}],
