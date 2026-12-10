@@ -506,7 +506,23 @@ async def _amain(args) -> int:
               f"cleared {cleared:,}, marked left the roster {ended:,}, "
               f"kept after a long stay {gate_stats.get('reeval_long_stay_kept', 0):,}, "
               f"restored after a long stay {restored:,}")
-        patches = {li.dedupe_key(): {"raw": li.raw}
+        # _patch_parts_in_place() (like web_artifact.patch_existing_rows(), see its own
+        # docstring) MERGES a raw update into the on-disk row rather than replacing it, so a
+        # key simply ABSENT from the patch is left exactly as it was -- it can never express
+        # "delete this key". match_rosters() clears a stale match via li.raw.pop("jail_booking",
+        # None) / .pop("incarceration", None) (a middle-name conflict, or falling off a roster
+        # the sidecar trusts): that key is then MISSING from li.raw, not merely falsy, so a bare
+        # {"raw": li.raw} patch silently fails to clear it on disk -- confirmed live 2026-12-10
+        # by test_apply_writes_when_only_an_existing_conflict_was_cleared, which this fixes.
+        # backfill_jail_bookings_owner_match.py already solved this the same way: carry a
+        # cleared key forward as an explicit None rather than letting it go missing.
+        def _raw_patch(li):
+            raw = dict(li.raw or {})
+            for k in before.get(id(li)) or {}:
+                if k not in raw:
+                    raw[k] = None
+            return raw
+        patches = {li.dedupe_key(): {"raw": _raw_patch(li)}
                    for li in scoped if li.raw != before.get(id(li))}
         # A refreshed last_confirmed_on_roster date alone is not worth a board write.
         if not patches:

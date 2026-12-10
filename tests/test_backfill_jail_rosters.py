@@ -80,11 +80,11 @@ def _rec(name, dob=None):
             "hold_reasons": ["PLACEHOLDER CHARGE"]}
 
 
-def _row(county, owner, state="SC", raw_extra=None, defendant=None):
+def _row(county, owner, state="SC", raw_extra=None, defendant=None, street_address=None):
     raw = {"owner_mailing": {"owner": owner}} if owner else {}
     raw.update(raw_extra or {})
     return {"state": state, "county": county, "raw": raw, "defendant": defendant,
-            "source": "test", "source_url": "http://x"}
+            "source": "test", "source_url": "http://x", "street_address": street_address}
 
 
 def _write_board(path: Path, rows: list[dict]) -> Path:
@@ -93,16 +93,26 @@ def _write_board(path: Path, rows: list[dict]) -> Path:
     return path
 
 
+# Every row below needs its OWN dedupe_key(): none has a parcel_id/case_number, so without a
+# distinct street_address they'd all fall back to the SAME "url:http://x" identity (every _row()
+# shares one source_url) -- confirmed live 2026-12-10, it silently collapsed 3 independent
+# patches into 1 and let _patch_parts_in_place()'s own per-row match apply that one patch to
+# every row sharing the key. Real leads almost always have a street_address by the time this
+# script runs; these are just distinct placeholders so the fixture doesn't accidentally share
+# the SAME failure mode the production UNSAFE-IDENTITY GUARD exists to catch.
 LAURENS_ROWS = [
-    _row("Laurens County", "TESTCASE ALPHA"),                       # on the roster
-    _row("Laurens", "TESTCASE ALPHA"),                              # same person, bare county
-    _row("Laurens County", "NOBODY HERE"),                          # not on the roster
-    _row("Laurens County", "TESTCASE ALPHA HOLDINGS LLC"),          # company: never eligible
-    _row("Laurens County", None, defendant="PLACEHOLDER GAMMA"),    # defendant fallback, on roster
-    _row("Laurens County", "TESTCASE ALPHA",
-         raw_extra={"jail_booking": {"county": "Laurens"}}),        # already flagged: skipped
-    _row("Oconee County", "TESTCASE ALPHA"),                        # other county: ignored here
-    _row("Laurens County", "TESTCASE ALPHA", state="NC"),           # wrong state: ignored
+    _row("Laurens County", "TESTCASE ALPHA", street_address="100 Main St"),      # on the roster
+    _row("Laurens", "TESTCASE ALPHA", street_address="101 Main St"),            # same person, bare county
+    _row("Laurens County", "NOBODY HERE", street_address="102 Main St"),        # not on the roster
+    _row("Laurens County", "TESTCASE ALPHA HOLDINGS LLC",
+         street_address="103 Main St"),                                        # company: never eligible
+    _row("Laurens County", None, defendant="PLACEHOLDER GAMMA",
+         street_address="104 Main St"),                                        # defendant fallback, on roster
+    _row("Laurens County", "TESTCASE ALPHA", street_address="105 Main St",
+         raw_extra={"jail_booking": {"county": "Laurens"}}),                   # already flagged: skipped
+    _row("Oconee County", "TESTCASE ALPHA", street_address="106 Main St"),      # other county: ignored here
+    _row("Laurens County", "TESTCASE ALPHA", state="NC",
+         street_address="107 Main St"),                                        # wrong state: ignored
 ]
 LAURENS_ROSTER = [_rec("Testcase, Alpha Beta"), _rec("Placeholder, Gamma")]
 
@@ -355,12 +365,27 @@ def test_default_board_path_is_the_repo_gz_and_default_interval_is_polite():
 # --apply: lock -> load -> match -> write                                      #
 # --------------------------------------------------------------------------- #
 class _Writer:
-    def __init__(self, listings):
-        self.listings = listings
+    """Fakes wa.board_lock/reseal_board and bjr._patch_parts_in_place for the --apply tests.
+
+    Since 2026-11-05 _amain() no longer calls wa.load_board()/wa.write_artifact() at all --
+    it streams iter_board_rows(args.board) and writes via its own locally-defined
+    _patch_parts_in_place(REPO / "docs", ...), which is hardcoded to the REAL repo's docs/
+    regardless of --board. Left unmocked, every --apply test would patch-scan (and, if
+    run_meta.json ever drifted from the live board, actually rewrite) THIS machine's real
+    board. This fakes just enough to stay fully isolated: the lock and reseal are no-ops, and
+    the patch step is a real, minimal patch-in-place against the test's OWN board_path (a
+    single JSON-array gzip, the `board`/`_write_board` fixture's format) keyed by the SAME
+    dedupe_key() the production function uses -- so a second main() call genuinely sees round
+    1's own changes on disk, not a stale in-memory copy."""
+    def __init__(self, board_path):
+        self.board_path = board_path
         self.events: list = []
+        self.patches: dict = {}
+        self.last_result: dict = {}
 
     def install(self, monkeypatch):
         import foreclosure_scraper.web_artifact as wa
+        from foreclosure_scraper.web_artifact import _APPEND_SIG_FIELDS
         outer = self
 
         @contextmanager
@@ -369,54 +394,81 @@ class _Writer:
             yield
             outer.events.append(("unlock", owner))
 
-        def load(docs_dir="docs"):
-            outer.events.append(("load", str(docs_dir)))
-            return outer.listings
+        def patch_parts(docs, patches, dry_run=False):
+            outer.patches = patches
+            with gzip.open(outer.board_path, "rt", encoding="utf-8") as f:
+                rows = json.load(f)
+            applied = 0
+            remaining = set(patches.keys())
+            for rec in rows:
+                light = Listing.model_construct(**{k: rec.get(k) for k in _APPEND_SIG_FIELDS})
+                try:
+                    key = light.dedupe_key()
+                except Exception:
+                    continue
+                if key in patches:
+                    remaining.discard(key)
+                    raw_update = patches[key].get("raw")
+                    if isinstance(raw_update, dict):
+                        rec_raw = rec.get("raw")
+                        if not isinstance(rec_raw, dict):
+                            rec_raw = {}
+                            rec["raw"] = rec_raw
+                        rec_raw.update(raw_update)
+                    applied += 1
+            if not dry_run and applied:
+                with gzip.open(outer.board_path, "wt", encoding="utf-8") as f:
+                    json.dump(rows, f)
+            outer.events.append(("write", len(patches), str(docs)))
+            outer.last_result = {
+                "applied": applied,
+                "touched_parts": [("listings.json.gz", len(rows))],
+                "not_found": sorted(remaining), "duplicate_key_matches": 0,
+                "unsafe_identity_skipped": [],
+            }
+            return outer.last_result
 
-        def write(listings, summary, docs_dir="docs"):
-            outer.events.append(("write", len(listings), summary, str(docs_dir)))
-            return None, None
+        def reseal(docs_dir="docs", **k):
+            return {}
         monkeypatch.setattr(wa, "board_lock", lock)
-        monkeypatch.setattr(wa, "load_board", load)
-        monkeypatch.setattr(wa, "write_artifact", write)
+        monkeypatch.setattr(wa, "reseal_board", reseal)
+        monkeypatch.setattr(bjr, "_patch_parts_in_place", patch_parts)
         return self
-
-
-def _listings():
-    return [Listing(source="t", source_url="http://x", state=r["state"], county=r["county"],
-                    raw=dict(r["raw"]), defendant=r["defendant"]) for r in LAURENS_ROWS]
 
 
 def test_apply_flags_matches_under_the_board_lock_and_writes_once(monkeypatch, board, capsys):
     _fake_zuercher(monkeypatch, {"laurens-911-sc.zuercherportal.com": (200, LAURENS_ROSTER)})
-    lis = _listings()
-    w = _Writer(lis).install(monkeypatch)
+    w = _Writer(board).install(monkeypatch)
     rc = bjr.main(["--counties", "Laurens", "--interval", "0", "--board", str(board), "--apply"])
     assert rc == 0
 
     kinds = [e[0] for e in w.events]
-    assert kinds == ["lock", "load", "write", "unlock"]        # write happens inside the lock
+    assert kinds == ["lock", "write", "unlock"]        # write happens inside the lock
     assert w.events[0][1] == "backfill_jail_rosters"
-    _, n, summary, docs = w.events[2]
-    assert n == len(lis)
-    assert "3 leads flagged" in summary["notes"]
+    _, n, docs = w.events[1]
     assert Path(docs).name == "docs"
+    assert w.last_result["applied"] == 3
 
-    flagged = [li for li in lis if (li.raw or {}).get("incarceration")]
+    with gzip.open(board, "rt", encoding="utf-8") as f:
+        rows = json.load(f)
+    flagged = [r for r in rows if (r.get("raw") or {}).get("incarceration")]
     assert len(flagged) == 3
-    assert all(li.raw["incarceration"]["source"] == "Laurens County jail roster" for li in flagged)
-    assert all(li.raw["jail_booking"]["confidence"] == "name_only_low" for li in flagged)
+    assert all(r["raw"]["incarceration"]["source"] == "Laurens County jail roster" for r in flagged)
+    assert all(r["raw"]["jail_booking"]["confidence"] == "name_only_low" for r in flagged)
     # the company, the non-match, the other-county and other-state rows are untouched
-    assert "incarceration" not in lis[2].raw and "incarceration" not in lis[3].raw
-    assert "incarceration" not in lis[6].raw and "incarceration" not in lis[7].raw
+    assert "incarceration" not in (rows[2].get("raw") or {})
+    assert "incarceration" not in (rows[3].get("raw") or {})
+    assert "incarceration" not in (rows[6].get("raw") or {})
+    assert "incarceration" not in (rows[7].get("raw") or {})
     # the row that already carried a booking keeps exactly the one it had
-    assert lis[5].raw["jail_booking"] == {"county": "Laurens"}
-    assert "wrote board" in capsys.readouterr().out
+    assert rows[5]["raw"]["jail_booking"] == {"county": "Laurens"}
+    out = capsys.readouterr().out
+    assert "flagged 3 leads" in out and "patched board" in out
 
 
 def test_apply_with_no_roster_rows_never_loads_or_writes_the_board(monkeypatch, board, capsys):
     _fake_zuercher(monkeypatch, {"laurens-911-sc.zuercherportal.com": (200, [])})
-    w = _Writer(_listings()).install(monkeypatch)
+    w = _Writer(board).install(monkeypatch)
     rc = bjr.main(["--counties", "Laurens", "--interval", "0", "--board", str(board), "--apply"])
     assert rc == 1 and w.events == []
     assert "nothing to apply" in capsys.readouterr().out
@@ -425,23 +477,25 @@ def test_apply_with_no_roster_rows_never_loads_or_writes_the_board(monkeypatch, 
 def test_apply_with_zero_matches_does_not_rewrite_the_board(monkeypatch, board, capsys):
     _fake_zuercher(monkeypatch, {"laurens-911-sc.zuercherportal.com":
                                  (200, [_rec("Unrelated, Person")])})
-    w = _Writer(_listings()).install(monkeypatch)
+    w = _Writer(board).install(monkeypatch)
     rc = bjr.main(["--counties", "Laurens", "--interval", "0", "--board", str(board), "--apply"])
     assert rc == 0
-    assert [e[0] for e in w.events] == ["lock", "load", "unlock"]      # no write
+    assert [e[0] for e in w.events] == ["lock", "unlock"]      # no write
     assert "board not rewritten" in capsys.readouterr().out
 
 
 def test_apply_a_second_time_flags_nothing_new(monkeypatch, board):
     _fake_zuercher(monkeypatch, {"laurens-911-sc.zuercherportal.com": (200, LAURENS_ROSTER)})
-    lis = _listings()
-    _Writer(lis).install(monkeypatch)
+    _Writer(board).install(monkeypatch)
     bjr.main(["--counties", "Laurens", "--interval", "0", "--board", str(board), "--apply"])
-    snapshot = [dict(li.raw.get("jail_booking") or {}) for li in lis]
-    w2 = _Writer(lis).install(monkeypatch)
+    with gzip.open(board, "rt", encoding="utf-8") as f:
+        snapshot = json.load(f)
+    w2 = _Writer(board).install(monkeypatch)
     bjr.main(["--counties", "Laurens", "--interval", "0", "--board", str(board), "--apply"])
-    assert [dict(li.raw.get("jail_booking") or {}) for li in lis] == snapshot
-    assert [e[0] for e in w2.events] == ["lock", "load", "unlock"]
+    with gzip.open(board, "rt", encoding="utf-8") as f:
+        rows_after = json.load(f)
+    assert rows_after == snapshot
+    assert [e[0] for e in w2.events] == ["lock", "unlock"]
 
 
 # --------------------------------------------------------------------------- #
@@ -484,13 +538,20 @@ def test_apply_writes_when_only_an_existing_conflict_was_cleared(monkeypatch, tm
     b = _write_board(tmp_path / "b.json.gz", rows)
     _fake_zuercher(monkeypatch, {"laurens-911-sc.zuercherportal.com":
                                  (200, [_rec("Testcase, Alpha Beta")])})
-    lis = [Listing(source="t", source_url="http://x", state=r["state"], county=r["county"],
-                   raw=json.loads(json.dumps(r["raw"])), defendant=r["defendant"]) for r in rows]
-    w = _Writer(lis).install(monkeypatch)
+    w = _Writer(b).install(monkeypatch)
     rc = bjr.main(["--counties", "Laurens", "--interval", "0", "--board", str(b), "--apply"])
     assert rc == 0
-    assert [e[0] for e in w.events] == ["lock", "load", "write", "unlock"]
-    assert "1 middle-name conflicts cleared" in w.events[2][2]["notes"]
-    assert "jail_booking" not in lis[0].raw and "incarceration" not in lis[0].raw
+    assert [e[0] for e in w.events] == ["lock", "write", "unlock"]
     out = capsys.readouterr().out
+    assert "cleared 1" in out
+    # the clear must actually land on disk: _raw_patch() (2026-12-10) carries each key
+    # match_rosters() popped forward as an explicit None, since a merge-only patch can
+    # never express "delete this key" by simply omitting it (see _raw_patch()'s docstring
+    # comment in backfill_jail_rosters.py) -- confirmed live this was silently NOT clearing
+    # before that fix. The merge (same as web_artifact.patch_existing_rows()) leaves the key
+    # present with a null value rather than removing it -- falsy either way to every reader.
+    with gzip.open(b, "rt", encoding="utf-8") as f:
+        rows_after = json.load(f)
+    assert not (rows_after[0].get("raw") or {}).get("jail_booking")
+    assert not (rows_after[0].get("raw") or {}).get("incarceration")
     assert "TESTCASE" not in out.upper() and "ALPHA" not in out.upper()
