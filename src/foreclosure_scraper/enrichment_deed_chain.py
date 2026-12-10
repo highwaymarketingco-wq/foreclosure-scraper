@@ -15,6 +15,11 @@ SOURCES (all already gathered by other enrichers — this is OFFLINE/sync):
   3. gis.last_sale        — GIS parcel last-sale data (46.1% coverage)
   4. rod_docs             — ROD name-index documents (0.4% coverage)
   5. relationship_signal  — probate/divorce deed signals (from enrichment_relationship_deeds)
+  6. county_deed_ref      — NC OneMap deed-ref field (book/page/date, no price; added 2026-12-10,
+                            previously fetched by gis_fill.py/county_deed_ref.py but never read here)
+  7. rod_chain            — ROD name-index chain lookup (last_deed + prior_instruments; added
+                            2026-12-10, previously fetched by enrichment_rod_chain.py but never
+                            read here)
 
 This enricher is 100% OFFLINE — no network calls. It only reorganizes data
 that was already gathered by network enrichers into a unified timeline.
@@ -136,15 +141,15 @@ def _collect_records(li: Listing, fallback_point: bool = False) -> list[dict]:
 
     `fallback_point`: this row has no parcel id and no house-numbered address of its own, and its
     point is a flagged geocoder fallback (block_binding.imprecise_point() and not own_location()) --
-    the same test block_binding.py's own POINT_BLOCKS rule uses. assessor_card.sales, county_sales
-    and gis.last_sale are each resolved by a parcel/point lookup (sc_assessor_cama / parcel_cache /
-    enrichment_county_sales / enrichment_gis_attrs): on such a row they are some OTHER parcel's
-    record, the one that happens to sit at the shared fallback point, carried into `raw` before
-    that parcel was withdrawn (enrichment_prior_correction.withdraw_fallback_parcel) or by a source
-    this module alone cannot re-check. Folding them into THIS row's own deed chain (audit
-    2026-10-18, block-binding-family-deed-sale) presents a stranger's sale as this row's acquisition
-    history. rod_docs and relationship_signal are matched by owner NAME or case, not by point, and
-    stay regardless."""
+    the same test block_binding.py's own POINT_BLOCKS rule uses. assessor_card.sales, county_sales,
+    gis.last_sale and county_deed_ref are each resolved by a parcel/point lookup (sc_assessor_cama /
+    parcel_cache / enrichment_county_sales / enrichment_gis_attrs / gis_fill): on such a row they
+    are some OTHER parcel's record, the one that happens to sit at the shared fallback point,
+    carried into `raw` before that parcel was withdrawn (enrichment_prior_correction.
+    withdraw_fallback_parcel) or by a source this module alone cannot re-check. Folding them into
+    THIS row's own deed chain (audit 2026-10-18, block-binding-family-deed-sale) presents a
+    stranger's sale as this row's acquisition history. rod_docs, rod_chain and relationship_signal
+    are matched by owner NAME or case, not by point, and stay regardless."""
     raw = li.raw if isinstance(li.raw, dict) else {}
     records: list[dict] = []
 
@@ -227,6 +232,46 @@ def _collect_records(li: Listing, fallback_point: bool = False) -> list[dict]:
                         "grantors": draw.get("grantors"),
                     })
                 records.append(rec)
+
+    # 6. county_deed_ref — NC OneMap deed-ref field (book/page/date, no price or parties).
+    # Parcel-matched (looked up by parno), like gis.last_sale, so withheld at a fallback point.
+    cdr = None if fallback_point else raw.get("county_deed_ref")
+    if isinstance(cdr, dict) and cdr.get("book"):
+        records.append({
+            "date": _parse_date(cdr.get("date")),
+            "book": cdr.get("book"),
+            "page": cdr.get("page"),
+            "source": "county_deed_ref",
+        })
+
+    # 7. rod_chain — ROD name-index chain lookup (enrichment_rod_chain.py). Matched by owner NAME
+    # (owner_searched), not by point, so it stays regardless of fallback_point -- same reasoning
+    # as rod_docs/relationship_signal. last_deed + prior_instruments carry grantors/grantees as
+    # LISTS (unlike rod_docs' singular grantor/grantee); join them for the singular field
+    # _summarize() keys its prior_owner lookup on, and keep the list too since _summarize() also
+    # reads a plural "grantors" when building a distress_transfers entry.
+    rc = raw.get("rod_chain")
+    if isinstance(rc, dict) and rc.get("status") == "ok":
+        rc_entries = []
+        last_deed = rc.get("last_deed")
+        if isinstance(last_deed, dict):
+            rc_entries.append(last_deed)
+        prior = rc.get("prior_instruments")
+        if isinstance(prior, list):
+            rc_entries.extend(e for e in prior if isinstance(e, dict))
+        for e in rc_entries:
+            grantors = e.get("grantors") if isinstance(e.get("grantors"), list) else None
+            grantees = e.get("grantees") if isinstance(e.get("grantees"), list) else None
+            records.append({
+                "date": _parse_date(e.get("recorded")),
+                "book": e.get("book"),
+                "page": e.get("page"),
+                "doc_type": e.get("type"),
+                "grantor": "; ".join(grantors) if grantors else None,
+                "grantee": "; ".join(grantees) if grantees else None,
+                "grantors": grantors,
+                "source": "rod_chain",
+            })
 
     # 5. relationship_signal — probate/divorce deed patterns. Matched by case/person, not by
     # point, so it stays on a fallback-point row -- but only when it actually says something
