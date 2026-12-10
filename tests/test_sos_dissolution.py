@@ -140,3 +140,101 @@ def test_is_business_no_substring_false_positives():
     ]
     for name in real_businesses:
         assert sos._is_business(name) is True, f"{name!r} should still read as a business"
+
+
+def _biz_with_sos_agent(i: int, status: str, resolved_for: str = None) -> Listing:
+    defendant = f"Acme Holdings {i} LLC"
+    return Listing(source="x", source_url="u", listing_type=ListingType.FORECLOSURE_SALE,
+                   state="NC", county="Gaston", defendant=defendant,
+                   raw={"sos_agent": {"status": status,
+                                      "resolved_for_entity": resolved_for or defendant}})
+
+
+def test_sos_agent_dissolved_status_is_reused_with_no_network_call(monkeypatch):
+    """2026-12-10, found via the low-yield-families Workflow: enrichment_sos_agent.py
+    already parses a 'status:' field off the same sosnc.gov profile page, but
+    enrich_with_sos_dissolution() always re-fetched live anyway. A matching,
+    freshly-resolved sos_agent profile should resolve the row for free."""
+    called = {"n": 0}
+
+    async def fake_lookup(name, cache):
+        called["n"] += 1
+        return {"checked": True, "status": "active"}  # would be wrong if ever called
+
+    monkeypatch.setattr(sos, "_lookup_nc_sos", fake_lookup)
+    li = _biz_with_sos_agent(1, "Dissolved")
+    asyncio.run(sos.enrich_with_sos_dissolution([li], max_check=5))
+    assert called["n"] == 0, "should resolve from sos_agent, never hit the network"
+    assert li.raw["sos_dissolution"]["status"] == "dissolved"
+    assert li.raw["sos_status"] == li.raw["sos_dissolution"]
+
+
+def test_sos_agent_admin_dissolved_text_variant_maps_correctly(monkeypatch):
+    async def fake_lookup(name, cache):
+        raise AssertionError("must not call the network")
+
+    monkeypatch.setattr(sos, "_lookup_nc_sos", fake_lookup)
+    li = _biz_with_sos_agent(1, "Admin. Dissolved")
+    asyncio.run(sos.enrich_with_sos_dissolution([li], max_check=5))
+    assert li.raw["sos_dissolution"]["status"] == "admin_dissolved"
+
+
+def test_sos_agent_active_status_is_reused_as_a_screen_not_a_hit(monkeypatch):
+    async def fake_lookup(name, cache):
+        raise AssertionError("must not call the network")
+
+    monkeypatch.setattr(sos, "_lookup_nc_sos", fake_lookup)
+    li = _biz_with_sos_agent(1, "Current - Active")
+    asyncio.run(sos.enrich_with_sos_dissolution([li], max_check=5))
+    assert "sos_dissolution" not in li.raw
+    assert li.raw["sos_screen"]["status"] == "active"
+
+
+def test_sos_agent_resolved_for_a_different_entity_is_not_reused(monkeypatch):
+    """Freshness guard: enrichment_sos_agent.py never re-resolves a stored profile even
+    after owner_name/defendant changes (its own docstring: >=50.6% of a live sample no
+    longer matched). A mismatched resolved_for_entity must fall through to a live fetch,
+    exactly like a row with no sos_agent at all."""
+    called = {"n": 0}
+
+    async def fake_lookup(name, cache):
+        called["n"] += 1
+        return {"checked": True, "status": "dissolved"}
+
+    monkeypatch.setattr(sos, "_lookup_nc_sos", fake_lookup)
+    li = _biz_with_sos_agent(1, "Dissolved", resolved_for="Some Other Entity LLC")
+    asyncio.run(sos.enrich_with_sos_dissolution([li], max_check=5))
+    assert called["n"] == 1, "a stale/mismatched sos_agent profile must not be reused"
+    assert li.raw["sos_dissolution"]["status"] == "dissolved"
+
+
+def test_sos_agent_reuse_does_not_count_against_max_check(monkeypatch):
+    """Free resolutions must not consume the live-fetch budget -- a row needing a real
+    fetch should still get one even when max_check is smaller than the total batch."""
+    called = {"names": []}
+
+    async def fake_lookup(name, cache):
+        called["names"].append(name)
+        return {"checked": True, "status": "active"}
+
+    monkeypatch.setattr(sos, "_lookup_nc_sos", fake_lookup)
+    free_li = _biz_with_sos_agent(1, "Dissolved")
+    live_li = _biz(2)
+    asyncio.run(sos.enrich_with_sos_dissolution([free_li, live_li], max_check=1))
+    assert called["names"] == [live_li.defendant]
+    assert free_li.raw["sos_dissolution"]["status"] == "dissolved"
+
+
+def test_sos_agent_with_no_status_field_falls_through_to_live_fetch(monkeypatch):
+    called = {"n": 0}
+
+    async def fake_lookup(name, cache):
+        called["n"] += 1
+        return {"checked": True, "status": "active"}
+
+    monkeypatch.setattr(sos, "_lookup_nc_sos", fake_lookup)
+    li = Listing(source="x", source_url="u", listing_type=ListingType.FORECLOSURE_SALE,
+                 state="NC", county="Gaston", defendant="Acme Holdings 1 LLC",
+                 raw={"sos_agent": {"resolved_for_entity": "Acme Holdings 1 LLC"}})
+    asyncio.run(sos.enrich_with_sos_dissolution([li], max_check=5))
+    assert called["n"] == 1

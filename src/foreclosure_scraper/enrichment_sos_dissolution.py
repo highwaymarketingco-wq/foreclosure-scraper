@@ -143,12 +143,106 @@ async def _lookup_nc_sos(name: str, cache: dict) -> Optional[dict]:
     return out
 
 
+def _status_from_text(status_text: str) -> str:
+    """Map a raw NC SOS status string (however it was captured) to this module's own
+    standardized vocabulary -- the same keyword logic _lookup_nc_sos() applies to its
+    live-fetched HTML blob, so a reused value reads identically to a fresh one."""
+    # Deferred import: enrichment_sos_agent.py imports FROM this module
+    # (_is_business, _strip_business_suffix) at module load time, so a
+    # module-level import here would be a circular import.
+    from .enrichment_sos_agent import is_active_status
+    blob = str(status_text or "").lower()
+    if "admin. dissolved" in blob or "admin dissolved" in blob:
+        return "admin_dissolved"
+    if "dissolved" in blob:
+        return "dissolved"
+    if "suspended" in blob:
+        return "suspended"
+    if is_active_status(status_text):
+        return "active"
+    return "unknown"
+
+
+def _status_from_sos_agent(li: Listing) -> Optional[dict]:
+    """Reuse enrichment_sos_agent.py's already-fetched status, free, if it was resolved
+    for the SAME entity name this row currently needs checked (2026-12-10, found via the
+    low-yield-families Workflow: enrich_with_sos_dissolution() always re-fetched live even
+    on rows sos_agent already resolved, even though it reads the same sosnc.gov profile
+    page and already parses a "status:" field -- see enrichment_sos_agent._parse_profile).
+
+    Freshness guard: enrichment_sos_agent.py's own docstring documents that a stored
+    profile is never re-resolved even after the row's owner_name/defendant changes (at
+    least 50.6% of a live sample no longer matched); only reuse it when
+    resolved_for_entity still matches this row's CURRENT defendant, the same entity_key()
+    comparison enrichment_sos_agent.propagate_profiles() uses. A mismatch or a missing
+    status falls through to a normal live fetch, unchanged."""
+    raw = li.raw if isinstance(li.raw, dict) else {}
+    prof = raw.get("sos_agent")
+    if not isinstance(prof, dict):
+        return None
+    status_text = prof.get("status")
+    if not status_text:
+        return None
+    from .enrichment_sos_agent import entity_key
+    resolved_for = prof.get("resolved_for_entity")
+    if not resolved_for or entity_key(resolved_for) != entity_key(li.defendant or ""):
+        return None
+    return {"checked": True, "status": _status_from_text(status_text)}
+
+
+def _apply_status(li: Listing, info: dict) -> str:
+    """Write info's status to the row, same shape whether info came from a live SOS
+    fetch or a free sos_agent reuse. Returns the standardized status for counting."""
+    status = info.get("status")
+    if not isinstance(li.raw, dict):
+        li.raw = {}
+    if status in ("dissolved", "admin_dissolved", "suspended"):
+        li.raw["sos_status"] = info
+        # Found 2026-10-02 investigating why the sos_dissolution board
+        # column sits at 0/148 counties despite this check running (and
+        # being re-enabled per owner direction the same day): this
+        # function has only ever written `sos_status`. web_artifact.py's
+        # RAW_KEEP allowlists BOTH "sos_status" AND "sos_dissolution"
+        # (same comment, "NC SOS LLC dissolution status" -- a leftover
+        # duplicate key from whenever this field was renamed), and every
+        # downstream coverage/audit check (scripts/comprehensive_audit.py,
+        # scripts/merge_title_search.py's title-search field list) reads
+        # "sos_dissolution", never "sos_status" -- so a real, successful
+        # dissolution hit was silently invisible to every counter. Also
+        # writing "sos_dissolution" (same shape) alongside the original
+        # key rather than renaming it, so nothing that already reads
+        # "sos_status" (its own test included) breaks.
+        li.raw["sos_dissolution"] = info
+    else:
+        # Found 2026-10-16 (gap-sweep wave 3): a completed lookup that comes
+        # back "active" or "unknown" wrote nothing at all -- the ONLY write
+        # path was the positive-hit block above. gap_matrix.py's
+        # checked_columns() needs a negative-result wrapper to count a row
+        # as screened (the same anti-pattern already fixed for
+        # code_enforcement, commit 4603d801) -- but unlike code_enforcement,
+        # "sos_dissolution" has no SCORER_GATES gate: owner_columns()'s bare
+        # presence check on raw["sos_dissolution"] is what decides the
+        # POSITIVE hit too, so writing this wrapper to that same key would
+        # wrongly mark an active (not dissolved) entity as a dissolution
+        # hit. Written to a separate key, "sos_screen", instead -- checked
+        # for the gap matrix, never read as a positive signal anywhere.
+        li.raw["sos_screen"] = {"checked": True, "status": status,
+                                "checked_at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
+    return status if status in ("dissolved", "admin_dissolved", "suspended", "active") else "unknown"
+
+
 async def enrich_with_sos_dissolution(listings: list[Listing], max_check: int = 50) -> None:
     """For listings with LLC/Inc defendants, check NC SOS for dissolution status.
 
     Capped to top max_check unique names per run to bound runtime — each
     Scrapling render takes ~10-30s. Cached in-memory.
+
+    Before spending any of that budget on a live fetch, reuse enrichment_sos_agent.py's
+    already-fetched status for free wherever it was resolved for this row's CURRENT
+    entity name (see _status_from_sos_agent) -- added 2026-12-10. These free resolutions
+    do not count against max_check at all.
     """
+    reused = 0
     targets = []
     seen_names: set[str] = set()
     for li in listings:
@@ -159,16 +253,25 @@ async def enrich_with_sos_dissolution(listings: list[Listing], max_check: int = 
         nm = li.defendant.strip().lower()
         if nm in seen_names:
             continue
+        free = _status_from_sos_agent(li)
+        if free is not None:
+            seen_names.add(nm)
+            _apply_status(li, free)
+            reused += 1
+            continue
         seen_names.add(nm)
         targets.append(li)
         if len(targets) >= max_check:
             break
 
+    if reused:
+        log.info("sos_dissolution.reused_sos_agent", count=reused)
+
     if not targets:
-        log.info("sos_dissolution.no_targets")
+        log.info("sos_dissolution.no_targets", reused=reused)
         return
 
-    log.info("sos_dissolution.start", target_count=len(targets))
+    log.info("sos_dissolution.start", target_count=len(targets), reused=reused)
 
     sem = asyncio.Semaphore(2)
     cache: dict = {}
@@ -193,44 +296,8 @@ async def enrich_with_sos_dissolution(listings: list[Listing], max_check: int = 
                                 consec_fail=state["consec_fail"], checked=counts["checked"])
                 return
             state["consec_fail"] = 0
-            status = info.get("status")
-            counts[status if status in counts else "unknown"] = (
-                counts.get(status if status in counts else "unknown", 0) + 1
-            )
-            if not isinstance(li.raw, dict):
-                li.raw = {}
-            if status in ("dissolved", "admin_dissolved", "suspended"):
-                li.raw["sos_status"] = info
-                # Found 2026-10-02 investigating why the sos_dissolution board
-                # column sits at 0/148 counties despite this check running (and
-                # being re-enabled per owner direction the same day): this
-                # function has only ever written `sos_status`. web_artifact.py's
-                # RAW_KEEP allowlists BOTH "sos_status" AND "sos_dissolution"
-                # (same comment, "NC SOS LLC dissolution status" -- a leftover
-                # duplicate key from whenever this field was renamed), and every
-                # downstream coverage/audit check (scripts/comprehensive_audit.py,
-                # scripts/merge_title_search.py's title-search field list) reads
-                # "sos_dissolution", never "sos_status" -- so a real, successful
-                # dissolution hit was silently invisible to every counter. Also
-                # writing "sos_dissolution" (same shape) alongside the original
-                # key rather than renaming it, so nothing that already reads
-                # "sos_status" (its own test included) breaks.
-                li.raw["sos_dissolution"] = info
-            else:
-                # Found 2026-10-16 (gap-sweep wave 3): a completed lookup that comes
-                # back "active" or "unknown" wrote nothing at all -- the ONLY write
-                # path was the positive-hit block above. gap_matrix.py's
-                # checked_columns() needs a negative-result wrapper to count a row
-                # as screened (the same anti-pattern already fixed for
-                # code_enforcement, commit 4603d801) -- but unlike code_enforcement,
-                # "sos_dissolution" has no SCORER_GATES gate: owner_columns()'s bare
-                # presence check on raw["sos_dissolution"] is what decides the
-                # POSITIVE hit too, so writing this wrapper to that same key would
-                # wrongly mark an active (not dissolved) entity as a dissolution
-                # hit. Written to a separate key, "sos_screen", instead -- checked
-                # for the gap matrix, never read as a positive signal anywhere.
-                li.raw["sos_screen"] = {"checked": True, "status": status,
-                                        "checked_at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
+            counted = _apply_status(li, info)
+            counts[counted] = counts.get(counted, 0) + 1
 
     try:
         # Hard overall backstop in case the per-call timeout + breaker still leave
