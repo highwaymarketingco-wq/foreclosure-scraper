@@ -686,10 +686,35 @@ SPECS: dict[str, Spec] = {
     "email": Spec(_F, "row", "email", applies="contactable", doc="raw.owner_email.best_email is non-empty",
                   ambiguity="a wrapper with no best_email is not counted (correct); emails come from "
                             "notices and filings only"),
+    # 2026-12-09: producers tuple added (same bug class already fixed for marriage_license/
+    # lien_priority/repeat_tax_loss) -- these two Specs had no `producers` at all, so
+    # built_in_code() could never credit ANY county with "code" here regardless of what
+    # adapters existed (files=[] -> `if files else set()` -> empty set, every time). Confirmed
+    # by direct read that each file below actually sets living_sqft/bedrooms/bathrooms (not just
+    # market_value/assessed_value): the 4 assessor_cards/*.py adapters (each is a single-county
+    # file, so a blanket name-match only ever hits its own county) and enrichment_bt_appraisal_card.py
+    # (TENANTS dict names exactly the ~3 counties it serves; McDowell/Moore/Martin NC already
+    # have real board rows via this). parcel_cache.py was deliberately LEFT OUT after testing:
+    # it's a ~100-county ArcGIS-layer registry, so a blanket counties_named_in() grep against it
+    # credits ~130 counties indiscriminately (verified live) -- including Hoke and Mitchell NC,
+    # which this project's own audit confirmed genuinely have NO sqft/bed/bath field on their
+    # configured layer. That's the same "blanket over-crediting" failure already documented
+    # elsewhere in this file for arcgis_distress_layers.py/vacant -- it needs a precise per-county
+    # credit function (reading which FACT_MAPS entries actually carry the field), not a flat
+    # producers entry; not built here, left for a dedicated pass. Other assessor_cards/*.py files
+    # (Alamance/Anderson SC/Buncombe/Cherokee SC/Florence SC/Gaston/Georgetown SC/Greenville SC/
+    # Henderson/Laurens SC/York SC) likely deserve the same credit but are NOT yet individually
+    # verified to set these specific fields (vs. tax-value-only) -- left out until checked.
     "sqft": Spec(_F, "row", "assessor", applies="improved", doc="living_sqft is non-zero",
+                 producers=("assessor_cards/lincoln_nc.py", "assessor_cards/rutherford_nc.py",
+                            "assessor_cards/cleveland_nc.py", "assessor_cards/polk_nc.py",
+                            "enrichment_bt_appraisal_card.py"),
                  ambiguity="counts footprint x stories ESTIMATES (living_sqft_estimated) as filled; "
                            "10/1 divided by all rows, land included"),
     "beds_baths": Spec(_F, "row", "assessor", applies="improved", doc="bedrooms and bathrooms both non-zero",
+                       producers=("assessor_cards/lincoln_nc.py", "assessor_cards/rutherford_nc.py",
+                                  "assessor_cards/cleveland_nc.py", "assessor_cards/polk_nc.py",
+                                  "enrichment_bt_appraisal_card.py"),
                        ambiguity="10/1 divided by all rows, vacant land included"),
     "lot_size": Spec(_F, "row", "gis", statewide=(("NC", NC_ONEMAP),), doc="acreage or lot_size_sqft non-zero"),
     "assessed_value": Spec(_F, "row", "gis", statewide=(("NC", NC_ONEMAP),),
@@ -1338,6 +1363,11 @@ SPECS: dict[str, Spec] = {
                                                               # large-acreage present-use shape), not a
                                                               # wiring gap.
                                                               "enrichment_currituck_rollback_exposure.py",
+                                                              # Watauga NC (2026-12-09): county GIS open ArcGIS
+                                                              # TaxParcels/parcelsdbf layer 0, APTOTALVAL - TAXTOTAL
+                                                              # gap (1,579 parcels), bulk fetch + PIN join. See
+                                                              # docs/watauga_rollback_source_findings.md.
+                                                              "enrichment_watauga_rollback_exposure.py",
                                                               # Bertie NC (2026-12-03): the county's own public
                                                               # Tax Mapping "Shape File Downloads" page
                                                               # (co.bertie.nc.us/departments/tm/shapedownload.html)
