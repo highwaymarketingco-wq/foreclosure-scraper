@@ -719,6 +719,10 @@ DATELESS_OK_SOURCES = {
     # (a standing "who currently owes" list, not a scheduled event) -- same
     # reasoning as every other county delinquent-tax source in this list.
     "counties_sc.greenville_delinquent_tax",
+    # Greenwood corebtpay pay-by-account delinquent roll (TAX_LIEN, standing roll, no sale/redemption
+    # date): same reasoning as Greenville. Without this every row hit "dateless and not in
+    # DATELESS_OK_SOURCES" (2468/2468 dropped, 2026-12-11).
+    "counties_sc.greenwood_corebtpay_delinquent_tax",
     # Richland's FLC list has no per-parcel date either -- rolling
     # over-the-counter inventory, same reasoning as every other FLC/
     # delinquent-tax source in this list.
