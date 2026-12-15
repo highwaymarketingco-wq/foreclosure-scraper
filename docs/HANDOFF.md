@@ -913,6 +913,18 @@ Four files a running job owns are shipped as patches, not applied: `run_daily_vi
 
     Net for this batch: 1 of 4 genuinely new, confirmed dead by direct crawl; 3 of 4 reused existing documented history with no wasted re-investigation, exactly as asked.
 
+100. **DONE (2026-12-15) — jail_booking, next batch: Madison NC (1,520 — a different Madison gap than the marriage_license one item 97 already closed), Rockingham NC (1,510), Yadkin NC (1,505), Clarendon SC (1,425). Same check-history-first discipline: 2 of 4 were already documented (one in the shared 4-round list, one via its own distinct finding); the other 2 are new and now confirmed dead via direct site navigation.**
+
+    **Yadkin NC: already in the same 4-round dead-end list** (`jail_bookings.py` line ~791) that covers Orangeburg/Hyde/Williamsburg/Onslow/Barnwell (items 95/96/99). No new research spent.
+
+    **Rockingham NC: already has its own distinct, more specific finding (round 13, lines 637-668)** — not the generic homepage-scan dead end the others got. A real P2C CentralSquare tenant exists (`rockinghamsonc.policetocitizen.com`, AgencyId=114), confirmed live, but its own `InitialSettings` Modules list is EMPTY — no public Inmates module offered by this vendor's tenant configuration at all (a clean HTTP 403 "Module is not enabled.", confirmed via the tenant's own structured JSON, not a WAF block). Also swept against every other vendor this file has a fetcher for (Citizen Connect, p2c_jqgrid, Southern Software DCN, Zuercher) — all came back empty too. Per this project's standing discipline, left genuinely untouched, not declined: "this vendor doesn't publish it" isn't the same falsifiable "no path through ANY vendor" the declined_registry bar requires. No new research spent — the existing finding is already more thorough than a typical dead-end entry.
+
+    **Madison NC: genuinely new, now confirmed dead.** Zero hits in `jail_bookings.py` or `enrichment_jail_bookings.py` before this check. Live-checked `madisoncountync.gov`'s own Sheriff's Office department page (real page, Sheriff Buddy Harwood, real contact info) — only links are Record Request, Concealed Handgun Permits, and Pistol Purchase Permit, no roster. No separate Detention Center department page exists in the site's nav at all. The site's own search for "detention" surfaced a "Detention Officer" job listing (confirming a real, staffed facility exists) but no roster tool anywhere; search for "inmate" surfaced only old budget/minutes PDFs mentioning the word in a funding context.
+
+    **Clarendon SC: genuinely new, now confirmed dead — checked via TWO separate official sites.** `clarendoncountysc.gov` has a real, detailed Detention Center page (booking process, bond hearings, release process, detainee money management) — but the only custody-status mechanism it names is SC's statewide SAVIN victim-notification system (phone-registration based, not a public roster — same non-source category as VINELink per the project's standing rule). The site's own search returns zero results for both "roster" and "inmate." The separate Sheriff's Office site (`clarendon-sheriff.org`) is a minimal 3-page site (Home/Contact/FOIA) with no roster link either.
+
+    Net for this batch: 2 of 4 genuinely new, both confirmed dead by direct crawl of the real official site(s); 2 of 4 reused existing documented history (one shared list, one with its own more specific finding) with no wasted re-investigation.
+
 Retained from the previous edition. Re-probe before believing a "dead" entry (`docs/MASTER_GAPS_WALLS_AND_MANUAL_LANES.md` rule 4).
 
 - PACER: paid. CourtListener covers bankruptcy.
