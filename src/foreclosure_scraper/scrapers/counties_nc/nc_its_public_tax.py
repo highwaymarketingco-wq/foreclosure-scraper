@@ -244,6 +244,11 @@ UNREADABLE_PORTALS = {
     "Gates": "old ITS 1.0 build (7,699-byte TaxBillSearch page): GetSearchTableData answers HTTP "
              "500 on every year tried, 2025/2024/2020 (re-checked live 2026-11-17; same mechanism "
              "as Clay/Swain, a more precise finding than the original 2026-10-09 '0 bills' note)",
+    "McDowell": "real tenant (ITSPublicMD confirmed -- MC/MCD both 404), but the base GET to "
+                "/ITSPublicMD/TaxBillSearch itself answers an ASP.NET 'Runtime Error' (HTTP 500, "
+                "server-side application exception) before any search form or grid ever loads -- "
+                "worse than Clay/Swain/Gates, which at least serve a page first. Live-verified "
+                "2026-12-08.",
 }
 
 

@@ -837,8 +837,13 @@ class NCECourtsEstates(BaseScraper):
 
         captured: list[dict] = []
 
+        # NC_ESTATES_COUNTIES="Wake,Union,..." narrows the sweep (scoped runs).
+        _only = {c.strip().lower() for c in os.environ.get("NC_ESTATES_COUNTIES", "").split(",") if c.strip()}
+        _counties = [c for c in TARGET_COUNTIES if c.lower() in _only] if _only else TARGET_COUNTIES
+        _lookback = int(os.environ.get("NC_ESTATES_LOOKBACK_DAYS", self.LOOKBACK_DAYS))
+
         async def page_action(page):
-            result = await _drive_estate_search(page, TARGET_COUNTIES, self.LOOKBACK_DAYS)
+            result = await _drive_estate_search(page, _counties, _lookback)
             captured.extend(result)
 
         try:

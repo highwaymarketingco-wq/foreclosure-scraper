@@ -137,6 +137,13 @@ FOOTPRINT: tuple[str, ...] = (
     # Coastal NC (brought into scope 2026-08-12):
     "Currituck", "Dare", "Hyde", "Carteret", "Onslow", "Pender",
     "New Hanover", "Brunswick",
+    # 2026-12-08 (task t_4ad40627): the Tyler portal-nc AWS-WAF wall killed the
+    # probate lane for these 9 counties; ncnotices.com lists each as a real
+    # tickable county checkbox (live-verified), so the estate / notice-to-
+    # creditors query reaches them without the portal. Probate / lis-pendens
+    # rows are not flip-scoped; FORECLOSURE_SALE for these is remapped below.
+    "Wake", "Columbus", "Union", "Randolph", "Harnett", "Bertie", "Wilson",
+    "Halifax", "Moore",
 )
 _FOOTPRINT_LOWER = {c.lower(): c for c in FOOTPRINT}
 #: The subset of FOOTPRINT that is ALSO in the 18-county WNC+Upstate-SC flip

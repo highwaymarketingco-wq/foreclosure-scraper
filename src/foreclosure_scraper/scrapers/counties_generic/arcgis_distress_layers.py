@@ -602,49 +602,60 @@ LAYERS: tuple[Layer, ...] = (
         condemned=True, vacancy=True,
         source_page="https://www.columbiasc.gov/",
     ),
-    # Greenville County parcels whose tax bill is still unpaid. TOTTAX > 0 with a NULL
-    # PAIDDATE is the county's own "billed and not paid" state; on 2026-09-21 that was
-    # 2,855 parcels, and 1,926 of the first 2,000 sampled carry a 2025 bill (ACCTNO
-    # starts with the tax year), i.e. unpaid since the January 2026 due date, so these
-    # are delinquent and not merely un-billed. Median bill about $825, first-2,000 sum
-    # $4.3M. The layer is the county's replacement for the GreenvilleJS/Map_Layers_JS
-    # service (removed between 2026-08-03 and 2026-09-21: "Service ... not found").
+    # DISABLED 2026-12-06 -- the "unpaid" filter stopped discriminating delinquency at
+    # all. On 2026-09-21 TOTTAX > 0 AND PAIDDATE IS NULL matched 2,855 parcels (a
+    # plausible delinquency count, median bill ~$825). Re-checked live today after a
+    # laptop fetch round returned 226,162 "safe" rows from this one layer (306,637
+    # total across all 6 counties_generic sources that round, ~138x every prior
+    # round's yield) -- a direct live query confirms the SAME where clause now matches
+    # 226,162 of the layer's 244,931 total parcels, i.e. 92% of the ENTIRE county, not
+    # a delinquent subset. Sampled TOTTAX values ($7,361.43 / $25,286.82 / $2,115.10)
+    # are plausible ANNUAL bills, not overdue-arrears amounts, and PAIDDATE is null on
+    # these same samples -- most likely explanation: SC county tax bills go out in
+    # October and are due January 15, so from October through mid-January "not yet
+    # paid" stops meaning "delinquent" and starts meaning "hasn't reached its own due
+    # date yet" for nearly the whole county. The Sept baseline was taken in the quiet
+    # off-season between cycles, when the filter happened to be correct; it silently
+    # stops being correct every billing season. NOT reclassified/fixed here (no
+    # TAXYR-equivalent field confirmed on the live schema to restrict to prior-cycle
+    # bills only -- TAXYR itself 400s; the original Sept note used ACCTNO's leading
+    # digits as an informal heuristic, not a query clause) -- disabled instead of left
+    # live and wrong. Re-enabling needs a real prior-year-only predicate, re-verified
+    # against a live row sample, before this layer is trusted again. The board already
+    # carries a large back-catalog of rows landed under the old (correct-at-the-time)
+    # filter; those were NOT retroactively touched by this change -- flagged to the
+    # user separately, a bulk reclassify/purge of already-landed rows needs their own
+    # decision, not a unilateral one here.
     #
-    # Fields requested are property/assessment facts only: owner of record, situs
-    # parts, tax value, the bill. STREET/CITY/STATE/ZIP5 on this layer are the OWNER'S
-    # MAILING address, not the property's, so `city` and `zip_` are deliberately NOT
-    # mapped (a mailing city stamped on the property would be wrong for every absentee);
-    # the parcel cache (PARCEL_LAYERS["Greenville"]) supplies the mailing block by PIN.
-    # DESCR is a legal description ("PH2", "UNIT B"), never a street.
+    # Original 2026-09-21 note, preserved for context: the layer is the county's
+    # replacement for the GreenvilleJS/Map_Layers_JS service (removed between
+    # 2026-08-03 and 2026-09-21: "Service ... not found"). Fields requested were
+    # property/assessment facts only: owner of record, situs parts, tax value, the
+    # bill. STREET/CITY/STATE/ZIP5 on this layer are the OWNER'S MAILING address, not
+    # the property's, so `city` and `zip_` were deliberately NOT mapped (a mailing
+    # city stamped on the property would be wrong for every absentee); the parcel
+    # cache (PARCEL_LAYERS["Greenville"]) supplies the mailing block by PIN. DESCR is a
+    # legal description ("PH2", "UNIT B"), never a street.
     #
-    # Tolerated: gcgis.org is a single county-run host that has already moved this
-    # service once, and losing it must not discard the other layers' rows (see fetch()).
-    Layer(
-        slug="greenville_unpaid_tax_parcels",
-        state="SC", county="Greenville",
-        url=("https://www.gcgis.org/arcgis3/rest/services/GreenvilleNJ/"
-             "QueryLayers/MapServer/0"),
-        listing_type=ListingType.TAX_LIEN,
-        where="TOTTAX > 0 AND PAIDDATE IS NULL",
-        fields=("PIN", "OWNAM1", "OWNAM2", "STRNUM", "STRPRE", "LOCATE", "STRTYP",
-                "STRSUF", "TAXMKTVAL", "TOTTAX", "ACCTNO", "PROPTYPE",
-                # 2026-10-07 extraction audit: on the layer, never requested (fill on a
-                # live 2,000-row sample): last sale price SLPRICE (56%) + DEEDDATE and
-                # deed book/page CUBOOK/CUPAGE (99%); FAIRMKTVAL/LANDVAL (100%) and
-                # BLDGVAL (41%); SQFEET/BEDROOMS/BATHRMS/HALFBATH (~30%); prior owner
-                # POWNNM (82%); GIS_ACRES (100%); care-of NAMECO; SUBDIV; LANDUSE;
-                # IMPROVED; and the OWNER'S MAILING address STREET/CITY/STATE/ZIP5
-                # (100%; only ~26% equal the situs), which now feeds raw.owner_mailing.
-                "SLPRICE", "DEEDDATE", "CUBOOK", "CUPAGE", "FAIRMKTVAL", "LANDVAL",
-                "BLDGVAL", "SQFEET", "BEDROOMS", "BATHRMS", "HALFBATH", "POWNNM",
-                "GIS_ACRES", "NAMECO", "SUBDIV", "LANDUSE", "IMPROVED",
-                "STREET", "CITY", "STATE", "ZIP5"),
-        parcel="PIN", owner_last="OWNAM1",
-        situs_parts=("STRNUM", "STRPRE", "LOCATE", "STRTYP", "STRSUF"),
-        mailing_parts=("STREET", "CITY", "STATE", "ZIP5"), mail_state="STATE",
-        value="TAXMKTVAL", detail="ACCTNO", process="tax", amount="TOTTAX",
-        source_page="https://www.greenvillecounty.org/TaxCollector/OnlineTax.aspx",
-    ),
+    # Layer(
+    #     slug="greenville_unpaid_tax_parcels",
+    #     state="SC", county="Greenville",
+    #     url=("https://www.gcgis.org/arcgis3/rest/services/GreenvilleNJ/"
+    #          "QueryLayers/MapServer/0"),
+    #     listing_type=ListingType.TAX_LIEN,
+    #     where="TOTTAX > 0 AND PAIDDATE IS NULL",
+    #     fields=("PIN", "OWNAM1", "OWNAM2", "STRNUM", "STRPRE", "LOCATE", "STRTYP",
+    #             "STRSUF", "TAXMKTVAL", "TOTTAX", "ACCTNO", "PROPTYPE",
+    #             "SLPRICE", "DEEDDATE", "CUBOOK", "CUPAGE", "FAIRMKTVAL", "LANDVAL",
+    #             "BLDGVAL", "SQFEET", "BEDROOMS", "BATHRMS", "HALFBATH", "POWNNM",
+    #             "GIS_ACRES", "NAMECO", "SUBDIV", "LANDUSE", "IMPROVED",
+    #             "STREET", "CITY", "STATE", "ZIP5"),
+    #     parcel="PIN", owner_last="OWNAM1",
+    #     situs_parts=("STRNUM", "STRPRE", "LOCATE", "STRTYP", "STRSUF"),
+    #     mailing_parts=("STREET", "CITY", "STATE", "ZIP5"), mail_state="STATE",
+    #     value="TAXMKTVAL", detail="ACCTNO", process="tax", amount="TOTTAX",
+    #     source_page="https://www.greenvillecounty.org/TaxCollector/OnlineTax.aspx",
+    # ),
     # ------------------------------------------------------------------
     # 2026-09-28 non-footprint code/vacant discovery pass (docs/coverage_gap_build_plan_2026-09-23.md
     # §2.5: this family has no statewide shortcut, each county needs its own check). Ran the check
