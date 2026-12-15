@@ -904,7 +904,14 @@ SPECS: dict[str, Spec] = {
                                                  # build_block() -- same producers-tuple-omission class
                                                  # as Moore's round-19 fix above, just never added here.
                                                  "enrichment_dare_tax_search.py",
-                                                 "enrichment_davie_tax_search.py"),
+                                                 "enrichment_davie_tax_search.py",
+                                                 # 2026-12-15: Currituck's own Tax Billing Files bulk
+                                                 # download (a plain unauthenticated flat-file export,
+                                                 # not a vendor portal) -- live-verified real 2+ year
+                                                 # delinquency cross-checking the 2025 and 2026 files
+                                                 # directly, parcel_id matches confirmed exact against
+                                                 # the real board. See the module's own docstring.
+                                                 "enrichment_currituck_multiyear_tax.py"),
                                       doc="raw.multi_year_delinquent_tax present; checked = the tax roll was read "
                                           "(any property-tax block on the row)"),
     "repeat_tax_loss": Spec(_S, "derived", "tax", producers=("enrichment_repeat_tax_loss.py",),
@@ -1477,7 +1484,11 @@ SPECS: dict[str, Spec] = {
                                            # 2026-12-03: see multi_year_delinquent_tax's own comment
                                            # above -- same Dare/Davie producers-tuple omission.
                                            "enrichment_dare_tax_search.py",
-                                           "enrichment_davie_tax_search.py"),
+                                           "enrichment_davie_tax_search.py",
+                                           # 2026-12-15: see multi_year_delinquent_tax's own comment
+                                           # above -- same Currituck bulk-file module, which writes
+                                           # both raw keys from the one two-file cross-check.
+                                           "enrichment_currituck_multiyear_tax.py"),
                                 doc="raw.two_year_delinquent.is_two_year_plus is true; checked = tax roll read"),
     "tax_aging_surfaced": Spec(_S, "row", "tax", ledger="tax_lien|lien_registry_wall",
                                producers=("enrichment_tax_aging.py",

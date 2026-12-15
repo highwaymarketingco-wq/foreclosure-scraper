@@ -873,7 +873,9 @@ DATELESS_OK_SOURCES = {
     "counties_nc.nc_rod_captcha",                # 9-county CAPTCHA-gated ROD sweep (Wake/Durham Tyler Self-Service,
                                                    # Brunswick math-captcha, Iredell/Craven/Greene/Harnett/Randolph/
                                                    # Stokes CCS DevExpress); no sale type captured at all
+    "counties_nc.nc_ccs_name_search",            # Caldwell/Franklin/Hertford/Gates CCS name search (Turnstile-solved)
     "counties_sc.sc_rod_walled",                 # Beaufort/Clarendon/Jasper ROD lien/probate/foreclosure-start sweep
+    "counties_sc.sc_tax_walled",                 # Charleston/Dorchester/Georgetown SC tax sites
     # 2026-05 expansion — new sources added in this PR. Without these
     # entries, _active_only would drop their listings whenever sale_date
     # is missing (which is most of the time for monthly/annual cadence).
@@ -3712,6 +3714,19 @@ async def run_enrich_tail(st: TailState) -> dict:
             enrichment_stats["nash_mydt"] = s
     except Exception:
         log.error("nash_mydt.failed", traceback=traceback.format_exc())
+
+    # Currituck NC tax billing bulk file (currituckcountync.gov/tax/billing-files/): a plain,
+    # unauthenticated flat-file export, not a vendor portal -- two static downloads per run (this
+    # year's file + last year's), not a per-parcel fetch, so no MAX_ROWS/budget/concurrency knob
+    # applies the way it does for Gaston/Nash above. Must run BEFORE enrich_tax_owed, same reason
+    # as gaston_mydt/nash_mydt above. Gate off with FORECLOSURE_CURRITUCK_MYDT=0.
+    try:
+        from .enrichment_currituck_multiyear_tax import enrich_currituck_multiyear_tax
+        s = await _await_capped(enrich_currituck_multiyear_tax(enriched), "currituck_mydt")
+        if s:
+            enrichment_stats["currituck_mydt"] = s
+    except Exception:
+        log.error("currituck_mydt.failed", traceback=traceback.format_exc())
 
     # Pender NC per-parcel tax search (Munis Citizen Self Service, mss.pendercountync.gov/css --
     # already a registered Portal in verification/verifiers/tax_lien_munis.py's own PORTALS dict,
