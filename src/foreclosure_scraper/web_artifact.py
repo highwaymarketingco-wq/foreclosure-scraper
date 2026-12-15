@@ -1953,6 +1953,14 @@ RAW_KEEP = {
     "nc_ptscloud_delinquent_tax": "*",
     "lrcpwa": "*",                       # land-records parcel resolve: assessed/mailing/absentee   # PTS delinquent roll: parcel/assessed/mailing/tax_year (skip-trace)
     "nc_county_pdf_delinquent_tax": "*",
+    "nc_columbus_tax": "*",              # Columbus County NC by-year tax breakdown (by_year,
+                                          # total_due, years_delinquent, oldest_year) -- 2026-12-15
+                                          # audit (item 33's own blind-spot pattern, a scraper new
+                                          # enough to miss the 2026-10-07 AST-scan sweep): this
+                                          # scraper's `raw: dict = {"nc_columbus_tax": source_block}`
+                                          # form was invisible to RAW_KEEP's completeness test, so
+                                          # every Columbus NC tax row published with this block
+                                          # silently stripped since the scraper was written.
     "nc_county_csv_delinquent_tax": "*",
     "johnston_delinquent_tax_crosswalk": "*",  # Johnston delinquent-tax file -> NC OneMap PIN crosswalk
     "mecklenburg_delinquent_tax": "*",  # NCGS 105-369 advertisement: total_due, list, tax_year
