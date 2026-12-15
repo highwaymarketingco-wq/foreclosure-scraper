@@ -113,6 +113,21 @@ def _normalize_parcel(parcel: str | None) -> str:
     # duplicates of it are unaffected; it just can no longer fuse strangers.
     if not any(c.isdigit() for c in s):
         return ""
+    # A parcel value that is NOTHING BUT the digit '0' is a placeholder sentinel, not
+    # a real identifier -- same class of defect as the digitless rejection above, just
+    # one that happens to contain a digit so it slips past it. Measured 2026-12-15:
+    # Spartanburg SC's own pipeline stamps raw parcel_id="0" on every property it has
+    # no real parcel for, so 853 real, distinct properties (842 distinct street
+    # addresses) were colliding on one key, parcel:SC:spartanburg:0, before this.
+    # Rejecting it here (same fix shape as the digitless case) lets dedupe_key() fall
+    # through to the address branch, which is what these rows actually have. Checked
+    # board-wide (913,536 rows): no other state/county produces an all-zero-normalized
+    # parcel value at any length, so this is a general rule, not a Spartanburg carve-out
+    # -- it just happens to only bite Spartanburg today. Must run before the padding
+    # logic below: an 11+ digit all-zero value would otherwise get shortened by that
+    # rule instead of rejected, which still leaves a false non-empty "parcel".
+    if set(s) == {"0"}:
+        return ""
     # County GIS exports pad a base 10-digit PIN with trailing zeros out to 12 or 15 digits
     # (9678774126 -> 967877412600000). When EVERYTHING past the 10th char is zeros, the
     # 10-digit form is canonical, so the padded + bare copies collapse to one dedupe key.

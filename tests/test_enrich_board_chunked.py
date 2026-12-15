@@ -533,27 +533,34 @@ async def _force_description_change(board, label="", chunk_count=1):
 
 def test_process_chunk_does_not_silently_drop_a_colliding_rows_patch(tmp_path, monkeypatch):
     """Real board, 2026-12-15 measurement: 3,849 dedupe_key() collisions /
-    37,067 rows -- e.g. 853 distinct Spartanburg SC properties all sharing
-    parcel_id '0'. patch_existing_rows() already has a documented, COUNTED
-    policy for this (duplicate_key_matches, "never silent"). An earlier
-    version of process_chunk pre-filtered a second colliding row's patch
-    out via a `seen_keys` set BEFORE it ever reached that counted path --
-    silently, with no visibility anywhere, and (verified directly: this
-    test still PASSED when that old seen_keys logic was reinstated and
-    just checked `if result["patches_pending"]:`) a conditional assertion
-    on patches_pending is not enough to catch that regression, since
+    37,067 rows. The collision cited here used to be Spartanburg SC's 853
+    properties sharing placeholder parcel_id '0' -- closed the same day by
+    Listing._normalize_parcel() rejecting an all-zero value, so that specific
+    shape no longer collides (HANDOFF.md item 91). It is replaced with a
+    STILL-OPEN, still-real one from the SAME census: parcel 7106-13-6577.20,
+    69 Spartanburg rows / 69 distinct addresses sharing one base GIS parcel
+    number (flagged, not fixed -- a different, far larger-blast-radius defect
+    class than the placeholder one, not this test's concern). patch_existing_
+    rows() already has a documented, COUNTED policy for a collision like this
+    (duplicate_key_matches, "never silent"). An earlier version of
+    process_chunk pre-filtered a second colliding row's patch out via a
+    `seen_keys` set BEFORE it ever reached that counted path -- silently, with
+    no visibility anywhere, and (verified directly: this test still PASSED
+    when that old seen_keys logic was reinstated and just checked
+    `if result["patches_pending"]:`) a conditional assertion on
+    patches_pending is not enough to catch that regression, since
     patches_pending can legitimately be 0 for an unrelated reason. This
-    seeds two real rows that collide (same bad parcel_id, same county/state
-    -- same dedupe_key()) and forces a deterministic, guaranteed field
-    change via _force_description_change, so patches_pending is NEVER 0
-    here regardless of what score_board itself would have done."""
+    seeds two real rows that collide (same parcel_id, same county/state --
+    same dedupe_key()) and forces a deterministic, guaranteed field change via
+    _force_description_change, so patches_pending is NEVER 0 here regardless
+    of what score_board itself would have done."""
     docs = tmp_path / "docs"
     docs.mkdir()
     monkeypatch.setattr(ebc, "REPO", tmp_path)  # board_lock(REPO, ...) must not touch the real repo
     rows = [
-        _lead(0, "Spartanburg", "SC", parcel_id="0", owner_name="FIRST OWNER",
+        _lead(0, "Spartanburg", "SC", parcel_id="7106-13-6577.20", owner_name="FIRST OWNER",
               market_value=100000.0),
-        _lead(1, "Spartanburg", "SC", parcel_id="0", owner_name="SECOND OWNER",
+        _lead(1, "Spartanburg", "SC", parcel_id="7106-13-6577.20", owner_name="SECOND OWNER",
               market_value=200000.0),
     ]
     assert rows[0].dedupe_key() == rows[1].dedupe_key()  # the real collision shape

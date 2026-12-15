@@ -153,9 +153,18 @@ def _wire_backfill(monkeypatch, bf, rows, size_ok):
 
 
 def _rows():
+    # Row 2's parcel is deliberately a real-shaped NON-match (no fixture page entry covers it),
+    # not a degenerate one: "0000-00-0000-000" used to serve this "no match" role until
+    # Listing._normalize_parcel() started rejecting an all-zero value (2026-12-15, the
+    # Spartanburg parcel:...:0 placeholder fix) -- after that, this row's parcel no longer
+    # takes the parcel: dedupe_key() branch, it falls through to the url: one, and this
+    # fixture's rows carry no source_url at all (only _collect_candidates's own
+    # _APPEND_SIG_FIELDS-scoped "light" Listing is built from them), so dedupe_key() raised
+    # AttributeError and _collect_candidates's `except Exception: continue` silently dropped
+    # the row -- a latent fixture gap this test's intent never meant to exercise.
     base = dict(county="Watauga", state="NC", address="1 A St", source="x", listing_type="tax_delinquent")
     return [dict(base, parcel_id="1869-37-2760-000", raw={}),
-            dict(base, parcel_id="0000-00-0000-000", address="2 B St", raw={}),
+            dict(base, parcel_id="1870-05-3399-000", address="2 B St", raw={}),
             dict(base, parcel_id="1877-19-1128-000", address="3 C St", raw={SRC_KEY: {"matched": False}}),
             dict(base, parcel_id="", address="4 D St", raw={}),
             dict(base, county="Ashe", parcel_id="5", raw={})]
@@ -166,7 +175,7 @@ def test_backfill_collect_skips_attempted_and_non_watauga(monkeypatch):
     monkeypatch.setattr(bf, "iter_board_rows", lambda p: iter(_rows()))
     cands, total, amb = bf._collect_candidates("x")
     assert total == 5 and len(cands) == 2 and amb == 0
-    assert all(li.parcel_id in ("1869-37-2760-000", "0000-00-0000-000") for li in cands.values())
+    assert all(li.parcel_id in ("1869-37-2760-000", "1870-05-3399-000") for li in cands.values())
 
 
 def test_backfill_refuses_large_board_without_flag_and_locks(monkeypatch, capsys):
