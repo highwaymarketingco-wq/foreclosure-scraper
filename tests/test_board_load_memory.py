@@ -54,6 +54,7 @@ import json
 import shutil
 import time
 import tracemalloc
+from datetime import datetime
 from pathlib import Path
 
 import pytest
@@ -383,6 +384,11 @@ def test_patch_existing_rows_traces_meaningfully_less_memory_than_load_board_the
 
 MERGE_N_ROWS = 8_000
 MERGE_PAD_LEN = 150
+NOW = datetime(2026, 12, 14)  # fixed, like every other merge_prior_board() test's NOW --
+# merge_prior_board() defaults `now` to datetime.utcnow() when omitted, so two calls made
+# moments apart (as the shared-keys A/B test below does) would otherwise disagree on any
+# now-derived field and fail a dump-equality assertion for a reason that has nothing to do
+# with what is actually under test.
 
 
 def _varied_lead(i: int, pad_len: int = MERGE_PAD_LEN) -> Listing:
@@ -570,4 +576,131 @@ def test_patch_existing_rows_never_validates_untouched_rows_into_listings(
         f"patching 1 row on a board of {N_ROWS:,} -- it must never validate ANY row (the "
         f"identity check uses model_construct(); the matched patch is applied to the raw dict "
         f"directly; every other row is streamed through untouched)"
+    )
+
+
+# ===========================================================================
+# row_keys.SHARED_VALUE_KEYS extension (2026-12-14): a streaming scan of the real board's first
+# 8,000 rows (bounded, read-only, via web_artifact._iter_board_records -- never a full load)
+# found eight more raw[] keys shaped exactly like 'fema_disaster' (row_keys.py's own docstring
+# has the measured dup_ratio and bytes for each): a small, finite pool of distinct county/
+# tract-level reference blocks repeated across hundreds or thousands of rows apiece, each still
+# paying for a private per-row copy. merge_prior_board()'s own RETURN CONTRACT is unchanged by
+# this (still a full list[Listing] of the merged board -- see BOARD_PRIOR_MERGE_MAX_SOURCE_MB's
+# comment in web_artifact.py for why that part is NOT fixable without rewriting main.run()'s own
+# downstream consumption of it); this is the narrower, safe win available INSIDE merge_prior_
+# board() alone: fewer duplicate objects alive on the way to that return. This test isolates
+# JUST that increment -- current SHARED_VALUE_KEYS (9 keys) against only the original
+# fema_disaster -- not sharing vs no sharing at all, which the comparison above already covers.
+# ===========================================================================
+
+_SHARED_BLOCK_POOLS = {
+    # Pool sizes echo the real board's own measured distinct-value counts per key (row_keys.py's
+    # docstring), scaled down to stay well under row_keys._MAX_CANONICAL (512) so every value in
+    # a pool actually gets canonicalized, not evicted before its first repeat.
+    "flood_zone": [{"zone": f"AE{z}", "panel": f"37021C0{z}D"} for z in range(8)],
+    "flood": [{"risk": r, "base_flood_elev": 900 + r} for r in range(26)],
+    "opportunity_zone": [{"tract": f"37021{t:06d}", "qoz": True} for t in range(50)],
+    "hud_fmr": [{"fmr_monthly": 900 + f * 25, "fmr_br_tier": f % 5} for f in range(100)],
+    "data_quality": [{"score": q % 100, "flags": [f"flag{q % 7}"]} for q in range(220)],
+    "corroboration": [{"tier": c % 4, "source_count": c % 6, "sources": [f"src{c % 9}"]}
+                      for c in range(260)],
+    "property_category": [{"category": f"cat{p % 11}"} for p in range(150)],
+    "call_ready": [{"ready": bool(r % 2), "reason": f"r{r % 9}"} for r in range(500)],
+}
+
+
+def _lead_with_shared_blocks(i: int) -> Listing:
+    """_varied_lead()'s shape plus every SHARED_VALUE_KEYS block besides fema_disaster (that one
+    is already covered by merge_board/_varied_lead's own fema_disaster-free baseline elsewhere in
+    this file -- this fixture is only about the eight added 2026-12-14), each drawn from a small
+    pool of distinct values so the fixture reproduces the real high-duplication pattern instead of
+    a worst case (all unique) or best case (all byte-identical) one. dict(pool[...]) makes each
+    row's copy independent in memory, the same as a real per-row JSON parse would -- sharing only
+    happens once share_row() canonicalizes equal copies back down, which is the thing under test."""
+    li = _varied_lead(i)
+    for key, pool in _SHARED_BLOCK_POOLS.items():
+        li.raw[key] = dict(pool[i % len(pool)])
+    return li
+
+
+def _matched_and_new_fresh_batch() -> list[Listing]:
+    """Same shape as test_merge_prior_board_traces_meaningfully_less_memory_than_load_board_
+    then_dedupe's own _fresh_batch() above (half matched by parcel_id, half brand new) --
+    duplicated rather than shared so this test stays independent of that one's internals; call
+    it once per measured branch (never reuse one call's Listing objects across two
+    merge_prior_board() calls, which mutate fresh_deduped's rows in place via .merge())."""
+    half = MERGE_N_ROWS // 2
+    # first_seen/last_seen default to datetime.utcnow() (models.py) -- pin them to NOW so the
+    # two batches built moments apart (old-branch call, then new-branch call) are byte-identical
+    # inputs; otherwise the dump-equality assertion below would fail on an unrelated timestamp
+    # drift, not on anything SHARED_VALUE_KEYS actually changed.
+    matched = [
+        Listing(source="src.fresh", source_url=f"https://example.test/fresh{i}",
+               listing_type=ListingType.FORECLOSURE_SALE, state="NC",
+               county=f"County{i % 40}", zip_code=f"{28801 + (i % 500)}",
+               parcel_id=f"MP{i}", street_address=f"{i} Main St",
+               raw={"grade": {"overall": "A"}}, first_seen=NOW, last_seen=NOW)
+        for i in range(0, MERGE_N_ROWS, 2)
+    ]
+    new = [
+        Listing(source="src.fresh", source_url=f"https://example.test/new{i}",
+               listing_type=ListingType.FORECLOSURE_SALE, state="NC",
+               county=f"County{i % 40}", zip_code=f"{28801 + (i % 500)}",
+               parcel_id=f"NEWP{i}", street_address=f"{i} New St",
+               raw={"grade": {"overall": "A"}}, first_seen=NOW, last_seen=NOW)
+        for i in range(len(matched))
+    ]
+    return matched + new
+
+
+def _dump(rows) -> list[str]:
+    return [json.dumps(li.model_dump(mode="json")) for li in rows]
+
+
+@pytest.fixture(scope="module")
+def merge_board_with_shared_blocks(tmp_path_factory):
+    docs = tmp_path_factory.mktemp("merge_board_shared") / "docs"
+    wa.write_artifact([_lead_with_shared_blocks(i) for i in range(MERGE_N_ROWS)],
+                      {"notes": "SHARED_VALUE_KEYS extension memory test fixture"}, docs_dir=docs)
+    size_mb = (docs / "listings.json").stat().st_size / (1024 * 1024)
+    return docs, size_mb
+
+
+def test_merge_prior_board_traces_meaningfully_less_memory_with_the_extended_shared_keys(
+        merge_board_with_shared_blocks, monkeypatch):
+    docs, size_mb = merge_board_with_shared_blocks
+    import foreclosure_scraper.row_keys as rk
+
+    monkeypatch.setattr(rk, "SHARED_VALUE_KEYS", ("fema_disaster",))
+    old_peak, old_result = _traced_peak(
+        lambda: new_merge_prior_board(_matched_and_new_fresh_batch(), docs_dir=docs, now=NOW)[0])
+    n_old = len(old_result)
+    old_dump = _dump(old_result)
+    del old_result
+    gc.collect()
+
+    monkeypatch.undo()  # back to the real, current (9-key) SHARED_VALUE_KEYS
+    new_peak, new_result = _traced_peak(
+        lambda: new_merge_prior_board(_matched_and_new_fresh_batch(), docs_dir=docs, now=NOW)[0])
+    n_new = len(new_result)
+    new_dump = _dump(new_result)
+    del new_result
+    gc.collect()
+
+    assert n_old == n_new, "both must land the same final board"
+    assert old_dump == new_dump, (
+        "extending SHARED_VALUE_KEYS must never change a single serialized row -- only WHICH "
+        "python object a repeated value lives in, never the value itself"
+    )
+
+    old_mb = old_peak / (1024 * 1024)
+    new_mb = new_peak / (1024 * 1024)
+    # Loose threshold, same reasoning as every other comparison in this file: real and
+    # reproducible, not pinned to an exact ratio a future unrelated change could trip.
+    assert new_mb < old_mb * 0.95, (
+        f"merge_prior_board() with the extended SHARED_VALUE_KEYS ({new_mb:.0f} MB traced peak) "
+        f"should use meaningfully less memory than with only fema_disaster shared "
+        f"({old_mb:.0f} MB traced peak) on a {size_mb:.0f} MB board of {MERGE_N_ROWS:,} rows "
+        f"carrying all 8 newly-shared blocks -- the improvement did not show up as expected"
     )

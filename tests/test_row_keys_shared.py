@@ -150,39 +150,49 @@ def test_merge_prior_board_kept_prior_rows_share_keys(tmp_path, monkeypatch):
     assert common and all(by0[k] is k for k in common)
 
 
-# ---- value sharing (2026-10-07): raw['fema_disaster'] is one block on every row of a county ----------
+# ---- value sharing (2026-10-07, extended 2026-12-14): several raw[] keys are the same block on
+# every row of a county/tract/area, not just 'fema_disaster' -- see row_keys.py's own docstring
+# for the measured dup_ratio and bytes behind each. The four tests below ran against
+# 'fema_disaster' alone before 2026-12-14; they are parametrized over every key in
+# SHARED_VALUE_KEYS now because share_row()'s mechanism makes no key-specific assumption, and a
+# future key added to the tuple without working sharing should fail here, not just in production.
 import json as _json
+
+import pytest
 
 from foreclosure_scraper.models import Listing as _Listing
 from foreclosure_scraper.row_keys import SHARED_VALUE_KEYS, share_row
 
 
-def _row(n, block):
+def _row(n, block, key="fema_disaster"):
     return {"source": "s", "source_url": "http://x", "state": "NC", "county": "Buncombe", "street_address": f"{n} Test St",
-            "raw": {"fema_disaster": _json.loads(_json.dumps(block)), "calc": {"n": n}}}
+            "raw": {key: _json.loads(_json.dumps(block)), "calc": {"n": n}}}
 
 
-def test_equal_blocks_on_different_rows_become_one_object():
+@pytest.mark.parametrize("key", SHARED_VALUE_KEYS)
+def test_equal_blocks_on_different_rows_become_one_object(key):
     block = {"declarations": [{"n": 4827, "county": "Buncombe"}], "ia": 12}
     cache: dict = {}
-    a = share_row(_row(1, block), cache)
-    b = share_row(_row(2, block), cache)
-    assert a["raw"]["fema_disaster"] is b["raw"]["fema_disaster"]
+    a = share_row(_row(1, block, key), cache)
+    b = share_row(_row(2, block, key), cache)
+    assert a["raw"][key] is b["raw"][key]
     assert a["raw"]["calc"] is not b["raw"]["calc"]             # row-specific values stay private
 
 
-def test_different_blocks_stay_distinct():
+@pytest.mark.parametrize("key", SHARED_VALUE_KEYS)
+def test_different_blocks_stay_distinct(key):
     cache: dict = {}
-    a = share_row(_row(1, {"declarations": [1]}), cache)
-    b = share_row(_row(2, {"declarations": [2]}), cache)
-    c = share_row(_row(3, {"declarations": [1]}), cache)
-    assert a["raw"]["fema_disaster"] is not b["raw"]["fema_disaster"]
-    assert a["raw"]["fema_disaster"] is c["raw"]["fema_disaster"]
+    a = share_row(_row(1, {"declarations": [1]}, key), cache)
+    b = share_row(_row(2, {"declarations": [2]}, key), cache)
+    c = share_row(_row(3, {"declarations": [1]}, key), cache)
+    assert a["raw"][key] is not b["raw"][key]
+    assert a["raw"][key] is c["raw"][key]
 
 
-def test_the_serialised_row_is_unchanged():
+@pytest.mark.parametrize("key", SHARED_VALUE_KEYS)
+def test_the_serialised_row_is_unchanged(key):
     block = {"declarations": [{"n": 1}], "ia": None}
-    row = _row(1, block)
+    row = _row(1, block, key)
     before = _json.dumps(row, sort_keys=False)
     assert _json.dumps(share_row(row, {}), sort_keys=False) == before
 
@@ -197,17 +207,83 @@ def test_rows_without_the_block_or_with_an_odd_value_are_untouched():
     assert share_row(none_raw, cache) == none_raw
 
 
-def test_sharing_survives_listing_validation():
+@pytest.mark.parametrize("key", SHARED_VALUE_KEYS)
+def test_sharing_survives_listing_validation(key):
     block = {"declarations": [{"n": 4827}], "ia": 3}
     cache: dict = {}
-    la = _Listing.model_validate(share_row(_row(1, block), cache))
-    lb = _Listing.model_validate(share_row(_row(2, block), cache))
-    assert la.raw["fema_disaster"] is lb.raw["fema_disaster"]
+    la = _Listing.model_validate(share_row(_row(1, block, key), cache))
+    lb = _Listing.model_validate(share_row(_row(2, block, key), cache))
+    assert la.raw[key] is lb.raw[key]
 
 
-def test_the_shared_keys_are_replaced_not_mutated_by_the_enricher():
-    # the rule the docstring states: the FEMA enricher REPLACES raw['fema_disaster'] (dict(info)), so a shared
-    # block is never changed in place for the other rows.
-    src = __import__("pathlib").Path(__import__("foreclosure_scraper.enrichment_fema_disaster", fromlist=["x"]).__file__).read_text()
-    assert 'li.raw["fema_disaster"] = dict(info)' in src
-    assert SHARED_VALUE_KEYS == ("fema_disaster",)
+def test_distress_stack_is_deliberately_excluded_from_sharing():
+    """row_keys.py's own docstring explains why: distress_score._copy_ds() exists only because
+    a distress_stack's nested categories/signals lists get mutated by reference once a parcel
+    group's listings are built. Sharing distress_stack here would reopen that exact aliasing bug
+    through a second path. This is a regression guard, not a design note: if _copy_ds() is ever
+    removed because distress_stack stopped needing a defensive copy, this is the reminder that
+    distress_stack could then be reconsidered for SHARED_VALUE_KEYS -- not before."""
+    assert "distress_stack" not in SHARED_VALUE_KEYS
+    import foreclosure_scraper.distress_score as _ds
+    src = __import__("pathlib").Path(_ds.__file__).read_text()
+    assert "_copy_ds" in src, (
+        "distress_score.py no longer has _copy_ds() -- if that defensive copy was removed because "
+        "distress_stack's nested lists are no longer mutated by reference, this test (and the "
+        "docstring in row_keys.py) need to be revisited, not just deleted"
+    )
+
+
+# Every writer of a SHARED_VALUE_KEYS block must REPLACE it wholesale (raw["key"] = ...), never
+# mutate it in place (raw["key"].update(...)/.append(/.extend()/.pop() etc.) -- the same property
+# the original fema_disaster-only version of this test checked for one key via one exact source
+# line. This scans the whole package + scripts/ instead of one file/one exact string, so it keeps
+# checking every key in the tuple (present or future) without needing a hand-written literal per
+# enricher. Deliberately checks only the unambiguous dot-method mutations (.update/.append/...),
+# not raw["key"][...] subscripting -- that pattern reads a nested value at least as often as it
+# assigns one (e.g. `if raw["hud_fmr"]["fmr_monthly"] > x`), and a regex cannot reliably tell
+# those apart, so a bracket-based check would be a source of false failures, not a real guard.
+_PKG_ROOT = __import__("pathlib").Path(
+    __import__("foreclosure_scraper", fromlist=["x"]).__file__).parent
+_SCRIPTS_ROOT = _PKG_ROOT.parent.parent / "scripts"
+
+
+def _source_text():
+    for root in (_PKG_ROOT, _SCRIPTS_ROOT):
+        if root.is_dir():
+            for p in root.rglob("*.py"):
+                yield p, p.read_text(errors="replace")
+
+
+@pytest.mark.parametrize("key", SHARED_VALUE_KEYS)
+def test_the_shared_keys_are_replaced_not_mutated_by_their_writers(key):
+    import re
+    whole_assign = re.compile(r'raw\[["\']' + re.escape(key) + r'["\']\]\s*=(?!=)')
+    in_place = re.compile(
+        r'raw\[["\']' + re.escape(key) + r'["\']\]\s*\.(update|append|extend|setdefault|pop)\('
+    )
+    found_assignment = False
+    mutation_sites = []
+    for path, text in _source_text():
+        if whole_assign.search(text):
+            found_assignment = True
+        m = in_place.search(text)
+        if m:
+            mutation_sites.append(f"{path}:{text[:m.start()].count(chr(10)) + 1}")
+    assert found_assignment, (
+        f"no whole-dict assignment to raw[{key!r}] found under src/ or scripts/ -- either the "
+        f"enricher moved/was renamed, or this key never actually gets written, in which case it "
+        f"has no business being in SHARED_VALUE_KEYS"
+    )
+    assert not mutation_sites, (
+        f"raw[{key!r}] is mutated in place at {mutation_sites} -- a key in SHARED_VALUE_KEYS must "
+        f"only ever be REPLACED wholesale (share_row() hands the SAME object to every row with an "
+        f"equal value; mutating it in place for one row would corrupt every other row sharing it)"
+    )
+
+
+def test_shared_value_keys_is_the_expected_set():
+    # Pinned so a future addition/removal is a deliberate, reviewed decision, same spirit as the
+    # original single-key pin -- see row_keys.py's own docstring for the measured case for each.
+    assert SHARED_VALUE_KEYS == ("fema_disaster", "flood_zone", "flood", "opportunity_zone",
+                                 "hud_fmr", "property_category", "corroboration", "data_quality",
+                                 "call_ready")
