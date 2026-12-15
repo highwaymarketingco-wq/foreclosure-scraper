@@ -102,6 +102,8 @@ exclude:
   # directory prefix: it does not match handoff_scorer_to_others_2026-09-21.md. No `include`
   # counterpart is needed: nothing under handoff/ is a .json twin the dashboard fetches.
   - handoff/
+  - gap_matrix/
+  - outreach_maillist.csv
 include:
   # The board is listings_part_NNN.json.gz (audit O1: the single listings.json.gz was days
   # from GitHub's 100 MiB file limit). No `exclude` entry above is a prefix of `listings_part_`
