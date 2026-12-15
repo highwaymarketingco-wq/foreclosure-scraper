@@ -30,7 +30,7 @@ import uuid
 from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
-from typing import Iterator
+from typing import Callable, Iterator
 
 import structlog
 
@@ -5238,7 +5238,9 @@ def _append_dict_sigs(row: dict) -> set:
 
 
 def append_new_rows(new_listings: list[Listing], summary: dict,
-                    docs_dir: Path | str = "docs") -> dict:
+                    docs_dir: Path | str = "docs", *,
+                    sig_fn: Callable[[Listing], set] | None = None,
+                    sig_fields: tuple[str, ...] | None = None) -> dict:
     """Land a SMALL number of new, already-validated Listing objects onto the board WITHOUT
     fully re-validating or holding in memory the (potentially hundreds of thousands of)
     existing/untouched rows already on it.
@@ -5312,6 +5314,21 @@ def append_new_rows(new_listings: list[Listing], summary: dict,
         load_board()'s BOARD_LOAD_MAX_SOURCE_MB -- see that constant's comment for the measured
         numbers behind both and why they differ.
 
+    sig_fn / sig_fields (2026-12-14, for scripts/ingest_new_county_sources.py): optional override
+    of the dedupe signature set and the dict fields used to build each THIN existing-row Listing
+    for it. None (the default) preserves the exact original behavior -- _append_row_sigs()/
+    _append_dict_sigs() and _APPEND_SIG_FIELDS -- for every other caller. Exists because
+    _append_row_sigs() is not always the right signature set for a caller's own matching rules:
+    it includes dedupe._strong_sigs()'s state-wide parcel signature ("p"), which
+    ingest_new_county_sources.py's own apply_rows() deliberately excludes (a short parcel number,
+    such as Onslow NC's "801-154", can equal a parcel in an unrelated county; a caller with that
+    same false-match risk needs its own narrower signature function, not this one's broader
+    default). sig_fields lets such a caller's signature function read a field _APPEND_SIG_FIELDS
+    does not carry (e.g. `raw`, needed for a source-specific parcel signature) -- the thin Listing
+    for each existing row is still built via model_construct() from the row dict already in hand
+    for that one iteration, so passing more fields costs nothing beyond what this function already
+    holds in memory at that point.
+
     Returns {existing, candidates, added, already_on_board, added_by_source, skipped_by_source,
     total_after, written} -- when new_listings is empty, {existing: None, candidates: 0,
     added: 0, already_on_board: 0, added_by_source: {}, skipped_by_source: {}, written: False,
@@ -5344,9 +5361,11 @@ def append_new_rows(new_listings: list[Listing], summary: dict,
     # exists to avoid.
     _report_slim_drops(new_listings)
 
+    _sig_of = sig_fn or _append_row_sigs
+    _sig_fields = sig_fields or _APPEND_SIG_FIELDS
     cand_sigs: dict = collections.defaultdict(list)
     for i, li in enumerate(new_listings):
-        for sig in _append_row_sigs(li):
+        for sig in _sig_of(li):
             cand_sigs[sig].append(i)
     hit: dict[int, str] = {}
 
@@ -5366,7 +5385,12 @@ def append_new_rows(new_listings: list[Listing], summary: dict,
         existing_total += 1
         if cand_sigs and isinstance(rec, dict):
             src = str(rec.get("source") or "?")
-            for sig in _append_dict_sigs(rec):
+            if sig_fn is None:
+                row_sigs = _append_dict_sigs(rec)
+            else:
+                light = Listing.model_construct(**{k: rec.get(k) for k in _sig_fields})
+                row_sigs = _sig_of(light)
+            for sig in row_sigs:
                 for i in cand_sigs.get(sig, ()):
                     hit.setdefault(i, src)
         by_state[str(rec.get("state") or "").strip() or "unknown"] += 1

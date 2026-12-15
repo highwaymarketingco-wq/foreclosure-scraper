@@ -299,3 +299,81 @@ def test_all_candidates_already_on_board_writes_nothing(tmp_path):
     # nothing was rewritten -- board_highwater.json should not have been touched
     assert not (docs / "board_highwater.json").exists() or json.loads(
         (docs / "board_highwater.json").read_text())["count"] == 3
+
+
+# ===========================================================================
+# 5. sig_fn / sig_fields override (2026-12-14, for scripts/ingest_new_county_sources.py)
+# ===========================================================================
+
+def test_sig_fn_none_is_byte_identical_to_the_default(tmp_path):
+    """sig_fn=None must take the EXACT original code path (_append_dict_sigs on the raw rec),
+    not just an equivalent one -- confirmed by a scenario the default DOES dedupe via a strong
+    signature (same street+zip, no parcel on either side) still deduping with sig_fn passed as
+    None explicitly."""
+    docs = tmp_path / "docs"
+    wa.write_artifact([_lead(0, street_address="500 Elm St", zip_code="28052", parcel_id=None)],
+                      {"notes": "seed"}, docs_dir=docs)
+    stats = wa.append_new_rows(
+        [_lead(1, street_address="500 Elm St", zip_code="28052", parcel_id=None)],
+        {"notes": "t"}, docs_dir=docs, sig_fn=None, sig_fields=None)
+    assert stats["added"] == 0 and stats["already_on_board"] == 1
+
+
+def test_a_custom_sig_fn_excluding_the_state_wide_parcel_sig_is_used_instead_of_the_default(tmp_path):
+    """The exact false-match class _append_row_sigs()'s default would hit (dedupe._strong_sigs'
+    state-wide "p" signature: a short parcel number equal across two unrelated counties) --
+    ingest_new_county_sources.py's own apply_rows() deliberately excludes it via a narrower
+    sig_fn. Confirms the override actually changes which candidates are treated as new."""
+    from foreclosure_scraper.dedupe import _strong_sigs
+
+    def no_statewide_parcel(li):
+        return {li.dedupe_key()} | {s for s in _strong_sigs(li) if s[0] != "p"}
+
+    docs = tmp_path / "docs"
+    wake = _lead(0, parcel_id="801154", county="Wake", street_address=None, zip_code=None)
+    wa.write_artifact([wake], {"notes": "seed"}, docs_dir=docs)
+    onslow = _lead(1, parcel_id="801-154", county="Onslow", street_address=None, zip_code=None)
+
+    # Default sig_fn: the state-wide "p" signature IS included, so this WOULD be flagged a dup.
+    stats_default = wa.append_new_rows([onslow], {"notes": "t"}, docs_dir=docs)
+    assert stats_default["added"] == 0 and stats_default["already_on_board"] == 1
+
+    # Custom sig_fn excluding "p": correctly treated as a new, unrelated-county lead.
+    onslow2 = _lead(2, parcel_id="801-154", county="Onslow", street_address=None, zip_code=None)
+    stats_custom = wa.append_new_rows([onslow2], {"notes": "t"}, docs_dir=docs, sig_fn=no_statewide_parcel)
+    assert stats_custom["added"] == 1 and stats_custom["already_on_board"] == 0
+
+
+def test_sig_fields_lets_a_custom_sig_fn_read_a_field_outside_append_sig_fields(tmp_path):
+    """_APPEND_SIG_FIELDS has no `raw` -- a caller whose sig_fn reads li.raw (e.g. a source-
+    specific parcel id stashed there) needs sig_fields to carry it through to the thin
+    model_construct() built for each EXISTING row, not just the new ones (which the caller
+    already holds as full Listings). Uses `raw["tax_owed"]` (RAW_KEEP's "*" entry) so the
+    marker genuinely round-trips through write_artifact()'s own _slim_raw() allowlist, not
+    an invented key that would be silently dropped regardless of this override."""
+    def raw_marker_sig(li):
+        marker = ((li.raw or {}).get("tax_owed") or {}).get("marker")
+        return {("m", marker)} if marker else set()
+
+    docs = tmp_path / "docs"
+    existing = _lead(0, parcel_id=None, street_address=None, zip_code=None,
+                     raw={"tax_owed": {"marker": "X"}})
+    wa.write_artifact([existing], {"notes": "seed"}, docs_dir=docs)
+    rows = wa.read_board_records(docs)
+    assert rows[0]["raw"].get("tax_owed", {}).get("marker") == "X"  # sanity: it round-tripped
+
+    new = _lead(1, parcel_id=None, street_address=None, zip_code=None,
+               raw={"tax_owed": {"marker": "X"}})
+
+    # Without sig_fields, the thin existing-row Listing never gets `raw` at all -- the marker
+    # signature can't be seen on the existing side, so this would (wrongly, for this sig_fn)
+    # be added as new.
+    stats_no_fields = wa.append_new_rows([new], {"notes": "t"}, docs_dir=docs, sig_fn=raw_marker_sig)
+    assert stats_no_fields["added"] == 1
+
+    new2 = _lead(2, parcel_id=None, street_address=None, zip_code=None,
+                raw={"tax_owed": {"marker": "X"}})
+    stats_with_fields = wa.append_new_rows(
+        [new2], {"notes": "t"}, docs_dir=docs, sig_fn=raw_marker_sig,
+        sig_fields=wa._APPEND_SIG_FIELDS + ("raw",))
+    assert stats_with_fields["added"] == 0 and stats_with_fields["already_on_board"] == 1
