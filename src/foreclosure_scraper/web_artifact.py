@@ -6448,7 +6448,9 @@ def board_delete_hash_fields() -> tuple[str, ...]:
     return _MERGE_HASH_FIELDS
 
 
-def delete_rows(hashes: list[str], summary: dict, docs_dir: Path | str = "docs") -> dict:
+def delete_rows(hashes: list[str], summary: dict, docs_dir: Path | str = "docs",
+                *, allow_repeats: bool = False, dry_run: bool = False,
+                sample_out: list | None = None) -> dict:
     """Remove a SMALL, KNOWN set of EXISTING board rows entirely -- identified by
     row_identity_hash(), the SAME narrow "as scraped, rarely revised" content fingerprint
     merge_duplicate_rows() uses (see that function's docstring for why no single existing field,
@@ -6516,9 +6518,15 @@ def delete_rows(hashes: list[str], summary: dict, docs_dir: Path | str = "docs")
         return {"existing": None, "requested": 0, "matched": 0, "deleted": 0, "not_found": 0,
                 "written": False, "total_after": None}
 
+    # allow_repeats=True (count-aware mode): a hash listed N times means "remove N byte-identical
+    # copies of this row" -- the first N streamed matches are dropped, the rest are kept. Needed
+    # for exact-duplicate cleanup where copies share one row_identity_hash. Safety: each hash must
+    # match AT LEAST its requested count (else refuse). dry_run=True computes everything and
+    # returns stats WITHOUT writing; sample_out (list) receives (hash, kept_count, dropped_count).
+    want: collections.Counter = collections.Counter(hashes)
     seen_hashes: set = set()
     for h in hashes:
-        if h in seen_hashes:
+        if h in seen_hashes and not allow_repeats:
             raise ValueError(f"delete_rows: identity hash {h!r} appears more than once in "
                              f"`hashes` -- each row should be named once")
         seen_hashes.add(h)
@@ -6540,6 +6548,7 @@ def delete_rows(hashes: list[str], summary: dict, docs_dir: Path | str = "docs")
     by_source: collections.Counter = collections.Counter()
     existing_total = 0
     found: dict[str, int] = collections.defaultdict(int)   # hash -> match count, targets only
+    dropped_n: dict[str, int] = collections.defaultdict(int)
 
     for rec in _iter_board_records(docs):
         existing_total += 1
@@ -6552,15 +6561,22 @@ def delete_rows(hashes: list[str], summary: dict, docs_dir: Path | str = "docs")
         h = row_identity_hash(rec) if target_set else None
         if h in target_set:
             found[h] += 1
-            continue  # held (and its popped sidecar `d` discarded) -- the row is being deleted
+            if not allow_repeats or dropped_n[h] < want[h]:
+                dropped_n[h] += 1
+                continue  # held (and its popped sidecar `d` discarded) -- the row is being deleted
         by_state[str(rec.get("state") or "").strip() or "unknown"] += 1
         by_source[str(rec.get("source") or "").strip() or "unknown"] += 1
         details.append(d)
         listing_blobs.append(row_enc.encode(rec).encode("utf-8"))
 
     # --- verify EVERY requested hash resolved to EXACTLY one row before deciding anything ---
-    _missing = [h for h in hashes if found.get(h, 0) == 0]
-    _ambiguous = [h for h in hashes if found.get(h, 0) > 1]
+    if allow_repeats:
+        # every hash must still have at least as many copies as we were told to drop.
+        _missing = [h for h in want if found.get(h, 0) < want[h]]
+        _ambiguous = []
+    else:
+        _missing = [h for h in hashes if found.get(h, 0) == 0]
+        _ambiguous = [h for h in hashes if found.get(h, 0) > 1]
     if _missing or _ambiguous:
         raise BoardDeleteMismatch(
             f"delete_rows refused: {len(_missing)} hash(es) not found, {len(_ambiguous)} "
@@ -6571,7 +6587,7 @@ def delete_rows(hashes: list[str], summary: dict, docs_dir: Path | str = "docs")
             f"retrying. First few missing: {_missing[:5]}; first few ambiguous: {_ambiguous[:5]}"
         )
 
-    deleted = len(target_set)
+    deleted = sum(dropped_n.values()) if allow_repeats else len(target_set)
     total = existing_total - deleted
     assert total == len(listing_blobs) == len(details), (
         f"delete_rows internal invariant broken: total={total}, "
@@ -6582,6 +6598,12 @@ def delete_rows(hashes: list[str], summary: dict, docs_dir: Path | str = "docs")
         "existing": existing_total, "requested": len(hashes), "matched": deleted,
         "deleted": deleted, "not_found": 0, "written": False, "total_after": total,
     }
+
+    if sample_out is not None:
+        sample_out.extend((h, found[h], dropped_n[h]) for h in list(want)[:10])
+    if dry_run:
+        stats["dry_run"] = True
+        return stats
 
     # --- manifest count check (same corruption guard the other three writers run) ---
     _manifest_now = load_manifest(docs)

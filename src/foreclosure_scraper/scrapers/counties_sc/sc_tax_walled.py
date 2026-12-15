@@ -34,7 +34,7 @@ _COUNTY_SITES = {
     "georgetown": {
         "url": "https://www.georgetowncountytaxesonline.com",
         "state": "SC",
-        "gate": "turnstile",
+        "gate": "recaptcha",  # Google reCAPTCHA v2, not Turnstile
     },
 }
 
@@ -95,14 +95,61 @@ class ScTaxWalledScraper(BaseScraper):
                                     log.warning("sc_tax_walled.waf_failed",
                                                 county=county, error=str(exc)[:120])
 
-                            # Solve reCAPTCHA V2 via audio
+                            # Solve reCAPTCHA V2 via 2Captcha first (reliable), fallback to audio
                             if gate == "recaptcha" or "g-recaptcha" in content.lower():
+                                gate_cleared = False
                                 try:
-                                    from ...enrichment_recaptcha_audio import solve_recaptcha_v2
-                                    solved = await solve_recaptcha_v2(page)
-                                    if solved:
-                                        await page.wait_for_load_state("networkidle", timeout=15000)
-                                        content = await page.content()
+                                    import os
+                                    from ...enrichment_2captcha import solve_recaptcha_v2 as solve_2captcha
+                                    
+                                    has_2captcha = bool(os.environ.get("TWOCAPTCHA_API_KEY") or 
+                                                      os.path.exists(os.path.expanduser("~/.secrets/2captcha_api_key.txt")) or
+                                                      os.path.exists(".secrets/2captcha_api_key.txt"))
+                                    
+                                    if has_2captcha:
+                                        log.info("sc_tax_walled.trying_2captcha", county=county)
+                                        # Extract site key
+                                        site_key = await page.evaluate("""() => {
+                                            const el = document.querySelector('[data-sitekey]');
+                                            return el ? el.getAttribute('data-sitekey') : null;
+                                        }""")
+                                        
+                                        if site_key:
+                                            current_url = page.url
+                                            token = await solve_2captcha(site_key, current_url)
+                                            
+                                            if token:
+                                                # Inject token
+                                                await page.evaluate(f'''
+                                                    document.getElementById("g-recaptcha-response").innerHTML = "{token}";
+                                                    if (typeof grecaptcha !== 'undefined') {{
+                                                        grecaptcha.getResponse = function() {{ return "{token}"; }};
+                                                    }}
+                                                ''')
+                                                # Try callback
+                                                try:
+                                                    await page.evaluate(
+                                                        "(t) => { if (typeof onCaptchaCompleted === 'function') onCaptchaCompleted(t); }",
+                                                        token)
+                                                except Exception:
+                                                    pass
+                                                log.info("sc_tax_walled.2captcha_success", county=county)
+                                                gate_cleared = True
+                                                await page.wait_for_load_state("networkidle", timeout=15000)
+                                                content = await page.content()
+                                            else:
+                                                log.warning("sc_tax_walled.2captcha_no_token", county=county)
+                                        else:
+                                            log.warning("sc_tax_walled.no_sitekey", county=county)
+                                    
+                                    # Fallback to audio solver
+                                    if not gate_cleared:
+                                        log.info("sc_tax_walled.trying_audio", county=county)
+                                        from ...enrichment_recaptcha_audio import solve_recaptcha_v2
+                                        solved = await solve_recaptcha_v2(page)
+                                        if solved:
+                                            await page.wait_for_load_state("networkidle", timeout=15000)
+                                            content = await page.content()
                                 except Exception as exc:
                                     log.warning("sc_tax_walled.recaptcha_failed",
                                                 county=county, error=str(exc)[:120])

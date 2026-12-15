@@ -157,6 +157,13 @@ SEARCH_URL = f"{BASE}/search/commonsearch.aspx?mode=realprop"
 
 MULTIYEAR_KEY = "multi_year_delinquent_tax"
 TWO_YEAR_KEY = "two_year_delinquent"
+# Stamped on a real, stable negative answer (parcel_not_found/ambiguous_parcel/no_bills -- the
+# same three statuses the worker's own circuit breaker below treats as "a real answer, not a
+# fetch error") so a row that will never resolve differently stops being re-eligible every
+# round/invocation. Deliberately NOT stamped on a transient error (search_http_*, detail_http_*,
+# fetch_failed) -- those should keep retrying on a later run. Mirrors
+# enrichment_randolph_multiyear_tax.py's CHECKED_KEY sibling pattern.
+CHECKED_KEY = "_rowan_mydt_checked"
 SOURCE_SLUG = "enrichment_rowan_multiyear_tax"
 STATE = "NC"
 COUNTY = "Rowan"
@@ -326,7 +333,11 @@ def _county_key(li: Listing) -> str:
 def _already_done(li: Listing) -> bool:
     if not isinstance(li.raw, dict):
         return False
-    return isinstance(li.raw.get(MULTIYEAR_KEY), dict) or isinstance(li.raw.get(TWO_YEAR_KEY), dict)
+    return (
+        isinstance(li.raw.get(MULTIYEAR_KEY), dict)
+        or isinstance(li.raw.get(TWO_YEAR_KEY), dict)
+        or bool(li.raw.get(CHECKED_KEY))
+    )
 
 
 def _eligible(li: Listing) -> bool:
@@ -440,8 +451,12 @@ async def enrich_rowan_multiyear_tax(listings: Iterable[Listing],
                 if status != "ok":
                     bucket = status if status in stats else "errors"
                     await bump(bucket if bucket in stats else "errors")
-                    consec_fail = 0 if status in ("parcel_not_found", "ambiguous_parcel", "no_bills") \
-                        else consec_fail + 1
+                    is_real_answer = status in ("parcel_not_found", "ambiguous_parcel", "no_bills")
+                    consec_fail = 0 if is_real_answer else consec_fail + 1
+                    if is_real_answer:
+                        if not isinstance(li.raw, dict):
+                            li.raw = {}
+                        li.raw[CHECKED_KEY] = status
                     if BREAKER_FAILS and consec_fail >= BREAKER_FAILS:
                         tripped = True
                         await bump("circuit_open")

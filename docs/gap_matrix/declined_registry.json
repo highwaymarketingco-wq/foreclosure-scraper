@@ -6865,6 +6865,54 @@
       "reason": "Berkeley County SC's probate portal is a PAID certified-copy ORDER form that requires both spouses' names already known before it will even run a search -- the same confirmation-only shape as Richland (not a discovery search like Greenville's/Anderson's), but weaker: Richland's own equivalent search is free, this one carries a certified-copy fee just to search. Not independently useful enough to build given Richland's own cheaper, already-built equivalent covers the same confirmation-only role. Not re-proposed without a materially different (free, or genuinely single-party-searchable) mechanism.",
       "confirmed_date": "2026-12-03",
       "confidence": "medium"
+    },
+    {
+      "state": "SC",
+      "county": "Chester",
+      "column": "atty_probate_case",
+      "reason": "southcarolinaprobate.net lists Chester in its county dropdown (a courthouse-wide list of every court that COULD participate), but Chester's Clerk of Court does not actually post its case data through this aggregator -- live re-confirmed 2026-12-04: real search postbacks (not just loading the form) for 3 common surnames (Smith, Johnson, Williams) returned 0 results, matching the same 0-result finding already documented in sc_probate_net.py's own docstring from 2026-10-02. Being listed in the dropdown is not evidence of real data; an external AI research pass mistook the two for each other and called this 'a genuinely huge discovery' without ever submitting an actual search. Chester remains walled on chester.sc.gov's WAF with no working free alternative.",
+      "confirmed_date": "2026-12-04",
+      "confidence": "high"
+    },
+    {
+      "state": "SC",
+      "county": "Kershaw",
+      "column": "atty_probate_case",
+      "reason": "Same false-lead shape as Chester (see that entry): southcarolinaprobate.net lists Kershaw in its dropdown, but Kershaw's Clerk of Court does not feed this aggregator -- live re-confirmed 2026-12-04, 0 results across 3 common surnames (Smith, Johnson, Williams), matching sc_probate_net.py's own 2026-10-02 finding. Kershaw remains walled on www.kershaw.sc.gov with no working free alternative.",
+      "confirmed_date": "2026-12-04",
+      "confidence": "high"
+    },
+    {
+      "state": "NC",
+      "county": "Yancey",
+      "column": "multi_year_delinquent_tax",
+      "reason": "Same tax-bill portal as this county's already-confirmed tax_aging_surfaced finding (confirmed_date 2026-12-03): the only real delinquent-tax host is yancey.webtaxpay.com, which redirects (2 hops) to secure.webtaxpay.com/challenge.php, a Cloudflare Turnstile \"Verification Required\" bot-check page (same sitekey 0x4AAAAAACoWm_SuwAyz1JDk already confirmed bot-walled for Mitchell and Franklin counties NC on this same vendor). The CAMA host (yancey.ias-clt.com, enrichment_yancey_cama.py) has no delinquent/balance/paid/bill/collector field at all (22-field schema checked, zero match) -- there is no second host to fall back to for multi-year or two-year delinquent depth either. Housekeeping entry extending the proven tax_aging_surfaced dead end to its sibling tax-depth columns, not a new investigation.",
+      "confirmed_date": "2026-12-08",
+      "confidence": "high"
+    },
+    {
+      "state": "NC",
+      "county": "Yancey",
+      "column": "two_year_delinquent",
+      "reason": "Same tax-bill portal as this county's already-confirmed tax_aging_surfaced finding (confirmed_date 2026-12-03): the only real delinquent-tax host is yancey.webtaxpay.com, which redirects (2 hops) to secure.webtaxpay.com/challenge.php, a Cloudflare Turnstile \"Verification Required\" bot-check page (same sitekey 0x4AAAAAACoWm_SuwAyz1JDk already confirmed bot-walled for Mitchell and Franklin counties NC on this same vendor). The CAMA host (yancey.ias-clt.com, enrichment_yancey_cama.py) has no delinquent/balance/paid/bill/collector field at all (22-field schema checked, zero match) -- there is no second host to fall back to for multi-year or two-year delinquent depth either. Housekeeping entry extending the proven tax_aging_surfaced dead end to its sibling tax-depth columns, not a new investigation.",
+      "confirmed_date": "2026-12-08",
+      "confidence": "high"
+    },
+    {
+      "state": "SC",
+      "county": "Barnwell",
+      "column": "prior_deed_ref",
+      "reason": "Live-verified 2026-12-08 against ParcelData_ExportFeatures/FeatureServer/2 (same layer gis_fill.SC_FILL['Barnwell'] already uses): Prev_Deed_Ref non-blank on 13,926 of 16,803 parcels, F2Prev_Deed_Ref on 11,039 -- so the data is not sparse. Declined anyway because it does not fit cleanly: (a) values are free-text, not book/page -- in a 2,000-row sample ~78% are bare digit strings with book and page run together (e.g. '122185', '1285182', '81276': split point unknowable), ~13% are markers ('DEATHDATE','DHECRECORD','DEATH'), ~9% are estate-file style ('15-F557','17-M469'); (b) gis_fill.py is a per-county hardcoded SC_FILL spec whose only deed output is raw['county_deed_ref']{book,page,date} (via book_page()/parse_combined()), read by lawyer_lane for the CURRENT deed -- there is no prior-deed target, and forcing these in would put wrong book/page on atty_deed_ref; (c) Deed_Book/Deed_Page already supply the current deed ref and are wired. The nearest home would be enrichment_deed_chain.py (prior_owner/chain), a separate offline enricher, and Prev_Owner (not Prev_Deed_Ref) is the useful field there. No code written, no board write.",
+      "confirmed_date": "2026-12-08",
+      "confidence": "high"
+    },
+    {
+      "state": "NC",
+      "county": "Montgomery",
+      "column": "atty_tax_verified_confirmed",
+      "reason": "Hermes task t_a1fbfb2b: exhaustive check of Montgomery County NC webgis.net ArcGIS deployment for a tax-delinquency field. Enumerated all 48 layers on the county webgis.net MapServer plus every sibling service on the same host -- no delinquent-tax, tax-bill, or payment-status field anywhere in the schema (parcel/ownership/valuation layers only). No separate county tax-collection portal surfaced either. Confirmed no-source, not walled: the data is not published on any ArcGIS endpoint this county operates, as opposed to being present but access-blocked.",
+      "confirmed_date": "2026-12-09",
+      "confidence": "high"
     }
   ]
 }

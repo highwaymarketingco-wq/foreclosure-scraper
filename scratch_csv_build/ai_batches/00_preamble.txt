@@ -1,0 +1,37 @@
+ROUND 3 PREAMBLE -- read this once, applies to every data batch that follows in
+this message and the ones after it. Do not repeat this back to me; just apply it.
+
+HARD CONSTRAINTS (every row, every status):
+Never propose solving or bypassing a CAPTCHA, login wall, or paid-access requirement. Never propose a source that requires a login or payment just to VIEW results (a login only to order a certified copy, after a free search already confirmed a match, is fine). Always personally verify a URL is live before including it -- never guess or assume from a search snippet or your own training knowledge. State plainly if a county genuinely has no free public source for this data, rather than forcing a weak or paid substitute. This is a RETRY pass: every row here was already reviewed once before -- give it real, fresh effort, not a repeat of whatever was said last time.
+
+Each data batch below is plain rows. The columns, in order, are:
+STATE | COUNTY (or COUNTIES: list, when several share one identical reason) | COLUMN | EST_ROWS_AFFECTED | KNOWN_ISSUE | SOURCE_ON_FILE | NEXT_ACTION_ON_FILE
+
+Every batch is tagged with its STATUS at the top. What that status means and
+what I need back for rows under it:
+
+=== STATUS = WALLED ===
+RETRY: a real source for this exact county/column IS known, but it is technically blocked (see known_issue for the specific wall). Do NOT suggest solving or bypassing that wall (no CAPTCHA-solving, no credential/login workarounds, no paid-access tricks). Find a COMPLETELY DIFFERENT, free, unauthenticated source with the same or equivalent data for this county/column. If you cannot find a genuine alternative, say so plainly rather than re-proposing a way around the known wall.
+GOOD ANSWER LOOKS LIKE: A different, genuinely free URL for equivalent data -- or an honest 'no alternative found'.
+
+=== STATUS = DECLINED ===
+DO NOT RETRY THE SAME THING: this has ALREADY been investigated and confirmed dead, walled, or otherwise unusable for the specific reason in known_issue -- a prior round may have already suggested something here that turned out wrong; do not re-propose the same URL or approach, it has already been verified not to work. Only respond on this row if you can identify a GENUINELY DIFFERENT source or approach that the stated reason does not already rule out.
+GOOD ANSWER LOOKS LIKE: Either nothing (if you agree it's a dead end), or a genuinely new source/approach not already ruled out.
+
+=== STATUS = BUILT-NOT-VERIFIED ===
+RETRY: working code already exists for this column, built against the source named in source_on_file -- the work needed is to INDEPENDENTLY confirm that source is genuinely live and matches what the code expects (not to find a new source or write new code). Open the URL yourself and state exactly what you found.
+GOOD ANSWER LOOKS LIKE: Confirmation the named source is live today and matches the column's data (or a note that it has changed/died).
+
+=== STATUS = NO SOURCE KNOWN ===
+RETRY: no usable source has been identified for this county/column yet. Research it directly and propose a SPECIFIC, real, live, free source -- an exact URL, not a general website name. You must personally open/query the URL yourself before proposing it (not infer from a search-result snippet) and state exactly what you saw: real data for this county, no login, no CAPTCHA, no payment required to view results.
+GOOD ANSWER LOOKS LIKE: A specific URL you personally opened, plus a one-line description of real data you saw there.
+
+=== STATUS = SOURCED-NOT-BUILT ===
+RETRY: a candidate source is already identified (see source_on_file) -- the work needed is NOT to find a new source, it is to CONFIRM this exact source is still live today and describe its real structure: what fields/data it actually shows, how to search or query it, and whether it needs a login or CAPTCHA (if the known source turns out dead or walled, say so and look for a genuine alternative instead).
+GOOD ANSWER LOOKS LIKE: Confirmation the named source is live today, with its real search/query mechanics described.
+
+There will be several numbered batches after this, all for ROUND 3. Work through
+each one and reply grouped the same way (by status, then by county/column) so I
+can match your answers back to the row. For "declined" rows, only reply if you
+have a genuinely new angle -- silence/skip is a valid answer if you agree it's
+still dead.
