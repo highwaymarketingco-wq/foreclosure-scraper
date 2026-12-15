@@ -965,6 +965,14 @@ Four files a running job owns are shipped as patches, not applied: `run_daily_vi
 
     Net for this batch: 1 real registration landed (code + tests, not just research), 1 real-but-stale mechanism documented precisely rather than lumped in as a plain dead end, 2 clean dead ends confirmed by direct crawl.
 
+104. **DONE (2026-12-15) — jail_booking: finished the shared Albemarle District Jail Zuercher portal cluster item 103 started. Sibling reviewed item 103's Chowan registration, confirmed it as a legitimate judgment call (not an overreach), and asked for the same treatment on the 3 bonus counties that pull had surfaced but left unregistered: Camden, Gates, Tyrrell. Registered all 3, same zero-new-code pattern as Chowan/Craven/Martin.**
+
+    Fresh-reconfirmed independently this round (re-POSTed the real API again, not reused from item 103's numbers, since portal data can shift) — counts matched exactly: **Camden County Sheriff's Office (12 records), Gates County Sheriff's Office (2), Tyrrell County Sheriff's Office (2)**. Camden and Gates were both named in this file's own comments since the portal was first explored (Camden in the original Pasquotank entry, Gates in the Perquimans entry alongside Chowan) but never registered; Tyrrell has no prior mention anywhere in this codebase — a genuinely new find.
+
+    Added all 3 as `("NC", county, "zuercher", "pasquotank-911-nc")` tuples to both `jail_bookings.ROSTERS` and `enrichment_jail_bookings.ROSTERS`, with matching comments in both files. Added `tests/test_jail_bookings_camden_gates_tyrrell_sync.py` (parametrized across all 3 counties, mirroring the Chowan/Martin sync-test pattern, no network) and updated `test_jail_bookings_chowan_sync.py`'s own guard test (it previously asserted these 3 were deliberately NOT registered; now asserts they ARE, since that's no longer true). Full `-k jail_booking` suite: **405 passed, 1 pre-existing skip, zero failures** (up from 394 before this round).
+
+    This closes out the full cluster this portal was hiding: 8 counties now registered on one shared Zuercher instance — Pasquotank, Perquimans, Craven, Martin, Chowan, Camden, Gates, Tyrrell — all zero-new-fetcher-code additions, each independently live-verified before being added.
+
 Retained from the previous edition. Re-probe before believing a "dead" entry (`docs/MASTER_GAPS_WALLS_AND_MANUAL_LANES.md` rule 4).
 
 - PACER: paid. CourtListener covers bankruptcy.

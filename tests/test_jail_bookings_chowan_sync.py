@@ -14,8 +14,8 @@ subdomain Pasquotank/Craven/Martin already use.
 
 The same live pull also showed three more unregistered agencies on this portal (Camden 12
 records, Gates 2, and a previously-undocumented Tyrrell 2) -- flagged in the jail_bookings.py
-ROSTERS comment for a future pass, not registered here, since this sync was scoped to Chowan
-specifically.
+ROSTERS comment for a future pass at the time, not registered in this file. They were
+registered in a follow-up round the same night; see test_jail_bookings_camden_gates_tyrrell_sync.py.
 
 These tests cover the WIRING (ROSTERS registration in both files + the already-generic
 zuercher dispatch + match_rosters consuming the real _fetch_zuercher/_split_zuercher_name
@@ -56,16 +56,15 @@ def test_chowan_shares_the_exact_pasquotank_subdomain_not_a_different_guess():
     assert zuercher_entries[("NC", "Chowan")] == PASQUOTANK_SUBDOMAIN
 
 
-def test_camden_gates_tyrrell_were_flagged_but_not_registered_this_round():
+def test_camden_gates_tyrrell_are_also_now_registered():
     # The same live pull that confirmed Chowan also showed Camden (12 records), Gates (2) and
-    # Tyrrell (2) as real, unregistered agencies on this same portal -- left for a future pass
-    # (this sync was scoped to Chowan specifically), so none of them should have a ROSTERS
-    # entry yet. If a later round registers one, update/remove the relevant assertion here
-    # rather than treating this test as a reason not to.
+    # Tyrrell (2) as real agencies on this same portal. Registered in a same-night follow-up
+    # round (see test_jail_bookings_camden_gates_tyrrell_sync.py for the full wiring coverage);
+    # this test just guards that this file's own ROSTERS lists reflect that.
     for county in ("Camden", "Gates", "Tyrrell"):
         entry = ("NC", county, "zuercher", PASQUOTANK_SUBDOMAIN)
-        assert entry not in ej.ROSTERS
-        assert entry not in scraper.ROSTERS
+        assert entry in ej.ROSTERS
+        assert entry in scraper.ROSTERS
 
 
 def _zuercher_rec(**overrides):

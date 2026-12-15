@@ -435,6 +435,18 @@ ROSTERS = [
     # itself). Named in the Perquimans comment above since this portal was first explored, but
     # never actually registered until now. Zero new fetcher code, same subdomain.
     ("NC", "Chowan", "zuercher", "pasquotank-911-nc"),
+    # Camden NC -- same joint Albemarle District Jail portal, confirmed live 2026-12-15 (fresh
+    # re-check, not reused from the Chowan pull): "Camden County Sheriff's Office", 12 current
+    # records. Named since this portal was first explored but never registered until now. Zero
+    # new fetcher code.
+    ("NC", "Camden", "zuercher", "pasquotank-911-nc"),
+    # Gates NC -- same joint Albemarle District Jail portal, confirmed live 2026-12-15 (fresh
+    # re-check): "Gates County Sheriff's Office", 2 current records. Zero new fetcher code.
+    ("NC", "Gates", "zuercher", "pasquotank-911-nc"),
+    # Tyrrell NC -- same joint Albemarle District Jail portal, a genuinely new find (not named
+    # in any prior comment), confirmed live 2026-12-15: "Tyrrell County Sheriff's Office", 2
+    # current records. Zero new fetcher code.
+    ("NC", "Tyrrell", "zuercher", "pasquotank-911-nc"),
     ("NC", "Cabarrus", "p2c_jqgrid", "https://onlineservices.cabarruscounty.us/p2c"),
     ("NC", "Iredell", "p2c_jqgrid", "https://p2c.iredellcountync.gov"),
     ("SC", "Kershaw", "zuercher", "kershaw-so-sc"),

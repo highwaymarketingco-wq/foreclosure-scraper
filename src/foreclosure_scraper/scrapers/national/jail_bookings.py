@@ -404,6 +404,28 @@ ROSTERS: list[tuple[str, str, str, str]] = [
     # was Chowan specifically, not a full audit of this portal's registry gaps.
     ("NC", "Chowan", "zuercher", "pasquotank-911-nc"),
 
+    # Camden NC -- same joint Albemarle District Jail portal, named in the Pasquotank comment
+    # above since this portal was first explored ("this portal is joint, so it likely also
+    # covers Camden County NC bookings if that's ever useful") but never itself registered.
+    # Fresh live-reconfirmation 2026-12-15 (re-POSTed independently of the Chowan check above,
+    # not reused from it): exact string "Camden County Sheriff's Office", 12 current records.
+    # Zero new fetcher code, same subdomain.
+    ("NC", "Camden", "zuercher", "pasquotank-911-nc"),
+
+    # Gates NC -- same joint Albemarle District Jail portal, named in the Perquimans comment
+    # above since this portal was first explored but never itself registered. Fresh
+    # live-reconfirmation 2026-12-15: exact string "Gates County Sheriff's Office", 2 current
+    # records (same count the Chowan-discovery pull saw, re-verified independently this round
+    # rather than trusted). Zero new fetcher code, same subdomain.
+    ("NC", "Gates", "zuercher", "pasquotank-911-nc"),
+
+    # Tyrrell NC -- same joint Albemarle District Jail portal. Unlike Camden/Gates, never named
+    # in any prior comment on this portal -- a genuinely new discovery from the 2026-12-15
+    # Chowan-registration pull, fresh-reconfirmed independently this round: exact string
+    # "Tyrrell County Sheriff's Office", 2 current records. Zero new fetcher code, same
+    # subdomain.
+    ("NC", "Tyrrell", "zuercher", "pasquotank-911-nc"),
+
     # Cabarrus NC — CentralSquare P2C jqGrid (classic ASP.NET/jqGrid; this instance's own footer
     # still reads "powered by Superion's P2C engine", Superion being the pre-merger predecessor
     # brand of CentralSquare -- same engine lineage as Cleveland/Lincoln above) (found via live
