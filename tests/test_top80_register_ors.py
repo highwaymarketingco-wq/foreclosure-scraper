@@ -309,7 +309,9 @@ def test_source_status_reads_a_column_verdict_from_the_register_block():
 def test_matrix_verdicts_for_the_register_group():
     m = {(c["state"], c["county"]): c for c in json.loads(
         (REPO / "docs/county_records/county_records_matrix.json").read_text())["counties"]}
-    assert m[("SC", "charleston")]["rod"]["access"] == "captcha"
+    # Corrected 2026-12-03: the earlier reCAPTCHA claim did not hold up against the real flow
+    # (rod/sc_charleston.py, commit c9a503a9) -- the only gate is a disclaimer checkbox.
+    assert m[("SC", "charleston")]["rod"]["access"] == "disclaimer_click"
     assert m[("NC", "moore")]["rod"]["access"] == "blocked"
     for co in ("guilford", "forsyth"):
         assert m[("NC", co)]["rod"]["column_access"]["marriage_license"] == "login"
