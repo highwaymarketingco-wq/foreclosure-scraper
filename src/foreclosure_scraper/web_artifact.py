@@ -35,9 +35,16 @@ from typing import Callable, Iterator
 import structlog
 
 from . import board_parts as _bp
+from . import log_redact
 from .board_parts import BoardIntegrityError  # noqa: F401  (one class: re-exported here)
 from .models import Listing
 from .stale_link_fallback import annotate_stale_links
+
+# main.py already does this for its own run, but every other entry point in this
+# project (scripts/*.py) imports web_artifact without ever going through main.py's
+# startup -- install() here gives all of them the same protection against the
+# 2026-10-06 API-key-in-logs incident (log_redact.py), not just main.run().
+log_redact.install()
 
 log = structlog.get_logger()
 
