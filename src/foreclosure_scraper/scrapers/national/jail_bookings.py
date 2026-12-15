@@ -794,6 +794,25 @@ ROSTERS: list[tuple[str, str, str, str]] = [
     # for the live-verified link mechanism, PDF shape, and staleness-gate rationale.
     ("SC", "Newberry", "newberry_pdf_bulletin",
      "https://www.newberrycounty.gov/sheriffs-office/newberry-county-detention-center/inmate-search"),
+
+    # Caldwell County NC -- jail research round, batch incl. Caldwell/Franklin/
+    # Chatham/Dare (2026-12-15). A stable CivicPlus DocumentCenter link
+    # ("Current Inmates -- List of Current Inmates (PDF)") sits right on the
+    # county's own Detention page and serves the SAME "Daily In Custody Report
+    # by Facility" report software Orange NC uses -- confirmed by more than a
+    # similar-looking layout: identical report title, identical "User: ...
+    # MM/DD/YYYY HH:MM:SS" banner shape, and the identical internal template
+    # code "jincst3" printed in the page footer (Orange's own docstring notes
+    # this same code; Caldwell's PDF prints it byte-for-byte). Unlike Orange's
+    # Wix flipbook widget or Newberry's changing "View the latest bookings"
+    # button, this county's own DocumentCenter URL IS the stable, permanent
+    # link -- no live-URL-discovery handshake needed, just a direct GET. See
+    # _fetch_caldwell_pdf's own docstring for the full column-bounds rationale
+    # (this county's own x0 pixel positions, not copied from Orange's). Live-
+    # verified 2026-12-15: HTTP 200, 16 pages, 175 total bk#-anchored records,
+    # report_ts 12/14/2026 06:03:43 (same-day minus one at verification time).
+    ("NC", "Caldwell", "caldwell_pdf",
+     "https://caldwellcountync.org/DocumentCenter/View/1696/List-of-Current-Inmates-PDF"),
 ]
 
 # ROUND 15 DCN WIDENING + NEWLY-LIVE-PORTAL RECHECK (2026-11-17) -- gap_matrix
@@ -5425,6 +5444,260 @@ async def _fetch_newberry_pdf_bulletin(target: str) -> list[dict]:
     return out
 
 
+# ---------------------------------------------------------------------------
+# Caldwell County NC -- same report software as Orange NC's "Daily In Custody
+# Report by Facility" (same title, same "User: ... MM/DD/YYYY HH:MM:SS" banner
+# shape, same internal template code "jincst3" printed in the page footer --
+# confirmed byte-for-byte identical text, not just a similar-looking layout),
+# but published differently: a STABLE direct PDF link
+# (caldwellcountync.org/DocumentCenter/View/1696/List-of-Current-Inmates-PDF,
+# a CivicPlus DocumentCenter URL) sitting right on the county's own Detention
+# page, rather than Orange's Wix flipbook widget or Newberry's "View the latest
+# bookings" button whose href changes on every republish. No handshake/live-URL
+# discovery step needed here -- `target` IS the PDF.
+# ---------------------------------------------------------------------------
+
+_CALDWELL_REPORT_TS_RE = re.compile(
+    r"User:.*?(\d{2}/\d{2}/\d{4})\s+(\d{2}:\d{2}:\d{2})")
+_CALDWELL_DOCKET_RE = re.compile(r"\b\d{2}[A-Z]{2,4}[A-Z0-9\-]{2,}\b")
+_CALDWELL_BOND_RE = re.compile(r"\$[\d,]+")
+# Same 3-day gate as Orange NC's identical report software/title implies the
+# same daily-republish cadence; live-verified 2026-12-15, report_ts same-day
+# minus one (generated 12/14/2026 06:03:43).
+_CALDWELL_MAX_STALE_DAYS = 3
+
+# Column x0 boundaries in this PDF's fixed-position text layout (same
+# "no real table structure" situation as Orange's own report -- pdfplumber's
+# find_tables() returns zero here too). Derived from the live header row plus
+# many sampled data rows across all 16 pages of the 2026-12-15 verification
+# fetch (175 total bk#-anchored records) -- NOT copied from Orange's own
+# _ORANGE_COL_BOUNDS, whose absolute pixel values don't carry over (different
+# page margins): Name words top out at x0=131 (longest observed: "...Lee Jr"),
+# next column (A/J) starts at 154.4; A/J is a single letter, R/S's two letters
+# (race then sex) sit at 167.2 and ~177-179; Bk# is a bare 5-digit number at
+# 193.4 (attorney name would share this same column if ever populated -- not
+# observed on any of the 175 sampled rows -- discarded same as Orange); the
+# Charge(s) column always starts exactly at 302.9 (confirmed against the
+# header's own "Charge(s)" label, same x0); Booked Date always starts exactly
+# at 637.4 (confirmed against the header's own "Booked" label) -- the 300-630
+# charge upper bound has real headroom below that: a charge's own embedded
+# /Crt Date sub-field can land as far right as x0=600.6 (e.g. a short charge
+# like "Fail To Appear Misdemeanor / CCSO / PRET / ... / 01/14/2027"), still
+# comfortably short of 630; Booked Time (a bare 4-digit HHMM, max x0 seen
+# 689.2) and Days In Custody (converted to a bare 1-4 digit number, min x0
+# seen 732.4) have a wide, safe 690-732 gap for their boundary.
+_CALDWELL_COL_BOUNDS = [
+    ("name", 0, 152),
+    ("aj", 152, 165),
+    ("race", 165, 173),
+    ("sex", 173, 193),
+    ("bk", 193, 300),
+    ("charge", 300, 630),
+    ("booked_date", 630, 685),
+    ("booked_time", 685, 715),
+    ("days", 715, 10_000),
+]
+
+_CALDWELL_BANNER_RES = [
+    re.compile(r"^User:"),
+    re.compile(r"^Daily In Custody Report by Facility"),
+    re.compile(r"^Facility:"),
+    re.compile(r"^Days\s*In\s*$"),
+    re.compile(r"^Name\s+A/J\s+R/S\s+Bk"),
+    re.compile(r"Page\s+\d+\s*$"),  # catches the "jincst3 Page N" footer too
+]
+
+
+def _caldwell_col_for(x0: float) -> str:
+    for name, lo, hi in _CALDWELL_COL_BOUNDS:
+        if lo <= x0 < hi:
+            return name
+    return "charge"
+
+
+def _caldwell_bucket(line: list[dict]) -> dict[str, str]:
+    buckets: dict[str, list[dict]] = {}
+    for w in line:
+        buckets.setdefault(_caldwell_col_for(w["x0"]), []).append(w)
+    return {
+        col: " ".join(w["text"] for w in sorted(ws, key=lambda w: w["x0"]))
+        for col, ws in buckets.items()
+    }
+
+
+def _parse_caldwell_pdf(pdf_bytes: bytes) -> tuple[list[dict], datetime | None]:
+    """Pure: parse Caldwell NC's 'Daily In Custody Report by Facility' PDF.
+
+    Same algorithm as Orange NC's `_parse_orange_pdf` (a row is a NEW record iff
+    its 'bk' column is a bare 3-8 digit number; every other row folds into the
+    current record's name/charge continuation; `current` is never reset per page
+    so a record correctly spans page breaks) -- reuses the generic, county-
+    agnostic `_orange_group_lines`/`_orange_line_text` row-clustering helpers
+    directly rather than redefining them, since neither contains any
+    Orange-specific logic. Only the column bucketing (`_caldwell_bucket`, using
+    this county's own verified x0 bounds) and the banner/facility regexes are
+    Caldwell-specific.
+
+    Returns (records, report_ts) -- report_ts is parsed from the PDF's own
+    "User: <name> MM/DD/YYYY HH:MM:SS" banner on page 1, used by the caller to
+    gate staleness before trusting this as "current detainees".
+    """
+    import io
+
+    import pdfplumber
+
+    records: list[dict] = []
+    current: dict | None = None
+    facility: str | None = None
+    report_ts: datetime | None = None
+
+    with pdfplumber.open(io.BytesIO(pdf_bytes)) as pdf:
+        for page_no, page in enumerate(pdf.pages):
+            words = page.extract_words(use_text_flow=False, keep_blank_chars=False)
+            if not words:
+                continue
+            for line in _orange_group_lines(words):
+                full_text = _orange_line_text(line)
+                if any(r.search(full_text) for r in _CALDWELL_BANNER_RES):
+                    if page_no == 0 and report_ts is None:
+                        tm = _CALDWELL_REPORT_TS_RE.search(full_text)
+                        if tm:
+                            try:
+                                report_ts = datetime.strptime(
+                                    f"{tm.group(1)} {tm.group(2)}", "%m/%d/%Y %H:%M:%S")
+                            except ValueError:
+                                report_ts = None
+                    fm = re.match(r"^Facility:\s*(.+)$", full_text)
+                    if fm:
+                        facility = fm.group(1).strip()
+                    continue
+
+                cols = _caldwell_bucket(line)
+                bk = (cols.get("bk") or "").strip()
+                if re.fullmatch(r"\d{3,8}", bk):
+                    if current is not None:
+                        records.append(current)
+                    current = {
+                        "name_parts": [cols.get("name", "").strip()],
+                        "aj": cols.get("aj", "").strip(),
+                        "race": cols.get("race", "").strip() or None,
+                        "sex": cols.get("sex", "").strip() or None,
+                        "book_id": bk,
+                        "charges": [cols.get("charge", "").strip()] if cols.get("charge") else [],
+                        "booked_date": re.sub(r"^[/\s]+", "", cols.get("booked_date", "")).strip(),
+                        "booked_time": cols.get("booked_time", "").strip(),
+                        "facility": facility,
+                    }
+                elif current is not None:
+                    nm = cols.get("name", "").strip()
+                    if nm:
+                        current["name_parts"].append(nm)
+                    ch = cols.get("charge", "").strip()
+                    if ch:
+                        current["charges"].append(ch)
+        if current is not None:
+            records.append(current)
+
+    for rec in records:
+        parts = rec.pop("name_parts")
+        first_line = parts[0] if parts else ""
+        rest = " ".join(p for p in parts[1:] if p)
+        rec["raw_name"] = f"{first_line} {rest}".strip() if rest else first_line
+
+    return records, report_ts
+
+
+def _caldwell_record_to_dict(rec: dict) -> dict | None:
+    """Convert one parsed PDF row into this scraper's common inmate-dict schema.
+    Same mapping as Orange's own `_orange_record_to_dict` -- only the upstream
+    parse differs, not this schema."""
+    parts = _split_comma_name(rec["raw_name"])
+    if not parts:
+        return None
+    last, first = parts
+    middle = _comma_middle(rec["raw_name"]) or None
+
+    charges = [c for c in rec.get("charges", []) if c]
+    charge = (charges[0] if charges else "")[:_CHARGE_CAP]
+    other_charges = "; ".join(charges[1:])[:_CHARGE_CAP] if len(charges) > 1 else None
+
+    docket_m = _CALDWELL_DOCKET_RE.search(charge)
+    bond_m = None
+    for c in charges:
+        bond_m = _CALDWELL_BOND_RE.search(c)
+        if bond_m:
+            break
+
+    booked_date = rec.get("booked_date") or ""
+    booked_time = rec.get("booked_time") or ""
+    arrest_date = booked_date
+    if re.fullmatch(r"\d{4}", booked_time):
+        arrest_date = f"{booked_date} {booked_time[:2]}:{booked_time[2:]}".strip()
+
+    return {
+        "last": last, "first": first, "middle": middle,
+        "book_id": rec.get("book_id"),
+        "arrest_date": arrest_date or None,
+        "charge": charge,
+        "other_charges": other_charges,
+        "docket_number": docket_m.group(0) if docket_m else None,
+        "total_bond_amount": bond_m.group(0) if bond_m else None,
+        "race": rec.get("race"),
+        "sex": rec.get("sex"),
+        "is_juvenile": (rec.get("aj") or "").strip().upper() == "J",
+        "facility": rec.get("facility"),
+        "release_status": "in_custody",
+    }
+
+
+async def _fetch_caldwell_pdf(target: str) -> list[dict]:
+    """Fetch and parse Caldwell County NC's 'Daily In Custody Report by Facility'
+    PDF from its stable CivicPlus DocumentCenter URL.
+
+    target is that stable URL directly (e.g.
+    "https://caldwellcountync.org/DocumentCenter/View/1696/List-of-Current-Inmates-PDF")
+    -- unlike Orange/Newberry, no separate handshake is needed to discover a
+    live-changing PDF link first; this link is the county's own permanent
+    pointer to whichever file is currently uploaded under that document slot.
+
+    Verified live 2026-12-15: HTTP 200, 16 pages, 175 total bk#-anchored
+    records, report_ts 12/14/2026 06:03:43 (same-day minus one at verification
+    time, well within the 3-day gate). Sample cross-checked against the live
+    PDF: Abernathy, Gerald Lee Jr, Bk# 75112, booked 10/13/2026 07:28, 62 days
+    in custody, first charge "Fail To Appear" (CCSO/SENT/22CR375596-130/SENT),
+    5 more charges folded into other_charges.
+    """
+    from curl_cffi.requests import AsyncSession
+
+    try:
+        async with AsyncSession(impersonate="chrome", verify=False) as s:
+            async for attempt in _vendor_retrying():
+                with attempt:
+                    r = await s.get(target, timeout=45)
+            if r.status_code != 200 or not r.content:
+                log.warning("jail_scraper.caldwell_fetch_fail", url=target,
+                            status=r.status_code)
+                return []
+
+            records, report_ts = _parse_caldwell_pdf(r.content)
+
+            if report_ts is not None:
+                age_days = (datetime.utcnow() - report_ts).days
+                if age_days > _CALDWELL_MAX_STALE_DAYS:
+                    log.warning("jail_scraper.caldwell_stale_pdf", url=target,
+                                report_ts=report_ts.isoformat(), age_days=age_days)
+                    return []
+            else:
+                log.warning("jail_scraper.caldwell_no_timestamp", url=target)
+    except Exception as exc:  # noqa: BLE001
+        log.warning("jail_scraper.caldwell_fail", target=target, error=str(exc)[:160])
+        return []
+
+    out = [d for d in (_caldwell_record_to_dict(rec) for rec in records) if d]
+    log.info("jail_scraper.caldwell_ok", target=target, count=len(out))
+    return out
+
+
 async def _fetch_roster(state: str, county: str, vendor: str, target: str) -> list[dict]:
     """Dispatch to the correct vendor fetcher."""
     try:
@@ -5478,6 +5751,8 @@ async def _fetch_roster(state: str, county: str, vendor: str, target: str) -> li
             return await _fetch_beaufort_mugshots(target)
         elif vendor == "newberry_pdf_bulletin":
             return await _fetch_newberry_pdf_bulletin(target)
+        elif vendor == "caldwell_pdf":
+            return await _fetch_caldwell_pdf(target)
     except Exception as exc:  # noqa: BLE001
         log.warning("jail_scraper.fetch_error", county=county, vendor=vendor,
                     error=str(exc)[:160])
@@ -5698,6 +5973,14 @@ def _to_listing(rec: dict, state: str, county: str) -> Listing:
         # itself -- same convention as Jasper/Beaufort above.
         source_url = ("https://www.newberrycounty.gov/sheriffs-office/"
                       "newberry-county-detention-center/inmate-search")
+    elif state == "NC" and county == "Caldwell":
+        # The human-facing Detention page (where the "Current Inmates" PDF link
+        # lives), not the raw DocumentCenter PDF url itself this fetcher's own
+        # ROSTERS target is -- same human-facing-page convention as Jasper/
+        # Beaufort/Newberry above. Added here specifically because this file's
+        # own ROUND 16 FIX comment above documents this exact gap recurring
+        # across multiple builds -- caught before any run could land it.
+        source_url = "https://caldwellcountync.org/280/Detention"
     else:
         source_url = ""
 

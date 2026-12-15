@@ -306,6 +306,7 @@ from .scrapers.national.jail_bookings import (
     _fetch_georgetown,
     _fetch_beaufort_mugshots,
     _fetch_newberry_pdf_bulletin,
+    _fetch_caldwell_pdf,
 )
 
 log = structlog.get_logger()
@@ -594,6 +595,17 @@ ROSTERS = [
     # as Beaufort above.
     ("SC", "Newberry", "newberry_pdf_bulletin",
      "https://www.newberrycounty.gov/sheriffs-office/newberry-county-detention-center/inmate-search"),
+    # NC Caldwell -- jail research round, batch incl. Caldwell/Franklin/Chatham/Dare
+    # (2026-12-15): a stable CivicPlus DocumentCenter link on the county's own
+    # Detention page serves the SAME "Daily In Custody Report by Facility" report
+    # software as Orange NC (same title/banner/footer template code "jincst3"),
+    # but with a permanent direct PDF URL -- no live-link handshake needed, unlike
+    # Orange's flipbook widget or Newberry's changing "latest bookings" button.
+    # Genuinely new vendor (own column x0 bounds; see _fetch_caldwell_pdf's own
+    # docstring in jail_bookings.py). Live-verified: 175 records across 16 pages,
+    # report_ts 12/14/2026 06:03:43.
+    ("NC", "Caldwell", "caldwell_pdf",
+     "https://caldwellcountync.org/DocumentCenter/View/1696/List-of-Current-Inmates-PDF"),
 ]
 
 # (state, county, vendor, target) for the PER-NAME search vendors — no bulk
@@ -1140,6 +1152,8 @@ async def _load_roster(state: str, county: str, vendor: str, target: str,
         recs = await _fetch_beaufort_mugshots(target)
     elif vendor == "newberry_pdf_bulletin":
         recs = await _fetch_newberry_pdf_bulletin(target)
+    elif vendor == "caldwell_pdf":
+        recs = await _fetch_caldwell_pdf(target)
     else:
         log.warning("jail.unknown_vendor", county=county, vendor=vendor)
         recs = []
