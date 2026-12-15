@@ -245,7 +245,14 @@ def _apply(li: Listing, res, stats: dict) -> None:
     li.raw["assessor_card"] = prov
 
 
-async def _aenrich(listings: list[Listing]) -> dict:
+async def _aenrich(listings: list[Listing], shared_points: set | None = None) -> dict:
+    """shared_points: pass a pre-computed set (block_binding.shared_points over the WHOLE
+    board) when `listings` is a smaller subset of it -- e.g. a caller that pre-filters to
+    just the eligible rows before calling this. A point shared by many rows board-wide but
+    only 1-2 of them also sqft-eligible would otherwise not reach FALLBACK_POINT_MIN_ROWS
+    within the subset alone, silently weakening the imprecise-point guard (the exact bug
+    class 420bbc94 fixed via a different entry point -- see the comment below). None (the
+    default) preserves the original behavior: computed from `listings` itself."""
     adapters = _adapters()
     if not adapters:
         return {}
@@ -287,10 +294,13 @@ async def _aenrich(listings: list[Listing]) -> dict:
     # a second, never-gated entry point (audit 2026-10-18, block-binding-family-gis: Anderson's
     # courthouse parcel on 446+ rows).
     from .block_binding import imprecise_point, own_location, shared_points as _shared_points
-    try:
-        shared_pts = _shared_points(listings)
-    except Exception:  # noqa: BLE001 - no shared points is the lenient side
-        shared_pts = set()
+    if shared_points is not None:
+        shared_pts = shared_points
+    else:
+        try:
+            shared_pts = _shared_points(listings)
+        except Exception:  # noqa: BLE001 - no shared points is the lenient side
+            shared_pts = set()
     for li in targets:
         # Most B+ leads lack parcel_id but have lat/lng — resolve the county key
         # via point-in-polygon against SCDOT so the adapter has something to fetch.
@@ -345,20 +355,25 @@ def _run_in_worker_thread(coro_factory) -> dict:
     return result
 
 
-async def aenrich_assessor_card(listings: list[Listing]) -> dict:
-    """Async entrypoint — await this from inside an async orchestrator."""
+async def aenrich_assessor_card(listings: list[Listing], shared_points: set | None = None) -> dict:
+    """Async entrypoint — await this from inside an async orchestrator. shared_points: see
+    _aenrich's own docstring; omit it unless `listings` is a pre-filtered subset of a
+    larger board."""
     if os.environ.get("ASSESSOR_CARD_ON", "").lower() not in ("1", "true", "yes"):
         return {}
-    return await _aenrich(listings)
+    return await _aenrich(listings, shared_points=shared_points)
 
 
-def enrich_assessor_card(listings: list[Listing]) -> dict:
+def enrich_assessor_card(listings: list[Listing], shared_points: set | None = None) -> dict:
     """Sync entrypoint for the orchestrator. No-op unless ASSESSOR_CARD_ON is set.
 
     Await-safe: when a loop is already running on this thread (the orchestrator
     calls this from inside async code) the pass is handed to a worker thread
     with its own loop instead of trying — and failing — to nest a second loop.
     Callers that are themselves async should await ``aenrich_assessor_card``.
+
+    shared_points: see _aenrich's own docstring; omit it unless `listings` is a
+    pre-filtered subset of a larger board.
     """
     if os.environ.get("ASSESSOR_CARD_ON", "").lower() not in ("1", "true", "yes"):
         return {}
@@ -366,7 +381,7 @@ def enrich_assessor_card(listings: list[Listing]) -> dict:
         asyncio.get_running_loop()
     except RuntimeError:
         # No loop on this thread — the plain sync path.
-        return asyncio.run(_aenrich(listings))
+        return asyncio.run(_aenrich(listings, shared_points=shared_points))
     log.info("assessor_card.offloaded_to_thread",
              reason="called from a running event loop")
-    return _run_in_worker_thread(lambda: _aenrich(listings))
+    return _run_in_worker_thread(lambda: _aenrich(listings, shared_points=shared_points))

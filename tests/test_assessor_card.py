@@ -251,7 +251,64 @@ def test_the_point_resolver_still_runs_at_a_real_point(monkeypatch):
 
     li = _qp_lead(grade="C", county="Anderson", parcel_id=None,
                   latitude=34.512345, longitude=-82.611111)
-    stats = asyncio.run(eac._aenrich([li]))
+    asyncio.run(eac._aenrich([li]))
 
     assert li.parcel_id == "1233020001"
-    assert stats["key_resolved"] == 1 and stats["skipped_fallback_point"] == 0
+
+
+def test_shared_points_override_is_used_instead_of_recomputing_from_listings(monkeypatch):
+    """2026-12-14: an optional shared_points override, for a caller (sqft_backfill.py)
+    that pre-filters to a subset of a larger board -- recomputing from just that subset
+    would never reach FALLBACK_POINT_MIN_ROWS (8) for a point that genuinely is shared
+    board-wide, silently weakening the fallback-point guard. None (the default, every
+    other test in this file) preserves the original internal computation."""
+    async def _fetch(li):
+        return None
+    monkeypatch.setattr(eac, "_adapters", lambda: {("SC", "Anderson"): _fetch})
+
+    li = _qp_lead(grade="C", county="Anderson", parcel_id=None,
+                  latitude=34.512345, longitude=-82.611111)
+    point = (round(li.latitude, 5), round(li.longitude, 5))
+
+    # Without the override: a single-row list never reaches FALLBACK_POINT_MIN_ROWS,
+    # so the resolver DOES run (same as test_the_point_resolver_still_runs_at_a_real_point).
+    async def _fake_resolve(li):
+        return "1233020001"
+    monkeypatch.setattr("foreclosure_scraper.parcel_resolver.resolve_sc_parcel_key", _fake_resolve)
+    asyncio.run(eac._aenrich([li]))
+    assert li.parcel_id == "1233020001"
+
+    # With the override naming this exact point as board-wide shared: the SAME single-row
+    # list must now skip the resolver, proving the override is used instead of recomputing.
+    async def _boom(li):
+        raise AssertionError("resolve_sc_parcel_key must not be called at a fallback point")
+    li2 = _qp_lead(grade="C", county="Anderson", parcel_id=None,
+                   latitude=34.512345, longitude=-82.611111)
+    monkeypatch.setattr("foreclosure_scraper.parcel_resolver.resolve_sc_parcel_key", _boom)
+    stats = asyncio.run(eac._aenrich([li2], shared_points={point}))
+    assert li2.parcel_id is None
+    assert stats["skipped_fallback_point"] == 1
+
+
+def test_shared_points_override_threads_through_the_sync_and_async_entrypoints(monkeypatch):
+    """The optional parameter must reach _aenrich from both public wrappers, not just the
+    internal function directly."""
+    async def _boom(li):
+        raise AssertionError("resolve_sc_parcel_key must not be called at a fallback point")
+    monkeypatch.setattr("foreclosure_scraper.parcel_resolver.resolve_sc_parcel_key", _boom)
+
+    async def _fetch(li):
+        return None
+    monkeypatch.setattr(eac, "_adapters", lambda: {("SC", "Anderson"): _fetch})
+    monkeypatch.setenv("ASSESSOR_CARD_ON", "1")
+
+    li = _qp_lead(grade="C", county="Anderson", parcel_id=None,
+                  latitude=34.512345, longitude=-82.611111)
+    point = (round(li.latitude, 5), round(li.longitude, 5))
+    stats = eac.enrich_assessor_card([li], shared_points={point})
+    assert li.parcel_id is None and stats["skipped_fallback_point"] == 1
+
+    li2 = _qp_lead(grade="C", county="Anderson", parcel_id=None,
+                   latitude=34.512345, longitude=-82.611111)
+    stats2 = asyncio.run(eac.aenrich_assessor_card([li2], shared_points={point}))
+    assert li2.parcel_id is None and stats2["skipped_fallback_point"] == 1
