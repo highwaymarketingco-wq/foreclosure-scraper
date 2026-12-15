@@ -242,10 +242,19 @@ def test_solve_waf_uses_the_real_solver_chain():
 
 def test_estates_reenabled_and_county_list_intact():
     """RE-ENABLED 2026-10-02 per owner direction: the scraper is no longer
-    disabled. TARGET_COUNTIES stays at 22 counties, expected_min_count=0
-    and optional=True so a 0-row run (WAF block) is harmless."""
+    disabled. expected_min_count=0 and optional=True so a 0-row run (WAF
+    block) is harmless.
+
+    TARGET_COUNTIES itself was widened 2026-11-29 (commit 094b75c2) from a
+    stale ~20-county hardcoded list to sorted(_ALL_NC_COUNTIES) -- all ~100 NC
+    counties, matching nc_ecourts_lis_pendens (widened the same way on
+    2026-09-23) per config.in_scope_distressed's statewide-distressed policy.
+    Asserted against lis_pendens' own list, not a magic number, so the two
+    trackers staying in lockstep (the module's own stated intent) is what is
+    actually checked."""
     assert est.NCECourtsEstates.disabled is False
-    assert len(est.TARGET_COUNTIES) == 22
+    assert est.TARGET_COUNTIES == lp.TARGET_COUNTIES
+    assert len(est.TARGET_COUNTIES) == 100
     assert est.NCECourtsEstates.expected_min_count == 0
     assert est.NCECourtsEstates.optional is True
 
