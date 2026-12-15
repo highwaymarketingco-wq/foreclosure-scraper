@@ -21,6 +21,19 @@
 # PER-SIGNAL --max-rows cap -- one combined process covers all 13, no need for 13 separate
 # supervisors. Ledger-only (docs/handoff/verification/<signal>), never touches board_lock
 # or docs/listings* -- safe alongside every other lane.
+#
+# comps FOLDED IN 2026-12-15 (schedule-health audit, HANDOFF item 92): comps used to run as
+# its own standalone supervisor (supervise_comps_verify.sh) on the same */5 cron cadence,
+# competing with this combined process for the single global git push lock in
+# verification_sweep.py (RUN_LOCK). Full-history gap analysis of
+# logs/comps_verify_supervisor.log showed ~85% of comps ticks since 2026-11-24 were starved
+# (skipped, lock held elsewhere) because this combined 13-signal process kept re-winning the
+# lock race every single time. Moving comps here removes the race entirely -- it now runs in
+# this same process on every tick instead of occasionally winning a coin flip against it.
+# supervise_comps_verify.sh is now a no-op (its crontab entry is harmless but vestigial; see
+# HANDOFF.md item 92 for the optional cleanup). Comps' own cap drops from 300 rows/run (rare)
+# to the uniform 50 rows/signal/run already used by the other 12 -- a deliberate tradeoff
+# documented in HANDOFF.md, not an oversight; raise it there if 50 proves too conservative.
 set -u
 ROOT=/Users/cashhigh/foreclosure-scraper
 cd "$ROOT" || exit 1
@@ -33,7 +46,7 @@ SIGNALS=(
   --signal court_wall --signal divorce --signal elderly_disabled
   --signal foreclosure_rod --signal foreclosure_sale_list --signal heir_roll
   --signal jail_booking --signal lien_registry_wall --signal nc_ecourts_case
-  --signal probate_heir
+  --signal probate_heir --signal comps
 )
 
 alive() {

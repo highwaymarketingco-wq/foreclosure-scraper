@@ -414,6 +414,44 @@ def test_a_pure_digit_case_key_whose_collision_is_actually_the_same_case_is_stil
     )
 
 
+def test_a_zero_placeholder_parcel_no_longer_shares_one_key_across_real_properties(tmp_path):
+    """The Spartanburg SC gap flagged in HANDOFF.md item 91's reference table, now closed
+    in models._normalize_parcel() itself, not in a patch_existing_rows() guard: raw
+    parcel_id="0" used to normalize to a non-empty value, so every Spartanburg row with
+    no real parcel shared ONE key, parcel:SC:spartanburg:0 -- 853 real, distinct properties
+    on the live board (confirmed by direct census, 2026-12-15). A patch keyed to it would
+    have wrongly overwritten all 853. _normalize_parcel() now rejects an all-zero value the
+    same way it already rejects a digitless one (the Pinehurst fix,
+    test_digitless_parcel_guard.py), so dedupe_key() falls through to each row's own address
+    instead -- no guard needed here, because the key is no longer ambiguous in the first
+    place. This confirms the fix at the patch_existing_rows() boundary: patching by the key
+    a real caller computes today reaches exactly the one intended row."""
+    docs = tmp_path / "docs"
+    seed = [_lead(0, parcel_id="0", street_address="625 Mosque Ln", zip_code=None,
+                  state="SC", county="Spartanburg"),
+            _lead(1, parcel_id="0", street_address="433 Cripps Pink Pl", zip_code=None,
+                  state="SC", county="Spartanburg"),
+            _lead(2, parcel_id="0", street_address="906 Saint Elmos Ct", zip_code=None,
+                  state="SC", county="Spartanburg")]
+    wa.write_artifact(seed, {"notes": "seed"}, docs_dir=docs)
+
+    keys = {li.dedupe_key() for li in seed}
+    assert len(keys) == 3, "each row must key off its own address now, not a shared parcel:...:0"
+    assert all(k.startswith("addr:") for k in keys)
+
+    target_key = seed[0].dedupe_key()
+    stats = wa.patch_existing_rows({target_key: {"raw": {"gis_attrs_full": {"nbr_bedroom": 3}}}},
+                                   {"notes": "t"}, docs_dir=docs)
+    assert stats["applied"] == 1
+    assert stats["duplicate_key_matches"] == 0
+    assert stats["unsafe_identity_skipped"] == []
+
+    rows = wa.load_board(docs)
+    patched = [r for r in rows if (r.raw or {}).get("gis_attrs_full")]
+    assert len(patched) == 1, "exactly one of the three real properties should be touched"
+    assert patched[0].street_address == "625 Mosque Ln"
+
+
 def test_no_match_is_reported_not_found_and_touches_nothing(tmp_path):
     docs = tmp_path / "docs"
     _seed(docs, n=3)
