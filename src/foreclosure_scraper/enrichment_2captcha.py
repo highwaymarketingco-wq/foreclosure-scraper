@@ -414,3 +414,111 @@ async def solve_aws_waf_challenge(
         log.warning("2captcha.waf.timeout", task_id=task_id, timeout_sec=timeout)
         return None
 
+
+async def solve_turnstile(
+    site_key: str,
+    page_url: str,
+    api_key: Optional[str] = None,
+    timeout: float = 180.0,
+    action: Optional[str] = None,
+    cdata: Optional[str] = None,
+) -> Optional[str]:
+    """Solve Cloudflare Turnstile challenge using 2Captcha.
+    
+    Turnstile is Cloudflare's CAPTCHA replacement. 2Captcha supports it via the
+    'turnstile' method.
+    
+    COST: ~$2.99 per 1000 solves ($0.003 each) - similar to reCAPTCHA
+    
+    Finding sitekey: Look for 'data-sitekey' attribute on div.cf-turnstile or
+    in JS: `turnstile.render('#container', {sitekey: '...'})
+    
+    Args:
+        site_key: Turnstile site key (from page source)
+        page_url: Full URL where challenge appears
+        api_key: 2Captcha API key
+        timeout: Max seconds to wait
+        action: Optional Turnstile action parameter
+        cdata: Optional Turnstile cData parameter
+        
+    Returns:
+        Turnstile response token, or None on failure
+    """
+    key = api_key or os.environ.get("TWOCAPTCHA_API_KEY")
+    if not key:
+        for path in ["~/.secrets/2captcha_api_key.txt", ".secrets/2captcha_api_key.txt"]:
+            try:
+                with open(os.path.expanduser(path)) as f:
+                    key = f.read().strip()
+                if key:
+                    break
+            except Exception:
+                pass
+    
+    if not key:
+        log.info("2captcha.turnstile.no_api_key")
+        return None
+    
+    log.info("2captcha.turnstile.submitting", site_key=site_key[:20], page_url=page_url[:60])
+    
+    async with httpx.AsyncClient(timeout=timeout) as client:
+        try:
+            params = {
+                "key": key,
+                "method": "turnstile",
+                "sitekey": site_key,
+                "pageurl": page_url,
+                "json": "1",
+            }
+            if action:
+                params["action"] = action
+            if cdata:
+                params["data"] = cdata
+            
+            r = await client.get(f"{TWOCAPTCHA_BASE}/in.php", params=params)
+            data = r.json()
+        except Exception as exc:
+            log.warning("2captcha.turnstile.submit_fail", error=str(exc)[:200])
+            return None
+        
+        if data.get("status") != 1:
+            err = data.get("request", "unknown")
+            log.warning("2captcha.turnstile.submit_error", error_code=err)
+            return None
+        
+        task_id = data.get("request")
+        log.info("2captcha.turnstile.task_created", task_id=task_id)
+        
+        # Initial wait (Turnstile typically takes 15-45 seconds)
+        await asyncio.sleep(10.0)
+        start = time.monotonic()
+        
+        while time.monotonic() - start < timeout:
+            try:
+                r = await client.get(
+                    f"{TWOCAPTCHA_BASE}/res.php",
+                    params={"key": key, "action": "get", "id": task_id, "json": "1"},
+                )
+                data = r.json()
+            except Exception as exc:
+                log.debug("2captcha.turnstile.poll_fail", error=str(exc)[:200])
+                await asyncio.sleep(5.0)
+                continue
+            
+            if data.get("status") == 1:
+                token = data.get("request")
+                elapsed = time.monotonic() - start
+                attempts = int((elapsed + 10.0) / 5.0)  # rough attempt count
+                log.info("2captcha.turnstile.solved", 
+                        task_id=task_id, elapsed_sec=round(elapsed, 1), attempts=attempts)
+                return token
+            elif data.get("request") == "CAPCHA_NOT_READY":
+                await asyncio.sleep(5.0)
+                continue
+            else:
+                log.warning("2captcha.turnstile.error", error_code=data.get("request"))
+                return None
+        
+        log.warning("2captcha.turnstile.timeout", task_id=task_id, timeout_sec=timeout)
+        return None
+

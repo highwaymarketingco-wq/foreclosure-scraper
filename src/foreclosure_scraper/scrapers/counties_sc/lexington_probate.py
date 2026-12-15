@@ -258,13 +258,44 @@ async def _do_captcha_flow(page, max_attempts: int = 8) -> bool:
         
         if has_2captcha:
             log.info("lexington_probate.trying_2captcha")
-            # Extract site key
+            # Extract site key - try multiple methods since Angular loads reCAPTCHA dynamically
             site_key = await page.evaluate("""() => {
+                // Method 1: Direct data-sitekey attribute
                 const el = document.querySelector('[data-sitekey]');
-                return el ? el.getAttribute('data-sitekey') : null;
+                if (el) return el.getAttribute('data-sitekey');
+                
+                // Method 2: Look in grecaptcha.enterprise or grecaptcha
+                if (typeof grecaptcha !== 'undefined') {
+                    // Try to get from render parameters
+                    try {
+                        const clients = grecaptcha.enterprise?.getResponse ? 
+                            Object.keys(grecaptcha.enterprise) : Object.keys(grecaptcha);
+                        for (const c of clients) {
+                            if (grecaptcha[c] && grecaptcha[c].sitekey) return grecaptcha[c].sitekey;
+                        }
+                    } catch(e) {}
+                }
+                
+                // Method 3: Check iframe src for k= parameter
+                const iframes = document.querySelectorAll('iframe[src*="recaptcha"]');
+                for (const ifr of iframes) {
+                    const m = ifr.src.match(/[?&]k=([^&]+)/);
+                    if (m) return m[1];
+                }
+                
+                // Method 4: Look in script tags for sitekey
+                const scripts = document.querySelectorAll('script');
+                for (const s of scripts) {
+                    const txt = s.textContent || '';
+                    const m = txt.match(/['"]sitekey['"]\\s*:\\s*['"]([^'"]+)['"]/);
+                    if (m) return m[1];
+                }
+                
+                return null;
             }""")
             
             if site_key:
+                log.info("lexington_probate.sitekey_found", site_key=site_key[:20])
                 token = await solve_2captcha(site_key, page.url)
                 if token:
                     # Inject token

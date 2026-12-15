@@ -1,6 +1,7 @@
 """Regression guard for the 2026-11-15 _TOP_FIELDS omission bug in
-scripts/backfill_gis_attrs_boardwide.py and its Lexington-scoped sibling
-scripts/backfill_lexington_gis_attrs.py.
+scripts/backfill_gis_attrs_boardwide.py and its county-scoped siblings
+(backfill_lexington_gis_attrs.py, and the 2026-12-14 Greenville/York/Spartanburg
+scripts cut from the same template).
 
 THE BUG. Both scripts snapshot a fixed tuple of Listing attributes (_TOP_FIELDS) before
 and after calling enrichment_gis_attrs.enrich_gis_attrs(), and only ever put a field in
@@ -24,12 +25,29 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
+import pytest
+
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "scripts"))
 sys.path.insert(0, str(REPO / "src"))
 
 import backfill_gis_attrs_boardwide as BW  # noqa: E402
+import backfill_greenville_gis_attrs as GVL  # noqa: E402
 import backfill_lexington_gis_attrs as LEX  # noqa: E402
+import backfill_spartanburg_gis_attrs as SPT  # noqa: E402
+import backfill_york_gis_attrs as YRK  # noqa: E402
+
+#: 2026-12-14: Greenville/York/Spartanburg, cut from backfill_lexington_gis_attrs.py's
+#: own template (same _TOP_FIELDS/_RAW_WATCH_KEYS tuples, same diff formula) to scope
+#: enrichment_gis_attrs.py's dormant-producer catch-up to three more bulk-imported,
+#: still-near-0%-gis.queried counties. Parametrized here rather than duplicating
+#: Lexington's two test functions three more times each.
+COUNTY_SCOPED_MODULES = (
+    pytest.param(LEX, "SC", "Lexington", id="lexington"),
+    pytest.param(GVL, "SC", "Greenville", id="greenville"),
+    pytest.param(YRK, "SC", "York", id="york"),
+    pytest.param(SPT, "SC", "Spartanburg", id="spartanburg"),
+)
 
 # Every Listing scalar attribute parcel_cache_join.apply_hit() can set (read off its own
 # source: every `li.<attr> = ...` assignment there, 2026-11-15). street_address/land_use/
@@ -104,3 +122,28 @@ def test_changed_bedrooms_and_bathrooms_survive_the_diff_lexington():
 def test_lexington_script_filters_to_sc_lexington_only():
     assert LEX.STATE == "SC"
     assert LEX.COUNTY == "Lexington"
+
+
+@pytest.mark.parametrize("mod,state,county", COUNTY_SCOPED_MODULES)
+def test_apply_hit_fields_survive_county_scoped_top_fields(mod, state, county):
+    missing = [f for f in APPLY_HIT_SCALAR_FIELDS if f not in mod._TOP_FIELDS]
+    assert not missing, (
+        f"{mod.__name__}._TOP_FIELDS is missing {missing} -- parcel_cache_join.apply_hit() "
+        "can fill these Listing scalars, so a patch built from this tuple will silently "
+        "drop any cache hit's value for them (the exact 2026-11-15 bedrooms/bathrooms bug).")
+
+
+@pytest.mark.parametrize("mod,state,county", COUNTY_SCOPED_MODULES)
+def test_changed_bedrooms_and_bathrooms_survive_the_diff_county_scoped(mod, state, county):
+    before = {f: None for f in mod._TOP_FIELDS}
+    before.update({k: None for k in mod._RAW_WATCH_KEYS})
+    after_li = _FakeListing(bedrooms=3.0, bathrooms=2.0)
+    patch = _diff_patch(mod._TOP_FIELDS, mod._RAW_WATCH_KEYS, before, after_li)
+    assert patch.get("bedrooms") == 3.0, patch
+    assert patch.get("bathrooms") == 2.0, patch
+
+
+@pytest.mark.parametrize("mod,state,county", COUNTY_SCOPED_MODULES)
+def test_county_scoped_script_filters_to_its_own_state_and_county(mod, state, county):
+    assert mod.STATE == state
+    assert mod.COUNTY == county

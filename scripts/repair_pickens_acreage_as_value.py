@@ -22,6 +22,16 @@ This clears the inputs only. Run scripts/recompute_valuation.py afterwards (from
 directory other than the repo root: its score_board call would otherwise parse the
 1.1 GB docs/listings.json) so calc, equity, distress and rank are re-derived.
 
+REWRITTEN 2026-12-14: --apply used to call load_board() (the whole board) unconditionally
+-- the same OOM risk fixed the same day across the rest of this script family; see
+backfill_sc_divorce.py's docstring for the board-size numbers. acreage_as_value() is a
+pure per-row predicate (no cross-row ranking or cap), so one streaming pass is enough:
+build a Listing only for a row that already passes it. plan_changes() only ever clears
+TOP-LEVEL fields (market_value/assessed_value/tax_value) -- no raw dict involved at all,
+so there is no shallow-merge hazard here the way the divorce/phone-gate fixes had; each
+patch just carries the (up to 3) cleared fields directly, matching the one real precedent
+for a top-level-field patch already in this codebase (resolver_backfill_parcel.py).
+
     python scripts/repair_pickens_acreage_as_value.py            # streams the board, counts only
     python scripts/repair_pickens_acreage_as_value.py --apply    # ONLY board process
 """
@@ -35,7 +45,20 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "src"))
 
+from foreclosure_scraper.board_stream import iter_board_rows  # noqa: E402
+from foreclosure_scraper.models import Listing  # noqa: E402
+from foreclosure_scraper.web_artifact import board_lock, patch_existing_rows  # noqa: E402
+
+_IDENTITY_FIELDS = ("state", "county", "parcel_id", "street_address", "zip_code",
+                    "case_number", "source_url")
 TINY_ASSESSED = 1000.0     # a Pickens assessed/tax value under $1,000 is implausible
+
+
+def _dedupe_key(li) -> str | None:
+    try:
+        return li.dedupe_key()
+    except Exception:  # noqa: BLE001 - a row too malformed to key is simply skipped
+        return None
 
 
 def _num(x):
@@ -99,23 +122,53 @@ def main() -> int:
     if not args.apply:
         return _dry_run()
 
-    from foreclosure_scraper.web_artifact import board_lock, load_board, write_artifact
-    with board_lock(REPO, owner="repair_pickens_acreage_as_value"):
-        rows = load_board(REPO / "docs")
-        n = len(rows)
-        cleared: Counter = Counter()
-        for li in rows:
-            if not acreage_as_value(li.state, li.county, li.market_value, li.acreage, li.assessed_value):
-                continue
-            for col, do in plan_changes(li.market_value, li.assessed_value, li.tax_value).items():
-                if do:
-                    setattr(li, col, None)
-                    cleared[col] += 1
-        assert len(rows) == n
-        print(f"board rows: {n:,}; cleared: {dict(cleared)}")
-        write_artifact(rows, {"repair_pickens_acreage_as_value": dict(cleared)}, docs_dir=REPO / "docs")
-        print(f"wrote board: {n:,} rows")
+    docs = REPO / "docs"
+    targets: list = []
+    keys: list = []
+    scanned = 0
+    for rec in iter_board_rows(docs / "listings.json.gz"):
+        scanned += 1
+        if not acreage_as_value(rec.get("state"), rec.get("county"), rec.get("market_value"),
+                                rec.get("acreage"), rec.get("assessed_value")):
+            continue
+        li = Listing.model_construct(
+            **{k: rec.get(k) for k in _IDENTITY_FIELDS}, source=rec.get("source"),
+            owner_name=rec.get("owner_name"), market_value=rec.get("market_value"),
+            assessed_value=rec.get("assessed_value"), tax_value=rec.get("tax_value"))
+        targets.append(li)
+        keys.append(_dedupe_key(li))
+
+    cleared: Counter = Counter()
+    row_patches: list[dict] = []
+    for li in targets:
+        changed = {}
+        for col, do in plan_changes(li.market_value, li.assessed_value, li.tax_value).items():
+            if do:
+                setattr(li, col, None)
+                cleared[col] += 1
+                changed[col] = None
+        row_patches.append(changed)
+    print(f"board rows: {scanned:,}; cleared: {dict(cleared)}")
+
+    key_counts: dict = {}
+    for k in keys:
+        if k is not None:
+            key_counts[k] = key_counts.get(k, 0) + 1
+    patches: dict = {}
+    for key, changed in zip(keys, row_patches):
+        if not changed or key is None or key_counts.get(key, 0) > 1:
+            continue
+        patches[key] = changed
+
+    if not patches:
+        print("\nnothing to clear (0 of the targets had a safely-identified, unique board row).")
         return 0
+
+    with board_lock(REPO, owner="repair_pickens_acreage_as_value", wait=3600, poll=10):
+        result = patch_existing_rows(
+            patches, {"repair_pickens_acreage_as_value": dict(cleared)}, docs_dir=docs)
+    print(f"cleared {result.get('applied', 0):,} rows; board rows scanned: {scanned:,}")
+    return 0
 
 
 if __name__ == "__main__":

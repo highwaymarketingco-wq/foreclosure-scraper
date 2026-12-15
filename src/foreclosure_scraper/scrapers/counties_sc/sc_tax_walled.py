@@ -32,9 +32,9 @@ _COUNTY_SITES = {
         "gate": "recaptcha",
     },
     "georgetown": {
-        "url": "https://www.georgetowncountytaxesonline.com",
+        "url": "https://georgetowncountysctax.com",  # Updated 2026-12-15 (old domain dead)
         "state": "SC",
-        "gate": "recaptcha",  # Google reCAPTCHA v2, not Turnstile
+        "gate": "unknown",  # Need to check new site's protection
     },
 }
 
@@ -83,17 +83,67 @@ class ScTaxWalledScraper(BaseScraper):
                             # Check if we hit a WAF/CAPTCHA
                             content = await page.content()
 
-                            # Solve Turnstile via WAF solver
-                            if gate == "turnstile" or "turnstile" in content.lower():
+                            # Solve Turnstile via 2Captcha first (most reliable), fallback to WAF solver
+                            if gate == "turnstile" or "turnstile" in content.lower() or "cf-turnstile" in content.lower():
+                                gate_cleared = False
                                 try:
-                                    from ...enrichment_waf_oss import solve_waf_via_browser
-                                    solved = await solve_waf_via_browser(page)
-                                    if solved:
-                                        await page.wait_for_load_state("networkidle", timeout=15000)
-                                        content = await page.content()
+                                    import os
+                                    from ...enrichment_2captcha import solve_turnstile as solve_2captcha_turnstile
+                                    
+                                    has_2captcha = bool(os.environ.get("TWOCAPTCHA_API_KEY") or 
+                                                      os.path.exists(os.path.expanduser("~/.secrets/2captcha_api_key.txt")) or
+                                                      os.path.exists(".secrets/2captcha_api_key.txt"))
+                                    
+                                    if has_2captcha:
+                                        log.info("sc_tax_walled.trying_2captcha_turnstile", county=county)
+                                        # Extract Turnstile site key
+                                        site_key = await page.evaluate("""() => {
+                                            const el = document.querySelector('[data-sitekey], .cf-turnstile[data-sitekey]');
+                                            if (el) return el.getAttribute('data-sitekey');
+                                            // Also check script-based rendering
+                                            const scripts = document.querySelectorAll('script');
+                                            for (const s of scripts) {
+                                                const m = s.textContent && s.textContent.match(/sitekey['":\s]+['"]([0-9a-zA-Z_-]+)['"]/);
+                                                if (m) return m[1];
+                                            }
+                                            return null;
+                                        }""")
+                                        
+                                        if site_key:
+                                            current_url = page.url
+                                            log.info("sc_tax_walled.turnstile_sitekey_found", county=county, site_key=site_key[:20])
+                                            token = await solve_2captcha_turnstile(site_key, current_url)
+                                            
+                                            if token:
+                                                # Inject token (Turnstile uses cf-turnstile-response)
+                                                await page.evaluate(f'''
+                                                    const resp = document.querySelector('[name="cf-turnstile-response"]');
+                                                    if (resp) resp.value = "{token}";
+                                                    const callback = window.turnstileCallback || window.onTurnstileSuccess;
+                                                    if (typeof callback === 'function') callback("{token}");
+                                                ''')
+                                                await page.wait_for_timeout(2000)
+                                                content = await page.content()
+                                                if "turnstile" not in content.lower():
+                                                    log.info("sc_tax_walled.turnstile_2captcha_success", county=county)
+                                                    gate_cleared = True
+                                        else:
+                                            log.warning("sc_tax_walled.turnstile_no_sitekey", county=county)
                                 except Exception as exc:
-                                    log.warning("sc_tax_walled.waf_failed",
+                                    log.warning("sc_tax_walled.turnstile_2captcha_failed", 
                                                 county=county, error=str(exc)[:120])
+                                
+                                # Fallback to WAF browser solver
+                                if not gate_cleared:
+                                    try:
+                                        from ...enrichment_waf_oss import solve_waf_via_browser
+                                        solved = await solve_waf_via_browser(page)
+                                        if solved:
+                                            await page.wait_for_load_state("networkidle", timeout=15000)
+                                            content = await page.content()
+                                    except Exception as exc:
+                                        log.warning("sc_tax_walled.waf_failed",
+                                                    county=county, error=str(exc)[:120])
 
                             # Solve reCAPTCHA V2 via 2Captcha first (reliable), fallback to audio
                             if gate == "recaptcha" or "g-recaptcha" in content.lower():

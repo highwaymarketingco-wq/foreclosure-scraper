@@ -265,11 +265,10 @@ class ScRodWalledScraper(BaseScraper):
         return out
     
     async def _solve_jasper_recaptcha(self, page) -> bool:
-        """Solve reCAPTCHA v2 using Groq Whisper audio challenge.
+        """Solve reCAPTCHA v2 using 2Captcha (reliable) with audio fallback.
         
-        Ported from lexington_probate.py, proven live 2026-11-09."""
+        Updated 2026-12-15: 2Captcha works, audio often fails."""
         import os
-        import httpx
         
         # Helper: get current token
         async def get_token() -> str:
@@ -287,13 +286,7 @@ class ScRodWalledScraper(BaseScraper):
                     return frame
             return None
         
-        async def find_challenge_frame():
-            for frame in page.frames:
-                if "recaptcha/api2/bframe" in frame.url:
-                    return frame
-            return None
-        
-        # 1. Click the checkbox
+        # 1. Click the checkbox first (might auto-solve)
         anchor = await find_anchor_frame()
         if anchor:
             try:
@@ -312,7 +305,112 @@ class ScRodWalledScraper(BaseScraper):
             except Exception as exc:
                 log.debug("sc_rod_walled.jasper_checkbox_error", error=str(exc)[:80])
         
-        # 2. Fallback to audio challenge
+        # 2. Try 2Captcha (most reliable)
+        has_2captcha = bool(os.environ.get("TWOCAPTCHA_API_KEY") or 
+                          os.path.exists(os.path.expanduser("~/.secrets/2captcha_api_key.txt")) or
+                          os.path.exists(".secrets/2captcha_api_key.txt"))
+        
+        if has_2captcha:
+            try:
+                from ...enrichment_2captcha import solve_recaptcha_v2 as solve_2captcha
+                
+                # Extract site key
+                site_key = await page.evaluate("""() => {
+                    const el = document.querySelector('[data-sitekey]');
+                    return el ? el.getAttribute('data-sitekey') : null;
+                }""")
+                
+                if site_key:
+                    log.info("sc_rod_walled.jasper_trying_2captcha", site_key=site_key[:20])
+                    current_url = page.url
+                    token = await solve_2captcha(site_key, current_url)
+                    
+                    if token:
+                        # Inject token
+                        await page.evaluate(f'''
+                            document.getElementById("g-recaptcha-response").innerHTML = "{token}";
+                            if (typeof grecaptcha !== 'undefined') {{
+                                grecaptcha.getResponse = function() {{ return "{token}"; }};
+                            }}
+                        ''')
+                        # Try callback to trigger server validation
+                        try:
+                            await page.evaluate(
+                                "(t) => { if (typeof onCaptchaCompleted === 'function') onCaptchaCompleted(t); }",
+                                token)
+                        except Exception:
+                            pass
+                        
+                        # Wait for modal to clear and app to load (CCS validates server-side)
+                        modal_cleared = False
+                        for _ in range(30):  # 30 seconds max
+                            await asyncio.sleep(1)
+                            state = await page.evaluate("""() => {
+                                const modal = document.getElementById('captchaModal');
+                                if (!modal) return 'gone';
+                                if (modal.style.display === 'none' || modal.classList.contains('hidden')) return 'hidden';
+                                if (modal.offsetWidth === 0 && modal.offsetHeight === 0) return 'collapsed';
+                                // Check if LRSearch iframe exists and is visible
+                                const ifr = document.getElementById('subapp_LRSearch_0');
+                                if (ifr && ifr.offsetWidth > 0) return 'app_loaded';
+                                return 'visible';
+                            }""")
+                            if state in ('gone', 'hidden', 'collapsed', 'app_loaded'):
+                                modal_cleared = True
+                                log.info("sc_rod_walled.jasper_modal_cleared", state=state)
+                                break
+                        
+                        if modal_cleared:
+                            log.info("sc_rod_walled.jasper_2captcha_success")
+                            return True
+                        else:
+                            # Try form submit fallback
+                            await page.evaluate("""(token) => {
+                                const form = document.querySelector('form[action*="ValidateCaptcha"]') ||
+                                             document.querySelector('#captchaModal form');
+                                if (form) {
+                                    const inp = form.querySelector('[name="g-recaptcha-response"]') ||
+                                               document.createElement('input');
+                                    inp.type = 'hidden';
+                                    inp.name = 'g-recaptcha-response';
+                                    inp.value = token;
+                                    if (!inp.parentElement) form.appendChild(inp);
+                                    form.submit();
+                                }
+                            }""", token)
+                            await asyncio.sleep(5)
+                            log.warning("sc_rod_walled.jasper_modal_not_cleared_trying_form")
+                            return True  # Optimistic - search will fail if not really cleared
+                    else:
+                        log.warning("sc_rod_walled.jasper_2captcha_no_token")
+                else:
+                    log.warning("sc_rod_walled.jasper_no_sitekey")
+            except Exception as exc:
+                log.warning("sc_rod_walled.jasper_2captcha_error", error=str(exc)[:120])
+        
+        # 3. Fallback to audio (unreliable but free)
+        return await self._solve_jasper_recaptcha_audio(page)
+    
+    async def _solve_jasper_recaptcha_audio(self, page) -> bool:
+        """Audio fallback for reCAPTCHA (often fails - Google blocks audio)."""
+        import os
+        import httpx
+        
+        # Helper: get current token
+        async def get_token() -> str:
+            try:
+                return await page.evaluate(
+                    "() => document.getElementById('g-recaptcha-response')?.value || ''"
+                )
+            except Exception:
+                return ""
+        
+        async def find_challenge_frame():
+            for frame in page.frames:
+                if "recaptcha/api2/bframe" in frame.url:
+                    return frame
+            return None
+        
         challenge = await find_challenge_frame()
         if not challenge:
             log.debug("sc_rod_walled.jasper_no_challenge_frame")

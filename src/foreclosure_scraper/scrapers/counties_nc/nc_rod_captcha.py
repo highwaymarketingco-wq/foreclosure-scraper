@@ -1288,18 +1288,47 @@ class NcRodCaptchaScraper(BaseScraper):
                                         # /<Site>/Home/ValidateCaptcha and only then hides the
                                         # modal. Merely setting g-recaptcha-response never
                                         # cleared it (every search -> search_timeout, found=0).
+                                        modal_hidden = False
                                         try:
                                             await page.evaluate(
                                                 "(t) => { if (typeof onCaptchaCompleted === 'function') onCaptchaCompleted(t); }",
                                                 token)
-                                            try:
-                                                await page.wait_for_selector(
-                                                    "#captchaModal", state="hidden", timeout=15000)
-                                            except Exception:
-                                                pass
+                                            # Wait for modal to hide OR for LRSearch iframe to appear
+                                            for _ in range(30):  # 30 seconds max
+                                                await page.wait_for_timeout(1000)
+                                                modal_state = await page.evaluate("""() => {
+                                                    const modal = document.getElementById('captchaModal');
+                                                    if (!modal) return 'gone';
+                                                    if (modal.style.display === 'none' || modal.classList.contains('hidden')) return 'hidden';
+                                                    if (modal.offsetWidth === 0 && modal.offsetHeight === 0) return 'collapsed';
+                                                    // Check if LRSearch iframe exists and is visible
+                                                    const ifr = document.getElementById('subapp_LRSearch_0');
+                                                    if (ifr && ifr.offsetWidth > 0) return 'app_loaded';
+                                                    return 'visible';
+                                                }""")
+                                                if modal_state in ('gone', 'hidden', 'collapsed', 'app_loaded'):
+                                                    modal_hidden = True
+                                                    log.info("nc_rod_captcha.modal_cleared", county=county, state=modal_state)
+                                                    break
+                                            if not modal_hidden:
+                                                # Try submitting the form directly as fallback
+                                                await page.evaluate("""(token) => {
+                                                    const form = document.querySelector('form[action*="ValidateCaptcha"]') ||
+                                                                 document.querySelector('#captchaModal form');
+                                                    if (form) {
+                                                        const inp = form.querySelector('[name="g-recaptcha-response"]') ||
+                                                                   document.createElement('input');
+                                                        inp.type = 'hidden';
+                                                        inp.name = 'g-recaptcha-response';
+                                                        inp.value = token;
+                                                        if (!inp.parentElement) form.appendChild(inp);
+                                                        form.submit();
+                                                    }
+                                                }""", token)
+                                                await page.wait_for_timeout(5000)
                                         except Exception as exc:
                                             log.warning("nc_rod_captcha.callback_failed", county=county, error=str(exc)[:120])
-                                        log.info("nc_rod_captcha.2captcha_success", county=county)
+                                        log.info("nc_rod_captcha.2captcha_success", county=county, modal_hidden=modal_hidden)
                                         gate_cleared = True
                                     else:
                                         log.warning("nc_rod_captcha.2captcha_no_token", county=county)
