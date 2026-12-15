@@ -148,6 +148,26 @@ def test_pin_where_suffix_is_opt_in_per_source():
         assert "where_suffix" not in cfg
 
 
+# ---- fallback_pin_field (GISParcelNumber vs MAPNUMBER identity gap) -----------
+
+def test_spartanburg_has_gisparcelnumber_fallback():
+    # 2026-12-15: 30,303 of 35,442 untagged Spartanburg leads (85.5%) carry
+    # GISParcelNumber, not MAPNUMBER, in their board parcel_id -- live-verified
+    # 10/10 real matches cross-referencing this layer's own GISParcelNumber
+    # field. A board lead's parcel_id can legitimately be either, depending on
+    # which source wrote it (round 69's scraper-side fix only corrected one
+    # source going forward, not retroactively).
+    cfg = CAMA_SOURCES[("SC", "Spartanburg")]
+    assert cfg["fallback_pin_field"] == "GISParcelNumber"
+
+
+def test_fallback_pin_field_is_opt_in_per_source():
+    for key, cfg in CAMA_SOURCES.items():
+        if key == ("SC", "Spartanburg"):
+            continue
+        assert "fallback_pin_field" not in cfg
+
+
 # ---- apply: stamping + distress feed + non-clobber ------------------------------
 
 def test_apply_stamps_condition_and_feeds_distress():

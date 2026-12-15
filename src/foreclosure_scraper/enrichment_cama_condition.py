@@ -150,9 +150,24 @@ CAMA_SOURCES: dict[tuple[str, str], dict[str, Any]] = {
         # Same server-side where_suffix pattern enrichment_owner_mailing.py already uses for
         # this exact layer (CardNumber=1, "keeps card-level layers from returning duplicate
         # cards"); reused verbatim rather than inventing a client-side collapse.
+        # 2026-12-15 FOLLOW-UP: fixing CardNumber barely moved the needle on the board's own
+        # untagged-Spartanburg-lead residual (35,442 of 39,414 eligible) -- live investigation
+        # found why: 30,303 of those rows (85.5%) carry round 69's OTHER id -- GISParcelNumber
+        # (shape DDDD-DD-DDDD.DD, e.g. '6141-60-1547.82') -- in their board parcel_id field
+        # instead of MAPNUMBER. Round 69 fixed the SCRAPER (commit 9aef867d, spartanburg_
+        # homestead.py) to prefer MAPNUMBER going forward, but that doesn't retroactively
+        # touch rows other sources already wrote with GISParcelNumber as parcel_id, and this
+        # module only ever queried MAPNUMBER. Live-verified: cross-querying 10 real sampled
+        # GISParcelNumber-shaped parcel_ids against THIS SAME layer's own GISParcelNumber
+        # field resolved 10/10 to a real MAPNUMBER + real CAMA data (6 Very Poor, 3
+        # Dilapidated, 1 blank) -- not ambiguous, not ownership-level lookup noise. Added as
+        # a fallback_pin_field, tried only for PINs the primary MAPNUMBER query misses, not a
+        # parcel_id rewrite (that is a much bigger, board-wide identity-correction question,
+        # flagged separately -- see HANDOFF.md item 93's follow-up, not attempted here).
         "url": "https://maps.spartanburgcounty.org/server/rest/services/"
                "GIS/CAMA_Parcels/FeatureServer/0",
         "pin_field": "MAPNUMBER",
+        "fallback_pin_field": "GISParcelNumber",
         "condition_field": "ConditionFactor",
         "grade_field": "BuildingGrade",
         "year_field": "YearBuilt",
@@ -311,17 +326,23 @@ def _pin_where(pin_field: str, quoted: str, cfg: dict[str, Any]) -> str:
 
 
 async def _fetch_by_pins(
-    c: httpx.AsyncClient, cfg: dict[str, Any], pins: list[str]
+    c: httpx.AsyncClient, cfg: dict[str, Any], pins: list[str],
+    pin_field_override: str | None = None,
 ) -> dict[str, dict[str, Any]]:
     """Batched ``PIN IN (...)`` query. Returns {pin: {condition,grade,year}}.
 
     Wall-guarded: if the first batch to a county endpoint fails (network error,
     non-200, or ArcGIS error), all remaining batches are skipped — the endpoint
     is almost certainly down. A per-call wall budget also caps total time.
+
+    ``pin_field_override`` queries a different field than ``cfg["pin_field"]``
+    against the SAME layer/endpoint — used for ``fallback_pin_field`` retries
+    (e.g. Spartanburg's GISParcelNumber, see ``_do_county``) without needing a
+    second cfg dict.
     """
     out: dict[str, dict[str, Any]] = {}
     base = cfg["url"].rstrip("/") + "/query"
-    pin_field = cfg["pin_field"]
+    pin_field = pin_field_override or cfg["pin_field"]
     out_fields = ",".join(
         f for f in (pin_field, cfg.get("condition_field"), cfg.get("grade_field"),
                     cfg.get("year_field")) if f
@@ -508,8 +529,8 @@ async def enrich_cama_condition(listings: list[Listing], concurrency: int = 6) -
     """Stamp raw['condition_cama'] (condition+grade+year) on every lead in a
     county with a bulk CAMA-condition layer, PIN-joined. Pure batched ArcGIS
     JSON — free, fast, compliant. Fills missing fields only."""
-    stats = {"eligible": 0, "matched": 0, "stamped": 0, "filled_year": 0,
-             "distressed": 0, "seeded_tier": 0, "counties": 0}
+    stats = {"eligible": 0, "matched": 0, "matched_fallback_field": 0, "stamped": 0,
+             "filled_year": 0, "distressed": 0, "seeded_tier": 0, "counties": 0}
 
     # Bucket leads by county source.
     by_county: dict[tuple[str, str], list[Listing]] = {}
@@ -548,6 +569,20 @@ async def enrich_cama_condition(listings: list[Listing], concurrency: int = 6) -
                     for li in pin_map.get(pk, []):
                         stats["matched"] += 1
                         _apply(li, rows, source, stats)
+                # Fallback field retry (Spartanburg: a board lead's parcel_id can be
+                # EITHER MAPNUMBER or GISParcelNumber depending on which source wrote
+                # it; see the CAMA_SOURCES comment). Only the still-unmatched PINs are
+                # retried, against the SAME endpoint's fallback field.
+                fallback_field = cfg.get("fallback_pin_field")
+                unmatched = [pk for pk in pin_map if pk not in got]
+                if fallback_field and unmatched:
+                    got_fb = await _fetch_by_pins(c, cfg, unmatched,
+                                                   pin_field_override=fallback_field)
+                    for pk, rows in got_fb.items():
+                        for li in pin_map.get(pk, []):
+                            stats["matched"] += 1
+                            stats["matched_fallback_field"] += 1
+                            _apply(li, rows, source, stats)
             # Address fallback (only leads with no parcel_id). Cap at 50
             # to avoid a long per-lead loop on a slow/dead endpoint.
             _ADDR_CAP = 50
