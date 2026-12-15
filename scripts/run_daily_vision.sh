@@ -57,7 +57,16 @@ fi
 # left behind by a killed run is broken automatically — see scripts/board_lock.sh.
 # max runtime 4 h: the API phase is 12 to 33 minutes normally and vision is now boxed to 90.
 # A holder past that + 30 minutes is treated as hung and its lock broken (audit O11).
-if ! board_lock_acquire "$ROOT" "run_daily_vision.sh" 0 "${DAILY_LOCK_MAX_RUNTIME:-14400}"; then
+#
+# WAIT (2026-12-15): this used to pass 0 (fail-fast) here, so any board-writer active at
+# 9:30 skipped the whole day -- 13 of the last 14 days, any day of the week, not just the
+# already-documented Tue/Fri gap. Mined logs/job_events.jsonl's lock_skip history (674
+# events): real hold times are short (median 6 min, 90th pct 51 min) and NEVER seen past
+# 150 min in 581 samples. DAILY_LOCK_WAIT defaults to 5400s (90 min) -- comfortably past
+# the observed ceiling, and still well inside this job's own 4h runtime budget -- using the
+# same wait/poll mechanism backfill_incarceration already relies on for this exact reason
+# (board_lock_acquire's own poll loop, see scripts/board_lock.sh).
+if ! board_lock_acquire "$ROOT" "run_daily_vision.sh" "${DAILY_LOCK_WAIT:-5400}" "${DAILY_LOCK_MAX_RUNTIME:-14400}"; then
   echo "==> $(board_lock_refusal_message 'daily-vision')." | tee -a "$LOG"
   if [ "$BOARD_LOCK_REFUSAL" = "memory" ]; then job_event_end skipped_memory "" "$BOARD_MEM_REASON"
   else job_event_end skipped_lock "" "$(board_lock_holder)"; fi

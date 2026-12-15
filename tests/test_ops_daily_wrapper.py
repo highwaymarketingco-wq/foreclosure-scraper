@@ -98,6 +98,20 @@ def test_tuesday_and_friday_are_no_longer_skipped():
         "the Tue/Fri skip was dead time: the weekly job is a popup nobody has to answer"
 
 
+def test_board_lock_wait_defaults_to_5400s_not_fail_fast():
+    """2026-12-15: board_lock_acquire's own wait param here used to be a bare 0 (fail-fast),
+    so any board-writer active at 9:30 skipped the whole day -- 13 of the last 14 days, any
+    day of the week (logs/job_events.jsonl), not just the already-documented Tue/Fri gap.
+    Real lock_skip history (674 events) never showed a hold over 150 min in 581 samples with
+    a duration; 5400s (90 min) is comfortably past that and still inside this job's own 4h
+    runtime budget. The wait genuinely working, not just being nonzero, is proven live in
+    test_ops_shell.py::test_board_lock_acquire_with_a_wait_outlasts_a_real_holder."""
+    code = [ln for ln in WRAPPER.read_text().splitlines() if not ln.lstrip().startswith("#")]
+    assert any("board_lock_acquire" in ln and '"$ROOT" "run_daily_vision.sh" 0 ' not in ln
+               for ln in code), "board_lock_acquire must not be called with a bare fail-fast 0"
+    assert any("DAILY_LOCK_WAIT:-5400" in ln for ln in code)
+
+
 def test_the_count_guard_a_scorer_failure_and_a_failed_api_phase_fail_loudly(tmp_path):
     root, env = _setup(tmp_path, {"STUB_API_TEXT": "RuntimeError: COUNT GUARD: refusing to write 68,264 listings",
                                   "STUB_API_RC": "1"})
@@ -137,7 +151,13 @@ def test_a_push_that_cannot_land_is_push_failed_and_the_commit_stays_local(tmp_p
 
 
 def test_a_busy_lock_or_missing_uv_is_reported_not_silent(tmp_path):
-    root, env = _setup(tmp_path)
+    # DAILY_LOCK_WAIT=0: this test's fake lock is never released (no real holder process
+    # backs it), so with the real 5400s default the wrapper would sit in board_lock_acquire's
+    # poll loop for the rest of this test's timeout instead of reporting -- the production
+    # wait is proven against a REAL holder that does release in
+    # test_ops_shell.py::test_board_lock_acquire_with_a_wait_outlasts_a_real_holder. This test
+    # stays about what it always was: a busy lock is reported, not silent.
+    root, env = _setup(tmp_path, {"DAILY_LOCK_WAIT": "0"})
     d = root / "logs" / ".board.lock"
     d.mkdir(parents=True)
     now = int(time.time())
