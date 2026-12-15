@@ -567,6 +567,21 @@ ROSTERS: list[tuple[str, str, str, str]] = [
     # POSSESSION OF FIREARM BY FELON; confirmed repeatable across 3 separate live runs same day.
     ("NC", "Lee", "dcn_export", "https://dcn.leecountync.gov/DCN/Inmates"),
 
+    # Richmond NC -- jail research round, batch incl. Richmond/Saluda/Jackson/Chester
+    # (2026-12-15). Same Southern Software DCN product as Lee NC above -- a true
+    # zero-new-code reuse of the EXISTING dcn_export fetcher, confirmed by running it
+    # unmodified against this tenant's real URL: HTTP 200, a genuine .xlsx export
+    # ("ConfinedInmates-2026-12-15.xlsx", PK-magic-byte confirmed), 160/160 in-custody
+    # records parsed, e.g. AGUILAR, EDUARDO SANCHEZ (26/O/M), admitted 12/03/2026,
+    # STAT RAPE OF CHILD BY ADULT X2. This tenant's export has 10 columns (A-J, no
+    # Arresting Agency column Darlington's 11-column export has) -- handled correctly
+    # with zero code changes since _xlsx_rows() maps columns by HEADER TEXT, not
+    # position, so docket_number came back empty for every row here (this tenant's
+    # charge text style doesn't embed one, a known per-tenant variation already
+    # documented in _fetch_dcn_export's own docstring), safe because arrest_date is
+    # populated on 100% of rows for _booking_identity's hash fallback.
+    ("NC", "Richmond", "dcn_export", "http://webapp01.richmondnc.com/dcn/inmates"),
+
     # Darlington SC — DCN (county-built DevExpress ASPxGridView system, not a vendor-product
     # match among this file's other 6 fetchers; same product family as other DCN-branded county
     # jail sites). Found via live web research 2026-11-05, verified real inmate data loads. Base
@@ -5897,6 +5912,8 @@ def _to_listing(rec: dict, state: str, county: str) -> Listing:
         source_url = "https://www2.dconc.gov/sheriff/ips"
     elif state == "NC" and county == "Lee":
         source_url = "https://dcn.leecountync.gov/DCN/Inmates"
+    elif state == "NC" and county == "Richmond":
+        source_url = "http://webapp01.richmondnc.com/dcn/inmates"
     elif state == "SC" and county == "Darlington":
         source_url = "http://bookings.darlingtonsheriff.org/dcn/inmates"
     elif state == "NC" and county == "Orange":
