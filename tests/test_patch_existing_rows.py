@@ -248,6 +248,63 @@ def test_a_unique_per_record_url_fallback_key_is_patched_not_refused(tmp_path):
     assert "jail_booking" not in (other.raw or {})
 
 
+def test_an_addr_fallback_dedupe_key_is_refused_not_applied_to_every_row_that_shares_it(tmp_path):
+    """Extended 2026-12-15, found read-only against the real board: Greenville/York/Lexington
+    SC carry ~20 addr: keys / ~50-60 rows where a generic highway-frontage address with no
+    house number ("Hwy 276", "Hwy 21 S") is shared by 2-4 GENUINELY DISTINCT real properties.
+    Exact same shape as the url: fallback risk above, and the defect class _normalize_addr()'s
+    own docstring already documents from a 2026-09-11 incident -- its fix (preserving the
+    unit/lot designator) does not help a bare highway name, which has no unit/lot to preserve.
+    A patch keyed by it must be refused outright, not applied to every distinct property that
+    happens to share that generic address."""
+    docs = tmp_path / "docs"
+    seed = [_lead(0, parcel_id=None, street_address="Hwy 276", zip_code=None,
+                  state="SC", county="Greenville"),
+            _lead(1, parcel_id=None, street_address="Hwy 276", zip_code=None,
+                  state="SC", county="Greenville")]
+    wa.write_artifact(seed, {"notes": "seed"}, docs_dir=docs)
+    key = seed[0].dedupe_key()
+    assert key == seed[1].dedupe_key() == "addr:hwy 276|SC:greenville"
+    stats = wa.patch_existing_rows({key: {"raw": {"gis_attrs_full": {"nbr_bedroom": 3}}}},
+                                   {"notes": "t"}, docs_dir=docs)
+    assert stats["unsafe_identity_skipped"] == [key]
+    assert stats["applied"] == 0
+    assert stats["written"] is False
+    rows = wa.load_board(docs)
+    assert all("gis_attrs_full" not in (r.raw or {}) for r in rows), (
+        "an addr: fallback key shared by distinct properties must never patch ANY of "
+        "them, including the one the caller actually meant"
+    )
+
+
+def test_a_unique_per_record_addr_fallback_key_is_patched_not_refused(tmp_path):
+    """The flip side: a real, specific street address that happens to use the addr:
+    branch (no parcel_id yet -- the common pre-enrich case) and matches exactly one row
+    must still be patched normally. Blanket-refusing every addr: key regardless of actual
+    multiplicity would discard real, correct per-property enrichment for the overwhelming
+    majority of addr: keys, which DO have a specific street number."""
+    docs = tmp_path / "docs"
+    seed = [_lead(0, parcel_id=None, street_address="123 Main St", zip_code=None,
+                  state="SC", county="Greenville"),
+            _lead(1, parcel_id=None, street_address="Hwy 276", zip_code=None,
+                  state="SC", county="Greenville")]  # unrelated, normally-keyed row sharing the board
+    wa.write_artifact(seed, {"notes": "seed"}, docs_dir=docs)
+    key = seed[0].dedupe_key()
+    assert key == "addr:123 main st|SC:greenville"
+
+    stats = wa.patch_existing_rows({key: {"raw": {"gis_attrs_full": {"nbr_bedroom": 3}}}},
+                                   {"notes": "t"}, docs_dir=docs)
+    assert stats["unsafe_identity_skipped"] == []
+    assert stats["applied"] == 1
+    assert stats["written"] is True
+
+    rows = wa.load_board(docs)
+    matched = next(li for li in rows if li.street_address == "123 Main St")
+    assert matched.raw.get("gis_attrs_full") == {"nbr_bedroom": 3}
+    other = next(li for li in rows if li.street_address == "Hwy 276")
+    assert "gis_attrs_full" not in (other.raw or {})
+
+
 def test_no_match_is_reported_not_found_and_touches_nothing(tmp_path):
     docs = tmp_path / "docs"
     _seed(docs, n=3)

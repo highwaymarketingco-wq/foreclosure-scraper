@@ -5676,7 +5676,8 @@ def patch_existing_rows(patches: dict[str, dict], summary: dict,
 
     # UNSAFE-IDENTITY GUARD (2026-11-06, found live on Guilford NC, scripts/backfill_jail_rosters.py;
     # refined 2026-11-23, found live on NC incarceration backfill -- a url: key is only unsafe when
-    # it actually matches MORE THAN ONE row on this board, not merely for having a "url:" prefix).
+    # it actually matches MORE THAN ONE row on this board, not merely for having a "url:" prefix;
+    # extended 2026-12-15 to addr: keys for the same reason, see below).
     # Listing.dedupe_key() falls back to f"url:{source_url}" when a row has no
     # parcel_id/street_address/case_number. That fallback is NOT always a per-listing identity -- a
     # generic portal-root source_url can be (and was, on Guilford) shared by thousands of unrelated
@@ -5688,8 +5689,8 @@ def patch_existing_rows(patches: dict[str, dict], summary: dict,
     # (jail-roster-sourced, not yet parcel-matched) has no identity but its own docket URL. The
     # real danger is multiplicity, exactly the condition duplicate_key_matches already tracks for
     # every other key -- so resolve it the same way: one cheap, read-only pre-pass (same lightweight
-    # construct as the main pass below, no mutation, no write), gated to run only when a url: key
-    # is actually present so every other caller pays nothing for this.
+    # construct as the main pass below, no mutation, no write), gated to run only when a weak-identity
+    # key (url: or addr:) is actually present so every other caller pays nothing for this.
     if not patches:
         return {"existing": None, "patches": 0, "matched": 0, "applied": 0, "not_found": 0,
                 "duplicate_key_matches": 0, "written": False, "total_after": None,
@@ -5697,10 +5698,36 @@ def patch_existing_rows(patches: dict[str, dict], summary: dict,
 
     _raise_if_board_too_large_to_patch(docs)
 
-    url_keys = [k for k in patches if k.startswith("url:")]
+    # EXTENDED TO THE ZIP-LESS addr: VARIANT ONLY (2026-12-15, found read-only against the real
+    # board: Greenville/York/Lexington SC carry ~20 addr: keys / ~50-60 rows where a generic
+    # highway-frontage address with no house number -- "Hwy 276", "Hwy 21 S", "White Horse Rd"
+    # -- is shared by 2-4 GENUINELY DISTINCT real properties, not a duplicate of one. Exact same
+    # shape as the url: fallback risk above, and exactly the defect class _normalize_addr()'s own
+    # docstring already documents from a 2026-09-11 incident -- its fix (preserving the unit/lot
+    # designator) does not help a bare highway name, which has no unit/lot to preserve.
+    #
+    # dedupe_key()'s address branch has TWO sub-variants of very different specificity, and only
+    # the weaker one belongs here: f"addr:{addr}|{zip}" (zip-qualified -- a 5-digit zip narrows
+    # to a small area, so two rows sharing one of these are almost always a genuine duplicate of
+    # ONE real property, which is exactly test_key_matching_more_than_one_row_patches_all_and_
+    # is_flagged_duplicate's own scenario: "7 Shared St"+zip, same property, SHOULD still patch
+    # both) vs f"addr:{addr}|{state}:{county}" (the county-wide fallback used when a row has no
+    # zip yet -- common pre-enrich -- which is what actually produced the Greenville/York/
+    # Lexington false merges: a whole COUNTY sharing one generic street name). Told apart here by
+    # whether the key's locale suffix (after its LAST "|") contains a ":" -- the zip branch never
+    # does (zip_code is a 5-digit string), the county+state branch always does. Blanket-refusing
+    # the zip-qualified variant too would wrongly refuse genuine, correct same-property duplicate
+    # patches -- the exact regression caught by that test when this was first tried unnarrowed.
+    def _is_weak_addr_key(k: str) -> bool:
+        if not k.startswith("addr:"):
+            return False
+        locale = k.rsplit("|", 1)[-1]
+        return ":" in locale
+
+    weak_identity_keys = [k for k in patches if k.startswith("url:") or _is_weak_addr_key(k)]
     unsafe_identity_skipped: list = []
-    if url_keys and _board_file_present(listings_path):
-        url_key_set = set(url_keys)
+    if weak_identity_keys and _board_file_present(listings_path):
+        weak_identity_key_set = set(weak_identity_keys)
         match_counts: collections.Counter = collections.Counter()
         for rec in _iter_board_records(docs):
             if not isinstance(rec, dict):
@@ -5710,9 +5737,9 @@ def patch_existing_rows(patches: dict[str, dict], summary: dict,
                 key = light.dedupe_key()
             except Exception:  # noqa: BLE001 - too malformed to key is simply unmatched
                 continue
-            if key in url_key_set:
+            if key in weak_identity_key_set:
                 match_counts[key] += 1
-        unsafe_identity_skipped = sorted(k for k in url_keys if match_counts.get(k, 0) > 1)
+        unsafe_identity_skipped = sorted(k for k in weak_identity_keys if match_counts.get(k, 0) > 1)
         if unsafe_identity_skipped:
             patches = {k: v for k, v in patches.items() if k not in unsafe_identity_skipped}
 
