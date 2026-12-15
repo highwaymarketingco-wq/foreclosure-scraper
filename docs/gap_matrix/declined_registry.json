@@ -7073,6 +7073,294 @@
       "reason": "Same dead end as this county's multi_year_delinquent_tax entry -- see that entry for the full evidence (no online delinquent-tax search exists; the one real deep-link WTH GIS references is dead).",
       "confirmed_date": "2026-12-15",
       "confidence": "high"
+    },
+    {
+      "state": "SC",
+      "county": "Marlboro",
+      "column": "jail_booking",
+      "reason": "marlborocounty.sc.gov (direct navigation, HANDOFF item 99): no dedicated Sheriff's Office or Detention Center department page exists anywhere in the site's nav. The Staff Directory lists real Detention Center staff (Jail Administrator/Warden) with phone numbers but no roster/search tool; the site's own search for \"inmate\" returns 3 results (a calendar entry and two unrelated financial/legal PDFs), none a roster. A third-party aggregator's VINELink claim does not change the result per this project's standing rule on third-party VINE mentions.",
+      "confirmed_date": "2026-12-15",
+      "confidence": "high"
+    },
+    {
+      "state": "NC",
+      "county": "Madison",
+      "column": "jail_booking",
+      "reason": "madisoncountync.gov (direct navigation, HANDOFF item 100): the Sheriff's Office department page has only Record Request, Concealed Handgun Permit and Pistol Purchase Permit links -- no roster, and no separate Detention Center department page exists anywhere in the site's nav. The site's own search for \"detention\" surfaces only a Detention Officer job listing (confirming a staffed facility exists) and \"inmate\" surfaces only old budget/minutes PDFs.",
+      "confirmed_date": "2026-12-15",
+      "confidence": "high"
+    },
+    {
+      "state": "SC",
+      "county": "Clarendon",
+      "column": "jail_booking",
+      "reason": "Checked via TWO separate official sites (HANDOFF item 100). clarendoncountysc.gov has a real Detention Center page (booking, bond, release, commissary) but the only custody-status mechanism named is SC's statewide SAVIN victim-notification system (phone-registration, not a public roster); the site's own search returns zero results for \"roster\" and \"inmate.\" The separate Sheriff's Office site (clarendon-sheriff.org) is a minimal 3-page site (Home/Contact/FOIA) with no roster link.",
+      "confirmed_date": "2026-12-15",
+      "confidence": "high"
+    },
+    {
+      "state": "NC",
+      "county": "McDowell",
+      "column": "jail_booking",
+      "reason": "A real, confirmed CAPTCHA/Cloudflare wall, not an absent mechanism -- explicitly named in jail_bookings.py's own code comments (line ~793) as one of only 2 counties (with Charleston SC) already diagnosed this way, flagged for Hermes. Per this project's standing never-invoke-CAPTCHA-solvers rule, this stays unbuilt regardless of future research effort.",
+      "confirmed_date": "2026-12-15",
+      "confidence": "high"
+    },
+    {
+      "state": "NC",
+      "county": "Haywood",
+      "column": "jail_booking",
+      "reason": "haywoodncsheriff.com/detention-center/ (direct navigation, HANDOFF item 101): the page is explicit that inmate information (charges, bond, residential info) is available only via an automated phone line (828-452-6670), updated every 15 minutes -- a real, actively-maintained system, just phone-IVR only. The page's one other inmate-facing link (inmatesales.com) is a login-walled commissary/communication app with no public search.",
+      "confirmed_date": "2026-12-15",
+      "confidence": "high"
+    },
+    {
+      "state": "NC",
+      "county": "Bertie",
+      "column": "jail_booking",
+      "reason": "co.bertie.nc.us (direct navigation, HANDOFF item 101): the Sheriff's department page lists only a concealed-handgun-permit link and the Sheriff's biography -- no Detention Center link or roster, despite the Bertie-Martin Regional Jail being co-located at the same address. The site's own full sitemap (118 links) has zero hits for \"detention,\" \"jail,\" \"inmate\" or \"roster\" anywhere.",
+      "confirmed_date": "2026-12-15",
+      "confidence": "high"
+    },
+    {
+      "state": "SC",
+      "county": "Dillon",
+      "column": "jail_booking",
+      "reason": "dilloncountysc.org (direct navigation, HANDOFF item 101): a real, detailed Detention Center page exists (capacity, staff, visitation, commissary, mail, bail) but every working link on it is a third-party vendor (Securus video-visitation, Jail Pack Store commissary) -- no roster or search tool anywhere on the page or the separate Sheriff's Office page.",
+      "confirmed_date": "2026-12-15",
+      "confidence": "high"
+    },
+    {
+      "state": "NC",
+      "county": "Washington",
+      "column": "jail_booking",
+      "reason": "washconc.org (direct navigation, HANDOFF item 102): the Sheriff's Office page lists \"Detention\" only as a phone-contact line (252-793-1107) within the Sheriff's own page -- confirmed via the site's full 27-department list that no separate Detention Center department page exists at all.",
+      "confirmed_date": "2026-12-15",
+      "confidence": "high"
+    },
+    {
+      "state": "NC",
+      "county": "Granville",
+      "column": "jail_booking",
+      "reason": "granvillecounty.org (direct navigation, HANDOFF item 102): a real, detailed Detention Center division page exists (visitation, mail, money) but the only outbound link is jailatm.com, a deposit/commissary vendor, not a roster. The site's own search for \"inmate roster\" returned 32 results, all job postings and the same Detention Center page -- no roster tool anywhere.",
+      "confirmed_date": "2026-12-15",
+      "confidence": "high"
+    },
+    {
+      "state": "NC",
+      "county": "Robeson",
+      "column": "jail_booking",
+      "reason": "robesoncountysonc.gov (direct navigation past a soft Cloudflare JS challenge, HANDOFF item 102 -- a browser-passable check, not a hard CAPTCHA wall, so it does not block the confirmation itself): the real Detention page lists only vendor links (jailpackstore.com for commissary/visitation), and the site's full division list (20+ divisions: Administration, Patrol, SWAT, Drug Enforcement, Juvenile, K-9, etc.) has no Inmate Search or roster entry anywhere.",
+      "confirmed_date": "2026-12-15",
+      "confidence": "high"
+    },
+    {
+      "state": "NC",
+      "county": "Wayne",
+      "column": "jail_booking",
+      "reason": "waynegov.com (direct navigation, HANDOFF item 103): the Detention Center page's \"Inmate Locator\" link routes directly to VINELink (vinelink.vineapps.com), the multi-state system this project's standing rule disregards as not a county-published source. The only other links are jailatm.com (deposits) and paytel.com (phone credit), both vendors, no roster.",
+      "confirmed_date": "2026-12-15",
+      "confidence": "high"
+    },
+    {
+      "state": "NC",
+      "county": "Person",
+      "column": "jail_booking",
+      "reason": "personcountync.gov (direct navigation, HANDOFF item 103): a detailed Detention Center page exists (bonding, mail, money, phone, visitation) but every actionable link is a vendor's (team3.inmatecanteen.com commissary, inmatesales.com phone/video-visitation) -- no roster anywhere on the page.",
+      "confirmed_date": "2026-12-15",
+      "confidence": "high"
+    },
+    {
+      "state": "NC",
+      "county": "Columbus",
+      "column": "jail_booking",
+      "reason": "A real mechanism, confirmed ABANDONED rather than absent (HANDOFF item 103): columbussheriff.com's own \"In Custody Report\" link routes to a public Dropbox folder (\"CCSO Jail\") the Sheriff's Office shares, but it holds exactly 2 PDF reports, both last updated roughly 7 months before this check with nothing more recent -- the mechanism was used for about a week and then stopped. Independently confirmed stale, not just by file date: real public comments left directly on the shared PDFs include one asking \"How to get update on today inmate search\" and two more from the month before this check -- members of the public have noticed the same thing and gotten no response.",
+      "confirmed_date": "2026-12-15",
+      "confidence": "high"
+    },
+    {
+      "state": "SC",
+      "county": "Edgefield",
+      "column": "jail_booking",
+      "reason": "edgefieldcounty.sc.gov (direct navigation, HANDOFF item 105): the Sheriff's Office page is a one-paragraph mission statement; the site's full A-Z department list (Archives through Voter Registration) has no separate Detention Center department anywhere, and no roster/inmate link exists on the Sheriff page itself.",
+      "confirmed_date": "2026-12-15",
+      "confidence": "high"
+    },
+    {
+      "state": "NC",
+      "county": "Caswell",
+      "column": "jail_booking",
+      "reason": "caswellcountysheriffsoffice.com/detention-center (direct navigation, HANDOFF item 105): a real, detailed page exists but the only actionable link is paytelconnect.com (remote video visitation) -- no roster. The site's own \"Helpful Links\" page offers only generic state/federal resources (Amber Alert, sex offender registry, DEA, FBI), nothing related.",
+      "confirmed_date": "2026-12-15",
+      "confidence": "high"
+    },
+    {
+      "state": "NC",
+      "county": "Graham",
+      "column": "jail_booking",
+      "reason": "grahamcounty.org/sheriff.html (direct navigation, HANDOFF item 105): the Sheriff's page lists only contact info, a tip line, and a \"LINKS\" list of unrelated state resources -- no detention center page, no vendor link, no mechanism of any kind. The county's own site is currently running RFQs/RFPs for the jail's HAZMAT abatement and a planned new Justice Center, consistent with a jail mid-renovation having no digital roster system.",
+      "confirmed_date": "2026-12-15",
+      "confidence": "high"
+    },
+    {
+      "state": "NC",
+      "county": "Vance",
+      "column": "jail_booking",
+      "reason": "vancecountysheriff.org (direct navigation, HANDOFF item 106): a minimal 5-page site (Home/About/Services/Employment/Detention Center, all checked); the Detention Center page is vendor-only (Paytel, phone calls + mail) -- no roster.",
+      "confirmed_date": "2026-12-15",
+      "confidence": "high"
+    },
+    {
+      "state": "NC",
+      "county": "Jones",
+      "column": "jail_booking",
+      "reason": "jonescountync.gov (direct navigation, HANDOFF item 106): the Detention Center page is unusually detailed (medical care, careers, mail, commissary, visitation) but every actionable link is a vendor's (Pay Tel Connect, Oasis Management Systems commissary) -- no roster anywhere on the page.",
+      "confirmed_date": "2026-12-15",
+      "confidence": "high"
+    },
+    {
+      "state": "SC",
+      "county": "Abbeville",
+      "column": "jail_booking",
+      "reason": "abbevillecountysc.com (direct navigation, HANDOFF item 106): the Sheriff page is contact-info only, with no separate Detention Center page anywhere in the site's full department list (Public Safety covers only Sheriff/Coroner/E-911/Emergency Management/Fire). The site's own generic \"Links\" page has only community resources, nothing jail-related.",
+      "confirmed_date": "2026-12-15",
+      "confidence": "high"
+    },
+    {
+      "state": "SC",
+      "county": "Bamberg",
+      "column": "jail_booking",
+      "reason": "Confirmed dead after directly checking a promising-looking search snippet (HANDOFF item 106): an old (pre-redesign) county-site search result described a \"Contact an Inmate\" button, but the CURRENT county site (a different CMS since redesign) has no trace of it -- its own site search for \"inmate\" returns zero results. The Detention Center's two real sub-pages (Inmate Commissary, Visitation) resolve the mystery: the old button was a money-deposit link (SmartDeposit.com/GovPayNow.com, standard commissary vendors), not a roster. Visitation is in-person-only by fixed hours, no vendor at all.",
+      "confirmed_date": "2026-12-15",
+      "confidence": "high"
+    },
+    {
+      "state": "NC",
+      "county": "Chatham",
+      "column": "jail_booking",
+      "reason": "The county's own \"What To Do if Your Loved One Is Arrested\" page (direct navigation, HANDOFF item 107) has exactly one link for locating a detainee, and it routes to VINELink (vinelink.vineapps.com) -- disregarded per this project's standing rule on third-party VINE mentions. A secondary Sheriff's Office page the same county page links to is a private/sign-in-walled Google Site, not publicly viewable either way. (Distinct from this county's marriage_license dead end, a different column/platform.)",
+      "confirmed_date": "2026-12-15",
+      "confidence": "high"
+    },
+    {
+      "state": "SC",
+      "county": "Allendale",
+      "column": "jail_booking",
+      "reason": "allendalecounty.com (direct navigation, HANDOFF item 109): checked the entire official site (Government home, County Government, Elected Officials, Department Heads, Agencies, \"I Want To\"). The Detention Center is listed under Department Heads with a name/phone only, no link; no Sheriff or Detention Center department page exists anywhere on the site, and no \"Find an inmate\" link anywhere.",
+      "confirmed_date": "2026-12-15",
+      "confidence": "high"
+    },
+    {
+      "state": "NC",
+      "county": "Wilkes",
+      "column": "jail_booking",
+      "reason": "wilkescounty.net/152/Jail (direct navigation, HANDOFF item 109) reads, verbatim: \"FOR INMATE INFORMATION PLEASE CALL VINE AT 1-877-627-2826\" -- no web link at all, a phone number only. Confirmed via the site's own search for \"inmate\" (17 results; the rest are commissary/visitation vendor links, a jobs posting and unrelated content).",
+      "confirmed_date": "2026-12-15",
+      "confidence": "high"
+    },
+    {
+      "state": "NC",
+      "county": "Watauga",
+      "column": "jail_booking",
+      "reason": "wataugacounty.org (direct navigation, HANDOFF item 109): the Sheriff's Detention Center page lists only a commissary-deposit vendor (deposits.jailatm.com) and a phone-account vendor (cpcjail.com) -- no search or lookup tool of any kind, and no VINE mention either. Cross-checked via 3 separate WebSearch angles; nothing beyond aggregator mirrors, one of which (an aggregator's \"39,366 inmates\" figure) is an obviously fabricated number, correctly disregarded.",
+      "confirmed_date": "2026-12-15",
+      "confidence": "high"
+    },
+    {
+      "state": "SC",
+      "county": "Saluda",
+      "column": "jail_booking",
+      "reason": "saludacounty.sc.gov/node/63 (direct navigation, HANDOFF item 110): the Detention Center page lists only InteleVisit (video-visitation vendor), an Inmate Mail Policy PDF and PREA compliance documents -- no search or roster tool. The site's own search for \"inmate\" returns exactly 1 result, this same page.",
+      "confirmed_date": "2026-12-15",
+      "confidence": "high"
+    },
+    {
+      "state": "NC",
+      "county": "Jackson",
+      "column": "jail_booking",
+      "reason": "sheriff.jacksonnc.org (direct navigation, HANDOFF item 110): a nav link literally labeled \"Current Inmate Search\" exists but its href points back at the same homepage URL, and clicking it live throws a JS console error and goes nowhere -- a confirmed-broken feature, not merely absent (the page loads fine and the broken link's behavior was directly observed, unlike a site-outage case). The real Detention page has only Inmate Funds/Visitation/Phone/MAT Program tabs, no search; a full site search for \"inmate\" (24 results) found no working roster.",
+      "confirmed_date": "2026-12-15",
+      "confidence": "high"
+    },
+    {
+      "state": "SC",
+      "county": "Chester",
+      "column": "jail_booking",
+      "reason": "A real roster CONFIRMED to exist on a live JailTracker tenant (chesterscsheriff.com redirects to omsweb.public-safety-cloud.com's Chester_County_SC tenant, HANDOFF item 110) but CAPTCHA-walled -- the live page's entire content, screenshotted, is a genuine distorted-text image CAPTCHA gating every request before any roster data loads. Per this project's own absolute standing rule never to invoke a CAPTCHA-solving scraper, this stays unbuilt regardless of future research effort; the blocker is policy, not a missing technique.",
+      "confirmed_date": "2026-12-15",
+      "confidence": "high"
+    },
+    {
+      "state": "SC",
+      "county": "McCormick",
+      "column": "jail_booking",
+      "reason": "The county's own full staff directory (mccormickcountysc.org, direct navigation, HANDOFF item 111, 42 total rows covering every department) carries exactly one Sheriff-related row (\"Sheriff Department: Chad Cox\") with no separate Detention Center listing, no jail staff, and nothing under Government/Departments/How Do I either.",
+      "confirmed_date": "2026-12-15",
+      "confidence": "high"
+    },
+    {
+      "state": "NC",
+      "county": "Alleghany",
+      "column": "jail_booking",
+      "reason": "alleghanycounty-nc.gov/?p=50 (direct navigation, HANDOFF item 111): the Sheriff's Office page names a real Chief Jailer confirming the county runs its own jail, but its only \"Department Links\" entry is a Facebook page -- no search, no roster, not even VINE. The Sheriff's Office doesn't even appear in the site's own Departments listing (reached only via a separate nav path).",
+      "confirmed_date": "2026-12-15",
+      "confidence": "high"
+    },
+    {
+      "state": "SC",
+      "county": "Hampton",
+      "column": "jail_booking",
+      "reason": "hamptoncountysheriff.org (direct navigation, HANDOFF item 111): a prominent \"INMATE SEARCH\" tile on the homepage leads to a \"Search for an Inmate\" tab stating outright, in the county's own first-party text, \"Search current detainees through... VINELink, South Carolina's official inmate lookup,\" linking straight to vinelink.vineapps.com. Disregarded per this project's standing rule on VINE as a non-county-published source.",
+      "confirmed_date": "2026-12-15",
+      "confidence": "high"
+    },
+    {
+      "state": "NC",
+      "county": "Macon",
+      "column": "jail_booking",
+      "reason": "www.maconcountync.gov (direct navigation of the real current domain, not the stale maconnc.org, HANDOFF item 112): the Sheriff's Office page only mentions \"inmate\" in passing with zero roster link; its Resources list has only the Sex Offender Registry and permit/judicial forms. The site's own search for \"inmate\" (17 results, all budget/health PDFs and the same Sheriff page) and \"roster\" (1 unrelated EMS result) found nothing.",
+      "confirmed_date": "2026-12-15",
+      "confidence": "high"
+    },
+    {
+      "state": "NC",
+      "county": "Bladen",
+      "column": "jail_booking",
+      "reason": "The Sheriff's Office's own dedicated domain (bladenncsheriff.com, HANDOFF item 112) is not merely unreachable -- its host (WP Engine) serves an explicit \"this domain is successfully pointed at WP Engine, but is not configured for an account on our platform\" message, meaning no site was ever actually set up there. The county's general government site lists \"Sheriff Department\" only as a plain phone/email line, not even a clickable link, unlike every other department on the same list. Site search for \"inmate\" and \"detention\" both returned empty.",
+      "confirmed_date": "2026-12-15",
+      "confidence": "high"
+    },
+    {
+      "state": "NC",
+      "county": "Ashe",
+      "column": "jail_booking",
+      "reason": "ashesheriff.com/detention-center (direct navigation of every real nav page -- this site has no search box, so coverage relied on checking each page directly, HANDOFF item 112): covers visitation, phone, commissary and hiring in detail but never an inmate search or roster. \"Services\" and \"Public Information\" pages were also checked; neither has one either.",
+      "confirmed_date": "2026-12-15",
+      "confidence": "high"
+    },
+    {
+      "state": "NC",
+      "county": "Montgomery",
+      "column": "jail_booking",
+      "reason": "Both plausible pages checked directly (HANDOFF item 113): Detention Services (/238/Detention-Services: visitation via NCIC, commissary via Oasis/Jail Canteen, mail, medical -- no roster) and Public Resources (/243/Public-Resources: just a concealed-handgun PDF). The site's own search for \"inmate\" (22 results, all policy PDFs) and \"roster\" (no results) found nothing.",
+      "confirmed_date": "2026-12-15",
+      "confidence": "high"
+    },
+    {
+      "state": "NC",
+      "county": "Warren",
+      "column": "jail_booking",
+      "reason": "The Sheriff's own page (/315/Sheriff, direct navigation, HANDOFF item 113) has no dedicated Detention sub-page at all, just a phone number for the Detention Center inline among several others. The site's own \"inmate\" search (23 results) found only budget documents, meeting minutes and a job posting.",
+      "confirmed_date": "2026-12-15",
+      "confidence": "high"
+    },
+    {
+      "state": "NC",
+      "county": "Mitchell",
+      "column": "jail_booking",
+      "reason": "Mitchell County apparently does not operate its own jail at all (HANDOFF item 113): a Sheriff's report surfaced by WebSearch states the office was \"currently housing 16 inmates in McDowell County jail and prearranged detention facilities.\" Live-confirmed on the county's own thorough Sheriff page (mitchellcountync.gov/departments/sheriff/ -- full staff list, forms, resource links), which has zero mention of \"jail,\" \"detention\" or \"inmate\" anywhere. NOTE: if McDowell NC's own jail (currently CAPTCHA/Cloudflare-walled, see this registry's own McDowell entry) is ever built out, Mitchell's bookings may ride along there as a secondary held_for_agency value -- re-check this entry if McDowell's wall ever clears.",
+      "confirmed_date": "2026-12-15",
+      "confidence": "high"
     }
   ]
 }
