@@ -87,9 +87,12 @@ class _Ctx:
 def test_fetch_pages_by_offset_dedupes_and_applies_the_lookback(monkeypatch):
     monkeypatch.delenv(mod.ENV_OFF, raising=False)
     monkeypatch.setattr(mod, "_PAUSE_S", 0)
+    # recent_filed must stay inside the 365-day lookback as real time passes (not a fixed
+    # calendar date -- see the identical fix in test_horry_probate_retry.py).
+    recent_filed = (mod.datetime.utcnow() - mod.timedelta(days=30)).strftime("%m/%d/%Y")
     this_year = [_Resp(_payload([_row("2026ES2699001"), _row("2026ES2699002")], 3)),
                  _Resp(_payload([_row("2026ES2699002"), _row("2026ES2699003", filed="01/02/2024")], 3))]
-    last_year = [_Resp(_payload([_row("2025ES2699004", filed="12/01/2025")], 1))]
+    last_year = [_Resp(_payload([_row("2025ES2699004", filed=recent_filed)], 1))]
     http = _Http(this_year + last_year)
     monkeypatch.setattr(mod, "client", lambda *a, **kw: _Ctx(http))
     s = mod.HorryProbate()
