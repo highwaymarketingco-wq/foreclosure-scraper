@@ -6913,6 +6913,86 @@
       "reason": "Hermes task t_a1fbfb2b: exhaustive check of Montgomery County NC webgis.net ArcGIS deployment for a tax-delinquency field. Enumerated all 48 layers on the county webgis.net MapServer plus every sibling service on the same host -- no delinquent-tax, tax-bill, or payment-status field anywhere in the schema (parcel/ownership/valuation layers only). No separate county tax-collection portal surfaced either. Confirmed no-source, not walled: the data is not published on any ArcGIS endpoint this county operates, as opposed to being present but access-blocked.",
       "confirmed_date": "2026-12-09",
       "confidence": "high"
+    },
+    {
+      "state": "NC",
+      "county": "Transylvania",
+      "column": "marriage_license",
+      "reason": "Logan Systems \"The Lookup\" PHP (search.transylvaniadeeds.com), independently confirmed dead by 3 separate checks: no marriage/vital/birth/license keyword anywhere in the raw HTML (disclaimer or post-accept page); the book-type picklist is exhaustive and land-only (13 types: ALL/MR/DOC/PF/PB/D/DT/LIEN/HWYR/CORP/CD/AN/CP); a direct searchType=marriage URL probe (the same angle that worked nowhere else either) returns HTTP 200 with the generic shell fallback, not a real result set. A different Logan sub-platform than the Blazor one (Cumberland/Cabarrus/Union/Sampson) -- do not conflate.",
+      "confirmed_date": "2026-12-15",
+      "confidence": "high"
+    },
+    {
+      "state": "NC",
+      "county": "Catawba",
+      "column": "marriage_license",
+      "reason": "Logan Blazor deployment (catawbarod.org), a server-side-websocket platform, not a replayable HTTP request. Live-opened the Full System -> Index Search form: the Index: dropdown has exactly one option, \"Consolidated Real Property Index (Land)\", confirmed by the form's own Index Dates footer (Land 01/03/1984 to 12/02/2026, nothing else). No vital-records index of any kind exists on this deployment.",
+      "confirmed_date": "2026-12-15",
+      "confidence": "high"
+    },
+    {
+      "state": "NC",
+      "county": "Hoke",
+      "column": "marriage_license",
+      "reason": "Logan Blazor deployment (hokencrod.org), same vendor as Cumberland/Catawba but never previously registered in nc_logan_blazor.py's COUNTIES at all. Live-opened the search form: the Index: dropdown has exactly one option, \"Land\" (07/01/1992-12/07/2026) -- structured like Catawba, not Cumberland/Cabarrus. The home page's \"Vital Records\"/\"Marriage License\" quick-links are a request/application-flow button (same shape as Granville's paid certified-copy order flow), not a discovery search -- the live search system itself carries no marriage index at all.",
+      "confirmed_date": "2026-12-15",
+      "confidence": "high"
+    },
+    {
+      "state": "NC",
+      "county": "Chatham",
+      "column": "marriage_license",
+      "reason": "Logan Blazor deployment, checked as part of a full 7-county cluster sweep (Cumberland/Cabarrus/Union/Sampson/Catawba/Chatham/Wilkes). Index dropdown confirmed Land-only, same shape as Catawba/Hoke/Wilkes -- 3 of the 7 Blazor counties checked genuinely have no marriage index; this is one of them.",
+      "confirmed_date": "2026-12-15",
+      "confidence": "high"
+    },
+    {
+      "state": "NC",
+      "county": "Avery",
+      "column": "jail_booking",
+      "reason": "Official Sheriff's Office page (averycountync.gov/departments/sheriff_s_office/) confirms a Detention Center exists (\"open 24 hours a day, 365 days a year\") but has no Detention sub-page, no roster link, no app -- phone-only via (828)733-2071. The site's own search for \"inmate\" returns exactly 1 result: the Sheriff's Office page itself.",
+      "confirmed_date": "2026-12-15",
+      "confidence": "high"
+    },
+    {
+      "state": "NC",
+      "county": "Hertford",
+      "column": "jail_booking",
+      "reason": "Official dedicated \"Detention Center (Jail)\" page (hertfordcountync.gov) exists but is phone-only: \"Public information regarding an inmate's charges and conditions of release (bond) may be obtained by calling Inmate Information at (252) 358-7840.\" The site's own search for \"inmate search\" returns 6 results -- the same Detention Center page, an unrelated Sheriff's-Office page, COVID announcements, a job posting and an unrelated zoning PDF -- no roster anywhere.",
+      "confirmed_date": "2026-12-15",
+      "confidence": "high"
+    },
+    {
+      "state": "NC",
+      "county": "Clay",
+      "column": "jail_booking",
+      "reason": "The county's own /detention-center page is barely more than an address card (name, address, phone, fax -- no description, no links, no roster). The site's own search for \"inmate\" returns exactly 1 result: a Detention Officer job posting.",
+      "confirmed_date": "2026-12-15",
+      "confidence": "high"
+    },
+    {
+      "state": "NC",
+      "county": "Pamlico",
+      "column": "jail_booking",
+      "reason": "The Sheriff's Office page (pamlicocounty.org) describes its four responsibility areas (law enforcement, courts, corrections, communications) in real detail but never mentions an inmate roster or search of any kind. The site's own search for \"inmate\" returns 0 results sitewide. A WebSearch result titled \"mobile patrol pamlico county\" is spam from a garbage domain, not a real MobilePatrol/Appriss app lead -- do not re-chase it.",
+      "confirmed_date": "2026-12-15",
+      "confidence": "high"
+    },
+    {
+      "state": "NC",
+      "county": "Northampton",
+      "column": "jail_booking",
+      "reason": "The Sheriff Office page (northamptonnc.com/176/Sheriff-Office) names a \"Chief Jailer\" (Anna Gee, 252-534-3901) as a real, specific jail contact -- but is still phone-only, no web roster, no app, no VINE mention. Only two Sheriff sub-pages exist (Missing Persons, Wellness & Security Care Call Program), neither Detention-related. CAUTION: WebSearch initially surfaces \"Eastern Shore Regional Jail\" / civiclive.com -- that is Northampton County, VIRGINIA, a wrong-state trap, not this county.",
+      "confirmed_date": "2026-12-15",
+      "confidence": "high"
+    },
+    {
+      "state": "SC",
+      "county": "Fairfield",
+      "column": "jail_booking",
+      "reason": "Has a real \"Detention Center\" department with its own sub-pages (Visitation, Directions, Bond Hearings) and a named \"Inmate Booking\" phone line (803-815-4093) -- but the Bond Hearings page is purely procedural (hearing times, no names), and the site's own search for \"inmate\" turns up only the Visitation policy page, an unrelated Code Enforcement page, and two news articles about hiring a new Detention Center Director. No roster, no app, no VINE mention anywhere.",
+      "confirmed_date": "2026-12-15",
+      "confidence": "high"
     }
   ]
 }
