@@ -662,7 +662,7 @@ def main(argv: list[str] | None = None) -> int:
         BoardLockBusy, BoardLoadTooLarge, BoardMemoryPressure, board_lock)
     docs = Path(args.docs)
     try:
-        with board_lock(owner="run_scoped_scrapers", max_runtime=7200):
+        with board_lock(owner="run_scoped_scrapers", max_runtime=7200, wait=3600):
             # task_0658b33b (follow-up to audit O13): apply_rows_streaming() lands the surviving
             # rows via web_artifact.append_new_rows(), which never loads the existing board as
             # Listing objects -- load_board() on the current board (2.52 GB / 217,773 rows)

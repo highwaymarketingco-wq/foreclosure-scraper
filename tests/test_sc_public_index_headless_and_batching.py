@@ -292,7 +292,7 @@ def test_fetch_runs_charleston_every_time_and_batches_the_rest(monkeypatch):
     monkeypatch.setattr(m, "_curl_search_county", AsyncMock(
         return_value=[_case("2026CP1000001")]))
 
-    async def fake_nodriver(county):
+    async def fake_nodriver(county, sink=None):
         return [_case(f"2026CP99{abs(hash(county)) % 9000 + 1000}")]
 
     monkeypatch.setattr(m, "_nodriver_search_county", fake_nodriver)
@@ -316,7 +316,7 @@ def test_fetch_populates_partial_incrementally_for_salvage(monkeypatch):
     monkeypatch.setattr(m, "_curl_search_county", AsyncMock(
         return_value=[_case("2026CP1000001")]))
 
-    async def fake_nodriver(county):
+    async def fake_nodriver(county, sink=None):
         return [_case("2026CP1000002")] if county == "spartanburg" else [_case("2026CP1000003")]
 
     monkeypatch.setattr(m, "_nodriver_search_county", fake_nodriver)
@@ -342,7 +342,7 @@ def test_one_hung_county_does_not_zero_out_the_batch(monkeypatch):
     monkeypatch.setattr(m, "_select_county_batch",
                          lambda counties, n: ["stuck", "fine"])
 
-    async def fake_nodriver(county):
+    async def fake_nodriver(county, sink=None):
         if county == "stuck":
             await asyncio.Event().wait()  # never completes
         return [_case("2026CP1000099")]
@@ -375,7 +375,7 @@ def test_safe_run_salvages_charleston_when_the_scraper_timeout_fires_mid_batch(m
     monkeypatch.setattr(m, "_select_county_batch",
                          lambda counties, n: ["slow"])
 
-    async def fake_nodriver(county):
+    async def fake_nodriver(county, sink=None):
         await asyncio.sleep(5.0)
         return [_case("2026CP1000002")]
 

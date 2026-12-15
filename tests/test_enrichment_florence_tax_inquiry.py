@@ -93,7 +93,7 @@ def test_full_chain_surfaces_tax_aging_for_a_not_yet_late_single_year():
     enrich_tax_aging all land on the SAME row from the SAME fetched block -- the two
     gap_matrix columns this module exists for, both real, in one pass."""
     li = SimpleNamespace(state="SC", county="Florence", source="counties_sc.florence_delinquent_tax",
-                        raw={})
+                        parcel_id="34000-47-051", raw={})
     today = date(2026, 11, 15)
     block = build_block(("34000", "47", "051"), {"balance": 439.09, "years": [2026], "sold": False},
                         "2026-11-16T00:00:00+00:00", today)
@@ -112,7 +112,7 @@ def test_full_chain_surfaces_tax_aging_for_a_not_yet_late_single_year():
 
 def test_full_chain_surfaces_tax_aging_for_a_genuinely_late_year():
     li = SimpleNamespace(state="SC", county="Florence", source="counties_sc.florence_delinquent_tax",
-                        raw={})
+                        parcel_id="41000-52-676", raw={})
     today = date(2026, 11, 15)
     block = build_block(("41000", "52", "676"), {"balance": 487.49, "years": [2024, 2026], "sold": False},
                         "2026-11-16T00:00:00+00:00", today)

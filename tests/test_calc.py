@@ -264,6 +264,7 @@ def test_seventy_pct_rule_max_bid_with_vision_rehab():
         opening_bid=70_000.0,
         living_sqft=1100.0,
         property_kind=PropertyKind.SINGLE_FAMILY,
+        tax_value=150_000.0,  # as-is anchor: deal_status (calc.py, 2026-11-10) needs market_value/cama/tax_value or it stays None regardless of comp ARV
         raw={
             "comps": [{"sold_price": 145_000, "sqft": 1100, "price_per_sqft": 132}] * 3,
             "comp_median_ppsf": 132.0,

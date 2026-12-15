@@ -608,6 +608,25 @@ async def _solve_image_question(page: Any, image_srcs: list[str]) -> int | None:
 
     keys = _parse_gemini_keys()
     if not keys:
+        # Runner paths that bypass main.py (run_scoped_scrapers, stealth
+        # runners) never load .env; load lazily before giving up.
+        # python-dotenv is not installed in the VM venv, so fall back to a
+        # minimal KEY=VAL parser over the repo-root .env.
+        try:
+            from dotenv import load_dotenv
+            load_dotenv()
+        except ImportError:
+            import os
+            from pathlib import Path
+            envp = Path(__file__).resolve().parents[2] / ".env"
+            if envp.is_file():
+                for ln in envp.read_text().splitlines():
+                    ln = ln.strip()
+                    if ln.startswith("GEMINI_API_KEY") and "=" in ln:
+                        k, v = ln.split("=", 1)
+                        os.environ.setdefault(k.strip(), v.strip().strip("'\""))
+        keys = _parse_gemini_keys()
+    if not keys:
         log.info("math_captcha.ocr_no_keys")
         return None
 

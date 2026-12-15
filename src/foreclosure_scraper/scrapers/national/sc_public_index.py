@@ -151,7 +151,9 @@ def _select_county_batch(counties: list[str], batch_size: int) -> list[str]:
         return []
     n_batches = -(-len(counties) // batch_size)  # ceil division
     day = datetime.utcnow().timetuple().tm_yday
-    idx = day % n_batches
+    # Optional explicit override (manual catch-up of the rotation): pick batch N directly.
+    _force = os.environ.get("SC_PUBLIC_INDEX_BATCH_INDEX")
+    idx = int(_force) % n_batches if _force not in (None, "") else day % n_batches
     start = idx * batch_size
     return counties[start:start + batch_size]
 
@@ -409,7 +411,19 @@ def _get_hidden_fields(html: str) -> dict[str, str]:
     return fields
 
 
-async def _nodriver_search_county(county: str) -> list[dict[str, str]]:
+def _dedupe_cases(rows: list[dict[str, str]]) -> list[dict[str, str]]:
+    seen: set = set()
+    out = []
+    for r in rows:
+        cn = r.get("case_number", "")
+        if cn and cn not in seen:
+            seen.add(cn)
+            out.append(r)
+    return out
+
+
+async def _nodriver_search_county(county: str,
+                                  sink: list | None = None) -> list[dict[str, str]]:
     """Search one non-Charleston county using nodriver (undetected Chrome).
 
     nodriver passes the F5 BIG-IP JS challenge, accepts the disclaimer,
@@ -460,7 +474,10 @@ async def _nodriver_search_county(county: str) -> list[dict[str, str]]:
 
     base_url = f"https://publicindex.sccourts.org/{county}/publicindex/"
 
-    all_results: list[dict[str, str]] = []
+    # `sink` (caller-owned) is the live results list: when the caller's wait_for
+    # cancels this coroutine mid-sweep (a county takes ~10 min with cap subdivision),
+    # every prefix already collected is still in it and can be salvaged.
+    all_results: list[dict[str, str]] = sink if sink is not None else []
     browser = None
 
     try:
@@ -1187,9 +1204,10 @@ class SCPublicIndexScraper(BaseScraper):
                  batch_size=BATCH_SIZE, total_counties=len(nodriver_counties))
 
         for county in batch:
+            county_sink: list[dict[str, str]] = []
             try:
                 county_results = await asyncio.wait_for(
-                    _nodriver_search_county(county), timeout=COUNTY_TIMEOUT_S)
+                    _nodriver_search_county(county, county_sink), timeout=COUNTY_TIMEOUT_S)
             except asyncio.TimeoutError:
                 # Bound ONE county's wall-clock so a hung/slow county can't
                 # burn this run's whole timeout_s and take the other
@@ -1198,9 +1216,9 @@ class SCPublicIndexScraper(BaseScraper):
                 # COUNTY_TIMEOUT_S fixed 2026-09-23). _nodriver_search_county
                 # already cleans up its own browser via try/finally on
                 # cancellation, so this wait_for firing is safe.
+                county_results = _dedupe_cases(county_sink)
                 log.warning("sc_public_index.county_timeout", county=county,
-                            timeout_s=COUNTY_TIMEOUT_S)
-                county_results = []
+                            timeout_s=COUNTY_TIMEOUT_S, salvaged_cases=len(county_results))
 
             _salvage(county, county_results)
             log.info("sc_public_index.county_done", county=county,

@@ -60,6 +60,7 @@ from __future__ import annotations
 
 import asyncio
 import os
+import random
 import re
 from datetime import datetime, timedelta
 from typing import Iterable
@@ -133,10 +134,14 @@ COUNTIES = (
 SEARCHES = (
     ("G", "CP  ", "Common Pleas"),       # civil — debtor/owner defendants
     ("G", "GS  ", "General Sessions"),   # criminal — individual defendants
-    # Added 2026-11-09: Domestic Relations = divorce/separation (motivated seller signal)
-    ("G", "DR  ", "Domestic Relations"),
-    # Family Court (SC has a separate Family Court jurisdiction)
-    ("G", "FC  ", "Family Court"),
+    # MEASURED 2026-12-07 (Cherokee dropdown probe): the Public Index exposes NO Domestic
+    # Relations / Family Court case type (SC family court records are not online). Circuit
+    # Court (G) options: PT, SS, AP, CP, AR, GS, JD (Judgment), LN (Liens), LP, NI, OE.
+    # The former "DR  "/"FC  " entries matched no <option>, so the page fell back to ALL case
+    # types and mislabeled every row "Domestic Relations"/"Family Court". Replaced with the
+    # real distress-relevant types: Judgments and Liens. (LP is the lis_pendens sibling.)
+    ("G", "JD  ", "Judgment"),
+    ("G", "LN  ", "Liens"),
 )
 
 DATE_FILTER_FILED = "Filed"
@@ -554,6 +559,7 @@ def _parse_results(
 
 #: The SC Public Index results grid caps at 250 rows per query.
 _GRID_CAP_ROWS = 250
+_BROWSE_503_RETRIES = int(os.environ.get("FORECLOSURE_SC_PI_503_RETRIES", "3"))
 
 #: Initial sub-window size in days when splitting the lookback range.
 _WINDOW_DAYS = int(os.environ.get("FORECLOSURE_SC_PI_WINDOW_DAYS", "15"))
@@ -608,21 +614,40 @@ async def _fetch_window(
     # silently drop that one date sub-window's listings with no re-attempt. A real
     # non-transient failure still raises unretried below (reraise=True surfaces the original
     # exception to the existing handler instead of tenacity's own RetryError wrapper).
+    action = _build_page_action(court_type, case_type, date_from, date_to)
+    result = None
     try:
-        async for attempt in AsyncRetrying(
-            stop=stop_after_attempt(3),
-            wait=wait_exponential_jitter(initial=1, max=8),
-            retry=retry_if_exception_type((PlaywrightError, PlaywrightTimeoutError, TimeoutError)),
-            reraise=True,
-        ):
-            with attempt:
-                result = await fetcher.async_fetch(
-                    url,
-                    headless=True,
-                    network_idle=True,
-                    timeout=180000,
-                    page_action=_build_page_action(court_type, case_type, date_from, date_to),
-                )
+        # Outer loop: transient F5 503 / unrendered search form (the response is HTTP 503 or
+        # still the challenge page, and the page_action then logs no_search_form and returns).
+        for blk in range(_BROWSE_503_RETRIES):
+            async for attempt in AsyncRetrying(
+                stop=stop_after_attempt(3),
+                wait=wait_exponential_jitter(initial=1, max=8),
+                retry=retry_if_exception_type((PlaywrightError, PlaywrightTimeoutError, TimeoutError)),
+                reraise=True,
+            ):
+                with attempt:
+                    if hasattr(fetcher, "async_fetch"):  # one-shot StealthyFetcher class
+                        result = await fetcher.async_fetch(
+                            url, headless=True, network_idle=True, timeout=180000,
+                            page_action=action,
+                        )
+                    else:  # reusable AsyncStealthySession (one browser per county)
+                        result = await fetcher.fetch(url, page_action=action)
+            status = getattr(result, "status", 200)
+            body_probe = getattr(result, "body", b"")
+            body_probe = body_probe.decode("utf-8", "replace") if isinstance(body_probe, bytes) else str(body_probe or "")
+            # Success = results page (grid or explicit no-records text). Search form still
+            # showing (ButtonSearch) or 503/challenge = navigation never happened -> retry.
+            ok = status != 503 and "Client Challenge" not in body_probe[:2000] and (
+                "ContentPlaceHolder1_SearchResults" in body_probe
+                or "did not return any results" in body_probe  # legit empty (page stays on form)
+                or "ButtonSearch" not in body_probe
+            )
+            if ok:
+                break
+            log.warning("scpi_bulk.transient_retry", attempt=blk + 1, status=status, county=url.split("/")[3])
+            await asyncio.sleep(random.uniform(4, 10) * (blk + 1))
     except Exception as exc:  # noqa: BLE001
         log.warning("scpi_bulk.window_fetch_failed", error=str(exc)[:300])
         return ""
@@ -630,7 +655,7 @@ async def _fetch_window(
     return body.decode("utf-8", errors="replace") if isinstance(body, bytes) else str(body or "")
 
 
-async def _scrape_county(county: str) -> list[Listing]:
+async def _scrape_county(county: str, sink: list | None = None) -> list[Listing]:
     """Fetch + parse one county across all configured court/case-type searches.
 
     Uses cap-splitting: the lookback range is divided into sub-windows. When a
@@ -643,6 +668,20 @@ async def _scrape_county(county: str) -> list[Listing]:
         log.warning("scpi_bulk.scrapling_missing", county=county)
         return []
 
+    # One stealth browser per county, reused across every window + case type (F5 clearance
+    # cookie + disclaimer cookie persist), instead of a fresh browser per window.
+    # FORECLOSURE_SC_PI_REUSE_SESSION=0 reverts to one-shot StealthyFetcher.async_fetch.
+    if os.environ.get("FORECLOSURE_SC_PI_REUSE_SESSION", "1") != "0":
+        try:
+            from scrapling.fetchers import AsyncStealthySession
+            async with AsyncStealthySession(headless=True, network_idle=True, timeout=180000) as sess:
+                return await _scrape_county_with(sess, county, sink)
+        except ImportError:
+            pass
+    return await _scrape_county_with(StealthyFetcher, county, sink)
+
+
+async def _scrape_county_with(fetcher, county: str, sink: list | None = None) -> list[Listing]:
     url = _county_url(county)
     out: list[Listing] = []
     seen_cases: set[str] = set()
@@ -650,7 +689,10 @@ async def _scrape_county(county: str) -> list[Listing]:
     today = datetime.utcnow()
     lookback_start = today - timedelta(days=LOOKBACK_DAYS)
 
+    _only = {x.strip() for x in os.environ.get("FORECLOSURE_SC_PI_CASETYPES", "").split(",") if x.strip()}
     for court_type, case_type, court_system in SEARCHES:
+        if _only and case_type.strip() not in _only:
+            continue
         # Build the initial set of date windows for this search.
         queue = _date_windows(lookback_start, today, _WINDOW_DAYS)
         total_rows = 0
@@ -660,7 +702,7 @@ async def _scrape_county(county: str) -> list[Listing]:
             df = win_start.strftime("%m/%d/%Y")
             dt = win_end.strftime("%m/%d/%Y")
 
-            html = await _fetch_window(StealthyFetcher, url, court_type, case_type, df, dt)
+            html = await _fetch_window(fetcher, url, court_type, case_type, df, dt)
             if not html:
                 log.warning(
                     "scpi_bulk.empty_window",
@@ -704,6 +746,8 @@ async def _scrape_county(county: str) -> list[Listing]:
                     continue
                 seen_cases.add(ck)
                 out.append(lst)
+                if sink is not None:
+                    sink.append(lst)  # salvage on soft-timeout
 
             # Polite pause between windows.
             await asyncio.sleep(0.5)
@@ -748,7 +792,7 @@ class SCPublicIndexBulk(BaseScraper):
         out = self.partial
         for county in counties:
             try:
-                out.extend(await _scrape_county(county))
+                await _scrape_county(county, out)
             except Exception as exc:  # noqa: BLE001
                 log.warning("scpi_bulk.county_error", county=county, error=str(exc)[:300])
                 continue

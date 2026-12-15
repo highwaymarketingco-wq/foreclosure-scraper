@@ -567,7 +567,7 @@ async def _fetch_window(fetcher, url: str, county: str,
     return str(body or "")
 
 
-async def _scrape_county(county: str) -> list[Listing]:
+async def _scrape_county(county: str, sink: list | None = None) -> list[Listing]:
     """Fetch + parse one county. Returns [] on any failure (best-effort).
 
     Uses cap-splitting: the lookback range is divided into sub-windows. When a
@@ -632,6 +632,8 @@ async def _scrape_county(county: str) -> list[Listing]:
                 continue
             seen_cases.add(ck)
             out.append(lst)
+            if sink is not None:
+                sink.append(lst)  # salvage on soft-timeout (mirrors sc_public_index)
 
         # Polite pause between windows.
         await asyncio.sleep(0.5)
@@ -655,8 +657,7 @@ class SCPublicIndexLisPendens(BaseScraper):
         out = self.partial
         for county in COUNTIES:
             try:
-                listings = await _scrape_county(county)
-                out.extend(listings)
+                await _scrape_county(county, out)
             except Exception as exc:  # noqa: BLE001
                 log.warning("scpi.county_error", county=county, error=str(exc)[:300])
                 continue
