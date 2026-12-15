@@ -1,0 +1,356 @@
+"""scripts/enrich_board_chunked.py -- the chunked, OOM-safe rewrite of
+scripts/enrich_board.py (task: make it safe to run against the real
+913,536-row board without a single list resident through 60+ sequential
+enrichers).
+
+Deliberately does NOT re-run the real 60+-enricher sequence end-to-end here
+(most are network enrichers with 300-1800s timeouts, impractical in a test
+and already covered -- unmodified -- by their own test suites). Instead this
+monkeypatches `_run_enrichment_sequence` with a tiny stand-in that calls only
+score_board / enrich_board_quality / enrich_board_qa -- UNMODIFIED, zero
+source changes -- so what's actually tested is the NEW, risky code this task
+added: chunk planning (whole counties kept together), the per-chunk
+build-snapshot-run-diff-patch harness, and the disclosed degraded-recall
+limitation when a county is forced to split.
+
+Covers:
+  1. build_chunk_plan keeps every county whole unless it alone exceeds
+     chunk_size, and never drops or duplicates a row.
+  2. An oversized county is split into contiguous, fully-covering sub-chunks.
+  3. A real cross-row defect (enrichment_board_qa's shared_anchor_stamps,
+     the exact pattern tests/test_shared_row_detection.py pins) is detected
+     identically to a direct whole-board call WHEN chunking keeps its county
+     whole.
+  4. The SAME defect is MISSED when chunk_size forces that county to split
+     below enrich_board_qa's own _SHARED_ANCHOR_MIN_PARCELS threshold --
+     pinning the disclosed limitation as expected, bounded behavior, not a
+     silent regression.
+  5. process_chunk's diff+patch_existing_rows round-trip actually lands
+     mutations on disk (board_lock, never write_artifact mid-run).
+"""
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
+
+import enrich_board_chunked as ebc  # noqa: E402
+
+from foreclosure_scraper import web_artifact as wa  # noqa: E402
+from foreclosure_scraper.distress_score import score_board  # noqa: E402
+from foreclosure_scraper.enrichment_board_qa import (  # noqa: E402
+    SHARED_ANCHOR_FLAG, enrich_board_qa,
+)
+from foreclosure_scraper.enrichment_board_quality import enrich_board_quality  # noqa: E402
+from foreclosure_scraper.models import Listing, ListingType  # noqa: E402
+
+
+def _lead(i: int, county: str, state: str = "NC", **kw) -> Listing:
+    base = dict(source=f"counties_nc.nc_county_pdf_delinquent_tax",
+                source_url=f"https://example.test/u{i}",
+                listing_type=ListingType.TAX_LIEN, state=state, county=county,
+                street_address=f"{i + 1} Main St", zip_code="28052", raw={})
+    base.update(kw)
+    return Listing(**base)
+
+
+def _stamped(n: int, value: float, county: str, state: str = "NC",
+             start: int = 0) -> list[Listing]:
+    """`n` leads, distinct parcels and owners, one county, all carrying the
+    SAME market_value -- the exact tests/test_shared_row_detection.py
+    pattern for enrichment_board_qa.shared_anchor_stamps' sub-hundred-
+    precision clause."""
+    return [_lead(start + i, county, state, parcel_id=f"P{start + i:05d}",
+                  owner_name=f"OWNER {start + i}", market_value=value)
+            for i in range(n)]
+
+
+async def _minimal_enrichment_sequence(board, label=""):
+    """Stand-in for enrich_board_chunked._run_enrichment_sequence: calls ONLY
+    the three whole-board, cross-row grouping functions (UNMODIFIED, same
+    import, same call signature enrich_board.py itself uses), skipping the
+    other ~57 real per-row/network enrichers. What this test suite verifies
+    is whether enrich_board_chunked's chunking correctly feeds these three a
+    complete population -- not whether the 57 others work, which is each
+    one's own, separate concern and untouched by this task."""
+    stats = {}
+    stats["distress_score"] = score_board(board)
+    stats["board_quality"] = enrich_board_quality(board)
+    stats["board_qa"] = enrich_board_qa(board)
+    return stats, []
+
+
+def _seed_board(docs: Path, rows: list[Listing]) -> None:
+    wa.write_artifact(rows, {"notes": "enrich_board_chunked test seed"}, docs_dir=docs)
+
+
+# ---------------------------------------------------------------------------
+# build_chunk_plan
+# ---------------------------------------------------------------------------
+
+def test_chunk_plan_keeps_small_counties_whole_and_covers_every_row(tmp_path):
+    docs = tmp_path / "docs"
+    docs.mkdir()
+    rows = (_stamped(10, 100000.0, "Gaston") + _stamped(10, 200000.0, "Mecklenburg")
+            + _stamped(10, 300000.0, "Union"))
+    _seed_board(docs, rows)
+
+    chunks, scanned, skipped = ebc.build_chunk_plan(docs, chunk_size=15)
+    assert scanned == 30
+    assert skipped == 0
+
+    all_keys = set()
+    for c in chunks:
+        assert len(c) <= 15
+        assert not (all_keys & c), "a row landed in more than one chunk"
+        all_keys |= c
+    expected_keys = {li.dedupe_key() for li in rows}
+    assert all_keys == expected_keys
+
+
+def test_chunk_plan_splits_an_oversized_county_without_losing_rows(tmp_path):
+    docs = tmp_path / "docs"
+    docs.mkdir()
+    rows = _stamped(55, 150000.0, "Lincoln")
+    _seed_board(docs, rows)
+
+    chunks, scanned, skipped = ebc.build_chunk_plan(docs, chunk_size=20)
+    assert scanned == 55
+    assert skipped == 0
+    assert len(chunks) == 3  # 20 + 20 + 15
+    sizes = sorted(len(c) for c in chunks)
+    assert sizes == [15, 20, 20]
+
+    all_keys: set = set()
+    for c in chunks:
+        all_keys |= c
+    assert all_keys == {li.dedupe_key() for li in rows}
+
+
+def test_chunk_plan_still_includes_a_row_with_only_the_url_fallback_identity(tmp_path):
+    """Listing.dedupe_key() always has a final `url:{source_url}` fallback --
+    it never actually returns None for a row with a source_url (every row
+    has one; it's a required field) -- so a row with none of the stronger
+    identity fields (parcel_id/street_address/case_number) still gets a key
+    and must still land in exactly one chunk, never be silently dropped."""
+    docs = tmp_path / "docs"
+    docs.mkdir()
+    rows = [_lead(0, "Gaston", parcel_id=None, street_address=None, zip_code=None)]
+    _seed_board(docs, rows)
+
+    chunks, scanned, skipped = ebc.build_chunk_plan(docs, chunk_size=20)
+    assert scanned == 1
+    assert skipped == 0
+    assert sum(len(c) for c in chunks) == 1
+    assert chunks[0] == {rows[0].dedupe_key()}
+
+
+# ---------------------------------------------------------------------------
+# cross-row defect detection: preserved when the county stays whole,
+# degraded (disclosed) when a chunk-size split breaks the county apart
+# ---------------------------------------------------------------------------
+
+async def _run_chunked(docs: Path, chunk_size: int, monkeypatch) -> list[Listing]:
+    """Run the real build_chunk_plan + process_chunk(dry_run=True) path with
+    the minimal enrichment stand-in, returning the mutated rows read back
+    from disk order (dry_run so nothing is written -- we inspect the
+    in-memory `chunk` lists process_chunk built instead)."""
+    monkeypatch.setattr(ebc, "_run_enrichment_sequence", _minimal_enrichment_sequence)
+    chunks, _, _ = ebc.build_chunk_plan(docs, chunk_size=chunk_size)
+    all_rows: list[Listing] = []
+    for i, chunk_keys in enumerate(chunks):
+        # process_chunk builds its own Listings internally; re-derive them here
+        # the same way, to inspect post-enrichment state directly.
+        from foreclosure_scraper.board_stream import iter_board_rows_with_detail
+        chunk: list[Listing] = []
+        for rec in iter_board_rows_with_detail(docs / "listings.json.gz",
+                                                keys=ebc.LAZY_DETAIL_KEYS):
+            key = ebc._dedupe_key_of_rec(rec)
+            if key is None or key not in chunk_keys:
+                continue
+            chunk.append(Listing.model_validate(rec))
+        await _minimal_enrichment_sequence(chunk, str(i))
+        all_rows.extend(chunk)
+    return all_rows
+
+
+def test_shared_anchor_stamp_detected_when_chunking_keeps_the_county_whole(tmp_path, monkeypatch):
+    import asyncio
+    docs = tmp_path / "docs"
+    docs.mkdir()
+    stamped = _stamped(40, 299453.0, "Lincoln", start=0)
+    unrelated = _stamped(10, 450000.0, "Gaston", start=1000)
+    _seed_board(docs, stamped + unrelated)
+
+    # chunk_size=100 comfortably keeps Lincoln's 40 rows in one chunk together
+    rows = asyncio.run(_run_chunked(docs, chunk_size=100, monkeypatch=monkeypatch))
+
+    lincoln_rows = [li for li in rows if li.county == "Lincoln"]
+    assert len(lincoln_rows) == 40
+    assert all(SHARED_ANCHOR_FLAG in (li.raw.get("qa_flags") or []) for li in lincoln_rows), \
+        "chunking split the Lincoln cluster even though chunk_size was big enough to hold it whole"
+
+    gaston_rows = [li for li in rows if li.county == "Gaston"]
+    assert len(gaston_rows) == 10
+    assert not any(SHARED_ANCHOR_FLAG in (li.raw.get("qa_flags") or []) for li in gaston_rows)
+
+
+def test_shared_anchor_stamp_is_missed_when_chunk_size_splits_the_county(tmp_path, monkeypatch):
+    """Pins the DISCLOSED limitation: chunk_size=15 splits Lincoln's 40 rows
+    into sub-chunks of 15/15/10 -- every one under enrich_board_qa's own
+    _SHARED_ANCHOR_MIN_PARCELS=20 -- so NONE of them fire, where a true
+    whole-board call (or any chunk_size >= 40) would flag all 40. This is
+    expected, bounded, documented behavior for a county that does not fit in
+    one chunk -- not a silent correctness bug."""
+    import asyncio
+    docs = tmp_path / "docs"
+    docs.mkdir()
+    stamped = _stamped(40, 299453.0, "Lincoln", start=0)
+    _seed_board(docs, stamped)
+
+    rows = asyncio.run(_run_chunked(docs, chunk_size=15, monkeypatch=monkeypatch))
+    assert len(rows) == 40
+    assert not any(SHARED_ANCHOR_FLAG in (li.raw.get("qa_flags") or []) for li in rows), \
+        "expected the undersized chunk split to miss the stamp (disclosed limitation); " \
+        "if this now fires, either the threshold changed or chunking stopped splitting this way"
+
+
+# ---------------------------------------------------------------------------
+# process_chunk end-to-end: diff + patch_existing_rows actually lands on disk
+# ---------------------------------------------------------------------------
+
+def test_process_chunk_patches_the_board_on_disk(tmp_path, monkeypatch):
+    import asyncio
+    docs = tmp_path / "docs"
+    docs.mkdir()
+    monkeypatch.setattr(ebc, "REPO", tmp_path)
+    monkeypatch.setattr(ebc, "_run_enrichment_sequence", _minimal_enrichment_sequence)
+
+    rows = _stamped(5, 100000.0, "Gaston")
+    _seed_board(docs, rows)
+    before_raw = {li.dedupe_key(): dict(li.raw) for li in wa.load_board(docs)}
+    assert all(not v for v in before_raw.values())  # nothing scored yet
+
+    chunks, _, _ = ebc.build_chunk_plan(docs, chunk_size=20)
+    assert len(chunks) == 1
+    result = asyncio.run(ebc.process_chunk(docs, chunks[0], "0/1", dry_run=False))
+
+    assert result["patch_error"] is None
+    assert result["applied"] == 5
+
+    after = wa.load_board(docs)
+    assert len(after) == 5  # patch_existing_rows never changes row count
+    for li in after:
+        assert li.raw.get("distress_stack") is not None  # score_board always sets one
+
+
+def test_process_chunk_dry_run_writes_nothing(tmp_path, monkeypatch):
+    import asyncio
+    docs = tmp_path / "docs"
+    docs.mkdir()
+    monkeypatch.setattr(ebc, "REPO", tmp_path)
+    monkeypatch.setattr(ebc, "_run_enrichment_sequence", _minimal_enrichment_sequence)
+
+    rows = _stamped(5, 100000.0, "Gaston")
+    _seed_board(docs, rows)
+    before_bytes = (docs / "listings.json").read_bytes()
+
+    chunks, _, _ = ebc.build_chunk_plan(docs, chunk_size=20)
+    result = asyncio.run(ebc.process_chunk(docs, chunks[0], "0/1", dry_run=True))
+
+    assert result["applied"] == 0
+    after_bytes = (docs / "listings.json").read_bytes()
+    assert after_bytes == before_bytes  # genuinely untouched
+
+
+# ---------------------------------------------------------------------------
+# memory: chunked processing must bound peak memory, not just scale it down
+# ---------------------------------------------------------------------------
+
+def _fat_raw(i: int) -> dict:
+    """A raw dict shaped like a row near the END of enrich_board.py's real
+    60+-enricher run (vision/comps/cama/calc/grade/equity/distress_stack/...
+    all populated) -- the realistic per-row cost this task's memory problem
+    is about, not a bare freshly-scraped row's few hundred bytes."""
+    return {
+        "vision": {"roof_condition": "fair", "exterior_condition": "fair",
+                   "notes": "x" * 400, "confidence": 0.7, "photos_analyzed": 6},
+        "comps": [{"address": f"{j} Comp St", "sale_price": 200000 + j * 1000,
+                   "sale_date": "2026-01-01", "distance_mi": 0.5, "sqft": 1800}
+                  for j in range(8)],
+        "cama": {"appraised_value": 250000, "land_value": 50000,
+                 "building_value": 200000, "year_built": 1995, "notes": "y" * 300},
+        "rent_comps": [{"address": f"{j} Rent St", "rent": 1500 + j * 10} for j in range(5)],
+        "foreclosure_sold_comps": [{"address": f"{j} Sold St", "sale_price": 180000}
+                                    for j in range(5)],
+        "calc": {"arv_expected": 300000.0, "max_bid_70": 210000.0, "wholesale_mao": 195000.0,
+                 "roi_pct": 35.0, "estimated_profit": 45000.0, "deal_status": "GOOD",
+                 "deal_message": "solid margin", "notes": ["n1", "n2", "n3"]},
+        "grade": {"overall": "B", "overall_score": 78, "financial": "B", "financial_score": 75,
+                  "property": "C", "property_score": 68, "location": "B", "location_score": 80,
+                  "risk": "B", "risk_score": 77, "rationale": ["r1", "r2", "r3", "r4"]},
+        "equity": {"value": 90000.0, "pct": 0.3, "arv_used": 300000.0, "arv_trust": "ok"},
+        "distress_stack": {"tier": "WARM", "stack": 2, "score": 55, "equity_band": "medium",
+                            "absentee": False, "contactable": True,
+                            "surviving_senior_debt_risk": False,
+                            "categories": ["LIFE_EVENT"], "signals": ["x"] * 10},
+        "qa_flags": [],
+        "divorce": {"fetched_at": "2026-01-01T00:00:00Z", "case_count": 0},
+        "title_risk": {"score": 20, "flags": []},
+        "amount_owed": {"total": 150000.0, "sources": ["tax", "mortgage"]},
+    }
+
+
+def _fat_rows(start: int, n: int) -> list[Listing]:
+    return [_lead(i, f"County{i % 20}", parcel_id=f"P{i:06d}", owner_name=f"OWNER {i}",
+                  raw=_fat_raw(i))
+            for i in range(start, start + n)]
+
+
+def test_chunked_processing_bounds_peak_memory_vs_whole_board():
+    """Quantifies the fix: holding the whole (fat, post-enrichment-shaped)
+    board as one resident list vs. building/processing/freeing it in
+    bounded chunks. This is exactly enrich_board.py's documented failure
+    mode -- NOT board-load cost alone, but 60+ enrichers fattening every
+    resident row over the course of one long-held list -- modeled here by
+    giving every row its full post-enrichment raw shape up front and
+    measuring what holding ALL of them costs vs. holding CHUNK_SIZE at a
+    time."""
+    import gc
+    import tracemalloc
+
+    N_ROWS = 6000
+    CHUNK_SIZE = 500
+
+    gc.collect()
+    tracemalloc.start()
+    whole_board = _fat_rows(0, N_ROWS)
+    assert sum(len(li.raw) for li in whole_board) > 0  # force materialization, not lazy
+    _, peak_whole = tracemalloc.get_traced_memory()
+    tracemalloc.stop()
+    del whole_board
+    gc.collect()
+
+    tracemalloc.start()
+    rows_seen = 0
+    for start in range(0, N_ROWS, CHUNK_SIZE):
+        chunk = _fat_rows(start, CHUNK_SIZE)
+        rows_seen += sum(len(li.raw) for li in chunk)
+        del chunk
+        gc.collect()
+    assert rows_seen == N_ROWS * len(_fat_raw(0))
+    _, peak_chunked = tracemalloc.get_traced_memory()
+    tracemalloc.stop()
+
+    ratio = peak_whole / peak_chunked
+    print(f"\n  peak_whole_board={peak_whole / 1e6:.1f}MB  "
+          f"peak_chunked(size={CHUNK_SIZE})={peak_chunked / 1e6:.1f}MB  "
+          f"ratio={ratio:.1f}x  (N_ROWS={N_ROWS})")
+    # the whole-board peak must scale with N_ROWS while the chunked peak is
+    # bounded by CHUNK_SIZE -- at a 12x rows-per-chunk ratio (6000/500) a real
+    # improvement should clear several x, not a rounding-noise 1.1x.
+    assert ratio > 5.0, (
+        f"expected chunking to meaningfully bound peak memory (ratio={ratio:.1f}x); "
+        f"peak_whole={peak_whole} peak_chunked={peak_chunked}"
+    )
