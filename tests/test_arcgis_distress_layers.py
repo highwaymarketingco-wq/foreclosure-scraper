@@ -383,6 +383,12 @@ def _layer(slug):
     return next(lay for lay in M.LAYERS if lay.slug == slug)
 
 
+@pytest.mark.skip(reason="greenville_unpaid_tax_parcels DISABLED 2026-12-06 (aa623617): its "
+                         "unpaid-bill filter stopped discriminating delinquency during SC's "
+                         "Oct-mid-Jan tax season (92% of the whole county matched, not a "
+                         "delinquent subset). The Layer entry is commented out, so this layer "
+                         "no longer exists in M.LAYERS. Re-skip once re-enabled with a real "
+                         "prior-year-only predicate.")
 def test_greenville_requests_sale_deed_value_and_building_columns():
     f = set(_layer("greenville_unpaid_tax_parcels").fields)
     for col in ("SLPRICE", "DEEDDATE", "CUBOOK", "CUPAGE", "FAIRMKTVAL", "LANDVAL",
@@ -390,6 +396,8 @@ def test_greenville_requests_sale_deed_value_and_building_columns():
         assert col in f, col
 
 
+@pytest.mark.skip(reason="greenville_unpaid_tax_parcels DISABLED 2026-12-06 (aa623617), see the "
+                         "skip above")
 def test_greenville_new_columns_land_in_the_raw_block():
     li = M._to_listing({"PIN": "0000000000002", "OWNAM1": "SAMPLE OWNER", "STRNUM": "5",
                         "LOCATE": "TEST", "STRTYP": "RD", "TAXMKTVAL": 1000, "TOTTAX": 10.0,
@@ -464,6 +472,8 @@ def test_greenville_city_demolition_permits_is_a_permit_not_a_condemnation():
     assert li.raw["arcgis_distress"]  # still a real, read lead -- just not these two columns
 
 
+@pytest.mark.skip(reason="greenville_unpaid_tax_parcels DISABLED 2026-12-06 (aa623617), see the "
+                         "skip on test_greenville_requests_sale_deed_value_and_building_columns")
 def test_an_ssn_like_column_never_reaches_the_raw_block():
     li = M._to_listing({"PIN": "0000000000003", "OWNAM1": "SAMPLE", "STRNUM": "1",
                         "LOCATE": "TEST", "TCSSN1": "000-00-0000"},

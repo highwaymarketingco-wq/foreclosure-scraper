@@ -12,6 +12,8 @@ import asyncio
 from contextlib import asynccontextmanager
 from unittest.mock import MagicMock
 
+import pytest
+
 import foreclosure_scraper.scrapers.counties_generic.arcgis_distress_layers as M
 from foreclosure_scraper.models import ListingType
 
@@ -129,6 +131,15 @@ def test_columbia_query_carries_the_filter_and_the_explicit_field_list(monkeypat
 GREENVILLE = "greenville_unpaid_tax_parcels"
 
 
+_GREENVILLE_DISABLED_REASON = (
+    "greenville_unpaid_tax_parcels DISABLED 2026-12-06 (aa623617): its unpaid-bill filter "
+    "stopped discriminating delinquency during SC's Oct-mid-Jan tax season (92% of the whole "
+    "county matched, not a delinquent subset). The Layer entry is commented out, so this "
+    "layer no longer exists in M.LAYERS. Re-skip once re-enabled with a real prior-year-only "
+    "predicate.")
+
+
+@pytest.mark.skip(reason=_GREENVILLE_DISABLED_REASON)
 def test_greenville_layer_targets_the_moved_service_and_only_unpaid_bills():
     lay = _lay(GREENVILLE)
     assert (lay.state, lay.county) == ("SC", "Greenville")
@@ -141,6 +152,7 @@ def test_greenville_layer_targets_the_moved_service_and_only_unpaid_bills():
     assert "tax" in lay.slug
 
 
+@pytest.mark.skip(reason=_GREENVILLE_DISABLED_REASON)
 def test_greenville_never_maps_the_owner_mailing_city_onto_the_property():
     """STREET/CITY/STATE/ZIP5 on this layer are the OWNER's mailing address. Mapping CITY
     as the property city would put the owner's home town on every absentee's property."""
@@ -163,6 +175,7 @@ def test_greenville_never_maps_the_owner_mailing_city_onto_the_property():
     assert om["out_of_state"] is True and om["absentee"] is True
 
 
+@pytest.mark.skip(reason=_GREENVILLE_DISABLED_REASON)
 def test_greenville_row_carries_owner_situs_parcel_value_and_the_bill():
     lay = _lay(GREENVILLE)
     li = M._to_listing({"PIN": "0006010103600", "OWNAM1": "TESTOWNER HOLDINGS LLC",
@@ -185,7 +198,10 @@ def test_amount_owed_is_only_written_when_the_layer_declares_an_amount_field():
     li = M._to_listing({"USER_CaseNum": "X", "USER_Problem": "Residential Demolition",
                         "USER_ADDRESS": "1 MAIN ST"}, columbia)
     assert "amount_owed" not in li.raw["arcgis_distress"]
-    # a blank or zero bill is not an amount
+
+
+@pytest.mark.skip(reason=_GREENVILLE_DISABLED_REASON)
+def test_a_blank_or_zero_greenville_bill_is_not_an_amount():
     gv = _lay(GREENVILLE)
     li2 = M._to_listing({"PIN": "1", "OWNAM1": "X", "TOTTAX": 0, "STRNUM": "1",
                          "LOCATE": "A"}, gv)
