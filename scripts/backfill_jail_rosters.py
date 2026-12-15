@@ -66,7 +66,7 @@ from foreclosure_scraper.enrichment_jail_bookings import (  # noqa: E402
     ROSTERS,
     _hydrate_tyler_hits,
     _is_own_same_county_stamp,
-    _load_roster,
+    _load_roster_guarded,
     _long_stay_days,
     _name_parts,
     _norm_key,
@@ -83,6 +83,13 @@ from foreclosure_scraper.scrapers.national.jail_bookings import CITIZEN_CONNECT_
 BOARD_GZ = REPO / "docs" / "listings.json.gz"
 MIN_INTERVAL = 1.0                       # seconds between requests, process-wide
 BLOCK_STATUS = (401, 403, 429)           # login wall / forbidden / rate limit
+# Counties per write checkpoint in the --apply match+write phase. _patch_parts_in_place()
+# scans every part file regardless of patch count (measured live 2026-12-15 against this
+# board: ~89s for an empty patch set), so checkpointing every single county (75 of them)
+# would cost over an hour in write overhead alone. 15 bounds that to ~5 checkpoints
+# (under 8 minutes total) while capping the worst case -- a hang or crash partway through
+# the last batch -- at losing at most one batch's counties instead of the whole run's.
+_CHECKPOINT_BATCH = 15
 # WAF challenge pages only. Deliberately not the bare word "captcha": ordinary
 # app pages embed reCAPTCHA widgets on forms that never gate the roster JSON.
 CHALLENGE = re.compile(r"just a moment|attention required|access denied|px-captcha|"
@@ -289,7 +296,16 @@ def select_rosters(names: str | None) -> list[tuple]:
 async def fetch_rosters(entries: list[tuple], gate: Gate, dry_run: bool = False) -> dict:
     """Fetch each roster once, sequentially. -> {(state, county): {index, blocked}}.
     A roster whose host already pushed back is not asked again. `dry_run` keeps
-    the jail_roster_history sidecar uncommitted (see _load_roster)."""
+    the jail_roster_history sidecar uncommitted (see _load_roster_guarded).
+
+    Goes through _load_roster_guarded, not the bare _load_roster, because this loop is
+    sequential: a single vendor that hangs instead of raising (confirmed live twice for
+    NC Carteret before it was even wired in -- "carteret-confirmed-hang-twice", same
+    stuck-single-TCP-connection signature as the Aiken SC incident _load_roster_guarded's
+    own docstring describes) would otherwise block every county after it forever, not just
+    fail its own fetch. Found live 2026-12-15: 20/20 nightly --apply runs since 2026-11-25
+    timed out at the 7200s ceiling with rows_changed null every time, because the loop never
+    got past Carteret to reach the write step at all."""
     out: dict = {}
     for state, county, vendor, target in entries:
         host = roster_host(vendor, target)
@@ -297,7 +313,7 @@ async def fetch_rosters(entries: list[tuple], gate: Gate, dry_run: bool = False)
         if host in gate.blocked:
             out[key] = {"index": {}, "blocked": gate.blocked[host]}
             continue
-        _k, index = await _load_roster(state, county, vendor, target, dry_run=dry_run)
+        _k, index = await _load_roster_guarded(state, county, vendor, target, dry_run=dry_run)
         out[key] = {"index": index, "blocked": gate.blocked.get(host)}
     return out
 
@@ -478,66 +494,105 @@ async def _amain(args) -> int:
     # 792-request fetch) any time backfill_incarceration's own 5-minute relaunch cycle happened
     # to hold the lock -- 3/3 real --apply attempts lost this way in a row. incarceration's own
     # acquisition already uses wait=1800, poll=10 for exactly this reason; match it here.
+    #
+    # BATCHED CHECKPOINTING (2026-12-15): the fetch loop is now bounded (fetch_rosters ->
+    # _load_roster_guarded, 120s/county -- see its own call site comment), but a single
+    # all-counties-at-once match+write at the end was still one point of failure for anything
+    # AFTER the fetch, and it is exactly what turned the Carteret hang into 20/20 nightly runs
+    # with rows_changed null: the ~68 counties that fetched fine before the hang were sitting in
+    # memory, matched against nothing, because the single write never ran. Writing in
+    # _CHECKPOINT_BATCH-sized groups instead of one lump at the end means a failure after the
+    # fetch (a hydrate error, an OOM, a kill -9) can cost at most one batch's counties, not the
+    # whole run's -- see _CHECKPOINT_BATCH's own comment for why this is batched rather than
+    # literally per-county.
     with board_lock(REPO, owner="backfill_jail_rosters", wait=1800, poll=10):
-        scoped: list[Listing] = []
+        scoped_by_county: dict[tuple, list[Listing]] = {k: [] for k in usable}
         scanned = 0
         for rec in iter_board_rows(args.board):
             scanned += 1
-            county = (rec.get("county") or "").replace(" County", "").strip().title()
-            if (rec.get("state"), county) not in usable:
+            key = (rec.get("state"), (rec.get("county") or "").replace(" County", "").strip().title())
+            if key not in scoped_by_county:
                 continue
             try:
-                scoped.append(Listing.model_validate(rec))
+                scoped_by_county[key].append(Listing.model_validate(rec))
             except Exception:
                 continue  # unparseable row -- not this script's job to fix, skip it
-        before = {id(li): copy.deepcopy(li.raw) for li in scoped}
-        gate_stats: dict = {}
-        matched = match_rosters(scoped, usable, stats=gate_stats)
-        # Gaston's grid has no booking date or charges; pull them for matched rows only.
-        with polite_curl_cffi(gate):
-            hydrated = await _hydrate_tyler_hits(matched)
-        cleared = gate_stats.get("reeval_conflict_cleared", 0)
-        ended = gate_stats.get("reeval_left_roster", 0)
-        restored = gate_stats.get("reeval_long_stay_restored", 0)
-        print(f"\nscanned {scanned:,} board rows, {len(scoped):,} in the targeted counties; "
-              f"flagged {len(matched):,} leads; hydrated {hydrated}; "
-              f"refused {gate_stats.get('middle_conflict_rejected', 0):,} (middle-name conflict); "
-              f"re-checked {sum(v for k, v in gate_stats.items() if k.startswith('reeval_')):,}: "
-              f"cleared {cleared:,}, marked left the roster {ended:,}, "
-              f"kept after a long stay {gate_stats.get('reeval_long_stay_kept', 0):,}, "
-              f"restored after a long stay {restored:,}")
-        # _patch_parts_in_place() (like web_artifact.patch_existing_rows(), see its own
-        # docstring) MERGES a raw update into the on-disk row rather than replacing it, so a
-        # key simply ABSENT from the patch is left exactly as it was -- it can never express
-        # "delete this key". match_rosters() clears a stale match via li.raw.pop("jail_booking",
-        # None) / .pop("incarceration", None) (a middle-name conflict, or falling off a roster
-        # the sidecar trusts): that key is then MISSING from li.raw, not merely falsy, so a bare
-        # {"raw": li.raw} patch silently fails to clear it on disk -- confirmed live 2026-12-10
-        # by test_apply_writes_when_only_an_existing_conflict_was_cleared, which this fixes.
-        # backfill_jail_bookings_owner_match.py already solved this the same way: carry a
-        # cleared key forward as an explicit None rather than letting it go missing.
-        def _raw_patch(li):
-            raw = dict(li.raw or {})
-            for k in before.get(id(li)) or {}:
-                if k not in raw:
-                    raw[k] = None
-            return raw
-        patches = {li.dedupe_key(): {"raw": _raw_patch(li)}
-                   for li in scoped if li.raw != before.get(id(li))}
-        # A refreshed last_confirmed_on_roster date alone is not worth a board write.
-        if not patches:
+        scoped_count = sum(len(v) for v in scoped_by_county.values())
+
+        county_keys = list(usable.keys())  # fetch_rosters' own ROSTERS order, preserved in `usable`
+        totals = Counter()
+        touched_parts: set[tuple[str, int]] = set()
+        not_found: set = set()
+        unsafe_identity_skipped: list[str] = []
+
+        for start in range(0, len(county_keys), _CHECKPOINT_BATCH):
+            batch_keys = county_keys[start:start + _CHECKPOINT_BATCH]
+            scoped = [li for k in batch_keys for li in scoped_by_county[k]]
+            if not scoped:
+                continue
+            before = {id(li): copy.deepcopy(li.raw) for li in scoped}
+            gate_stats: dict = {}
+            matched = match_rosters(scoped, {k: usable[k] for k in batch_keys}, stats=gate_stats)
+            # Gaston's grid has no booking date or charges; pull them for matched rows only.
+            with polite_curl_cffi(gate):
+                hydrated = await _hydrate_tyler_hits(matched)
+            totals["matched"] += len(matched)
+            totals["hydrated"] += hydrated
+            totals["rejected"] += gate_stats.get("middle_conflict_rejected", 0)
+            totals["rechecked"] += sum(v for k, v in gate_stats.items() if k.startswith("reeval_"))
+            totals["cleared"] += gate_stats.get("reeval_conflict_cleared", 0)
+            totals["ended"] += gate_stats.get("reeval_left_roster", 0)
+            totals["kept"] += gate_stats.get("reeval_long_stay_kept", 0)
+            totals["restored"] += gate_stats.get("reeval_long_stay_restored", 0)
+            # _patch_parts_in_place() (like web_artifact.patch_existing_rows(), see its own
+            # docstring) MERGES a raw update into the on-disk row rather than replacing it, so a
+            # key simply ABSENT from the patch is left exactly as it was -- it can never express
+            # "delete this key". match_rosters() clears a stale match via li.raw.pop("jail_booking",
+            # None) / .pop("incarceration", None) (a middle-name conflict, or falling off a roster
+            # the sidecar trusts): that key is then MISSING from li.raw, not merely falsy, so a bare
+            # {"raw": li.raw} patch silently fails to clear it on disk -- confirmed live 2026-12-10
+            # by test_apply_writes_when_only_an_existing_conflict_was_cleared, which this fixes.
+            # backfill_jail_bookings_owner_match.py already solved this the same way: carry a
+            # cleared key forward as an explicit None rather than letting it go missing.
+            def _raw_patch(li, _before=before):
+                raw = dict(li.raw or {})
+                for k in _before.get(id(li)) or {}:
+                    if k not in raw:
+                        raw[k] = None
+                return raw
+            # A refreshed last_confirmed_on_roster date alone is not worth a board write.
+            patches = {li.dedupe_key(): {"raw": _raw_patch(li)}
+                       for li in scoped if li.raw != before.get(id(li))}
+            if not patches:
+                continue
+            result = _patch_parts_in_place(REPO / "docs", patches, dry_run=False)
+            totals["applied"] += result["applied"]
+            totals["duplicate_key_matches"] += result["duplicate_key_matches"]
+            touched_parts.update(result["touched_parts"])
+            not_found.update(result["not_found"])
+            unsafe_identity_skipped.extend(result["unsafe_identity_skipped"])
+            print(f"  checkpoint: counties {start + 1}-{start + len(batch_keys)}/"
+                  f"{len(county_keys)}: patched {result['applied']:,} row(s)")
+
+        print(f"\nscanned {scanned:,} board rows, {scoped_count:,} in the targeted counties; "
+              f"flagged {totals['matched']:,} leads; hydrated {totals['hydrated']}; "
+              f"refused {totals['rejected']:,} (middle-name conflict); "
+              f"re-checked {totals['rechecked']:,}: "
+              f"cleared {totals['cleared']:,}, marked left the roster {totals['ended']:,}, "
+              f"kept after a long stay {totals['kept']:,}, "
+              f"restored after a long stay {totals['restored']:,}")
+        if not touched_parts:
             print("nothing matched or changed; board not rewritten.")
             return 0
-        result = _patch_parts_in_place(REPO / "docs", patches, dry_run=False)
-        print(f"patched board: {result['applied']:,} rows updated across "
-              f"{len(result['touched_parts']):,} part file(s) "
-              f"({result['not_found']}: not found, "
-              f"{result['duplicate_key_matches']:,} duplicate-key matches)")
-        if result["unsafe_identity_skipped"]:
-            print(f"  REFUSED {len(result['unsafe_identity_skipped'])} match(es) with no stronger "
+        print(f"patched board: {totals['applied']:,} rows updated across "
+              f"{len(touched_parts):,} part file(s) "
+              f"({len(not_found)}: not found, "
+              f"{totals['duplicate_key_matches']:,} duplicate-key matches)")
+        if unsafe_identity_skipped:
+            print(f"  REFUSED {len(unsafe_identity_skipped)} match(es) with no stronger "
                   f"identity than a shared source_url (would have bled across every other row "
-                  f"sharing that URL) -- not applied: {result['unsafe_identity_skipped']}")
-        for name, n in result["touched_parts"]:
+                  f"sharing that URL) -- not applied: {unsafe_identity_skipped}")
+        for name, n in sorted(touched_parts):
             print(f"  rewrote {name} ({n:,} rows, same as before)")
         reseal_board(REPO / "docs", resplit=False)
         print("manifest resealed")
