@@ -49,7 +49,7 @@ MONEY_GROUPS = {"NC|buncombe|0605597303", "SC|spartanburg|710282175854",
                 "SC|spartanburg|710450435692"}
 MONEY_RULES = ("no max_bid_70 on a contradicted ARV", "no roi_pct on a contradicted ARV",
                "no estimated_profit on a contradicted ARV", "no wholesale_mao on a contradicted ARV",
-               "no deal verdict on a contradicted ARV", "no equity on a contradicted ARV",
+               "no deal verdict on a contradicted as-is anchor", "no equity on a contradicted ARV",
                "no max bid on an ARV over $2M", "every ARV over $2M carries a flag")
 
 
