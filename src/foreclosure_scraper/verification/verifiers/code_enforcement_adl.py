@@ -33,13 +33,17 @@ OPEN/CLOSED, per slug, live-verified 2026-11-16 (an outStatistics groupBy agains
 service; the counts below are that day's):
   lincoln_code_violations / lincoln_county_code_violations_archive: `STATUS` is exactly "Open"
     or "Closed" (66 open of 3,465 total) -- the scraper's own `where="STATUS='Open'"` value.
-  columbia_code_vacant_boarded: `CaseStatus` has 10 distinct values; "In Violation"/"Open" are
-    the scraper's own candidate-pulling `where=` values (8,457 of 9,776 total); everything else
-    ("Resolved - Abated by Owner/City", "No Violation", "Under Investigation", ...) is
-    closed-equivalent by the SAME `_CLOSED_STATUS_PREFIXES` convention
-    enrichment_code_enforcement.py already uses project-wide for exactly this ambiguity
-    ("closed"/"resolved"/"void" prefix), plus the one exact "no violation"/"not in violation"
-    phrasing that prefix match alone would miss.
+  columbia_code_vacant_boarded: `USER_CaseStatus` (renamed from the bare `CaseStatus` by the
+    2026-12-06 USER_-prefix schema change, d0bb9b7a -- see arcgis_distress_layers.py's own
+    comment on this Layer; this module's own `_STATUS` entry went stale for 9 days after that
+    rename and silently fell back to "no status field -> assume open" for every Richland case
+    until fixed 2026-12-15, live re-capture confirmed) has 10 distinct values; "In
+    Violation"/"Open" are the scraper's own candidate-pulling `where=` values (8,457 of 9,776
+    total as of 2026-11-16); everything else ("Resolved - Abated by Owner/City", "No Violation",
+    "Under Investigation", ...) is closed-equivalent by the SAME `_CLOSED_STATUS_PREFIXES`
+    convention enrichment_code_enforcement.py already uses project-wide for exactly this
+    ambiguity ("closed"/"resolved"/"void" prefix), plus the one exact "no violation"/"not in
+    violation" phrasing that prefix match alone would miss.
   durham_open_code_violations: the service's own COMPLETE field list (live metadata) carries NO
     status column at all -- "Open Landuse Code Violation Cases" is the dataset's own published
     name, i.e. Durham's own portal drops a case from this feed once it closes rather than
@@ -104,7 +108,7 @@ _LINCOLN_LAYER_SLUG = "lincoln_code_violations"
 _STATUS: dict[str, Optional[str]] = {
     _LINCOLN_LAYER_SLUG: "STATUS",
     _LINCOLN_ARCHIVE_SLUG: "STATUS",
-    "columbia_code_vacant_boarded": "CaseStatus",
+    "columbia_code_vacant_boarded": "USER_CaseStatus",
     "durham_open_code_violations": None,
     "rockhill_code_housing": "Status",
     "rockhill_code_exterior_major": "Status",
