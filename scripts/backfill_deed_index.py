@@ -17,9 +17,17 @@ coverage. It makes no request, opens no board file and writes nothing.
 
 --preview-board streams the published board with board_stream (constant memory,
 read-only). --apply does the same first and stops if no board owner can match, so
-the 2.8GB load_board and the write only happen when they can change something.
+the expensive join only happens when it can change something; the join itself now
+streams too (see join_board's docstring) rather than calling the 2.8GB load_board.
 Run it as the only board process (8GB Mac), and pass --from-year 2026 on later
 runs, since the sidecar is upserted and old years are already in it.
+
+NOTE on --preview-board's gate: count_candidate_owners() only matches against the
+SIDECAR's loser_names (deed_index_rows) -- it does not see losses that join_board's
+own pass 1 finds from board rows' own deed_chain distress_transfers. A sidecar-only
+"no candidates" reading can still skip a real board-internal match. Pre-existing
+behavior, unchanged here (an OOM-safety rewrite is not the place to also change what
+counts as "nothing to do") -- flagged for whoever next touches this gate.
 
 POLITENESS. Requests go through the throttled shared client (about one a second
 per host). One CCHS host is one wall: the first 403, Cloudflare challenge, CAPTCHA
@@ -39,12 +47,23 @@ REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "src"))
 
 from foreclosure_scraper import deed_index  # noqa: E402
+from foreclosure_scraper import enrichment_repeat_tax_loss as RTL  # noqa: E402
 from foreclosure_scraper.board_stream import iter_board_rows  # noqa: E402
-from foreclosure_scraper.enrichment_repeat_tax_loss import (  # noqa: E402
-    count_candidate_owners, enrich_repeat_tax_loss,
-)
+from foreclosure_scraper.enrichment_repeat_tax_loss import count_candidate_owners  # noqa: E402
+from foreclosure_scraper.models import Listing  # noqa: E402
 from foreclosure_scraper.rod import cchs  # noqa: E402
-from foreclosure_scraper.web_artifact import board_lock, load_board, write_artifact  # noqa: E402
+from foreclosure_scraper.rod.inst_class import LOSS_CLASSES, classify_instrument  # noqa: E402
+from foreclosure_scraper.web_artifact import board_lock, patch_existing_rows  # noqa: E402
+
+_IDENTITY_FIELDS = ("state", "county", "parcel_id", "street_address", "zip_code",
+                    "case_number", "source_url")
+
+
+def _dedupe_key(li) -> str | None:
+    try:
+        return li.dedupe_key()
+    except Exception:  # noqa: BLE001 - a row too malformed to key is simply skipped
+        return None
 
 DEFAULT_COUNTIES = ("Burke", "Cleveland", "Henderson", "Lincoln")
 DEFAULT_FROM_YEAR = 2010
@@ -168,19 +187,175 @@ def preview_board(docs_dir, loss_rows: list[dict]) -> dict:
 
 
 def join_board(docs_dir, loss_rows: list[dict]) -> dict:
-    """The only step that loads and writes the board."""
-    with board_lock(REPO, owner="backfill_deed_index"):
-        rows = load_board(docs_dir)
-        before = sum(1 for li in rows if isinstance(li.raw, dict) and li.raw.get("repeat_tax_loss"))
-        stats = enrich_repeat_tax_loss(rows, deed_index_rows=loss_rows)
-        after = sum(1 for li in rows if isinstance(li.raw, dict) and li.raw.get("repeat_tax_loss"))
-        stats.update(board_rows=len(rows), tagged_before=before, tagged_after=after)
-        if not stats["tagged_rows"] and not before:
-            stats["written"] = False           # nothing changed: do not republish the board
-            return stats
-        write_artifact(rows, {"backfill_deed_index": stats["tagged_rows"]}, docs_dir=docs_dir)
-        stats["written"] = True
+    """REWRITTEN 2026-12-14: used to call load_board() (the whole board) unconditionally --
+    the same OOM risk fixed across the rest of this script family today.
+
+    enrich_repeat_tax_loss()'s own two passes need a cross-row "losers" index built from
+    EVERY row's own raw['deed_chain'] before pass 2 can tag anything -- not a cheaply
+    filterable subset the way every other fix today was, since pass 1 can't know in advance
+    which rows will turn out to matter. But the EXPENSIVE part of each pass (reading
+    raw['deed_chain']) only has to happen for rows that already pass a cheap, narrow
+    pre-filter evaluated straight off the streamed dict: pass 1's is "does this row have any
+    deed_chain.summary.distress_transfers" (most rows: no); pass 2's is "does this row's
+    owner_name+county+state match a key pass 1 built" (most rows: no, once pass 1 has run).
+    So two streamed passes over the board, each discarding a non-matching row immediately,
+    replace one load_board() that would hold all ~913K rows' full raw payloads at once.
+
+    enrich_repeat_tax_loss() itself is left unchanged, not folded into this streaming shape:
+    main.py's own pipeline calls it directly on an already-small `enriched` batch (a real,
+    live caller, not a dead path), and its Iterable[Listing] signature plus materializing
+    `list(listings)` can't be made streaming-safe without a load-bearing signature change
+    there too -- out of scope for an OOM fix to one script. Instead this reuses RTL's own
+    private pure functions (_name_key, _property_key, _county_key, _pid_norm, _loss_identity,
+    _same_property, _listing_book_pages) so the matching logic is identical to
+    enrich_repeat_tax_loss()'s -- only the orchestration (one materialized list vs. two
+    streamed passes) differs.
+    """
+    path = Path(docs_dir) / "listings.json.gz"
+    losers: dict[tuple, list] = {}
+    seen: set = set()
+    stats = {"losses_indexed": 0, "index_rows": len(loss_rows)}
+
+    def add(name, county, state, loss) -> None:
+        key = RTL._name_key(name)
+        if key is None:
+            return
+        ident = (key, county, state, RTL._loss_identity(loss))
+        if ident in seen:                  # the same deed reached us by two routes
+            return
+        seen.add(ident)
+        losers.setdefault((key[0], key[1], county, state), []).append(loss)
+        stats["losses_indexed"] += 1
+
+    # Pass 1: index loser names from every row's own deed_chain, same as RTL's pass 1(a).
+    scanned = tagged_before = 0
+    for rec in iter_board_rows(path):
+        scanned += 1
+        raw = rec.get("raw") if isinstance(rec.get("raw"), dict) else {}
+        if raw.get("repeat_tax_loss"):
+            tagged_before += 1
+        dc = raw.get("deed_chain")
+        if not isinstance(dc, dict):
+            continue
+        transfers = (dc.get("summary") or {}).get("distress_transfers") or []
+        if not transfers or not rec.get("county") or not rec.get("state"):
+            continue
+        county = RTL._county_key(rec["county"])
+        state = rec["state"].upper()
+        li = Listing.model_construct(parcel_id=rec.get("parcel_id"),
+                                      street_address=rec.get("street_address"),
+                                      source_url=rec.get("source_url"))
+        lost_property_key = RTL._property_key(li)
+        lost_pid_norm = RTL._pid_norm(rec.get("parcel_id"))
+        for t in transfers:
+            if not isinstance(t, dict):
+                continue
+            inst_class = t.get("inst_class") or classify_instrument(t.get("doc_type"))
+            if inst_class not in LOSS_CLASSES:
+                continue
+            grantors = t.get("grantors") or ([t["grantor"]] if t.get("grantor") else [])
+            _kind, names = deed_index.derive_loss(
+                inst_class, [deed_index.Party(str(g)) for g in grantors],
+                str(t.get("description") or ""))
+            for name in names:
+                add(name, county, state, {
+                    "date": t.get("date"), "doc_type": t.get("doc_type"), "inst_class": inst_class,
+                    "book": t.get("book"), "page": t.get("page"),
+                    "lost_property_key": lost_property_key, "lost_pid_norm": lost_pid_norm,
+                    "lost_parcel_id": rec.get("parcel_id"), "lost_source": rec.get("source"),
+                })
+
+    # Pass 1(b): the sidecar. Tiny, independent of board size -- unchanged shape.
+    for row in loss_rows:
+        if not row.get("county") or not row.get("state"):
+            continue
+        county = RTL._county_key(row["county"])
+        state = row["state"].upper()
+        pid = RTL._pid_norm(row.get("parcel_id"))
+        for name in row.get("loser_names") or []:
+            add(name, county, state, {
+                "date": row.get("recorded_date"), "doc_type": row.get("inst_code") or row.get("inst_class"),
+                "inst_class": row.get("inst_class"), "book": row.get("book"), "page": row.get("page"),
+                "lost_property_key": f"pid:{pid}" if pid else f"doc:{row.get('doc_key')}",
+                "lost_pid_norm": pid, "lost_parcel_id": row.get("parcel_id"), "lost_source": "deed_index",
+            })
+
+    stats.update(board_rows=scanned, tagged_before=tagged_before)
+    if not losers:
+        stats.update(tagged_rows=0, tagged_after=tagged_before, written=False)
         return stats
+
+    # Pass 2: every row's owner_name against the index pass 1 built. Candidates (rows whose
+    # owner matches SOME indexed loser) are the only ones that need raw['deed_chain']['transfers']
+    # read (for the self-match exclusion) or a dedupe_key computed.
+    targets: list = []
+    keys: list = []
+    new_raws: list = []
+    for rec in iter_board_rows(path):
+        owner_name, county_raw, state_raw = rec.get("owner_name"), rec.get("county"), rec.get("state")
+        if not owner_name or not county_raw or not state_raw:
+            continue
+        key = RTL._name_key(owner_name)
+        if key is None:
+            continue
+        county = RTL._county_key(county_raw)
+        state = state_raw.upper()
+        candidates = losers.get((key[0], key[1], county, state))
+        if not candidates:
+            continue
+        raw = rec.get("raw") if isinstance(rec.get("raw"), dict) else {}
+        li = Listing.model_construct(
+            **{k: rec.get(k) for k in _IDENTITY_FIELDS}, source=rec.get("source"),
+            owner_name=owner_name, raw=raw)
+        this_property = RTL._property_key(li)
+        this_pid = RTL._pid_norm(rec.get("parcel_id"))
+        book_pages = RTL._listing_book_pages(li)
+        other_losses = [c for c in candidates
+                        if not RTL._same_property(this_property, this_pid, book_pages, c)]
+        if not other_losses:
+            continue
+        other_losses.sort(key=lambda c: c.get("date") or "", reverse=True)
+        new_raw = {
+            "repeat_tax_loss": {
+                "prior_losses": len(other_losses),
+                "most_recent_loss_date": other_losses[0]["date"],
+                "most_recent_loss_doc_type": other_losses[0]["doc_type"],
+                "most_recent_loss_class": other_losses[0].get("inst_class"),
+                "county": county, "state": state,
+            },
+            "deed_index": [
+                {"inst_class": c.get("inst_class"), "date": c.get("date"), "book": c.get("book"),
+                 "page": c.get("page"), "role": "grantor", "county": county}
+                for c in other_losses[:RTL._EVIDENCE_MAX]
+            ],
+        }
+        targets.append(li)
+        keys.append(_dedupe_key(li))
+        new_raws.append((new_raw, bool(raw.get("repeat_tax_loss"))))
+
+    key_counts: dict = {}
+    for k in keys:
+        if k is not None:
+            key_counts[k] = key_counts.get(k, 0) + 1
+    patches: dict = {}
+    newly_tagged = 0
+    for key, (new_raw, was_tagged) in zip(keys, new_raws):
+        if key is None or key_counts.get(key, 0) > 1:
+            continue
+        patches[key] = {"raw": new_raw}
+        if not was_tagged:
+            newly_tagged += 1
+
+    stats.update(tagged_rows=len(patches), tagged_after=tagged_before + newly_tagged)
+    if not patches:
+        stats["written"] = False           # nothing changed: do not republish the board
+        return stats
+
+    with board_lock(REPO, owner="backfill_deed_index", wait=3600, poll=10):
+        result = patch_existing_rows(patches, {"backfill_deed_index": stats["tagged_rows"]}, docs_dir=docs_dir)
+    stats["written"] = True
+    stats["applied"] = result.get("applied", 0)
+    return stats
 
 
 def main(argv=None) -> int:

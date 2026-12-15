@@ -23,6 +23,7 @@ import backfill_deed_index as bd  # noqa: E402
 from foreclosure_scraper import deed_index  # noqa: E402
 from foreclosure_scraper.board_stream import iter_board_rows as REAL_ITER_BOARD_ROWS  # noqa: E402
 from foreclosure_scraper.deed_index import DeedInstrument, Party  # noqa: E402
+from foreclosure_scraper.enrichment_repeat_tax_loss import enrich_repeat_tax_loss  # noqa: E402
 from foreclosure_scraper.models import Listing, ListingType  # noqa: E402
 from foreclosure_scraper.rod import cchs  # noqa: E402
 from foreclosure_scraper.rod import inst_class as ic  # noqa: E402
@@ -39,7 +40,12 @@ class Guards:
 
 @pytest.fixture
 def forbidden(monkeypatch):
-    """Every board and network entry point raises. Tests that may use one re-patch it."""
+    """Every board and network entry point raises. Tests that may use one re-patch it.
+
+    2026-12-14: join_board() was rewritten to stream (iter_board_rows + patch_existing_
+    rows) instead of load_board()/write_artifact() -- those two names no longer exist on
+    the module at all, so guarding them here would fail at fixture setup (monkeypatch.
+    setattr raises AttributeError on a name the target doesn't have)."""
     g = Guards()
 
     def boom(name):
@@ -52,9 +58,8 @@ def forbidden(monkeypatch):
         g.calls.append("sweep_loss_instruments")
         raise AssertionError("sweep_loss_instruments must not be called here")
 
-    monkeypatch.setattr(bd, "load_board", boom("load_board"))
     monkeypatch.setattr(bd, "board_lock", boom("board_lock"))
-    monkeypatch.setattr(bd, "write_artifact", boom("write_artifact"))
+    monkeypatch.setattr(bd, "patch_existing_rows", boom("patch_existing_rows"))
     monkeypatch.setattr(bd, "iter_board_rows", boom("iter_board_rows"))
     monkeypatch.setattr(cchs, "sweep_loss_instruments", no_sweep)
     return g
@@ -91,10 +96,18 @@ def _write_board(docs: Path, rows: list[dict]) -> None:
         json.dump(rows, f)
 
 
-def _listing(owner, county="Burke", parcel="P2", raw=None) -> Listing:
+def _listing(owner, county="Burke", state="NC", parcel="P2", raw=None) -> Listing:
     return Listing(source="s", source_url=f"https://example.com/{owner}-{parcel}",
-                   listing_type=ListingType.TAX_LIEN, state="NC", county=county,
+                   listing_type=ListingType.TAX_LIEN, state=state, county=county,
                    owner_name=owner, parcel_id=parcel, raw=raw or {})
+
+
+def _board_row(owner, county="Burke", state="NC", parcel="P2", raw=None) -> dict:
+    """The same identity a _listing() carries, as the raw dict iter_board_rows yields."""
+    return {"source": "s", "source_url": f"https://example.com/{owner}-{parcel}",
+            "state": state, "county": county, "owner_name": owner, "parcel_id": parcel,
+            "street_address": None, "zip_code": None, "case_number": None,
+            "raw": raw if raw is not None else {}}
 
 
 def _args(tmp_path, *extra):
@@ -207,84 +220,88 @@ def test_the_sweep_refreshes_losers_so_a_standing_officer_is_dropped(forbidden, 
 
 
 # --- apply -------------------------------------------------------------------------------
-def _allow_board(monkeypatch, guards: Guards, listings: list[Listing]):
-    """apply's board path, against synthetic Listings."""
+# 2026-12-14: join_board() was rewritten to stream the board instead of load_board()-ing
+# it whole (same OOM risk as the rest of the script family). A faked "board" is now a real
+# temp listings.json.gz (via _write_board/_board_row) that iter_board_rows reads twice
+# (pass 1 builds the loser index, pass 2 matches); patch_existing_rows is the recorder
+# instead of write_artifact, and there is no load_board at all to stub a return value for.
+def _allow_board(monkeypatch, guards: Guards):
+    """apply's board path: the real iter_board_rows against whatever _write_board wrote."""
     monkeypatch.setattr(bd, "iter_board_rows", REAL_ITER_BOARD_ROWS)
     monkeypatch.setattr(bd, "board_lock", lambda *a, **k: contextlib.nullcontext())
-    monkeypatch.setattr(bd, "load_board", lambda docs: (guards.calls.append("load_board"), listings)[1])
 
-    def write(rows, summary, docs_dir=None):
-        guards.written.append((rows, summary, docs_dir))
+    def fake_patch(patches, summary, docs_dir=None):
+        guards.written.append((patches, summary, docs_dir))
+        return {"applied": len(patches)}
 
-    monkeypatch.setattr(bd, "write_artifact", write)
+    monkeypatch.setattr(bd, "patch_existing_rows", fake_patch)
 
 
 def test_apply_sweeps_previews_then_joins_and_writes_once(forbidden, tmp_path, monkeypatch, capsys):
-    current = _listing("DOE JOHN Q", parcel="P2")
-    bystander = _listing("SOMEONE ELSE", parcel="P3")
-    _write_board(tmp_path / "docs", [{"owner_name": "DOE JOHN Q", "county": "Burke", "state": "NC"},
-                                     {"owner_name": "SOMEONE ELSE", "county": "Burke", "state": "NC"}])
+    _write_board(tmp_path / "docs", [_board_row("DOE JOHN Q", parcel="P2"),
+                                     _board_row("SOMEONE ELSE", parcel="P3")])
     _fake_sweeper(monkeypatch, {"Burke": _result("Burke", [_instrument()])}, forbidden)
-    _allow_board(monkeypatch, forbidden, [current, bystander])
+    _allow_board(monkeypatch, forbidden)
     assert bd.main(_args(tmp_path, "--apply")) == 0
     out = capsys.readouterr().out
     assert "'candidate_rows': 1" in out and "'tagged_rows': 1" in out and "'written': True" in out
-    assert current.raw["repeat_tax_loss"]["prior_losses"] == 1
-    assert current.raw["deed_index"][0]["book"] == "9001"
-    assert "repeat_tax_loss" not in bystander.raw
-    (rows, summary, docs_dir), = forbidden.written
-    assert rows == [current, bystander] and summary == {"backfill_deed_index": 1}
+    (patches, summary, docs_dir), = forbidden.written
+    assert len(patches) == 1
+    patch = next(iter(patches.values()))
+    assert patch["raw"]["repeat_tax_loss"]["prior_losses"] == 1
+    assert patch["raw"]["deed_index"][0]["book"] == "9001"
+    assert summary == {"backfill_deed_index": 1}
     assert forbidden.sweeps == ["Burke", "Cleveland", "Henderson", "Lincoln"]
-    assert forbidden.calls.count("load_board") == 1
 
 
 def test_apply_never_loads_the_board_when_no_owner_can_match(forbidden, tmp_path, monkeypatch, capsys):
-    _write_board(tmp_path / "docs", [{"owner_name": "SOMEONE ELSE", "county": "Burke", "state": "NC"}])
+    _write_board(tmp_path / "docs", [_board_row("SOMEONE ELSE")])
     _fake_sweeper(monkeypatch, {"Burke": _result("Burke", [_instrument()])}, forbidden)
-    _allow_board(monkeypatch, forbidden, [])
+    _allow_board(monkeypatch, forbidden)
     assert bd.main(_args(tmp_path, "--apply")) == 0
     assert "board not loaded, nothing written" in capsys.readouterr().out
-    assert "load_board" not in forbidden.calls and forbidden.written == []
+    assert forbidden.written == []
 
 
 def test_apply_never_touches_the_board_when_the_sweep_found_nothing(forbidden, tmp_path, monkeypatch, capsys):
-    """Both hosts walled: an empty sidecar. Exit 2, and not even the stream is opened."""
+    """Both hosts walled: an empty sidecar. Exit 2, and not even the stream is opened
+    (iter_board_rows stays guarded by `forbidden` -- never un-guarded in this test)."""
     _fake_sweeper(monkeypatch, {
         "Burke": _result("Burke", walled="us5 HTTP 403"),
         "Henderson": _result("Henderson", walled="us4 HTTP 403")}, forbidden)
-    _allow_board(monkeypatch, forbidden, [])
-    monkeypatch.setattr(bd, "iter_board_rows", lambda *a, **k: pytest.fail("board stream opened"))
     assert bd.main(_args(tmp_path, "--apply")) == 2
     assert "nothing to join: board not touched" in capsys.readouterr().out
-    assert "load_board" not in forbidden.calls and forbidden.written == []
+    assert forbidden.calls == []
 
 
 def test_apply_does_not_republish_the_board_when_the_guard_excludes_every_match(
         forbidden, tmp_path, monkeypatch, capsys):
     """The stream preview counts the name; the self-match guard then finds it is the
     parcel he lost (vendor key 9-1000001 is board key 91000001). Nothing changed, so
-    the board is loaded but not written."""
-    same_parcel = _listing("DOE JOHN Q", parcel="91000001")
-    _write_board(tmp_path / "docs", [{"owner_name": "DOE JOHN Q", "county": "Burke", "state": "NC"}])
+    the board is streamed (both passes) but nothing is patched."""
+    _write_board(tmp_path / "docs", [_board_row("DOE JOHN Q", parcel="91000001")])
     _fake_sweeper(monkeypatch, {"Burke": _result("Burke", [_instrument(parcel="9-1000001")])}, forbidden)
-    _allow_board(monkeypatch, forbidden, [same_parcel])
+    _allow_board(monkeypatch, forbidden)
     assert bd.main(_args(tmp_path, "--apply")) == 0
     assert "'written': False" in capsys.readouterr().out
-    assert forbidden.written == [] and "repeat_tax_loss" not in same_parcel.raw
+    assert forbidden.written == []
 
 
 def test_apply_no_sweep_joins_from_the_sidecar_as_it_is(forbidden, tmp_path, monkeypatch, capsys):
     con = deed_index.connect(tmp_path / "d.db")
     deed_index.upsert(con, [_instrument()])
     con.close()
-    current = _listing("DOE JOHN Q")
-    _write_board(tmp_path / "docs", [{"owner_name": "DOE JOHN Q", "county": "Burke", "state": "NC"}])
-    _allow_board(monkeypatch, forbidden, [current])
+    _write_board(tmp_path / "docs", [_board_row("DOE JOHN Q")])
+    _allow_board(monkeypatch, forbidden)
     assert bd.main(_args(tmp_path, "--apply", "--no-sweep")) == 0
     assert forbidden.sweeps == [] and len(forbidden.written) == 1
 
 
-def test_the_board_lock_wraps_the_whole_load_join_write_span(forbidden, tmp_path, monkeypatch):
+def test_the_board_lock_wraps_only_the_patch_call(forbidden, tmp_path, monkeypatch):
+    """Deliberate scope change from the pre-streaming version, consistent with every
+    other fix in this script family today: the lock now wraps only the actual write
+    (patch_existing_rows), not the whole compute-then-write span -- the two streaming
+    passes that decide WHAT to patch need no exclusive access to the board file."""
     events = []
 
     @contextlib.contextmanager
@@ -296,14 +313,142 @@ def test_the_board_lock_wraps_the_whole_load_join_write_span(forbidden, tmp_path
     con = deed_index.connect(tmp_path / "d.db")
     deed_index.upsert(con, [_instrument()])
     con.close()
-    current = _listing("DOE JOHN Q")
-    _write_board(tmp_path / "docs", [{"owner_name": "DOE JOHN Q", "county": "Burke", "state": "NC"}])
-    _allow_board(monkeypatch, forbidden, [current])
+    _write_board(tmp_path / "docs", [_board_row("DOE JOHN Q")])
+    monkeypatch.setattr(bd, "iter_board_rows", REAL_ITER_BOARD_ROWS)
     monkeypatch.setattr(bd, "board_lock", lock)
-    monkeypatch.setattr(bd, "load_board", lambda docs: (events.append("load"), [current])[1])
-    monkeypatch.setattr(bd, "write_artifact", lambda *a, **k: events.append("write"))
+    monkeypatch.setattr(bd, "patch_existing_rows",
+                        lambda *a, **k: (events.append("patch"), {"applied": 1})[1])
     bd.main(_args(tmp_path, "--apply", "--no-sweep"))
-    assert events == [("lock", "backfill_deed_index"), "load", "write", "unlock"]
+    assert events == [("lock", "backfill_deed_index"), "patch", "unlock"]
+
+
+# --- differential: the streamed join_board must verdict identically to the unchanged,
+# in-memory enrich_repeat_tax_loss() on the same scenarios ------------------------------
+def _mk(owner_name, county="Buncombe", state="NC", parcel_id=None, deed_chain=None, source="s"):
+    return Listing(source=source, source_url=f"https://example.com/{owner_name}-{parcel_id}",
+                   listing_type=ListingType.TAX_LIEN, state=state, county=county,
+                   owner_name=owner_name, parcel_id=parcel_id,
+                   raw={"deed_chain": deed_chain} if deed_chain else {})
+
+
+def _dc(grantor, doc_type, date="2020-01-01"):
+    return {"summary": {"prior_owner": grantor, "distress_transfers": [
+        {"date": date, "doc_type": doc_type, "grantor": grantor, "price": None, "source": "rod"}]}}
+
+
+def _chain(entries, prior_owner=None):
+    return {"summary": {"prior_owner": prior_owner, "distress_transfers": entries}}
+
+
+def _entry(doc_type, grantors=None, grantor=None, date="2022-03-01"):
+    e = {"date": date, "doc_type": doc_type, "price": None, "source": "rod_docs"}
+    if grantors is not None:
+        e["grantors"] = grantors
+    if grantor is not None:
+        e["grantor"] = grantor
+    return e
+
+
+def _sidecar_row(names, county="Burke", state="NC", date="2024-05-01", book="9001", page="101",
+                 parcel="9-1000001", code="TR/D", cls=ic.TRUSTEE_DEED):
+    return {"county": county, "state": state, "recorded_date": date, "book": book, "page": page,
+            "parcel_id": parcel, "inst_code": code, "inst_class": cls, "loser_names": names,
+            "doc_key": f"{county}|{state}|{book}|{page}||{code}"}
+
+
+def test_streamed_join_board_matches_the_library_function_on_every_scenario(tmp_path, monkeypatch):
+    """join_board() reimplements enrich_repeat_tax_loss()'s two passes around streaming
+    instead of calling it (its Iterable[Listing] signature can't be made streaming-safe
+    without a materialized list -- see join_board's own docstring). This is the proof
+    that the reimplementation verdicts identically: build the same scenarios as both
+    Listing objects (fed to the untouched library function) and raw dicts (fed to
+    join_board via a real temp board file), and compare the full tagged content --
+    not just a tagged/not-tagged boolean -- row for row."""
+    scenarios = [
+        # basic cross-parcel match: SMITH JOHN lost P1 (own deed_chain), now holds P2.
+        ("SMITH JOHN", "Buncombe", "NC", "P1", _dc("SMITH JOHN", "TAX DEED")),
+        ("SMITH JOHN", "Buncombe", "NC", "P2", None),
+        # self-match guard: DOE JANE's own chain shows HER OWN parcel's prior loss.
+        ("DOE JANE", "Buncombe", "NC", "P3", _dc("DOE JANE", "SHERIFF'S DEED")),
+        # unrelated owner, no match at all.
+        ("SOMEONE ELSE", "Buncombe", "NC", "P4", None),
+        # different county: SMITH JOHN in a different county never matches P1's loss.
+        ("SMITH JOHN", "Henderson", "NC", "P5", None),
+        # entity owner never matches even with its own loss-shaped deed_chain.
+        ("ABC HOLDINGS LLC", "Buncombe", "NC", "P6", _dc("ABC HOLDINGS LLC", "TAX DEED")),
+        ("ABC HOLDINGS LLC", "Buncombe", "NC", "P7", None),
+        # two losses on the SAME current owner, newest first.
+        ("ROE RICHARD", "Burke", "NC", "P8",
+         _chain([_entry("TAX DEED", grantors=["ROE RICHARD"], date="2018-01-01")])),
+        ("ROE RICHARD", "Burke", "NC", "P9",
+         _chain([_entry("SHERIFF'S DEED", grantors=["ROE RICHARD"], date="2022-06-01")])),
+        ("ROE RICHARD", "Burke", "NC", "P10", None),
+        # sidecar-only match (loss never on the board at all) + a wrong-state near-miss.
+        ("DOE JANE Q", "Henderson", "NC", "P11", None),
+        ("DOE JANE Q", "Henderson", "SC", "P12", None),
+    ]
+    sidecar = [_sidecar_row(["DOE JANE Q"], county="Henderson", state="NC", parcel="9-2000002")]
+
+    # Independent, hand-verified expectation (so agreement isn't just two implementations
+    # sharing the same bug): P2 matches P1's loss; P8 and P9 each have their OWN loss
+    # excluded by the self-match guard but match the OTHER's (the guard is per-loss, not
+    # per-owner -- confirmed by tracing _same_property against the real P8/P9 data, and
+    # consistent with the library's own test_most_recent_loss_picked_when_multiple, where
+    # neither "lost" row is a clean bystander either); P10 has no loss of its own to
+    # exclude, so it matches BOTH P8's and P9's; P11 matches the sidecar. Every other row
+    # is untagged (self-match guard excludes its only candidate, wrong county/state,
+    # entity, or simply unrelated).
+    expect_tagged = {"P2": True, "P8": True, "P9": True, "P10": True, "P11": True}
+    expect_prior_losses = {"P10": 2}           # the only row matching more than one loss
+
+    # -- old: the unchanged library function on real Listing objects.
+    listings = [_mk(owner, county=county, state=state, parcel_id=parcel, deed_chain=dc)
+                for owner, county, state, parcel, dc in scenarios]
+    enrich_repeat_tax_loss(listings, deed_index_rows=sidecar)
+    old_by_parcel = {li.parcel_id: dict(li.raw or {}) for li in listings}
+
+    # -- new: the same scenarios as a real streamed board file, patches captured directly.
+    def _raw_for(dc):
+        return {"deed_chain": dc} if dc else {}
+
+    _write_board(tmp_path / "docs", [
+        _board_row(owner, county=county, state=state, parcel=parcel, raw=_raw_for(dc))
+        for owner, county, state, parcel, dc in scenarios])
+    monkeypatch.setattr(bd, "board_lock", lambda *a, **k: contextlib.nullcontext())
+    captured = {}
+    monkeypatch.setattr(bd, "patch_existing_rows",
+                        lambda patches, summary, docs_dir=None: captured.update(patches=patches) or
+                        {"applied": len(patches)})
+    stats = bd.join_board(tmp_path / "docs", sidecar)
+    new_by_key = captured.get("patches", {})
+    new_by_parcel = {}
+    for key, patch in new_by_key.items():
+        # keys are dedupe_key()s, not parcel_ids -- recover the parcel each patch applies
+        # to by matching it back against the scenario it was built from (every parcel_id
+        # here is unique, so the parcel is identifiable from the key's own "parcel:" shape
+        # or, failing that, by re-deriving each scenario's own dedupe_key for comparison).
+        for owner, county, state, parcel, dc in scenarios:
+            li = Listing.model_construct(state=state, county=county, parcel_id=parcel,
+                                         street_address=None, zip_code=None, case_number=None,
+                                         source_url=f"https://example.com/{owner}-{parcel}")
+            if li.dedupe_key() == key:
+                new_by_parcel[parcel] = patch["raw"]
+                break
+
+    for _, _, _, parcel, _ in scenarios:
+        old_tag = old_by_parcel[parcel].get("repeat_tax_loss")
+        new_tag = new_by_parcel.get(parcel, {}).get("repeat_tax_loss")
+        assert bool(old_tag) == bool(new_tag) == expect_tagged.get(parcel, False), \
+            f"tagged mismatch for {parcel}: old={bool(old_tag)} new={bool(new_tag)} " \
+            f"expected={expect_tagged.get(parcel, False)}"
+        if old_tag:
+            assert old_tag["prior_losses"] == expect_prior_losses.get(parcel, 1), \
+                f"prior_losses mismatch for {parcel}: library gave {old_tag['prior_losses']}"
+            assert old_tag == new_tag, f"repeat_tax_loss content differs for {parcel}: {old_tag} != {new_tag}"
+            assert old_by_parcel[parcel]["deed_index"] == new_by_parcel[parcel]["deed_index"], \
+                f"deed_index content differs for {parcel}"
+
+    assert stats["tagged_rows"] == len(new_by_key) == sum(expect_tagged.values())
 
 
 def test_build_plan_estimates_requests_and_marks_other_platforms():
