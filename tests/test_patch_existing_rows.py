@@ -305,6 +305,115 @@ def test_a_unique_per_record_addr_fallback_key_is_patched_not_refused(tmp_path):
     assert "gis_attrs_full" not in (other.raw or {})
 
 
+def test_a_pure_digit_case_fallback_key_is_refused_not_applied_to_every_row_that_shares_it(tmp_path):
+    """Extended 2026-12-15, found read-only against the real board: a whole-board census of
+    all 44,787 case: keys found 77 colliding, 157 rows -- 75 (97%) the SAME real case/person
+    (an exact duplicate scrape, or the same notice re-published under a different URL -- SC/NC
+    publication requirements produce exactly this), correctly left on the default apply-to-all
+    path, but 2 (both from counties_sc's orangeburgscrod.org ROD scraper) are GENUINELY
+    DIFFERENT real liens against unrelated people that collide only because that source stores
+    a per-table recorder instrument number in the case_number field, and Orangeburg's instrument
+    numbering is not unique across its independently-sequenced FederalLiens/MechLiens tables.
+    Told apart from a real court case number (which always embeds a letter type code -- cp, e,
+    m, t) by containing no letter at all -- verified zero false positives across all 17 real
+    same-case collisions plus these 2 real problem keys. A patch keyed by a pure-digit case:
+    key must be refused outright, not applied to every unrelated lien that happens to share
+    that source's reused instrument number."""
+    docs = tmp_path / "docs"
+    seed = [_lead(0, parcel_id=None, street_address=None, zip_code=None,
+                  state="SC", county="Orangeburg", case_number="2025000021"),
+            _lead(1, parcel_id=None, street_address=None, zip_code=None,
+                  state="SC", county="Orangeburg", case_number="2025000021")]
+    wa.write_artifact(seed, {"notes": "seed"}, docs_dir=docs)
+    key = seed[0].dedupe_key()
+    assert key == seed[1].dedupe_key() == "case:SC:orangeburg:2025000021"
+    stats = wa.patch_existing_rows({key: {"raw": {"gis_attrs_full": {"nbr_bedroom": 3}}}},
+                                   {"notes": "t"}, docs_dir=docs)
+    assert stats["unsafe_identity_skipped"] == [key]
+    assert stats["applied"] == 0
+    assert stats["written"] is False
+    rows = wa.load_board(docs)
+    assert all("gis_attrs_full" not in (r.raw or {}) for r in rows), (
+        "a pure-digit case: key shared by unrelated liens must never patch ANY of "
+        "them, including the one the caller actually meant"
+    )
+
+
+def test_a_real_court_case_fallback_key_is_patched_not_refused(tmp_path):
+    """The flip side: a real court case number (one that embeds a letter type code, the SC/NC
+    convention for every genuine court case) that matches exactly one row -- or, per the real
+    board's own dominant collision pattern, matches two rows that are the SAME real case
+    re-published under a different source URL -- must still be patched normally. Blanket-
+    refusing every case: key regardless of content would discard real, correct enrichment for
+    the 97% of real case: collisions that are genuinely the same case, and all genuinely unique
+    case: keys (44,710 of 44,787 on the real board)."""
+    docs = tmp_path / "docs"
+    seed = [_lead(0, parcel_id=None, street_address=None, zip_code=None,
+                  state="SC", county="Lexington", case_number="2025-CP-32-04916",
+                  source_url="https://www.scpublicnotices.com/Details.aspx?ID=649874"),
+            _lead(1, parcel_id=None, street_address=None, zip_code=None,
+                  state="SC", county="Lexington", case_number="2025-CP-32-04916",
+                  source_url="https://www.scpublicnotices.com/Details.aspx?ID=651094")]
+    wa.write_artifact(seed, {"notes": "seed"}, docs_dir=docs)
+    key = seed[0].dedupe_key()
+    assert key == "case:SC:lexington:2025cp3204916"
+
+    stats = wa.patch_existing_rows({key: {"raw": {"gis_attrs_full": {"nbr_bedroom": 3}}}},
+                                   {"notes": "t"}, docs_dir=docs)
+    assert stats["unsafe_identity_skipped"] == []
+    assert stats["applied"] == 2
+    assert stats["duplicate_key_matches"] == 1
+    assert stats["written"] is True
+
+    rows = wa.load_board(docs)
+    assert all(li.raw.get("gis_attrs_full") == {"nbr_bedroom": 3} for li in rows)
+
+
+def test_a_pure_digit_case_key_whose_collision_is_actually_the_same_case_is_still_refused(tmp_path):
+    """The known, accepted imprecision documented in the case: guard's own comment above. Found
+    read-only against the real board: case:NC:mitchell:2603052 (source
+    national.courtlistener_bankruptcy, raw case_number "26-03052" -- a federal bankruptcy
+    adversary docket; unlike SC/NC state civil filings, a federal docket number carries no
+    letter type code) has exactly 2 colliding rows that are an EXACT duplicate scrape --
+    identical defendant ("Ferreira v. Presley Oaks Apartments") AND identical source_url on
+    both -- one of the genuinely SAFE same-case collisions, not a cross-contamination risk.
+    `_is_weak_case_key()` flags it anyway, since it only looks at digit-vs-letter, never at
+    whether a collision actually disagrees -- so this key's patch is needlessly refused rather
+    than applied. Deliberately not fixed: the only cheap way to recover it would be trusting
+    the scraped `defendant` field -- soft text, not a validated identity -- to decide a safety
+    question, which could silently create a false NEGATIVE (two different people, generic or
+    blank defendant text) the next time -- a strictly worse failure than the one being traded
+    away here. Pinned so a future change to this heuristic consciously revisits the tradeoff
+    instead of silently flipping it either direction."""
+    docs = tmp_path / "docs"
+    seed = [_lead(0, parcel_id=None, street_address=None, zip_code=None,
+                  state="NC", county="Mitchell", case_number="26-03052",
+                  defendant="Ferreira v. Presley Oaks Apartments",
+                  source="national.courtlistener_bankruptcy",
+                  source_url="https://www.courtlistener.com/docket/73614722/x"),
+            _lead(1, parcel_id=None, street_address=None, zip_code=None,
+                  state="NC", county="Mitchell", case_number="26-03052",
+                  defendant="Ferreira v. Presley Oaks Apartments",
+                  source="national.courtlistener_bankruptcy",
+                  source_url="https://www.courtlistener.com/docket/73614722/x")]
+    wa.write_artifact(seed, {"notes": "seed"}, docs_dir=docs)
+    key = seed[0].dedupe_key()
+    assert key == seed[1].dedupe_key() == "case:NC:mitchell:2603052"
+
+    stats = wa.patch_existing_rows({key: {"raw": {"gis_attrs_full": {"nbr_bedroom": 3}}}},
+                                   {"notes": "t"}, docs_dir=docs)
+    assert stats["unsafe_identity_skipped"] == [key]
+    assert stats["applied"] == 0
+    assert stats["written"] is False
+
+    rows = wa.load_board(docs)
+    assert all("gis_attrs_full" not in (r.raw or {}) for r in rows), (
+        "documents the accepted tradeoff: this safe, same-case duplicate is needlessly "
+        "refused rather than applied, because the guard cannot cheaply tell it apart from "
+        "a real cross-contamination risk using the key string alone"
+    )
+
+
 def test_no_match_is_reported_not_found_and_touches_nothing(tmp_path):
     docs = tmp_path / "docs"
     _seed(docs, n=3)

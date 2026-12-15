@@ -5677,7 +5677,7 @@ def patch_existing_rows(patches: dict[str, dict], summary: dict,
     # UNSAFE-IDENTITY GUARD (2026-11-06, found live on Guilford NC, scripts/backfill_jail_rosters.py;
     # refined 2026-11-23, found live on NC incarceration backfill -- a url: key is only unsafe when
     # it actually matches MORE THAN ONE row on this board, not merely for having a "url:" prefix;
-    # extended 2026-12-15 to addr: keys for the same reason, see below).
+    # extended 2026-12-15 to addr: keys and a narrow case: variant for the same reason, see below).
     # Listing.dedupe_key() falls back to f"url:{source_url}" when a row has no
     # parcel_id/street_address/case_number. That fallback is NOT always a per-listing identity -- a
     # generic portal-root source_url can be (and was, on Guilford) shared by thousands of unrelated
@@ -5724,7 +5724,61 @@ def patch_existing_rows(patches: dict[str, dict], summary: dict,
         locale = k.rsplit("|", 1)[-1]
         return ":" in locale
 
-    weak_identity_keys = [k for k in patches if k.startswith("url:") or _is_weak_addr_key(k)]
+    # EXTENDED TO A NARROW case: VARIANT (2026-12-15, same session as the addr: extension
+    # above -- resolving the open question the first version of that follow-up had explicitly
+    # left for case: keys, "not pre-screened, and not reasoned about at all"). dedupe_key()'s
+    # case: branch is f"case:{state}:{county}:{normalized_case}", used when a row has a
+    # case_number and a county but no parcel_id/street_address. A read-only whole-board census
+    # (913,536 rows) found 44,787 case: keys, only 77 colliding, 157 rows -- a far tighter
+    # identity than addr:/url: ever were, consistent with _normalize_case()'s OWN docstring
+    # ("still don't match -- a 2-vs-4-digit year mismatch could indicate different decades",
+    # i.e. deliberately no fuzzy cross-format collapsing the way parcel:/addr: have). Of those
+    # 77: 75 (97%) are the SAME real case/person -- either an exact duplicate scrape, or the
+    # same legal notice re-published/re-scraped under a different URL (verified: every one of
+    # these 75 has an IDENTICAL defendant name across every colliding row, just a different
+    # source_url/PDF export of the same notice -- statutory multi-week publication requirements
+    # produce exactly this shape). Those 75 are correctly left on the default apply-to-all path.
+    #
+    # But exactly 2 (both from counties_sc's orangeburgscrod.org ROD scraper, case:SC:orangeburg:
+    # 2025000021 and ...2025000002) are GENUINELY DIFFERENT real liens against COMPLETELY
+    # UNRELATED people/entities ("RITTER GEORGE" vs "AL MANIFI YAHYA ABDULLLAH"; "FRAZIER JAMES
+    # JR" vs "SOUTH CAROLINA SURGICAL CENTER") that collide only because that source stores an
+    # ROD INSTRUMENT NUMBER in the case_number field, and Orangeburg's instrument numbering is
+    # NOT unique across its independently-sequenced FederalLiens/MechLiens tables -- the exact
+    # same shape of risk as url:/addr:, just a different underlying cause (a recorder instrument
+    # number misplaced into case_number, not a generic/placeholder value). Distinguished from a
+    # real STATE court case number by SC/NC's own numbering convention: every genuine state-court
+    # case embeds a letter-based type code (cp, e, m, t, ...); Orangeburg's recorder instrument
+    # numbers do not. Of the 19 colliding keys with 2+ distinct defendant/url signatures (the
+    # plausible-problem candidates), 17 carry a letter and 2 are pure digits -- checked all 19
+    # directly: 17/17 letter-containing are genuine same-case collisions (correctly NOT flagged
+    # by this rule), 2/2 pure-digit are the real Orangeburg problem (correctly flagged).
+    #
+    # ONE KNOWN, ACCEPTED IMPRECISION (found by also checking every OTHER pure-digit colliding
+    # key, not just the 19-signature subset above): a third exists, case:NC:mitchell:2603052
+    # (source national.courtlistener_bankruptcy -- a federal bankruptcy adversary docket; unlike
+    # SC/NC state civil filings, a federal docket number carries no letter type code). Its 2
+    # colliding rows are an EXACT duplicate scrape (identical defendant "Ferreira v. Presley Oaks
+    # Apartments" AND identical source_url on both) -- one of the 75 genuinely safe same-case
+    # collisions above, not a cross-contamination risk. This rule flags it anyway, since it only
+    # looks at digit-vs-letter, never at whether a given collision is actually unsafe -- so that
+    # one key's patch is needlessly refused rather than applied. Not fixed, deliberately: the
+    # only cheap way to recover it would be trusting `defendant`-field equality (a soft, scraped
+    # text field, not a validated identity) to decide a SAFETY question, which could silently
+    # create a false NEGATIVE the next time two different people are scraped with generic/blank
+    # defendant text -- a strictly worse failure than the one traded away. Net result, verified
+    # against every real collision that exists on the board today, not just a sample: zero false
+    # NEGATIVES (no letter-containing collision is ever a real problem) and exactly one false
+    # POSITIVE, in the same safe direction (needlessly refuses, never wrongly applies) every
+    # other guard in this function already accepts for url:/addr:.
+    def _is_weak_case_key(k: str) -> bool:
+        if not k.startswith("case:"):
+            return False
+        case_part = k.rsplit(":", 1)[-1]
+        return bool(case_part) and not any(ch.isalpha() for ch in case_part)
+
+    weak_identity_keys = [k for k in patches
+                          if k.startswith("url:") or _is_weak_addr_key(k) or _is_weak_case_key(k)]
     unsafe_identity_skipped: list = []
     if weak_identity_keys and _board_file_present(listings_path):
         weak_identity_key_set = set(weak_identity_keys)
