@@ -925,6 +925,18 @@ Four files a running job owns are shipped as patches, not applied: `run_daily_vi
 
     Net for this batch: 2 of 4 genuinely new, both confirmed dead by direct crawl of the real official site(s); 2 of 4 reused existing documented history (one shared list, one with its own more specific finding) with no wasted re-investigation.
 
+101. **DONE (2026-12-15) — jail_booking, next batch: McDowell NC (2,634), Haywood NC (1,405), Bertie NC (1,365), Dillon SC (1,364). 1 of 4 already documented (and as a stronger finding than the usual "nothing found" — a confirmed technical wall); the other 3 are new and now confirmed dead via direct site navigation.**
+
+    **McDowell NC: already documented, and more definitively than a typical dead end** — explicitly named in `jail_bookings.py`'s own notes (line 793) as one of only 2 counties (with Charleston SC) already diagnosed as a real CAPTCHA/Cloudflare wall, flagged for Hermes. This is why McDowell is excluded from the "10 highest-value counties" list the last several rounds have been working through — it's not in that bucket at all, it's a known, confirmed technical block in a different category. No new research spent; a wall is a stronger, more final finding than "nothing found."
+
+    **Haywood NC: genuinely new, now confirmed dead — but for a specific, verifiable reason.** Live-checked `haywoodncsheriff.com/detention-center/` (real page, real staff listed: Detention Captain Kevin Burress). The page is explicit: "For inquiries about an inmate — including charges, bond amounts and residential information, please call the automated Haywood County Detention Center phone line at (828) 452-6670 and select option 1. Inmate information is updated every 15 minutes." This is a real, actively-maintained, frequently-updated inmate information system — just phone-IVR only, not web-based. The page's one other inmate-facing link (`inmatesales.com`, for visitation scheduling) is a login-walled commissary/communication app with no public search. Confirmed: no web-scrapeable source exists for this county, by design, not by absence of data.
+
+    **Bertie NC: genuinely new, now confirmed dead.** The county's real official site is the old-style `co.bertie.nc.us` (note: plain HTTP, not HTTPS; a few guessable HTTPS/newer-domain variants like `bertiecounty.nc.gov` don't resolve at all — a minor DNS quirk worth remembering if re-checking this county). The Sheriff's department page lists only a concealed-handgun-permit link and the Sheriff's biography — no Detention Center link, no roster, despite the Bertie-Martin Regional Jail being physically co-located at the same address. Confirmed thoroughly: the site's own full sitemap (118 links) has zero hits for "detention," "jail," "inmate," or "roster" anywhere.
+
+    **Dillon SC: genuinely new, now confirmed dead.** `dilloncountysc.org` has a real, detailed, official Detention Center page (capacity, staff count, visitation rules, commissary, mail, bail sections) — but the only working links on it are third-party vendors: Securus (video visitation, account-login required) and Jail Pack Store (commissary). No roster or search tool anywhere on the page or the separate Sheriff's Office page.
+
+    Net for this batch: 3 of 4 genuinely new, all confirmed dead by direct crawl of the real official site(s); 1 of 4 reused an existing, stronger-than-usual documented finding (a confirmed wall, not just an absence) with no wasted re-investigation.
+
 Retained from the previous edition. Re-probe before believing a "dead" entry (`docs/MASTER_GAPS_WALLS_AND_MANUAL_LANES.md` rule 4).
 
 - PACER: paid. CourtListener covers bankruptcy.
