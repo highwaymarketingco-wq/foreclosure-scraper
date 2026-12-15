@@ -809,28 +809,47 @@ def test_built_in_code_adds_sc_heir_estate_parcel_cache_credit():
 def test_county_lien_sweep_marriage_credit_reads_real_registry_not_text():
     """2026-10-19 wave3 follow-up, same bug class again: enrichment_county_lien_sweep.py's
     SWEEP_COUNTIES registry (and the shared rod/county_sweeps.py constants it draws on, e.g.
-    HOSTED_CCHS) names 24 counties in plain code text, but only ONE of them (NC/Beaufort) carries
-    a kind=='marriage' Job -- every other name (Orange/Stanly/Surry NC, Sumter/Oconee SC, the 17
-    HOSTED_CCHS tenants) is there for the unrelated 'lien' job only. A blanket counties_named_in()
-    grep over this file pair can't tell the difference; _county_lien_sweep_marriage_credit() reads
-    SWEEP_COUNTIES' own Job.kind field directly instead. (Watauga joined Beaufort as a second real
-    marriage job 2026-10-19, same wave3 follow-up, task 3's near-zero-cost LRSearch win; Johnston
-    joined as a third, 2026-10-21, via the Tyler EagleWeb BookTypeID='M' sweep.)"""
+    HOSTED_CCHS) names many counties in plain code text, but historically only Beaufort/Watauga/
+    Johnston carried a kind=='marriage' Job -- every other name was there for the unrelated 'lien'
+    job only. A blanket counties_named_in() grep over this file pair can't tell the difference;
+    _county_lien_sweep_marriage_credit() reads SWEEP_COUNTIES' own Job.kind field directly
+    instead. (Watauga joined Beaufort as a second real marriage job 2026-10-19, same wave3
+    follow-up, task 3's near-zero-cost LRSearch win; Johnston joined as a third, 2026-10-21, via
+    the Tyler EagleWeb BookTypeID='M' sweep.)
+
+    2026-12-15: 28 more joined at once -- CchsVitalMarriageReader (rod/county_sweeps.py), the
+    Vital Records tab on the SAME Courthouse Computer Systems classic-ASP platform the 'lien' job
+    already swept for land records (vitalrecordssearch.asp/vitalrecordsservice.asp, live-verified
+    free/no-login/no-CAPTCHA on Surry + Burke; the other 26 are registered but unconfirmed -- see
+    docs/HANDOFF.md item 94 and that reader's own docstring). Registered for the SAME county set
+    the 'lien' job already used (Orange, Stanly, Surry, plus every HOSTED_CCHS tenant), so every
+    one of those now carries a marriage Job too, not just a lien one."""
     credit = gm._county_lien_sweep_marriage_credit()
-    assert credit == {("NC", "Beaufort"), ("NC", "Watauga"), ("NC", "Johnston")}
+    cchs_counties = ("Orange", "Stanly", "Surry", "Burke", "Caldwell", "Camden", "Caswell",
+                      "Chowan", "Cleveland", "Currituck", "Dare", "Duplin", "Franklin", "Gates",
+                      "Henderson", "Hertford", "Hyde", "Lincoln", "Madison", "Montgomery",
+                      "Pasquotank", "Pender", "Perquimans", "Person", "Richmond", "Rockingham",
+                      "Tyrrell", "Washington")
+    assert credit == {("NC", "Beaufort"), ("NC", "Watauga"), ("NC", "Johnston"),
+                       *(("NC", c) for c in cchs_counties)}
 
 
 def test_built_in_code_drops_county_lien_sweep_false_marriage_credit():
     """End-to-end: built_in_code()'s real output for 'marriage_license' now credits NC/Beaufort
-    (enrichment_county_lien_sweep.py's real, if dormant, marriage sweep) but none of the 23 other
-    counties a blanket grep over enrichment_county_lien_sweep.py/rod/county_sweeps.py would
+    (enrichment_county_lien_sweep.py's real, if dormant, marriage sweep) and, as of 2026-12-15,
+    every CchsVitalMarriageReader county too (see the registry test just above) -- but NOT the SC
+    counties whose lien job rides a different, non-CCHS reader (CountyFusionReader/
+    OrangeburgScrodReader), which a naive blanket grep over the lien-sweep file pair would
     otherwise manufacture from the unrelated 'lien' job, while enrichment_register_checks.py's/
     rod/register_checks.py's own text-grep credit for this column keeps its credit."""
     built = gm.built_in_code()
     assert ("NC", "Beaufort") in built["marriage_license"]
-    # false positives that a naive blanket grep over the lien-sweep file pair would have added
+    # 2026-12-15: now genuinely marriage-credited via CchsVitalMarriageReader, not a false positive
     for st, co in (("NC", "Orange"), ("NC", "Stanly"), ("NC", "Surry"), ("NC", "Burke"),
-                   ("NC", "Lincoln"), ("NC", "Henderson"), ("SC", "Sumter"), ("SC", "Oconee")):
+                   ("NC", "Lincoln"), ("NC", "Henderson")):
+        assert (st, co) in built["marriage_license"], f"{st}/{co} has a real marriage job now"
+    # these SC lien-only counties are NOT on the CCHS-classic platform -- still no marriage job
+    for st, co in (("SC", "Sumter"), ("SC", "Oconee"), ("SC", "Lexington"), ("SC", "Orangeburg")):
         assert (st, co) not in built["marriage_license"], f"{st}/{co} has no marriage job, lien job only"
     # real register_checks.py text-grep credit (the Cott v4 family) keeps its credit
     assert ("NC", "Rowan") in built["marriage_license"]

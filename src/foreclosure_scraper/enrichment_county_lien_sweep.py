@@ -54,7 +54,14 @@ class Job:
 
 #: (state, county) -> the sweeps run for it. A new platform county is one line here.
 SWEEP_COUNTIES: dict[tuple[str, str], tuple[Job, ...]] = {
-    **{("NC", c): (Job("lien", (lambda c=c: CS.CchsClassicReader(c))),)
+    # 2026-12-15: every CCHS-classic county (self-hosted + HOSTED_CCHS) also gets a "marriage"
+    # Job for CS.CchsVitalMarriageReader -- live-verified on Surry and Burke (the Vital Records
+    # tab's own search service, separate from the land-records one the "lien" Job below already
+    # sweeps). NOT every one of these counties is confirmed to actually have that tab; a county
+    # that doesn't just fails this one Job's open() and is reported "not stamped" the same way a
+    # walled or errored county already is below -- see CchsVitalMarriageReader's own docstring.
+    **{("NC", c): (Job("lien", (lambda c=c: CS.CchsClassicReader(c))),
+                   Job("marriage", (lambda c=c: CS.CchsVitalMarriageReader(c))))
        for c in ("Orange", "Stanly", "Surry", *CS.HOSTED_CCHS)},
     ("NC", "Beaufort"): (Job("lien", lambda: CS.LrSearchReader("Beaufort")),
                          Job("marriage", lambda: CS.MarriageReader("Beaufort"))),

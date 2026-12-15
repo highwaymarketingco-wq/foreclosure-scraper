@@ -867,6 +867,153 @@ class EagleWebMarriageReader(Reader):
 
 
 # ------------------------------------------------------------------------------------------------
+# Courthouse Computer Systems classic ASP: the Vital Records (marriage) index
+# ------------------------------------------------------------------------------------------------
+
+_VITAL_RECORDS_PAGE = "vitalrecordssearch.asp"
+_VITAL_RECORDS_SERVICE = "vitalrecordsservice.asp"
+VITAL_MARRIAGE_PAGE_SIZE = 200          # live-confirmed 2026-12-15: Surry accepts 200/page cleanly
+VITAL_MARRIAGE_MAX_RECORDS = 5000       # same ceiling nc_cchs_classic.MAX_RECORDS uses for land records
+_VITAL_RECORDCOUNT = re.compile(r"<recordcount>(\d+)</recordcount>", re.I)
+_VITAL_ROW = re.compile(r"<r>(.*?)</r>", re.S)
+_VITAL_FIELD = re.compile(r"<(\w+)>(?:<!\[CDATA\[(.*?)\]\]>)?</\1>", re.S)
+
+
+def _vital_record_count(xml: str) -> Optional[int]:
+    m = _VITAL_RECORDCOUNT.search(xml or "")
+    return int(m.group(1)) if m else None
+
+
+def parse_vital_marriage_rows(xml: str) -> list[dict]:
+    """[{bs,bg,gs,gg,bk,pg,li,da,dn}] off one <GetPageResponse> page of a CCS classic Vital
+    Records MARRIAGES search (vitalrecordsservice.asp?cmd=getpage) -- live field shape confirmed
+    2026-12-15 on Surry and Burke: bs/bg = bride surname/given, gs/gg = groom surname/given, bk/pg
+    = book/page, li = licence-issued date, da = date (the recorded/filed date, a few days after
+    li), dn = document number. br/gr (bride/groom race code) are deliberately NOT read here --
+    sensitive demographic data the board never carries, the same boundary marriage_stamp()'s own
+    field set already draws for the two existing marriage readers below."""
+    out: list[dict] = []
+    for m in _VITAL_ROW.finditer(xml or ""):
+        out.append({fm.group(1): (fm.group(2) or "") for fm in _VITAL_FIELD.finditer(m.group(1))})
+    return out
+
+
+def _vital_date(s: str) -> Optional[str]:
+    try:
+        return datetime.strptime(s.strip(), "%m/%d/%Y").date().isoformat() if s.strip() else None
+    except ValueError:
+        return None
+
+
+def _vital_name(surname: str, given: str) -> str:
+    return f"{surname or ''}, {given or ''}".strip(", ")
+
+
+class CchsVitalMarriageReader(Reader):
+    """The Vital Records marriage search of the same Courthouse Computer Systems classic-ASP
+    platform CchsClassicReader already sweeps for land records (nc_cchs_classic.py self-hosted
+    counties; HOSTED_CCHS vendor-hosted tenants) -- a SEPARATE page+service
+    (vitalrecordssearch.asp / vitalrecordsservice.asp), not the realestatesearch.asp/
+    SearchService.asp pair the land-records sweep uses.
+
+    LIVE-VERIFIED 2026-12-15 on Surry (self-hosted) and Burke (us5-hosted): application.asp's own
+    tab menu links a 'Vital Records' tab whose iframe src is vitalrecordssearch.asp; its JS
+    (VitalRecordsSearch_20160502.js) builds a blank-name, VitalType=MARRIAGES, PartyFilter=3
+    ('Either' applicant -- the default-checked radio) search exactly like the land-records sweep's
+    own blank-name adverse-instrument search -- no login, no CAPTCHA, no guest-result cap (Surry
+    2024: 1,174 rows; Burke 2024: 844 rows), paged via cmd=getpage at up to 200 rows/page
+    (confirmed clean). UNLIKE the land-records SearchService.asp call, both vitalrecordssearch.asp
+    and vitalrecordsservice.asp answered a plain beacon_blind_client httpx GET with a real 200 on
+    BOTH counties -- no us4-style 405-on-GET, no impersonation needed at all; an earlier version of
+    this reader routed the hosted path through _impersonated_classic_get and got a FALSE 'challenge
+    page' wall, because that helper bypasses beacon_blind_client's own Cloudflare-beacon-vs-real-
+    challenge filter (the exact false-positive this module's _BEACON/_REAL_CHALLENGE split was
+    built to prevent) -- fixed by using self.client (always beacon-blind-wrapped) for every call,
+    hosted or not, matching CchsClassicReader.open()'s own realestatesearch.asp fetch, which never
+    needed impersonation for the PAGE either (only SearchService.asp's us4-specific 405 did).
+
+    NOT every CCHS-classic tenant necessarily has this tab -- unconfirmed for the other ~24
+    self-hosted/HOSTED_CCHS counties (one real negative is already known: Granville and Scotland's
+    SEPARATE vendor, Cott eSearch v4, has no Vital Records module at all for either county -- see
+    docs/HANDOFF.md), and no us4 tenant's vitalrecordsservice.asp was checked for the us4-specific
+    SearchService.asp 405 quirk CchsClassicReader's own docstring documents -- a county that hits
+    that would currently surface as a bare 'vital search reply HTTP 405' error, not silently wrong
+    data (open()/read() both raise rather than degrade on an unexpected status), so it is safe to
+    register broadly and fix properly later if one actually needs it. open() raises plainly when
+    the page doesn't carry the marriage-filter radio group, and sweep()'s own try/except already
+    turns that into a safe per-county 'not stamped', not a batch failure -- see
+    enrichment_county_lien_sweep.SWEEP_COUNTIES, which registers this reader for every CCHS-classic
+    county for exactly that reason, so a county that turns out not to have the tab costs nothing
+    beyond one failed open() per run."""
+    label = "ccs_classic_vital_marriage_sweep"
+    state = "NC"
+
+    def __init__(self, county: str, client: Optional[PoliteClient] = None) -> None:
+        from . import nc_cchs_classic as C
+        self.county = county
+        self.hosted = county in HOSTED_CCHS
+        if self.hosted:
+            host, slug = HOSTED_CCHS[county]
+            self.app = f"https://{host}.courthousecomputersystems.com/{slug}/"
+        else:
+            self.app = C.COUNTIES[county].app
+        self.client = client or beacon_blind_client(
+            C.PLATFORM + ("_hosted_vital_marriage_sweep" if self.hosted else "_vital_marriage_sweep"),
+            "NC", county)
+
+    @property
+    def key(self) -> str:
+        return f"{self.state}_{self.county}_marriage".lower()
+
+    def open(self) -> None:
+        page = self.client.get(self.app + _VITAL_RECORDS_PAGE)
+        _wall_check(self.client, page)
+        if "filtertypemarriages" not in (page.text or ""):
+            raise RuntimeError("no Vital Records marriage tab on this county's register")
+        self.types = 1
+
+    def read(self, a: date, b: date) -> tuple[list[dict], bool]:
+        from urllib.parse import urlencode
+        from .nc_polite import walled_reason, RodWalled
+        why = walled_reason(self.client.platform, self.client.state, self.client.county)
+        if why:
+            raise RodWalled(self.app, why)
+        xhr = {"X-Requested-With": "XMLHttpRequest", "Referer": self.app + _VITAL_RECORDS_PAGE}
+        q = {"VitalType": "MARRIAGES", "cmd": "search", "name": "", "given": "",
+             "fromdate": a.strftime("%m/%d/%Y"), "todate": b.strftime("%m/%d/%Y"),
+             "isUnverifed": "false", "recordsperpage": str(VITAL_MARRIAGE_PAGE_SIZE), "pageNumber": "1",
+             "PartyFilter": "3", "MaxRecordCount": str(VITAL_MARRIAGE_MAX_RECORDS),
+             "SimilarNameSearch": "false", "ResultsType": "1", "MatchContains": "false"}
+        search_url = self.app + _VITAL_RECORDS_SERVICE + "?" + urlencode(q)
+        rep = self.client.get(search_url, headers=xhr)
+        _wall_check(self.client, rep)
+        n = _vital_record_count(rep.text)
+        if rep.status >= 400 or n is None:
+            raise RuntimeError(f"vital search reply HTTP {rep.status} without a record count")
+        if n == 0:
+            return [], False
+        if n >= VITAL_MARRIAGE_MAX_RECORDS:
+            return [], True
+        pages = (n + VITAL_MARRIAGE_PAGE_SIZE - 1) // VITAL_MARRIAGE_PAGE_SIZE
+        rows: list[dict] = []
+        for p in range(1, pages + 1):
+            page_url = (self.app + _VITAL_RECORDS_SERVICE +
+                        f"?cmd=getpage&vitaltype=MARRIAGES&pagenumber={p}&recordsperpage={VITAL_MARRIAGE_PAGE_SIZE}")
+            pg = self.client.get(page_url, headers=xhr)
+            _wall_check(self.client, pg)
+            if pg.status >= 400:
+                raise RuntimeError(f"vital getpage reply HTTP {pg.status}")
+            rows += parse_vital_marriage_rows(pg.text)
+        if len(rows) < n:
+            return [], True
+        return [{"t": "MARRIAGE", "d": _vital_date(r.get("da", "")), "x": _vital_date(r.get("li", "")),
+                 "i": r.get("dn") or None, "b": r.get("bk") or None, "p": r.get("pg") or None,
+                 "fs": [_vital_name(r.get("bs", ""), r.get("bg", ""))] if r.get("bs") else [],
+                 "gs": [_vital_name(r.get("gs", ""), r.get("gg", ""))] if r.get("gs") else []}
+                for r in rows], False
+
+
+# ------------------------------------------------------------------------------------------------
 # the sweep
 # ------------------------------------------------------------------------------------------------
 
