@@ -2952,6 +2952,20 @@ RAW_KEEP = {
     "rentcast": "*",             # valuation.rentcast (main.run, only with RENTCAST_API_KEY)
     # workflow_engine (operator workflow state, like crm): lost at every publish otherwise
     "workflow_status": "*", "workflow_status_at": "*", "workflow_tags": "*", "campaign_queue": "*",
+    # 2026-12-15 audit (tests/test_raw_keep_covers_enrichers.py::test_every_module_raw_key_
+    # survives_publish): 28 real per-source raw keys several scrapers/enrichers write that had
+    # never been added here, silently dropped at every publish since each was written (the
+    # same LiensNC-related-filings bug class this test file's own docstring describes). Each
+    # verified against its own module's source before adding -- not guessed from the name.
+    "alamance_tax_bills": "*", "avenu_insights": "*", "book": "*", "case_type": "*",
+    "county_deed_ref_check": "*", "dare_delinquent_tax": "*", "date": "*",
+    "davie_delinquent_tax": "*", "doc_no": "*", "file_date": "*", "fraud_signals": "*",
+    "gaston_exclusion": "*", "greenville_tax_history": "*", "kind": "*",
+    "marion_tax_sale_advertisement": "*", "nc_ecourts_authenticated": "*", "page": "*",
+    "parties_raw": "*", "pasquotank_tax_lien": "*", "recordhub": "*",
+    "richland_polaris_obituary_search": "*", "richland_sealed_bid": "*", "row": "*",
+    "sc_dor_tax_lien": "*", "sc_richland_probate": "*", "unit_count": "*",
+    "watauga_delinquent_tax": "*", "yancey_cama": "*",
 }
 
 
