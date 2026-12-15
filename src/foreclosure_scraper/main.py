@@ -3790,6 +3790,7 @@ async def run_enrich_tail(st: TailState) -> dict:
         ("enrichment_haywood_rollback_exposure", "enrich_haywood_rollback_exposure", "haywood_rollback"),
         ("enrichment_macon_rollback_exposure", "enrich_macon_rollback_exposure", "macon_rollback"),
         ("enrichment_watauga_rollback_exposure", "enrich_watauga_rollback_exposure", "watauga_rollback"),
+        ("enrichment_richland_rollback_exposure", "enrich_richland_rollback_exposure", "richland_rollback"),
         ("enrichment_bt_sibling_rollback_exposure", "enrich_bt_sibling_rollback_exposure",
          "bt_sibling_rollback"),
     ):

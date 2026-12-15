@@ -101,3 +101,9 @@ docs/listings.json.gz
 
 # scratch/working files, never meant to be committed
 tmp/
+
+# oversized raw dumps/caches found sitting in tracked dirs (2026-12-14) -- repo already has
+# a 111MB-blob push-blocking problem on Mac/VM1; never let these get staged
+docs/handoff/greenwood_corebtpay_scrape_cache.json
+scripts/laptop_fetch_round*.json
+scripts/laptop_fetch_output_round*.json
