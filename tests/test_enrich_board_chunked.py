@@ -412,6 +412,7 @@ def test_process_chunk_and_main_forward_the_real_chunk_count(tmp_path, monkeypat
     number of chunks THIS run produced, not a placeholder."""
     docs = tmp_path / "docs"
     docs.mkdir()
+    monkeypatch.setattr(ebc, "REPO", tmp_path)  # dry_run=True never reaches board_lock, but match convention
     _seed_board(docs, _stamped(3, 100000.0, "Gaston"))
 
     captured = {}
@@ -429,3 +430,151 @@ def test_process_chunk_and_main_forward_the_real_chunk_count(tmp_path, monkeypat
     import inspect
     main_src = inspect.getsource(ebc.main)
     assert "chunk_count=len(chunks)" in main_src
+
+
+# ---------------------------------------------------------------------------
+# Oversized-county split preserves real parcel groups (2026-12-15 follow-up)
+# ---------------------------------------------------------------------------
+
+def test_oversized_county_split_never_separates_a_shared_parcel(tmp_path):
+    """Greenville SC (real board, 2026-12-15 measurement: 226,149 rows,
+    223,543 distinct real parcels, largest real parcel-group size 2) is the
+    one county the real board currently needs this split for. Reproduces
+    its shape at a testable scale: mostly-unique parcels, plus a handful of
+    real multi-row parcel groups (e.g. two sources both reporting the same
+    property) -- and proves the split never separates a shared parcel's
+    rows into two different sub-chunks, which the OLD blind positional
+    slice could do."""
+    docs = tmp_path / "docs"
+    docs.mkdir()
+    rows = []
+    # 46 rows with distinct parcels
+    for i in range(46):
+        rows.append(_lead(i, "Greenville", "SC", parcel_id=f"P{i:05d}",
+                           owner_name=f"OWNER {i}", market_value=100000.0 + i))
+    # 3 real multi-row parcel groups (2 rows each -- two sources, same
+    # property), deliberately placed straddling where a blind positional
+    # slice at chunk_size=20 would have cut: rows land at indices
+    # 18-19 (straddles chunk 0/1 boundary), 38-39 (straddles chunk 1/2),
+    # and 48-49 (both in the final partial chunk).
+    for pid, idx_pair in [("SHARED-A", (18, 19)), ("SHARED-B", (38, 39)),
+                          ("SHARED-C", (48, 49))]:
+        for j, idx in enumerate(idx_pair):
+            rows.insert(idx, _lead(100 + idx, "Greenville", "SC", parcel_id=pid,
+                                    owner_name=f"SHARED OWNER {pid}",
+                                    market_value=250000.0 + j))
+    _seed_board(docs, rows)
+
+    chunks, scanned, skipped = ebc.build_chunk_plan(docs, chunk_size=20)
+    assert scanned == len(rows) == 52
+    assert skipped == 0
+
+    all_keys: set = set()
+    for c in chunks:
+        all_keys |= c
+    assert all_keys == {li.dedupe_key() for li in rows}  # no row lost
+
+    # The real assertion: each shared parcel's rows landed in the SAME chunk.
+    key_to_chunk_idx = {}
+    for ci, c in enumerate(chunks):
+        for k in c:
+            key_to_chunk_idx[k] = ci
+    for pid in ("SHARED-A", "SHARED-B", "SHARED-C"):
+        matching = [li for li in rows if li.parcel_id == pid]
+        assert len(matching) == 2
+        chunk_indices = {key_to_chunk_idx[li.dedupe_key()] for li in matching}
+        assert len(chunk_indices) == 1, (
+            f"parcel {pid}'s two rows landed in different chunks "
+            f"({chunk_indices}) -- the exact defect this split is meant to avoid"
+        )
+
+
+def test_split_oversized_group_by_subkey_names_a_group_too_big_to_keep_whole():
+    """A single subkey group bigger than chunk_size itself (e.g. hundreds of
+    rows sharing one bad placeholder parcel_id -- real example found
+    2026-12-15: 853 distinct Spartanburg SC properties all normalizing to
+    parcel_id '0') cannot be kept whole under ANY chunk_size; it is split
+    on its own, contiguously, and the split NAMES how many such groups
+    existed instead of pretending the limitation is gone."""
+    keys = [f"k{i}" for i in range(25)]
+    # one oversized group of 12 (over chunk_size=10), the rest singletons
+    subkey_of = {k: ("bigparcel" if i < 12 else None) for i, k in enumerate(keys)}
+
+    sub_chunks, oversized = ebc._split_oversized_group_by_subkey(keys, subkey_of, chunk_size=10)
+    assert oversized == 1
+    all_out: list = []
+    for c in sub_chunks:
+        all_out.extend(c)
+    assert sorted(all_out) == sorted(keys)  # no key lost even when a group must split
+    # the oversized group's own 12 keys are still contiguous within the
+    # sub-chunks that hold them (split 10 + 2, not scattered)
+    big_keys = {k for k in keys if subkey_of[k] == "bigparcel"}
+    chunks_holding_big = [c for c in sub_chunks if set(c) & big_keys]
+    assert len(chunks_holding_big) == 2
+    sizes = sorted(len(set(c) & big_keys) for c in chunks_holding_big)
+    assert sizes == [2, 10]
+
+
+# ---------------------------------------------------------------------------
+# dedupe_key() collisions reach patch_existing_rows()'s own counted handling
+# instead of being silently pre-filtered (2026-12-15 follow-up)
+# ---------------------------------------------------------------------------
+
+async def _force_description_change(board, label="", chunk_count=1):
+    """Deterministic stand-in: sets a known, distinct `description` on every
+    row in the chunk, independent of whatever score_board/enrich_board_quality
+    /enrich_board_qa would or would not have changed for a given synthetic
+    pair -- so the collision test below cannot pass vacuously on a chunk
+    where the real scoring functions happened not to touch anything."""
+    for li in board:
+        li.description = f"enriched-{li.owner_name}"
+    return {}, []
+
+
+def test_process_chunk_does_not_silently_drop_a_colliding_rows_patch(tmp_path, monkeypatch):
+    """Real board, 2026-12-15 measurement: 3,849 dedupe_key() collisions /
+    37,067 rows -- e.g. 853 distinct Spartanburg SC properties all sharing
+    parcel_id '0'. patch_existing_rows() already has a documented, COUNTED
+    policy for this (duplicate_key_matches, "never silent"). An earlier
+    version of process_chunk pre-filtered a second colliding row's patch
+    out via a `seen_keys` set BEFORE it ever reached that counted path --
+    silently, with no visibility anywhere, and (verified directly: this
+    test still PASSED when that old seen_keys logic was reinstated and
+    just checked `if result["patches_pending"]:`) a conditional assertion
+    on patches_pending is not enough to catch that regression, since
+    patches_pending can legitimately be 0 for an unrelated reason. This
+    seeds two real rows that collide (same bad parcel_id, same county/state
+    -- same dedupe_key()) and forces a deterministic, guaranteed field
+    change via _force_description_change, so patches_pending is NEVER 0
+    here regardless of what score_board itself would have done."""
+    docs = tmp_path / "docs"
+    docs.mkdir()
+    monkeypatch.setattr(ebc, "REPO", tmp_path)  # board_lock(REPO, ...) must not touch the real repo
+    rows = [
+        _lead(0, "Spartanburg", "SC", parcel_id="0", owner_name="FIRST OWNER",
+              market_value=100000.0),
+        _lead(1, "Spartanburg", "SC", parcel_id="0", owner_name="SECOND OWNER",
+              market_value=200000.0),
+    ]
+    assert rows[0].dedupe_key() == rows[1].dedupe_key()  # the real collision shape
+    _seed_board(docs, rows)
+
+    monkeypatch.setattr(ebc, "_run_enrichment_sequence", _force_description_change)
+    chunks, _, _ = ebc.build_chunk_plan(docs, chunk_size=20)
+    assert len(chunks) == 1
+    import asyncio
+    result = asyncio.run(ebc.process_chunk(docs, chunks[0], "0/1", dry_run=False))
+
+    assert result["patch_error"] is None
+    assert result["n"] == 2                    # both real rows were enriched
+    assert result["patches_pending"] == 1       # one key, so exactly one patch dict
+    assert result["applied"] >= 1               # NOT 0 -- the old bug's silent-drop case
+    assert result["duplicate_key_matches"] >= 1  # patch_existing_rows' own counted signal
+
+    # Confirm it actually landed on disk, on BOTH underlying rows (per
+    # patch_existing_rows' own documented policy -- same key, same patch to
+    # every match), not merely reported as applied.
+    import json
+    saved = json.loads((docs / "listings.json").read_text())
+    descriptions = {r["description"] for r in saved}
+    assert descriptions == {"enriched-SECOND OWNER"}  # last-processed row's diff won; both rows got it

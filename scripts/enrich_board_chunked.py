@@ -182,7 +182,7 @@ REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "src"))
 
 from foreclosure_scraper.board_stream import iter_board_rows, iter_board_rows_with_detail  # noqa: E402
-from foreclosure_scraper.models import Listing  # noqa: E402
+from foreclosure_scraper.models import Listing, _normalize_parcel  # noqa: E402
 from foreclosure_scraper.web_artifact import (  # noqa: E402
     LAZY_DETAIL_KEYS, BoardLockBusy, _slim_raw, board_lock, patch_existing_rows,
 )
@@ -206,6 +206,74 @@ def _safe_dedupe_key(li: Listing) -> str | None:
         return li.dedupe_key()
     except Exception:  # noqa: BLE001 - a row too malformed to key is simply skipped
         return None
+
+
+def _parcel_subkey_of_rec(rec: dict) -> str | None:
+    """The SAME normalized parcel_id dedupe_key()'s own parcel branch uses
+    (_normalize_parcel -- strip non-alphanumeric, lowercase, reject a
+    digitless value), or None when the row has none. Used to keep every
+    row that shares one real parcel_id in the SAME sub-chunk when an
+    oversized county must split -- the strongest, most common cross-row
+    grouping key (score_board's own (state, county, parcel_id)) -- without
+    needing a full Listing/dedupe_key() call per row just for this."""
+    norm = _normalize_parcel(rec.get("parcel_id"))
+    return norm or None
+
+
+def _split_oversized_group_by_subkey(keys: list, subkey_of: dict,
+                                      chunk_size: int) -> tuple[list, int]:
+    """Split one oversized (state, county) group's keys into
+    chunk_size-bounded sub-chunks WITHOUT separating two rows that share a
+    subkey (here, a normalized parcel_id) across sub-chunks -- UNLESS that
+    one subkey's own row count alone exceeds chunk_size, in which case it
+    is split on its own (contiguous slice; a narrower, NAMED exception,
+    not a blanket one). A row with no subkey (subkey_of.get(key) is falsy)
+    never groups with another row -- each is its own singleton, free to
+    land wherever balances the chunks.
+
+    This replaces a blind positional slice (which could cut a legitimate
+    multi-row parcel -- re-scrapes, multiple sources pointing at the same
+    property -- in half) with the same greedy, group-preserving packing
+    already used one level up for whole (state, county) groups.
+
+    Returns (sub_chunks, oversized_subkey_groups): the second value is how
+    many distinct subkeys were themselves too big to keep whole even once
+    sub-chunked -- the real, residual version of this function's own
+    limitation, now named and countable instead of assumed. Measured
+    against the one county the real board currently needs this for
+    (Greenville SC, 226,149 rows): 0 (see test_greenville_sub_chunking_*
+    in tests/test_enrich_board_chunked.py, and the module docstring's
+    CHUNK_SIZE DEFAULT section)."""
+    by_subkey: dict = {}
+    singles: list = []
+    for k in keys:
+        sk = subkey_of.get(k)
+        if not sk:
+            singles.append(k)
+        else:
+            by_subkey.setdefault(sk, []).append(k)
+
+    groups = sorted(by_subkey.values(), key=len, reverse=True) + [[k] for k in singles]
+
+    sub_chunks: list = []
+    current: list = []
+    oversized_subkey_groups = 0
+    for group in groups:
+        if len(group) > chunk_size:
+            if current:
+                sub_chunks.append(current)
+                current = []
+            for i in range(0, len(group), chunk_size):
+                sub_chunks.append(group[i:i + chunk_size])
+            oversized_subkey_groups += 1
+            continue
+        if current and len(current) + len(group) > chunk_size:
+            sub_chunks.append(current)
+            current = []
+        current.extend(group)
+    if current:
+        sub_chunks.append(current)
+    return sub_chunks, oversized_subkey_groups
 
 
 def _divided_budget(total: int, chunk_count: int, minimum: int) -> int:
@@ -1391,16 +1459,28 @@ async def _run_enrichment_sequence(board: list, label: str = "",
 def build_chunk_plan(docs: Path, chunk_size: int,
                       max_rows: int | None = None) -> tuple[list[frozenset], int, int]:
     """PASS 1 (read-only, no lock): stream the board ONCE, bucket every row's
-    dedupe_key() by (state, county), then greedily pack whole counties into
-    chunks of at most `chunk_size` rows.
+    dedupe_key() by (state, county) (also recording each key's normalized
+    parcel_id subkey, for the oversized-county case below), then greedily
+    pack whole counties into chunks of at most `chunk_size` rows.
 
     Never splits a county across chunks UNLESS that one county alone exceeds
-    chunk_size, in which case it is split on its own into contiguous,
-    position-ordered sub-chunks (DISCLOSED LIMITATION: a cross-row anomaly
-    inside such an oversized county -- e.g. one appraisal value stamped
-    across tens of thousands of parcels in a single bulk-import county --
-    would then only be detected within whichever sub-chunk holds it, not
-    against that county's true total row count; see the module docstring).
+    chunk_size, in which case _split_oversized_group_by_subkey() splits it
+    into chunk_size-bounded sub-chunks that still keep every row sharing one
+    real parcel_id together (2026-12-15 follow-up -- see that function's own
+    docstring). DISCLOSED LIMITATION, now NARROWED rather than county-wide:
+    a cross-row anomaly keyed on something OTHER than parcel_id (e.g.
+    enrich_board_qa's shared_anchor_stamps, keyed on a rounded value, or its
+    GIS-fanout, keyed on value+owner) inside an oversized county would still
+    only be detected within whichever sub-chunk holds it, not against that
+    county's true total row count -- but a same-parcel anomaly (score_board's
+    own primary (state, county, parcel_id) grouping) is now preserved intact
+    even across a forced county split. Measured against the one county the
+    real board currently needs this for (Greenville SC, 226,149 rows,
+    223,543 distinct real parcels, largest real parcel-group size 2): this
+    residual limitation currently applies to 0 real rows there, since no
+    rounded-value or value+owner group large enough to matter spans more
+    rows than one sub-chunk either (see the module docstring's CHUNK_SIZE
+    DEFAULT section for the full real-data measurement this is based on).
 
     Keeping every OTHER county whole in one chunk means score_board's
     (state, county, parcel_id) grouping, enrich_board_qa's county+state
@@ -1412,6 +1492,7 @@ def build_chunk_plan(docs: Path, chunk_size: int,
     frozenset of dedupe_key() strings.
     """
     by_county: dict[tuple, list] = {}
+    subkey_of: dict[str, str | None] = {}
     scanned = 0
     skipped_no_key = 0
     for rec in iter_board_rows(docs / "listings.json.gz"):
@@ -1423,6 +1504,7 @@ def build_chunk_plan(docs: Path, chunk_size: int,
             skipped_no_key += 1
             continue
         by_county.setdefault((rec.get("state") or "", rec.get("county") or ""), []).append(key)
+        subkey_of[key] = _parcel_subkey_of_rec(rec)
 
     chunks: list[list] = []
     current: list = []
@@ -1432,8 +1514,15 @@ def build_chunk_plan(docs: Path, chunk_size: int,
             if current:
                 chunks.append(current)
                 current = []
-            for i in range(0, len(keys), chunk_size):
-                chunks.append(keys[i:i + chunk_size])
+            sub_chunks, oversized_subkey_groups = _split_oversized_group_by_subkey(
+                keys, subkey_of, chunk_size)
+            chunks.extend(sub_chunks)
+            if oversized_subkey_groups:
+                print(f"  [build_chunk_plan] {group_id}: {len(keys)} rows split into "
+                      f"{len(sub_chunks)} sub-chunks; {oversized_subkey_groups} parcel "
+                      f"group(s) were themselves too big to keep whole even sub-chunked "
+                      f"(each split further, contiguously -- the disclosed limitation now "
+                      f"narrowed to just these, not the whole county)")
             continue
         if current and len(current) + len(keys) > chunk_size:
             chunks.append(current)
@@ -1472,13 +1561,29 @@ async def process_chunk(docs: Path, chunk_keys: frozenset, label: str,
 
     after_counts = {k: v[0] for k, v in _coverage(chunk).items()}
 
+    # COLLISION NOTE (2026-12-15 follow-up): the real board has dedupe_key()
+    # collisions where distinct rows share one key -- confirmed read-only
+    # against the real 913,536-row board: 3,849 keys shared by 37,067 rows,
+    # mostly the url: fallback (one source covering many rows, e.g. a
+    # county's own bulk tax-delinquency PDF) but also plain data defects
+    # (853 distinct Spartanburg SC rows with parcel_id normalizing to "0").
+    # patch_existing_rows()'s OWN docstring already documents and handles
+    # this deliberately: "a dedupe_key() matching MORE than one existing
+    # row... gets the SAME patch applied to every match... counted in
+    # duplicate_key_matches for visibility; this should be rare and is
+    # never silent." A plain dict assignment below (last row sharing a key
+    # wins, like any dict) submits exactly ONE representative, internally
+    # self-consistent patch per key -- deferring to that already-documented,
+    # already-counted policy, rather than pre-filtering a collision out
+    # here with no visibility at all (an earlier version of this function
+    # did exactly that via a `seen_keys` set, which is why this note exists:
+    # it silently dropped the non-last colliding rows' patches BEFORE they
+    # ever reached patch_existing_rows()'s own counted handling).
     patches: dict[str, dict] = {}
-    seen_keys: set[str] = set()
     for li in chunk:
         key = _safe_dedupe_key(li)
-        if key is None or key not in before_dumps or key in seen_keys:
+        if key is None or key not in before_dumps:
             continue
-        seen_keys.add(key)
         b4 = before_dumps[key]
         after = li.model_dump()
         changed = {k: v for k, v in after.items() if k != "raw" and b4.get(k) != v}
@@ -1499,7 +1604,8 @@ async def process_chunk(docs: Path, chunk_keys: frozenset, label: str,
         "score_failures": score_failures, "patches_pending": len(patches),
         "before_counts": before_counts, "after_counts": after_counts,
         "by_state": by_state, "by_county": by_county, "by_source": by_source,
-        "applied": 0, "patch_error": None,
+        "applied": 0, "patch_error": None, "duplicate_key_matches": 0,
+        "not_found": 0,
     }
 
     del before_dumps  # free before attempting the write
@@ -1514,6 +1620,14 @@ async def process_chunk(docs: Path, chunk_keys: frozenset, label: str,
                 patches, {"enrich_board_chunked_checkpoint": f"chunk={label}, n={len(patches)}"},
                 docs_dir=docs)
         result["applied"] = patch_result.get("applied", 0)
+        # Surfaced per patch_existing_rows()'s own docstring: "a dedupe_key()
+        # matching MORE than one existing row... gets the SAME patch applied
+        # to every match... counted in duplicate_key_matches for visibility;
+        # this should be rare and is never silent." Forwarded here (and
+        # summed across chunks in main()) so a real run keeps that same
+        # visibility instead of this script swallowing it.
+        result["duplicate_key_matches"] = patch_result.get("duplicate_key_matches", 0)
+        result["not_found"] = patch_result.get("not_found", 0)
     except BoardLockBusy as exc:
         result["patch_error"] = str(exc)
     return result
@@ -1558,6 +1672,7 @@ async def main() -> int:
     total_n = 0
     total_applied = 0
     total_patches_pending = 0
+    total_duplicate_key_matches = 0
     all_score_failures: list = []
     agg_stats: dict = {}
     agg_before = Counter()
@@ -1575,6 +1690,12 @@ async def main() -> int:
         total_n += result["n"]
         total_applied += result["applied"]
         total_patches_pending += result["patches_pending"]
+        total_duplicate_key_matches += result["duplicate_key_matches"]
+        if result["duplicate_key_matches"]:
+            print(f"    !! {result['duplicate_key_matches']} dedupe_key() collision(s) in "
+                  f"this chunk's patch: patch_existing_rows() applied the same submitted "
+                  f"update to more than one on-disk row sharing that key (its own "
+                  f"documented policy for this -- see process_chunk()'s COLLISION NOTE)")
         if result["score_failures"]:
             all_score_failures.extend(f"chunk{label}:{n}" for n in result["score_failures"])
         if result["patch_error"]:
@@ -1594,7 +1715,8 @@ async def main() -> int:
         gc.collect()
 
     print(f"\n[3] TOTAL: {total_n} rows across {len(chunks)} chunks, "
-          f"{total_patches_pending} rows changed, {total_applied} applied")
+          f"{total_patches_pending} rows changed, {total_applied} applied"
+          f"{f', {total_duplicate_key_matches} duplicate_key_matches' if total_duplicate_key_matches else ''}")
 
     print(f"\n[4] BEFORE -> AFTER coverage (top 25 by after-count):")
     for k, n_after in sorted(agg_after.items(), key=lambda x: -x[1])[:25]:
