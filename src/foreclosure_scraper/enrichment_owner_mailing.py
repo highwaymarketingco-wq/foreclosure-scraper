@@ -212,10 +212,22 @@ COUNTY_GIS: dict[str, dict] = {
     # FULL roll: 181,369 card-level rows, 163,059 primary cards (CardNumber=1).
     # Parcel key is MAPNUMBER (unique per parcel); GISParcelNumber is NOT unique
     # (condos share a polygon), so it is not used as the join field here.
+    # 2026-12-15 FOLLOW-UP: this comment's own prior claim -- "GISParcelNumber is NOT
+    # unique (condos share a polygon), so it is not used as the join field here" -- is
+    # still TRUE, but no longer means "never use it": enrichment_cama_condition.py's
+    # fallback_pin_field fix (same night) found 85.5% of Spartanburg's untagged
+    # condition_cama residual carries GISParcelNumber, not MAPNUMBER, as parcel_id (a
+    # scraper writing the wrong field going back to before round 69's 9aef867d fix).
+    # The SAME identity gap costs owner_mailing matches too. What changed to make this
+    # safe: _match_attrs() now guards every alt_parcel match (added this same commit) --
+    # live-confirmed 29/1,767 real distinct GISParcelNumber values collide across >1
+    # MAPNUMBER (condo/subdivided-lot clusters, up to 15-way); the guard skips those
+    # instead of guessing, so a wrong owner/mailing stamp here is structurally
+    # prevented rather than merely unlikely. See tests/test_owner_mailing_alt_parcel_guard.py.
     "SC:Spartanburg": {"url": "https://maps.spartanburgcounty.org/server/rest/services/GIS/CAMA_Parcels/FeatureServer/0",
         "owner": ["OwnerName", "TaxpayerName"], "mail": ["StreetAddress", "City", "State", "Zip"],
         "mail_state": "State", "situs": ["PropertyLocation"], "situs_match": "StreetName",
-        "parcel": "MAPNUMBER", "where_suffix": "CardNumber=1"},
+        "parcel": "MAPNUMBER", "alt_parcel": "GISParcelNumber", "where_suffix": "CardNumber=1"},
     # Verified live 2026-08-03: 66,417 rows, NAME1 populated on 66,365, ADD1 on
     # 66,353, LOCADD (situs) on 57,009, STATE on 66,346. URL/fields unchanged —
     # what was actually capping this county was the 25-row situs scan (see
@@ -818,10 +830,32 @@ async def _match_attrs(http: httpx.AsyncClient, li: Listing, spec: dict) -> Opti
         for cand in cands:
             safe = cand.replace("'", "''")
             for pf in parcel_fields:
+                is_alt = pf != spec["parcel"] if unit is None else False
                 rows = await _query(http, spec["url"], f"{pf} LIKE '%{safe}%'{cc}",
-                                    _spec_out_fields(spec))
-                if rows:
-                    return rows[0]
+                                    _spec_out_fields(spec), count=50 if is_alt else 25)
+                if not rows:
+                    continue
+                if is_alt:
+                    # `pf` here is an alt_parcel field (New Hanover's altparno,
+                    # Spartanburg's GISParcelNumber) — NOT guaranteed unique the
+                    # way the primary `parcel` field is. Spartanburg's own
+                    # CAMA_SOURCES comment: "GISParcelNumber is NOT unique
+                    # (condos share a polygon)". Live-confirmed 2026-12-15:
+                    # 29/1,767 real distinct GISParcelNumber values collide
+                    # across >1 MAPNUMBER (condo/subdivided-lot clusters, up to
+                    # 15-way). Unlike condition/grade/year (a building-level
+                    # fact, safe even when ambiguous — see
+                    # enrichment_cama_condition.py's fallback_pin_field), owner
+                    # name and mailing address are per-UNIT facts: guessing
+                    # wrong here silently puts the WRONG PERSON'S name/address
+                    # on a lead, worse than leaving the cell empty. Accept the
+                    # alt-field match only when every row the LIKE query
+                    # returned agrees on the SAME primary parcel value.
+                    distinct_primary = {r.get(spec["parcel"]) for r in rows
+                                        if r.get(spec["parcel"]) not in (None, "")}
+                    if len(distinct_primary) > 1:
+                        continue
+                return rows[0]
     # 2) else match on situs street address. Query the street-NAME field broadly
     #    (the longest, most distinctive street word) so format differences don't
     #    block the hit, then verify house-number + street client-side.
