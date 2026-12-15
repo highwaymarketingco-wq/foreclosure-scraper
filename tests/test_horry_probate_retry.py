@@ -134,6 +134,10 @@ def test_data_fetch_transient_timeout_on_first_page_is_retried_and_then_succeeds
 def test_data_fetch_timeout_that_never_clears_zeroes_only_that_years_remaining_pages(monkeypatch):
     seen_years: list[str] = []
     current_year_prefix = f"{mod.datetime.utcnow().year}ES26"
+    # Relative to the real clock, not a fixed calendar date: fetch()'s default 365-day
+    # lookback (cutoff = now - 365d) would otherwise silently filter this row back out
+    # once enough real time has passed since whatever date was hardcoded here.
+    recent_filed = (mod.datetime.utcnow() - mod.timedelta(days=30)).strftime("%m/%d/%Y")
 
     async def get(url, params=None, headers=None):
         if url == mod.PAGE_URL:
@@ -142,7 +146,7 @@ def test_data_fetch_timeout_that_never_clears_zeroes_only_that_years_remaining_p
         if year_prefix == current_year_prefix:
             raise httpx.ConnectTimeout("always boom")
         seen_years.append(year_prefix)
-        return _Resp(_payload([_row("2025ES2699004", filed="12/01/2025")], 1))
+        return _Resp(_payload([_row("2025ES2699004", filed=recent_filed)], 1))
 
     http = SimpleNamespace(get=get)
     monkeypatch.setattr(mod, "client", lambda *a, **kw: _Ctx(http))

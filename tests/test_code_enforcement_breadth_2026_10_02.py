@@ -35,8 +35,11 @@ def _lay(slug):
 
 def test_columbia_code_case_bridges_into_code_enforcement_and_is_severe():
     lay = _lay("columbia_code_vacant_boarded")
-    li = M._to_listing({"CaseNum": "26-001", "Problem": "Vacant Building",
-                        "ADDRESS": "100 MAIN ST"}, lay)
+    # Richland's CodeViolationProperty service was re-published behind the ArcGIS World
+    # Geocoding pipeline (commit d0bb9b7a, 2026-12-06), pushing every field behind a USER_
+    # prefix -- see arcgis_distress_layers.LAYERS' own fields/situs/detail for this slug.
+    li = M._to_listing({"USER_CaseNum": "26-001", "USER_Problem": "Vacant Building",
+                        "USER_ADDRESS": "100 MAIN ST"}, lay)
     ce = li.raw["code_enforcement"]
     assert ce["has_open"] is True
     assert ce["severe"] is True

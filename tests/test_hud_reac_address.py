@@ -28,8 +28,13 @@ def _reac_lead(name: str, rems: str, county: str = "Gaston", state: str = "NC") 
 
 
 _FAKE_INDEX = {
+    # _build_index() always sets every one of these keys (even to None) -- the join code
+    # reads them with bracket access, not .get(), on that invariant.
     "800012450": {"addr": "2900 Union Rd", "city": "Gastonia", "st": "NC",
-                  "zip": "28054", "lat": 35.2203, "lng": -81.1685},
+                  "zip": "28054", "lat": 35.2203, "lng": -81.1685,
+                  "total_units": None, "assisted_units": None, "site_phone": None,
+                  "mgmt_phone": None, "mgmt_email": None, "mgmt_org": None,
+                  "reac_score": None, "reac_date_ms": None},
 }
 
 
