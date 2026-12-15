@@ -21,6 +21,15 @@ no matching parcel, or more than one candidate are left as they are.
 
 After --apply run scripts/join_parcel_cache_to_board.py (fills owner, mailing, value from
 the cache) and then recompute_valuation + rank_board_standalone.
+
+REWRITTEN 2026-12-14: --apply used to call load_board() (the whole board) unconditionally --
+the same OOM risk fixed the same day across the rest of this script family; see
+backfill_sc_divorce.py's docstring for the board-size numbers. is_junk_burke_id() is a pure
+per-row predicate (no cross-row ranking or cap), so one streaming pass is enough: build a
+Listing only for a row that already passes it. The mutation is two fully-known fields
+(parcel_id, a top-level field, and raw['parcel_from_geo'], which this script always
+REPLACES wholesale rather than merging into an existing nested structure) so each patch is
+built directly from what gets set, not diffed from a before/after snapshot.
 """
 from __future__ import annotations
 
@@ -35,7 +44,20 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "src"))
 
+from foreclosure_scraper.board_stream import iter_board_rows  # noqa: E402
+from foreclosure_scraper.models import Listing  # noqa: E402
+from foreclosure_scraper.web_artifact import board_lock, patch_existing_rows  # noqa: E402
+
+_IDENTITY_FIELDS = ("state", "county", "parcel_id", "street_address", "zip_code",
+                    "case_number", "source_url")
 JUNK_MAX_DIGITS = 6
+
+
+def _dedupe_key(li) -> str | None:
+    try:
+        return li.dedupe_key()
+    except Exception:  # noqa: BLE001 - a row too malformed to key is simply skipped
+        return None
 _STOP = {"ST", "STREET", "RD", "ROAD", "DR", "DRIVE", "LN", "LANE", "AVE", "AVENUE", "CT", "COURT",
          "CIR", "CIRCLE", "HWY", "HIGHWAY", "BLVD", "WAY", "PL", "PLACE", "TRL", "TRAIL", "N", "S", "E", "W",
          "NE", "NW", "SE", "SW", "NORTH", "SOUTH", "EAST", "WEST", "NC", "US"}
@@ -134,32 +156,60 @@ def main() -> int:
     if not args.apply:
         return _dry_run()
 
-    from foreclosure_scraper.web_artifact import board_lock, load_board, write_artifact
+    docs = REPO / "docs"
+    targets: list = []
+    keys: list = []
+    scanned = 0
+    for rec in iter_board_rows(docs / "listings.json.gz"):
+        scanned += 1
+        if not is_junk_burke_id(rec.get("source"), rec.get("state"), rec.get("county"), rec.get("parcel_id")):
+            continue
+        li = Listing.model_construct(
+            **{k: rec.get(k) for k in _IDENTITY_FIELDS}, source=rec.get("source"),
+            raw=rec.get("raw"))
+        targets.append(li)
+        keys.append(_dedupe_key(li))
 
-    with board_lock(REPO, owner="repair_burke_storm_damage_parcels"):
-        rows = load_board(REPO / "docs")
-        n = len(rows)
-        cands = [li for li in rows if is_junk_burke_id(li.source, li.state, li.county, li.parcel_id)]
-        con = _connect()
-        stash, status = {}, Counter()
-        for i, li in enumerate(cands):
-            st, pin = resolve_by_address(con, li.street_address)
-            status[st] += 1
-            if st != "unique":
-                continue
-            # Keep the replaced record number so nothing is lost.
-            stash[str(i)] = {"street": li.street_address, "old_parcel_id": li.parcel_id, "new_pin": pin}
-            li.parcel_id = pin
-            if isinstance(li.raw, dict):
-                li.raw["parcel_from_geo"] = {"source": "burke_cache_situs_address", "verified": "address_exact"}
-        if stash:
-            (REPO / "backups").mkdir(exist_ok=True)
-            (REPO / "backups" / f"burke_storm_damage_record_ids_{time.strftime('%Y%m%d')}.json").write_text(json.dumps(stash))
-        assert len(rows) == n
-        print(f"board rows: {n:,}; junk-id leads: {len(cands):,}; {dict(status)}", flush=True)
-        write_artifact(rows, {"repair_burke_storm_damage_parcels": dict(status)}, docs_dir=REPO / "docs")
-        print(f"resolved {status['unique']:,}; wrote board: {n:,} rows")
+    con = _connect()
+    stash, status = {}, Counter()
+    row_patches: list[dict | None] = []
+    for li in targets:
+        st, pin = resolve_by_address(con, li.street_address)
+        status[st] += 1
+        if st != "unique":
+            row_patches.append(None)
+            continue
+        stash[str(len(stash))] = {"street": li.street_address, "old_parcel_id": li.parcel_id, "new_pin": pin}
+        patch = {"parcel_id": pin}
+        li.parcel_id = pin
+        if isinstance(li.raw, dict):
+            li.raw["parcel_from_geo"] = {"source": "burke_cache_situs_address", "verified": "address_exact"}
+            patch["raw"] = {"parcel_from_geo": li.raw["parcel_from_geo"]}
+        row_patches.append(patch)
+    if stash:
+        (REPO / "backups").mkdir(exist_ok=True)
+        (REPO / "backups" / f"burke_storm_damage_record_ids_{time.strftime('%Y%m%d')}.json").write_text(json.dumps(stash))
+    print(f"board rows: {scanned:,}; junk-id leads: {len(targets):,}; {dict(status)}", flush=True)
+
+    key_counts: dict = {}
+    for k in keys:
+        if k is not None:
+            key_counts[k] = key_counts.get(k, 0) + 1
+    patches: dict = {}
+    for key, patch in zip(keys, row_patches):
+        if patch is None or key is None or key_counts.get(key, 0) > 1:
+            continue
+        patches[key] = patch
+
+    if not patches:
+        print("\nresolved 0 (0 of the targets had a safely-identified, unique board row).")
         return 0
+
+    with board_lock(REPO, owner="repair_burke_storm_damage_parcels", wait=3600, poll=10):
+        result = patch_existing_rows(
+            patches, {"repair_burke_storm_damage_parcels": dict(status)}, docs_dir=docs)
+    print(f"resolved {result.get('applied', 0):,}; board rows scanned: {scanned:,}")
+    return 0
 
 
 if __name__ == "__main__":
