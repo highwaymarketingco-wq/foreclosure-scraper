@@ -50,8 +50,16 @@ def _lead(parcel_id, **kw) -> Listing:
 
 # --------------------------------------------------------------------------- a fake layer
 def _where_matches(attrs: dict, where: str) -> bool:
-    """The clauses these enrichers send: `f LIKE '%v%'`, `f IN ('a','b')`, joined by AND."""
+    """The clauses these enrichers send: `f LIKE '%v%'`, `f IN ('a','b')`, joined by AND.
+
+    2026-10-30 (enrichment_tax_relief fix): where_extra is now always wrapped in its own
+    parens -- `AND (cfg['where_extra'])` -- so a where_extra that itself contains an OR
+    (York/Lexington) can't be silently reparsed as `(PIN LIKE ... AND A) OR B`. Strip one
+    layer of that wrapping before matching, same as the real ArcGIS service does.
+    """
     for clause in (c.strip() for c in where.split(" AND ")):
+        if clause.startswith("(") and clause.endswith(")"):
+            clause = clause[1:-1]
         like = re.fullmatch(r"(\w+) LIKE '%(.*)%'", clause)
         member = re.fullmatch(r"(\w+) IN \((.*)\)", clause)
         if like:
@@ -167,7 +175,7 @@ def test_tax_relief_tags_a_unit_by_its_own_pinnum():
     assert stats == {"queried": 1, "tagged": 1}
     assert li.raw["tax_relief"] == {"kind": "elderly", "basis": "elderly_disabled_exclusion",
                                     "code": "ELD", "county": "Buncombe"}
-    assert seen == [f"pinnum LIKE '%{UNIT}%' AND Exempt IN ('ELD','DIS','BLD')"]
+    assert seen == [f"pinnum LIKE '%{UNIT}%' AND (Exempt IN ('ELD','DIS','BLD'))"]
 
 
 def test_tax_relief_reads_each_unit_of_a_building_on_its_own_exemption():
@@ -188,7 +196,7 @@ def test_tax_relief_leaves_a_unit_with_another_exemption_untagged():
 def test_tax_relief_still_matches_a_plain_parcel_by_pin():
     li, stats, seen = _relief(PLAIN_PIN)
     assert stats == {"queried": 1, "tagged": 1}
-    assert seen == [f"pin LIKE '%{PLAIN_PIN}%' AND Exempt IN ('ELD','DIS','BLD')"]
+    assert seen == [f"pin LIKE '%{PLAIN_PIN}%' AND (Exempt IN ('ELD','DIS','BLD'))"]
 
 
 # --------------------------------------------------------------------------- rollback deferral (no change)
