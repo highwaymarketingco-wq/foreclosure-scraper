@@ -6,9 +6,9 @@ the SAME mechanism already built for NC_FOOTPRINT/SC_FOOTPRINT — "which county
 just a query parameter on a single stateless API, so every NC/SC county outside
 the existing footprint + DISTRESSED_ONLY lists was probed live (365-day window)
 for real estate/probate notices. NC_ESTATE_EXTRA_COUNTIES (55) and
-SC_PROBATE_EXTRA_COUNTIES (3) are the ones that came back with real hits — see
-their own comments in column_legal_notices.py for the full probe methodology and
-zero-hit list.
+SC_PROBATE_EXTRA_COUNTIES (4, after the 2026-10-23 re-probe added Aiken) are the
+ones that came back with real hits — see their own comments in
+column_legal_notices.py for the full probe methodology and zero-hit list.
 
 This only touches the estate/probate lane (fetch() steps 2/3). The foreclosure
 lanes (steps 1/4) are untouched by design: these extra counties must never turn a
@@ -56,7 +56,9 @@ def test_extra_counties_are_disjoint_from_the_existing_footprint_and_distressed_
     assert not (set(m.SC_PROBATE_EXTRA_COUNTIES) & sc_existing)
     # No internal dupes either.
     assert len(m.NC_ESTATE_EXTRA_COUNTIES) == len(set(m.NC_ESTATE_EXTRA_COUNTIES)) == 55
-    assert len(m.SC_PROBATE_EXTRA_COUNTIES) == len(set(m.SC_PROBATE_EXTRA_COUNTIES)) == 3
+    # 2026-10-23 re-probe added Aiken (a real quiet-title/lis-pendens notice, case
+    # 2026-CP-02-02482) to the original 3-county 2026-10-02 probe list.
+    assert len(m.SC_PROBATE_EXTRA_COUNTIES) == len(set(m.SC_PROBATE_EXTRA_COUNTIES)) == 4
 
 
 def test_extra_counties_are_real_nc_sc_counties():
@@ -80,8 +82,9 @@ def test_mecklenburg_and_wake_are_outside_the_flip_footprint_but_in_the_extra_li
 
 
 def test_timeout_raised_for_the_added_query_volume():
-    """58 more counties (55 NC x2 noticetypes + 3 SC) added ~113 sequential queries
-    behind the shared per-host throttle; the old 240s ceiling left no margin."""
+    """59 more counties (55 NC x2 noticetypes + 4 SC, after the 2026-10-23 Aiken add)
+    added ~114 sequential queries behind the shared per-host throttle; the old 240s
+    ceiling left no margin."""
     assert m.ColumnLegalNotices.timeout_s >= 400.0
 
 

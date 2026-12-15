@@ -113,6 +113,12 @@ def test_new_hanover_demolition_permits_still_excluded():
     assert "condemned" not in li.raw
 
 
-def test_only_rock_hill_opts_into_condemned():
+def test_only_the_admitted_condemnation_equivalent_layers_opt_into_condemned():
+    # durham_unsafe_building ADDED 2026-11-xx (6eaff9d9) and columbia_code_demolition
+    # ADDED 2026-11-17 (8483331a, "Richland condemned peel"): both are city
+    # demolition/unsafe-building orders, the same condemnation-equivalent action
+    # rockhill_code_demolition already admitted as condemned=True -- same reasoning,
+    # not a drift. Keep this in sync with any future condemned=True addition.
     flagged = sorted(lay.slug for lay in M.LAYERS if lay.condemned)
-    assert flagged == ["rockhill_code_demolition"]
+    assert flagged == ["columbia_code_demolition", "durham_unsafe_building",
+                        "rockhill_code_demolition"]

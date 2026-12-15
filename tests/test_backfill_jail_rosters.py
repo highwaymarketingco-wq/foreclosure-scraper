@@ -237,7 +237,7 @@ async def test_fetch_rosters_skips_a_host_that_already_pushed_back(monkeypatch):
         g.blocked["cc.southernsoftware.com"] = "HTTP 403"     # first CC roster gets 403
         return (state, county), {}
 
-    monkeypatch.setattr(bjr, "_load_roster", fake_load)
+    monkeypatch.setattr(bjr, "_load_roster_guarded", fake_load)
     g = bjr.Gate(0)
     entries = [e for e in ROSTERS if e[1] in ("Polk", "Transylvania")]
     out = await bjr.fetch_rosters(entries, g)
@@ -464,6 +464,46 @@ def test_apply_flags_matches_under_the_board_lock_and_writes_once(monkeypatch, b
     assert rows[5]["raw"]["jail_booking"] == {"county": "Laurens"}
     out = capsys.readouterr().out
     assert "flagged 3 leads" in out and "patched board" in out
+
+
+def test_apply_checkpoints_per_batch_so_a_later_crash_keeps_the_earlier_write(monkeypatch, board, capsys):
+    """2026-12-15: a single all-counties-at-once write at the end meant a hang or crash
+    AFTER the fetch (this test simulates one in _hydrate_tyler_hits, standing in for any
+    post-fetch failure -- the real-world one was the fetch itself hanging, now separately
+    bounded by _load_roster_guarded) discarded every county that had already matched fine.
+    Forces _CHECKPOINT_BATCH down to 1 so Laurens (processed first, ROSTERS order) and Oconee
+    land in separate batches, then crashes the second batch before its own write. Laurens'
+    match must already be on disk when the crash propagates -- not lost with Oconee's."""
+    monkeypatch.setattr(bjr, "_CHECKPOINT_BATCH", 1)
+    _fake_zuercher(monkeypatch, {
+        "laurens-911-sc.zuercherportal.com": (200, LAURENS_ROSTER),
+        "oconee-so-sc.zuercherportal.com": (200, [_rec("Testcase, Alpha Beta")]),
+    })
+    w = _Writer(board).install(monkeypatch)
+
+    calls = []
+
+    async def hydrate_then_crash(matched):
+        calls.append(len(matched))
+        if len(calls) > 1:
+            raise RuntimeError("simulated crash partway through the run")
+        return 0
+    monkeypatch.setattr(bjr, "_hydrate_tyler_hits", hydrate_then_crash)
+
+    with pytest.raises(RuntimeError, match="simulated crash"):
+        bjr.main(["--counties", "Laurens,Oconee", "--interval", "0",
+                  "--board", str(board), "--apply"])
+
+    # Laurens' batch (first) fully committed its own write before Oconee's (second) crashed.
+    assert len(calls) == 2
+    assert [e[0] for e in w.events] == ["lock", "write"]        # no second write, no unlock
+    with gzip.open(board, "rt", encoding="utf-8") as f:
+        rows = json.load(f)
+    flagged = [r for r in rows if (r.get("raw") or {}).get("incarceration")]
+    assert {r["street_address"] for r in flagged} == {"100 Main St", "101 Main St", "104 Main St"}
+    # Oconee's own match (row 6, "106 Main St") never reached a write -- its batch crashed first.
+    assert "incarceration" not in (rows[6].get("raw") or {})
+    assert "checkpoint: counties 1-1/2" in capsys.readouterr().out
 
 
 def test_apply_with_no_roster_rows_never_loads_or_writes_the_board(monkeypatch, board, capsys):

@@ -178,6 +178,15 @@ SCRAPER_KEYS_INTENTIONALLY_INTERNAL = {
              "raw['price'] and the top-level Listing.opening_bid field",
     "source": "national.nc_sos_ucc hardcodes raw['source']='nc_sos_ucc', identical to "
               "the top-level Listing.source field (self.slug) on every row it emits",
+    # 2026-12-15 audit (same pass as MODULE_KEYS_INTENTIONALLY_INTERNAL below): these scraper
+    # files are ALSO caught by this earlier scraper-only scan, so need the same reason here too.
+    "_nc_csv_tax_mydt_checked": "counties_nc/nc_county_csv_delinquent_tax's bare True "
+                                "idempotency stamp (module docstring: 'same shadow-key' pattern)",
+    "_nc_tax_lien_ads_mydt_checked": "counties_nc/nc_tax_lien_ads's bare True idempotency stamp",
+    "countyfusion_rod": "provenance flag (True) beside the published raw['rod'] block, same "
+                        "pattern as acclaim_rod / cott_rod / logan_rod above",
+    "orangeburg_scrod": "provenance flag (True) beside the published raw['rod'] block, same "
+                        "pattern as acclaim_rod / cott_rod / logan_rod above",
 }
 
 
@@ -375,6 +384,41 @@ MODULE_KEYS_INTENTIONALLY_INTERNAL = {
                  "Listing.longitude field, which is what publishes",
     "opening_bid": "enrichment_ocr's raw.setdefault copy of an OCR'd bid shadows the top-level "
                    "Listing.opening_bid field; a raw twin of a real field invites disagreement",
+    # 2026-12-15 audit: the CHECKED_KEY/SRC_KEY idempotency-marker pattern used across the tax
+    # and rollback-exposure enrichers (a bool, status string, or {checked_at} dict stamped on
+    # every row so a future run does not re-fetch it) -- verified against each module's own
+    # CHECKED_KEY/SRC_KEY constant and docstring, not guessed from the name.
+    "_cabarrus_mydt_checked": "enrichment_cabarrus_multiyear_tax's CHECKED_KEY idempotency stamp",
+    "_catawba_mydt_checked": "enrichment_catawba_multiyear_tax's CHECKED_KEY idempotency stamp",
+    "_craven_tax_mydt_checked": "counties_nc/craven_tax_table's CHECKED_KEY idempotency stamp",
+    "_gaston_elderly_checked": "counties_nc/gaston_elderly's CHECKED_KEY idempotency stamp "
+                               "(module docstring: CONVERGENCE / IDEMPOTENCY)",
+    "_iredell_mydt_checked": "enrichment_iredell_multiyear_tax's CHECKED_KEY idempotency stamp",
+    "_mecklenburg_mydt_checked": "enrichment_mecklenburg_tax's CHECKED_KEY idempotency stamp",
+    "_nash_mydt_checked": "enrichment_nash_multiyear_tax's CHECKED_KEY idempotency stamp",
+    "_nc_csv_tax_mydt_checked": "counties_nc/nc_county_csv_delinquent_tax's bare True idempotency "
+                                "stamp (module docstring: 'same shadow-key' pattern)",
+    "_nc_tax_lien_ads_mydt_checked": "counties_nc/nc_tax_lien_ads's bare True idempotency stamp",
+    "_pasquotank_tax_checked": "enrichment_pasquotank_delinquent_tax's CHECKED_KEY idempotency "
+                               "stamp",
+    "_pender_mydt_checked": "enrichment_pender_multiyear_tax's CHECKED_KEY idempotency stamp",
+    "_rowan_mydt_checked": "enrichment_rowan_multiyear_tax's CHECKED_KEY idempotency stamp",
+    "_sampson_mydt_checked": "enrichment_sampson_multiyear_tax's CHECKED_KEY idempotency stamp",
+    "_wake_mydt_checked": "enrichment_wake_multiyear_tax's CHECKED_KEY idempotency stamp",
+    "richland_rollback_checked": "enrichment_richland_rollback_exposure's SRC_KEY idempotency "
+                                 "stamp (module docstring: IDEMPOTENT MARKER)",
+    "rollback_exposure_checked": "enrichment_anson_rollback_exposure's and "
+                                 "enrichment_harnett_rollback_exposure's shared CHECKED_KEY "
+                                 "idempotency stamp",
+    "watauga_rollback_checked": "enrichment_watauga_rollback_exposure's SRC_KEY idempotency stamp",
+    "counties_nc.craven_tax_table": "craven_tax_table's own SLUG-keyed {checked_at} idempotency "
+                                    "stamp, written unconditionally after its real per-row keys "
+                                    "(two_year_delinquent, multi_year_delinquent_tax, etc., "
+                                    "already in RAW_KEEP)",
+    # Bare True provenance flags beside the published raw['rod'] block, same pattern already
+    # verified above for acclaim_rod / cott_rod / logan_rod.
+    "countyfusion_rod": "provenance flag (True) beside the published raw['rod'] block",
+    "orangeburg_scrod": "provenance flag (True) beside the published raw['rod'] block",
 }
 _RAW_NAMES = {"raw", "_raw", "raw_update", "new_raw"}
 

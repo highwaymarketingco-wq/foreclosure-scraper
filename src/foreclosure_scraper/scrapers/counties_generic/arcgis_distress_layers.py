@@ -1521,7 +1521,6 @@ class ArcgisDistressLayers(BaseScraper):
             self.slug, [lay.slug for lay in LAYERS],
             tolerate=("laurens_county_owned", "pickens_county_owned",
                       "burke_county_owned", "lincoln_code_violations",
-                      "greenville_unpaid_tax_parcels",
                       "durham_open_code_violations",
                       "rockhill_code_housing", "rockhill_code_demolition",
                       "rockhill_code_exterior_major",

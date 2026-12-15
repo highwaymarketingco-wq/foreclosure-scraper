@@ -223,6 +223,32 @@ def test_python_and_shell_locks_exclude_each_other_in_both_directions(tmp_path):
         assert "BUSY" in out.stdout and "py-holder" in out.stdout
 
 
+def test_board_lock_acquire_with_a_wait_outlasts_a_real_holder(tmp_path):
+    """2026-12-15: run_daily_vision.sh changed its wait from a bare 0 (fail-fast) to
+    DAILY_LOCK_WAIT (default 5400s), because that fail-fast meant any board-writer active
+    at 9:30 skipped the whole day -- 13 of the last 14 days. A nonzero wait only fixes that
+    if board_lock_acquire's own poll loop genuinely waits out a real holder instead of either
+    barging in early (racing the holder's own release) or just sitting until its deadline
+    regardless -- proven here against a second real process holding the real lock, not
+    inferred from reading the loop."""
+    root = make_repo(tmp_path)
+    env = make_env(root)
+    proc = subprocess.Popen(["/bin/sh", "-c", f'. "{root}/scripts/board_lock.sh"; '
+                             f'board_lock_acquire "{root}" holder 0 120 && echo HOLDING && sleep 10; '
+                             f'board_lock_release'],
+                            stdout=subprocess.PIPE, text=True, env=env)
+    assert proc.stdout.readline().strip() == "HOLDING"
+    t0 = time.monotonic()
+    out = sh(f'. "{root}/scripts/board_lock.sh"; '
+             f'board_lock_acquire "{root}" waiter 5400 14400 && echo ACQUIRED || echo "REFUSED $BOARD_LOCK_REFUSAL"',
+             env, timeout=60)
+    elapsed = time.monotonic() - t0
+    proc.wait()
+    assert "ACQUIRED" in out.stdout, out.stdout
+    assert 8 <= elapsed < 25, \
+        f"should have waited out the ~10s real holder (poll every 5s), not barged in early or stalled: {elapsed}s"
+
+
 # ===========================================================================
 # with_board_lock.sh
 # ===========================================================================

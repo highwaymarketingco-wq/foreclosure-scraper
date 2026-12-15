@@ -72,9 +72,14 @@ def test_enrich_writes_for_real_shaped_row():
 
 
 def test_enrich_does_not_overwrite_existing_block():
+    """The two_year_delinquent block itself (e.g. a manual override) must never be
+    clobbered. _already_done requires BOTH keys since 2026-11-29 (commit 2866bfbe added the
+    multi_year_delinquent_tax backfill for rows that only ever got the old single key) -- so a
+    row missing just that second key is correctly still eligible, for THAT backfill only."""
     sentinel = {"is_two_year_plus": True, "years": 99, "manual": True}
     li = _li(raw={"billtrax_dorchester_delinquent_tax": _blk([2022, 2023], 2, True),
                  "two_year_delinquent": sentinel})
     stats = enrich_dorchester_two_year_delinquent([li])
-    assert stats["eligible"] == 0
-    assert li.raw["two_year_delinquent"] is sentinel
+    assert stats["eligible"] == 1 and stats["written"] == 1 and stats["multiyear_qualified"] == 1
+    assert li.raw["two_year_delinquent"] is sentinel          # never clobbered
+    assert li.raw["multi_year_delinquent_tax"]["years_delinquent"] == 2   # backfilled

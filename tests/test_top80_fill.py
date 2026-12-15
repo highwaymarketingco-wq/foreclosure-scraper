@@ -166,12 +166,15 @@ def test_every_registered_sc_layer_names_its_fields():
 
 
 def test_verdicts_are_stated_and_typed():
-    kind, why = G.verdict_for("SC", "Clarendon", "assessed_value")
+    # 2026-11-11 Schneider-wall gap-sweep removed Clarendon/Lee/Fairfield from this verdict (the
+    # Cloudflare wall on their qPublic card is cleared) -- Edgefield is still genuinely walled.
+    kind, why = G.verdict_for("SC", "Edgefield", "assessed_value")
     assert kind == "walled" and "Cloudflare" in why and "sc_qpublic" in why
-    assert G.verdict_for("sc", "clarendon", "lot_size")[0] == "walled"
+    assert G.verdict_for("sc", "edgefield", "lot_size")[0] == "walled"
     assert G.verdict_for("SC", "Marion", "lot_size")[0] == "no source"
     assert G.verdict_for("SC", "Berkeley", "atty_deed_ref") is None
     assert G.verdict_for("NC", "Clarendon", "assessed_value") is None
+    assert G.verdict_for("SC", "Clarendon", "assessed_value") is None
     assert all(k in ("walled", "no source") and r for k, r in G.VERDICTS.values())
     assert all(v for d in G.LAYER_LACKS.values() for v in d.values())
     # a cell with a build behind it is never a verdict
@@ -474,9 +477,12 @@ def test_orangeburg_is_read_for_acres_and_its_gaps_are_stated():
 
 def test_fill_verdict_class_turns_low_yield_into_a_verdict_only_for_listed_cells():
     f = GM.fill_verdict_class
-    assert f("SC", "Clarendon", "assessed_value", "built-but-low-yield").startswith("walled")
+    # Edgefield is still genuinely walled (Clarendon was removed from VERDICTS 2026-11-11:
+    # its Cloudflare wall is cleared, so it must pass a built-but-low-yield cls through unchanged).
+    assert f("SC", "Edgefield", "assessed_value", "built-but-low-yield").startswith("walled")
     assert f("SC", "Marion", "lot_size", "built-but-low-yield") == "no source known"
     assert f("SC", "Berkeley", "assessed_value", "built-but-low-yield") == "built-but-low-yield"
+    assert f("SC", "Clarendon", "assessed_value", "built-but-low-yield") == "built-but-low-yield"
     assert f("SC", "Clarendon", "assessed_value", None) is None
     assert f("SC", "Clarendon", "assessed_value", "sourced-not-built") == "sourced-not-built"
 

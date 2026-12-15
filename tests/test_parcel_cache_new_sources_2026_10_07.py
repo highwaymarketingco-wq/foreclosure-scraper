@@ -57,10 +57,20 @@ def test_resolve_layer_cfg_is_unchanged_without_a_state():
 def test_resolve_layer_cfg_sc_reads_only_the_sc_table():
     assert pc.resolve_layer_cfg("Beaufort", "SC") is pc.SC_DUAL_LAYERS["Beaufort"]
     assert pc.resolve_layer_cfg("beaufort", " sc ") is pc.SC_DUAL_LAYERS["Beaufort"]
+    # Union SC was added 2026-11-29 (originally mis-added as PARCEL_LAYERS["Union"], which
+    # broke the NC-default case below; moved into SC_DUAL_LAYERS 2026-12-14) -- same shape
+    # as Beaufort now.
+    assert pc.resolve_layer_cfg("Union", "SC") is pc.SC_DUAL_LAYERS["Union"]
     # a two-state name with no SC config yet: nothing, never the NC OneMap fallback
-    assert pc.resolve_layer_cfg("Union", "SC") is None
     assert pc.resolve_layer_cfg("Cherokee", "SC") is None
     assert pc._db_path("Beaufort", "SC").name == "beaufort_sc.sqlite"
+    # the other direction, and the whole reason SC_DUAL_LAYERS exists apart from PARCEL_LAYERS
+    # (see that dict's own header comment): a DUAL_STATE_COUNTIES name with NO state (or
+    # state="NC") must keep reading the NC OneMap config, weekly-refresh-unchanged, never the
+    # SC one that lives under the same bare county name.
+    assert pc.resolve_layer_cfg("Union") == pc.nc_onemap_cfg("Union")
+    assert pc.resolve_layer_cfg("Union", "NC") == pc.nc_onemap_cfg("Union")
+    assert "Union" not in pc.PARCEL_LAYERS
 
 
 def _all_configs():

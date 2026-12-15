@@ -14,7 +14,9 @@ Each check would have caught a defect this group measured:
                                       flag is on in run_profile.json yet the county produced nothing (a
                                       silent death, e.g. Mecklenburg's empty result page was read as an
                                       error so its clean negatives never landed). Walled counties
-                                      (Charleston reCAPTCHA, Moore HTTP 403) and the browser-only Harris
+                                      (Moore HTTP 403; Charleston's own gate is a disclaimer-click, not
+                                      a CAPTCHA -- the earlier reCAPTCHA claim was retracted 2026-12-03,
+                                      see the matrix's own how_verified) and the browser-only Harris
                                       counties (flag OFF in the profile) are not required.
   top80-marriage-license-shape        raw['marriage_license'] from the Harris Marriage index that is not
                                       well formed: a found licence needs spouse_name and license_date, a
@@ -22,8 +24,8 @@ Each check would have caught a defect this group measured:
   top80-register-config-consistent    repo configuration, not rows: every county of the register group
                                       has a module that reports status (search_by_name_status), the
                                       profile and vm_lib carry the same value for the group's flags, and
-                                      the matrix keeps the group's verdicts (Charleston captcha, Moore
-                                      blocked, marriage login/none/blocked per county).
+                                      the matrix keeps the group's verdicts (Charleston disclaimer_click,
+                                      Moore blocked, marriage login/none/blocked per county).
 
 Memory: a few counters per county and at most SAMPLE examples (county names only).
 """
@@ -170,7 +172,10 @@ class _ConfigConsistent:
         try:
             mx = {(c["state"], c["county"]): c for c in json.loads(
                 (_REPO / "docs/county_records/county_records_matrix.json").read_text())["counties"]}
-            want = [(("SC", "charleston"), None, "captcha"), (("NC", "moore"), None, "blocked"),
+            # charleston: corrected 2026-12-03 from "captcha" to "disclaimer_click" (rod/sc_charleston.py,
+            # commit c9a503a9, live-traced the real docviewer flow via plain curl: zero CAPTCHA hits
+            # anywhere; the only gate is the name/date search's disclaimer checkbox).
+            want = [(("SC", "charleston"), None, "disclaimer_click"), (("NC", "moore"), None, "blocked"),
                     (("NC", "guilford"), "marriage_license", "login"), (("NC", "forsyth"), "marriage_license", "login"),
                     (("NC", "davidson"), "marriage_license", "none"), (("SC", "barnwell"), "marriage_license", "blocked")]
             for key, col, val in want:

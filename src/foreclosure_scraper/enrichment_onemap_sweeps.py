@@ -191,10 +191,19 @@ def _owner_fields(attrs: dict) -> list[str]:
 
 def classify_heir_row(attrs: dict) -> Optional[dict]:
     """{owner, match, heir_names} for a decedent-titled parcel, else None. Same rule as
-    nc_heir_estate_parcels (HEIR / ESTATE tokens; LIFE ESTATE, REAL ESTATE and 'ESTATES' excluded)."""
+    nc_heir_estate_parcels (HEIR / ESTATE tokens; LIFE ESTATE, REAL ESTATE and 'ESTATES' excluded).
+
+    nc_heir_estate_parcels pulled LIFE ESTATE back OUT of its own _is_decedent/_excluded_row
+    on 2026-11-10 (a life estate names a living life-tenant, a real but DIFFERENT lead type it
+    now tags separately as match="life_estate" -- see its own module comment above _EXCLUDE).
+    That module's docstring flagged every OTHER caller of the shared check as a follow-up risk
+    of silently mislabeling those rows "estate"/decedent; this bridge is exactly such a caller
+    and does not (yet) bridge the life_estate signal itself, so it excludes those rows here
+    rather than mislabeling a living owner's parcel as a decedent's."""
     from .scrapers.counties_nc import nc_heir_estate_parcels as H
     fields = _owner_fields(attrs)
-    if not fields or not H._is_decedent(fields) or H._excluded_row(fields):  # noqa: SLF001
+    if (not fields or not H._is_decedent(fields) or H._excluded_row(fields)  # noqa: SLF001
+            or H._is_life_estate(fields)):  # noqa: SLF001
         return None
     owner = H._owner_display(fields)  # noqa: SLF001
     if not owner:

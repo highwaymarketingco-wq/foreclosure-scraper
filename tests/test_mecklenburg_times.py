@@ -13,9 +13,13 @@ from foreclosure_scraper.scrapers.newspapers import mecklenburg_times as mod
 
 
 def _item(title, desc, n):
+    # Relative to the real clock, not a fixed calendar date: fetch()'s 60-day LOOKBACK_DAYS
+    # cutoff (newest < cutoff -> stop paging) would otherwise silently fire on page 1 once
+    # enough real time has passed since whatever date was hardcoded here.
+    pub_date = (mod.datetime.utcnow() - mod.timedelta(days=5)).strftime("%a, %d %b %Y %H:%M:%S +0000")
     return (f"<item><title>{title}</title>"
             f"<link>https://mecktimes.com/public-notice/search-detail?indexgroup=real_estate&amp;detail={n}</link>"
-            f"<description><![CDATA[{desc}]]></description><pubDate>Tue, 06 Oct 2026 00:00:00 +0000</pubDate></item>")
+            f"<description><![CDATA[{desc}]]></description><pubDate>{pub_date}</pubDate></item>")
 
 
 LABELLED = ("Auction Date: 10/19/2026 Description: NOTICE OF FORECLOSURE SALE NORTH CAROLINA MECKLENBURG COUNTY "

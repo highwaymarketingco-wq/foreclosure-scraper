@@ -241,7 +241,10 @@ async def test_second_run_moves_on_instead_of_requerying_the_same_leads(monkeypa
 async def test_a_fresh_stamp_is_skipped_but_an_expired_one_is_rechecked(monkeypatch):
     srv = _Server().install(monkeypatch)
     li = _li(last="STALE", first="TESTCASE")
-    now = datetime(2026, 9, 29, tzinfo=timezone.utc)
+    # enrich_bop_federal takes no `now` param -- it always compares against the real
+    # datetime.now(timezone.utc), so "now" here must track the real clock (not a fixed
+    # calendar date, which goes stale once more than recheck_days have really passed).
+    now = datetime.now(timezone.utc) - timedelta(days=1)
     # Name in the stamp must match how enrich_bop_federal actually computes it:
     # f"{first} {last}" — see _stamp_of / the "name" var in enrich_bop_federal.
     li.raw["bop_check"] = {"checked_at": now.isoformat(), "name": "TESTCASE STALE",

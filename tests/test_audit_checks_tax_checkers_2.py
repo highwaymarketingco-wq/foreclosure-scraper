@@ -29,14 +29,20 @@ def test_shape():
 
 
 def test_a_county_with_no_checker_and_no_recorded_wall_is_counted():
+    # A fictional county, not a real one: this test previously used "Person", which was a
+    # real still-uncovered NC county on 2026-10-09 but is now covered by tax_lien_itspublic's
+    # own PORTALS dict (added since) -- any real county name is liable to grow a checker the
+    # same way and silently flip this test's premise. A name no verifier/wall list can ever
+    # match keeps the test about the INVARIANT (an unclaimed, unwalled claim is counted), not
+    # about whichever specific county happens to still be uncovered today.
     c = tk.ClaimHasChecker()
-    c.feed(row("NC", "Person"))                    # no checker, no wall card: counted (Chowan got one 2026-10-09)
+    c.feed(row("NC", "Zzyzxville"))                # no checker, no wall card: counted
     c.feed(row("NC", "Lincoln"))                   # Avalon wall card: recorded
     c.feed(row("NC", "Gates"))                     # no per-year source: recorded
     c.feed(row("SC", "Greenville", parcel_id="0999000100100"))     # tax_lien_greenville takes it
-    c.feed(row("NC", "Person", raw={}))            # no tax claim: not counted at all
+    c.feed(row("NC", "Zzyzxville", raw={}))        # no tax claim: not counted at all
     out = c.finish()
-    assert (out["checked"], out["violations"]) == (4, 1) and "NC:Person" in out["detail"]
+    assert (out["checked"], out["violations"]) == (4, 1) and "NC:Zzyzxville" in out["detail"]
 
 
 def test_a_gate_claim_no_verifier_takes_in_a_covered_county_is_a_violation():

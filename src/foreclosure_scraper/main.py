@@ -5440,6 +5440,20 @@ async def run_enrich_tail(st: TailState) -> dict:
                 except Exception:
                     log.warning("valuation.grandfather_failed", source_url=_li.source_url,
                                 traceback=traceback.format_exc())
+            # Same gap as comps_age/validate above, one step later: enrich_data_quality was
+            # deliberately moved (see the NOTE near validate_listings, ~line 3187) to run after
+            # the LAST writer of raw['calc'] so its ARV caveats describe the current valuation,
+            # not a stale one -- but the calc/grade loop just above is itself a later writer of
+            # raw['calc'] that the main dq pass (line ~5159) already ran before. Without this,
+            # every _restored row would carry either no data_quality block or last run's,
+            # describing a valuation this run just replaced -- the exact bug the NOTE describes,
+            # for this one additional row set. Pure/per-row/no-network (same as the two calls
+            # above), so re-running it over just `_restored` is safe.
+            try:
+                from .enrichment_data_quality import enrich_data_quality as _dq_grandfather
+                enrichment_stats["data_quality_grandfather"] = _dq_grandfather(_restored)
+            except Exception:
+                log.error("data_quality_grandfather.failed", traceback=traceback.format_exc())
             try:
                 from .enrichment_tail_extras import enrich_local_pre_gate
                 enrichment_stats["tail_extras_local_pre_gate_grandfather"] = enrich_local_pre_gate(enriched)

@@ -114,10 +114,16 @@ class FakeAdapter(CountyAdapter):
 
 
 @pytest.fixture()
-def done(tmp_path):
+def done(tmp_path, monkeypatch):
     res = IntakeResult(county="Testshire", state="NC", pin=PIN,
                        started=datetime(2026, 10, 7, 16, 0, tzinfo=timezone.utc))
     ad = FakeAdapter(PoliteFetcher(tmp_path), res, "20261007")
+    # intake.py stamps res.finished with the real wall clock (utc_now(), its own `from .model
+    # import utc_now` reference) -- pin it to the fixture's own Oct 2026 (EDT) date so the
+    # rendered sheet's "generated" timestamp (fmt_both(res.finished or res.started), render.py)
+    # doesn't flip to EST/fail outside Eastern Daylight Time's Mar-Nov window.
+    monkeypatch.setattr("foreclosure_scraper.quiet_title.intake.utc_now",
+                        lambda: datetime(2026, 10, 7, 16, 5, tzinfo=timezone.utc))
     run_intake(ad, PIN, date(2026, 10, 7))
     return res, ad
 

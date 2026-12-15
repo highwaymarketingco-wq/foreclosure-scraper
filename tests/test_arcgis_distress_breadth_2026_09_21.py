@@ -12,6 +12,8 @@ import asyncio
 from contextlib import asynccontextmanager
 from unittest.mock import MagicMock
 
+import pytest
+
 import foreclosure_scraper.scrapers.counties_generic.arcgis_distress_layers as M
 from foreclosure_scraper.models import ListingType
 
@@ -77,15 +79,19 @@ def test_columbia_demolition_layer_is_registered_as_condemned():
 def test_columbia_requests_only_case_fields_and_no_wildcard():
     lay = _lay(COLUMBIA)
     assert "*" not in lay.fields
-    assert set(lay.fields) == {"CaseNum", "OpenedDate", "Problem", "CaseStatus", "ADDRESS"}
+    # 2026-12-06 (d0bb9b7a): the service was re-published behind the ArcGIS World
+    # Geocoding pipeline, which pushed the original data columns behind a USER_
+    # prefix -- live-verified via the service's own field-list endpoint.
+    assert set(lay.fields) == {"USER_CaseNum", "USER_OpenedDate", "USER_Problem",
+                               "USER_CaseStatus", "USER_ADDRESS"}
 
 
 def test_columbia_row_becomes_an_address_only_lead():
     lay = _lay(COLUMBIA)
-    li = M._to_listing({"CaseNum": "VBR-2022-0113", "OpenedDate": 1603843200000,
-                        "Problem": "Residential Boarded Building",
-                        "CaseStatus": "In Violation",
-                        "ADDRESS": "1020  TREE St"}, lay)
+    li = M._to_listing({"USER_CaseNum": "VBR-2022-0113", "USER_OpenedDate": 1603843200000,
+                        "USER_Problem": "Residential Boarded Building",
+                        "USER_CaseStatus": "In Violation",
+                        "USER_ADDRESS": "1020  TREE St"}, lay)
     assert li is not None
     assert (li.state, li.county) == ("SC", "Richland")
     assert li.street_address == "1020  TREE St"
@@ -96,8 +102,8 @@ def test_columbia_row_becomes_an_address_only_lead():
 
 def test_columbia_row_without_an_address_is_dropped():
     lay = _lay(COLUMBIA)
-    assert M._to_listing({"CaseNum": "X", "Problem": "Residential Demolition",
-                          "ADDRESS": "  "}, lay) is None
+    assert M._to_listing({"USER_CaseNum": "X", "USER_Problem": "Residential Demolition",
+                          "USER_ADDRESS": "  "}, lay) is None
 
 
 def test_columbia_query_carries_the_filter_and_the_explicit_field_list(monkeypatch):
@@ -125,6 +131,15 @@ def test_columbia_query_carries_the_filter_and_the_explicit_field_list(monkeypat
 GREENVILLE = "greenville_unpaid_tax_parcels"
 
 
+_GREENVILLE_DISABLED_REASON = (
+    "greenville_unpaid_tax_parcels DISABLED 2026-12-06 (aa623617): its unpaid-bill filter "
+    "stopped discriminating delinquency during SC's Oct-mid-Jan tax season (92% of the whole "
+    "county matched, not a delinquent subset). The Layer entry is commented out, so this "
+    "layer no longer exists in M.LAYERS. Re-skip once re-enabled with a real prior-year-only "
+    "predicate.")
+
+
+@pytest.mark.skip(reason=_GREENVILLE_DISABLED_REASON)
 def test_greenville_layer_targets_the_moved_service_and_only_unpaid_bills():
     lay = _lay(GREENVILLE)
     assert (lay.state, lay.county) == ("SC", "Greenville")
@@ -137,6 +152,7 @@ def test_greenville_layer_targets_the_moved_service_and_only_unpaid_bills():
     assert "tax" in lay.slug
 
 
+@pytest.mark.skip(reason=_GREENVILLE_DISABLED_REASON)
 def test_greenville_never_maps_the_owner_mailing_city_onto_the_property():
     """STREET/CITY/STATE/ZIP5 on this layer are the OWNER's mailing address. Mapping CITY
     as the property city would put the owner's home town on every absentee's property."""
@@ -159,6 +175,7 @@ def test_greenville_never_maps_the_owner_mailing_city_onto_the_property():
     assert om["out_of_state"] is True and om["absentee"] is True
 
 
+@pytest.mark.skip(reason=_GREENVILLE_DISABLED_REASON)
 def test_greenville_row_carries_owner_situs_parcel_value_and_the_bill():
     lay = _lay(GREENVILLE)
     li = M._to_listing({"PIN": "0006010103600", "OWNAM1": "TESTOWNER HOLDINGS LLC",
@@ -178,10 +195,13 @@ def test_greenville_row_carries_owner_situs_parcel_value_and_the_bill():
 def test_amount_owed_is_only_written_when_the_layer_declares_an_amount_field():
     columbia = _lay(COLUMBIA)
     assert columbia.amount is None
-    li = M._to_listing({"CaseNum": "X", "Problem": "Residential Demolition",
-                        "ADDRESS": "1 MAIN ST"}, columbia)
+    li = M._to_listing({"USER_CaseNum": "X", "USER_Problem": "Residential Demolition",
+                        "USER_ADDRESS": "1 MAIN ST"}, columbia)
     assert "amount_owed" not in li.raw["arcgis_distress"]
-    # a blank or zero bill is not an amount
+
+
+@pytest.mark.skip(reason=_GREENVILLE_DISABLED_REASON)
+def test_a_blank_or_zero_greenville_bill_is_not_an_amount():
     gv = _lay(GREENVILLE)
     li2 = M._to_listing({"PIN": "1", "OWNAM1": "X", "TOTTAX": 0, "STRNUM": "1",
                          "LOCATE": "A"}, gv)

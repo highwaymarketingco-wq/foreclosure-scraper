@@ -103,6 +103,45 @@ NETWORK_STUBS: dict[tuple[str, str], str] = {
     # audit 2026-10-09 unwired_enrichers: BT appraisal cards; septic layer refresh + NWI wetlands
     ("enrichment_tail_extras", "enrich_network_pre_value"): "skip",
     ("enrichment_tail_extras", "enrich_network_geo"): "skip",
+    # 2026-12-15 test-triage batch: new per-county tax/rollback/elderly-exemption scrapers that
+    # wired into main.py without a matching entry here (classified from each module's own
+    # async-def + live HTTP-fetch shape, not guessed from the name -- several same-named sibling
+    # modules turned out to be the LOCAL restate-only half of the same source and are in
+    # LOCAL_STEPS below instead).
+    ("enrichment_alamance_tax_search", "enrich_alamance_tax"): "skip",
+    ("enrichment_anson_rollback_exposure", "enrich_anson_rollback_exposure"): "skip",
+    # called without `await` in main.py (`s = enrich_berkeley_vacant_lot(enriched)`), unlike
+    # every sibling NETWORK_STUBS entry: this one function is a plain sync def (blocking I/O)
+    ("enrichment_berkeley_vacant_lot", "enrich_berkeley_vacant_lot"): "sync_skip",
+    ("enrichment_brunswick_rollback_exposure", "enrich_brunswick_rollback_exposure"): "skip",
+    ("enrichment_cabarrus_multiyear_tax", "enrich_with_cabarrus_multiyear_tax"): "skip",
+    ("enrichment_catawba_multiyear_tax", "enrich_with_catawba_multiyear_tax"): "skip",
+    ("enrichment_duplin_rollback_exposure", "enrich_duplin_rollback_exposure"): "skip",
+    ("enrichment_durham_rollback_exposure", "enrich_durham_rollback_exposure"): "skip",
+    ("enrichment_florence_colleton_deed_ref", "enrich_florence_colleton_deed_ref"): "skip",
+    ("enrichment_florence_tax_inquiry", "enrich_florence_tax_inquiry"): "skip",
+    ("enrichment_gaston_multiyear_tax", "enrich_with_gaston_multiyear_tax"): "skip",
+    ("enrichment_granville_rollback_exposure", "enrich_granville_rollback_exposure"): "skip",
+    ("enrichment_greenville_tax", "enrich_greenville_tax"): "skip",
+    ("enrichment_harnett_rollback_exposure", "enrich_harnett_rollback_exposure"): "skip",
+    ("enrichment_hertford_rollback_exposure", "enrich_hertford_rollback_exposure"): "skip",
+    ("enrichment_hyde_rollback_exposure", "enrich_hyde_rollback_exposure"): "skip",
+    ("enrichment_iredell_multiyear_tax", "enrich_with_iredell_multiyear_tax"): "skip",
+    ("enrichment_johnston_rollback_exposure", "enrich_johnston_rollback_exposure"): "skip",
+    ("enrichment_madison_rollback_exposure", "enrich_madison_rollback_exposure"): "skip",
+    ("enrichment_mecklenburg_tax", "enrich_mecklenburg_tax"): "skip",
+    ("enrichment_nash_multiyear_tax", "enrich_with_nash_multiyear_tax"): "skip",
+    ("enrichment_pasquotank_delinquent_tax", "enrich_pasquotank_delinquent_tax"): "skip",
+    ("enrichment_pender_multiyear_tax", "enrich_with_pender_multiyear_tax"): "skip",
+    ("enrichment_pender_rollback_exposure", "enrich_pender_rollback_exposure"): "skip",
+    ("enrichment_randolph_multiyear_tax", "enrich_with_randolph_multiyear_tax"): "skip",
+    ("enrichment_rowan_multiyear_tax", "enrich_rowan_multiyear_tax"): "skip",
+    ("enrichment_rowan_rollback_exposure", "enrich_rowan_rollback_exposure"): "skip",
+    ("enrichment_sampson_multiyear_tax", "enrich_with_sampson_multiyear_tax"): "skip",
+    ("enrichment_wake_multiyear_tax", "enrich_with_wake_multiyear_tax"): "skip",
+    ("enrichment_yancey_cama", "enrich_yancey_cama"): "skip",
+    ("enrichment_yancey_rollback_exposure", "enrich_yancey_rollback_exposure"): "skip",
+    ("scrapers.counties_nc.gaston_elderly", "enrich_with_gaston_elderly"): "skip",
 }
 
 #: NETWORK_STUBS / LOCAL_STEPS entries whose main.py wiring line the lead has not added yet (the
@@ -156,6 +195,29 @@ LOCAL_STEPS: frozenset[tuple[str, str]] = frozenset({
     ("enrichment_dnc", "enrich_dnc_scrub"),
     ("enrichment_tail_extras", "enrich_local_pre_gate"),
     ("enrichment_tail_extras", "enrich_local_after_qa"),
+    # 2026-12-15 test-triage batch: restate-only enrichers, each confirmed by its own docstring
+    # ("Pure, no network ... the source data is already on the row") -- they relabel a field a
+    # sibling NETWORK_STUBS module (or an earlier scraper pass) already fetched, not fetch
+    # anything themselves.
+    ("enrichment_berkeley_multiyear_tax", "enrich_berkeley_multiyear_tax"),
+    ("enrichment_berkeley_rollback_exposure", "enrich_berkeley_rollback_exposure"),
+    ("enrichment_berkeley_two_year_delinquent", "enrich_berkeley_two_year_delinquent"),
+    ("enrichment_catalis_multiyear_tax", "enrich_catalis_multiyear_tax"),
+    ("enrichment_comps", "age_comps"),
+    ("enrichment_deed_chain", "enrich_fraud_signals"),
+    ("enrichment_dorchester_two_year_delinquent", "enrich_dorchester_two_year_delinquent"),
+    ("enrichment_florence_two_year_delinquent", "enrich_florence_two_year_delinquent"),
+    ("enrichment_greenville_rollback_exposure", "enrich_greenville_rollback_exposure"),
+    ("enrichment_its_public_multiyear_tax", "enrich_its_public_multiyear_tax"),
+    ("enrichment_johnston_two_year_delinquent", "enrich_johnston_two_year_delinquent"),
+    ("enrichment_ptscloud_multiyear_tax", "enrich_ptscloud_multiyear_tax"),
+    ("enrichment_ptscloud_two_year_delinquent", "enrich_ptscloud_two_year_delinquent"),
+    ("enrichment_qpaybill_detail_value", "enrich_qpaybill_detail_value"),
+    ("enrichment_qpaybill_multiyear_tax", "enrich_qpaybill_multiyear_tax"),
+    ("enrichment_transylvania_multiyear_tax", "enrich_transylvania_multiyear_tax"),
+    ("enrichment_transylvania_rollback_exposure", "enrich_transylvania_rollback_exposure"),
+    ("enrichment_ustaxdata_multiyear_tax", "enrich_ustaxdata_multiyear_tax"),
+    ("validation", "validate"),
 })
 
 #: raw marker that keeps the resolved-lead catch-up (comps / photos / vision for rows the name

@@ -270,12 +270,27 @@ def test_a_crashing_check_is_a_failed_check(repo, monkeypatch):
     assert st["handoff"] == G.FAIL and G.exit_code(res) == 1
 
 
-def test_frozen_keys_known_in_the_real_profile():
+def test_frozen_keys_known_in_the_real_profile(monkeypatch):
     prof = G.load_profile()
     st, why = G.check_frozen_keys(REPO, prof)
     assert st in (G.PASS, G.WARN) or why.startswith("wiring pending"), why
+
+    # The two checks below need at least one real frozen key to exercise check_frozen_keys'
+    # FAIL path -- true when this test was written (22 keys in the profile, including
+    # lexington_assessment), but every one has since been wired into main.py: the live
+    # raw_key_producers() now reports 0 frozen keys across the whole RAW_KEEP set (confirmed
+    # directly: lexington_assessment's own producer entry now has in_run=['enrichment_
+    # lexington_assessment']). That is progress, not a bug in check_frozen_keys -- but it
+    # means the FAIL-path assertions below can no longer rely on the live wiring graph
+    # happening to have a spare frozen key lying around. Pin one via raw_key_producers()
+    # itself instead, so this test keeps exercising check_frozen_keys' own logic regardless
+    # of how much of the real backlog has since been wired in.
+    def _fake_producers(keys, repo):
+        return {"lexington_assessment": {"writers": ["enrichment_lexington_assessment"], "in_run": []}}
+    monkeypatch.setattr("pipeline_wiring.raw_key_producers", _fake_producers)
+
     st, why = G.check_frozen_keys(REPO, {**prof, "frozen_keys_known": []})
-    assert st == G.FAIL and f"{len(prof['frozen_keys_known'])} published key(s)" in why
+    assert st == G.FAIL and "1 published key(s)" in why
     st, why = G.check_frozen_keys(REPO, {**prof, "frozen_keys_known": [k for k in prof["frozen_keys_known"]
                                                                        if k != "lexington_assessment"]})
     assert st == G.FAIL and "lexington_assessment <- enrichment_lexington_assessment" in why

@@ -282,10 +282,14 @@ def test_merge_regate_is_order_independent():
 
 def test_merge_leaves_clean_merge_untouched():
     """No false positive: an ordinary (non-contradicted) merge keeps its money."""
+    # as_is_value must be set on both sides: _regate_merged_valuation's post-merge
+    # gate_calc_dict() withholds deal_status/deal_message/haircut_needed via as_is_trust()
+    # whenever as_is_value is None (the 2026-11-10 as-is re-pointing -- "nothing to verify
+    # a verdict against" -- see grading.as_is_trust's own comment), same as calc.py itself.
     a = _li(street_address="1 Main St", raw={
         "calc": {"arv_expected": 200_000.0, "arv_flags": [],
                  "max_bid_70": 130_000.0, "wholesale_mao": 120_000.0,
-                 "deal_status": "GREAT"},
+                 "as_is_value": 400_000.0, "deal_status": "GREAT"},
         "equity": {"value": 100_000.0, "pct": 0.5},
         "gis": {"roof": "shingle"},
     })
@@ -293,7 +297,7 @@ def test_merge_leaves_clean_merge_untouched():
             street_address="1 Main St",
             raw={"calc": {"arv_expected": 200_000.0, "arv_flags": [],
                           "max_bid_70": 130_000.0, "wholesale_mao": 120_000.0,
-                          "deal_status": "GREAT"},
+                          "as_is_value": 400_000.0, "deal_status": "GREAT"},
                  "gis": {"year_built": 1990}})
     merged = a.merge(b)
     assert merged.raw["calc"]["max_bid_70"] == 130_000.0

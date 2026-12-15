@@ -88,6 +88,9 @@ def test_hold_skipped_when_no_rent_data():
         opening_bid=80_000.0,
         living_sqft=1200.0,
         property_kind=PropertyKind.SINGLE_FAMILY,
+        # calc.py re-pointed deal_status to the AS-IS anchor (2026-11-10): it now needs
+        # market_value/cama.appraised_value/tax_value, not comps, to produce a verdict.
+        market_value=300_000.0,
         raw={
             "comps": [{"sold_price": 150_000, "sqft": 1200, "price_per_sqft": 125}] * 3,
             "comp_median_ppsf": 125.0,
@@ -97,8 +100,8 @@ def test_hold_skipped_when_no_rent_data():
     c = vcalc.compute(li)
     assert c.hold_status is None
     assert c.monthly_rent_est is None
-    # Flip path still works
-    assert c.deal_status is not None
+    # Flip path still works: $80k bid is at/under DPA's 30% as-is target ($90k of $300k).
+    assert c.deal_status == "GREAT"
 
 
 def test_flip_and_hold_coexist():
@@ -108,6 +111,9 @@ def test_flip_and_hold_coexist():
         opening_bid=60_000.0,
         living_sqft=1100.0,
         property_kind=PropertyKind.SINGLE_FAMILY,
+        # calc.py re-pointed deal_status to the AS-IS anchor (2026-11-10): it now needs
+        # market_value/cama.appraised_value/tax_value, not comps, to produce a verdict.
+        market_value=220_000.0,
         raw={
             "comps": [{"sold_price": 145_000, "sqft": 1100, "price_per_sqft": 132}] * 3,
             "comp_median_ppsf": 132.0,

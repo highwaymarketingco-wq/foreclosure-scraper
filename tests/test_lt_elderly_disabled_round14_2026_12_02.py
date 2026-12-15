@@ -77,6 +77,9 @@ def test_union_exemption_candidate_field_is_institutional_not_personal():
     does not map it (there is no personal-exemption field to map) -- pin that it stays unmapped
     on this county's map dict, the same discipline test_parcel_cache_union_vacant_lot_2026_12_02
     already applies to LAND_TYPE/FMV_IMPRV for the sibling vacant_lot column."""
-    m = pc.PARCEL_LAYERS["Union"]["map"]
+    # Union SC RELOCATED 2026-12-15 (commit a6c0b17b): PARCEL_LAYERS["Union"] was hijacking
+    # the NC OneMap default; moved to SC_DUAL_LAYERS["Union"]. That commit updated the sibling
+    # test (named in this docstring) but missed this one.
+    m = pc.SC_DUAL_LAYERS["Union"]["map"]
     assert "DESC1_DESC" not in m.values()
     assert "DESC1_CODE" not in m.values()

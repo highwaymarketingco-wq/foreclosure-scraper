@@ -2952,6 +2952,20 @@ RAW_KEEP = {
     "rentcast": "*",             # valuation.rentcast (main.run, only with RENTCAST_API_KEY)
     # workflow_engine (operator workflow state, like crm): lost at every publish otherwise
     "workflow_status": "*", "workflow_status_at": "*", "workflow_tags": "*", "campaign_queue": "*",
+    # 2026-12-15 audit (tests/test_raw_keep_covers_enrichers.py::test_every_module_raw_key_
+    # survives_publish): 28 real per-source raw keys several scrapers/enrichers write that had
+    # never been added here, silently dropped at every publish since each was written (the
+    # same LiensNC-related-filings bug class this test file's own docstring describes). Each
+    # verified against its own module's source before adding -- not guessed from the name.
+    "alamance_tax_bills": "*", "avenu_insights": "*", "book": "*", "case_type": "*",
+    "county_deed_ref_check": "*", "dare_delinquent_tax": "*", "date": "*",
+    "davie_delinquent_tax": "*", "doc_no": "*", "file_date": "*", "fraud_signals": "*",
+    "gaston_exclusion": "*", "greenville_tax_history": "*", "kind": "*",
+    "marion_tax_sale_advertisement": "*", "nc_ecourts_authenticated": "*", "page": "*",
+    "parties_raw": "*", "pasquotank_tax_lien": "*", "recordhub": "*",
+    "richland_polaris_obituary_search": "*", "richland_sealed_bid": "*", "row": "*",
+    "sc_dor_tax_lien": "*", "sc_richland_probate": "*", "unit_count": "*",
+    "watauga_delinquent_tax": "*", "yancey_cama": "*",
 }
 
 
@@ -5686,7 +5700,8 @@ def patch_existing_rows(patches: dict[str, dict], summary: dict,
 
     # UNSAFE-IDENTITY GUARD (2026-11-06, found live on Guilford NC, scripts/backfill_jail_rosters.py;
     # refined 2026-11-23, found live on NC incarceration backfill -- a url: key is only unsafe when
-    # it actually matches MORE THAN ONE row on this board, not merely for having a "url:" prefix).
+    # it actually matches MORE THAN ONE row on this board, not merely for having a "url:" prefix;
+    # extended 2026-12-15 to addr: keys and a narrow case: variant for the same reason, see below).
     # Listing.dedupe_key() falls back to f"url:{source_url}" when a row has no
     # parcel_id/street_address/case_number. That fallback is NOT always a per-listing identity -- a
     # generic portal-root source_url can be (and was, on Guilford) shared by thousands of unrelated
@@ -5698,8 +5713,8 @@ def patch_existing_rows(patches: dict[str, dict], summary: dict,
     # (jail-roster-sourced, not yet parcel-matched) has no identity but its own docket URL. The
     # real danger is multiplicity, exactly the condition duplicate_key_matches already tracks for
     # every other key -- so resolve it the same way: one cheap, read-only pre-pass (same lightweight
-    # construct as the main pass below, no mutation, no write), gated to run only when a url: key
-    # is actually present so every other caller pays nothing for this.
+    # construct as the main pass below, no mutation, no write), gated to run only when a weak-identity
+    # key (url: or addr:) is actually present so every other caller pays nothing for this.
     if not patches:
         return {"existing": None, "patches": 0, "matched": 0, "applied": 0, "not_found": 0,
                 "duplicate_key_matches": 0, "written": False, "total_after": None,
@@ -5707,10 +5722,90 @@ def patch_existing_rows(patches: dict[str, dict], summary: dict,
 
     _raise_if_board_too_large_to_patch(docs)
 
-    url_keys = [k for k in patches if k.startswith("url:")]
+    # EXTENDED TO THE ZIP-LESS addr: VARIANT ONLY (2026-12-15, found read-only against the real
+    # board: Greenville/York/Lexington SC carry ~20 addr: keys / ~50-60 rows where a generic
+    # highway-frontage address with no house number -- "Hwy 276", "Hwy 21 S", "White Horse Rd"
+    # -- is shared by 2-4 GENUINELY DISTINCT real properties, not a duplicate of one. Exact same
+    # shape as the url: fallback risk above, and exactly the defect class _normalize_addr()'s own
+    # docstring already documents from a 2026-09-11 incident -- its fix (preserving the unit/lot
+    # designator) does not help a bare highway name, which has no unit/lot to preserve.
+    #
+    # dedupe_key()'s address branch has TWO sub-variants of very different specificity, and only
+    # the weaker one belongs here: f"addr:{addr}|{zip}" (zip-qualified -- a 5-digit zip narrows
+    # to a small area, so two rows sharing one of these are almost always a genuine duplicate of
+    # ONE real property, which is exactly test_key_matching_more_than_one_row_patches_all_and_
+    # is_flagged_duplicate's own scenario: "7 Shared St"+zip, same property, SHOULD still patch
+    # both) vs f"addr:{addr}|{state}:{county}" (the county-wide fallback used when a row has no
+    # zip yet -- common pre-enrich -- which is what actually produced the Greenville/York/
+    # Lexington false merges: a whole COUNTY sharing one generic street name). Told apart here by
+    # whether the key's locale suffix (after its LAST "|") contains a ":" -- the zip branch never
+    # does (zip_code is a 5-digit string), the county+state branch always does. Blanket-refusing
+    # the zip-qualified variant too would wrongly refuse genuine, correct same-property duplicate
+    # patches -- the exact regression caught by that test when this was first tried unnarrowed.
+    def _is_weak_addr_key(k: str) -> bool:
+        if not k.startswith("addr:"):
+            return False
+        locale = k.rsplit("|", 1)[-1]
+        return ":" in locale
+
+    # EXTENDED TO A NARROW case: VARIANT (2026-12-15, same session as the addr: extension
+    # above -- resolving the open question the first version of that follow-up had explicitly
+    # left for case: keys, "not pre-screened, and not reasoned about at all"). dedupe_key()'s
+    # case: branch is f"case:{state}:{county}:{normalized_case}", used when a row has a
+    # case_number and a county but no parcel_id/street_address. A read-only whole-board census
+    # (913,536 rows) found 44,787 case: keys, only 77 colliding, 157 rows -- a far tighter
+    # identity than addr:/url: ever were, consistent with _normalize_case()'s OWN docstring
+    # ("still don't match -- a 2-vs-4-digit year mismatch could indicate different decades",
+    # i.e. deliberately no fuzzy cross-format collapsing the way parcel:/addr: have). Of those
+    # 77: 75 (97%) are the SAME real case/person -- either an exact duplicate scrape, or the
+    # same legal notice re-published/re-scraped under a different URL (verified: every one of
+    # these 75 has an IDENTICAL defendant name across every colliding row, just a different
+    # source_url/PDF export of the same notice -- statutory multi-week publication requirements
+    # produce exactly this shape). Those 75 are correctly left on the default apply-to-all path.
+    #
+    # But exactly 2 (both from counties_sc's orangeburgscrod.org ROD scraper, case:SC:orangeburg:
+    # 2025000021 and ...2025000002) are GENUINELY DIFFERENT real liens against COMPLETELY
+    # UNRELATED people/entities ("RITTER GEORGE" vs "AL MANIFI YAHYA ABDULLLAH"; "FRAZIER JAMES
+    # JR" vs "SOUTH CAROLINA SURGICAL CENTER") that collide only because that source stores an
+    # ROD INSTRUMENT NUMBER in the case_number field, and Orangeburg's instrument numbering is
+    # NOT unique across its independently-sequenced FederalLiens/MechLiens tables -- the exact
+    # same shape of risk as url:/addr:, just a different underlying cause (a recorder instrument
+    # number misplaced into case_number, not a generic/placeholder value). Distinguished from a
+    # real STATE court case number by SC/NC's own numbering convention: every genuine state-court
+    # case embeds a letter-based type code (cp, e, m, t, ...); Orangeburg's recorder instrument
+    # numbers do not. Of the 19 colliding keys with 2+ distinct defendant/url signatures (the
+    # plausible-problem candidates), 17 carry a letter and 2 are pure digits -- checked all 19
+    # directly: 17/17 letter-containing are genuine same-case collisions (correctly NOT flagged
+    # by this rule), 2/2 pure-digit are the real Orangeburg problem (correctly flagged).
+    #
+    # ONE KNOWN, ACCEPTED IMPRECISION (found by also checking every OTHER pure-digit colliding
+    # key, not just the 19-signature subset above): a third exists, case:NC:mitchell:2603052
+    # (source national.courtlistener_bankruptcy -- a federal bankruptcy adversary docket; unlike
+    # SC/NC state civil filings, a federal docket number carries no letter type code). Its 2
+    # colliding rows are an EXACT duplicate scrape (identical defendant "Ferreira v. Presley Oaks
+    # Apartments" AND identical source_url on both) -- one of the 75 genuinely safe same-case
+    # collisions above, not a cross-contamination risk. This rule flags it anyway, since it only
+    # looks at digit-vs-letter, never at whether a given collision is actually unsafe -- so that
+    # one key's patch is needlessly refused rather than applied. Not fixed, deliberately: the
+    # only cheap way to recover it would be trusting `defendant`-field equality (a soft, scraped
+    # text field, not a validated identity) to decide a SAFETY question, which could silently
+    # create a false NEGATIVE the next time two different people are scraped with generic/blank
+    # defendant text -- a strictly worse failure than the one traded away. Net result, verified
+    # against every real collision that exists on the board today, not just a sample: zero false
+    # NEGATIVES (no letter-containing collision is ever a real problem) and exactly one false
+    # POSITIVE, in the same safe direction (needlessly refuses, never wrongly applies) every
+    # other guard in this function already accepts for url:/addr:.
+    def _is_weak_case_key(k: str) -> bool:
+        if not k.startswith("case:"):
+            return False
+        case_part = k.rsplit(":", 1)[-1]
+        return bool(case_part) and not any(ch.isalpha() for ch in case_part)
+
+    weak_identity_keys = [k for k in patches
+                          if k.startswith("url:") or _is_weak_addr_key(k) or _is_weak_case_key(k)]
     unsafe_identity_skipped: list = []
-    if url_keys and _board_file_present(listings_path):
-        url_key_set = set(url_keys)
+    if weak_identity_keys and _board_file_present(listings_path):
+        weak_identity_key_set = set(weak_identity_keys)
         match_counts: collections.Counter = collections.Counter()
         for rec in _iter_board_records(docs):
             if not isinstance(rec, dict):
@@ -5720,9 +5815,9 @@ def patch_existing_rows(patches: dict[str, dict], summary: dict,
                 key = light.dedupe_key()
             except Exception:  # noqa: BLE001 - too malformed to key is simply unmatched
                 continue
-            if key in url_key_set:
+            if key in weak_identity_key_set:
                 match_counts[key] += 1
-        unsafe_identity_skipped = sorted(k for k in url_keys if match_counts.get(k, 0) > 1)
+        unsafe_identity_skipped = sorted(k for k in weak_identity_keys if match_counts.get(k, 0) > 1)
         if unsafe_identity_skipped:
             patches = {k: v for k, v in patches.items() if k not in unsafe_identity_skipped}
 

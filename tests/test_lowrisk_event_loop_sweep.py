@@ -102,19 +102,13 @@ async def test_cherokee_fetch_does_not_block_on_a_slow_media_response():
         await asyncio.sleep(0.05)
         return "[]"  # empty media list -> clean early return, no PDF fetch needed
 
-    async def _drain_fetch():
-        # fetch() is an async generator (it `yield`s Listings further down for
-        # the PDF-row case); consuming it fully is the async equivalent of
-        # awaiting a coroutine for this race.
-        scraper = CherokeeDelinquentTaxScraper()
-        async for _ in scraper.fetch():
-            pass
-
     with patch(
         "foreclosure_scraper.scrapers.counties_sc.cherokee_delinquent_tax.get_text",
         side_effect=_slow_get_text,
     ):
-        n = await _race_heartbeat(_drain_fetch())
+        # fetch() is a plain coroutine (no `yield` anywhere in this module) -- same
+        # shape as the williams_auctions test just above, which awaits it directly.
+        n = await _race_heartbeat(CherokeeDelinquentTaxScraper().fetch())
 
     assert n > 3, f"only {n} heartbeats ticked -- event loop was blocked"
 
