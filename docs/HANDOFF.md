@@ -941,6 +941,18 @@ Four files a running job owns are shipped as patches, not applied: `run_daily_vi
 
     Net for this batch: 3 of 4 genuinely new, all confirmed dead by direct crawl of the real official site(s); 1 of 4 reused an existing, stronger-than-usual documented finding (a confirmed wall, not just an absence) with no wasted re-investigation.
 
+102. **DONE (2026-12-15) — jail_booking, next batch: Washington NC (1,315), Calhoun SC (1,216), Granville NC (1,164), Robeson NC (1,122). 1 of 4 already documented; the other 3 are new and now confirmed dead via direct site navigation.**
+
+    **Calhoun SC: already in the same 4-round dead-end list** (`jail_bookings.py` lines ~790-791), and specifically got the bonus "Orangeburg-Calhoun Regional Detention Center" shared-facility check (lines 800-804) — more thorough than most of the list's other entries. No new research spent.
+
+    **Washington NC: genuinely new, now confirmed dead.** `washconc.org`'s Sheriff's Office page lists "Detention" only as a phone-contact line (252-793-1107) within the Sheriff's page itself — there is no separate Detention Center department page. Confirmed via the site's full department list (27 departments): "Sheriff's Office" is the only law-enforcement-adjacent entry, no "Detention Center" of its own.
+
+    **Granville NC: genuinely new, now confirmed dead.** `granvillecounty.org` has a real, detailed Detention Center division page (visitation hours, inmate mail, sending money) under the Sheriff's Office's own "Divisions" nav — but the only outbound link is `jailatm.com`, a third-party deposit/commissary vendor, not a roster. The site's own search for "inmate roster" returned 32 results; the ones checked were all job postings (Detention Officer, Detention Center Administrator, etc.) and the same Detention Center page already found — no roster tool anywhere.
+
+    **Robeson NC: genuinely new, now confirmed dead — and sits behind a soft Cloudflare JS challenge worth flagging for any future scraper attempt.** `robesoncountysonc.gov` initially served a "Just a moment..." HTTP 403 Cloudflare challenge page, which the browser passed through automatically to the real content (a JS-only check, not a hard CAPTCHA) — any httpx-style fetch attempt on this one would need to handle that. The real Detention page lists real staff and visitation/commissary details (`jailpackstore.com`, vendor-only), and the site's full division list (Administration, Patrol, SWAT, Drug Enforcement, Juvenile, K-9s, etc. — over 20 divisions) has no "Inmate Search" or roster entry anywhere.
+
+    Net for this batch: 3 of 4 genuinely new, all confirmed dead by direct crawl of the real official site(s); 1 of 4 reused existing documented history (already more thorough than typical) with no wasted re-investigation.
+
 Retained from the previous edition. Re-probe before believing a "dead" entry (`docs/MASTER_GAPS_WALLS_AND_MANUAL_LANES.md` rule 4).
 
 - PACER: paid. CourtListener covers bankruptcy.
