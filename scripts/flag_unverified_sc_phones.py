@@ -18,18 +18,29 @@ liensnc_filing is the owner's own phone and is kept. The phone value is never re
     python scripts/flag_unverified_sc_phones.py              # dry run: streams the board, counts only
     python scripts/flag_unverified_sc_phones.py --json out.json
     python scripts/flag_unverified_sc_phones.py --limit 20000   # smoke test on the first rows
-    python scripts/flag_unverified_sc_phones.py --apply      # ONLY board process (about 3 GB)
+    python scripts/flag_unverified_sc_phones.py --apply      # ONLY board process
 
 The dry run reads docs/listings.json.gz through board_stream.iter_board_rows (about 8 seconds,
 about 300 MB), keeps counters and the ~1,700 xref phone blocks, then scans the cached NC voter
 files once for just those names. It never calls load_board or write_artifact.
 
---apply follows scripts/resolve_anderson_from_roll.py: board_lock, load_board, mutate,
-write_artifact. Run it as the only board process, never beside another board writer.
+REWRITTEN 2026-12-14: --apply used to call load_board() (the whole board) unconditionally --
+the same OOM risk fixed the same day in backfill_sc_divorce.py and others; see that script's
+docstring for the board-size numbers. flag_unverified_xref_phones()/flag_lane_phones() are
+pure per-row (no cross-row ranking or cap) and already idempotent and self-targeting -- each
+only touches a listing whose owner_phone/free_phones already carries a block it cares about,
+so passing them a pre-filtered subset instead of the whole board changes nothing about which
+rows get stamped or what the verdicts are. --apply now streams once, builds a Listing only for
+a row _xref_blocks()/the lane check would look at anyway, calls both library functions
+UNCHANGED on that subset, then diffs and patches via patch_existing_rows() -- carrying each
+row's FULL, real owner_phone block (and free_phones list, if touched), not a partial dict:
+both functions mutate the existing dict/list in place, and patch_existing_rows() merges raw
+only one level deep, so a partial patch there would silently destroy sibling fields.
 """
 from __future__ import annotations
 
 import argparse
+import copy
 import itertools
 import json
 import sys
@@ -41,8 +52,33 @@ REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "src"))
 
 import foreclosure_scraper.enrichment_sc_phone as G  # noqa: E402
+from foreclosure_scraper.board_stream import iter_board_rows  # noqa: E402
+from foreclosure_scraper.models import Listing  # noqa: E402
+from foreclosure_scraper.web_artifact import board_lock, patch_existing_rows  # noqa: E402
 
 SEGMENTS = ("SC", "SC_HOT", "SC_WARM", "NC", "NC_no_liensnc", "NC_liensnc", "NC_HOT", "NC_WARM")
+_IDENTITY_FIELDS = ("state", "county", "parcel_id", "street_address", "zip_code",
+                    "case_number", "source_url")
+
+
+def _dedupe_key(li) -> str | None:
+    try:
+        return li.dedupe_key()
+    except Exception:  # noqa: BLE001 - a row too malformed to key is simply skipped
+        return None
+
+
+def _is_candidate(raw: dict) -> bool:
+    """Cheap pre-filter: would flag_unverified_xref_phones() or flag_lane_phones() look at
+    this row at all? Reuses the real _xref_blocks() rather than re-deriving its source/
+    matched_name/fuzzy-tier logic, so this can never drift from what the gate itself checks."""
+    op = raw.get("owner_phone")
+    if isinstance(op, dict) and op.get("phone"):
+        return True
+    fp = raw.get("free_phones")
+    if isinstance(fp, list) and any(isinstance(e, dict) and e.get("phone") for e in fp):
+        return True
+    return bool(G._xref_blocks(raw))
 
 
 def _segments(state: str, liens: bool, tier: str) -> list[str]:
@@ -264,30 +300,62 @@ def _print(m: dict) -> None:
 
 
 def _apply() -> int:
-    from foreclosure_scraper.web_artifact import board_lock, load_board, write_artifact
+    docs = REPO / "docs"
+    targets: list = []
+    keys: list = []
+    befores: list = []
+    scanned = 0
+    for rec in iter_board_rows(docs / "listings.json.gz"):
+        scanned += 1
+        raw = rec.get("raw") if isinstance(rec.get("raw"), dict) else {}
+        if not _is_candidate(raw):
+            continue
+        li = Listing.model_construct(
+            **{k: rec.get(k) for k in _IDENTITY_FIELDS}, source=rec.get("source"),
+            owner_name=rec.get("owner_name"), raw=raw)
+        targets.append(li)
+        keys.append(_dedupe_key(li))
+        befores.append((copy.deepcopy(raw.get("owner_phone")), copy.deepcopy(raw.get("free_phones"))))
 
-    with board_lock(REPO, owner="flag_unverified_sc_phones"):
-        rows = load_board(REPO / "docs")
-        n = len(rows)
-        print(f"board rows: {n:,}", flush=True)
-        xref = G.flag_unverified_xref_phones(rows, apply=True)
-        lane = G.flag_lane_phones(rows, apply=True)
-        print("xref gate:", {k: v for k, v in xref.items() if k not in ("by_county", "reasons")}, flush=True)
-        print("lane rules:", lane, flush=True)
-        assert len(rows) == n, "row count changed, refusing to write"
-        write_artifact(rows, {"flag_unverified_sc_phones": {
+    print(f"board rows: {scanned:,}; candidates with a phone block to check: {len(targets):,}", flush=True)
+    xref = G.flag_unverified_xref_phones(targets, apply=True)
+    lane = G.flag_lane_phones(targets, apply=True)
+    print("xref gate:", {k: v for k, v in xref.items() if k not in ("by_county", "reasons")}, flush=True)
+    print("lane rules:", lane, flush=True)
+
+    key_counts: dict = {}
+    for k in keys:
+        if k is not None:
+            key_counts[k] = key_counts.get(k, 0) + 1
+    patches: dict = {}
+    for li, key, (before_op, before_fp) in zip(targets, keys, befores):
+        changed: dict = {}
+        if li.raw.get("owner_phone") != before_op:
+            changed["owner_phone"] = li.raw.get("owner_phone")
+        if li.raw.get("free_phones") != before_fp:
+            changed["free_phones"] = li.raw.get("free_phones")
+        if not changed or key is None or key_counts.get(key, 0) > 1:
+            continue
+        patches[key] = {"raw": changed}
+
+    if not patches:
+        print("\nnothing to stamp (0 changed blocks on a safely-identified, unique board row).")
+        return 0
+
+    with board_lock(REPO, owner="flag_unverified_sc_phones", wait=3600, poll=10):
+        result = patch_existing_rows(patches, {"flag_unverified_sc_phones": {
             "xref_phones": xref["xref_phones"], "corroborated": xref["corroborated"],
             "unverified": xref["unverified"], "contradicted": xref["contradicted"],
             "walled_flagged": lane["walled_flagged"], "agent_tagged": lane["agent_tagged"]}},
-            docs_dir=REPO / "docs")
-        print(f"wrote board: {n:,} rows; {xref['do_not_dial']:,} xref phones flagged do_not_dial, "
-              f"{lane['agent_tagged']:,} agent phones tagged")
+            docs_dir=docs)
+    print(f"wrote {result.get('applied', 0):,} changed rows; {xref['do_not_dial']:,} xref phones flagged "
+          f"do_not_dial, {lane['agent_tagged']:,} agent phones tagged; board rows scanned: {scanned:,}")
     return 0
 
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--apply", action="store_true", help="stamp the board (board_lock + load_board + write_artifact)")
+    ap.add_argument("--apply", action="store_true", help="stamp the board (streamed: board_lock + patch_existing_rows)")
     ap.add_argument("--json", metavar="PATH", help="also write the dry-run counters as JSON")
     ap.add_argument("--limit", type=int, help="dry run on only the first N rows (smoke test)")
     ap.add_argument("--voter-dir", metavar="DIR", help="NC voter files to check against (default data/ncvoter)")

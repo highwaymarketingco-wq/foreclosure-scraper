@@ -672,13 +672,20 @@ def test_script_dry_run_counts_by_lane_verdict_and_segment(tmp_path, monkeypatch
     script._print(m)                                                        # the report renders
 
 
-def test_script_apply_holds_the_lock_stamps_the_rows_and_writes_once(monkeypatch):
-    """--apply wiring with fakes for board_lock / load_board / write_artifact: nothing real is touched."""
+def test_script_apply_holds_the_lock_streams_and_patches_once(monkeypatch):
+    """--apply wiring with fakes for iter_board_rows / board_lock / patch_existing_rows: nothing
+    real is touched. REWRITTEN 2026-12-14 alongside the script itself: --apply no longer calls
+    load_board()/write_artifact() (module-level now, not looked up on web_artifact at call time
+    the way the old lazy-import _apply() did), so this fakes the script's OWN bound names."""
     import contextlib
-    import foreclosure_scraper.web_artifact as wa
-    rows = [_listing(owner="SMITH JOHN A", raw={"owner_phone": _xref()}),
-            _listing(owner="ROE RICHARD", raw={"owner_phone": {"phone": FMT, "source": "homeharvest_agent"}}),
-            _listing(owner="POE PAT", raw={"owner_phone": {"phone": FMT, "source": "free_people_search"}})]
+    rows = [
+        _row("SC", "Spartanburg", "SMITH JOHN A", "sc.a",
+             {"owner_phone": _xref()}) | {"source_url": "https://example.test/1"},
+        _row("SC", "Anderson", "ROE RICHARD", "sc.a",
+             {"owner_phone": {"phone": FMT, "source": "homeharvest_agent"}}) | {"source_url": "https://example.test/2"},
+        _row("SC", "Pickens", "POE PAT", "sc.a",
+             {"owner_phone": {"phone": FMT, "source": "free_people_search"}}) | {"source_url": "https://example.test/3"},
+    ]
     events = []
 
     @contextlib.contextmanager
@@ -689,17 +696,92 @@ def test_script_apply_holds_the_lock_stamps_the_rows_and_writes_once(monkeypatch
         finally:
             events.append(("unlock", owner))
 
-    monkeypatch.setattr(wa, "board_lock", fake_lock)
-    monkeypatch.setattr(wa, "load_board", lambda docs: (events.append(("load", str(docs))), rows)[1])
-    monkeypatch.setattr(wa, "write_artifact",
-                        lambda listings, summary, docs_dir=None: (events.append(("write", summary)), None)[1])
+    captured = {}
+
+    def fake_patch(patches, summary, docs_dir=None):
+        events.append(("patch", summary))
+        captured["patches"] = patches
+        return {"applied": len(patches)}
+
     script = _load_script()
+    monkeypatch.setattr(script, "iter_board_rows", lambda path: iter(copy.deepcopy(rows)))
+    monkeypatch.setattr(script, "board_lock", fake_lock)
+    monkeypatch.setattr(script, "patch_existing_rows", fake_patch)
     monkeypatch.setattr(G, "_DEFAULT_INDEX", _index(_rec()))                # never scan the real voter files
     assert script._apply() == 0
-    assert [e[0] for e in events] == ["lock", "load", "write", "unlock"]
+    assert [e[0] for e in events] == ["lock", "patch", "unlock"]
     assert events[0][1] == "flag_unverified_sc_phones"
-    summary = events[2][1]["flag_unverified_sc_phones"]
+    summary = events[1][1]["flag_unverified_sc_phones"]
     assert (summary["xref_phones"], summary["unverified"], summary["agent_tagged"], summary["walled_flagged"]) == (1, 1, 1, 1)
-    assert rows[0].raw["owner_phone"]["do_not_dial"] is True and rows[0].raw["owner_phone"]["phone"] == FMT
-    assert rows[1].raw["owner_phone"]["role"] == "agent"
-    assert rows[2].raw["owner_phone"]["do_not_dial"] is True
+
+    patches = captured["patches"]
+    assert len(patches) == 3                                   # all three rows got a real change
+    by_source = {p["raw"]["owner_phone"].get("source"): p["raw"]["owner_phone"] for p in patches.values()}
+    xref_patch = by_source["ncsbe_voter_xref"]
+    assert xref_patch["do_not_dial"] is True and xref_patch["phone"] == FMT   # full block, not a partial one
+    assert xref_patch["identity_check"] == "unverified" and xref_patch["match"] == "nc_xref:SMITH,JOHN"
+    agent_patch = by_source["homeharvest_agent"]
+    assert agent_patch["role"] == "agent" and agent_patch["phone"] == FMT
+    walled_patch = by_source["free_people_search"]
+    assert walled_patch["do_not_dial"] is True and walled_patch["phone"] == FMT
+
+
+def test_apply_never_calls_patch_existing_rows_when_nothing_qualifies(monkeypatch):
+    """A row with no phone at all is never built into a Listing or touched."""
+    rows = [_row("SC", "Spartanburg", "NO PHONE", "sc.a", {})]
+    script = _load_script()
+    monkeypatch.setattr(script, "iter_board_rows", lambda path: iter(copy.deepcopy(rows)))
+    monkeypatch.setattr(G, "_DEFAULT_INDEX", _index())
+
+    def _boom(*a, **kw):
+        raise AssertionError("patch_existing_rows must not be called when nothing qualifies")
+
+    monkeypatch.setattr(script, "patch_existing_rows", _boom)
+    monkeypatch.setattr(script, "board_lock", _boom)
+    assert script._apply() == 0
+
+
+def test_apply_shared_dedupe_key_drops_both_candidates(monkeypatch):
+    """Two candidates with the same identity (same dedupe_key) are both skipped rather
+    than guessing which one a patch belongs to -- same collision guard as every other
+    streamed board-writer fixed today."""
+    import contextlib
+    dup = {"state": "SC", "county": "Spartanburg", "owner_name": "A", "source": "sc.a",
+           "source_url": "https://example.test/dup",
+           "raw": {"owner_phone": {"phone": FMT, "source": "homeharvest_agent"}}}
+    rows = [dup, copy.deepcopy(dup)]
+    script = _load_script()
+    monkeypatch.setattr(script, "iter_board_rows", lambda path: iter(copy.deepcopy(rows)))
+    monkeypatch.setattr(G, "_DEFAULT_INDEX", _index())
+
+    @contextlib.contextmanager
+    def fake_lock(root, owner="", **kw):
+        yield
+
+    def _boom(*a, **kw):
+        raise AssertionError("patch_existing_rows must not be called with zero patches")
+
+    monkeypatch.setattr(script, "board_lock", fake_lock)
+    monkeypatch.setattr(script, "patch_existing_rows", _boom)
+    assert script._apply() == 0
+
+
+def test_dry_run_still_streams_unchanged(monkeypatch):
+    """main() without --apply must take the measure()/_print() path, never _apply()."""
+    import sys
+    script = _load_script()
+
+    def _boom():
+        raise AssertionError("main() without --apply must not call _apply()")
+
+    monkeypatch.setattr(script, "_apply", _boom)
+    monkeypatch.setattr(script, "measure", lambda limit=None, voter_dir=None: {
+        "rows_seg": {}, "before": {}, "after": {}, "after_strict": {}, "other_only": {},
+        "any_usable": {}, "phones_by_source": {}, "blocked_by": {}, "xref_verdict_by_seg": {},
+        "xref_verdict_by_source": {}, "already_stamped": {}, "xref_mail_state": {},
+        "xref_nc_mailing": {}, "xref_prior_nc_mailing_tag": {},
+        "gate": {"xref_phones": 0, "corroborated": 0, "unverified": 0, "contradicted": 0,
+                 "do_not_dial": 0, "reasons": {}, "by_county": {}},
+        "samples": [], "voter_files_scanned": 0, "voter_rows_scanned": 0, "rows_read": 0})
+    monkeypatch.setattr(sys, "argv", ["flag_unverified_sc_phones.py"])
+    assert script.main() == 0
