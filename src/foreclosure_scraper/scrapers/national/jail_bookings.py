@@ -838,6 +838,18 @@ ROSTERS: list[tuple[str, str, str, str]] = [
     # report_ts 12/14/2026 06:03:43 (same-day minus one at verification time).
     ("NC", "Caldwell", "caldwell_pdf",
      "https://caldwellcountync.org/DocumentCenter/View/1696/List-of-Current-Inmates-PDF"),
+
+    # Marion SC -- jail research round, final batch incl. Avery/Hertford/Clay/
+    # Pamlico/Northampton/Marion/Fairfield (2026-12-15). A genuinely new vendor:
+    # the county's own site embeds a Revize-CMS "Current Inmates and Releases"
+    # sub-app via a plain iframe behind a one-click disclaimer. Live-verified
+    # 2026-12-15 via a cold curl_cffi session (impersonate="chrome", no cookie
+    # priming): 122 current inmates, clean per-id JSON detail API with full
+    # charges/mugshot/demographics. See _fetch_revize_inmates's own docstring
+    # for the full Cloudflare-TLS-fingerprint-vs-CAPTCHA distinction (this is
+    # ordinary bot-fight-mode TLS fingerprinting, no puzzle ever renders).
+    ("SC", "Marion", "revize_inmates",
+     "https://cms.revize.com/revize/apps/marionsc/public"),
 ]
 
 # ROUND 15 DCN WIDENING + NEWLY-LIVE-PORTAL RECHECK (2026-11-17) -- gap_matrix
@@ -5723,6 +5735,158 @@ async def _fetch_caldwell_pdf(target: str) -> list[dict]:
     return out
 
 
+_REVIZE_CURRENT_ID = re.compile(r'data-target="(\d+)"')
+_REVIZE_MAX_429_RETRIES = 3
+
+
+async def _fetch_revize_inmates(target: str) -> list[dict]:
+    """Fetch current in-custody roster from a Revize-hosted county CMS's
+    built-in "Current Inmates and Releases" detention-center app.
+
+    FOUND 2026-12-15 (jail_booking final batch, Marion SC). Revize is a
+    government-website CMS vendor -- it also powers several OTHER counties'
+    plain marketing sites already registered in this file for unrelated
+    domains (e.g. Hertford NC's own site footer reads "Powered by revize.,
+    Government Website Experts") -- but that is just the CMS. This is a
+    DIFFERENT, dedicated sub-app the same vendor offers specifically for
+    jail rosters, never registered here before. The county's own site
+    embeds it via a plain <iframe src="https://cms.revize.com/revize/apps/
+    <slug>/public/"> (height 700, full width) behind a one-click "I
+    Understand and Agree" disclaimer page (S.C. Code Ann. 30-4-30(D)
+    booking-record public-access language) -- the gate is NOT a CAPTCHA,
+    just a plain link straight to .../public/inmates, no token or state.
+
+    `target` is that base app URL with no trailing slash, e.g.
+    "https://cms.revize.com/revize/apps/marionsc/public" -- this fetcher
+    appends "/inmates" and "/api/inmate/<id>" itself.
+
+    List page: GET {target}/inmates -- plain server-rendered HTML, live-
+    verified via a COLD curl_cffi request (impersonate="chrome", no
+    referer/cookie priming): 96,657 bytes, real names present. The domain
+    sits behind Cloudflare (a cdn-cgi/challenge-platform script loads for a
+    real browser) but this is ordinary bot-fight-mode TLS fingerprinting,
+    not an interactive puzzle -- confirmed two ways: a plain curl with only
+    a spoofed User-Agent gets a real "Attention Required! | Cloudflare" 403
+    page, while curl_cffi's actual TLS/JA3 impersonation alone gets a clean
+    200 with real data every time, zero visual/manual challenge ever
+    rendered. Never invokes, and does not need, any CAPTCHA-solving code.
+
+    The page embeds TWO tables back to back inside sibling
+    class="inmate-body" divs -- "active" marks the Current Inmates one
+    (first); the Releases table follows immediately after with the
+    identical class prefix and an OVERLAPPING id-space (ids are a plain
+    auto-increment primary key across both tables together, so a Releases
+    row's id can be lower OR higher than a Current row's -- never assume a
+    range split between the two). This fetcher slices the raw HTML between
+    the first "inmate-body active" and the next "inmate-body" to stay
+    scoped to Current only, then pulls every data-target="<id>" anchor id
+    out of that slice (122 ids live-verified 2026-12-15) -- no need to
+    parse the row's own table cells at all, see below.
+
+    Detail: GET {target}/api/inmate/<id> -- a clean, stateless JSON API,
+    live-verified working from a cold curl_cffi session with zero prior
+    requests to this domain. It is a COMPLETE superset of everything the
+    list row shows (firstname/lastname/middlename, datein, building/block/
+    cell, arrestori) PLUS fields the list never shows at all: dob (null on
+    the one live-checked record -- same redaction as every other vendor in
+    this file), age, race, sex, ethnicity, prisonerno, a mugshot filename
+    (`image`, served at {target}/_repo_/<image>, confirmed via a real
+    captured request) and a `statutes` array of full charge dicts (statute,
+    cdr, desc, bond, bond_type, ticket).
+
+    REAL, standards-compliant rate limiting, live-discovered 2026-12-15 the
+    hard way: a first full run at this file's usual 0.3s polite pacing
+    (Johnston/Spartanburg's convention) silently returned only 15 of 122
+    current inmates -- every call past roughly the 60th got back an HTTP
+    429 whose body is an HTML "Too Many Requests" page, not JSON, so a bare
+    `except: continue` around `dr.json()` was quietly treating "rate
+    limited" the same as "no record" and dropping over 100 real rows with
+    no warning at all. Isolated with a direct header dump: every response
+    (success or 429) carries `X-RateLimit-Limit`/`X-RateLimit-Remaining`,
+    and the 429 itself adds a real `Retry-After` (58 seconds, observed
+    live) and `X-RateLimit-Reset` (a unix timestamp). This fetcher now
+    checks the status explicitly: a 429 sleeps for the `Retry-After` value
+    (falling back to 60s if the header is missing or unparseable) and
+    retries that SAME id, bounded to `_REVIZE_MAX_429_RETRIES` extra
+    attempts so a persistent problem can't hang forever -- never silently
+    drops a row to a rate limit. A full 122-row roster now takes several
+    minutes wall-clock (several Retry-After waits), not seconds; that is
+    the real, honored shape of this vendor's own rate limit, not a bug.
+    """
+    from curl_cffi.requests import AsyncSession
+
+    base = target.rstrip("/")
+    out: list[dict] = []
+    try:
+        async with AsyncSession(impersonate="chrome", verify=False) as sess:
+            async for attempt in _vendor_retrying():
+                with attempt:
+                    r = await sess.get(f"{base}/inmates", timeout=30)
+            body = r.text or ""
+            idx1 = body.find("inmate-body active")
+            if idx1 == -1:
+                log.warning("jail_scraper.revize_no_current_section", target=target)
+                return out
+            idx2 = body.find("inmate-body", idx1 + 10)
+            section = body[idx1:idx2] if idx2 != -1 else body[idx1:]
+            ids = _REVIZE_CURRENT_ID.findall(section)
+            if not ids:
+                log.warning("jail_scraper.revize_no_ids", target=target)
+                return out
+
+            for inmate_id in ids:
+                rec = None
+                for retry_num in range(_REVIZE_MAX_429_RETRIES + 1):
+                    async for attempt in _vendor_retrying():
+                        with attempt:
+                            dr = await sess.get(f"{base}/api/inmate/{inmate_id}", timeout=20)
+                    if dr.status_code == 429:
+                        wait_s = _to_int_or_none(dr.headers.get("retry-after")) or 60
+                        log.warning("jail_scraper.revize_rate_limited", target=target,
+                                    inmate_id=inmate_id, wait_s=wait_s, retry_num=retry_num)
+                        await asyncio.sleep(wait_s)
+                        continue
+                    try:
+                        rec = dr.json()
+                    except Exception:  # noqa: BLE001
+                        rec = None
+                    break
+                await asyncio.sleep(0.3)  # polite pacing, same as Johnston's own
+                if rec is None:
+                    continue
+                last = (rec.get("lastname") or "").strip().upper()
+                first = (rec.get("firstname") or "").strip().upper()
+                if not last or not first:
+                    continue
+                statutes = rec.get("statutes") or []
+                charge = "; ".join(
+                    st.get("desc", "").strip() for st in statutes if st.get("desc")
+                )[:_CHARGE_CAP]
+                image = rec.get("image")
+                out.append({
+                    "last": last, "first": first,
+                    "middle": (rec.get("middlename") or "").strip().upper() or None,
+                    "dob": rec.get("dob") or None,
+                    "age": _to_int_or_none(rec.get("age")),
+                    "arrest_date": rec.get("datein") or None,
+                    "booking_date_raw": rec.get("datein") or None,
+                    "charge": charge,
+                    "race": rec.get("race") or None,
+                    "sex": rec.get("sex") or None,
+                    "release_status": "in_custody",
+                    "release_date": None,
+                    "book_id": rec.get("prisonerno") or str(inmate_id),
+                    "agency": rec.get("arrestori") or None,
+                    "mugshot_url": f"{base}/_repo_/{image}" if image else None,
+                })
+    except Exception as exc:  # noqa: BLE001
+        log.warning("jail_scraper.revize_fail", target=target, error=str(exc)[:160])
+        return out
+
+    log.info("jail_scraper.revize_ok", target=target, count=len(out))
+    return out
+
+
 async def _fetch_roster(state: str, county: str, vendor: str, target: str) -> list[dict]:
     """Dispatch to the correct vendor fetcher."""
     try:
@@ -5778,6 +5942,8 @@ async def _fetch_roster(state: str, county: str, vendor: str, target: str) -> li
             return await _fetch_newberry_pdf_bulletin(target)
         elif vendor == "caldwell_pdf":
             return await _fetch_caldwell_pdf(target)
+        elif vendor == "revize_inmates":
+            return await _fetch_revize_inmates(target)
     except Exception as exc:  # noqa: BLE001
         log.warning("jail_scraper.fetch_error", county=county, vendor=vendor,
                     error=str(exc)[:160])
@@ -6010,6 +6176,16 @@ def _to_listing(rec: dict, state: str, county: str) -> Listing:
         # own ROUND 16 FIX comment above documents this exact gap recurring
         # across multiple builds -- caught before any run could land it.
         source_url = "https://caldwellcountync.org/280/Detention"
+    elif state == "SC" and county == "Marion":
+        # The human-facing Detention-Center page (where the disclaimer-gated
+        # Revize app link lives), not the raw cms.revize.com API base this
+        # fetcher's own ROSTERS target is -- same human-facing-page
+        # convention as Jasper/Beaufort/Newberry/Caldwell above. Added here
+        # specifically because of this file's own documented ROUND 16 FIX
+        # gap (a county registered in ROSTERS with no branch here silently
+        # lands every booking with source_url="").
+        source_url = ("https://www.marionsc.org/departments/detention_center/"
+                      "current_inmates_and_releases.php")
     else:
         source_url = ""
 

@@ -307,6 +307,7 @@ from .scrapers.national.jail_bookings import (
     _fetch_beaufort_mugshots,
     _fetch_newberry_pdf_bulletin,
     _fetch_caldwell_pdf,
+    _fetch_revize_inmates,
 )
 
 log = structlog.get_logger()
@@ -608,6 +609,12 @@ ROSTERS = [
     # report_ts 12/14/2026 06:03:43.
     ("NC", "Caldwell", "caldwell_pdf",
      "https://caldwellcountync.org/DocumentCenter/View/1696/List-of-Current-Inmates-PDF"),
+    # SC Marion -- jail research round, final batch (2026-12-15). Revize-CMS
+    # "Current Inmates and Releases" sub-app, genuinely new vendor. See
+    # _fetch_revize_inmates's own docstring in jail_bookings.py for the full
+    # live-verification detail (122 current inmates, clean per-id JSON API).
+    ("SC", "Marion", "revize_inmates",
+     "https://cms.revize.com/revize/apps/marionsc/public"),
 ]
 
 # (state, county, vendor, target) for the PER-NAME search vendors — no bulk
@@ -1156,6 +1163,8 @@ async def _load_roster(state: str, county: str, vendor: str, target: str,
         recs = await _fetch_newberry_pdf_bulletin(target)
     elif vendor == "caldwell_pdf":
         recs = await _fetch_caldwell_pdf(target)
+    elif vendor == "revize_inmates":
+        recs = await _fetch_revize_inmates(target)
     else:
         log.warning("jail.unknown_vendor", county=county, vendor=vendor)
         recs = []
