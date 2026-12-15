@@ -25,7 +25,7 @@ DRY RUN (the default; takes no lock, loads no board, writes nothing)
         uv run python scripts/ingest_new_county_sources.py
         uv run python scripts/ingest_new_county_sources.py --sources its,horry --limit 100
 
-APPLY (`--apply`) -- ONE BOARD PROCESS AT A TIME. load_board is ~2.8 GB on the 8 GB Mac.
+APPLY (`--apply`)
     1. Fetch every selected source IN FULL, before the lock is taken (Catalis alone is hours at its 8 s
        pace, so run it separately: `--sources catalis`). `--harvest PATH` writes the fetched rows to a
        JSON file first, so a failed board write never costs the fetch, and reads it back on the next
@@ -34,14 +34,43 @@ APPLY (`--apply`) -- ONE BOARD PROCESS AT A TIME. load_board is ~2.8 GB on the 8
        anywhere in NC and SC) and, for rows that carry a sale date, main._active_only. A dateless
        standing roll is NOT run through _active_only, because that gate deletes any dateless source
        missing from main.DATELESS_OK_SOURCES (see docs/new_county_sources_2026-09-21.md).
-    3. `with board_lock(...)`: load_board, apply_rows, write_artifact.
+    3. Dedupe the new batch against itself (_dedupe_batch), then `with board_lock(...)`:
+       web_artifact.append_new_rows(fresh, ..., sig_fn=_match_sigs, sig_fields=...) -- streams the
+       existing board ONCE, never materializing it as a list[Listing] or list[dict] (see "BOARD I/O
+       REWRITE" below). `--merge-matches` is the one exception: it still goes through the original
+       load_board/apply_rows/write_artifact path (append_new_rows() is purely additive and cannot fold
+       a new row's fields into a matching existing one) -- confirmed 2026-12-14 via grep that no
+       cron/launchd/wrapper script ever passes this flag, only this script's own unit test, so the
+       exception is narrow and deliberate, not a gap anyone's automation depends on.
 
-apply_rows(rows, new_listings) -> dict   (importable)
+BOARD I/O REWRITE (2026-12-14, closing one of two cluster scripts item 85 deferred as needing
+"real new design work," not just a mechanical port of the day's earlier single-pass pattern):
+--apply used to call load_board() (~2.8 GB on the 8 GB Mac) purely to build apply_rows()'s own
+by_sig index from EVERY existing row -- a real need (the fresh batch must be checked against the
+whole board, not a cheaply pre-filterable subset, since a true duplicate could in principle be
+anywhere), unlike the single-pass scripts fixed earlier today. web_artifact.append_new_rows()
+already exists for exactly "land a small number of new rows without materializing the existing
+board" (see its own docstring), streaming the existing board once and checking each row's
+signature via a cheap model_construct(), one row at a time, immediately discarded -- but its
+default signature set (dedupe._strong_sigs() plus dedupe_key(), unmodified) is NOT a safe
+substitute for apply_rows()'s own _match_sigs(): the default includes _strong_sigs()'s state-wide
+parcel signature ("p"), which apply_rows() deliberately excludes (a short parcel number, such as
+Onslow's "801-154", can equal a parcel in an unrelated county; using the broader default would
+silently treat a genuinely new lead as already on the board -- see
+test_a_short_parcel_in_another_county_does_not_hide_a_new_lead). Fixed with a small, additive
+change to append_new_rows() itself: optional sig_fn/sig_fields parameters, None (the default)
+preserving the exact original behavior for its 50+ other callers (verified: none pass extra
+keyword arguments today). This script now passes sig_fn=_match_sigs (its own existing, narrower
+signature function, unchanged) and sig_fields=_APPEND_SIG_FIELDS + ("raw",) (_match_sigs() needs
+`raw` for a source-specific parcel signature; _APPEND_SIG_FIELDS does not carry it by default).
+
+apply_rows(rows, new_listings) -> dict   (importable; still used directly by --merge-matches)
     Additive only. New rows are deduped among themselves, matched against the board on the repo's own
-    dedupe_key plus dedupe._strong_sigs, and APPENDED when they match nothing. A row that matches an
-    existing one leaves that row untouched (`--merge-matches` folds it in with Listing.merge instead).
-    It never removes or reorders a row, and asserts before returning that every existing row's identity
-    fields are byte-for-byte what they were and that len(rows) == before + added.
+    dedupe_key plus dedupe._strong_sigs (minus its state-wide parcel signature), and APPENDED when
+    they match nothing. A row that matches an existing one leaves that row untouched
+    (`--merge-matches` folds it in with Listing.merge instead). It never removes or reorders a row,
+    and asserts before returning that every existing row's identity fields are byte-for-byte what
+    they were and that len(rows) == before + added.
 
     python scripts/ingest_new_county_sources.py                       # dry run
     python scripts/ingest_new_county_sources.py --apply --sources its,charleston,horry,albemarle,column
@@ -505,23 +534,64 @@ def main(argv: list[str] | None = None) -> int:
         print(f"  dropped {c:,}: {why}")
     if not scoped:
         return 1
-    from foreclosure_scraper.web_artifact import board_lock, load_board, write_artifact
+
+    if args.merge_matches:
+        # --merge-matches is rare and opt-in -- confirmed 2026-12-14 via grep that no cron/
+        # launchd/wrapper script ever passes it, only this script's own unit test. Kept on the
+        # original load_board()-based path: append_new_rows() (used below for the common case)
+        # is purely additive by construction and has no way to fold a new row's fields into a
+        # matching EXISTING one, which is exactly what merge_matches does. Still costs the
+        # ~2.8GB this rewrite exists to avoid elsewhere -- ask for this flag only when you
+        # specifically need the fill-blanks behavior.
+        print("  --merge-matches: using the original load_board()-based path (~2.8GB)")
+        from foreclosure_scraper.web_artifact import board_lock, load_board, write_artifact
+        with board_lock(REPO, owner="ingest_new_county_sources"):
+            rows = load_board(DOCS)
+            print(f"board rows before: {len(rows):,}")
+            stats = apply_rows(rows, scoped, merge_matches=True)
+            for k in ("new_in", "dup_within_new", "matched_untouched", "matched_merged", "added"):
+                print(f"  {k:<20}{stats[k]:>9,}")
+            for src, n in sorted(stats["added_by_source"].items()):
+                print(f"    +{n:>7,}  {src}")
+            assert stats["after"] >= stats["before"], "an ingest must never shrink the board"
+            write_artifact(rows, {
+                "total": stats["after"], "off_footprint_removed": 0,
+                "notes": (f"new county sources ingest 2026-09-21: {stats['new_in']:,} in, "
+                          f"{stats['added']:,} net-new, "
+                          f"{stats['matched_untouched'] + stats['matched_merged']:,} "
+                          f"already on the board. Existing rows untouched."),
+            }, docs_dir=DOCS)
+            print(f"wrote board: {stats['before']:,} -> {stats['after']:,}")
+        return 0
+
+    # Default, streamed path: never materializes the existing board. append_new_rows()
+    # streams it once, checking each existing row against `fresh`'s signatures via a thin
+    # model_construct() (see its own docstring) -- sig_fn=_match_sigs (not the library's
+    # default _append_row_sigs) preserves apply_rows()'s own deliberate exclusion of
+    # dedupe._strong_sigs()'s state-wide parcel signature ("p"): a short parcel number, such
+    # as Onslow's "801-154", can equal a parcel in an unrelated county, and the default
+    # signature set would silently treat a genuinely new lead as already on the board (see
+    # test_a_short_parcel_in_another_county_does_not_hide_a_new_lead). sig_fields adds `raw`,
+    # which _APPEND_SIG_FIELDS does not carry but _match_sigs() needs for its source-parcel
+    # signature.
+    fresh = _dedupe_batch(scoped)
+    print(f"  within-batch dedupe: {len(scoped):,} -> {len(fresh):,}")
+    from foreclosure_scraper.web_artifact import _APPEND_SIG_FIELDS, append_new_rows, board_lock
     with board_lock(REPO, owner="ingest_new_county_sources"):
-        rows = load_board(DOCS)
-        print(f"board rows before: {len(rows):,}")
-        stats = apply_rows(rows, scoped, merge_matches=args.merge_matches)
-        for k in ("new_in", "dup_within_new", "matched_untouched", "matched_merged", "added"):
-            print(f"  {k:<20}{stats[k]:>9,}")
+        stats = append_new_rows(
+            fresh,
+            {"ingest_new_county_sources": f"{len(fresh):,} candidates from {','.join(keys)}"},
+            docs_dir=DOCS, sig_fn=_match_sigs, sig_fields=_APPEND_SIG_FIELDS + ("raw",))
+        print(f"  {'new_in':<20}{len(scoped):>9,}")
+        print(f"  {'dup_within_new':<20}{len(scoped) - len(fresh):>9,}")
+        print(f"  {'matched_untouched':<20}{stats['already_on_board']:>9,}")
+        print(f"  {'added':<20}{stats['added']:>9,}")
         for src, n in sorted(stats["added_by_source"].items()):
             print(f"    +{n:>7,}  {src}")
-        assert stats["after"] >= stats["before"], "an ingest must never shrink the board"
-        write_artifact(rows, {
-            "total": stats["after"], "off_footprint_removed": 0,
-            "notes": (f"new county sources ingest 2026-09-21: {stats['new_in']:,} in, "
-                      f"{stats['added']:,} net-new, {stats['matched_untouched'] + stats['matched_merged']:,} "
-                      f"already on the board. Existing rows untouched."),
-        }, docs_dir=DOCS)
-        print(f"wrote board: {stats['before']:,} -> {stats['after']:,}")
+        if stats["written"]:
+            print(f"wrote board: {stats['existing']:,} -> {stats['total_after']:,}")
+        else:
+            print("nothing to add -- board not touched")
     return 0
 
 

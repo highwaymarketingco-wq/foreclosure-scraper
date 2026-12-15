@@ -218,8 +218,14 @@ def test_every_spec_slug_is_a_registered_scraper():
 # --------------------------------------------------------------------------- the CLI
 
 @pytest.fixture
-def stubs(monkeypatch):
-    """Replace the network fetch and the board writers; record every call."""
+def stubs(monkeypatch, tmp_path):
+    """Replace the network fetch; redirect REPO/DOCS to a scratch repo seeded with one real
+    row, and let board_lock()/append_new_rows()/load_board()/write_artifact() run FOR REAL
+    against it (wrapped only to record which ones fired and in what order) rather than mocking
+    their effects -- append_new_rows() does real streaming dedupe work this script's own
+    correctness depends on (see the module docstring's "BOARD I/O REWRITE" note), so a
+    call-recording mock would not actually exercise it. Returns (calls, docs); read the
+    board's real current state via web_artifact.load_board(docs)."""
     calls: list = []
     import foreclosure_scraper.web_artifact as wa
 
@@ -230,29 +236,53 @@ def stubs(monkeypatch):
                     {"fetched": 2, "kept": 2, "seconds": 0.0, "error": None})
         return go()
 
-    class Lock:
-        def __enter__(self):
-            calls.append(("lock",))
-            return self
+    repo = tmp_path / "repo"
+    docs = repo / "docs"
+    docs.mkdir(parents=True)
+    wa.write_artifact([L(parcel_id="existing-1", source="counties_generic.liensnc")],
+                      {"notes": "seed"}, docs_dir=docs)
+    wa._LOAD_STAMPS.clear()
+    wa._VERIFIED.clear()
 
-        def __exit__(self, *a):
-            calls.append(("unlock",))
+    real_lock, real_append = wa.board_lock, wa.append_new_rows
+    real_load, real_write = wa.load_board, wa.write_artifact
 
-    board: list[Listing] = [L(parcel_id="existing-1", source="counties_generic.liensnc")]
+    def counting_lock(*a, **kw):
+        calls.append(("lock",))
+        cm = real_lock(*a, **kw)
 
-    def fake_load(docs):
+        class _Wrap:
+            def __enter__(self):
+                cm.__enter__()
+                return self
+
+            def __exit__(self, *exc):
+                r = cm.__exit__(*exc)
+                calls.append(("unlock",))
+                return r
+        return _Wrap()
+
+    def counting_load(d):
         calls.append(("load",))
-        return board
+        return real_load(d)
 
-    def fake_write(rows, summary, docs_dir=None):
-        calls.append(("write", len(rows), summary["total"]))
+    def counting_write(rows, summary, docs_dir=None):
+        calls.append(("write", len(rows), summary.get("total")))
+        return real_write(rows, summary, docs_dir=docs_dir)
+
+    def counting_append(new_listings, summary, docs_dir="docs", **kw):
+        calls.append(("append", len(new_listings)))
+        return real_append(new_listings, summary, docs_dir=docs_dir, **kw)
 
     monkeypatch.setattr(ing, "fetch_source", fake_fetch)
     monkeypatch.setattr(ing, "scope_fns", lambda: ((lambda li: True), (lambda li, h, now=None: True)))
-    monkeypatch.setattr(wa, "board_lock", lambda *a, **kw: Lock())
-    monkeypatch.setattr(wa, "load_board", fake_load)
-    monkeypatch.setattr(wa, "write_artifact", fake_write)
-    return calls, board
+    monkeypatch.setattr(ing, "REPO", repo)
+    monkeypatch.setattr(ing, "DOCS", docs)
+    monkeypatch.setattr(wa, "board_lock", counting_lock)
+    monkeypatch.setattr(wa, "load_board", counting_load)
+    monkeypatch.setattr(wa, "write_artifact", counting_write)
+    monkeypatch.setattr(wa, "append_new_rows", counting_append)
+    return calls, docs
 
 
 def test_an_unknown_source_is_refused(capsys):
@@ -260,18 +290,18 @@ def test_an_unknown_source_is_refused(capsys):
 
 
 def test_the_default_is_a_dry_run_that_never_locks_loads_or_writes(stubs, capsys):
-    calls, board = stubs
+    import foreclosure_scraper.web_artifact as wa
+    calls, docs = stubs
     rc = ing.main(["--no-scan", "--sources", "its,horry", "--limit", "7"])
     assert rc == 0
     assert [c[0] for c in calls] == ["fetch", "fetch"]
     assert all(c[2] == 7 for c in calls)                                  # sample limit passed through
-    assert len(board) == 1
+    assert len(wa.load_board(docs)) == 1
     out = capsys.readouterr().out
     assert "DRY RUN" in out and "nothing written" in out
 
 
 def test_a_dry_run_reports_new_versus_on_board_from_one_key_scan(stubs, tmp_path, capsys):
-    calls, board = stubs
     b = tmp_path / "listings.json.gz"
     _write_board(b, [{"state": "NC", "county": "Onslow", "parcel_id": "its-1"}])
     assert ing.main(["--sources", "its", "--board", str(b)]) == 0
@@ -294,31 +324,38 @@ def _one(li):
     return go()
 
 
-def test_apply_fetches_first_then_locks_loads_merges_and_writes(stubs, capsys):
-    calls, board = stubs
+def test_apply_fetches_first_then_locks_and_appends(stubs, capsys):
+    import foreclosure_scraper.web_artifact as wa
+    calls, docs = stubs
     rc = ing.main(["--apply", "--sources", "its,horry"])
     assert rc == 0
     kinds = [c[0] for c in calls]
-    assert kinds == ["fetch", "fetch", "lock", "load", "write", "unlock"]   # fetch BEFORE the lock
-    assert calls[0][2] is None and calls[1][2] is None                       # full fetch, no sample limit
-    assert calls[4] == ("write", 5, 5)                                       # 1 existing + 4 new
-    assert board[0].parcel_id == "existing-1" and len(board) == 5
+    assert kinds == ["fetch", "fetch", "lock", "append", "unlock"]   # fetch BEFORE the lock
+    assert calls[0][2] is None and calls[1][2] is None               # full fetch, no sample limit
+    assert calls[3] == ("append", 4)                                 # its-1/its-2 + horry-1/horry-2
+    rows = wa.load_board(docs)
+    assert {li.parcel_id for li in rows} == {"existing-1", "its-1", "its-2", "horry-1", "horry-2"}
 
 
 def test_apply_writes_a_harvest_and_reuses_it_without_fetching(stubs, tmp_path):
-    calls, board = stubs
+    import foreclosure_scraper.web_artifact as wa
+    calls, docs = stubs
     h = tmp_path / "harvest.json"
     assert ing.main(["--apply", "--sources", "its", "--harvest", str(h)]) == 0
     assert h.exists() and [c[0] for c in calls].count("fetch") == 1
+    assert len(wa.load_board(docs)) == 3                                 # 1 existing + its-1/its-2
     calls.clear()
-    board[:] = board[:1]
     assert ing.main(["--apply", "--sources", "its", "--harvest", str(h)]) == 0
-    assert [c[0] for c in calls].count("fetch") == 0                          # served from the harvest
-    assert len(board) == 3                                                    # rows still land
+    assert [c[0] for c in calls].count("fetch") == 0                     # served from the harvest
+    # The harvest replays the SAME its-1/its-2 rows the first call already landed -- a real
+    # append_new_rows() dedupe check (not a blind-append mock) correctly finds both already on
+    # the board, so nothing new lands the second time. Confirms harvest reuse skips the fetch
+    # AND confirms the dedupe is real, not just recorded as called.
+    assert len(wa.load_board(docs)) == 3
 
 
 def test_apply_with_nothing_fetched_aborts_without_touching_the_board(stubs, monkeypatch):
-    calls, board = stubs
+    calls, docs = stubs
 
     def empty(spec, limit):
         async def go():
@@ -327,7 +364,7 @@ def test_apply_with_nothing_fetched_aborts_without_touching_the_board(stubs, mon
 
     monkeypatch.setattr(ing, "fetch_source", empty)
     assert ing.main(["--apply", "--sources", "its"]) == 1
-    assert not any(c[0] in ("lock", "load", "write") for c in calls)
+    assert not any(c[0] in ("lock", "load", "write", "append") for c in calls)
 
 
 def test_a_failed_scraper_keeps_what_it_had_collected():
@@ -357,11 +394,10 @@ def test_harvest_round_trips_a_listing(tmp_path):
 
 
 def test_apply_without_sources_skips_catalis_but_a_dry_run_includes_it(stubs, capsys):
-    calls, board = stubs
+    calls, docs = stubs
     ing.main(["--no-scan"])
     assert {c[1] for c in calls if c[0] == "fetch"} == set(ing.SPECS)
     calls.clear()
-    board[:] = board[:1]
     ing.main(["--apply"])
     fetched = {c[1] for c in calls if c[0] == "fetch"}
     assert "catalis" not in fetched and fetched == set(ing.SPECS) - {"catalis"}
@@ -375,6 +411,30 @@ def test_a_short_parcel_in_another_county_does_not_hide_a_new_lead():
     rows = [wake]
     stats = ing.apply_rows(rows, [L(parcel_id="801-154", county="Onslow")])
     assert stats["added"] == 1 and stats["matched_untouched"] == 0 and len(rows) == 2
+
+
+def test_the_same_guard_holds_through_main_s_streamed_apply_path(stubs, monkeypatch):
+    """The direct analogue of test_a_short_parcel_in_another_county_does_not_hide_a_new_lead,
+    but exercising main()'s real append_new_rows(sig_fn=_match_sigs) path end to end -- proving
+    the "p" exclusion that apply_rows() guarantees directly is not lost when main() takes the
+    streamed route instead."""
+    import foreclosure_scraper.web_artifact as wa
+    calls, docs = stubs
+
+    def fetch_wake_lookalike(spec, limit):
+        async def go():
+            return ([L(parcel_id="801-154", county="Onslow", source=spec.slug)],
+                    {"fetched": 1, "kept": 1, "seconds": 0.0, "error": None})
+        return go()
+
+    monkeypatch.setattr(ing, "fetch_source", fetch_wake_lookalike)
+    wa.write_artifact([L(parcel_id="801154", county="Wake", source="counties_generic.liensnc")],
+                      {"notes": "wake seed"}, docs_dir=docs)
+
+    assert ing.main(["--apply", "--sources", "its"]) == 0
+    rows = wa.load_board(docs)
+    onslow = [li for li in rows if li.county == "Onslow"]
+    assert len(onslow) == 1 and onslow[0].parcel_id == "801-154"   # added, not hidden
 
 
 def test_the_batch_dedupe_keeps_two_houses_that_share_a_bad_parcel():
