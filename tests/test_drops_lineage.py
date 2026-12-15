@@ -309,7 +309,11 @@ def test_owner_email_of_every_shape():
 def test_email_column_counts_owner_emails_only():
     owner, pos, chk = _second_view(_row(raw={"owner_email": {"best_email": "law@example.test",
                                                              "best_classification": "attorney"}}))
-    assert "email" in owner and "email" not in pos and "email" in chk
+    # checked_columns' 2026-10-19 audit fix (gap_matrix._LIVE_EMAIL_SOURCES): a best_email/
+    # best_classification shape with no live `source` is frozen exhaust from a retired scanner
+    # (enrichment_email_extract/_surface_contacts/_ocr, all retired 2026-10-09) -- never really
+    # checked by a live producer, so it no longer counts as checked either, same as no touch at all.
+    assert "email" in owner and "email" not in pos and "email" not in chk
     owner, pos, _ = _second_view(_row(raw={"owner_email": {"email": "l@example.test", "source": "liensnc_filing"}}))
     assert "email" not in owner and "email" in pos
 
