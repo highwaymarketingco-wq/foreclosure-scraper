@@ -877,6 +877,24 @@ Four files a running job owns are shipped as patches, not applied: `run_daily_vi
 
     **Why this matters beyond one more county**: 2 of the first 3 Logan Blazor counties checked for marriage capability (Cumberland, Cabarrus) have real, substantial indexes going back over a century each; only Catawba (and the separately-checked Hoke) don't. That's a stronger hit rate than a single lucky find — `nc_logan_blazor.py`'s own `COUNTIES` dict has 7 total (Catawba, Cumberland, Union, **Cabarrus**, Chatham, Sampson, Wilkes); Union, Chatham, Sampson, Wilkes have not been checked for this specifically (not in scope of this item — flagging for whoever scopes the actual build, since checking the other 4 first would change the sizing math for one generic Blazor marriage reader covering several counties at once vs. one built just for Cumberland).
 
+98. **DONE (2026-12-15) — full cluster picture for the Logan Blazor platform's marriage/vital capability, closing out the thread items 95/97 opened. Checked the remaining 4 of `nc_logan_blazor.py`'s 7 `COUNTIES` (Union, Chatham, Sampson, Wilkes) the same lightweight way as Cumberland/Cabarrus/Catawba — Index dropdown + coverage dates only, no build. Result: 4 of 7 counties on this one platform have real, live, multi-decade-to-century marriage indexes nobody had found before tonight; the other 3 genuinely don't.**
+
+    **Has a real `Marriage`/`Marriages` index (live-confirmed, this session):**
+    | County | Host | Full index list | Marriage coverage |
+    |---|---|---|---|
+    | Cumberland | `ccrodinternet.org` | All, Land, Births, Deaths, **Marriage** | 03/17/1926 – 12/11/2026 (100 yrs) |
+    | Cabarrus | `cabarrusncrod.org` | All, Land, Births, Delayed Births, Deaths, **Marriage**, Notaries | 09/22/1855 – 12/14/2026 (171 yrs) |
+    | Union | `unionconcrod.org` | Land, Births, Deaths, Delayed Births, **Marriages**, DOT Maps | 01/01/1994 – 12/04/2026 (32 yrs) |
+    | Sampson | `sampsonrod.org` | Land, Births, Deaths, **Marriages** | 01/01/2004 – 12/09/2026 (22 yrs) |
+
+    **325 combined county-years of marriage coverage across these 4** (100+171+32+22), none of it previously known to this project. Cumberland and Cabarrus were both live-tested end-to-end (blank-name, `Instrument Date` sub-tab, `Date Type: License/Record`, a June 2024 window) and both returned real rows (204 and 115 respectively) straight to Index Detail with no name-picking step — Union and Sampson were only checked for the Index dropdown + dates per this round's lighter scope, not search-tested, but share the identical platform/flow so there's no reason to expect otherwise.
+
+    **No marriage/vital index at all (confirmed dead, this session):** Catawba (`catawbarod.org`, Land only, 1984–2026), Chatham (`chathamncrod.org`, Land only, 1987–2026), Wilkes (`wilkesncrod.org`, Land only, 1992–2026).
+
+    **Note on Union specifically**: a sibling session's EARLIER investigation (a different worktree, item 90 in that branch's own HANDOFF) checked Union via a different Logan sub-platform/access path (`rod/logan.py` / `nc_logan_remote.py`-style instrument-type codes on the land-records index) and found no marriage-coded doc type there. That finding and this one don't actually conflict — they're checking two structurally different things on two different systems (an instrument-TYPE code within the land index vs. a wholly separate Marriage INDEX on the Blazor site's own dropdown). This is exactly the "don't assume uniformity across deployments of the same vendor family" lesson this file keeps relearning — Union turned out to have the real capability on the system this session checked, even though it came back negative on the other one.
+
+    **Still not built, same reasoning as item 95**: the Index Detail *list* view carries no party names for marriage rows on any of these (confirmed on Cumberland/Cabarrus; presumed identical UI on Union/Sampson) — names only appear after expanding each row, needing per-row browser automation rather than a cheap httpx sweep, and a new detail parser (not the `Series`/`Reverse Party` shape `nc_logan_blazor.py`'s `parse_detail_sides()` already reads). Scope for an eventual build, if someone takes it: one generic reader/flow covering 4 counties and 325 county-years at once, not 4 separate one-offs — a meaningfully better ROI than when this looked like a single Cumberland-specific find. Passed up to the sibling session as one complete finding rather than trickled out county by county.
+
 Retained from the previous edition. Re-probe before believing a "dead" entry (`docs/MASTER_GAPS_WALLS_AND_MANUAL_LANES.md` rule 4).
 
 - PACER: paid. CourtListener covers bankruptcy.
