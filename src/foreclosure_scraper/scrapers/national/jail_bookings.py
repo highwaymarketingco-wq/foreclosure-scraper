@@ -582,6 +582,16 @@ ROSTERS: list[tuple[str, str, str, str]] = [
     # populated on 100% of rows for _booking_identity's hash fallback.
     ("NC", "Richmond", "dcn_export", "http://webapp01.richmondnc.com/dcn/inmates"),
 
+    # Halifax NC -- same next-batch jail research round as McCormick/Alleghany/Chester
+    # (2026-12-15). ANOTHER zero-new-code dcn_export reuse, found via the Sheriff's own site's
+    # own embedded iframe (hcso-detention-center-inmate-search.html -> iframe src
+    # inmates.halifaxncsheriff.com/dcn/) -- same Southern Software DCN product as Lee/Richmond
+    # above. Confirmed by running the unmodified _fetch_dcn_export live against the real
+    # tenant: 170/170 in-custody records, e.g. ALSTON, ANDREW QUMALO (36/B/M), admitted
+    # 12/08/2026, "PROBATION VIOLATION". Same per-tenant docket_number=None variation as
+    # Richmond (0/170 here too) -- safe for the same reason, arrest_date is 170/170.
+    ("NC", "Halifax", "dcn_export", "https://inmates.halifaxncsheriff.com/dcn/Inmates"),
+
     # Darlington SC — DCN (county-built DevExpress ASPxGridView system, not a vendor-product
     # match among this file's other 6 fetchers; same product family as other DCN-branded county
     # jail sites). Found via live web research 2026-11-05, verified real inmate data loads. Base
@@ -5914,6 +5924,8 @@ def _to_listing(rec: dict, state: str, county: str) -> Listing:
         source_url = "https://dcn.leecountync.gov/DCN/Inmates"
     elif state == "NC" and county == "Richmond":
         source_url = "http://webapp01.richmondnc.com/dcn/inmates"
+    elif state == "NC" and county == "Halifax":
+        source_url = "https://inmates.halifaxncsheriff.com/dcn/Inmates"
     elif state == "SC" and county == "Darlington":
         source_url = "http://bookings.darlingtonsheriff.org/dcn/inmates"
     elif state == "NC" and county == "Orange":

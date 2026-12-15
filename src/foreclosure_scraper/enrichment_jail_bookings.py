@@ -391,6 +391,7 @@ ROSTERS = [
     ("NC", "Durham", "durham_webforms", "https://www2.dconc.gov/sheriff/ips"),
     ("NC", "Lee", "dcn_export", "https://dcn.leecountync.gov/DCN/Inmates"),
     ("NC", "Richmond", "dcn_export", "http://webapp01.richmondnc.com/dcn/inmates"),
+    ("NC", "Halifax", "dcn_export", "https://inmates.halifaxncsheriff.com/dcn/Inmates"),
     ("SC", "Darlington", "darlington_dcn", "http://bookings.darlingtonsheriff.org/dcn"),
     ("NC", "Orange", "orange_pdf_viewer", "https://www.ocsonc.com/detention/current-detainees"),
     ("SC", "Richland", "richland_kendo", "https://jail.richlandcountysc.gov"),
