@@ -12,27 +12,79 @@ data (tenant + parcel number), queries the LRC API to get:
   - Mailing address
   - Parcel photo URL, tax bill URL
 
-Then writes top-level latitude/longitude if the LRC provides coordinates,
-and fills assessed_value so the equity engine can use it as ANCHOR.
+Fills whichever of the above the LRC has and the listing doesn't yet. (The
+LRC response carries no lat/lon -- despite this docstring's own prior claim,
+enrich_one() never wrote latitude/longitude; corrected here. Geocoding the
+address this script fills is a separate job: resolver_backfill_geocode.py's.)
 
-Saves incrementally to avoid OOM on 8GB macOS.
+BOARD I/O REWRITE (2026-12-15, same pattern as resolve_anderson_from_roll.py's
+and resolver_backfill_parcel.py's 2026-12-14/2026-09-29 rewrites): used to
+load_board() the whole board (~2.8GB on this 8GB Mac) purely to find and
+mutate a real but modest subset -- 14,695 of 913,536 rows today match this
+script's filter (NC, no coords, no raw['ncpts_lrc'] flag yet, carries
+raw['nc_ptscloud_delinquent_tax'] with both tenant and parcel). Checked this
+population is NOT already covered by the scheduled, already board-I/O-rewritten
+lrcpwa_refresh.py/enrich_lrcpwa_parcel() pipeline (same underlying
+lrcpwa.ncptscloud.com API): that pipeline requires listing.parcel_id to
+already be set (it fills the ADDRESS from an existing top-level parcel
+number); this script's targets carry their parcel number only inside the
+nc_ptscloud_delinquent_tax sidecar, not yet on the top-level field, so they
+are invisible to that pipeline's own filter -- a genuine, separate gap, not
+duplicate work.
+
+Fixed the same way as resolve_anderson_from_roll.py: stream the board once
+via board_stream.iter_board_rows() with a cheap dict-level pre-filter
+(_is_candidate) before ever calling Listing.model_validate() -- only the
+~14,695 candidates are materialized as real Listing objects. A thin,
+identity-only construct would not do here: enrich_one() reads existing typed
+fields (assessed_value, acreage, year_built, ...) before deciding whether to
+fill them, so it needs the row's REAL current values, not pydantic defaults
+that would read as "nothing there yet" and cause it to overwrite real data.
+dedupe_key() is captured per target BEFORE enrich_one() runs, not after:
+enrich_one() can set listing.parcel_id and listing.street_address for the
+first time on a row that had neither, which would jump dedupe_key() from its
+case_number/address branch to its (different, stronger) parcel branch -- the
+same identity-capture hazard resolver_backfill_parcel.py's own comment
+names, applicable here because this script's targets, by construction, may
+lack both fields today.
+
+Checkpoints every CHECKPOINT_EVERY_BATCHES batches via patch_existing_rows()
+(resolver_backfill_parcel.py's own pattern) instead of write_artifact() with
+the whole board -- the original's per-batch write_artifact() call paid the
+whole board's size every checkpoint; patch_existing_rows() only pays for the
+rows actually changed since the last one. Added --dry-run and --limit (this
+script had neither before), matching every sibling script's own interface.
+The NCPTS network logic itself (search_by_parcel, get_parcel_detail,
+enrich_one) is unchanged.
+
+    python scripts/run_ncpts_lrc.py --dry-run
+    python scripts/run_ncpts_lrc.py --limit 50   # testing
+    python scripts/run_ncpts_lrc.py
 """
-import asyncio, gc, gzip, json, os, sys, time
-from typing import Any
+from __future__ import annotations
 
-HOME = os.path.expanduser("~")
-sys.path.insert(0, os.path.join(HOME, "foreclosure-scraper", "src"))
+import argparse
+import asyncio
+import sys
+import time
+from pathlib import Path
 
-from foreclosure_scraper.web_artifact import load_board, write_artifact
+REPO = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(REPO / "src"))
 
-DOCS_DIR = os.path.join(HOME, "foreclosure-scraper", "docs")
+import httpx  # noqa: E402
+
+from foreclosure_scraper.board_stream import iter_board_rows  # noqa: E402
+from foreclosure_scraper.models import Listing  # noqa: E402
+from foreclosure_scraper.web_artifact import board_lock, patch_existing_rows  # noqa: E402
+
+DOCS = REPO / "docs"
 BASE = "https://lrcpwa.ncptscloud.com"
 SEARCH_URL = f"{BASE}/api/SimpleParcelSearch"
 DETAIL_URL = f"{BASE}/api/getParcelDetails"
-SAVE_EVERY = 100
+BATCH_SIZE = 100                # network-politeness batch size; unrelated to board writes
+CHECKPOINT_EVERY_BATCHES = 20   # ~2,000 rows between patch_existing_rows() checkpoints
 MAX_CONCURRENT = 5  # be polite to NCPTS
-
-import httpx
 
 
 async def search_by_parcel(client, tenant, parcel_num):
@@ -202,84 +254,170 @@ async def enrich_one(client, listing, tenant, parcel_num):
     return True
 
 
-async def main():
+def _is_candidate(rec: dict) -> tuple[str, str] | None:
+    """Return (tenant, parcel) when rec is NC, has no coords, no raw['ncpts_lrc'] flag yet,
+    and carries raw['nc_ptscloud_delinquent_tax'] with both tenant and parcel; else None."""
+    if rec.get("state") != "NC":
+        return None
+    if rec.get("latitude") and rec.get("longitude"):
+        return None
+    raw = rec.get("raw")
+    if not isinstance(raw, dict):
+        return None
+    if raw.get("ncpts_lrc"):
+        return None
+    ncpts = raw.get("nc_ptscloud_delinquent_tax")
+    if isinstance(ncpts, dict) and ncpts.get("tenant") and ncpts.get("parcel"):
+        return (ncpts["tenant"], ncpts["parcel"])
+    return None
+
+
+def _dedupe_key(li) -> str | None:
+    try:
+        return li.dedupe_key()
+    except Exception:  # noqa: BLE001 - a row too malformed to key is simply skipped
+        return None
+
+
+def _diff_dump(before: dict, after: dict) -> dict | None:
+    """Every top-level field that changed since `before` (a Listing.model_dump(mode="json")
+    snapshot taken pre-mutation), plus a one-level raw sub-diff matching patch_existing_rows'
+    own merge depth. None when nothing changed. Field-agnostic, same as
+    resolve_anderson_from_roll.py's _diff_dump() -- needs no enumeration of enrich_one()'s
+    own long field list to stay correct if that list grows."""
+    patch: dict = {}
+    for key, before_val in before.items():
+        if key == "raw":
+            continue
+        after_val = after.get(key)
+        if after_val != before_val:
+            patch[key] = after_val
+    raw_before = before.get("raw") if isinstance(before.get("raw"), dict) else {}
+    raw_after = after.get("raw") if isinstance(after.get("raw"), dict) else {}
+    raw_patch = {k: v for k, v in raw_after.items() if raw_before.get(k) != v}
+    if raw_patch:
+        patch["raw"] = raw_patch
+    return patch or None
+
+
+async def _run_batch(client, sem, batch_targets, batch_tp, counters):
+    async def _do_one(li, tenant, parcel):
+        async with sem:
+            try:
+                if await enrich_one(client, li, tenant, parcel):
+                    counters["enriched"] += 1
+            except Exception:
+                pass
+            counters["processed"] += 1
+
+    await asyncio.gather(*(_do_one(li, t, p) for li, (t, p) in zip(batch_targets, batch_tp)),
+                         return_exceptions=True)
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--limit", type=int, default=None, help="Cap total targets processed (testing)")
+    args = ap.parse_args()
+
     t0 = time.time()
-    print(f"[1] Loading board...")
-    board = load_board(DOCS_DIR)
-    total = len(board)
-
-    # Find NC listings without coords that have nc_ptscloud_delinquent_tax data
-    need = []
-    for i, li in enumerate(board):
-        if li.state != "NC":
+    print("[1] Streaming board for targets...")
+    scanned = 0
+    targets: list[Listing] = []
+    tenants_parcels: list[tuple[str, str]] = []
+    for rec in iter_board_rows(DOCS / "listings.json.gz"):
+        scanned += 1
+        hit = _is_candidate(rec)
+        if hit is None:
             continue
-        if getattr(li, "latitude", None) and getattr(li, "longitude", None):
+        try:
+            li = Listing.model_validate(rec)
+        except Exception:  # noqa: BLE001 - a malformed row must not crash the whole run
             continue
-        # Check if already enriched by LRC
-        if isinstance(li.raw, dict) and li.raw.get("ncpts_lrc"):
-            continue
-        # Get tenant + parcel from nc_ptscloud_delinquent_tax
-        ncpts = (li.raw or {}).get("nc_ptscloud_delinquent_tax", {})
-        if isinstance(ncpts, dict) and ncpts.get("tenant") and ncpts.get("parcel"):
-            need.append((i, ncpts["tenant"], ncpts["parcel"]))
+        targets.append(li)
+        tenants_parcels.append(hit)
 
-    print(f"    Board: {total:,} listings")
-    print(f"    NC listings without coords, with nc_ptscloud parcel data: {len(need):,}")
+    print(f"    board rows: {scanned:,}")
+    print(f"    NC listings without coords, with nc_ptscloud parcel data: {len(targets):,}")
 
-    if not need:
+    if args.limit:
+        targets = targets[: args.limit]
+        tenants_parcels = tenants_parcels[: args.limit]
+        print(f"    --limit applied: {len(targets):,}")
+
+    if not targets:
         print("    Nothing to enrich. Done.")
-        return
+        return 0
+
+    if args.dry_run:
+        print("\nDRY RUN — nothing written.")
+        return 0
+
+    # Identity captured BEFORE enrich_one() runs -- see module docstring.
+    pre = [(_dedupe_key(li), li.model_dump(mode="json")) for li in targets]
+    key_counts: dict = {}
+    for key, _ in pre:
+        if key is not None:
+            key_counts[key] = key_counts.get(key, 0) + 1
 
     print(f"\n[2] Querying NCPTS LRC API (concurrency={MAX_CONCURRENT})...")
     sem = asyncio.Semaphore(MAX_CONCURRENT)
-    enriched_count = 0
-    processed = 0
+    counters = {"enriched": 0, "processed": 0}
     batch_start = time.time()
+    pending_patches: dict[str, dict] = {}
 
-    async with httpx.AsyncClient() as client:
-        for start in range(0, len(need), SAVE_EVERY):
-            batch = need[start:start + SAVE_EVERY]
-            batch_num = start // SAVE_EVERY + 1
-            total_batches = (len(need) + SAVE_EVERY - 1) // SAVE_EVERY
+    with board_lock(REPO, owner="run_ncpts_lrc"):
+        total_batches = (len(targets) + BATCH_SIZE - 1) // BATCH_SIZE
+        for start in range(0, len(targets), BATCH_SIZE):
+            batch_num = start // BATCH_SIZE + 1
+            idxs = range(start, min(start + BATCH_SIZE, len(targets)))
+            batch_targets = [targets[i] for i in idxs]
+            batch_tp = [tenants_parcels[i] for i in idxs]
 
-            async def _do_one(idx, tenant, parcel):
-                nonlocal enriched_count, processed
-                async with sem:
-                    li = board[idx]
-                    try:
-                        success = await enrich_one(client, li, tenant, parcel)
-                        if success:
-                            enriched_count += 1
-                    except Exception as e:
-                        pass
-                    processed += 1
-
-            tasks = [_do_one(idx, tenant, parcel) for idx, tenant, parcel in batch]
-            await asyncio.gather(*tasks, return_exceptions=True)
+            async def _run():
+                async with httpx.AsyncClient() as client:
+                    await _run_batch(client, sem, batch_targets, batch_tp, counters)
+            asyncio.run(_run())
 
             elapsed = time.time() - batch_start
-            done = start + len(batch)
+            done = min(start + BATCH_SIZE, len(targets))
             rate = done / elapsed if elapsed > 0 else 0
-            remaining = (len(need) - done) / rate if rate > 0 else 0
-            print(f"  Batch {batch_num}/{total_batches}: {processed:,}/{len(need):,} | "
-                  f"Enriched: {enriched_count:,} | Rate: {rate:.1f}/s | ETA: {remaining:.0f}s")
+            remaining = (len(targets) - done) / rate if rate > 0 else 0
+            print(f"  Batch {batch_num}/{total_batches}: {counters['processed']:,}/{len(targets):,} | "
+                  f"Enriched: {counters['enriched']:,} | Rate: {rate:.1f}/s | ETA: {remaining:.0f}s",
+                  flush=True)
 
-            try:
-                write_artifact(board, {"checkpoint": "ncpts_lrc"}, DOCS_DIR)
-                gc.collect()
-            except Exception as e:
-                print(f"  SAVE ERROR: {e}")
+            for i in idxs:
+                key, before = pre[i]
+                if key is None or key_counts.get(key, 0) > 1:
+                    continue
+                patch = _diff_dump(before, targets[i].model_dump(mode="json"))
+                if patch is not None:
+                    pending_patches[key] = patch
 
-    print(f"\n[3] Final save...")
-    write_artifact(board, {"enrichment": "ncpts_lrc_complete"}, DOCS_DIR)
+            if batch_num % CHECKPOINT_EVERY_BATCHES == 0 and pending_patches:
+                stats = patch_existing_rows(
+                    pending_patches, {"run_ncpts_lrc_checkpoint": counters["enriched"]}, docs_dir=DOCS)
+                print(f"  [checkpoint] patched {stats['applied']}/{len(pending_patches)} rows "
+                      f"at batch {batch_num}/{total_batches}", flush=True)
+                pending_patches = {}
+
+        print("\n[3] Final checkpoint...")
+        if pending_patches:
+            stats = patch_existing_rows(
+                pending_patches, {"run_ncpts_lrc": counters["enriched"]}, docs_dir=DOCS)
+            print(f"  patched {stats['applied']}/{len(pending_patches)} rows")
+        else:
+            print("  nothing left to patch")
 
     elapsed = time.time() - t0
     print(f"\n{'='*60}")
-    print(f"COMPLETE: {enriched_count:,} listings enriched via NCPTS LRC")
+    print(f"COMPLETE: {counters['enriched']:,} listings enriched via NCPTS LRC")
     print(f"  Time: {elapsed:.0f}s")
-    print(f"  Next: run geocoder to backfill coords from new addresses")
+    print("  Next: run resolver_backfill_geocode.py to backfill coords from new addresses")
     print(f"{'='*60}")
+    return 0
 
 
 if __name__ == "__main__":
-    asyncio.run(main())
+    raise SystemExit(main())
