@@ -286,12 +286,17 @@ def test_sc_voter_xref_block_follows_the_same_gate():
 # --------------------------------------------------------------------------------------
 # lane rules
 # --------------------------------------------------------------------------------------
-def test_people_search_is_walled_agents_are_tagged_and_liensnc_is_kept():
+def test_people_search_is_walled_and_agents_including_liensnc_appointments_are_tagged():
     ps = _listing(raw={"owner_phone": {"phone": FMT, "source": "free_people_search", "match": "name+location"},
                        "free_phones": [{"phone": "(704) 555-0101", "source": "truepeoplesearch"}]})
     agent = _listing(raw={"owner_phone": {"phone": FMT, "source": "homeharvest_agent", "match": "Mobile"}})
     atty = _listing(raw={"owner_phone": {"phone": FMT, "source": "notice_contact_attorney", "match": "attorney"}})
     ocr = _listing(raw={"owner_phone": {"phone": FMT, "source": "ocr_legal_notice", "match": "attorney_in_notice"}})
+    # 2026-11-29 (commit 68af31c3): self_filed_lien_agent_appointment is no longer trusted as
+    # liensnc_filing's "owner's own number" -- live sampling found this match value's owner
+    # block is routinely the lien-filing SERVICE's own shared contact (one phone behind 32+
+    # distinct owners). It is now tagged role="agent" exactly like the other agent sources
+    # below, not kept untouched.
     own = _listing(raw={"owner_phone": {"phone": FMT, "source": "liensnc_filing",
                                         "match": "self_filed_lien_agent_appointment"}})
     board = [ps, agent, atty, ocr, own]
@@ -301,11 +306,10 @@ def test_people_search_is_walled_agents_are_tagged_and_liensnc_is_kept():
     assert ps.raw["owner_phone"]["do_not_dial"] is True
     assert ps.raw["owner_phone"]["do_not_dial_reason"] == G.WALLED_REASON
     assert ps.raw["free_phones"][0]["do_not_dial"] is True
-    for li in (agent, atty, ocr):
+    for li in (agent, atty, ocr, own):
         assert li.raw["owner_phone"]["role"] == "agent"
         assert "do_not_dial" not in li.raw["owner_phone"]          # a real contact for the sale, not a DNC flag
-    assert "role" not in own.raw["owner_phone"] and "do_not_dial" not in own.raw["owner_phone"]
-    assert (stats["walled_flagged"], stats["agent_tagged"], stats["free_phones_flagged"]) == (1, 3, 1)
+    assert (stats["walled_flagged"], stats["agent_tagged"], stats["free_phones_flagged"]) == (1, 4, 1)
     again = G.flag_lane_phones(board, apply=True)
     assert again["changed"] == 0                                   # idempotent
 

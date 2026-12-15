@@ -241,6 +241,14 @@ def test_distressed_reads_every_active_listing_not_a_120_day_window(monkeypatch)
 
     fake.scrape_property = scrape_property
     monkeypatch.setitem(sys.modules, "homeharvest", fake)
+    # 2026-11-07's retry wrapper added `from homeharvest.exceptions import AuthenticationError`
+    # inside the same try/except ImportError block as scrape_property's own import -- this fake
+    # module needs that submodule too, or the whole block ImportErrors and _scrape_county
+    # returns [] before ever calling scrape_property (seen_kw never gets populated).
+    fake_exceptions = types.ModuleType("homeharvest.exceptions")
+    fake_exceptions.AuthenticationError = type("AuthenticationError", (Exception,), {})
+    fake.exceptions = fake_exceptions
+    monkeypatch.setitem(sys.modules, "homeharvest.exceptions", fake_exceptions)
     monkeypatch.setattr(HD, "PAST_DAYS", 0)
     HD._scrape_county("NC", "Polk")
     assert seen_kw.get("listing_type") == "for_sale" and "past_days" not in seen_kw
