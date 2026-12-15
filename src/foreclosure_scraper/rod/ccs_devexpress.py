@@ -1032,6 +1032,17 @@ _SEARCH_JS = r"""
 
     const searchBtn = doc.getElementById('btnAdvancedSearch');
     if (!searchBtn) return JSON.stringify({error: 'no_advanced_search_button'});
+    
+    // Debug: Check iframe state before search
+    const preSearchDebug = {
+        advTabExists: !!doc.getElementById('levelTab_Advanced'),
+        fromElValue: fromEl ? fromEl.value : null,
+        toElValue: toEl ? toEl.value : null,
+        docTypesValue: docTypesEl ? docTypesEl.value : null,
+        searchBtnDisabled: searchBtn.disabled,
+        gridExists: !!doc.getElementById('gridTrad'),
+    };
+    
     searchBtn.click();
 
     // Field name -> column index, read live from `#gridTrad`'s own header
@@ -1086,7 +1097,7 @@ _SEARCH_JS = r"""
         await sleep(500);
         if (!isLoading(doc)) { state = readState(); if (state) break; }
     }
-    if (!state) return JSON.stringify({error: 'search_timeout'});
+    if (!state) return JSON.stringify({error: 'search_timeout', debug: preSearchDebug});
     const headerMap = readHeaderMap();
 
     const pages = [state.rows];

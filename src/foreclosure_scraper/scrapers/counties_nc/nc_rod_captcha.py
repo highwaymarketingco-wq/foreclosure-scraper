@@ -2389,6 +2389,29 @@ class NcRodCaptchaScraper(BaseScraper):
                 log.info("nc_rod_captcha.ccs_disclaimer_accepted", county=county_cap.lower())
         except Exception as exc:
             log.warning("nc_rod_captcha.ccs_disclaimer_failed", county=county_cap.lower(), error=str(exc)[:160])
+        
+        # Wait for app to fully load after CAPTCHA + disclaimer cleared
+        # The LRSearch iframe needs time to initialize
+        try:
+            await page.wait_for_timeout(3000)  # Give app time to load
+            # Wait for LRSearch iframe to be visible
+            ifr_state = 'unknown'
+            for _ in range(10):
+                ifr_state = await page.evaluate("""() => {
+                    const ifr = document.getElementById('subapp_LRSearch_0');
+                    if (!ifr) return 'missing';
+                    if (ifr.offsetWidth === 0 || ifr.offsetHeight === 0) return 'hidden';
+                    return 'visible';
+                }""")
+                if ifr_state == 'visible':
+                    log.info("nc_rod_captcha.ccs_lrsearch_ready", county=county_cap.lower())
+                    break
+                await page.wait_for_timeout(1000)
+            else:
+                log.warning("nc_rod_captcha.ccs_lrsearch_not_ready", county=county_cap.lower(), state=ifr_state)
+        except Exception as exc:
+            log.warning("nc_rod_captcha.ccs_lrsearch_wait_failed", county=county_cap.lower(), error=str(exc)[:100])
+        
         try:
             docs = await ccs_devexpress.discover_recent_distress_via_browser(
                 page, "NC", county_cap, days_back=days_back, max_pages=max_pages,
