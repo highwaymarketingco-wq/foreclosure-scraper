@@ -932,19 +932,29 @@ class CchsVitalMarriageReader(Reader):
     hosted or not, matching CchsClassicReader.open()'s own realestatesearch.asp fetch, which never
     needed impersonation for the PAGE either (only SearchService.asp's us4-specific 405 did).
 
-    NOT every CCHS-classic tenant necessarily has this tab -- unconfirmed for the other ~24
-    self-hosted/HOSTED_CCHS counties (one real negative is already known: Granville and Scotland's
-    SEPARATE vendor, Cott eSearch v4, has no Vital Records module at all for either county -- see
-    docs/HANDOFF.md), and no us4 tenant's vitalrecordsservice.asp was checked for the us4-specific
-    SearchService.asp 405 quirk CchsClassicReader's own docstring documents -- a county that hits
-    that would currently surface as a bare 'vital search reply HTTP 405' error, not silently wrong
-    data (open()/read() both raise rather than degrade on an unexpected status), so it is safe to
-    register broadly and fix properly later if one actually needs it. open() raises plainly when
-    the page doesn't carry the marriage-filter radio group, and sweep()'s own try/except already
-    turns that into a safe per-county 'not stamped', not a batch failure -- see
-    enrichment_county_lien_sweep.SWEEP_COUNTIES, which registers this reader for every CCHS-classic
-    county for exactly that reason, so a county that turns out not to have the tab costs nothing
-    beyond one failed open() per run."""
+    NOT every CCHS-classic tenant necessarily has this tab -- confirmed absent for Gates (HTTP
+    500 on the search, likely genuinely no module) and for the Cott eSearch v4 counties
+    (Granville/Scotland -- a different vendor entirely, no Vital Records module at all -- see
+    docs/HANDOFF.md). open() raises plainly when the page doesn't carry the marriage-filter radio
+    group, and sweep()'s own try/except already turns any open()/read() failure into a safe
+    per-county 'not stamped', not a batch failure -- see enrichment_county_lien_sweep.
+    SWEEP_COUNTIES, which registers this reader for every CCHS-classic county for exactly that
+    reason, so a county that turns out not to have the tab (or to fail for some other reason)
+    costs nothing beyond one failed run per county.
+
+    LIVE-VERIFIED 2026-12-15, the us4-style 405-on-GET quirk: Lincoln (us4) and Cleveland (us5 --
+    so this is NOT purely the us4-wide SearchService.asp issue CchsClassicReader's own docstring
+    documents; it recurs independently, per-tenant, on this separate service too) both 405 on a
+    plain GET to vitalrecordsservice.asp. `cmd=search` retries cleanly via POST to the identical
+    URL (same verb-restriction-not-TLS-fingerprint shape as the land-records fix) -- but
+    `cmd=getpage` does NOT: a POST with no prior session returns a generic server error (a stray
+    ASPSESSIONID with no TerminalID cookie set by a preceding search on that SAME connection).
+    Routing both calls through self.client (one persistent PoliteClient/requests.Session for the
+    whole read() call, cookies carried automatically) is what makes POST getpage actually
+    succeed -- confirmed live: a fresh httpx.post() per call 500s on Cleveland and returns a
+    content-empty "error occurred" body on Lincoln; the SAME two calls on one shared session
+    return real rows. _get_or_post() below is the fix: GET first, retry via self.client.post()
+    on a 405, never a fresh un-cookied request."""
     label = "ccs_classic_vital_marriage_sweep"
     state = "NC"
 
@@ -965,8 +975,18 @@ class CchsVitalMarriageReader(Reader):
     def key(self) -> str:
         return f"{self.state}_{self.county}_marriage".lower()
 
+    def _get_or_post(self, url: str, headers: dict):
+        """GET url; on a bare HTTP 405 (verb restriction, live-confirmed on Lincoln/Cleveland --
+        see the class docstring), retry via self.client.post() to the SAME url -- same
+        persistent session/cookies as every other call this read() makes, which is what lets a
+        POST retry's own getpage call succeed where a fresh, un-cookied POST does not."""
+        page = self.client.get(url, headers=headers)
+        if page.status == 405:
+            page = self.client.post(url, data=None, headers=headers)
+        return page
+
     def open(self) -> None:
-        page = self.client.get(self.app + _VITAL_RECORDS_PAGE)
+        page = self._get_or_post(self.app + _VITAL_RECORDS_PAGE, {})
         _wall_check(self.client, page)
         if "filtertypemarriages" not in (page.text or ""):
             raise RuntimeError("no Vital Records marriage tab on this county's register")
@@ -985,7 +1005,7 @@ class CchsVitalMarriageReader(Reader):
              "PartyFilter": "3", "MaxRecordCount": str(VITAL_MARRIAGE_MAX_RECORDS),
              "SimilarNameSearch": "false", "ResultsType": "1", "MatchContains": "false"}
         search_url = self.app + _VITAL_RECORDS_SERVICE + "?" + urlencode(q)
-        rep = self.client.get(search_url, headers=xhr)
+        rep = self._get_or_post(search_url, xhr)
         _wall_check(self.client, rep)
         n = _vital_record_count(rep.text)
         if rep.status >= 400 or n is None:
@@ -999,7 +1019,7 @@ class CchsVitalMarriageReader(Reader):
         for p in range(1, pages + 1):
             page_url = (self.app + _VITAL_RECORDS_SERVICE +
                         f"?cmd=getpage&vitaltype=MARRIAGES&pagenumber={p}&recordsperpage={VITAL_MARRIAGE_PAGE_SIZE}")
-            pg = self.client.get(page_url, headers=xhr)
+            pg = self._get_or_post(page_url, xhr)
             _wall_check(self.client, pg)
             if pg.status >= 400:
                 raise RuntimeError(f"vital getpage reply HTTP {pg.status}")
