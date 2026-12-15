@@ -439,8 +439,10 @@ def test_the_newer_build_portals_are_configured_and_the_unreadable_ones_have_a_r
         assert m.PORTALS[c].full_model and m.PORTALS[c].base.startswith("https://")
     assert not m.PORTALS["Onslow"].full_model and not m.PORTALS["Graham"].full_model
     # Surry REMOVED 2026-11-29 (PORTALS above): the original verdict was wrong, never
-    # actually probed at its real ITSPublicSU tenant slug.
-    assert set(m.UNREADABLE_PORTALS) == {"Clay", "Swain", "Warren", "Gates"}
+    # actually probed at its real ITSPublicSU tenant slug. McDowell ADDED 2026-12-14
+    # (commit aa623617): live-verified 2026-12-08, ITSPublicMD's base GET answers an
+    # ASP.NET Runtime Error (HTTP 500) before any page loads.
+    assert set(m.UNREADABLE_PORTALS) == {"Clay", "Swain", "Warren", "Gates", "McDowell"}
     assert not (set(m.UNREADABLE_PORTALS) & set(m.PORTALS))
 
 
