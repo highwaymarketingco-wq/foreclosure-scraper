@@ -143,6 +143,13 @@ CAMA_SOURCES: dict[tuple[str, str], dict[str, Any]] = {
         # populated ConditionFactor (164,417 of 183,465 total rows are CardNumber=1, all with
         # ConditionFactor set). MAPNUMBER's dashes/decimal are load-bearing (pin_raw=True --
         # digit-stripping it collides different parcels), so this entry does NOT digit-strip.
+        # 2026-12-15 FIX: round 69's own note above already said CardNumber=1 is where the
+        # real data lives, but the query never filtered on it -- a MAPNUMBER with >1 card
+        # (multiple buildings on one parcel) could resolve to a non-Card-1 row with every
+        # field null, which _apply() then correctly refused to stamp (matched>0, stamped=0).
+        # Same server-side where_suffix pattern enrichment_owner_mailing.py already uses for
+        # this exact layer (CardNumber=1, "keeps card-level layers from returning duplicate
+        # cards"); reused verbatim rather than inventing a client-side collapse.
         "url": "https://maps.spartanburgcounty.org/server/rest/services/"
                "GIS/CAMA_Parcels/FeatureServer/0",
         "pin_field": "MAPNUMBER",
@@ -151,6 +158,7 @@ CAMA_SOURCES: dict[tuple[str, str], dict[str, Any]] = {
         "year_field": "YearBuilt",
         "join": "pin",
         "pin_raw": True,
+        "where_suffix": "CardNumber=1",
     },
     ("NC", "Gaston"): {
         # Gaston CAMA: YEARBLT + SQFT (no Condition/Grade, year only).
@@ -289,6 +297,19 @@ def _year_int(val: Any) -> int | None:
 # ---- Core ArcGIS batch fetch -----------------------------------------------------
 
 
+def _pin_where(pin_field: str, quoted: str, cfg: dict[str, Any]) -> str:
+    """Build the ``WHERE`` clause for a batched PIN query, applying an optional
+    per-layer ``where_suffix`` row filter (e.g. Spartanburg's CardNumber=1,
+    which keeps its card-level CAMA layer from resolving a PIN to a secondary
+    building card with no condition/grade/year set). Mirrors
+    ``enrichment_owner_mailing._county_clause``'s identical ``where_suffix``
+    mechanism for the same layer."""
+    where = f"{pin_field} IN ({quoted})"
+    if cfg.get("where_suffix"):
+        where += f" AND {cfg['where_suffix']}"
+    return where
+
+
 async def _fetch_by_pins(
     c: httpx.AsyncClient, cfg: dict[str, Any], pins: list[str]
 ) -> dict[str, dict[str, Any]]:
@@ -315,7 +336,7 @@ async def _fetch_by_pins(
         chunk = pins[i:i + _PIN_BATCH]
         quoted = ",".join("'" + p.replace("'", "''") + "'" for p in chunk)
         params = {
-            "where": f"{pin_field} IN ({quoted})",
+            "where": _pin_where(pin_field, quoted, cfg),
             "outFields": out_fields,
             "returnGeometry": "false",
             "f": "json",

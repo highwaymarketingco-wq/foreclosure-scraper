@@ -7,6 +7,7 @@ from __future__ import annotations
 from foreclosure_scraper.enrichment_cama_condition import (
     _normalize_condition,
     _pin_key,
+    _pin_where,
     _year_int,
     _distressed_tier,
     _apply,
@@ -117,6 +118,34 @@ def test_all_sources_are_in_footprint_and_shaped():
         assert cfg["join"] in ("pin", "address")
         # at least ONE data field must be present or the source is pointless
         assert any(cfg.get(f) for f in ("condition_field", "grade_field", "year_field"))
+
+
+# ---- pin WHERE-clause building (where_suffix / CardNumber=1 row filter) --------
+
+def test_pin_where_no_suffix_is_bare_in_clause():
+    cfg = CAMA_SOURCES[("NC", "Buncombe")]
+    assert "where_suffix" not in cfg  # this source has no per-row filter
+    assert _pin_where("PIN", "'123','456'", cfg) == "PIN IN ('123','456')"
+
+
+def test_pin_where_spartanburg_applies_cardnumber_1_suffix():
+    # Round 69 (2026-11-19) found CardNumber=1 is where ConditionFactor/
+    # BuildingGrade/YearBuilt actually live on this layer; round 2026-12-15
+    # found the query never filtered on it, so a multi-card MAPNUMBER could
+    # resolve to a blank secondary card instead. Same where_suffix mechanism
+    # enrichment_owner_mailing._county_clause already uses for this layer.
+    cfg = CAMA_SOURCES[("SC", "Spartanburg")]
+    assert cfg["where_suffix"] == "CardNumber=1"
+    assert (_pin_where("MAPNUMBER", "'7-09-01-023.00'", cfg)
+            == "MAPNUMBER IN ('7-09-01-023.00') AND CardNumber=1")
+
+
+def test_pin_where_suffix_is_opt_in_per_source():
+    # no other configured source should silently inherit a stray where_suffix
+    for key, cfg in CAMA_SOURCES.items():
+        if key == ("SC", "Spartanburg"):
+            continue
+        assert "where_suffix" not in cfg
 
 
 # ---- apply: stamping + distress feed + non-clobber ------------------------------
