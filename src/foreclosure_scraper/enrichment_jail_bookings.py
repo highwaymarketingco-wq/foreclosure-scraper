@@ -429,6 +429,12 @@ ROSTERS = [
     # label itself ("Wak - Wake County Sheriff") is anomalous -- not real registerable data, no
     # ROSTERS entry added. Zero new fetcher code, same subdomain.
     ("NC", "Martin", "zuercher", "pasquotank-911-nc"),
+    # Chowan NC -- same joint Albemarle District Jail portal, confirmed live 2026-12-15: the
+    # real held_for_agency string is "Chowan County Sheriff's Office" (26 current records at
+    # verification time -- the largest of any county on this portal besides Pasquotank
+    # itself). Named in the Perquimans comment above since this portal was first explored, but
+    # never actually registered until now. Zero new fetcher code, same subdomain.
+    ("NC", "Chowan", "zuercher", "pasquotank-911-nc"),
     ("NC", "Cabarrus", "p2c_jqgrid", "https://onlineservices.cabarruscounty.us/p2c"),
     ("NC", "Iredell", "p2c_jqgrid", "https://p2c.iredellcountync.gov"),
     ("SC", "Kershaw", "zuercher", "kershaw-so-sc"),

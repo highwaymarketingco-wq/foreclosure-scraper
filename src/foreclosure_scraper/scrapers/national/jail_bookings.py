@@ -388,6 +388,22 @@ ROSTERS: list[tuple[str, str, str, str]] = [
     # code, same subdomain.
     ("NC", "Martin", "zuercher", "pasquotank-911-nc"),
 
+    # Chowan NC -- same joint Albemarle District Jail portal. Named as a real held_for_agency
+    # value in the Perquimans comment above since this portal was first explored, but never
+    # actually registered (only Pasquotank/Perquimans/Craven/Martin were). Live-reconfirmed
+    # 2026-12-15 via direct POST against the real API (same body shape as Craven/Martin, not
+    # just _fetch_zuercher, which discards this field): the exact string is "Chowan County
+    # Sheriff's Office", with 26 current records at verification time -- the single largest
+    # unregistered agency on this portal, well above Craven's (2) or Martin's (5). Same
+    # acceptable-imprecision tradeoff as Pasquotank/Perquimans/Craven/Martin above. Zero new
+    # fetcher code, same subdomain. BONUS (not acted on, flagged for a future pass): the same
+    # live pull also showed "Camden County Sheriff's Office" (12 records) and "Gates County
+    # Sheriff's Office" (2, matching the Perquimans comment's old mention) and a NEW one not in
+    # any prior comment, "Tyrrell County Sheriff's Office" (2) -- all real, all unregistered,
+    # all zero-new-code additions if someone wants them. Left alone here since this round's task
+    # was Chowan specifically, not a full audit of this portal's registry gaps.
+    ("NC", "Chowan", "zuercher", "pasquotank-911-nc"),
+
     # Cabarrus NC — CentralSquare P2C jqGrid (classic ASP.NET/jqGrid; this instance's own footer
     # still reads "powered by Superion's P2C engine", Superion being the pre-merger predecessor
     # brand of CentralSquare -- same engine lineage as Cleveland/Lincoln above) (found via live
