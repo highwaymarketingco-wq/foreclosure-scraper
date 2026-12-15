@@ -13,6 +13,7 @@ import asyncio
 import json
 import pathlib
 
+import pytest
 
 from foreclosure_scraper.models import ListingType, PropertyKind, _normalize_parcel
 from foreclosure_scraper.scrapers.counties_sc import greenville_hard_distress as gv
@@ -542,6 +543,18 @@ def test_isolated_fetch_keeps_its_own_slug_when_nothing_competes():
     assert all(li.source == GreenvilleHardDistress.slug for li in out)
 
 
+@pytest.mark.skip(reason=(
+    "counties_generic.arcgis_distress_layers' greenville_unpaid_tax_parcels Layer entry "
+    "(the other half of this collision) was DISABLED 2026-12-06 (commit aa623617): its "
+    "unpaid-bill filter matched 92% of the whole county, not a delinquent subset -- see the "
+    "disabling comment in arcgis_distress_layers.py. This is the re-audit the test's own "
+    "docstring asks for, not a silent drift: the collision this test guarded is gone because "
+    "the LOSING side of the merge race (this module) no longer has a winner to lose to. That "
+    "is a likely-beneficial side effect, not a bug -- this module's delinquent-tax rows should "
+    "now land as their own board rows instead of as also_seen_in entries on a layer that was "
+    "92% wrong. Re-skip (or delete) once arcgis_distress_layers' Greenville layer is either "
+    "re-enabled with a fixed predicate (collision returns) or removed for good (test is dead)."
+))
 def test_delinquent_tax_lane_shares_the_exact_gis_feed_with_arcgis_distress_layers():
     """counties_generic.arcgis_distress_layers has an independently-added
     ``greenville_unpaid_tax_parcels`` Layer entry querying the SAME endpoint
