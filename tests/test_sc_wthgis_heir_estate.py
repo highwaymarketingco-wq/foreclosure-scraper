@@ -90,6 +90,35 @@ REAL_MARION_DECEDENT_DETAIL = """
 <tr><th>Description</th><td></td></tr>
 """
 
+# Marion's "Property&nbsp;Class1..6" cells, live 2026-12-15 (FeatureID 8977, a real
+# decedent hit that is ALSO the one ag-coded parcel found among this county's
+# current heir/estate hits): "A4" is SC's agricultural-use classification, "MV" a
+# second, non-ag slot on the same multi-class parcel. Five of six slots are empty
+# on a real page, same as Property Class4/5/6 below.
+REAL_MARION_AG_DETAIL = """
+<tr><th>TMS&nbsp;Number</th><td>0570000018000</td></tr>
+<tr><th>Owner&nbsp;Name1</th><td>ESTATE OF JOHN DOE</td></tr>
+<tr><th>Owner&nbsp;Name2</th><td></td></tr>
+<tr><th>Description</th><td></td></tr>
+<tr><th>Property&nbsp;Class1</th><td>A4</td></tr>
+<tr><th>Property&nbsp;Class2</th><td>MV</td></tr>
+<tr><th>Property&nbsp;Class3</th><td></td></tr>
+<tr><th>Property&nbsp;Class4</th><td></td></tr>
+<tr><th>Property&nbsp;Class5</th><td></td></tr>
+<tr><th>Property&nbsp;Class6</th><td></td></tr>
+"""
+
+# Same shape, a real non-ag decedent hit (FeatureID 14442, live 2026-12-15):
+# Property Class1 is "R4" (residential), no ag code anywhere in the 6 slots.
+REAL_MARION_NONAG_DETAIL = """
+<tr><th>TMS&nbsp;Number</th><td>0850000250000</td></tr>
+<tr><th>Owner&nbsp;Name1</th><td>ESTATE OF SHELBY MCLELLAN</td></tr>
+<tr><th>Owner&nbsp;Name2</th><td></td></tr>
+<tr><th>Description</th><td></td></tr>
+<tr><th>Property&nbsp;Class1</th><td>R4</td></tr>
+<tr><th>Property&nbsp;Class2</th><td></td></tr>
+"""
+
 MARION_FIELDS = m._WTHGIS_COUNTIES["Marion"]["fields"]
 
 
@@ -293,3 +322,85 @@ def test_fetch_dedupes_across_search_tokens_and_tags_estate_lead(monkeypatch):
     assert by_parcel["001 000 000 046"].raw["heir_estate"]["life_estate"] is True
     assert by_parcel["090 000 000 212"].raw["heir_estate"]["life_estate"] is False
     assert s.run_stats["kept"] == 2
+
+
+def test_parse_detail_marion_extracts_property_classes():
+    rec = m._parse_detail(REAL_MARION_AG_DETAIL, MARION_FIELDS)
+    assert rec["property_classes"] == ["A4", "MV"]
+
+
+def test_parse_detail_non_marion_county_has_no_property_classes():
+    # Chesterfield's config carries no property_class_prefix override at all.
+    rec = m._parse_detail(REAL_LIFE_ESTATE_DETAIL)
+    assert rec["property_classes"] == []
+
+
+def test_sc_ag_rollback_block_fires_on_a4():
+    block = m._sc_ag_rollback_block(["A4", "MV"], "Marion")
+    assert block is not None
+    assert block["basis"] == "sc_ag_use_value_rollback"
+    assert block["rollback_years"] == 3
+    assert block["deferred_value"] is None  # flag-only, no dollar amount on this page
+    assert block["county"] == "Marion"
+    assert block["state"] == "SC"
+    assert block["match_method"] == "parcel"
+    assert "A4" in block["source"]
+
+
+def test_sc_ag_rollback_block_none_for_residential_or_empty():
+    assert m._sc_ag_rollback_block(["R4"], "Marion") is None
+    assert m._sc_ag_rollback_block(["O6", "C6", "EX"], "Marion") is None
+    assert m._sc_ag_rollback_block([], "Marion") is None
+
+
+def test_fetch_marion_ag_coded_decedent_gets_rollback_exposure(monkeypatch):
+    search_row = (
+        "onclick='showf(1064 , 8977)'></div>"
+        "<div id=resultsParcelNumber class='mainResultItem'></div>"
+        "<div class='secondaryResultItem'>0570000018000</div>"
+    )
+    routes = {
+        "SearchCriteria=ESTATE": search_row,
+        "SearchCriteria=HEIR": "",
+        "F=8977": REAL_MARION_AG_DETAIL,
+    }
+
+    def _fake_client(headers=None):
+        return _FakeAsyncClient(routes)
+
+    monkeypatch.setattr(m.httpx, "AsyncClient", _fake_client)
+
+    s = m.SCWthgisHeirEstate(counties=["Marion"])
+    rows = asyncio.run(s.fetch())
+
+    assert len(rows) == 1
+    li = rows[0]
+    assert li.parcel_id == "0570000018000"
+    assert li.raw["rollback_exposure"]["basis"] == "sc_ag_use_value_rollback"
+    assert li.raw["rollback_exposure"]["county"] == "Marion"
+    assert s.run_stats["rollback_hits"] == 1
+
+
+def test_fetch_marion_non_ag_decedent_has_no_rollback_exposure_key(monkeypatch):
+    search_row = (
+        "onclick='showf(1064 , 14442)'></div>"
+        "<div id=resultsParcelNumber class='mainResultItem'></div>"
+        "<div class='secondaryResultItem'>0850000250000</div>"
+    )
+    routes = {
+        "SearchCriteria=ESTATE": search_row,
+        "SearchCriteria=HEIR": "",
+        "F=14442": REAL_MARION_NONAG_DETAIL,
+    }
+
+    def _fake_client(headers=None):
+        return _FakeAsyncClient(routes)
+
+    monkeypatch.setattr(m.httpx, "AsyncClient", _fake_client)
+
+    s = m.SCWthgisHeirEstate(counties=["Marion"])
+    rows = asyncio.run(s.fetch())
+
+    assert len(rows) == 1
+    assert "rollback_exposure" not in rows[0].raw
+    assert s.run_stats["rollback_hits"] == 0

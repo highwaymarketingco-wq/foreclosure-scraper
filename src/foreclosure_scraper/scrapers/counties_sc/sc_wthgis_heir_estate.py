@@ -261,6 +261,11 @@ _WTHGIS_COUNTIES: dict[str, dict] = {
             "market_value": None,
             "tax_value": None,
             "acreage": None,
+            # 2026-12-15: Marion's getftr.aspx carries 6 "Property&nbsp;Class1..6" slots
+            # (none of this platform's other counties have this field at all -- no
+            # default/override needed elsewhere). See _property_classes()/
+            # _sc_ag_rollback_block() below for how this feeds raw['rollback_exposure'].
+            "property_class_prefix": "Property&nbsp;Class",
         },
     },
     # 2026-11-20, gap_matrix built-not-verified sweep (heir_estate showed 183 est_rows for
@@ -377,6 +382,11 @@ def _parse_detail(txt: str, fields: Optional[dict] = None) -> Optional[dict]:
                       "mailing_state", "mailing_zip")
         ) if p
     ) or None
+    prefix = f.get("property_class_prefix")
+    property_classes = (
+        [c for i in range(1, 7) if (c := _field(txt, f"{prefix}{i}").strip())]
+        if prefix else []
+    )
     return {
         "map_number": mapno,
         "owner": _field(txt, f["owner"]) if f.get("owner") else "",
@@ -386,6 +396,42 @@ def _parse_detail(txt: str, fields: Optional[dict] = None) -> Optional[dict]:
         "market_value": _num(_field(txt, f["market_value"])) if f.get("market_value") else None,
         "tax_value": _num(_field(txt, f["tax_value"])) if f.get("tax_value") else None,
         "acreage": _num(_field(txt, f["acreage"])) if f.get("acreage") else None,
+        "property_classes": property_classes,
+    }
+
+
+#: SC ag-use-value classification scheme live-confirmed on Marion's own getftr.aspx
+#: (60-parcel sample, round-18-era gap sweep): R4/R6 residential, O6 other, C6
+#: commercial, EX exempt, A4 agricultural (4% assessment ratio, real acreage on
+#: sampled parcels) -- a single-letter-prefix scheme, "A" meaning agricultural the
+#: same way "R"/"C"/"O" mean residential/commercial/other. Only "A4" itself has been
+#: directly observed in sampled data; matching the "A" prefix rather than the exact
+#: "A4" string covers the scheme's sibling ag codes (A1/A6/etc., SC's usual row-crop/
+#: forestry variants) without needing to sample every one by hand first.
+_SC_AG_CLASS_PREFIX = "A"
+
+
+def _sc_ag_rollback_block(property_classes: list[str], county: str) -> Optional[dict]:
+    """raw['rollback_exposure'] shape for a flag-only (no dollar amount) SC ag-use-value
+    hit -- same shape enrichment_tax_relief.py's own use_value_deferral hits stamp (see
+    its 2026-10-02 breadth-fix comment), reused here rather than re-derived so both
+    producers' output is interchangeable to every downstream reader."""
+    ag = next((c for c in property_classes if c.upper().startswith(_SC_AG_CLASS_PREFIX)), None)
+    if not ag:
+        return None
+    return {
+        "deferred_value": None,
+        "rollback_years": 3,  # SC Code 12-43-220(d)(4) lookback; see enrichment_tax_relief.py
+        "annual_deferred_tax": None,
+        "estimated_rollback": None,
+        "estimate_is_floor": None,
+        "tax_rate_source": "unavailable_no_bill_layer",
+        "basis": "sc_ag_use_value_rollback",
+        "county": county,
+        "state": "SC",
+        "source": f"{county} County WTH GIS parcel viewer (Property Class \"{ag}\")",
+        "source_key": "sc_wthgis_heir_estate",
+        "match_method": "parcel",
     }
 
 
@@ -454,7 +500,8 @@ class SCWthgisHeirEstate(BaseScraper):
 
     def __init__(self, *a, counties: Optional[Iterable[str]] = None, **kw):
         super().__init__(*a, **kw)
-        self.run_stats: dict = {"counties": 0, "search_hits": 0, "detail_fetched": 0, "kept": 0}
+        self.run_stats: dict = {"counties": 0, "search_hits": 0, "detail_fetched": 0, "kept": 0,
+                                 "rollback_hits": 0}
         # Restrict this run to a subset of _WTHGIS_COUNTIES (e.g. just the counties
         # a given round added) instead of always re-sweeping every enabled county --
         # added round 19 so a landing run for Dillon/McCormick/Marion does not also
@@ -518,6 +565,9 @@ class SCWthgisHeirEstate(BaseScraper):
                         cls = _classify(rec)
                         if not cls:
                             continue
+                        rollback = _sc_ag_rollback_block(rec.get("property_classes") or [], county)
+                        if rollback:
+                            self.run_stats["rollback_hits"] += 1
                         li = Listing(
                         source=self.slug,
                         source_url=base + f"getftr.aspx?D={dsid}&F={_fid}&Z=1",
@@ -554,6 +604,7 @@ class SCWthgisHeirEstate(BaseScraper):
                                 "source": self.slug,
                             },
                             **({"life_events": ["life_estate"]} if cls["is_life_estate"] else {}),
+                            **({"rollback_exposure": rollback} if rollback else {}),
                         },
                         )
                         out.append(li)

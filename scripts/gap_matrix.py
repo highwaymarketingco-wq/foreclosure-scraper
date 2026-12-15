@@ -1418,7 +1418,16 @@ SPECS: dict[str, Spec] = {
                                                               # docstring for the live evidence and the parcel-join
                                                               # derivation (GEOPIN/GEOPINF10 vs this board's own
                                                               # bare-10-digit/zero-padded-15 parcel_id split).
-                                                              "enrichment_bertie_rollback_exposure.py"),
+                                                              "enrichment_bertie_rollback_exposure.py",
+                                                              # Marion SC (2026-12-15): sc_wthgis_heir_estate.py's
+                                                              # own getftr.aspx detail page (already fetched for
+                                                              # its heir/estate sweep) carries 6 "Property Class"
+                                                              # slots; an "A4" (SC ag-use) code among them now also
+                                                              # stamps raw.rollback_exposure (flag-only, no dollar
+                                                              # amount -- same shape enrichment_tax_relief.py's own
+                                                              # SC ag-use hits use). Live-verified: 2 of the
+                                                              # county's 7 real heir/estate rows genuinely qualify.
+                                                              "scrapers/counties_sc/sc_wthgis_heir_estate.py"),
                               doc="raw.rollback_exposure present (present-use/ag deferral rollback)"),
     "jail_booking": Spec(_S, "county", "jail", applies="person", ledger="jail_booking",
                          producers=("enrichment_jail_bookings.py", "scrapers/national/jail_bookings.py",
