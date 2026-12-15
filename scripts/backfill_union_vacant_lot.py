@@ -12,8 +12,9 @@ actually stamp anything. Do not run this as-is expecting real output; it will co
 report zero patches every time until the join is rewritten.
 
 Stamp raw['vacant_lot'] for Union County SC board rows using the parcel_cache's living_sqft
-field (0 or missing = no structure recorded = vacant), once parcel_cache.py's Union
-PARCEL_LAYERS entry has a live cache file (run scripts/refresh_parcel_cache.py Union first).
+field (0 or missing = no structure recorded = vacant), once parcel_cache.py's Union entry
+(SC_DUAL_LAYERS, moved there 2026-12-14 -- see that dict's own comment) has a live cache
+file (run scripts/refresh_parcel_cache.py Union:SC first).
 
 WHY A DEDICATED SCRIPT, NOT enrichment_vacant_landuse.py's existing improvement_value
 fallback: that fallback only reads a DOLLAR improvement value (county has none usable --
@@ -72,7 +73,7 @@ def main() -> int:
     db_path = parcel_cache._db_path(COUNTY, STATE)  # noqa: SLF001
     if not db_path.exists():
         print(f"REFUSING: no parcel_cache file at {db_path} -- run "
-              f"'python scripts/refresh_parcel_cache.py {COUNTY}' first.")
+              f"'python scripts/refresh_parcel_cache.py {COUNTY}:{STATE}' first.")
         return 1
 
     docs = REPO / "docs"

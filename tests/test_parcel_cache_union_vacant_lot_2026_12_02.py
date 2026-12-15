@@ -1,4 +1,6 @@
-"""Union SC's PARCEL_LAYERS entry (added 2026-11-29) had NO structural test coverage at all --
+"""Union SC's parcel_cache entry (added 2026-11-29; moved from PARCEL_LAYERS into
+SC_DUAL_LAYERS 2026-12-14 -- see that dict's own header comment) had NO structural test
+coverage at all --
 test_parcel_cache_breadth_2026_09_21.py's generic "well formed" check is parametrized over a
 fixed, older NEW_COUNTIES tuple that predates Union's entry. This closes that gap (vacant_lot
 gap-matrix follow-up, 2026-12-02 -- see parcel_cache.py's own "RE-CHECKED 2026-12-02" comment
@@ -17,7 +19,7 @@ from foreclosure_scraper import parcel_cache as pc
 
 
 def test_union_entry_is_well_formed():
-    cfg = pc.PARCEL_LAYERS["Union"]
+    cfg = pc.SC_DUAL_LAYERS["Union"]
     assert cfg["state"] == "SC"
     assert cfg["url"].startswith("https://") and cfg["url"].endswith("/query")
     assert cfg["id_fields"], "no join key"
@@ -31,7 +33,7 @@ def test_union_vacant_signal_is_living_sqft_not_improvement_value():
     improvements" signal), so mapping improvement_value to either would flag every parcel as
     vacant. living_sqft -> SQFT is the only field this layer carries that actually varies with
     whether a structure exists."""
-    m = pc.PARCEL_LAYERS["Union"]["map"]
+    m = pc.SC_DUAL_LAYERS["Union"]["map"]
     assert m.get("living_sqft") == "SQFT"
     assert "improvement_value" not in m
 
@@ -42,7 +44,7 @@ def test_union_land_type_field_is_never_mapped_as_land_use():
     land_use would be a silent false-positive trap for _is_vacant_land_use(), which only
     screens TEXT land_use values for a VACANT/VAC wordlist match with no way to know this
     field's codes mean something else entirely."""
-    assert "land_use" not in pc.PARCEL_LAYERS["Union"]["map"]
+    assert "land_use" not in pc.SC_DUAL_LAYERS["Union"]["map"]
 
 
 def test_union_id_fields_do_not_match_the_boards_dashed_tms_shape():
@@ -52,5 +54,5 @@ def test_union_id_fields_do_not_match_the_boards_dashed_tms_shape():
     "fixes" this id_fields list without actually solving the join is caught, rather than
     quietly re-introducing the zero-match state scripts/backfill_union_vacant_lot.py already
     found and documented."""
-    for f in pc.PARCEL_LAYERS["Union"]["id_fields"]:
+    for f in pc.SC_DUAL_LAYERS["Union"]["id_fields"]:
         assert "-" not in f
