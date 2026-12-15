@@ -6993,6 +6993,86 @@
       "reason": "Has a real \"Detention Center\" department with its own sub-pages (Visitation, Directions, Bond Hearings) and a named \"Inmate Booking\" phone line (803-815-4093) -- but the Bond Hearings page is purely procedural (hearing times, no names), and the site's own search for \"inmate\" turns up only the Visitation policy page, an unrelated Code Enforcement page, and two news articles about hiring a new Detention Center Director. No roster, no app, no VINE mention anywhere.",
       "confirmed_date": "2026-12-15",
       "confidence": "high"
+    },
+    {
+      "state": "NC",
+      "county": "Stanly",
+      "column": "multi_year_delinquent_tax",
+      "reason": "On the Catalis Avalon/Wildfire platform (avalonCMS, CloudFront distribution d1ebsyxxbc7tep.cloudfront.net) -- the SAME vendor-wide WAF wall nc_avalon_tax.py's own module docstring documents for Lincoln/Martin/Northampton/Hertford/Lenoir/McDowell/Cleveland NC, confirmed independently 5 times since 2026-10-12 (most recently live 2026-12-15, still a hard CloudFront 403 \"The request could not be satisfied\" on Lincoln's own long-working guid). Not just the wall, either: nc_avalon_tax.py emits one Listing per bill/year (amount_due, year, payment_status, ...) and does NOT call the shared enrichment_ustaxdata_multiyear_tax.py build_block() helper that enrichment_dare_tax_search.py/enrichment_davie_tax_search.py use to actually produce raw['multi_year_delinquent_tax']/raw['two_year_delinquent'] -- so even if the WAF wall cleared tomorrow, this specific structured signal would still need its own aggregation layer wired on top. Deliberately NOT added to gap_matrix.py's producers tuple for this column: that would be a false over-credit (code exists, but not for this exact signal), the same class of bug this Spec's own comments already warn about elsewhere. A paid-proxy retry past the WAF is a cost/scope call for the project owner, not attempted here.",
+      "confirmed_date": "2026-12-15",
+      "confidence": "high"
+    },
+    {
+      "state": "NC",
+      "county": "Stanly",
+      "column": "two_year_delinquent",
+      "reason": "On the Catalis Avalon/Wildfire platform (avalonCMS, CloudFront distribution d1ebsyxxbc7tep.cloudfront.net) -- the SAME vendor-wide WAF wall nc_avalon_tax.py's own module docstring documents for Lincoln/Martin/Northampton/Hertford/Lenoir/McDowell/Cleveland NC, confirmed independently 5 times since 2026-10-12 (most recently live 2026-12-15, still a hard CloudFront 403 \"The request could not be satisfied\" on Lincoln's own long-working guid). Not just the wall, either: nc_avalon_tax.py emits one Listing per bill/year (amount_due, year, payment_status, ...) and does NOT call the shared enrichment_ustaxdata_multiyear_tax.py build_block() helper that enrichment_dare_tax_search.py/enrichment_davie_tax_search.py use to actually produce raw['multi_year_delinquent_tax']/raw['two_year_delinquent'] -- so even if the WAF wall cleared tomorrow, this specific structured signal would still need its own aggregation layer wired on top. Deliberately NOT added to gap_matrix.py's producers tuple for this column: that would be a false over-credit (code exists, but not for this exact signal), the same class of bug this Spec's own comments already warn about elsewhere. A paid-proxy retry past the WAF is a cost/scope call for the project owner, not attempted here.",
+      "confirmed_date": "2026-12-15",
+      "confidence": "high"
+    },
+    {
+      "state": "NC",
+      "county": "Martin",
+      "column": "multi_year_delinquent_tax",
+      "reason": "On the Catalis Avalon/Wildfire platform (avalonCMS, CloudFront distribution d1ebsyxxbc7tep.cloudfront.net) -- the SAME vendor-wide WAF wall nc_avalon_tax.py's own module docstring documents for Lincoln/Martin/Northampton/Hertford/Lenoir/McDowell/Cleveland NC, confirmed independently 5 times since 2026-10-12 (most recently live 2026-12-15, still a hard CloudFront 403 \"The request could not be satisfied\" on Lincoln's own long-working guid). Not just the wall, either: nc_avalon_tax.py emits one Listing per bill/year (amount_due, year, payment_status, ...) and does NOT call the shared enrichment_ustaxdata_multiyear_tax.py build_block() helper that enrichment_dare_tax_search.py/enrichment_davie_tax_search.py use to actually produce raw['multi_year_delinquent_tax']/raw['two_year_delinquent'] -- so even if the WAF wall cleared tomorrow, this specific structured signal would still need its own aggregation layer wired on top. Deliberately NOT added to gap_matrix.py's producers tuple for this column: that would be a false over-credit (code exists, but not for this exact signal), the same class of bug this Spec's own comments already warn about elsewhere. A paid-proxy retry past the WAF is a cost/scope call for the project owner, not attempted here.",
+      "confirmed_date": "2026-12-15",
+      "confidence": "high"
+    },
+    {
+      "state": "NC",
+      "county": "Martin",
+      "column": "two_year_delinquent",
+      "reason": "On the Catalis Avalon/Wildfire platform (avalonCMS, CloudFront distribution d1ebsyxxbc7tep.cloudfront.net) -- the SAME vendor-wide WAF wall nc_avalon_tax.py's own module docstring documents for Lincoln/Martin/Northampton/Hertford/Lenoir/McDowell/Cleveland NC, confirmed independently 5 times since 2026-10-12 (most recently live 2026-12-15, still a hard CloudFront 403 \"The request could not be satisfied\" on Lincoln's own long-working guid). Not just the wall, either: nc_avalon_tax.py emits one Listing per bill/year (amount_due, year, payment_status, ...) and does NOT call the shared enrichment_ustaxdata_multiyear_tax.py build_block() helper that enrichment_dare_tax_search.py/enrichment_davie_tax_search.py use to actually produce raw['multi_year_delinquent_tax']/raw['two_year_delinquent'] -- so even if the WAF wall cleared tomorrow, this specific structured signal would still need its own aggregation layer wired on top. Deliberately NOT added to gap_matrix.py's producers tuple for this column: that would be a false over-credit (code exists, but not for this exact signal), the same class of bug this Spec's own comments already warn about elsewhere. A paid-proxy retry past the WAF is a cost/scope call for the project owner, not attempted here.",
+      "confirmed_date": "2026-12-15",
+      "confidence": "high"
+    },
+    {
+      "state": "NC",
+      "county": "Lenoir",
+      "column": "multi_year_delinquent_tax",
+      "reason": "On the Catalis Avalon/Wildfire platform (avalonCMS, CloudFront distribution d1ebsyxxbc7tep.cloudfront.net) -- the SAME vendor-wide WAF wall nc_avalon_tax.py's own module docstring documents for Lincoln/Martin/Northampton/Hertford/Lenoir/McDowell/Cleveland NC, confirmed independently 5 times since 2026-10-12 (most recently live 2026-12-15, still a hard CloudFront 403 \"The request could not be satisfied\" on Lincoln's own long-working guid). Not just the wall, either: nc_avalon_tax.py emits one Listing per bill/year (amount_due, year, payment_status, ...) and does NOT call the shared enrichment_ustaxdata_multiyear_tax.py build_block() helper that enrichment_dare_tax_search.py/enrichment_davie_tax_search.py use to actually produce raw['multi_year_delinquent_tax']/raw['two_year_delinquent'] -- so even if the WAF wall cleared tomorrow, this specific structured signal would still need its own aggregation layer wired on top. Deliberately NOT added to gap_matrix.py's producers tuple for this column: that would be a false over-credit (code exists, but not for this exact signal), the same class of bug this Spec's own comments already warn about elsewhere. A paid-proxy retry past the WAF is a cost/scope call for the project owner, not attempted here.",
+      "confirmed_date": "2026-12-15",
+      "confidence": "high"
+    },
+    {
+      "state": "NC",
+      "county": "Lenoir",
+      "column": "two_year_delinquent",
+      "reason": "On the Catalis Avalon/Wildfire platform (avalonCMS, CloudFront distribution d1ebsyxxbc7tep.cloudfront.net) -- the SAME vendor-wide WAF wall nc_avalon_tax.py's own module docstring documents for Lincoln/Martin/Northampton/Hertford/Lenoir/McDowell/Cleveland NC, confirmed independently 5 times since 2026-10-12 (most recently live 2026-12-15, still a hard CloudFront 403 \"The request could not be satisfied\" on Lincoln's own long-working guid). Not just the wall, either: nc_avalon_tax.py emits one Listing per bill/year (amount_due, year, payment_status, ...) and does NOT call the shared enrichment_ustaxdata_multiyear_tax.py build_block() helper that enrichment_dare_tax_search.py/enrichment_davie_tax_search.py use to actually produce raw['multi_year_delinquent_tax']/raw['two_year_delinquent'] -- so even if the WAF wall cleared tomorrow, this specific structured signal would still need its own aggregation layer wired on top. Deliberately NOT added to gap_matrix.py's producers tuple for this column: that would be a false over-credit (code exists, but not for this exact signal), the same class of bug this Spec's own comments already warn about elsewhere. A paid-proxy retry past the WAF is a cost/scope call for the project owner, not attempted here.",
+      "confirmed_date": "2026-12-15",
+      "confidence": "high"
+    },
+    {
+      "state": "NC",
+      "county": "Northampton",
+      "column": "multi_year_delinquent_tax",
+      "reason": "On the Catalis Avalon/Wildfire platform (avalonCMS, CloudFront distribution d1ebsyxxbc7tep.cloudfront.net) -- the SAME vendor-wide WAF wall nc_avalon_tax.py's own module docstring documents for Lincoln/Martin/Northampton/Hertford/Lenoir/McDowell/Cleveland NC, confirmed independently 5 times since 2026-10-12 (most recently live 2026-12-15, still a hard CloudFront 403 \"The request could not be satisfied\" on Lincoln's own long-working guid). Not just the wall, either: nc_avalon_tax.py emits one Listing per bill/year (amount_due, year, payment_status, ...) and does NOT call the shared enrichment_ustaxdata_multiyear_tax.py build_block() helper that enrichment_dare_tax_search.py/enrichment_davie_tax_search.py use to actually produce raw['multi_year_delinquent_tax']/raw['two_year_delinquent'] -- so even if the WAF wall cleared tomorrow, this specific structured signal would still need its own aggregation layer wired on top. Deliberately NOT added to gap_matrix.py's producers tuple for this column: that would be a false over-credit (code exists, but not for this exact signal), the same class of bug this Spec's own comments already warn about elsewhere. A paid-proxy retry past the WAF is a cost/scope call for the project owner, not attempted here.",
+      "confirmed_date": "2026-12-15",
+      "confidence": "high"
+    },
+    {
+      "state": "NC",
+      "county": "Northampton",
+      "column": "two_year_delinquent",
+      "reason": "On the Catalis Avalon/Wildfire platform (avalonCMS, CloudFront distribution d1ebsyxxbc7tep.cloudfront.net) -- the SAME vendor-wide WAF wall nc_avalon_tax.py's own module docstring documents for Lincoln/Martin/Northampton/Hertford/Lenoir/McDowell/Cleveland NC, confirmed independently 5 times since 2026-10-12 (most recently live 2026-12-15, still a hard CloudFront 403 \"The request could not be satisfied\" on Lincoln's own long-working guid). Not just the wall, either: nc_avalon_tax.py emits one Listing per bill/year (amount_due, year, payment_status, ...) and does NOT call the shared enrichment_ustaxdata_multiyear_tax.py build_block() helper that enrichment_dare_tax_search.py/enrichment_davie_tax_search.py use to actually produce raw['multi_year_delinquent_tax']/raw['two_year_delinquent'] -- so even if the WAF wall cleared tomorrow, this specific structured signal would still need its own aggregation layer wired on top. Deliberately NOT added to gap_matrix.py's producers tuple for this column: that would be a false over-credit (code exists, but not for this exact signal), the same class of bug this Spec's own comments already warn about elsewhere. A paid-proxy retry past the WAF is a cost/scope call for the project owner, not attempted here.",
+      "confirmed_date": "2026-12-15",
+      "confidence": "high"
+    },
+    {
+      "state": "SC",
+      "county": "Marion",
+      "column": "multi_year_delinquent_tax",
+      "reason": "The Assessor's own page explicitly states it does \"NOT... Give information on delinquent taxes\"; the Tax Collector's page describes only a \"public access terminal\" (in-person). Marion's own WTH GIS parcel viewer (marionsc.wthgis.com) has a \"Customer Links\" button literally labeled \"OnlineTaxes\" that deep-links to marionsc.org/how_do_i/online_payments.php#/WildfireSearch/<parcel> -- a real, intentional SPA route -- but live-tested properly (full hash, after a clean page reload) it silently redirects to an empty, unpublished Revize CMS \"freeform\" stub page with no widget at all. The real online tax search this link was built for is dead on the county's own site today, not merely unfound. (Caution for future checks: the top WebSearch hit for \"Marion County SC tax search\", esearch.marioncountytaxoffice.com, is Marion County, TEXAS -- confirmed via its own homepage seal -- not this county.)",
+      "confirmed_date": "2026-12-15",
+      "confidence": "high"
+    },
+    {
+      "state": "SC",
+      "county": "Marion",
+      "column": "two_year_delinquent",
+      "reason": "Same dead end as this county's multi_year_delinquent_tax entry -- see that entry for the full evidence (no online delinquent-tax search exists; the one real deep-link WTH GIS references is dead).",
+      "confirmed_date": "2026-12-15",
+      "confidence": "high"
     }
   ]
 }
