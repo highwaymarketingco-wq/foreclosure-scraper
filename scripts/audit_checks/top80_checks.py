@@ -63,8 +63,11 @@ _EXCLUDED = re.compile(r"LIFE ESTATE|REAL ESTATE|ESTATES", re.I)
 #: the ten counties of the newer ITS build plus the two the first build read
 ITS_COUNTIES = ("Onslow", "Graham", "Alleghany", "Anson", "Caswell", "Duplin", "Granville", "Harnett",
                 "Jones", "Person", "Scotland", "Yadkin")
-#: counties on the vendor probed on 2026-10-09 that cannot be read, with the reason in the module
-UNREADABLE = ("Clay", "Swain", "Surry", "Warren", "Gates")
+#: counties on the vendor probed on 2026-10-09 that cannot be read, with the reason in the module.
+#: Surry REMOVED 2026-11-29 (commit 3c9b7a34): that verdict was a slug-guessing error (ITSPublicSY,
+#: which 404s) -- the real tenant ITSPublicSU is a working full-model portal, wired into PORTALS
+#: with 1,012 new rows live. Keep this in sync with nc_its_public_tax.UNREADABLE_PORTALS's keys.
+UNREADABLE = ("Clay", "Swain", "Warren", "Gates")
 
 
 def _raw(row: dict) -> dict:

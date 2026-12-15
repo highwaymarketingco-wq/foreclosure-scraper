@@ -59,7 +59,10 @@ GROUP_FLAGS = ("FORECLOSURE_NC_COTT_ROD", "FORECLOSURE_NC_TYLER_ROD", "FORECLOSU
 SWEEP_COUNTIES = frozenset({"Onslow", "Pitt", "Alamance", "Alexander", "Pamlico", "Polk", "Edgecombe", "Rutherford",
                             "Graham", "Nash"})
 MARRIAGE_SOURCES = {"register_checks": False, "cott_v4_marriage_sweep": True}     # source -> carries a window
-MARRIAGE_INDEX_COUNTIES = frozenset({"Onslow", "Alamance", "Alexander", "Pamlico", "Edgecombe", "Rutherford"})
+#: Wayne added 2026-10-19 (gap-matrix wave3 follow-up, register_checks.MARRIAGE_VERDICTS) --
+#: keep this in sync with that dict's "index" entries, the real source of truth.
+MARRIAGE_INDEX_COUNTIES = frozenset({"Onslow", "Alamance", "Alexander", "Pamlico", "Edgecombe",
+                                     "Rutherford", "Wayne"})
 #: the matrix verdict each county's marriage_license must keep (rod.column_access)
 MARRIAGE_MATRIX = {"onslow": "index", "alamance": "index", "alexander": "index", "pamlico": "index",
                    "edgecombe": "index", "rutherford": "index", "pitt": "none", "polk": "none",
@@ -249,7 +252,13 @@ class _ConfigConsistent:
                 got = ((by.get(co) or {}).get("rod") or {}).get("column_access", {}).get("marriage_license")
                 if got != want:
                     self.problems.append(f"matrix {co} marriage_license={got!r}, want {want!r}")
-            if ((by.get("rowan") or {}).get("rod") or {}).get("column_access", {}).get("liens") != "blocked":
+            # CORRECTED 2026-12-02 (see the matrix's own "notes" for rowan/rod): the old
+            # "blocked" liens/atty_rod_lien_checked verdict predated nc_rowan_cott.py
+            # (built 2026-10-13), which replaced a WAF-sniffing reader that misread Rowan's
+            # plain guest-login page as a block. The register is genuinely script-reachable
+            # for liens today; marriage_license (a different index, not re-verified this
+            # pass) is unchanged above and stays "blocked".
+            if ((by.get("rowan") or {}).get("rod") or {}).get("column_access", {}).get("liens") != "open":
                 self.problems.append("matrix rowan liens verdict missing")
         except (OSError, ValueError):
             self.problems.append("county_records_matrix.json unreadable")

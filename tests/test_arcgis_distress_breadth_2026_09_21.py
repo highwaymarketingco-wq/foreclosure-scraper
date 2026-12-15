@@ -77,15 +77,19 @@ def test_columbia_demolition_layer_is_registered_as_condemned():
 def test_columbia_requests_only_case_fields_and_no_wildcard():
     lay = _lay(COLUMBIA)
     assert "*" not in lay.fields
-    assert set(lay.fields) == {"CaseNum", "OpenedDate", "Problem", "CaseStatus", "ADDRESS"}
+    # 2026-12-06 (d0bb9b7a): the service was re-published behind the ArcGIS World
+    # Geocoding pipeline, which pushed the original data columns behind a USER_
+    # prefix -- live-verified via the service's own field-list endpoint.
+    assert set(lay.fields) == {"USER_CaseNum", "USER_OpenedDate", "USER_Problem",
+                               "USER_CaseStatus", "USER_ADDRESS"}
 
 
 def test_columbia_row_becomes_an_address_only_lead():
     lay = _lay(COLUMBIA)
-    li = M._to_listing({"CaseNum": "VBR-2022-0113", "OpenedDate": 1603843200000,
-                        "Problem": "Residential Boarded Building",
-                        "CaseStatus": "In Violation",
-                        "ADDRESS": "1020  TREE St"}, lay)
+    li = M._to_listing({"USER_CaseNum": "VBR-2022-0113", "USER_OpenedDate": 1603843200000,
+                        "USER_Problem": "Residential Boarded Building",
+                        "USER_CaseStatus": "In Violation",
+                        "USER_ADDRESS": "1020  TREE St"}, lay)
     assert li is not None
     assert (li.state, li.county) == ("SC", "Richland")
     assert li.street_address == "1020  TREE St"
@@ -96,8 +100,8 @@ def test_columbia_row_becomes_an_address_only_lead():
 
 def test_columbia_row_without_an_address_is_dropped():
     lay = _lay(COLUMBIA)
-    assert M._to_listing({"CaseNum": "X", "Problem": "Residential Demolition",
-                          "ADDRESS": "  "}, lay) is None
+    assert M._to_listing({"USER_CaseNum": "X", "USER_Problem": "Residential Demolition",
+                          "USER_ADDRESS": "  "}, lay) is None
 
 
 def test_columbia_query_carries_the_filter_and_the_explicit_field_list(monkeypatch):
@@ -178,8 +182,8 @@ def test_greenville_row_carries_owner_situs_parcel_value_and_the_bill():
 def test_amount_owed_is_only_written_when_the_layer_declares_an_amount_field():
     columbia = _lay(COLUMBIA)
     assert columbia.amount is None
-    li = M._to_listing({"CaseNum": "X", "Problem": "Residential Demolition",
-                        "ADDRESS": "1 MAIN ST"}, columbia)
+    li = M._to_listing({"USER_CaseNum": "X", "USER_Problem": "Residential Demolition",
+                        "USER_ADDRESS": "1 MAIN ST"}, columbia)
     assert "amount_owed" not in li.raw["arcgis_distress"]
     # a blank or zero bill is not an amount
     gv = _lay(GREENVILLE)
