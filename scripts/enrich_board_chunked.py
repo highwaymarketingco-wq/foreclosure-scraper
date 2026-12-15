@@ -61,6 +61,53 @@ measured -- NOT by the whole board. Everything else about the pipeline
 (each enricher's own code, its own network calls, its own per-call timeout)
 is untouched.
 
+CHUNK_SIZE DEFAULT -- measured, not guessed (2026-12-15). Two read-only
+passes against the REAL board (build_chunk_plan() and a 3,045-row stream
+sample, both via the established iter_board_rows()/iter_board_rows_with_detail()
+primitives, no lock needed, nothing written):
+  * Real per-(state, county) distribution: 913,536 rows across 148 counties.
+    One county (Greenville SC, tax_lien bulk import) alone is 226,149 rows --
+    24.8% of the whole board. Six more exceed 20,000 (York SC 81,360;
+    Spartanburg SC 49,168; Mecklenburg NC 49,108; Greenwood SC 41,998;
+    Lexington SC 32,471; Gaston NC 26,634); the other 141 counties are all
+    smaller. This long-tail shape is why the DISCLOSED LIMITATION above is a
+    real, present constraint for a handful of specific counties, not a
+    theoretical corner case -- and why no --chunk-size can eliminate it for
+    Greenville specifically without itself costing many GB for that one
+    chunk (226,149 rows x even a conservative ~20KB/row is >4GB).
+  * Real per-row cost TODAY (board state as scraped/enriched so far, not
+    this script's own future output): sampled every 300th row's raw dict --
+    JSON size p50=3.1KB, p90=14.7KB, p99=24.2KB, max=43.7KB, mean=6.75KB;
+    building 3,045 of them as real Listing objects measured 4.5KB/row via
+    tracemalloc. This is LOWER than the per-row cost that motivated this
+    whole task, because the real board has NOT been through a full
+    enrich_board.py pass recently (see project memory: last full run
+    2026-10-16) -- most rows are missing several of the heavier raw
+    sub-keys (vision, comps, full court/ROD history) a complete run adds.
+  * Conservative planning figure used instead of today's lighter actual
+    average: ~45KB/row -- anchored on the highest historically-documented
+    per-row figures (a real near-OOM incident measured ~22.5KB/row RSS
+    including interpreter overhead at this exact row count; other runs
+    measured 30-43KB/row late in a pass) plus headroom, since a chunk run
+    through this script's OWN full enrichment sequence will add MORE data
+    than today's partially-enriched baseline, not less.
+  * At --chunk-size=50000 (this script's default): ~2.25GB worst-case peak
+    for one chunk's Listings (50,000 x ~45KB), leaving ~5.75GB of an 8GB
+    machine for the interpreter, OS, and each enricher's own transient
+    working set. The real board plan at this size is 22 chunks, only 3 of
+    which hit the oversized-county split (vs 56 chunks / 14 splits at the
+    previous, un-measured 20,000 placeholder) -- a real, measured
+    improvement in cross-row detection fidelity for the 5 counties between
+    20K and 50K rows (York stays split; Spartanburg/Mecklenburg/Greenwood/
+    Lexington/Gaston now fit whole). Raising further (80000: 14 chunks, 1
+    split) trades proportionally more memory (~3.6GB) for a smaller further
+    gain and was not chosen as the default.
+  * This is still a planning estimate, not a live measurement of this
+    script's OWN enrichment output at scale -- re-measure (sample real rows
+    the way this section did, or tracemalloc a real --dry-run chunk) if the
+    board's real per-row cost or county distribution has shifted materially,
+    or before trusting a specific --chunk-size on a machine with under 8GB.
+
 WRITES. Never write_artifact() (the dangerous whole-board materializing
 write) against the real board. Each chunk's result is diffed field-by-field
 against what was read for it (model_dump() before vs after, raw diffed at
@@ -92,17 +139,18 @@ is lost); `derived = enrich_with_relationship_deeds(board, sold_pool=None)`
 computes but never appends/persists `derived`. Both behave exactly as they
 do in enrich_board.py today.
 
-NOT YET HANDLED (flagged, not silently skipped): the per-run budget caps a
-few network enrichers carry internally (e.g. sos_dissolution/sos_agent's
-max_check, qpaybill_tax's QPAYBILL_MAX_QUERIES/QPAYBILL_MAX_SECONDS env
-caps) were sized assuming ONE call per run against the whole board. Called
-once per CHUNK instead, as this script does, their budgets apply per chunk,
-so the cumulative total work across a full run is roughly
-(budget x number_of_chunks) rather than just (budget). This is not a
-correctness bug (nothing is double-counted or corrupted) but it does mean
-these specific enrichers will do MORE total work per full run than before
-chunking. Dividing each by the chunk count would restore the original
-cumulative total; this script does not do that yet -- see the final report.
+BUDGET DIVISION (2026-12-15 follow-up). sos_dissolution/sos_agent's
+max_check and qpaybill_tax's QPAYBILL_MAX_QUERIES/QPAYBILL_MAX_SECONDS env
+caps were sized assuming ONE call per run against the whole board.
+_run_enrichment_sequence() now takes `chunk_count` (the total chunk count
+for this run, forwarded from process_chunk()/main()) and divides each of
+these three caps by it (floor, minimum 1 query / 60s), so the CUMULATIVE
+total across a full run stays close to the original single-call budget
+(200 / 2000 / 1800s) instead of multiplying by the chunk count. qpaybill's
+caps are env vars read ONCE at that module's first import -- os.environ.
+setdefault() still lets an operator's own override win; only the script's
+OWN fallback is chunk-divided. See tests/test_enrich_board_chunked.py's
+test_chunk_count_divides_network_enricher_budgets.
 
     python scripts/enrich_board_chunked.py --dry-run
     python scripts/enrich_board_chunked.py --chunk-size 20000
@@ -160,6 +208,19 @@ def _safe_dedupe_key(li: Listing) -> str | None:
         return None
 
 
+def _divided_budget(total: int, chunk_count: int, minimum: int) -> int:
+    """total divided across chunk_count chunks (floor), never below minimum.
+    Used for the per-run budget caps a couple of network enrichers carry
+    internally (sos_dissolution/sos_agent's max_check, qpaybill_tax's env
+    caps) -- each was sized for ONE call against the whole board; applied
+    unchanged to every chunk instead, the cumulative total across a full
+    run would be roughly (total x chunk_count). Dividing restores the
+    original cumulative total. chunk_count < 1 is treated as 1 (no chunking
+    context -- e.g. a direct, non-chunked call -- behaves like the original
+    single-call budget)."""
+    return max(minimum, total // max(1, chunk_count))
+
+
 def _coverage(board: list) -> dict:
     """Snapshot enrichment coverage. Verbatim from enrich_board.py."""
     total = len(board) or 1
@@ -172,7 +233,8 @@ def _coverage(board: list) -> dict:
     return {k: (v, round(100 * v / total, 1)) for k, v in sorted(fields.items(), key=lambda x: -x[1])}
 
 
-async def _run_enrichment_sequence(board: list, label: str = "") -> tuple[dict, list]:
+async def _run_enrichment_sequence(board: list, label: str = "",
+                                    chunk_count: int = 1) -> tuple[dict, list]:
     """Run the EXACT enrich_board.py enrichment sequence -- same functions, same
     order, same per-enricher timeouts -- against `board`, which the caller may
     pass as a CHUNK (a subset of the real board) rather than the whole thing.
@@ -191,9 +253,24 @@ async def _run_enrichment_sequence(board: list, label: str = "") -> tuple[dict, 
     names (F17: a distress_score failure) raised, for the caller to aggregate
     and fail the run loudly if any chunk hit one, exactly as enrich_board.py's
     own SCORE_BOARD_FAILED exit(6) does today.
+
+    `chunk_count` -- the total number of chunks THIS run is split into (NOT
+    this chunk's own row count) -- divides the per-run budget caps a couple
+    of network enrichers carry internally, which were each sized assuming
+    ONE call against the whole board. Called once per chunk instead, as this
+    function is, a budget of 200 applied unchanged to every chunk would do
+    roughly (200 x chunk_count) total work per full run instead of 200 --
+    not a correctness bug, but materially more total time/requests than the
+    original script intended. Dividing by chunk_count (floor, minimum 1)
+    restores the original cumulative total across a full run. Defaults to 1
+    (no division) so calling this with a single chunk -- or not caring about
+    the distinction -- behaves exactly as enrich_board.py always did.
     """
     stats = {}
     _score_failures: list = []      # names of scorer steps that raised (F17)
+    _sos_max_check = _divided_budget(200, chunk_count, minimum=1)
+    _qpaybill_max_queries = _divided_budget(2000, chunk_count, minimum=1)
+    _qpaybill_max_seconds = _divided_budget(1800, chunk_count, minimum=60)
 
     # 2. OFFLINE enrichers (no network needed, seconds)
     print("\n[2] OFFLINE enrichers (no network needed)...")
@@ -608,7 +685,8 @@ async def _run_enrichment_sequence(board: list, label: str = "") -> tuple[dict, 
     from foreclosure_scraper.enrichment_sos_dissolution import enrich_with_sos_dissolution
     print("  [sos_dissolution]...", end=" ", flush=True)
     try:
-        await asyncio.wait_for(enrich_with_sos_dissolution(board, max_check=200), timeout=300)
+        await asyncio.wait_for(enrich_with_sos_dissolution(board, max_check=_sos_max_check),
+                               timeout=300)
         stats["sos_dissolution"] = "OK"
         print("OK")
     except asyncio.TimeoutError:
@@ -622,7 +700,8 @@ async def _run_enrichment_sequence(board: list, label: str = "") -> tuple[dict, 
     from foreclosure_scraper.enrichment_sos_agent import enrich_with_sos_agent
     print("  [sos_agent]...", end=" ", flush=True)
     try:
-        s = await asyncio.wait_for(enrich_with_sos_agent(board, max_check=200), timeout=300)
+        s = await asyncio.wait_for(enrich_with_sos_agent(board, max_check=_sos_max_check),
+                                   timeout=300)
         stats["sos_agent"] = s
         print(f"OK: {s}")
     except asyncio.TimeoutError:
@@ -923,8 +1002,13 @@ async def _run_enrichment_sequence(board: list, label: str = "") -> tuple[dict, 
     # Laurens, Union, Oconee). ~8,400 SC listings need tax_owed balances.
     # Previously self-gated on QPAYBILL_TAX=1 (never set → enricher did nothing).
     os.environ.setdefault("QPAYBILL_TAX", "1")
-    os.environ.setdefault("QPAYBILL_MAX_QUERIES", "2000")
-    os.environ.setdefault("QPAYBILL_MAX_SECONDS", "1800")
+    # Divided by chunk_count (see this function's docstring): these are module-
+    # level constants in enrichment_qpaybill_tax.py, read once at that module's
+    # FIRST import -- which happens a few lines below, on this chunk's call.
+    # setdefault() preserves an operator's own override; only OUR fallback
+    # (2000/1800) is chunk-divided, same as enrich_board.py's original intent.
+    os.environ.setdefault("QPAYBILL_MAX_QUERIES", str(_qpaybill_max_queries))
+    os.environ.setdefault("QPAYBILL_MAX_SECONDS", str(_qpaybill_max_seconds))
     try:
         from foreclosure_scraper.enrichment_qpaybill_tax import enrich_qpaybill_tax
         await _run_async("qpaybill_tax", enrich_qpaybill_tax, 1800)
@@ -1361,12 +1445,17 @@ def build_chunk_plan(docs: Path, chunk_size: int,
 
 
 async def process_chunk(docs: Path, chunk_keys: frozenset, label: str,
-                         dry_run: bool = False) -> dict:
+                         dry_run: bool = False, chunk_count: int = 1) -> dict:
     """PASS 2 for one chunk: re-stream the board, build real Listings (full
     raw, lazy-detail keys merged in) for just this chunk's rows, snapshot
     before, run the FULL original enrichment sequence on this chunk alone,
     snapshot after, diff, and -- unless dry_run -- patch via
-    board_lock() + patch_existing_rows() (never write_artifact())."""
+    board_lock() + patch_existing_rows() (never write_artifact()).
+
+    `chunk_count` is the total number of chunks this run is split into (not
+    this chunk's row count) -- forwarded to _run_enrichment_sequence so the
+    sos_dissolution/sos_agent/qpaybill_tax per-run budget caps divide across
+    chunks instead of applying their whole-board budget to every chunk."""
     chunk: list[Listing] = []
     before_dumps: dict[str, dict] = {}
     for rec in iter_board_rows_with_detail(docs / "listings.json.gz", keys=LAZY_DETAIL_KEYS):
@@ -1379,7 +1468,7 @@ async def process_chunk(docs: Path, chunk_keys: frozenset, label: str,
 
     before_counts = {k: v[0] for k, v in _coverage(chunk).items()}
 
-    stats, score_failures = await _run_enrichment_sequence(chunk, label)
+    stats, score_failures = await _run_enrichment_sequence(chunk, label, chunk_count)
 
     after_counts = {k: v[0] for k, v in _coverage(chunk).items()}
 
@@ -1434,9 +1523,12 @@ async def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__,
                                   formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--docs-dir", default=str(REPO / "docs"), help="board directory")
-    ap.add_argument("--chunk-size", type=int, default=20000,
-                    help="max rows per chunk (default 20000; tune via tracemalloc "
-                         "for the target machine before production use)")
+    ap.add_argument("--chunk-size", type=int, default=50000,
+                    help="max rows per chunk (default 50000, chosen 2026-12-15 against "
+                         "the real board's measured county-size distribution and "
+                         "per-row cost -- see the module docstring's CHUNK_SIZE DEFAULT "
+                         "section; re-measure if the target machine has under 8GB RAM "
+                         "or the board's real per-row cost has grown)")
     ap.add_argument("--max-rows", type=int, default=None,
                     help="only scan/process the first N rows of the board (bounded test runs)")
     ap.add_argument("--max-chunks", type=int, default=None,
@@ -1477,7 +1569,8 @@ async def main() -> int:
     for i, chunk_keys in enumerate(chunks):
         label = f"{i + 1}/{len(chunks)}"
         print(f"\n[2.{i}] Processing chunk {label} ({len(chunk_keys)} rows)...")
-        result = await process_chunk(docs, chunk_keys, label, dry_run=args.dry_run)
+        result = await process_chunk(docs, chunk_keys, label, dry_run=args.dry_run,
+                                      chunk_count=len(chunks))
 
         total_n += result["n"]
         total_applied += result["applied"]

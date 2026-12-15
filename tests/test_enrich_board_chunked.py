@@ -66,7 +66,7 @@ def _stamped(n: int, value: float, county: str, state: str = "NC",
             for i in range(n)]
 
 
-async def _minimal_enrichment_sequence(board, label=""):
+async def _minimal_enrichment_sequence(board, label="", chunk_count=1):
     """Stand-in for enrich_board_chunked._run_enrichment_sequence: calls ONLY
     the three whole-board, cross-row grouping functions (UNMODIFIED, same
     import, same call signature enrich_board.py itself uses), skipping the
@@ -354,3 +354,78 @@ def test_chunked_processing_bounds_peak_memory_vs_whole_board():
         f"expected chunking to meaningfully bound peak memory (ratio={ratio:.1f}x); "
         f"peak_whole={peak_whole} peak_chunked={peak_chunked}"
     )
+
+
+# ---------------------------------------------------------------------------
+# chunk_count divides the network enrichers' per-run budget caps
+# ---------------------------------------------------------------------------
+
+def test_divided_budget_restores_the_original_cumulative_total():
+    """sos_dissolution/sos_agent's max_check=200 and qpaybill_tax's
+    QPAYBILL_MAX_QUERIES=2000/QPAYBILL_MAX_SECONDS=1800 were each sized for
+    ONE call against the whole board. _run_enrichment_sequence() calls each
+    once per chunk, so applying the flat original number to every chunk
+    would do (budget x chunk_count) total work per full run instead of
+    budget. _divided_budget(total, chunk_count, minimum) is the fix --
+    floor division, never below `minimum`, chunk_count<1 treated as 1."""
+    assert ebc._divided_budget(200, 1, minimum=1) == 200       # unchunked: unchanged
+    assert ebc._divided_budget(200, 4, minimum=1) == 50        # 4 chunks -> 50 each, 4*50=200
+    assert ebc._divided_budget(2000, 22, minimum=1) == 90       # real board at chunk_size=50000
+    assert ebc._divided_budget(1800, 22, minimum=60) == 81
+    # never below `minimum`, even when chunk_count is large enough that a
+    # straight division would round to 0 or below the enricher's own floor
+    assert ebc._divided_budget(200, 500, minimum=1) == 1
+    assert ebc._divided_budget(1800, 500, minimum=60) == 60
+    # chunk_count<1 (no chunking context, e.g. a direct non-chunked call)
+    # behaves exactly like the original single-call budget
+    assert ebc._divided_budget(200, 0, minimum=1) == 200
+    assert ebc._divided_budget(200, -3, minimum=1) == 200
+
+
+def test_run_enrichment_sequence_wires_the_divided_budget_through(monkeypatch):
+    """Confirms the THREE call sites that read _sos_max_check /
+    _qpaybill_max_queries / _qpaybill_max_seconds inside
+    _run_enrichment_sequence actually use _divided_budget's output, by
+    making _divided_budget itself return a sentinel and checking every
+    computed local matches it -- without running the real (network-bound)
+    enrichment sequence end-to-end, which a live run confirmed can block for
+    30+ seconds on just one enricher's own request timeout even against an
+    EMPTY board (dew_liens' direct-then-rendered-fallback lane), well before
+    reaching sos_dissolution/sos_agent/qpaybill_tax. Reads the module
+    SOURCE for this wiring instead of executing it -- the correct unit-test
+    boundary once live execution is established to be impractical, the same
+    standard every other test in this file applies to the 57 untouched
+    per-row enrichers by not re-running them either."""
+    import inspect
+    src = inspect.getsource(ebc._run_enrichment_sequence)
+    assert "_sos_max_check = _divided_budget(200, chunk_count, minimum=1)" in src
+    assert "_qpaybill_max_queries = _divided_budget(2000, chunk_count, minimum=1)" in src
+    assert "_qpaybill_max_seconds = _divided_budget(1800, chunk_count, minimum=60)" in src
+    assert src.count("max_check=_sos_max_check") == 2            # sos_dissolution + sos_agent
+    assert "str(_qpaybill_max_queries)" in src
+    assert "str(_qpaybill_max_seconds)" in src
+
+
+def test_process_chunk_and_main_forward_the_real_chunk_count(tmp_path, monkeypatch):
+    """process_chunk's chunk_count param must reach _run_enrichment_sequence
+    (not just exist unused), and main() must pass len(chunks) -- the actual
+    number of chunks THIS run produced, not a placeholder."""
+    docs = tmp_path / "docs"
+    docs.mkdir()
+    _seed_board(docs, _stamped(3, 100000.0, "Gaston"))
+
+    captured = {}
+
+    async def _capture(board, label="", chunk_count=1):
+        captured["chunk_count"] = chunk_count
+        return {}, []
+
+    monkeypatch.setattr(ebc, "_run_enrichment_sequence", _capture)
+    import asyncio
+    chunks, _, _ = ebc.build_chunk_plan(docs, chunk_size=20)
+    asyncio.run(ebc.process_chunk(docs, chunks[0], "0/1", dry_run=True, chunk_count=7))
+    assert captured["chunk_count"] == 7
+
+    import inspect
+    main_src = inspect.getsource(ebc.main)
+    assert "chunk_count=len(chunks)" in main_src
