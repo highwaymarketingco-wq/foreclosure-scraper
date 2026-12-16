@@ -23,6 +23,9 @@ from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
+from foreclosure_scraper.web_artifact import read_board_json
+
 FC_ROOT = Path(__file__).resolve().parent.parent
 BIZ_ROOT = Path.home() / "business-scraper"
 SENTINEL = FC_ROOT / "logs" / ".final_email_sent"
@@ -46,7 +49,7 @@ def _money(v) -> str:
 
 
 def _foreclosure_stats() -> dict:
-    d = json.loads((FC_ROOT / "docs" / "listings.json").read_text())
+    d = read_board_json(FC_ROOT / "docs" / "listings.json")
     raw = lambda x: x.get("raw") or {}
     n = len(d) or 1
     tier = lambda t: sum(1 for x in d if raw(x).get("distress_stack", {}).get("tier") == t)
