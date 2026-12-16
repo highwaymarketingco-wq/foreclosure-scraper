@@ -161,6 +161,12 @@ vm_load_env() {
   # Richland map-viewer reader: about 4 s a row on one host; 500 fits the 2,400 s resolver cap (the 10/8
   # run read 300 and left 1,775 Richland rows waiting).
   export RICHLAND_PARCEL_MAX="${RICHLAND_PARCEL_MAX:-500}"
+  # 2026-12-15 (owner-authorized direct, via peer session): SC incremental court-detail sweep.
+  # enrichment_case_detail.py's _apply_court_detail() normally only enriches cases this run's own
+  # new SC scrape surfaces; with SC_COURT_INCREMENTAL=1 it also sweeps ALL SC cases with a case#
+  # that aren't court-enriched yet, capped by SC_COURT_CAP (default 60) per run.
+  export SC_COURT_INCREMENTAL="${SC_COURT_INCREMENTAL:-1}"
+  export SC_COURT_CAP="${SC_COURT_CAP:-60}"
 }
 
 # vm_publish_board <log> <commit message>: stage the dashboard payload, commit, pull --rebase,
