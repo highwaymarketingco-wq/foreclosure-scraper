@@ -7417,6 +7417,102 @@
       "reason": "\"The Lookup\" PHP platform (Logan Systems; rod/nc_lookup.py), same check and same result as McDowell/Haywood: the searchType=marriage URL-parameter probe returns only a generic page-shell fallback, not a real result (HANDOFF item 94, 2026-12-15, cross-referenced again when Transylvania -- the same platform -- was independently checked fresh). No vital-records/marriage module on this tenant.",
       "confirmed_date": "2026-12-15",
       "confidence": "high"
+    },
+    {
+      "state": "NC",
+      "county": "Avery",
+      "column": "marriage_license",
+      "reason": "The Lookup\" PHP platform (Logan Systems; rod/nc_lookup.py). Live-verified 2026-12-15: zero keyword hits for marriage/vital/birth/death/license across the landing page, results page and a searchType=marriage URL-parameter probe; the book-type/record category list is exhaustively land-only (CANCELLATION, DEED, DEED OF TRUST, OTHER, PLAT, UCC); the marriage probe returns the same generic empty land-record results shell every other dead county on this platform returns. Same pattern as McDowell/Haywood/Bertie (already registered).",
+      "confirmed_date": "2026-12-15",
+      "confidence": "high"
+    },
+    {
+      "state": "NC",
+      "county": "Columbus",
+      "column": "marriage_license",
+      "reason": "The Lookup\" PHP platform (Logan Systems; rod/nc_lookup.py). Live-verified 2026-12-15: zero keyword hits for marriage/vital/birth/death/license across the landing page, results page and a searchType=marriage URL-parameter probe; the book-type/record category list is exhaustively land-only (RB (Record Book), PB (Plat Book), DEED, DT (Deed of Trust)); the marriage probe returns the same generic empty land-record results shell every other dead county on this platform returns. Same pattern as McDowell/Haywood/Bertie (already registered).",
+      "confirmed_date": "2026-12-15",
+      "confidence": "high"
+    },
+    {
+      "state": "NC",
+      "county": "Macon",
+      "column": "marriage_license",
+      "reason": "The Lookup\" PHP platform (Logan Systems; rod/nc_lookup.py). Live-verified 2026-12-15: zero keyword hits for marriage/vital/birth/death/license across the landing page, results page and a searchType=marriage URL-parameter probe; the book-type/record category list is exhaustively land-only (CANCELLATION, DEED OF TRUST, OTHER, plus a full land-record InstCodes list); the marriage probe returns the same generic empty land-record results shell every other dead county on this platform returns. Same pattern as McDowell/Haywood/Bertie (already registered).",
+      "confirmed_date": "2026-12-15",
+      "confidence": "high"
+    },
+    {
+      "state": "NC",
+      "county": "Robeson",
+      "column": "marriage_license",
+      "reason": "The Lookup\" PHP platform (Logan Systems; rod/nc_lookup.py). Live-verified 2026-12-15: zero keyword hits for marriage/vital/birth/death/license across the landing page, results page and a searchType=marriage URL-parameter probe; the book-type/record category list is exhaustively land-only (D (Deed), M (Maps), HWYR (Highway Maps), COND (Condominium), SPEC (Special Plats), TCM (Transportation Corridor Map)); the marriage probe returns the same generic empty land-record results shell every other dead county on this platform returns. Same pattern as McDowell/Haywood/Bertie (already registered).",
+      "confirmed_date": "2026-12-15",
+      "confidence": "high"
+    },
+    {
+      "state": "NC",
+      "county": "Clay",
+      "column": "marriage_license",
+      "reason": "The Lookup\" PHP platform (Logan Systems; rod/nc_lookup.py). Live-verified 2026-12-15: zero keyword hits for marriage/vital/birth/death/license across the landing page, results page and a searchType=marriage URL-parameter probe; the book-type/record category list is exhaustively land-only (AN (Assumed Name), BOE (Board of Equalization), CRP (Consolidated Real Property), DT, FF (Fixture Filings), HR (Highway Right of Way), MIN (Minutes), P (Plat)); the marriage probe returns the same generic empty land-record results shell every other dead county on this platform returns. Same pattern as McDowell/Haywood/Bertie (already registered).",
+      "confirmed_date": "2026-12-15",
+      "confidence": "high"
+    },
+    {
+      "state": "NC",
+      "county": "Yancey",
+      "column": "marriage_license",
+      "reason": "The Lookup\" PHP platform (Logan Systems; rod/nc_lookup.py). Live-verified 2026-12-15: zero keyword hits for marriage/vital/birth/death/license across the landing page, results page and a searchType=marriage URL-parameter probe; the book-type/record category list is exhaustively land-only (a full embedded InstCodes list (~60 land-record abbreviations)); the marriage probe returns the same generic empty land-record results shell every other dead county on this platform returns. Same pattern as McDowell/Haywood/Bertie (already registered).",
+      "confirmed_date": "2026-12-15",
+      "confidence": "high"
+    },
+    {
+      "state": "NC",
+      "county": "Mitchell",
+      "column": "marriage_license",
+      "reason": "The Lookup\" PHP platform (Logan Systems; rod/nc_lookup.py). Live-verified 2026-12-15: zero keyword hits for marriage/vital/birth/death/license across the landing page, results page and a searchType=marriage URL-parameter probe; the book-type/record category list is exhaustively land-only (CANCELLATION, DEED, DEED OF TRUST, OTHER, PLAT, UCC); the marriage probe returns the same generic empty land-record results shell every other dead county on this platform returns. Same pattern as McDowell/Haywood/Bertie (already registered).",
+      "confirmed_date": "2026-12-15",
+      "confidence": "high"
+    },
+    {
+      "state": "NC",
+      "county": "Jones",
+      "column": "marriage_license",
+      "reason": "Cott Systems eSearch v4 (cotthosting.com/ncjones/LandRecords/protected/v4/). Live-verified 2026-12-15: the Index Type list has only 4 options, all land-only (All, CONSOLIDATED REAL PROPERTY, MAP\\PLATS, PRE 95 REAL ESTATE) -- no marriage/vital-records entry at all. Not every Cott v4 tenant carries a MARRIAGES index (8 others do: the 6 in enrichment_register_checks.py plus Jackson+Wilson, confirmed the same day); this one confirmed not to.",
+      "confirmed_date": "2026-12-15",
+      "confidence": "high"
+    },
+    {
+      "state": "NC",
+      "county": "Lenoir",
+      "column": "marriage_license",
+      "reason": "Cott Systems eSearch v4 (cottweb.co.lenoir.nc.us, guest sign-in). Live-verified 2026-12-15 (guest flow worked fine): the Index Type list has 5 options, all land-only (All, CONSOLIDATED REAL PROPERTY, HIGHWAY RIGHT OF WAY PLANS, PRE 95 FINANCING STATEMENTS, PRE-95 REAL ESTATE) -- no marriage index.",
+      "confirmed_date": "2026-12-15",
+      "confidence": "high"
+    },
+    {
+      "state": "NC",
+      "county": "Greene",
+      "column": "multi_year_delinquent_tax",
+      "reason": "Munis Citizen Self Service (greenecounty.munisselfservice.com), the same vendor tax_lien_munis.py already drives for New Hanover/Hoke/Lee. That module's own PORTALS dict comments already document this exact tenant as checked and failing on 2026-11-12, re-confirmed 2026-11-13 and 2026-11-29: a persistent server-side HTTP 500 on every search POST (the GET form page itself is healthy, real ParcelIDTextBox field present). Re-confirmed live again 2026-12-15 via the project's own Fetcher/form_session(): byte-for-byte the same 1,208-byte generic IIS error page on a blank-parcel search -- the third reconfirmation across 16+ days, a stable county-side server outage, not a request-shape issue. The registration pass after the earlier 2026-11-xx checks never reached this column (same gap-in-the-gap pattern as the marriage_license backfill above).",
+      "confirmed_date": "2026-12-15",
+      "confidence": "high"
+    },
+    {
+      "state": "NC",
+      "county": "Greene",
+      "column": "two_year_delinquent",
+      "reason": "Munis Citizen Self Service (greenecounty.munisselfservice.com), the same vendor tax_lien_munis.py already drives for New Hanover/Hoke/Lee. That module's own PORTALS dict comments already document this exact tenant as checked and failing on 2026-11-12, re-confirmed 2026-11-13 and 2026-11-29: a persistent server-side HTTP 500 on every search POST (the GET form page itself is healthy, real ParcelIDTextBox field present). Re-confirmed live again 2026-12-15 via the project's own Fetcher/form_session(): byte-for-byte the same 1,208-byte generic IIS error page on a blank-parcel search -- the third reconfirmation across 16+ days, a stable county-side server outage, not a request-shape issue. The registration pass after the earlier 2026-11-xx checks never reached this column (same gap-in-the-gap pattern as the marriage_license backfill above).",
+      "confirmed_date": "2026-12-15",
+      "confidence": "high"
+    },
+    {
+      "state": "NC",
+      "county": "Greene",
+      "column": "rollback_exposure",
+      "reason": "Munis Citizen Self Service (greenecounty.munisselfservice.com), the same vendor tax_lien_munis.py already drives for New Hanover/Hoke/Lee. That module's own PORTALS dict comments already document this exact tenant as checked and failing on 2026-11-12, re-confirmed 2026-11-13 and 2026-11-29: a persistent server-side HTTP 500 on every search POST (the GET form page itself is healthy, real ParcelIDTextBox field present). Re-confirmed live again 2026-12-15 via the project's own Fetcher/form_session(): byte-for-byte the same 1,208-byte generic IIS error page on a blank-parcel search -- the third reconfirmation across 16+ days, a stable county-side server outage, not a request-shape issue. The registration pass after the earlier 2026-11-xx checks never reached this column (same gap-in-the-gap pattern as the marriage_license backfill above).",
+      "confirmed_date": "2026-12-15",
+      "confidence": "high"
     }
   ]
 }
