@@ -112,7 +112,34 @@ COUNTY_GIS: dict[str, dict] = {
     "NC:Polk": {"url": "https://services1.arcgis.com/23uf7jKvz6SRPFWJ/arcgis/rest/services/Parcels/FeatureServer/0",
         "owner": ["OWNAM1", "OWNAM2", "OWNAM3"], "mail": ["OWADR1", "OWCITY", "OWSTA", "OWZIPA"],
         "mail_state": "OWSTA", "situs": ["PHYSICAL_STREET_ADDRESS"], "parcel": "TMS"},
-    "NC:Lincoln": {"url": "https://arcgisserver.lincolncountync.gov/arcgis/rest/services/Server_TaxParcelViewerSP/MapServer/0",
+    # 2026-12-15 HOST MIGRATION: the old arcgisserver.lincolncountync.gov host is
+    # fully dead -- confirmed live, every path 404s including the bare services
+    # root (/arcgis/rest/services?f=json) after its 301 to gis.lincolncountync.gov,
+    # so this is a decommissioned deployment, not a renamed single service. Found
+    # the replacement by crawling the county's own GIS portal (lincolncountync.gov/289)
+    # to its new tax parcel viewer, then its js/config.js for the live map service:
+    # gis.lincolncountync.gov/server/rest/services/Tax/Server_OperationalSP/MapServer,
+    # layer 6 "Parcels" (40 layers total on this service; layer 30 "OwnerName" is an
+    # identical duplicate view of the same table, not a separate join). Field names
+    # are UNCHANGED from the old dead config (PIN/NAME1/NAME2/ADDRESS1/ADDRESS2/CITY/
+    # STATE/ZIP/PHYSICALADDR) -- a straight ArcGIS Server re-deployment keeping the
+    # same schema, not a data-model change -- so only the URL moves here. Live-verified
+    # against 40 real stuck Lincoln board PINs (not cherry-picked): 37/40 found on the
+    # new layer (92.5%), 33/37 of those with both NAME1 and STATE populated (89.2%) --
+    # roughly 82.5% of Lincoln's 14,892-row unmailed residual. An earlier 5-PIN spot
+    # check got unlucky (2/5 found, both blank) -- same small-sample bias as everything
+    # else tonight; the 40-PIN number is the one to trust. NC OneMap does NOT cover
+    # Lincoln as a fallback (cntyname='LINCOLN' returns 0 rows on the statewide layer,
+    # a real coverage gap in that mirror, same class as the documented Hoke gap) -- this
+    # was Lincoln's ONLY live owner/mailing path, hence the zero-coverage blackout.
+    # SCOPE NOTE: the dead host also serves 11 OTHER modules (enrichment_arcgis,
+    # enrichment_county_phone, parcel_cache, enrichment_tax_relief, nc_lincoln_bulk,
+    # enrichment_assessor_photo, comps_lincoln verifier, lincoln_vacant scraper,
+    # assessor_cards/lincoln_nc, lincoln_code_violations, arcgis_distress_layers) --
+    # deliberately NOT touched here. Each needs its own layer number off the new
+    # 40-layer service and its own live verification; that is a separate, larger
+    # "Lincoln County host migration" task, not rolled into this one-file fix.
+    "NC:Lincoln": {"url": "https://gis.lincolncountync.gov/server/rest/services/Tax/Server_OperationalSP/MapServer/6",
         "owner": ["NAME1", "NAME2"], "mail": ["ADDRESS1", "ADDRESS2", "CITY", "STATE", "ZIP"],
         "mail_state": "STATE", "situs": ["PHYSICALADDR"], "parcel": "PIN"},
     "NC:Mitchell": {"url": "https://mapping.mitchellcountync.gov/arcgis/rest/services/WebMapNew/MapServer/12",

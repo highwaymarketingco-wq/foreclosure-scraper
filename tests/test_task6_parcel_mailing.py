@@ -1,6 +1,6 @@
-"""Task-6 parcel/mailing endpoint corrections: Gaston, Cleveland, Transylvania.
+"""Task-6 parcel/mailing endpoint corrections: Gaston, Cleveland, Transylvania, Lincoln.
 
-Guards the three behaviours that a future schema drift or a well-meaning
+Guards the behaviours that a future schema drift or a well-meaning
 "cleanup" would silently undo:
 
   1. Cleveland's upstream CAMA join truncates situs/owner at 20 chars, and the
@@ -11,6 +11,9 @@ Guards the three behaviours that a future schema drift or a well-meaning
   3. Transylvania's layer has NO situs column, so it must never run an address
      LIKE (it used to match the property street against a field holding the
      second owner's NAME).
+  4. Lincoln's old arcgisserver.lincolncountync.gov host is fully dead
+     (2026-12-15) -- it must stay pointed at the migrated
+     gis.lincolncountync.gov replacement, never silently drift back.
 
 Fixtures are verbatim `attributes` payloads captured live on 2026-08-03.
 Hermetic — no network.
@@ -223,6 +226,21 @@ def test_transylvania_mailing_spec_is_field_correct():
 def test_gaston_mailing_spec_repointed_to_county_layer():
     url = COUNTY_GIS["NC:Gaston"]["url"]
     assert "gis.gastoncountync.gov" in url and url.endswith("/FeatureServer/11")
+
+
+def test_lincoln_mailing_spec_repointed_off_the_dead_host():
+    spec = COUNTY_GIS["NC:Lincoln"]
+    url = spec["url"]
+    assert "arcgisserver.lincolncountync.gov" not in url, (
+        "this host is fully dead (404s even at the services root, 2026-12-15) "
+        "-- never re-point Lincoln back to it")
+    assert "gis.lincolncountync.gov" in url and url.endswith("/MapServer/6")
+    # field names are unchanged from the old config -- same schema, new host
+    assert spec["owner"] == ["NAME1", "NAME2"]
+    assert spec["mail"] == ["ADDRESS1", "ADDRESS2", "CITY", "STATE", "ZIP"]
+    assert spec["mail_state"] == "STATE"
+    assert spec["situs"] == ["PHYSICALADDR"]
+    assert spec["parcel"] == "PIN"
 
 
 # --- 4. query plumbing ------------------------------------------------------
