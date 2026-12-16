@@ -193,17 +193,20 @@ _RELIEF_LAYERS: dict[tuple[str, str], dict] = {
     # live-verified 2026-10-02. Reported flag-only, same honest treatment as
     # Gaston's LUV_YES_NO below -- never invent a dollar figure from a flag.
     ("NC", "Lincoln"): {
-        "url": ("https://arcgisserver.lincolncountync.gov/arcgis/rest/services/"
-                "Server_TaxParcelViewerSP/MapServer/0"),
+        # 2026-12-15 HOST MIGRATION: arcgisserver.lincolncountync.gov is fully dead.
+        # Replacement: Tax/Server_OperationalSP/MapServer/6 ("Parcels") -- the same layer
+        # enrichment_owner_mailing.py (f18aa83b) and others already migrated to. The exact
+        # PIN this module's own comment above cites as a live sample (2646891349) still
+        # reads LANDEFERRED=-1 on the new host; the flagged-parcel count is 2,443 (was
+        # 2,444 on 2026-10-02 -- normal drift over 2+ months, not a regression). The new
+        # host has a complete, valid TLS chain (openssl s_client verify return code 0) --
+        # insecure_tls is dropped, it was only ever a workaround for the old host's broken
+        # cert chain, not needed here.
+        "url": "https://gis.lincolncountync.gov/server/rest/services/Tax/Server_OperationalSP/MapServer/6",
         "pin_field": "PIN",
         "where_extra": "LANDEFERRED <> 0 AND LANDEFERRED IS NOT NULL",
         "fields": "PIN,NAME1,LANDEFERRED",
         "classify": "lincoln_use_value_flag",
-        # arcgisserver.lincolncountync.gov serves an incomplete TLS chain (same
-        # server-side misconfiguration counties_nc.lincoln_code_violations.py
-        # already works around) -- httpx's default verify=True fails with
-        # "unable to get local issuer certificate" against this exact host.
-        "insecure_tls": True,
     },
     # 1,576 parcels carry the land-use-value deferral flag, measured 2026-08-06.
     # Gaston stores it as a Y/N string rather than a deferred dollar amount, so

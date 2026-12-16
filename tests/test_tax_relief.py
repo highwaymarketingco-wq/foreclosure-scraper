@@ -197,13 +197,13 @@ def test_lincoln_landeferred_is_a_flag_not_a_dollar_amount():
     assert mod._classify(cfg, {"LANDEFERRED": None}) is None
 
 
-def test_lincoln_query_uses_the_insecure_tls_client(monkeypatch):
-    """arcgisserver.lincolncountync.gov has an incomplete TLS chain -- the SAME
-    host counties_nc.lincoln_code_violations.py already works around with a
-    scoped verify=False client. Confirm enrich_tax_relief routes Lincoln's
-    query through the insecure client, not the shared (verify=True) one."""
-    from contextlib import asynccontextmanager
-
+def test_lincoln_query_uses_the_secure_client_after_host_migration(monkeypatch):
+    """2026-12-15 HOST MIGRATION: arcgisserver.lincolncountync.gov (incomplete TLS
+    chain, the insecure_tls workaround) is dead. The replacement host,
+    gis.lincolncountync.gov, has a complete, valid chain (openssl s_client verify
+    return code 0) -- insecure_tls was dropped from Lincoln's config. Confirm
+    enrich_tax_relief now routes Lincoln's query through the shared (verify=True)
+    client like every other county, not a scoped insecure one."""
     created = []
 
     class _FakeClient:
@@ -229,9 +229,10 @@ def test_lincoln_query_uses_the_insecure_tls_client(monkeypatch):
     li = _lead(state="NC", county="Lincoln", parcel_id="2646891349")
     stats = _run([li])
     assert stats == {"queried": 1, "tagged": 1}
-    assert seen["insecure"] and not seen["secure"]
-    # Both clients are always opened (cheap: httpx doesn't connect until first
-    # request), one per verify mode.
+    assert seen["secure"] and not seen["insecure"]
+    # Both clients are always opened regardless of config (cheap: httpx doesn't
+    # connect until first request) -- no county currently needs verify=False,
+    # but the structure still stands ready for one that does.
     assert {c.verify for c in created} == {True, False}
 
 
