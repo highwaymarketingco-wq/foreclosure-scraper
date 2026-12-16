@@ -4106,9 +4106,21 @@ def main(argv: Optional[list[str]] = None) -> int:
     code = built_in_code()
     from foreclosure_scraper import screen_ledger as SL
     screens = SL.load(a.screens) if a.screens else {}
+    # 2026-12-16 fix: a ledger older than SL.MAX_AGE_DAYS used to be discarded wholesale
+    # (screens = {}), which silently re-classified every cell it would have credited as an
+    # unchecked gap even though the ledger's own screens are real completed work, just not
+    # recent. We now keep using it (best available evidence beats "assume nothing happened")
+    # and record the staleness honestly instead of hiding it.
+    screens_stale_days = None
     if screens and not SL.fresh(screens, today):
-        print(f"  screen ledger {a.screens} is stale (run_at {screens.get('run_at')}): ignored", file=sys.stderr)
-        screens = {}
+        ra = str(screens.get("run_at") or "")[:10]
+        try:
+            screens_stale_days = (today - date.fromisoformat(ra)).days
+        except ValueError:
+            screens_stale_days = None
+        age = f"{screens_stale_days}d" if screens_stale_days is not None else "unknown age"
+        print(f"  screen ledger {a.screens} is stale (run_at {screens.get('run_at')}, {age} old "
+              f"vs {SL.MAX_AGE_DAYS}d max): using anyway, flagged as stale", file=sys.stderr)
     roll = roll_up(cube, matrix, code, screens)
     baseline = read_baseline(Path(a.baseline)) if a.baseline else {}
     _, ledger_counts = load_ledger_index()
@@ -4127,7 +4139,8 @@ def main(argv: Optional[list[str]] = None) -> int:
                baseline_label=a.baseline_label,
                board_kind=("the reconciled pre-publish checkpoint (data/checkpoint)" if is_checkpoint(Path(a.board))
                            else "the published board"),
-               screen_ledger=dict(run_at=screens.get("run_at"), cells=screens.get("cells_screened", 0)) if screens else None,
+               screen_ledger=dict(run_at=screens.get("run_at"), cells=screens.get("cells_screened", 0),
+                                   stale_days=screens_stale_days) if screens else None,
                scopes=SCOPES, correctness=corr,
                rows_by_county={f"{k[0]}|{k[1]}": n for k, n in sorted(cube.rows.items())},
                cells=dict(header=cell_head, rows=cells),
@@ -4187,7 +4200,9 @@ def render_readme(doc: dict, roll: dict, cube: Cube) -> str:
                  f"{k} {v:,}" for k, v in sorted(cc.items())) + ".")
     sl = doc.get("screen_ledger")
     L.append("- Screen ledger ('screened, none found', `docs/screen_ledger.json`): " + (
-        f"run of {sl.get('run_at')}, {sl.get('cells', 0):,} (column, county) screens." if sl else
+        (f"run of {sl.get('run_at')}, {sl.get('cells', 0):,} (column, county) screens" + (
+            f" -- **{sl.get('stale_days'):,} days stale, used anyway** (it is completed work, just not current; "
+            "re-run the pipeline to refresh it)." if sl.get("stale_days") else ".")) if sl else
         "none for this board (written beside run_health.json from the next run on).") + "\n")
     L.append("Two views. **Fill** (the 10/1 numbers): the share of a county's rows that carry a value or a hit. "
              "**Check depth**: for each column and county, is it applicable, is a source known, is it built, did "
