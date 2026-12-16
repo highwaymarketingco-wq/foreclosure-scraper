@@ -1,8 +1,8 @@
 {
- "board_rows": 924082,
+ "board_rows": 935194,
  "by_category": {
-  "uncovered": 171130,
-  "wall": 23240
+  "uncovered": 173008,
+  "wall": 25305
  },
  "format_version": 1,
  "kind": "wall_punchlist_summary",
@@ -10,55 +10,55 @@
  "ledgers": {
   "bankruptcy_stay": {
    "entries": 572,
-   "generated_at": "2026-12-16T16:22:13Z"
+   "generated_at": "2026-12-16T22:04:00Z"
   },
   "code_enforcement": {
-   "entries": 11886,
-   "generated_at": "2026-12-16T16:22:14Z"
+   "entries": 11917,
+   "generated_at": "2026-12-16T22:04:01Z"
   },
   "comps": {
    "entries": 39612,
-   "generated_at": "2026-12-16T16:22:21Z"
+   "generated_at": "2026-12-16T22:04:03Z"
   },
   "court_wall": {
-   "entries": 9258,
-   "generated_at": "2026-12-16T16:22:23Z"
+   "entries": 9508,
+   "generated_at": "2026-12-16T22:04:04Z"
   },
   "divorce": {
-   "entries": 5800,
-   "generated_at": "2026-12-16T16:22:23Z"
+   "entries": 6250,
+   "generated_at": "2026-12-16T22:04:04Z"
   },
   "elderly_disabled": {
-   "entries": 30430,
-   "generated_at": "2026-12-16T16:22:25Z"
+   "entries": 30870,
+   "generated_at": "2026-12-16T22:04:06Z"
   },
   "foreclosure_rod": {
    "entries": 245,
-   "generated_at": "2026-12-16T16:22:25Z"
+   "generated_at": "2026-12-16T22:04:06Z"
   },
   "foreclosure_sale_list": {
    "entries": 419,
-   "generated_at": "2026-12-16T16:22:26Z"
+   "generated_at": "2026-12-16T22:04:06Z"
   },
   "heir_roll": {
-   "entries": 37062,
-   "generated_at": "2026-12-16T16:22:28Z"
+   "entries": 37417,
+   "generated_at": "2026-12-16T22:04:07Z"
   },
   "jail_booking": {
    "entries": 1138,
-   "generated_at": "2026-12-16T16:22:28Z"
+   "generated_at": "2026-12-16T22:04:08Z"
   },
   "lien_registry_wall": {
-   "entries": 24710,
-   "generated_at": "2026-12-16T16:22:29Z"
+   "entries": 25160,
+   "generated_at": "2026-12-16T22:04:08Z"
   },
   "nc_ecourts_case": {
    "entries": 25976,
-   "generated_at": "2026-12-16T16:22:34Z"
+   "generated_at": "2026-12-16T22:04:10Z"
   },
   "probate_heir": {
-   "entries": 1926,
-   "generated_at": "2026-12-16T16:22:35Z"
+   "entries": 1994,
+   "generated_at": "2026-12-16T22:04:10Z"
   },
   "tax_lien": {
    "entries": 106396,
@@ -70,10 +70,10 @@
   },
   "vacant_structure": {
    "entries": 1741,
-   "generated_at": "2026-12-16T16:22:22Z"
+   "generated_at": "2026-12-16T22:04:04Z"
   }
  },
- "listings": 194370,
+ "listings": 198313,
  "uncovered": {
   "by_scraper_source": {
    "city_websites.charlotte_open_data": 3660,
@@ -92,23 +92,23 @@
    "counties_generic.state_contamination.nc_ust_incidents": 36768,
    "counties_nc.albemarle_observer_tax_lists": 5089,
    "counties_nc.asheville_helene": 692,
-   "counties_nc.gaston_vacant": 14249,
+   "counties_nc.gaston_vacant": 14633,
    "counties_nc.lincoln_vacant": 12410,
-   "counties_nc.mcdowell_probate": 378,
    "counties_nc.nc_county_pdf_delinquent_tax": 3472,
+   "counties_nc.nc_heir_estate_parcels": 547,
    "counties_nc.nc_metro_demolition_permits": 13841,
    "counties_nc.polk_tax": 1622,
-   "counties_nc.transylvania_vacant": 10883,
+   "counties_nc.transylvania_vacant": 10921,
    "counties_sc.charleston_delinquent_tax": 1757,
    "counties_sc.charleston_energov_history": 2324,
    "counties_sc.charleston_tax_sale_xlsx": 2393,
    "counties_sc.orangeburg_overage_claims": 410,
    "counties_sc.sc_probate_notices.yourpickenscounty": 539,
-   "counties_sc.sc_public_index": 2483,
+   "counties_sc.sc_public_index": 3600,
    "counties_sc.sc_public_notices": 409,
    "counties_sc.sc_ust_registry": 15466,
    "counties_sc.spartanburg_condemned": 912,
-   "counties_sc.spartanburg_vacant": 4221,
+   "counties_sc.spartanburg_vacant": 4223,
    "courtlistener.recap": 730,
    "national.distressed": 4590,
    "national.hud_reac_inspection": 675,
@@ -118,21 +118,21 @@
    "public_notices.echovita_obituaries": 419
   },
   "top_counties": {
-   "NC:cumberland": 2181,
+   "NC:cumberland": 2190,
    "NC:durham": 3654,
    "NC:forsyth": 2408,
-   "NC:gaston": 15536,
+   "NC:gaston": 15920,
    "NC:guilford": 7233,
    "NC:lincoln": 14337,
    "NC:mcdowell": 2956,
    "NC:mecklenburg": 16886,
-   "NC:polk": 2049,
-   "NC:transylvania": 11360,
+   "NC:transylvania": 11398,
    "NC:wake": 4220,
+   "SC:anderson": 2368,
    "SC:charleston": 8189,
    "SC:greenville": 2269,
    "SC:pickens": 2350,
-   "SC:spartanburg": 10597
+   "SC:spartanburg": 11203
   }
  },
  "wall": {
@@ -154,12 +154,12 @@
    "counties_sc.oconee_forfeited_land": 31,
    "counties_sc.pickens_delinquent_parcels": 249,
    "counties_sc.pickens_master_in_equity": 2,
-   "counties_sc.qpaybill_delinquent_roll": 2728,
+   "counties_sc.qpaybill_delinquent_roll": 3241,
    "counties_sc.sc_dew_lien_registry": 8388,
    "counties_sc.sc_flc": 64,
-   "counties_sc.sc_public_index": 3151,
-   "counties_sc.sc_public_index_lis_pendens": 455,
-   "counties_sc.sc_public_notices": 1586,
+   "counties_sc.sc_public_index": 3672,
+   "counties_sc.sc_public_index_lis_pendens": 467,
+   "counties_sc.sc_public_notices": 1587,
    "counties_sc.sc_rod_acclaim": 14,
    "counties_sc.sc_state_tax_lien": 336,
    "counties_sc.sc_ust_registry": 31,
@@ -169,7 +169,7 @@
    "counties_sc.spartanburg_vacant": 111,
    "counties_sc.terry_howe_auctions": 3,
    "law_firms.bell_carrington": 1,
-   "law_firms.brock_scott": 53,
+   "law_firms.brock_scott": 54,
    "law_firms.hutchens": 4,
    "law_firms.mcmichael_taylor_gray": 1,
    "national.distressed": 11,
@@ -185,42 +185,42 @@
    "national.usda_properties": 1,
    "national.xome": 1,
    "public_notices.gannett_obituaries": 1,
-   "public_notices.nc_notices_counties": 1274,
+   "public_notices.nc_notices_counties": 2291,
    "public_notices.ncnotices": 30,
    "reo.vrm_va_reo": 2
   },
   "by_signal": {
-   "court_wall": 9246,
-   "divorce": 5272,
+   "court_wall": 10799,
+   "divorce": 5784,
    "lien_registry_wall": 8722
   },
   "by_wall_path": {
    "brock_scott_waf": 47,
-   "divorce_sc_wall": 5272,
-   "nc_est": 3305,
-   "nc_sp": 368,
+   "divorce_sc_wall": 5784,
+   "nc_est": 4208,
+   "nc_sp": 482,
    "sc_lien_registries": 8722,
    "sc_notice_body": 1564,
-   "sc_publicindex": 3962
+   "sc_publicindex": 4498
   },
   "by_wall_state": {
-   "not_yet_labelled": 8340,
-   "recorded": 14900
+   "not_yet_labelled": 9706,
+   "recorded": 15599
   },
   "top_counties": {
-   "NC:cabarrus": 299,
+   "NC:buncombe": 347,
    "NC:guilford": 309,
-   "SC:anderson": 1277,
+   "SC:anderson": 1378,
    "SC:beaufort": 1234,
    "SC:charleston": 3402,
    "SC:cherokee": 923,
    "SC:darlington": 493,
    "SC:greenville": 849,
-   "SC:horry": 1672,
+   "SC:horry": 1854,
    "SC:laurens": 1015,
    "SC:oconee": 1018,
-   "SC:pickens": 1342,
-   "SC:spartanburg": 3572,
+   "SC:pickens": 1348,
+   "SC:spartanburg": 4000,
    "SC:union": 385,
    "SC:york": 515
   }
