@@ -54,6 +54,37 @@ not return an attachment payload at all -- this older on-prem ArcGIS Server
 that sub-path (not even routed as a distinct operation), consistent with the
 metadata's own `hasAttachments: false` rather than contradicting it. No fix
 applied; nothing to fetch.
+
+2026-12-15 HOST MIGRATION -- CONFIRMED DEAD, NOT A RENAMED-URL FIX: part of
+the Lincoln County host migration (see f18aa83b). arcgisserver.lincolncountync.gov
+(the .gov host this file already used) 301-redirects to
+`gis.lincolncountync.gov/arcgis/rest/services/...` -- but that `/arcgis/`
+path prefix doesn't exist at all on the new host (a generic IIS 404 page,
+not even ArcGIS-routed; confirmed live). The REAL current path structure on
+the new host is `/server/rest/services/...` (confirmed working for every
+other Lincoln NC module in this migration round). Under THAT correct path,
+`TRACKiT/MapServer` exists (HTTP 499 "Token Required", not 404 -- a real,
+consistently-reproduced auth wall, not a routing glitch) but is no longer
+public: this specific case-management layer, unlike every tax/parcel layer
+in this migration, now requires a token this project has no legitimate way
+to obtain. Checked for a surviving public path to the same data before
+concluding this: (1) every service/folder on the new host's services root,
+including the `OpenGov` folder, which turned out to be county-
+branding-adjacent -- `OpenGov/OpenGov/MapServer`'s own metadata literally
+says "used for TRAKiT GIS map service" and tags itself "Lincoln
+County,TRACKiT" -- but it is a 101-layer BASEMAP service (addresses,
+parcels, zoning, roads, water, census) for the TRAKiT web app's map
+background, not the case-record table; none of its layers carry
+VIOLATIONID/VIOLATETYPE/STATUS/SUBMITDT or any violation-case field. (2)
+The county's own Code-Enforcement webpage (lincolncountync.gov/369/Code-
+Enforcement) only offers a "Submit a Complaint" form, no case lookup. (3) No
+Lincoln County ArcGIS Hub/open-data site exists (checked hub.arcgis.com /
+opendata.arcgis.com). This is a genuine, confirmed loss of public access to
+this one dataset, not a gap in this migration's effort -- the URL below is
+updated to the accurate (still-walled) new-host path for diagnostic honesty,
+but fetch() short-circuits before calling it (see the inline note there) so
+a real, otherwise-healthy run doesn't waste a network round-trip reaching a
+host that will only ever answer 499.
 """
 from __future__ import annotations
 
@@ -73,12 +104,21 @@ log = structlog.get_logger()
 
 ENV_OFF = "FORECLOSURE_LINCOLN_CODE"
 
-LAYER = ("https://arcgisserver.lincolncountync.gov/arcgis/rest/services/"
+#: 2026-12-15: updated to the new host's accurate path for diagnostic honesty,
+#: but this layer is now token-walled there (HTTP 499) -- see the module
+#: docstring's 2026-12-15 note. fetch() short-circuits before calling this.
+LAYER = ("https://gis.lincolncountync.gov/server/rest/services/"
          "TRACKiT/MapServer/8")
 
 #: Human-readable source link — the county GIS map service the layer backs.
-SOURCE_URL = ("https://arcgisserver.lincolncountync.gov/arcgis/rest/services/"
+SOURCE_URL = ("https://gis.lincolncountync.gov/server/rest/services/"
               "TRACKiT/MapServer")
+
+#: Set once fetch() confirms the host migration left this layer token-walled
+#: (2026-12-15) -- see the module docstring. Short-circuits fetch() so a real
+#: run doesn't waste a 45s-timeout-eligible call on a host that only answers
+#: 499 "Token Required". Flip back to False if the county ever reopens it.
+_CONFIRMED_WALLED = True
 
 _FIELDS = ("OBJECTID", "VIOLATIONID", "FULLADDR", "LOCDESC", "VIOLATETYPE",
            "VIOLATEDESC", "CODE", "SUBMITDT", "NAME", "PHONE", "EMAIL", "STATUS")
@@ -352,6 +392,18 @@ class LincolnCodeViolations(BaseScraper):
     async def fetch(self) -> Iterable[Listing]:
         if os.environ.get(ENV_OFF, "1") == "0":
             log.info("lincoln_code.disabled")
+            return []
+        if _CONFIRMED_WALLED:
+            # 2026-12-15 host migration: this layer is now token-walled on
+            # the new host (HTTP 499, confirmed live, not a routing glitch;
+            # see the module docstring's 2026-12-15 note) and the old host's
+            # redirect target is itself a dead path. Short-circuit rather
+            # than spend a real network round-trip on a call that can only
+            # ever fail -- a loud, explained zero instead of a silent one
+            # behind the bare `except Exception: break` below.
+            log.info("lincoln_code.source_walled",
+                      reason="TRACKiT/MapServer token-required since the "
+                             "2026-12 host migration; no public replacement found")
             return []
         # verify=False: see the module docstring's TLS note. Scoped to this one
         # host's known-broken (incomplete, not malicious) cert chain.
