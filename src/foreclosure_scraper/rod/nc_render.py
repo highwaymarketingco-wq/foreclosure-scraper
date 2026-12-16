@@ -27,7 +27,7 @@ from urllib.parse import urlsplit
 from ..quiet_title.fetch import UA
 from . import nc_polite
 from .nc_chain import OwnerName, SearchResult
-from .nc_platform import NcRodPlatform
+from .nc_platform import NcRodPlatform, _forward
 from .nc_polite import PoliteClient, RodWalled
 
 _BROWSER_LOCK = threading.Lock()
@@ -165,9 +165,9 @@ class NcRenderPlatform(NcRodPlatform):
     default_cap = 30
 
     def _search(self, client: PoliteClient, cfg: Any, ctx, who: OwnerName, side: str,
-                date_thru: Optional[str]) -> SearchResult:
+                date_thru: Optional[str], index_type: str = "Land") -> SearchResult:
         with launcher(self.platform, self.state, client.county) as rp:
-            return self._render_search(rp, cfg, who, side, date_thru)
+            return _forward(self._render_search, rp, cfg, who, side, date_thru, index_type=index_type)
 
     def _render_search(self, rp: RenderPage, cfg: Any, who: OwnerName, side: str,
                        date_thru: Optional[str], date_from: Optional[str] = None) -> SearchResult:

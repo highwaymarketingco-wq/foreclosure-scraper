@@ -23,6 +23,12 @@ SEARCH_PAGE = ("<html><body><span id='TXT_12'>Directory</span><span id='TXT_13'>
                "<input id='TRG_65'/><span>Start Date (mm/dd/yyyy)</span><input id='TRG_62'/>"
                "<span>End Date (mm/dd/yyyy)</span><input id='TRG_61'/><span>Human</span><span>Non-Human</span>"
                "</body></html>")
+# Bladen-shaped: the same screen, plus the Births/Deaths/Marriages/All index-type spans live-checked
+# there on 2026-12-16 (every other county so far only ever shows the plain Land span SEARCH_PAGE has).
+BLADEN_SEARCH_PAGE = SEARCH_PAGE.replace(
+    "</body></html>",
+    "<span>Consolidated Real Property Index (Land)</span><span>Births</span><span>Deaths</span>"
+    "<span>Marriages</span><span>All</span></body></html>")
 BESIDE = {lr.SURNAME: "TRG_56", lr.GIVEN: "TRG_65", lr.START: "TRG_62", lr.END: "TRG_61"}
 DETAIL_HEADS = ["", "C", "Series", "Name", "Reverse Party", "Description", "Rec Date", "Type", "Book/Page"]
 
@@ -72,7 +78,8 @@ def site(landing=LANDING, search_page=SEARCH_PAGE):
     p = FakePWPage({"SearchStart.aspx": search_page, ROOT: landing},
                    {lr.ACK: (ROOT + "welcome.asp", WELCOME), lr.SEARCH: (ROOT + "search.wgx", SEARCH_PAGE),
                     lr.DIRECTORY_TAB: directory, lr.VIEW_CHECKED: directory, lr.DETAIL_TAB: detail},
-                   present={f"span:text-is('{lr.SURNAME}')": lr.SURNAME})
+                   present={f"span:text-is('{lr.SURNAME}')": lr.SURNAME,
+                            **{lr.index_type_span(t): t for t in ("Births", "Deaths", "Marriages", "All")}})
     p.beside = BESIDE
     return p
 
@@ -124,6 +131,32 @@ def test_entity_owner_uses_non_human(fake):
     made = fake()
     lr.ADAPTER.search("Vance", OwnerName(raw="x", last="EXAMPLE HOLDINGS LLC", entity=True))
     assert ("click", lr.name_type(True)) in made[0].log and "#TRG_65" not in made[0].typed
+
+
+def test_default_index_type_leaves_existing_counties_untouched(fake):
+    made = fake()
+    lr.ADAPTER.search("Vance", OwnerName(raw="x", last="TESTER", first="ALVIN"))
+    clicks = [sel for kind, sel in made[0].log if kind == "click"]
+    assert not any(sel in clicks for sel in
+                   (lr.index_type_span("Births"), lr.index_type_span("Deaths"),
+                    lr.index_type_span("Marriages"), lr.index_type_span("All")))
+    assert made[0].typed["#TRG_56"] == "TESTER"           # the rest of the flow is unaffected
+
+
+def test_index_type_present_is_clicked_before_the_name_is_typed(fake):
+    made = fake(search_page=BLADEN_SEARCH_PAGE)
+    res = lr.ADAPTER.search("Vance", OwnerName(raw="x", last="TESTER", first="ALVIN"), index_type="Marriages")
+    assert res.status == "ok" and res.records
+    log = made[0].log
+    # clicked before the surname box is even focused, same as the existing Human/Non-Human toggle
+    assert log.index(("click", lr.index_type_span("Marriages"))) < log.index(("click", "#TRG_56"))
+    assert made[0].typed["#TRG_56"] == "TESTER"            # surname field still works afterward
+
+
+def test_index_type_absent_fails_clean_not_a_hardcoded_list(fake):
+    fake()                                                  # the plain Vance-shaped page: Land only
+    res = lr.ADAPTER.search("Vance", OwnerName(raw="x", last="TESTER", first="ALVIN"), index_type="Marriages")
+    assert res.status == "error" and "Marriages" in res.reason and "not available" in res.reason
 
 
 def test_empty_and_errors(fake):

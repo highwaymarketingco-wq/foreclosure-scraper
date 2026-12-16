@@ -9,6 +9,7 @@ hooks (_open, _search), and exposes module-level search_by_name / chain bound to
 from __future__ import annotations
 
 import asyncio
+import inspect
 import os
 import threading
 from dataclasses import dataclass
@@ -24,6 +25,19 @@ from .nc_polite import PoliteClient, RodWalled
 log = structlog.get_logger()
 
 SESSION_TTL_S = 20 * 60
+
+#: every index type search()/search_by_name() accept when a platform doesn't say otherwise; a
+#: subclass whose _search()/_render_search() has no `index_type` parameter never receives one
+#: (see _forward), so this default touches none of their behavior.
+DEFAULT_INDEX_TYPE = "Land"
+
+
+def _forward(fn, *args, **optional: Any):
+    """Call fn(*args, **only the keywords fn's own signature declares). Lets a new, optional
+    search parameter (e.g. index_type) reach the few platform _search()/_render_search()
+    overrides that support it without touching the signature of every other one."""
+    accepted = inspect.signature(fn).parameters
+    return fn(*args, **{k: v for k, v in optional.items() if k in accepted})
 
 
 def county_key(county: str) -> str:
@@ -107,7 +121,7 @@ class NcRodPlatform:
 
     # -- the one search everything goes through ---------------------------------------------
     def search(self, county: str, who: OwnerName, side: str = "both",
-               date_thru: Optional[str] = None) -> SearchResult:
+               date_thru: Optional[str] = None, index_type: str = DEFAULT_INDEX_TYPE) -> SearchResult:
         hit = self.config(county)
         if hit is None:
             return SearchResult(status="error", reason=f"{county} is not a {self.platform} county")
@@ -116,15 +130,15 @@ class NcRodPlatform:
         # list and the ticked names in the server session, so two lookups interleaving their steps
         # on one session would mix their names. (The generic enricher runs several at once.)
         with self._county_lock(name):
-            return self._search_locked(name, cfg, who, side, date_thru)
+            return self._search_locked(name, cfg, who, side, date_thru, index_type)
 
     def _search_locked(self, name: str, cfg: Any, who: OwnerName, side: str,
-                       date_thru: Optional[str]) -> SearchResult:
+                       date_thru: Optional[str], index_type: str = DEFAULT_INDEX_TYPE) -> SearchResult:
         url = self.source_url(cfg)
         why = nc_polite.walled_reason(self.platform, self.state, name)
         if why:
             return SearchResult(status="walled", reason=why, url=url)
-        ck = (county_key(name), who.last, who.first, who.entity, side, date_thru or "")
+        ck = (county_key(name), who.last, who.first, who.entity, side, date_thru or "", index_type)
         if ck in self._cache:
             return self._cache[ck]
         cap = self.max_lookups()
@@ -133,7 +147,8 @@ class NcRodPlatform:
                                 reason=f"per-run cap of {cap} lookups for {name} reached")
         try:
             held = self._client(name, cfg)
-            res = self._search(held.client, cfg, held.ctx, who, side, date_thru)
+            res = _forward(self._search, held.client, cfg, held.ctx, who, side, date_thru,
+                           index_type=index_type)
         except RodWalled as w:
             self._held.pop(name, None)
             return SearchResult(status="walled", reason=w.reason, url=url)
@@ -149,20 +164,21 @@ class NcRodPlatform:
         return res
 
     # -- the shared interfaces ---------------------------------------------------------------
-    def search_by_name_sync(self, state: str, county: str, name: str, max_docs: int = 80) -> list[RodDoc]:
+    def search_by_name_sync(self, state: str, county: str, name: str, max_docs: int = 80,
+                            index_type: str = DEFAULT_INDEX_TYPE) -> list[RodDoc]:
         if (state or "").upper() != self.state or self.config(county) is None:
             return []
         who = parse_owner(name)
         if who is None:
             return []
-        res = self.search(county, who, "both", None)
+        res = self.search(county, who, "both", None, index_type)
         if res.status != "ok":
             return []
         shown = self.config(county)[0]
         return [to_rod_doc(r, self.state, shown, self.platform) for r in res.records[:max_docs]]
 
-    def search_by_name_status_sync(self, state: str, county: str, name: str,
-                                   max_docs: int = 80) -> tuple[list[RodDoc], str, bool]:
+    def search_by_name_status_sync(self, state: str, county: str, name: str, max_docs: int = 80,
+                                   index_type: str = DEFAULT_INDEX_TYPE) -> tuple[list[RodDoc], str, bool]:
         """search_by_name_sync plus why it may be empty: (docs, status, truncated), status ok | walled |
         capped | error | noname. Status ok with no docs is a checked "nothing indexed under that name"."""
         if (state or "").upper() != self.state or self.config(county) is None:
@@ -170,20 +186,26 @@ class NcRodPlatform:
         who = parse_owner(name)
         if who is None:
             return [], "noname", False
-        res = self.search(county, who, "both", None)
+        res = self.search(county, who, "both", None, index_type)
         if res.status != "ok":
             return [], res.status, False
         shown = self.config(county)[0]
         return ([to_rod_doc(r, self.state, shown, self.platform) for r in res.records[:max_docs]],
                 "ok", bool(getattr(res, "truncated", False)))
 
-    async def search_by_name_status(self, state: str, county: str, name: str, max_docs: int = 80):
-        return await asyncio.to_thread(self.search_by_name_status_sync, state, county, name, max_docs)
+    async def search_by_name_status(self, state: str, county: str, name: str, max_docs: int = 80,
+                                    index_type: str = DEFAULT_INDEX_TYPE):
+        return await asyncio.to_thread(self.search_by_name_status_sync, state, county, name, max_docs,
+                                       index_type)
 
-    async def search_by_name(self, state: str, county: str, name: str, max_docs: int = 80) -> list[RodDoc]:
+    async def search_by_name(self, state: str, county: str, name: str, max_docs: int = 80,
+                             index_type: str = DEFAULT_INDEX_TYPE) -> list[RodDoc]:
         """The interface every rod module exposes (enrichment_generic_rod calls it). Runs the
-        blocking, paced search in a worker thread; the per-host lock keeps one host serial."""
-        return await asyncio.to_thread(self.search_by_name_sync, state, county, name, max_docs)
+        blocking, paced search in a worker thread; the per-host lock keeps one host serial.
+        index_type is Land everywhere except the few platforms that can see other record types
+        (rod/nc_logan_remote.py, rod/nc_logan_blazor.py); every other platform ignores it."""
+        return await asyncio.to_thread(self.search_by_name_sync, state, county, name, max_docs,
+                                       index_type)
 
     def chain(self, county: str, owner_name: Optional[str], *, state: str = "NC", depth: int = 3) -> dict:
         hit = self.config(county)

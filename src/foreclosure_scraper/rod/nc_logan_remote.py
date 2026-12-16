@@ -20,6 +20,13 @@ FLOW (live-checked 2026-10-07 on Vance)
   The date limits are applied again here on the recorded dates. The directory shows no total: 25 or
   more name rows, or fewer detail rows than the ticked names' entry counts (the grid draws only the
   rows in view), is reported as truncated.
+INDEX TYPE (live-checked 2026-12-16 on Bladen; everywhere else defaults to Land, unverified): the
+  same Index Search screen can carry more than one record index -- Bladen shows 'Consolidated Real
+  Property Index (Land)', 'Births', 'Deaths', 'Marriages' and 'All' as plain sibling spans, each
+  with its own date range. search()/search_by_name() take an `index_type` kwarg (default "Land",
+  every existing caller's current behavior) that clicks the matching span before the name is typed;
+  a county that doesn't show that span (every one of the other 10, as far as checked) fails clean
+  with status="error" rather than guessing from a hardcoded list.
 WHAT IS NOT READ: the imaging pages (BookAndPage.asp, the scanned index books).
 """
 from __future__ import annotations
@@ -53,6 +60,16 @@ VIEW_CHECKED = "span:text-is('View Checked'):visible"
 
 def name_type(entity: bool) -> str:
     return "span:text-is('Non-Human')" if entity else "span:text-is('Human')"
+
+
+def index_type_span(index_type: str) -> str:
+    """The Index Search screen's record-type radio button by its exact visible text (Land/Births/
+    Deaths/Marriages/All) -- live-checked on Bladen. Each index type's name appears TWICE: once as
+    a plain span.nobr labeling that index's own date-range row (inert), and once as the actual
+    span.RadioButton-Label inside the radio control itself (same class 'All' uses, the only one of
+    the five with no date-range duplicate) -- scoped to the class so a click lands on the real
+    control and not the inert label. Most of this platform's counties never show anything but Land."""
+    return f"span.RadioButton-Label:text-is('{index_type}')"
 
 
 def row_check(grid: str, row: int, col: int = 0) -> str:
@@ -156,7 +173,8 @@ class LoganRemote(NcRenderPlatform):
         return cfg.root + "SearchStart.aspx"
 
     def _render_search(self, rp: RenderPage, cfg: RemoteCounty, who: OwnerName, side: str,
-                       date_thru: Optional[str], date_from: Optional[str] = None) -> SearchResult:
+                       date_thru: Optional[str], date_from: Optional[str] = None,
+                       index_type: str = "Land") -> SearchResult:
         url = self.source_url(cfg)
         rp.goto(cfg.root + cfg.entry)
         if rp.has(ACK):
@@ -166,6 +184,13 @@ class LoganRemote(NcRenderPlatform):
         rp.goto(url)
         if not rp.wait_for(f"span:text-is('{SURNAME}')", timeout_ms=30000):
             return SearchResult(status="error", reason="the name search did not open", url=url)
+        if index_type != "Land":
+            # self-detecting, not a per-county allowlist: most counties only ever show Land.
+            span = index_type_span(index_type)
+            if not rp.has(span):
+                return SearchResult(status="error",
+                                    reason=f"{index_type} index type not available on {rp.county}", url=url)
+            rp.click_local(span)
         surname, given = rp.input_beside(SURNAME), rp.input_beside(GIVEN)
         if not surname:
             return SearchResult(status="error", reason="the surname box was not found", url=url)
@@ -224,8 +249,8 @@ class LoganRemote(NcRenderPlatform):
 ADAPTER = LoganRemote()
 
 
-async def search_by_name(state: str, county: str, name: str, max_docs: int = 80):
-    return await ADAPTER.search_by_name(state, county, name, max_docs)
+async def search_by_name(state: str, county: str, name: str, max_docs: int = 80, index_type: str = "Land"):
+    return await ADAPTER.search_by_name(state, county, name, max_docs, index_type)
 
 
 def chain(county: str, owner_name: Optional[str], *, state: str = "NC", depth: int = 3) -> dict:

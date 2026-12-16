@@ -22,6 +22,14 @@ FORM = ("<html><body><dxbl-tab-item>Index Search</dxbl-tab-item><dxbl-tab-item>D
         "<dxbl-tab-item>Index Detail (0) Index Detail (0)</dxbl-tab-item><label>Human</label><label>Corp</label>"
         "<label>Last Name</label><input/><label>Given Name</label><input/><label>Start Date</label><input/>"
         "<label>End Date</label><input/><button>Search</button></body></html>")
+# Union-shaped: the same form, plus the 'Index:' combo box live-checked there on 2026-12-16 (Wilkes,
+# also checked, only ever offers Land -- most counties here are presumed Land-only until checked).
+UNION_FORM = FORM.replace(
+    "</body></html>",
+    "<label>Index:</label><input/>"
+    "<div role='option'>Land</div><div role='option'>Births</div><div role='option'>Deaths</div>"
+    "<div role='option'>Delayed Births</div><div role='option'>Marriages</div><div role='option'>DOT Maps</div>"
+    "</body></html>")
 DETAIL_HEADS = ["", "Selection Select All", "Index", "C", "Series", "Name", "Reverse Party", "Description", "Rec Date",
                 "Type", "Book/Page", ""]
 
@@ -54,7 +62,9 @@ TESTER_ROWS = [("2-Grantee", "TESTER, ALVIN Q", "EXAMPLE BANK", "", "01/15/2026"
                ("2-Grantee", "TESTER, ALVIN Q", "SAMPLE, CORA B", "LT7 EXAMPLE ACRES", "03/01/2018", "DEED", "05000 / 0010")]
 SAMPLE_DIR = [("SAMPLE, CORA B", 1)]
 SAMPLE_ROWS = [("2-Grantee", "SAMPLE, CORA B", "DOE, DELLA", "LT7 EXAMPLE ACRES", "05/05/2001", "DEED", "03500 / 0077")]
-PRESENT = {lb.ACK: "Acknowledge Disclaimer", lb.FULL_SYSTEM: "Full System", lb.labeled("Last Name"): "Last Name"}
+PRESENT = {lb.ACK: "Acknowledge Disclaimer", lb.FULL_SYSTEM: "Full System", lb.labeled("Last Name"): "Last Name",
+          lb.labeled("Index:"): "Index:",
+          **{lb.index_option(t): t for t in ("Births", "Deaths", "Delayed Births", "Marriages", "DOT Maps")}}
 
 
 def site(landing=LANDING, form=FORM):
@@ -114,6 +124,38 @@ def test_flow_and_chain(fake):
     assert first.typed[lb.labeled("Last Name")] == "TESTER" and first.typed[lb.labeled("Given Name")] == "ALVIN"
     walk = made[1]
     assert walk.typed[lb.labeled("End Date")] == "03/01/2018" and walk.typed[lb.labeled("Last Name")] == "SAMPLE"
+
+
+def test_default_index_type_leaves_existing_counties_untouched(fake):
+    made = fake(form=UNION_FORM)
+    lb.ADAPTER.search("Catawba", OwnerName(raw="x", last="TESTER", first="ALVIN"))
+    clicks = [sel for kind, sel in made[0].log if kind == "click"]
+    assert lb.labeled("Index:") not in clicks and not any(sel in clicks for sel in
+        (lb.index_option(t) for t in ("Births", "Deaths", "Delayed Births", "Marriages", "DOT Maps")))
+    assert made[0].typed[lb.labeled("Last Name")] == "TESTER"   # the rest of the flow is unaffected
+
+
+def test_index_type_present_opens_combo_and_picks_option(fake):
+    made = fake(form=UNION_FORM)
+    res = lb.ADAPTER.search("Catawba", OwnerName(raw="x", last="TESTER", first="ALVIN"), index_type="Marriages")
+    assert res.status == "ok" and res.records
+    log = made[0].log
+    assert ("click", lb.labeled("Index:")) in log and ("click", lb.index_option("Marriages")) in log
+    # the combo box is opened and an option picked before the name is typed
+    assert log.index(("click", lb.index_option("Marriages"))) < log.index(("click", lb.radio("Human")))
+    assert made[0].typed[lb.labeled("Last Name")] == "TESTER"   # Last Name field still works afterward
+
+
+def test_index_type_absent_fails_clean_not_a_hardcoded_list(fake):
+    fake()                                                      # the plain Catawba-shaped form: no combo box at all
+    res = lb.ADAPTER.search("Catawba", OwnerName(raw="x", last="TESTER", first="ALVIN"), index_type="Marriages")
+    assert res.status == "error" and "no index-type selector" in res.reason
+
+
+def test_index_type_option_absent_fails_clean(fake):
+    fake(form=UNION_FORM)                      # the combo box is there, but "Delayed Deaths" isn't one of its options
+    res = lb.ADAPTER.search("Catawba", OwnerName(raw="x", last="TESTER", first="ALVIN"), index_type="Delayed Deaths")
+    assert res.status == "error" and "Delayed Deaths" in res.reason and "not available" in res.reason
 
 
 def test_grantee_side_filter(fake):

@@ -18,6 +18,13 @@ FLOW (live-checked 2026-10-07 on Catawba, Cumberland, Union)
   counts are polled for up to SETTLE_POLLS seconds before a zero is believed.
   The name index has no side selector: a grantee-side search keeps the rows whose Series is
   2-Grantee.
+INDEX TYPE (live-checked 2026-12-16 on Union; unverified on the other 6): the 'Index:' field is a
+  DevExpress combo box (dxbl-combo-box) listing this county's own record types -- Union offers
+  Land, Births, Deaths, Delayed Births, Marriages and DOT Maps; Wilkes (also checked) offers only
+  Land. search()/search_by_name() take an `index_type` kwarg (default "Land", every existing
+  caller's current behavior, and a no-op here regardless of what the combo box's own current
+  selection happens to say for a given county) that opens the combo box and picks the matching
+  option before the name is typed; an option that isn't there fails clean with status="error".
 WHAT IS NOT READ: the Image tab (document images).
 """
 from __future__ import annotations
@@ -49,6 +56,12 @@ def labeled(label: str) -> str:
 
 def radio(label: str) -> str:
     return f"xpath=//label[normalize-space()='{label}']"
+
+
+def index_option(index_type: str) -> str:
+    """The 'Index:' combo box's dropdown option by its exact visible text (an ARIA listbox option,
+    not literally inside the <dxbl-combo-box> -- live-checked on Union/Wilkes)."""
+    return f"xpath=//*[@role='option' and normalize-space()='{index_type}']"
 
 
 def directory_check(index: int) -> str:
@@ -150,7 +163,8 @@ class LoganBlazor(NcRenderPlatform):
         return cfg.root + "FullSystem"
 
     def _render_search(self, rp: RenderPage, cfg: BlazorCounty, who: OwnerName, side: str,
-                       date_thru: Optional[str], date_from: Optional[str] = None) -> SearchResult:
+                       date_thru: Optional[str], date_from: Optional[str] = None,
+                       index_type: str = "Land") -> SearchResult:
         url = self.source_url(cfg)
         rp.goto(cfg.root)
         # the Blazor page draws its buttons after its websocket connects, i.e. after network idle
@@ -161,6 +175,19 @@ class LoganBlazor(NcRenderPlatform):
         rp.click_wait(FULL_SYSTEM, settle_ms=2500)
         if not rp.wait_for(labeled("Last Name"), timeout_ms=30000):
             return SearchResult(status="error", reason="the name search did not open", url=url)
+        if index_type != "Land":
+            # self-detecting, not a per-county allowlist: not every county's combo box offers
+            # more than Land, and "Land" here means "leave the combo box alone" regardless of
+            # what it currently shows selected for this county.
+            if not rp.wait_for(labeled("Index:"), timeout_ms=5000):
+                return SearchResult(status="error",
+                                    reason=f"no index-type selector found on {rp.county}", url=url)
+            rp.click_local(labeled("Index:"))
+            opt = index_option(index_type)
+            if not rp.wait_for(opt, timeout_ms=5000):
+                return SearchResult(status="error",
+                                    reason=f"{index_type} index type not available on {rp.county}", url=url)
+            rp.click_local(opt)
         rp.click_local(radio("Corp" if who.entity else "Human"))
         rp.type_into(labeled("Last Name"), who.last)
         rp.type_into(labeled("Given Name"), "" if who.entity else who.first)
@@ -205,8 +232,8 @@ class LoganBlazor(NcRenderPlatform):
 ADAPTER = LoganBlazor()
 
 
-async def search_by_name(state: str, county: str, name: str, max_docs: int = 80):
-    return await ADAPTER.search_by_name(state, county, name, max_docs)
+async def search_by_name(state: str, county: str, name: str, max_docs: int = 80, index_type: str = "Land"):
+    return await ADAPTER.search_by_name(state, county, name, max_docs, index_type)
 
 
 def chain(county: str, owner_name: Optional[str], *, state: str = "NC", depth: int = 3) -> dict:
