@@ -95,7 +95,15 @@ COUNTY_PHONE_SOURCES: dict[str, dict] = {
     "NC:Lincoln": {
         "source": "lincoln_taxpayer",
         "mode": "targeted",
-        "url": "https://arcgisserver.lincolncountync.gov/arcgis/rest/services/Server_Tables/MapServer/10",
+        # 2026-12-15 HOST MIGRATION: arcgisserver.lincolncountync.gov is fully dead (see
+        # enrichment_owner_mailing.COUNTY_GIS["NC:Lincoln"]). The new host's
+        # Tax/Server_Tables service carries the SAME two tables at the SAME ids: table 10
+        # "TXPID" (TCTXID/TCNAM1/TCADR1.../TCACDE/TCPEXT/TCPHON/.../TCSSN1/TCSSN2/TCDLC1/
+        # TCDLC2 -- confirmed byte-identical field set to the old layer 10, SSN/DL fields
+        # still present and still deliberately excluded below) and table 1 "MainInfoLive"
+        # (PIN/OWNERID/COOWNERID, matching the bridge's own need) -- live field-list
+        # comparison, not assumed from the matching id numbers.
+        "url": "https://gis.lincolncountync.gov/server/rest/services/Tax/Server_Tables/MapServer/10",
         "key_field": "TCTXID",
         # Phone is split across three integer columns: area code / exchange / line number.
         # TCPHON alone maxes at 9999 (live-checked) — it is the 4-digit line, not the number.
