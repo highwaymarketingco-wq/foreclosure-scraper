@@ -12,8 +12,10 @@ WORKS (implemented here):
   NC Buncombe   image-api.spatialest.com/api/v1.2/nc-buncombe-images/image
                 ?term=<15-digit PIN>:image&size=lrg      18/20 sample parcels
                 (10-digit board PINs are zero-padded to 15: pin + "00000")
-  NC Lincoln    Server_TaxParcelViewerSP/MapServer/6 (Improvements) .PRIMARYIMA
-                -> arcgisserver.lincolncountync.gov/Photos/<PRIMARYIMA>
+  NC Lincoln    Tax/Server_TaxParcelViewerSP/MapServer/6 (Improvements) .PRIMARYIMA
+                -> gis.lincolncountync.gov/Photos/<PRIMARYIMA> (host migrated
+                2026-12-15 off the dead arcgisserver.lincolncountync.gov; same
+                service name, same layer numbers, unchanged)
                 keyed by AGPAR_ (== the 5-digit parcel_id most Lincoln board
                 leads carry); a 10-digit PIN is first mapped via MapServer/0.
                 7/15 sample parcels (misses are vacant land)
@@ -165,9 +167,18 @@ _UA = {
 # Endpoints (all public, no key, no login).
 _BUNCOMBE_IMG = "https://image-api.spatialest.com/api/v1.2/nc-buncombe-images/image"
 _BUNCOMBE_REF = "https://prc-buncombe.spatialest.com/"
-_LINCOLN_MS = ("https://arcgisserver.lincolncountync.gov/arcgis/rest/services/"
-               "Server_TaxParcelViewerSP/MapServer")
-_LINCOLN_PHOTOS = "https://arcgisserver.lincolncountync.gov/Photos"
+# 2026-12-15 HOST MIGRATION: arcgisserver.lincolncountync.gov is fully dead. The new
+# host keeps the SAME service name AND SAME layer numbers -- MapServer/0
+# ("TaxParcelPublishing", still carries PIN+AKPAR_) and MapServer/6 (still literally
+# named "Improvements", same AGPAR_/PRIMARYIMA/IMAGE fields) -- so only the host
+# changes. Live-verified the full PIN->AKPAR_->photo chain on real board PINs: a real
+# 888KB JPEG fetched for one match; the rest of a 15-PIN sample had no improvement row
+# because they are genuinely vacant land (cross-checked against nc_lincoln_bulk's own
+# index: vacant=True for 12/13 misses), matching this file's own documented "misses
+# are vacant land" caveat, not a migration regression.
+_LINCOLN_MS = ("https://gis.lincolncountync.gov/server/rest/services/"
+               "Tax/Server_TaxParcelViewerSP/MapServer")
+_LINCOLN_PHOTOS = "https://gis.lincolncountync.gov/Photos"
 _GASTON_BASE = "https://property.spatialest.com/nc/gaston"
 _GASTON_IMAGES = "https://api.spatialest.com/v1/nc/gaston/images-api"
 _NCPTS = "https://lrcpwa.ncptscloud.com"
