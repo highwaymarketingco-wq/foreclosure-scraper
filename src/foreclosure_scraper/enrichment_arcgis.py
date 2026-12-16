@@ -433,7 +433,16 @@ NC_GIS: dict[str, dict[str, Any]] = {
         "addr_field": "siteadd",
     },
     "Lincoln": {
-        "url": "https://arcgisserver.lincolncountync.gov/arcgis/rest/services/Server_TaxParcelViewerSP/MapServer/0/query",
+        # 2026-12-15 HOST MIGRATION: arcgisserver.lincolncountync.gov is fully dead (every
+        # path 404s, see enrichment_owner_mailing.COUNTY_GIS["NC:Lincoln"]'s own note).
+        # Replacement confirmed on the new host's Tax/Server_OperationalSP/MapServer, layer
+        # 6 ("Parcels") -- the SAME layer owner_mailing's fix (commit f18aa83b) already
+        # verified live, field names unchanged (PHYSICALADDR present). The new host also
+        # still has a service literally named Server_TaxParcelViewerSP, but its layer 0 is
+        # a DIFFERENT table ("TaxParcelPublishing": plat/deed reference fields, no
+        # PHYSICALADDR) -- confirmed by direct field-list comparison, not assumed from the
+        # matching name.
+        "url": "https://gis.lincolncountync.gov/server/rest/services/Tax/Server_OperationalSP/MapServer/6/query",
         "addr_field": "PHYSICALADDR",
     },
     "Madison": {
