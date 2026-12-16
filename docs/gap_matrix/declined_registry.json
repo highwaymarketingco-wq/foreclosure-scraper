@@ -7361,6 +7361,14 @@
       "reason": "Mitchell County apparently does not operate its own jail at all (HANDOFF item 113): a Sheriff's report surfaced by WebSearch states the office was \"currently housing 16 inmates in McDowell County jail and prearranged detention facilities.\" Live-confirmed on the county's own thorough Sheriff page (mitchellcountync.gov/departments/sheriff/ -- full staff list, forms, resource links), which has zero mention of \"jail,\" \"detention\" or \"inmate\" anywhere. NOTE: if McDowell NC's own jail (currently CAPTCHA/Cloudflare-walled, see this registry's own McDowell entry) is ever built out, Mitchell's bookings may ride along there as a secondary held_for_agency value -- re-check this entry if McDowell's wall ever clears.",
       "confirmed_date": "2026-12-15",
       "confidence": "high"
+    },
+    {
+      "state": "SC",
+      "county": "Dorchester",
+      "column": "assessed_value",
+      "reason": "Both of Dorchester's own live GIS parcel hosts carry no value/assessment field of any kind, confirmed independently on each: gisportal.dorchestercounty.net's General_Data/Parcels_Public (added to parcel_cache.py 2026-10-07; re-confirmed 2026-11-16 that its own comment already documents \"No value field exists on this layer\") and maps.dorchestercounty.net's General_Data/Parcel_PUBLIC FeatureServer/0 (full 38-field schema first dumped live 2026-11-16, re-dumped live again 2026-12-15 -- byte-for-byte identical field list, zero drift in a month: OBJECTID/TMS13/TMS_DEC/TMS/TMSSUB/GIS_ACREAGE/PLAT_DATE/X_cord/Y_cord/FULL_TMS/created_date/last_edited_date/ACCOUNTNO/FULL_PARCELNO/PARCELNO/JURISDICTION/TAX_DISTRICT/OWNER/CARE_OF/MAILING_ADDRESS/CITY_STATE_ZIP/PARENT_PARCELNO/PROPERTY_LOCATION/TAXED_ACRES/PLAT/LOT/OTHER/SUBDIVISION/SUB_INFO/GRANTOR/GRANTEE/DEED/RECORDING_DATE/SALE_DATE/SALE_PRICE/ZONINGCODE/Shape__Area/Shape__Length -- SALE_PRICE is a sale amount, not an assessment). This is the SAME underlying fact the 2026-11-16 vacant_lot/rollback_exposure investigation on this county already established (see parcel_cache.py's own comment and project_dorchester_cluster_2026-11-16.md) -- just not applied to this column at the time. No third live Dorchester parcel source is known. A real GIS-side value field could still turn up if either host adds one later; this is a schema gap, not a dead host, so it is declined on the evidence, not walled.",
+      "confirmed_date": "2026-12-15",
+      "confidence": "high"
     }
   ]
 }
