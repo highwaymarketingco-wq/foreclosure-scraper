@@ -2135,7 +2135,21 @@ def checked_columns(rec: dict, pos: set[str], verdicts: dict[str, Optional[str]]
         # narrow) against keys that have nothing to do with tax_aging_surfaced's own
         # precondition (raw.tax_owed.year / raw.nc_ptscloud_delinquent_tax.tax_year). Each
         # column's own raw key is the only honest signal.
-        out |= {"repeat_tax_loss", "bankruptcy_tax_combo"}
+        #
+        # bankruptcy_tax_combo never got the same 2026-10-16 fix (self-audit, 2026-12-16): its
+        # real precondition is raw.bankruptcy (a dict with date_filed) AND raw.tax_owed with a
+        # positive balance -- enrichment_bankruptcy_tax_combo.py's own enrich_bankruptcy_tax_combo()
+        # checks exactly that, nothing else. tax_status_known() only requires ANY property-tax
+        # key (does not require tax_owed specifically, and never requires bankruptcy at all), so
+        # it fires on every row with, say, a multi_year_delinquent_tax hit and no bankruptcy
+        # match whatsoever. Live-measured on the real board (913,536 rows): the broad gate reads
+        # 271,378 rows "checked" against only 98 rows where raw.bankruptcy_tax_combo is actually
+        # present (every one of those 98 is already inside the 271,378, so the key's own presence
+        # loses nothing) -- a ~2,768x overcount, same failure mode and same fix shape as the
+        # three columns above.
+        out.add("repeat_tax_loss")
+    if raw.get("bankruptcy_tax_combo") not in _EMPTY:
+        out.add("bankruptcy_tax_combo")
     # Gaston's own producer (enrichment_gaston_multiyear_tax.py) deliberately does NOT write
     # raw["multi_year_delinquent_tax"] on a negative screen (avoids a null placeholder on
     # ~85-90% of rows); it stamps raw["_gaston_mydt_checked"] instead. Without this, the

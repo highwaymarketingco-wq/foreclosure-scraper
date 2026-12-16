@@ -156,8 +156,11 @@ def test_multi_year_delinquent_tax_checked_only_by_its_own_key():
     assert "multi_year_delinquent_tax" not in gm.checked_columns(miss, set(), {})
     assert "two_year_delinquent" not in gm.checked_columns(miss, set(), {})
     assert "tax_aging_surfaced" not in gm.checked_columns(miss, set(), {})
-    # the other 2 columns on the shared broad line are unaffected by any of the 3 splits
-    assert {"repeat_tax_loss", "bankruptcy_tax_combo"} <= gm.checked_columns(miss, set(), {})
+    # repeat_tax_loss is still on the shared broad line, unaffected by any of the 3 splits above.
+    # bankruptcy_tax_combo is NOT (2026-12-16 fix, see test_bankruptcy_tax_combo_checked_only_
+    # by_its_own_key_not_any_tax_signal): it now needs its own key, not just any tax signal.
+    assert "repeat_tax_loss" in gm.checked_columns(miss, set(), {})
+    assert "bankruptcy_tax_combo" not in gm.checked_columns(miss, set(), {})
 
 
 def test_tax_aging_surfaced_checked_only_by_its_own_key_and_never_by_the_dead_default_stamp():
@@ -271,6 +274,30 @@ def test_lien_priority_checked_only_by_its_own_key_not_the_bare_has_rod_gate():
 
     real_hit = row(raw={"rod": {"docs": [1]}, "lien_priority": {"rank": 1, "position": "first"}})
     assert "lien_priority" in gm.checked_columns(real_hit, set(), {})
+
+
+def test_bankruptcy_tax_combo_checked_only_by_its_own_key_not_any_tax_signal():
+    """Found 2026-12-16 self-auditing gap_matrix (same sweep as child_support/lien_priority
+    above): bankruptcy_tax_combo used to share repeat_tax_loss's broad tax_status_known() gate
+    (any property-tax key present, from any producer), even though its own real precondition
+    (enrichment_bankruptcy_tax_combo.py's enrich_bankruptcy_tax_combo()) is raw.bankruptcy (a
+    dict with date_filed) AND raw.tax_owed with a positive balance -- nothing else, and no
+    bankruptcy requirement at all. Live-confirmed on the board: the broad gate read 271,378
+    rows "checked" against only 98 rows where raw.bankruptcy_tax_combo was actually present --
+    a ~2,768x overcount. repeat_tax_loss itself is unaffected (left on the broad gate, not this
+    fix -- see the comment at its own line for why: unlike this column, zero real matches exist
+    on the board at all right now, a separate, deeper question about its feeding data, not a
+    measurement bug to paper over by switching gates here)."""
+    unrelated_tax_only = row(raw={"multi_year_delinquent_tax": {"years": [2024]}})
+    assert "bankruptcy_tax_combo" not in gm.checked_columns(unrelated_tax_only, set(), {})
+    assert "repeat_tax_loss" in gm.checked_columns(unrelated_tax_only, set(), {})  # unchanged
+
+    bankruptcy_no_tax_key_at_all = row(raw={"bankruptcy": {"date_filed": "2026-01-01"}})
+    assert "bankruptcy_tax_combo" not in gm.checked_columns(bankruptcy_no_tax_key_at_all, set(), {})
+
+    real_hit = row(raw={"multi_year_delinquent_tax": {"years": [2024]},
+                         "bankruptcy_tax_combo": {"tax_owed_balance": 611.79}})
+    assert "bankruptcy_tax_combo" in gm.checked_columns(real_hit, set(), {})
 
 
 def test_tax_status_known_ignores_state_income_lien():
