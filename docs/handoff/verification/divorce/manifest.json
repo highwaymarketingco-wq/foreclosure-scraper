@@ -1,0 +1,77 @@
+{
+ "buckets": 1,
+ "counts": {
+  "confirmed": 0,
+  "refuted": 0,
+  "rows": 6300,
+  "stale": 0,
+  "unconfirmed": 0,
+  "wall": 6300
+ },
+ "generated_at": "2026-12-16T22:55:33Z",
+ "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
+ "host": "Cashs-MBP.lan",
+ "kind": "verification_ledger_manifest",
+ "last_run": {
+  "at": "2026-12-16T22:55:33Z",
+  "county": null,
+  "host": "Cashs-MBP.lan",
+  "max_rows": 50,
+  "recheck_only": false,
+  "requests": {
+   "errors": {
+    "roster:lexingtonsheriffsc.policetocitizen.com": 1
+   },
+   "requests": {
+    "gis.buncombecounty.org": 4,
+    "gis.charlottenc.gov": 100,
+    "gisweb.hendersoncountync.gov": 22,
+    "maps.spartanburgcounty.org": 49,
+    "meckgis.mecklenburgcountync.gov": 4,
+    "portal-nc.tylertech.cloud": 14,
+    "roster:anderson-so-sc.zuercherportal.com": 1,
+    "roster:buncombecountyso.policetocitizen.com": 1,
+    "roster:cherokee-so-sc.zuercherportal.com": 1,
+    "roster:laurens-911-sc.zuercherportal.com": 1,
+    "roster:lexingtonsheriffsc.policetocitizen.com": 1,
+    "roster:oconee-so-sc.zuercherportal.com": 1,
+    "roster:onlineservices.cabarruscounty.us": 1,
+    "roster:pickens-so-sc.zuercherportal.com": 1,
+    "roster:rowancountync.policetocitizen.com": 1,
+    "roster:union-so-sc.zuercherportal.com": 1,
+    "services1.arcgis.com": 100,
+    "tax.buncombenc.gov": 1,
+    "vt.ncsbe.gov": 3,
+    "www.courtlistener.com": 2,
+    "www.greenvillecounty.org": 3,
+    "www.greenwoodsc.gov": 50
+   }
+  },
+  "result": {
+   "checked": 50,
+   "wall": 50
+  },
+  "seconds": 801,
+  "selection": {
+   "applies": 5802,
+   "due_new": 453,
+   "not_due_ttl": 5349
+  },
+  "source": null,
+  "tier": null
+ },
+ "rows": 6300,
+ "schema": 1,
+ "shard_max_bytes": 8388608,
+ "shards": [
+  {
+   "bucket": 0,
+   "bytes": 5409814,
+   "file": "000.json",
+   "rows": 6300,
+   "sha256": "f17c0f642ff656d4a2dacb60e1a4f7e42257c284d5bd6da5867097182a47373a"
+  }
+ ],
+ "signal": "divorce",
+ "version": 1
+}

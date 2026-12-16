@@ -1,0 +1,98 @@
+{
+ "buckets": 4,
+ "counts": {
+  "confirmed": 0,
+  "refuted": 0,
+  "rows": 25210,
+  "stale": 0,
+  "unconfirmed": 0,
+  "wall": 25210
+ },
+ "generated_at": "2026-12-16T22:55:37Z",
+ "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
+ "host": "Cashs-MBP.lan",
+ "kind": "verification_ledger_manifest",
+ "last_run": {
+  "at": "2026-12-16T22:55:36Z",
+  "county": null,
+  "host": "Cashs-MBP.lan",
+  "max_rows": 50,
+  "recheck_only": false,
+  "requests": {
+   "errors": {
+    "roster:lexingtonsheriffsc.policetocitizen.com": 1
+   },
+   "requests": {
+    "gis.buncombecounty.org": 4,
+    "gis.charlottenc.gov": 100,
+    "gisweb.hendersoncountync.gov": 22,
+    "maps.spartanburgcounty.org": 49,
+    "meckgis.mecklenburgcountync.gov": 4,
+    "portal-nc.tylertech.cloud": 14,
+    "roster:anderson-so-sc.zuercherportal.com": 1,
+    "roster:buncombecountyso.policetocitizen.com": 1,
+    "roster:cherokee-so-sc.zuercherportal.com": 1,
+    "roster:laurens-911-sc.zuercherportal.com": 1,
+    "roster:lexingtonsheriffsc.policetocitizen.com": 1,
+    "roster:oconee-so-sc.zuercherportal.com": 1,
+    "roster:onlineservices.cabarruscounty.us": 1,
+    "roster:pickens-so-sc.zuercherportal.com": 1,
+    "roster:rowancountync.policetocitizen.com": 1,
+    "roster:union-so-sc.zuercherportal.com": 1,
+    "services1.arcgis.com": 100,
+    "tax.buncombenc.gov": 1,
+    "vt.ncsbe.gov": 3,
+    "www.courtlistener.com": 2,
+    "www.greenvillecounty.org": 3,
+    "www.greenwoodsc.gov": 50
+   }
+  },
+  "result": {
+   "checked": 50,
+   "wall": 50
+  },
+  "seconds": 801,
+  "selection": {
+   "applies": 66565,
+   "due_new": 40762,
+   "not_due_ttl": 25803
+  },
+  "source": null,
+  "tier": null
+ },
+ "rows": 25210,
+ "schema": 1,
+ "shard_max_bytes": 8388608,
+ "shards": [
+  {
+   "bucket": 0,
+   "bytes": 5754960,
+   "file": "000.json",
+   "rows": 6427,
+   "sha256": "5f3848b81cfc3e8aa84654640699b239a8cd125dea9c1f686ab535a25644192d"
+  },
+  {
+   "bucket": 1,
+   "bytes": 5699594,
+   "file": "001.json",
+   "rows": 6370,
+   "sha256": "87d0a87ced6b1c136b3d71bfd68e374116205d258c92ca91fd389a02267096d3"
+  },
+  {
+   "bucket": 2,
+   "bytes": 5484305,
+   "file": "002.json",
+   "rows": 6128,
+   "sha256": "2ec5594df7e828c41365658f41a144b7dfb510f646589e2a7236f8e8de959476"
+  },
+  {
+   "bucket": 3,
+   "bytes": 5627528,
+   "file": "003.json",
+   "rows": 6285,
+   "sha256": "c467a94d52fc338330d772dd7778d578039f9f3f40c9f0cfeb15bd7aa4199318"
+  }
+ ],
+ "signal": "lien_registry_wall",
+ "version": 1
+}
