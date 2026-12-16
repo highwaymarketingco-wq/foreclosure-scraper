@@ -1474,6 +1474,13 @@ class ArcgisDistressLayers(BaseScraper):
     name = "County ArcGIS distress layers (delinquent rolls, open code violations)"
     category = "county_distress"
     expected_min_count = 0
+    # 29 layers across independent single-host ArcGIS servers, several already
+    # documented above as flaky (Clinton/Lincoln/Greenville/new_hanover/etc.).
+    # The base 180s default was sized for a single-host scraper; one slow
+    # ConnectTimeout layer (2 retries with backoff) can alone burn 90s+, and
+    # this class does not populate self.partial incrementally, so a timeout
+    # here discards every already-harvested layer, not just the slow one.
+    timeout_s = 600.0
 
     async def fetch(self) -> Iterable[Listing]:
         if os.environ.get("FORECLOSURE_ARCGIS_DISTRESS") == "0":
