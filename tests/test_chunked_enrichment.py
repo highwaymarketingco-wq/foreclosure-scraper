@@ -20,6 +20,8 @@ from foreclosure_scraper.chunked_enrichment import (
     build_nc_case_index,
     build_sc_case_map,
     build_url_verdicts,
+    chunk_listings,
+    run_chunked_sequential_chain,
 )
 from foreclosure_scraper.enrichment_courts import enrich_with_court_records
 from foreclosure_scraper.link_validator import validate
@@ -236,3 +238,125 @@ def test_apply_court_lookups_counts_match_combined_across_two_chunks():
     apply_court_lookups([fresh[1], fresh[2]], nc_index, {}, chunk_counts)
 
     assert one_counts == chunk_counts
+
+
+# ---------------------------------------------------------------------------
+# run_chunked_sequential_chain: the full orchestration, chunked.
+# ---------------------------------------------------------------------------
+
+def test_chunked_chain_matches_running_the_four_functions_directly():
+    """The core equivalence proof: chunk_size smaller than the list, vs.
+    calling validate()/enrich_with_court_records() on the whole list at
+    once -- same link tags, same field fills, either way. No street_address
+    on any row, so the real enrich_gis is a genuine no-op network-wise on
+    both sides (its own row-independence is already Phase 2's finding, not
+    what this test is proving)."""
+    nc_index = {"26CV000001": {"debtors": [{"name": "Jane Doe"}],
+                                "creditors": [{"name": "Acme Bank"}]}}
+
+    async def fake_sc_scrape(county, sink=None):
+        return [_li(case_number="2026CP4200099", plaintiff="SC Plaintiff", defendant="SC Defendant")]
+
+    def _rows():
+        return [
+            _li(url="https://example.com/case/0", state="NC", case_number="26CV000001"),
+            _li(url="https://example.com/case/1", state="SC", county="Spartanburg",
+                case_number="2026CP4200099"),
+            _li(url="https://example.com/case/2", state="NC", case_number="26CV999999"),
+            _li(url="https://example.com/case/3"),
+            _li(url="https://example.com/case/0"),  # shares row 0's url
+        ]
+
+    c1 = _mock_client(head_status=200)
+    with patch("foreclosure_scraper.link_validator.client") as mock_client, \
+         patch("foreclosure_scraper.enrichment_courts._build_nc_case_index",
+               new=AsyncMock(return_value=nc_index)), \
+         patch("foreclosure_scraper.scrapers.counties_sc.sc_public_index._scrape_county",
+               new=fake_sc_scrape):
+        mock_client.return_value.__aenter__ = AsyncMock(return_value=c1)
+        mock_client.return_value.__aexit__ = AsyncMock(return_value=None)
+        expected = _rows()
+        expected = asyncio.run(validate(expected, workers=4))
+        asyncio.run(enrich_with_court_records(expected))
+
+    c2 = _mock_client(head_status=200)
+    with patch("foreclosure_scraper.chunked_enrichment.client") as mock_client2, \
+         patch("foreclosure_scraper.enrichment_courts._build_nc_case_index",
+               new=AsyncMock(return_value=nc_index)), \
+         patch("foreclosure_scraper.scrapers.counties_sc.sc_public_index._scrape_county",
+               new=fake_sc_scrape):
+        mock_client2.return_value.__aenter__ = AsyncMock(return_value=c2)
+        mock_client2.return_value.__aexit__ = AsyncMock(return_value=None)
+        actual = _rows()
+        asyncio.run(run_chunked_sequential_chain(
+            actual, chunk_size=2, link_budget_s=30, gis_budget_s=30,
+            court_budget_s=30, court_off=False, link_check_workers=4))
+
+    for e, a in zip(expected, actual):
+        assert e.raw.get("link_check", {}).get("status") == a.raw.get("link_check", {}).get("status")
+        assert e.defendant == a.defendant
+        assert e.plaintiff == a.plaintiff
+
+
+def test_chunked_chain_court_off_scrapes_nothing():
+    rows = [_li(state="SC", county="Spartanburg", case_number="2026CP4200099")]
+    with patch("foreclosure_scraper.scrapers.counties_sc.sc_public_index._scrape_county",
+               new=AsyncMock(side_effect=AssertionError("must not scrape when court_off"))), \
+         patch("foreclosure_scraper.chunked_enrichment.client") as mock_client:
+        c = _mock_client(head_status=200)
+        mock_client.return_value.__aenter__ = AsyncMock(return_value=c)
+        mock_client.return_value.__aexit__ = AsyncMock(return_value=None)
+        stats = asyncio.run(run_chunked_sequential_chain(
+            rows, chunk_size=10, link_budget_s=30, gis_budget_s=30,
+            court_budget_s=30, court_off=True))
+    assert stats["court_off"] is True
+    assert rows[0].plaintiff is None and rows[0].defendant is None
+
+
+def test_chunked_chain_gis_failure_sticks_for_later_chunks():
+    """Mirrors enrich_gis()'s un-chunked failure mode: today, one uncaught
+    exception aborts GIS for the rest of the run. Chunked, the first
+    chunk's failure must stop later chunks from even trying -- not retry
+    per chunk as if each were independent."""
+    rows = [_li(url=f"https://example.com/case/{i}") for i in range(4)]
+    gis_mock = AsyncMock(side_effect=RuntimeError("boom"))
+    with patch("foreclosure_scraper.chunked_enrichment.client") as mock_client, \
+         patch("foreclosure_scraper.enrichment_arcgis.enrich", new=gis_mock):
+        c = _mock_client(head_status=200)
+        mock_client.return_value.__aenter__ = AsyncMock(return_value=c)
+        mock_client.return_value.__aexit__ = AsyncMock(return_value=None)
+        stats = asyncio.run(run_chunked_sequential_chain(
+            rows, chunk_size=1, link_budget_s=30, gis_budget_s=30,
+            court_budget_s=30, court_off=True))
+    assert stats["gis_failed"] is True
+    assert gis_mock.call_count == 1, "gis retried after its first failure instead of sticking"
+
+
+def test_chunked_chain_gis_budget_is_cumulative_not_per_chunk():
+    """The behavior change flagged and approved before building this: once
+    the cumulative gis budget is exhausted, later chunks must skip gis
+    entirely rather than each getting a fresh budget."""
+    rows = [_li(url=f"https://example.com/case/{i}") for i in range(3)]
+    gis_mock = AsyncMock(return_value=None)
+    # 6 time.monotonic() calls per chunk (link t0/elapsed, gis t0/elapsed,
+    # court t0/elapsed), 3 chunks = 18 values. Only the gis pair (3rd/4th
+    # per chunk) is engineered to matter: chunk 1 "costs" 50s (0->50,
+    # cumulative 50 < budget 100, gis ran); chunk 2 "costs" 110s more
+    # (50->160, cumulative 160 > 100 once updated, but the ran ALREADY
+    # happened this iteration since the check used the pre-chunk value 50);
+    # chunk 3's check then sees cumulative 160 >= 100 and must skip gis.
+    times = [
+        0, 0,      0, 50,     50, 50,    # chunk 1: link, gis(0->50), court
+        50, 50,    50, 160,   160, 160,  # chunk 2: link, gis(50->160), court
+        160, 160,  160, 160,  160, 160,  # chunk 3: link, gis skipped, court
+    ]
+    with patch("foreclosure_scraper.chunked_enrichment.client") as mock_client, \
+         patch("foreclosure_scraper.enrichment_arcgis.enrich", new=gis_mock), \
+         patch("foreclosure_scraper.chunked_enrichment._clock", side_effect=times):
+        c = _mock_client(head_status=200)
+        mock_client.return_value.__aenter__ = AsyncMock(return_value=c)
+        mock_client.return_value.__aexit__ = AsyncMock(return_value=None)
+        asyncio.run(run_chunked_sequential_chain(
+            rows, chunk_size=1, link_budget_s=0, gis_budget_s=100,
+            court_budget_s=0, court_off=True))
+    assert gis_mock.call_count == 2, "gis budget was not tracked cumulatively across chunks"

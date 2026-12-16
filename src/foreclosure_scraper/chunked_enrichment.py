@@ -22,9 +22,11 @@ field-filling logic, so a future fix there still applies here automatically.
 from __future__ import annotations
 
 import asyncio
+import time
+import traceback
 from datetime import datetime
 from types import SimpleNamespace
-from typing import Iterable
+from typing import Iterable, Iterator
 from urllib.parse import urlparse
 
 import structlog
@@ -33,6 +35,12 @@ from .http_client import client
 from .models import Listing
 
 log = structlog.get_logger()
+
+# Indirection so tests can control the cumulative-budget clock without
+# patching time.monotonic globally -- asyncio's own event loop reads that
+# same clock for every wait_for() call in this module, so a global patch
+# corrupts wait_for's real timeout bookkeeping, not just this module's.
+_clock = time.monotonic
 
 
 # ---------------------------------------------------------------------------
@@ -193,3 +201,128 @@ def apply_court_lookups(listings: list[Listing], nc_index: dict, sc_case_map: di
                     li.defendant = hit["defendant"]
                     c["fields_filled"] = c.get("fields_filled", 0) + 1
     return listings
+
+
+# ---------------------------------------------------------------------------
+# Orchestration: run the whole chain over `listings` in bounded chunks.
+# ---------------------------------------------------------------------------
+
+def chunk_listings(listings: list[Listing], size: int) -> Iterator[list[Listing]]:
+    """Yield consecutive slices of `size` listings. Each chunk is a new list
+    of the same object references -- listings are never copied."""
+    for i in range(0, len(listings), size):
+        yield listings[i:i + size]
+
+
+async def run_chunked_sequential_chain(
+    listings: list[Listing],
+    *,
+    chunk_size: int,
+    link_budget_s: float,
+    gis_budget_s: float,
+    court_budget_s: float,
+    court_off: bool,
+    link_check_workers: int = 24,
+) -> dict:
+    """Runs link validation, county GIS, court records, and the local
+    property-kind/flag inference over `listings` IN PLACE, in bounded
+    chunks -- the chunked replacement for calling link_validator.validate(),
+    enrichment_arcgis.enrich(), enrichment_courts.enrich_with_court_records()
+    and enrichment.enrich() on the whole list at once.
+
+    The three batch lookups (url verdicts, NC case index, SC county map) are
+    built ONCE up front via the functions above, not once per chunk -- see
+    the module docstring for why that matters, especially for the SC path.
+    enrich_gis/enrich_local (county GIS; the local property-kind/flag
+    inference) need no hoisting (Phase 2 found both already row-independent)
+    and run directly per chunk, unchanged.
+
+    Each of the 3 budgeted phases (link/gis/court) tracks its own elapsed
+    time CUMULATIVELY across every chunk, not reset per chunk -- once a
+    phase's budget is exhausted, later chunks skip just that phase (same
+    "keep what's done, press on" fallback the un-chunked call had) while the
+    other phases keep running. A per-chunk budget would silently let the
+    real wall-clock ceiling grow with the chunk count instead of staying
+    fixed the way it is today.
+
+    Mutates `listings`' Listing objects in place and returns a stats dict
+    for logging -- there is nothing to reassign, same contract the 4
+    replaced functions already had.
+    """
+    from .enrichment import enrich as enrich_local
+    from .enrichment_arcgis import enrich as enrich_gis
+
+    def _raw_rows() -> Iterator[dict]:
+        for li in listings:
+            yield {"source_url": li.source_url, "raw": li.raw,
+                   "state": li.state, "county": li.county, "case_number": li.case_number}
+
+    stats: dict = {
+        "count": len(listings),
+        "link_time_capped": False,
+        "gis_time_capped": False, "gis_failed": False,
+        "court_off": court_off, "court_time_capped": False, "court_build_failed": False,
+        "nc_targets": 0, "nc_matched": 0, "fields_filled": 0, "court_records": 0,
+        "sc_queried": 0, "sc_matched": 0,
+    }
+
+    url_verdicts: dict = {}
+    try:
+        url_verdicts = await asyncio.wait_for(
+            build_url_verdicts(_raw_rows(), workers=link_check_workers), timeout=link_budget_s)
+    except asyncio.TimeoutError:
+        log.warning("chunked_enrichment.link_validate_time_capped",
+                    budget_s=link_budget_s, count=len(listings))
+        stats["link_time_capped"] = True
+
+    nc_index: dict = {}
+    sc_case_map: dict = {}
+    if not court_off:
+        try:
+            nc_index = await asyncio.wait_for(build_nc_case_index(), timeout=court_budget_s)
+            sc_case_map = await asyncio.wait_for(
+                build_sc_case_map(_raw_rows()), timeout=court_budget_s)
+        except asyncio.TimeoutError:
+            log.warning("chunked_enrichment.courts_time_capped", budget_s=court_budget_s,
+                        note="lookup build alone exceeded budget; skipping court records this run")
+            stats["court_time_capped"] = True
+        except Exception as exc:  # noqa: BLE001
+            log.warning("chunked_enrichment.courts_build_failed", error=str(exc))
+            stats["court_build_failed"] = True
+
+    link_elapsed = gis_elapsed = court_elapsed = 0.0
+    gis_failed = False
+
+    for chunk in chunk_listings(listings, chunk_size):
+        t0 = _clock()
+        if link_elapsed < link_budget_s:
+            apply_url_verdicts(chunk, url_verdicts)
+        link_elapsed += _clock() - t0
+
+        t0 = _clock()
+        if not gis_failed and gis_elapsed < gis_budget_s:
+            try:
+                await asyncio.wait_for(enrich_gis(chunk),
+                                       timeout=max(0.0, gis_budget_s - gis_elapsed))
+            except asyncio.TimeoutError:
+                stats["gis_time_capped"] = True
+            except Exception:
+                log.error("chunked_enrichment.gis_failed", traceback=traceback.format_exc())
+                stats["gis_failed"] = True
+                gis_failed = True
+        gis_elapsed += _clock() - t0
+
+        t0 = _clock()
+        if not court_off and court_elapsed < court_budget_s:
+            try:
+                apply_court_lookups(chunk, nc_index, sc_case_map, stats)
+            except Exception as exc:  # noqa: BLE001 -- matches enrich_with_court_records()'s own broad catch
+                log.warning("chunked_enrichment.courts_apply_failed", error=str(exc))
+        court_elapsed += _clock() - t0
+
+        try:
+            await enrich_local(chunk)
+        except Exception:
+            log.error("chunked_enrichment.zillow_failed", traceback=traceback.format_exc())
+
+    return stats

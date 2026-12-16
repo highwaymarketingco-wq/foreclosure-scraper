@@ -34,7 +34,6 @@ from .config import (
 from .oceanfront import OCEANFRONT_DISTANCE_M, flip_near_beach, is_oceanfront
 from .dedupe import dedupe
 from .email_sender import send_digest
-from .enrichment import enrich
 from .enrichment_foreclosure_sold_comps import (
     in_upset_window,
     sc_tax_redemption_open,
@@ -42,12 +41,11 @@ from .enrichment_foreclosure_sold_comps import (
 )
 from .enrichment_arcgis import enrich as enrich_gis
 from .enrichment_owner_mailing import enrich_owner_mailing
-from .enrichment_courts import discover_lis_pendens, enrich_with_court_records
+from .enrichment_courts import discover_lis_pendens
 from .enrichment_geocode import enrich as enrich_geocode
 from .flags import compute_flags
 from . import checkpoint
 from . import log_redact
-from .link_validator import validate
 from .models import Listing, ListingType, PropertyKind, TERMINAL_AUCTION_STATUSES
 from .scrapers._registry import all_scrapers
 from .sheets import write_listings
@@ -1869,81 +1867,62 @@ async def run() -> int:
         except Exception:
             log.error("pulled_sales.failed", traceback=traceback.format_exc())
 
-    # Link reachability — drop any listing whose URL is dead. HARD wall-clock cap:
-    # on a 90k+ board this HEAD-checks every URL and ran ~3h uncapped — the single
-    # biggest enrichment time sink measured on the Oracle VM run. On timeout keep
-    # everything unvalidated: a stale link beats a 3h stall that starves the
-    # grading phases (vision/ARV) downstream. Env LINK_VALIDATE_MAX_SECONDS.
+    # Sequential enrichment chain: link validation, county GIS, court records,
+    # local property-kind/flag inference ("Zillow" below, though that's a stale
+    # name -- see chunked_enrichment.py). Phase 3 of the 2026-12-16 streaming
+    # fix (see project memory): processed in bounded chunks via
+    # chunked_enrichment.run_chunked_sequential_chain, which builds
+    # validate()'s url-dedup map and enrich_with_court_records()'s NC/SC
+    # lookups ONCE up front instead of once per chunk -- important for the SC
+    # path specifically, which is legally access-gated and breaker-protected,
+    # so re-scraping it once per chunk instead of once per run would be a real
+    # problem, not just a performance one (see Phase 2 findings in memory).
+    # NOTE: `deduped` is already one fully-materialized list by this point
+    # (correct_prior_rows, just above, requires that), so this chunking does
+    # NOT avoid the board being fully resident -- only the EXTRA board-sized
+    # transient structures (the url-dedup map; the NC index) validate()/
+    # enrich_with_court_records() would otherwise rebuild per call. Each of
+    # the 3 budgeted phases keeps the same env vars and the same "keep what's
+    # done, press on" fallback as before, just tracked CUMULATIVELY across
+    # chunks instead of in one call -- a per-chunk-fresh budget would quietly
+    # let the real wall-clock ceiling grow with the chunk count.
+    from .chunked_enrichment import run_chunked_sequential_chain
+    _chain_chunk_size = int(os.environ.get("SEQUENTIAL_CHAIN_CHUNK_SIZE", "5000"))
     _link_budget_s = float(os.environ.get("LINK_VALIDATE_MAX_SECONDS", "600"))
-    try:
-        valid = await asyncio.wait_for(
-            validate(deduped, workers=cfg.link_check_workers), timeout=_link_budget_s)
-    except asyncio.TimeoutError:
-        log.warning("orchestrator.link_validate_time_capped",
-                    budget_s=_link_budget_s, count=len(deduped))
-        valid = deduped
-    log.info("orchestrator.valid_links", count=len(valid))
-    checkpoint.save(valid, "link_validation")
-
-    # County GIS enrichment (free, pure HTTP) — fills parcel ID, owner, zoning,
-    # year built, beds/baths, sqft, tax value, last-sale book/page from county
-    # ArcGIS REST. Covers 23 of 25 counties.
-    # Guarded like the court/Zillow phases: a malformed county GIS JSON must not
-    # raise out of the whole run before the artifact write. On failure keep the
-    # validated (un-GIS-enriched) leads and press on — downstream enrichers +
-    # the write still run.
-    # HARD wall-clock cap — this phase runs one live GIS query per address-having lead and
-    # ran ~6.8h UNCAPPED on the 2026-08-14 run (the single biggest time sink). enrich_gis
-    # mutates each Listing IN PLACE and returns the same list, so on a timeout `valid` still
-    # holds every partial fill — set enriched=valid and press on. The parcel-cache fast path
-    # (above, in enrich) skips the network for cached-county leads, so this budget is ample.
     _gis_budget_s = float(os.environ.get("GIS_PHASE_MAX_SECONDS",
                                          os.environ.get("RESOLVER_PHASE_MAX_SECONDS", "3000")))
-    try:
-        await asyncio.wait_for(enrich_gis(valid), timeout=_gis_budget_s)
-        enriched = valid
-        log.info("orchestrator.gis_enriched", count=len(enriched))
-        checkpoint.save(enriched, "gis")
-    except asyncio.TimeoutError:
-        enriched = valid
+    _court_budget_s = float(os.environ.get("COURT_PHASE_MAX_SECONDS", "1800"))
+    _court_off = bool(os.environ.get("COURT_RECORDS_OFF"))
+    _chain_stats = await run_chunked_sequential_chain(
+        deduped,
+        chunk_size=_chain_chunk_size,
+        link_budget_s=_link_budget_s,
+        gis_budget_s=_gis_budget_s,
+        court_budget_s=_court_budget_s,
+        court_off=_court_off,
+        link_check_workers=cfg.link_check_workers,
+    )
+    valid = enriched = deduped
+    if _chain_stats["link_time_capped"]:
+        log.warning("orchestrator.link_validate_time_capped",
+                    budget_s=_link_budget_s, count=len(valid))
+    log.info("orchestrator.valid_links", count=len(valid))
+    checkpoint.save(valid, "link_validation")
+    if _chain_stats["gis_time_capped"]:
         log.warning("gis_enrich.time_capped", budget_s=_gis_budget_s, count=len(enriched))
-        checkpoint.save(enriched, "gis")
-    except Exception:
-        log.error("gis_enrich.failed", traceback=traceback.format_exc())
-        enriched = valid
-
-    # Court-records enrichment. NC now uses Tyler's working JSON search API in
-    # BATCH (fast, compliant) + matches by case number — replacing the broken
-    # per-case WorkspaceMode render. SC uses the per-case Public Index render
-    # (operator's legal call; breaker-protected). Off switch: COURT_RECORDS_OFF=1.
-    if not os.environ.get("COURT_RECORDS_OFF"):
-        # HARD wall-clock cap (like the Vision guard): a stuck court phase —
-        # hung stealth renders / a degraded headless browser — must not discard
-        # the late-stage tail (grade/equity/lien_stack/sc_cama/footprint/
-        # assessor/distress + the artifact write). Time-box it and ALWAYS proceed;
-        # listings it doesn't reach just keep whatever fields they had.
-        court_phase_budget_s = float(os.environ.get("COURT_PHASE_MAX_SECONDS", "1800"))
-        try:
-            await asyncio.wait_for(
-                enrich_with_court_records(enriched),
-                timeout=court_phase_budget_s,
-            )
-            log.info("orchestrator.courts_enriched", count=len(enriched))
-        except asyncio.TimeoutError:
-            log.warning("orchestrator.courts_time_capped", budget_s=court_phase_budget_s,
+    if _chain_stats["gis_failed"]:
+        log.error("gis_enrich.failed", note="see chunked_enrichment.gis_failed log line above")
+    log.info("orchestrator.gis_enriched", count=len(enriched))
+    checkpoint.save(enriched, "gis")
+    if not _court_off:
+        if _chain_stats["court_time_capped"] or _chain_stats["court_build_failed"]:
+            log.warning("orchestrator.courts_time_capped", budget_s=_court_budget_s,
                         note="proceeding; unenriched listings keep prior fields")
-        except Exception as exc:  # noqa: BLE001
-            log.warning("orchestrator.courts_failed", error=str(exc))
-
-    # Zillow per-address detail enrichment (Apify) — fills photos, zestimate,
-    # description, plus anything county GIS missed.
-    # Wrap in try/except so a Zillow enrichment crash doesn't lose the listings
-    # we already collected + GIS-enriched (the artifact write is downstream).
-    try:
-        enriched = await enrich(enriched)
-        log.info("orchestrator.zillow_enriched", count=len(enriched))
-    except Exception:
-        log.error("zillow_enrich.failed", traceback=traceback.format_exc())
+        log.info("orchestrator.courts_enriched", count=len(enriched),
+                 **{k: v for k, v in _chain_stats.items()
+                    if k in ("nc_targets", "nc_matched", "fields_filled", "court_records",
+                             "sc_queried", "sc_matched")})
+    log.info("orchestrator.zillow_enriched", count=len(enriched))
 
     # NOTE: compute_flags() was moved DOWN to after owner_mailing + lien_stack +
     # equity enrichment so the absentee/equity flags compute on enriched data

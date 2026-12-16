@@ -375,7 +375,7 @@ def test_wired_after_merge_prior_board_and_before_the_enrichers():
     src = (Path(__file__).resolve().parent.parent / "src" / "foreclosure_scraper" / "main.py").read_text()
     merge = src.index("residual_kept, persist_stats = merge_prior_board(deduped, on_batch=")
     corr = src.index("correct_prior_rows(deduped")
-    assert merge < corr < src.index("validate(deduped, workers=") < src.index("enriched = dedupe(enriched)")
+    assert merge < corr < src.index("run_chunked_sequential_chain(") < src.index("enriched = dedupe(enriched)")
 
 
 def test_audit_keys_survive_the_publish_slim():
