@@ -55,6 +55,19 @@ MARRIAGE_VERDICTS: dict[tuple[str, str], dict[str, str]] = {
     ("NC", "Wayne"): {"verdict": "index", "via": "cott_mar",
                       "evidence": "Index Type list has MARRIAGES (MAR) (2026-10-19, gap-matrix wave3 "
                                   "follow-up; one live GET of SrchName.aspx, a name search was not run)"},
+    ("NC", "Jackson"): {"verdict": "index", "via": "cott_mar",
+                        "evidence": "Index Type list has MAR = MARRIAGES among 10 options (broader vital-"
+                                    "records coverage than most tenants: also BIRTHS/DEATHS/DELAYED "
+                                    "BIRTHS/etc). A live surname search (2026-12-15, guest sign-in not "
+                                    "needed for this tenant) returned 491 real marriage rows, each a "
+                                    "doc_type='MARRIAGE' IndexRecord with both party names and an "
+                                    "instrument number."},
+    ("NC", "Wilson"): {"verdict": "index", "via": "cott_mar",
+                       "evidence": "Index Type list has MAR = MARRIAGES among 5 options. A live surname "
+                                   "search (2026-12-15, guest sign-in required, same click-through flow "
+                                   "as the other index counties) returned 583 real marriage rows (the "
+                                   "results grid paginates at 75/page, so a full sweep needs page-walking), "
+                                   "each a doc_type='MARRIAGE LICENSE' IndexRecord with both party names."},
     ("NC", "Pitt"): {"verdict": "no_index",
                      "evidence": "guest search Index Type list (2026-10-09) has no marriage, birth or death index"},
     ("NC", "Polk"): {"verdict": "no_index",
