@@ -1727,17 +1727,39 @@ async def run() -> int:
     # with a non-zero exit, not log-and-continue.
     persist_applied = False
     if os.environ.get("FULLRUN_PERSIST", "1") != "0":
+        import shutil
+        import tempfile as _tempfile
+        from .board_persist import StagedBatchWriter, iter_staged_rows, merge_prior_board
+        # Phase 1 of the streaming fix for BoardLoadTooLarge (2026-12-16): on_batch
+        # flushes the bulk of the merge to this staged file AS merge_prior_board
+        # builds it, instead of that function holding the whole thing resident in
+        # `kept` for the entire call. The read-back below happens only AFTER
+        # merge_prior_board has already returned (freeing its own buffers) --
+        # the two peaks are sequential, never simultaneous, which is the point:
+        # this removes the merge step's own "prior representation + growing kept
+        # list, both resident at once" doubling, the proximate cause of the
+        # original crash. It does NOT make validate()/GIS/court/Zillow downstream
+        # stream — `deduped` is one full list again the moment this block exits,
+        # same as before. That is Phase 2+ (main.py's sequential enrichment
+        # chain), not started here.
+        _stage_dir = _tempfile.mkdtemp(prefix="merge_stage_")
+        _stage_path = Path(_stage_dir) / "merge_batches.json.gz"
+        _writer = StagedBatchWriter(_stage_path)
         try:
-            from .board_persist import merge_prior_board
-            deduped, persist_stats = merge_prior_board(deduped)
+            residual_kept, persist_stats = merge_prior_board(deduped, on_batch=_writer.append)
+            _writer.close()
+            deduped = list(iter_staged_rows(_stage_path)) + residual_kept
             log.info("orchestrator.board_persist",
                      **{k: v for k, v in persist_stats.items() if k != "folded_prior_keys"})
             # If load_board found no prior board (first run), fall through to the
             # pulled-sales enricher below — nothing was persisted/aged here.
             persist_applied = persist_stats.get("prior_count", 0) > 0
         except Exception:
+            _writer.abort()
             log.critical("board_persist.failed", traceback=traceback.format_exc())
             raise  # HALT: do not publish a fresh-only board as the full board
+        finally:
+            shutil.rmtree(_stage_dir, ignore_errors=True)
 
     # GRANDFATHER guard (opt-in via GRANDFATHER_CARRIED=1 — for the datacenter/VM
     # host): snapshot the merged board so no lead already IN it can be evicted by

@@ -1032,11 +1032,15 @@ def merge_prior_board(
             if rec.get("auction_status") == "presumed_withdrawn":
                 rec["auction_status"] = None
             try:
-                _route(Listing.model_validate(share_row(rec, key_cache)))
+                li = Listing.model_validate(share_row(rec, key_cache))
             except Exception as exc:  # noqa: BLE001
                 drop_errors.append(f"{type(exc).__name__}: {str(exc)[:160]}")
                 stats["prior_drop_errors"] += 1
                 return
+            # OUTSIDE the try above (2026-12-16): _route() can call the caller's on_batch,
+            # whose failure (e.g. a disk-full write) is not this row's fault and must not be
+            # miscounted as a drop -- only Listing.model_validate()'s own errors belong here.
+            _route(li)
             stats["prior_only_kept"] += 1
             stats["prior_only_kept_age_exempt"] += 1
             return
@@ -1057,11 +1061,15 @@ def merge_prior_board(
             if rec.get("auction_status") == "presumed_withdrawn":
                 rec["auction_status"] = None
             try:
-                _route(Listing.model_validate(share_row(rec, key_cache)))
+                li = Listing.model_validate(share_row(rec, key_cache))
             except Exception as exc:  # noqa: BLE001
                 drop_errors.append(f"{type(exc).__name__}: {str(exc)[:160]}")
                 stats["prior_drop_errors"] += 1
                 return
+            # OUTSIDE the try above (2026-12-16): _route() can call the caller's on_batch,
+            # whose failure (e.g. a disk-full write) is not this row's fault and must not be
+            # miscounted as a drop -- only Listing.model_validate()'s own errors belong here.
+            _route(li)
             stats["prior_only_kept"] += 1
             stats[open_stat] += 1
             return
@@ -1084,11 +1092,13 @@ def merge_prior_board(
             rec["auction_status"] = "presumed_withdrawn"
         streamed_for_drop_rate += 1
         try:
-            _route(Listing.model_validate(share_row(rec, key_cache)))
+            li = Listing.model_validate(share_row(rec, key_cache))
         except Exception as exc:  # noqa: BLE001 - same drop tolerance as the matched branch
             drop_errors.append(f"{type(exc).__name__}: {str(exc)[:160]}")
             stats["prior_drop_errors"] += 1
             return
+        # OUTSIDE the try above (2026-12-16): see the matched branch's identical comment.
+        _route(li)
         stats["prior_only_kept"] += 1
 
     # Parcel-id aliases (parcel_alias.py, 2026-10-07): a prior row published under a county's

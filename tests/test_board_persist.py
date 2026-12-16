@@ -724,3 +724,103 @@ def test_staged_batches_file_is_strictly_valid_json_not_just_leniently_parseable
         text = fh.read()
     parsed = json.loads(text)  # raises if the comma/bracket placement is actually wrong
     assert [row["street_address"] for row in parsed] == ["1 Main St", "2 Oak St", "3 Elm St"]
+
+
+# --------------------------------------------------------------------------
+# End-to-end: on_batch -> StagedBatchWriter -> iter_staged_rows, the exact pattern
+# main.py's persist block now uses (2026-12-16, Phase 1 of the streaming fix). Phase 0's
+# tests above prove the writer/reader round-trip in isolation; merge_prior_board's own
+# on_batch tests prove the callback fires correctly in isolation. This proves the FULL
+# chain -- merge straight to disk, read straight back, concatenated with the small
+# residual `kept` -- reassembles to exactly what the plain call produces, order and all.
+# --------------------------------------------------------------------------
+
+def _merge_via_disk_stage(fresh, tmp_path, **kw):
+    """Mirrors main.py's persist block exactly: stage on_batch's chunks to one file,
+    then rebuild the full merged list from disk + the small residual `kept`."""
+    stage_path = tmp_path / "_stage" / "merge_batches.json.gz"
+    w = bp.StagedBatchWriter(stage_path)
+    try:
+        residual_kept, stats = merge_prior_board(fresh, on_batch=w.append, **kw)
+        w.close()
+        return list(bp.iter_staged_rows(stage_path)) + residual_kept, stats
+    except BaseException:
+        w.abort()
+        raise
+
+
+def test_disk_staged_merge_matches_the_plain_call_no_alias_involved(tmp_path):
+    prior = [_li(street_address=f"{i} Pine St", zip_code="28801") for i in range(17)]
+    _write_board(tmp_path, prior)
+    fresh = [
+        _li(street_address="3 Pine St", zip_code="28801"),  # matches a prior row
+        _li(street_address="99 New Rd", zip_code="28803"),  # fresh-only
+    ]
+    direct_out, direct_stats = merge_prior_board(list(fresh), docs_dir=tmp_path, now=NOW)
+    staged_out, staged_stats = _merge_via_disk_stage(
+        list(fresh), tmp_path, docs_dir=tmp_path, now=NOW, batch_size=3,
+    )
+    assert staged_stats == direct_stats
+    assert [li.dedupe_key() for li in staged_out] == [li.dedupe_key() for li in direct_out]
+    assert [li.street_address for li in staged_out] == [li.street_address for li in direct_out]
+
+
+def test_disk_staged_merge_still_folds_an_alias_touched_row_through_a_real_file(tmp_path):
+    """The same delicate case as test_on_batch_still_folds_an_alias_touched_row_against_an_
+    already_flushed_one, but routed through the actual on-disk writer main.py uses instead of
+    a plain Python list -- proving the file-based path preserves the same correctness
+    guarantee, not just the in-memory callback mechanism in isolation."""
+    from foreclosure_scraper.models import ListingType
+
+    def akpar(parcel_id, county_id, addr):
+        return Listing(
+            source="counties_nc.nc_county_pdf_delinquent_tax",
+            source_url=f"https://example.invalid/{addr}",
+            listing_type=ListingType.TAX_LIEN, state="NC", county="Lincoln",
+            parcel_id=parcel_id, street_address=addr, zip_code="28000",
+            first_seen=NOW, last_seen=NOW,
+            raw={"nc_county_pdf_delinquent_tax": {"county_id": county_id}},
+        )
+
+    with_pin = akpar("3600000001", "00119", "1 FIRST LN")
+    short_id_only = akpar(None, "00119", "2 SECOND LN")
+    short_id_only.raw["parcel_id_nulled"] = {"value": "00119", "reason": "too_short"}
+    padding = [_li(street_address=f"{i} Filler Rd", zip_code="28801") for i in range(6)]
+    _write_board(tmp_path, [with_pin] + padding + [short_id_only])
+
+    merged, stats = _merge_via_disk_stage(
+        [], tmp_path, docs_dir=tmp_path, now=NOW, batch_size=2,
+    )
+    assert stats["prior_parcel_aliased"] == 1
+    assert stats["post_alias_dedup_folds"] == 1
+    assert len(merged) == 1 + len(padding), "the aliased pair must fold into ONE row"
+    folded = [li for li in merged if li.parcel_id == "3600000001"]
+    assert len(folded) == 1
+
+
+def test_disk_staged_merge_cleans_up_on_a_mid_merge_failure(tmp_path):
+    """If the real write to disk fails partway through a merge (e.g. ENOSPC), the staged
+    file must not be left behind as a half-written, unpublished artifact -- main.py's own
+    try/except/abort() pattern (mirrored here) must leave nothing at stage_path, the same
+    way StagedBatchWriter's own abort() tests already pin in isolation."""
+    prior = [_li(street_address=f"{i} Pine St", zip_code="28801") for i in range(5)]
+    _write_board(tmp_path, prior)
+    stage_path = tmp_path / "_stage" / "merge_batches.json.gz"
+    w = bp.StagedBatchWriter(stage_path)
+    calls = []
+
+    def flaky_append(batch):
+        calls.append(batch)
+        if len(calls) >= 2:  # let the first real batch write, then fail like a disk error
+            raise OSError("simulated ENOSPC mid-merge")
+        w.append(batch)
+
+    raised = None
+    try:
+        merge_prior_board([], docs_dir=tmp_path, now=NOW, on_batch=flaky_append, batch_size=1)
+    except BaseException as exc:  # mirrors main.py's own except Exception: _writer.abort(); raise
+        raised = exc
+        w.abort()
+    assert isinstance(raised, OSError), f"expected the simulated OSError to propagate, got {raised!r}"
+    assert not stage_path.exists()
+    assert len(calls) >= 2, "the fake failure must actually have fired mid-merge, not before it"
