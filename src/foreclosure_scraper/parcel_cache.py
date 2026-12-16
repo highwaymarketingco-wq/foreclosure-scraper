@@ -88,7 +88,20 @@ PARCEL_LAYERS: dict[str, dict] = {
                 "sale_price": "Sale_Price"},
     },
     "Lincoln": {  # 10-digit PIN; situs is split across STREETNUM + STREETNAME
-        "url": "https://arcgisserver.lincolncountync.gov/arcgis/rest/services/Server_TaxParcelViewerSP/MapServer/0/query",
+        # 2026-12-15 HOST MIGRATION: arcgisserver.lincolncountync.gov is fully dead.
+        # Replacement: Tax/Server_OperationalSP/MapServer/6 ("Parcels") on the new host --
+        # the same layer enrichment_owner_mailing.py (f18aa83b) and enrichment_arcgis.py
+        # already migrated to; not the same-named Server_TaxParcelViewerSP service, whose
+        # layer 0 is a different table (plat/deed metadata, no owner/value fields). Live-
+        # verified against 40 real board PINs: PIN/PARCELID/NAME1/STREETNAME/TOTALVALUE all
+        # 40/40, STREETNUM 19/40 and ACRE 28/40 (real variation, e.g. a street with no house
+        # number), matching this file's existing "every non-empty field is a candidate"
+        # convention. MAINAREASQFT and SALEPRICE are 0/40 on this layer -- the county's own
+        # tax-roll table simply doesn't carry them (likely tracked in a separate CAMA/
+        # revaluation service this migration hasn't located yet); living_sqft and sale_price
+        # will stay empty for Lincoln same as before the fix, not a regression from this URL
+        # swap. The other 5 of 7 mapped fields go from zero coverage to fully live.
+        "url": "https://gis.lincolncountync.gov/server/rest/services/Tax/Server_OperationalSP/MapServer/6/query",
         # leads with addresses carry the 10-digit PIN; address-less leads carry the internal PARCELID
         "id_fields": ["PIN", "PARCELID"],
         "map": {"owner": "NAME1", "address": ["STREETNUM", "STREETNAME"],
