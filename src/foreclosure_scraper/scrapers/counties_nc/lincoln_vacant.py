@@ -79,11 +79,30 @@ from ...base_scraper import BaseScraper
 from ...gis_fill import plausible_value
 from ...models import Listing, ListingType, PropertyKind
 
-#: 2026-11-10: switched from the legacy arcgisserver.lincolncounty.org host (same IP,
-#: but its cert is now *.lincolncountync.gov, so .org fails real SAN validation) to the
-#: .gov host every other Lincoln NC module already uses. See the docstring's 2026-11-10
-#: note for the full live-verified diagnosis.
-QUERY_URL = "https://arcgisserver.lincolncountync.gov/arcgis/rest/services/ComDevData/MapServer/25/query"
+#: 2026-12-15 HOST MIGRATION: arcgisserver.lincolncountync.gov (the .gov host this file
+#: switched to on 2026-11-10, see the docstring's note) is now fully dead too. Replacement:
+#: Tax/Server_OperationalSP/MapServer/6 ("Parcels") on gis.lincolncountync.gov -- the same
+#: layer enrichment_owner_mailing.py (f18aa83b) and every other Lincoln NC module in this
+#: migration round already moved to. Every field this file's _OUT list requests (PARCELID,
+#: PIN, PHYSICALADDR, NAME1, NAME2, ADDRESS1/2, CITY/STATE/ZIP, IMPROVALUE, TOTALVALUE,
+#: DEEDBK/DEEDPG/DEEDYR, PLATBK/PLATPG, SBDIVN, LANDVALUE, ACRE/MAPPEDACRE, LANDEFERRED,
+#: QUALIFIEDCODE, ZONING, TAXYEAR, and the VACANT='YES' filter itself) confirmed present and
+#: populated live 2026-12-15 (14,686 vacant parcels, close to the documented ~14,798 -- 2
+#: months' normal drift). TWO EXCEPTIONS, both confirmed live, neither a regression from
+#: before: MAINAREASQFT is empty on this layer -- a non-issue here specifically, since
+#: genuinely vacant land has no living_sqft to report either way. SALEPRICE is ALSO empty
+#: (0/57,146 parcels, confirmed in this same migration round) -- SDATE alone still
+#: populates, but this file's own `if sale_amt and sale_dt:` gate below already requires
+#: BOTH, so raw['gis']['last_sale'] will stop populating for Lincoln vacant parcels. Sale
+#: history now lives on a separate table (Tax/Server_Tables/MapServer/4 "Sales", joined by
+#: AKPAR_), fixed per-row for comps_lincoln.py/assessor_cards/lincoln_nc.py -- not done here:
+#: this scraper processes the full ~14,700-row vacant-parcel set in one bulk paginated run,
+#: so a per-row secondary query (or a full 317K-row bulk fetch of the whole countywide Sales
+#: table, most of it irrelevant to vacant parcels) is a disproportionate cost for what is a
+#: secondary enrichment on top of this scraper's actual signal (VACANT flag + owner +
+#: mailing, all fully intact). Flaggable as a follow-up if last-sale data for vacant parcels
+#: specifically turns out to matter.
+QUERY_URL = "https://gis.lincolncountync.gov/server/rest/services/Tax/Server_OperationalSP/MapServer/6/query"
 _WHERE = "VACANT='YES'"
 # NAME2/ADDRESS2/CITY/STATE/ZIP/DEEDBK/DEEDPG/DEEDYR/PLATBK/PLATPG/SDATE/SBDIVN added
 # 2026-10-03 (HERMES extraction-completeness audit, batch 5). Diffed the live 55-field
@@ -167,11 +186,12 @@ class LincolnVacant(BaseScraper):
             return []
         out: list[Listing] = []
         now = datetime.utcnow()
-        # Host serves an incomplete TLS chain (missing intermediate CA), NOT an expired
-        # cert -> verify=False, scoped to this one client only (public read-only GIS
-        # endpoint, no auth). Same documented pattern as lincoln_code_violations.py /
-        # enrichment_tax_relief.py's "insecure_tls" flag for this same .gov host.
-        async with httpx.AsyncClient(verify=False, timeout=60.0) as c:
+        # 2026-12-15: the new gis.lincolncountync.gov host has a complete, valid TLS
+        # chain (openssl s_client verify return code 0, confirmed in this same migration
+        # round for enrichment_tax_relief.py) -- verify=False was only ever a workaround
+        # for the OLD host's incomplete chain and is dropped, not carried forward
+        # unnecessarily onto a host that doesn't need it.
+        async with httpx.AsyncClient(timeout=60.0) as c:
             offset = 0
             while offset < 200000:  # hard backstop; real set ~14,798
                 params = {"where": _WHERE, "outFields": _OUT, "returnGeometry": "false",
