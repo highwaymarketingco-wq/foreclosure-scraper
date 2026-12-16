@@ -508,3 +508,97 @@ def test_streaming_wrapper_stats_available_before_batches_are_consumed(tmp_path)
     assert stats["prior_count"] == 1
     assert stats["merged_count"] == 2
     assert list(batches) and True  # draining it afterward still works
+
+
+# --------------------------------------------------------------------------
+# merge_prior_board(on_batch=...) -- the real memory-reducing mechanism (2026-12-16):
+# rows confirmed safe (never a participant in the post-alias-dedup fold) are handed to
+# on_batch as soon as _age() keeps them, instead of accumulating in `kept` for the whole
+# call. These tests pin that the rows/stats this produces are identical to the plain
+# call's, not just that it runs -- on_batch=None (every existing call site) must stay a
+# complete no-op, which the untouched 71 tests above already cover.
+# --------------------------------------------------------------------------
+
+def test_on_batch_receives_every_row_and_kept_stays_small(tmp_path):
+    """No alias involved at all: risk_keys is empty, so every aged row must flush through
+    on_batch and NONE should be left waiting in the function's own returned `kept`."""
+    prior = [_li(street_address=f"{i} Pine St", zip_code="28801") for i in range(237)]
+    _write_board(tmp_path, prior)
+    fresh = [_li(street_address="99 New Rd", zip_code="28803")]
+    received: list[Listing] = []
+    out, stats = merge_prior_board(
+        list(fresh), docs_dir=tmp_path, now=NOW,
+        on_batch=received.extend, batch_size=40,
+    )
+    # the 237 prior-only rows all went through on_batch in batches of at most 40
+    assert len(received) == 237
+    assert stats["prior_only_kept"] == 237
+    # only the fresh-only tail (1 row) is left in the direct return
+    assert len(out) == 1
+    assert out[0].street_address == "99 New Rd"
+    assert stats["merged_count"] == 238
+
+
+def test_on_batch_batches_are_bounded_and_reassemble_like_the_plain_call(tmp_path):
+    prior = [_li(street_address=f"{i} Oak St", zip_code="28801") for i in range(53)]
+    _write_board(tmp_path, prior)
+    fresh = [
+        _li(street_address="3 Oak St", zip_code="28801"),  # matches a prior row
+        _li(street_address="1 New Rd", zip_code="28803"),
+    ]
+    direct_out, direct_stats = merge_prior_board(list(fresh), docs_dir=tmp_path, now=NOW)
+
+    received_batches: list[list[Listing]] = []
+    out, stats = merge_prior_board(
+        list(fresh), docs_dir=tmp_path, now=NOW,
+        on_batch=received_batches.append, batch_size=10,
+    )
+    for batch in received_batches[:-1]:
+        assert len(batch) == 10  # every batch but possibly the last is exactly full
+    assert all(len(b) <= 10 for b in received_batches)
+
+    streamed_all = [li for batch in received_batches for li in batch] + out
+    assert stats == direct_stats
+    assert sorted(li.dedupe_key() for li in streamed_all) == \
+        sorted(li.dedupe_key() for li in direct_out)
+
+
+def test_on_batch_still_folds_an_alias_touched_row_against_an_already_flushed_one(tmp_path):
+    """The one genuinely delicate case: a prior row that is ALREADY correctly keyed under a
+    PIN (no alias rewrite needed for it) must stay reachable for the post-alias-dedup fold
+    even though it is otherwise a completely ordinary, ok-to-flush row -- because risk_keys
+    is computed from the alias table's own entries BEFORE the stream starts, not from
+    which individual rows turn out to need a rewrite. A tiny batch_size (2) deliberately
+    gives an unsafe implementation every chance to flush the PIN row out before the
+    short-id row (seen later in the same stream) would need to fold against it."""
+    from foreclosure_scraper.models import ListingType
+
+    def akpar(parcel_id, county_id, addr):
+        return Listing(
+            source="counties_nc.nc_county_pdf_delinquent_tax",
+            source_url=f"https://example.invalid/{addr}",
+            listing_type=ListingType.TAX_LIEN, state="NC", county="Lincoln",
+            parcel_id=parcel_id, street_address=addr, zip_code="28000",
+            first_seen=NOW, last_seen=NOW,
+            raw={"nc_county_pdf_delinquent_tax": {"county_id": county_id}},
+        )
+
+    with_pin = akpar("3600000001", "00119", "1 FIRST LN")
+    short_id_only = akpar(None, "00119", "2 SECOND LN")
+    short_id_only.raw["parcel_id_nulled"] = {"value": "00119", "reason": "too_short"}
+    # Padding rows the alias table has nothing to do with, so the real pair isn't adjacent
+    # in the stream and a small batch_size has room to flush the PIN row well before the
+    # short-id row (written after it below) is even reached.
+    padding = [_li(street_address=f"{i} Filler Rd", zip_code="28801") for i in range(6)]
+    _write_board(tmp_path, [with_pin] + padding + [short_id_only])
+
+    received: list[Listing] = []
+    out, stats = merge_prior_board(
+        [], docs_dir=tmp_path, now=NOW, on_batch=received.extend, batch_size=2,
+    )
+    merged = received + out
+    assert stats["prior_parcel_aliased"] == 1
+    assert stats["post_alias_dedup_folds"] == 1
+    assert len(merged) == 1 + len(padding), "the aliased pair must fold into ONE row"
+    folded = [li for li in merged if li.parcel_id == "3600000001"]
+    assert len(folded) == 1

@@ -843,6 +843,8 @@ def merge_prior_board(
     docs_dir: Path | str | None = None,
     now: Optional[datetime] = None,
     max_misses: Optional[int] = None,
+    on_batch: Optional[Any] = None,
+    batch_size: int = 20000,
 ) -> tuple[list[Listing], dict]:
     """Merge the prior published board into this run's fresh (deduped) scrape.
 
@@ -852,6 +854,24 @@ def merge_prior_board(
     BOARD_PRIOR_MERGE_MAX_SOURCE_MB (BoardLoadTooLarge) -- the caller must treat
     merge_prior_board as a critical phase either way: falling back to fresh-only
     silently drops the vast majority of the board.
+
+    ``on_batch`` (2026-12-16, optional, default None -- every existing caller is
+    unaffected): a callable(list[Listing]) invoked with up to ``batch_size`` rows
+    at a time, as SOON as each row is known to be safe to hand off -- freeing this
+    function's own peak memory from having to hold the bulk of ``kept`` resident
+    for the whole call, not just changing how the full result is handed back
+    (merge_prior_board_streaming() in this module already did the latter; this is
+    the first piece of the former). "Safe" means: this row's dedupe_key() could
+    never be touched by the post-alias-dedup fold below, a question answered up
+    front (see ``risk_keys``, computed right after the alias table is built, from
+    ONLY the alias table's own bounded entries -- not from the board). When
+    ``on_batch`` is given, those rows are REMOVED from the returned ``kept``
+    (the caller already has them); ``kept`` then holds only the rows that had to
+    stay resident (the small risk_keys-flagged subset, the deferred condo/
+    placeholder-twin groups, and the final fresh_deduped pass) plus, as always,
+    the matched-and-folded fresh rows. The merge logic itself -- what gets kept,
+    aged, matched or dropped, and every existing stat -- is completely unchanged
+    either way; only where a safe row physically lives differs.
     """
     if now is None:
         now = datetime.utcnow()
@@ -955,6 +975,43 @@ def merge_prior_board(
     # at a time, so without this every kept row holds its own copy of every key.
     key_cache: dict = {}
 
+    # risk_keys: the "parcel:" dedupe_key()s the post-alias-dedup fold below could EVER need to
+    # see together (populated once the alias table is built, before the main loop; empty, hence
+    # a no-op, when on_batch is None). Any row landing on one of these exact keys MUST stay in
+    # `kept` for that fold to see; every other row is provably never a participant in it (the
+    # fold only fires on a shared "parcel:" key where at least one side came from an alias
+    # rewrite, and risk_keys is exactly the set of keys an alias rewrite can ever produce -- see
+    # its construction below, right after alias_table/alias_short are finalized), so it is safe
+    # to hand straight to on_batch instead of accumulating in `kept`.
+    risk_keys: set[str] = set()
+    pending: list[Listing] = []
+    flushed_count = 0
+
+    def _flush_pending(force: bool = False) -> None:
+        nonlocal flushed_count
+        if on_batch is None:
+            return
+        while len(pending) >= batch_size or (force and pending):
+            batch, pending[:] = pending[:batch_size], pending[batch_size:]
+            if batch:
+                on_batch(batch)
+                flushed_count += len(batch)
+
+    def _route(li: Listing) -> None:
+        """Every _age() append site calls this instead of `kept.append(li)` directly. Identical
+        to a plain append when on_batch is None (risk_keys stays empty, so the `in` check below
+        is always False and every row goes to `kept` exactly as before this function existed)."""
+        if on_batch is not None:
+            try:
+                key = li.dedupe_key()
+            except Exception:  # noqa: BLE001 - an unkeyable row just can't be a fold risk
+                key = None
+            if not key or key not in risk_keys:
+                pending.append(li)
+                _flush_pending()
+                return
+        kept.append(li)
+
     def _age(rec: dict) -> None:
         """Prior-only (persisted but not re-scraped this run) => AGE, entirely off the raw
         dict -- no Listing constructed for a row that might still get dropped by this check."""
@@ -972,7 +1029,7 @@ def merge_prior_board(
             if rec.get("auction_status") == "presumed_withdrawn":
                 rec["auction_status"] = None
             try:
-                kept.append(Listing.model_validate(share_row(rec, key_cache)))
+                _route(Listing.model_validate(share_row(rec, key_cache)))
             except Exception as exc:  # noqa: BLE001
                 drop_errors.append(f"{type(exc).__name__}: {str(exc)[:160]}")
                 stats["prior_drop_errors"] += 1
@@ -997,7 +1054,7 @@ def merge_prior_board(
             if rec.get("auction_status") == "presumed_withdrawn":
                 rec["auction_status"] = None
             try:
-                kept.append(Listing.model_validate(share_row(rec, key_cache)))
+                _route(Listing.model_validate(share_row(rec, key_cache)))
             except Exception as exc:  # noqa: BLE001
                 drop_errors.append(f"{type(exc).__name__}: {str(exc)[:160]}")
                 stats["prior_drop_errors"] += 1
@@ -1024,7 +1081,7 @@ def merge_prior_board(
             rec["auction_status"] = "presumed_withdrawn"
         streamed_for_drop_rate += 1
         try:
-            kept.append(Listing.model_validate(share_row(rec, key_cache)))
+            _route(Listing.model_validate(share_row(rec, key_cache)))
         except Exception as exc:  # noqa: BLE001 - same drop tolerance as the matched branch
             drop_errors.append(f"{type(exc).__name__}: {str(exc)[:160]}")
             stats["prior_drop_errors"] += 1
@@ -1066,6 +1123,23 @@ def merge_prior_board(
         alias_table = {**disk_table, **alias_table}
     except Exception:  # noqa: BLE001 - the fresh-scrape table above still works without this
         log.warning("merge_prior_board.alias_reseed_failed", exc_info=True)
+
+    if on_batch is not None and (alias_table or alias_short):
+        # Every "parcel:" dedupe_key() an alias rewrite could EVER produce, from alias_table's
+        # and alias_short's own entries alone (both already fully built, both bounded by the
+        # fresh scrape + a filtered disk scan -- never by the board being streamed below). Built
+        # with the exact same normalization Listing.dedupe_key()'s parcel branch uses, so a key
+        # computed here is byte-for-byte what that branch would produce for a row that ends up
+        # carrying this pin/short id -- reusing _normalize_parcel directly rather than
+        # reimplementing it is what makes that guarantee hold.
+        for (r_state, r_county, _short), pin in alias_table.items():
+            p = _normalize_parcel(pin)
+            if p:
+                risk_keys.add(f"parcel:{r_state}:{r_county}:{p}")
+        for _src, r_state, r_county, short in alias_short:
+            p = _normalize_parcel(short)
+            if p:
+                risk_keys.add(f"parcel:{r_state}:{r_county}:{p}")
 
     for rec in _iter_board_records(docs):
         prior_total += 1
@@ -1378,8 +1452,14 @@ def merge_prior_board(
             kept = [li for li in kept if li is not None]
             stats["post_alias_dedup_folds"] = post_alias_folds
 
+    # Anything still in `pending` is, by construction, already confirmed safe (never a
+    # risk_keys participant) -- the post-alias-dedup fold just above never touches it. Flushing
+    # only now (rather than as each row arrived) would be just as correct; _route() already
+    # flushed full batches as they filled, this just empties whatever partial batch is left.
+    _flush_pending(force=True)
+
     stats["prior_count"] = prior_total
-    stats["merged_count"] = len(kept)
+    stats["merged_count"] = len(kept) + flushed_count
     log.info("board_persist.done", **{k: v for k, v in stats.items() if k != "folded_prior_keys"})
     return kept, stats
 
