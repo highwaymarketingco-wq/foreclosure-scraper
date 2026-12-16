@@ -218,6 +218,79 @@ overrides an incorrect "sourced-not-built"/"walled" heuristic — the existing
 "no source known" classification already matches reality). No code change to
 SOURCES; the 18-county tail is still open for a future round that finds a real
 per-county or per-region GIS layer.
+
+ROUND 17 (2026-12-15) — the 18-county tail, finally individually checked (9 NC
++ 9 SC, parallel research, same bar as every round above). 2 real finds:
+
+  * Ashe NC — HeleneAshe/FeatureServer/2 "Structure Tracking" (111 rows,
+    address-keyed, no parcel field). Every row carries USER_County='Ashe' /
+    USER_State='NC' explicitly — no Henderson/Hillsborough-style name-collision
+    risk, and this enricher cross-checks those fields per row anyway rather than
+    trust the service name alone. FEMA damage-percentage brackets
+    (USER_Initial_damage__descripton: "1-10%"/"10-30%"/"30-70%"/"70-100%"/
+    "NONE") — a different taxonomy from every other source's word scale, so
+    slotted into _DAMAGE_RANK by FEMA's own convention rather than translated
+    through a lossy word mapping. Also carries the FEMA substantial-damage
+    yes/no determination (same 50%-rule marker as Buncombe's placard layer) and
+    a genuine numeric repair-cost field (USER_Cost_to_repair__source_, live-
+    checked as clean digit strings) — deliberately NOT the market-value field
+    on the same layer, a different concept. Small (111 vs. ~790 est_rows) but
+    real.
+  * Avery NC — Avery_Imagery_Inspections/FeatureServer/12
+    "Helene_Parcels_Damage" (317 rows). Full county tax-parcel/CAMA schema
+    (PIN, PARNUM, OWNER_NAME, ADDRESS, LAND_VALU/BUILD_VALU/TOTAL_VALU, deed
+    book/page) joined with a genuine damage field (waypoint: "destroyed" /
+    "major" — both already in _DAMAGE_RANK from the word-based sources, no new
+    entries needed). CITY is the owner's mailing address (Avery is a
+    vacation-home county — Miami/Boca Raton owners are real, not a sign of a
+    wrong-county join); PIN/PARNUM format and service name both confirm Avery,
+    not a collision.
+
+Both independently live-verified (schema + sample rows + row counts) before
+being wired in, not just taken on the research pass's word.
+
+The other 16 of the 18 stay "no source known", correctly — confirmed dead, not
+disproven relevance, same taxonomy as the 40-county bucket:
+  * SC (all 9: Abbeville/Aiken/Allendale/Bamberg/Chester/Fairfield/Hampton/
+    McCormick/Saluda) — Abbeville/Allendale/Bamberg/Fairfield run qPublic with
+    no ArcGIS REST API at all to query; Aiken's only Helene-adjacent AGOL item
+    is a single raw aerial-imagery tile (one city park); Chester's
+    "Affected_Parcels" is a boundary/acreage-change tracker for assessor
+    re-platting (DEED_ACR_1/total_acre/prior_acre/new_acre/change), not
+    damage, and its survey123 item is a generic all-hazards incident-command
+    template (weapon/unified_command_structure fields), not a property survey;
+    Hampton's AGOL hits are NRCS soil-classification layers; Saluda has only
+    pre-2024 orthoimagery (no 2024/post-Helene imagery even, let alone a
+    dataset); McCormick runs the same WTH GIS ("tgis") platform
+    sc_wthgis_heir_estate.py already integrates — pure CAMA schema, no damage
+    field exists on it. SCEMD's own statewide damage-assessment tool is the
+    same Survey123 crowdsourced shape already ruled out for the SC National
+    Guard's tool — collects reports, never republished as open data; SCOR's
+    CDBG-DR materials are county-level housing-unit counts, the same
+    redaction-shaped dead end as OpenFEMA's IHP records in round 16, not
+    parcel/address-level.
+  * NC (7 of 9: Alexander/Alleghany/Macon/Mitchell/Swain/Watauga/Yancey) —
+    Alexander's only lead is well-water/demographic data plus an unrelated
+    Hurricane-Francine church form and a person's name ("Whitney Alexanders"),
+    not this county; Alleghany has only NCDOT orthoimagery and a debris-removal
+    self-report form; Macon's 30-layer "Macon_WFL1" dashboard (same org as
+    round 16's NC Helene Hub) has real flood/HAND layers but its base parcels
+    layer carries zero damage/severity field, checked directly; Mitchell's top
+    AGOL hit is Mitchell Shire, Victoria, AUSTRALIA — a pure name collision,
+    not this county; Swain has nothing in ArcGIS Online under any search
+    variant; Watauga's "Helene Response" map is road-closure/incident tracking
+    with no address or damage field; Yancey's several "Flood Damage Assessment"
+    maps (Cane River/South Toe River/Jacks Creek, all by the same author) share
+    one template — flood-zone overlay + a commercial parcel layer with zero
+    damage fields (checked directly) + debris-removal photos.
+
+One side lead worth naming for a future round, not chased here since it's out
+of scope (not Helene-affected, not in this bucket): Charleston County SC runs
+a named commercial damage-assessment product, "CrisisTrack"
+(gisccapps.charlestoncounty.org/.../EMD/CrisisTrack/MapServer) — a real vendor
+name not seen in any prior round. Worth checking whether any OTHER SC county
+runs the same product on a future pass; a shared vendor name is a more
+promising lead than another round of generic web search.
 """
 from __future__ import annotations
 
@@ -357,6 +430,74 @@ SOURCES: list[dict[str, Any]] = [
         "order_by": "pin",
         "page_size": 1000,
     },
+    # ROUND 17 (2026-12-15): two real finds out of the 18-county unchecked tail
+    # round 16 left open (9 NC + 9 SC individually web-searched and live-verified
+    # against this file's own established bar -- parcel/address + a real severity
+    # field, not a wrong-shape dead end). All 9 SC counties (Abbeville/Aiken/
+    # Allendale/Bamberg/Chester/Fairfield/Hampton/McCormick/Saluda) confirmed no
+    # source: Abbeville/Allendale/Bamberg/Fairfield run qPublic with no ArcGIS
+    # REST API at all; Aiken's only Helene-adjacent item is a single raw aerial
+    # imagery tile (Hopelands park); Chester's "Affected_Parcels" is a
+    # boundary/acreage-change tracker (DEED_ACR_1/total_acre/prior_acre/
+    # new_acre/change), not damage, and its survey123 form is a generic
+    # all-hazards incident-command template; Hampton's AGOL hits are NRCS soil
+    # survey layers; Saluda has only pre-2024 orthoimagery; McCormick runs the
+    # same WTH GIS ("tgis") platform sc_wthgis_heir_estate.py already uses --
+    # pure CAMA schema, no damage field. 7 of 9 NC counties also confirmed no
+    # source (Alexander/Alleghany/Macon/Mitchell/Swain/Watauga/Yancey) -- the
+    # same wrong-shape categories (flood/HAND footprints, self-report forms,
+    # name collisions incl. Mitchell Shire AU and a Hurricane-Francine/person
+    # false match for Alexander), see git log for the full per-county writeup.
+    # The other 2 NC counties are wired in below.
+    {
+        "key": "ashe_structure_tracking",
+        "label": "Ashe County Helene Structure Tracking (FEMA substantial-damage workflow)",
+        "url": (
+            "https://services1.arcgis.com/GwaLJVJq0Y6voqEc/arcgis/rest/services/"
+            "HeleneAshe/FeatureServer/2/query"
+        ),
+        "parcel_field": None,              # layer has no parcel/PIN field
+        "addr_field": "USER_Address",
+        # FEMA damage-percentage brackets ("10-30%", "30-70%", "70-100%",
+        # "NONE"), not a word scale -- slotted into _DAMAGE_RANK below by
+        # FEMA's own convention rather than translated through a lossy mapping.
+        "damage_field": "USER_Initial_damage__descripton",
+        # A real numeric repair-cost figure (live-checked: clean digit strings,
+        # no embedded text) -- NOT USER_Market_Value__source_, which is the
+        # property's assessed value, a different concept from damage/repair cost.
+        "loss_field": "USER_Cost_to_repair__source_",
+        "occupancy_field": None,
+        "structure_field": "USER_Structure_type",   # SF / MH / NR
+        "zip_field": None,
+        "join": ("address",),
+        "county": "Ashe",
+        "state": "NC",
+        "extra_fields": ("USER_SD_DETER_MINATION__yes_not", "USER_County", "USER_State"),
+        # Confirmed on live rows: USER_County/USER_State are always "Ashe"/"NC"
+        # (no cross-county name-collision risk on this layer).
+        "where": "USER_Address IS NOT NULL AND USER_Address <> ''",
+    },
+    {
+        "key": "avery_parcels_damage",
+        "label": "Avery County Helene Parcels Damage Assessment",
+        "url": (
+            "https://services3.arcgis.com/nJbIFHiSnaX0z0hS/arcgis/rest/services/"
+            "Avery_Imagery_Inspections/FeatureServer/12/query"
+        ),
+        "parcel_field": "PIN",
+        "addr_field": "ADDRESS",
+        # Only 2 live values, "destroyed"/"major" -- both already in
+        # _DAMAGE_RANK from the other word-based sources, no new entries needed.
+        "damage_field": "waypoint",
+        "loss_field": None,                # no dollar figure on this layer
+        "occupancy_field": None,
+        "structure_field": None,
+        "zip_field": "ZIP",
+        "join": ("parcel", "address"),
+        "county": "Avery",
+        "state": "NC",
+        "where": "waypoint IS NOT NULL",
+    },
 ]
 
 # Normalize the many damage-severity spellings across layers onto one ladder so
@@ -383,6 +524,16 @@ _DAMAGE_RANK = {
     "red": 4,
     "yellow": 3,
     "green": 1,
+    # Ashe County's FEMA damage-percentage brackets (a different taxonomy from
+    # the word-based ones above) -- slotted by FEMA's own convention, not
+    # translated through the word scale: <10% affected-tier, 10-30% minor,
+    # 30-70% major, >70% destroyed-tier. "none" is the layer's own value for
+    # "no damage found" on an inspected structure.
+    "none": 0,
+    "1-10%": 1,
+    "10-30%": 2,
+    "30-70%": 4,
+    "70-100%": 5,
 }
 
 # ATC-45 placard postings we treat as a real structure posting. The layer also
@@ -532,6 +683,18 @@ def _index_source(src: dict[str, Any], rows: list[dict[str, Any]]
 
 def _build_record(src: dict[str, Any], attrs: dict[str, Any]) -> Optional[dict[str, Any]]:
     """Map one raw ArcGIS row onto the storm_damage schema."""
+    if src["key"] == "ashe_structure_tracking":
+        # Defensive, not redundant: this file's own Henderson/Hillsborough
+        # lesson is "verify a layer's identity, don't trust a name match" --
+        # this layer carries its own self-reported county/state per row, so
+        # cross-check it rather than just assume every row is really Ashe NC.
+        row_county = (_clean(attrs.get("USER_County")) or "").strip().lower()
+        row_state = (_clean(attrs.get("USER_State")) or "").strip().upper()
+        if row_county and row_county != "ashe":
+            return None
+        if row_state and row_state != "NC":
+            return None
+
     if src["key"] == "buncombe_ppdr":
         level = _derive_buncombe_level(attrs)
     else:
@@ -576,6 +739,12 @@ def _build_record(src: dict[str, Any], attrs: dict[str, Any]) -> Optional[dict[s
         rec["entry_restrictions"] = _clean(attrs.get("use_and_entry_restrictions_as_w"))
         rec["detailed_eval_recommended"] = _clean(attrs.get("detailed_evals_recommended_for"))
         rec["assessment_program"] = _clean(attrs.get("Source"))
+    elif src["key"] == "ashe_structure_tracking":
+        # Same FEMA 50%-rule substantial-damage marker as the Buncombe placard
+        # layer above, direct on this one rather than derived from a posting.
+        sub = (_clean(attrs.get("USER_SD_DETER_MINATION__yes_not")) or "").lower()
+        if sub in ("yes", "no"):
+            rec["substantial_damage"] = sub == "yes"
     return rec
 
 

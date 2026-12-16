@@ -304,6 +304,131 @@ def test_no_source_requests_a_wildcard_field_list(monkeypatch):
         assert "building_contact_info" not in fields
 
 
+# Synthetic rows mirroring the LIVE attribute names of each round-17 source.
+_AVERY_ROWS = [
+    {"PIN": "181100046949", "PARNUM": "18110004694900000", "ADDRESS": "BENT RD",
+     "OWNER_NAME": "TIMBER JACK, LLC", "TOTAL_VALU": 337000, "waypoint": "destroyed",
+     "ZIP": "28604"},
+    {"PIN": "181100262194", "PARNUM": "18110026219400000", "ADDRESS": "10667 S US 19E HWY",
+     "OWNER_NAME": "WEATHERMAN LEGACY, LLC", "TOTAL_VALU": 81300, "waypoint": "major",
+     "ZIP": "28604"},
+]
+
+_ASHE_ROWS = [
+    {"USER_Address": "431 SILAS CREEK RD", "USER_County": "Ashe", "USER_State": "NC",
+     "USER_Structure_type": "SF", "USER_Initial_damage__descripton": "10-30%",
+     "USER_Cost_to_repair__source_": "40000", "USER_SD_DETER_MINATION__yes_not": "NO"},
+    {"USER_Address": "3589 E LITTLE HORSE CR", "USER_County": "Ashe", "USER_State": "NC",
+     "USER_Structure_type": "MH", "USER_Initial_damage__descripton": "70-100%",
+     "USER_Cost_to_repair__source_": "118400", "USER_SD_DETER_MINATION__yes_not": "YES"},
+]
+
+
+def test_avery_parcel_join_waypoint_destroyed(monkeypatch):
+    _patch(monkeypatch, {"avery_parcels_damage": _AVERY_ROWS})
+    li = _lead(county="Avery", state="NC", parcel_id="181100046949")
+    stats = asyncio.run(mod.enrich_with_helene_damage([li]))
+    assert stats["matched"] == 1
+    assert stats["matched_parcel"] == 1
+    sd = li.raw["storm_damage"]
+    assert sd["damage_level"] == "destroyed"
+    assert sd["source_key"] == "avery_parcels_damage"
+    assert sd["match_method"] == "parcel"
+
+
+def test_avery_address_join_when_no_parcel(monkeypatch):
+    _patch(monkeypatch, {"avery_parcels_damage": _AVERY_ROWS})
+    li = _lead(county="Avery", state="NC", street_address="10667 S US 19E Highway")
+    stats = asyncio.run(mod.enrich_with_helene_damage([li]))
+    assert stats["matched"] == 1
+    assert stats["matched_address"] == 1
+    assert li.raw["storm_damage"]["damage_level"] == "major"
+
+
+def test_ashe_address_join_has_no_parcel_field(monkeypatch):
+    """Ashe's layer has no parcel/PIN field at all — address is the only join."""
+    src = next(s for s in mod.SOURCES if s["key"] == "ashe_structure_tracking")
+    assert src["parcel_field"] is None
+    _patch(monkeypatch, {"ashe_structure_tracking": _ASHE_ROWS})
+    li = _lead(county="Ashe", state="NC", street_address="431 Silas Creek Road")
+    stats = asyncio.run(mod.enrich_with_helene_damage([li]))
+    assert stats["matched"] == 1
+    assert stats["matched_address"] == 1
+    assert li.raw["storm_damage"]["damage_level"] == "10-30%"
+
+
+def test_ashe_damage_percentage_brackets_rank_by_femas_own_convention():
+    """A different taxonomy from every other source's word scale — confirm
+    the percentage brackets are ranked, not just recognized."""
+    assert mod._rank("70-100%") > mod._rank("30-70%") > mod._rank("10-30%") \
+        > mod._rank("1-10%") > mod._rank("none")
+
+
+def test_ashe_worse_percentage_bracket_wins_on_collision(monkeypatch):
+    """Same address appears twice (re-inspection) — worse bracket must win,
+    same worst-of-collision rule every other source already follows."""
+    same_addr = [
+        {**_ASHE_ROWS[0], "USER_Initial_damage__descripton": "1-10%"},
+        {**_ASHE_ROWS[0], "USER_Initial_damage__descripton": "70-100%"},
+    ]
+    _patch(monkeypatch, {"ashe_structure_tracking": same_addr})
+    li = _lead(county="Ashe", state="NC", street_address="431 Silas Creek Road")
+    asyncio.run(mod.enrich_with_helene_damage([li]))
+    assert li.raw["storm_damage"]["damage_level"] == "70-100%"
+
+
+def test_ashe_substantial_damage_determination_stamped(monkeypatch):
+    _patch(monkeypatch, {"ashe_structure_tracking": [_ASHE_ROWS[1]]})
+    li = _lead(county="Ashe", state="NC", street_address="3589 E Little Horse Cr")
+    asyncio.run(mod.enrich_with_helene_damage([li]))
+    sd = li.raw["storm_damage"]
+    assert sd["substantial_damage"] is True
+    assert sd["estimated_loss"] == 118400.0
+    assert sd["structure_type"] == "MH"
+
+
+def test_ashe_market_value_field_is_not_used_as_loss(monkeypatch):
+    """USER_Market_Value__source_ is the property's assessed value, not a
+    repair-cost figure -- must never be read as estimated_loss."""
+    src = next(s for s in mod.SOURCES if s["key"] == "ashe_structure_tracking")
+    assert src["loss_field"] == "USER_Cost_to_repair__source_"
+    assert src["loss_field"] != "USER_Market_Value__source_"
+
+
+def test_ashe_row_claiming_a_different_county_is_dropped(monkeypatch):
+    """Defensive cross-check (the Henderson/Hillsborough lesson): a row whose
+    own USER_County/USER_State disagree with this registration must never be
+    treated as an Ashe NC match, even though the service name says Ashe."""
+    bad_row = {**_ASHE_ROWS[0], "USER_County": "Some Other County", "USER_State": "VA"}
+    _patch(monkeypatch, {"ashe_structure_tracking": [bad_row]})
+    li = _lead(county="Ashe", state="NC", street_address="431 Silas Creek Road")
+    stats = asyncio.run(mod.enrich_with_helene_damage([li]))
+    assert stats["matched"] == 0
+    assert "storm_damage" not in (li.raw or {})
+
+
+@pytest.mark.skipif(not os.environ.get("RUN_LIVE"), reason="live smoke; set RUN_LIVE=1")
+def test_live_ashe_and_avery_endpoints():
+    """Hits the real round-17 layers to catch schema/endpoint drift."""
+    from foreclosure_scraper.http_client import client
+
+    async def run():
+        out = {}
+        async with client(timeout=40.0) as c:
+            for key in ("ashe_structure_tracking", "avery_parcels_damage"):
+                src = next(s for s in mod.SOURCES if s["key"] == key)
+                rows = await mod._fetch_layer(c, src)
+                assert len(rows) > 10, f"{key}: expected dozens+ of rows, got {len(rows)}"
+                recs = [mod._build_record(src, r) for r in rows]
+                recs = [r for r in recs if r]
+                assert any(r["damage_level"] for r in recs), f"{key}: no damage_level stamped"
+                out[key] = len(rows)
+        return out
+
+    counts = asyncio.run(run())
+    print(f"live round-17 row counts: {counts}")
+
+
 @pytest.mark.skipif(not os.environ.get("RUN_LIVE"), reason="live smoke; set RUN_LIVE=1")
 def test_live_spartanburg_endpoint():
     """Hits the real Spartanburg Palmetto layer to catch schema/endpoint drift."""
