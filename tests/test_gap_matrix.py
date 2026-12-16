@@ -1584,6 +1584,32 @@ def test_bankruptcy_stay_applies_only_to_a_foreclosure_class_row_with_a_bankrupt
     assert "bankruptcy_stay" not in gm.applicable_columns(no_bk, gm.row_rules(no_bk, no_bk["raw"], set()))
 
 
+def test_bankruptcy_tax_combo_applies_only_with_a_real_bankruptcy_match_and_some_tax_signal():
+    """Same fix, same precedent as bankruptcy_stay above (2026-12-16 self-scan): was
+    applies="bankrupt" (shared, no listing_type restriction unlike bankrupt_stay_eligible, but
+    still over-broad -- a bare listing_type=='bankruptcy' row with no bankruptcy dict at all, or
+    a courtlistener-only signal, both matched it). Narrowed to a real bankruptcy dict AND any
+    property-tax signal -- not the full tax_owed>0 hit condition itself, which would collapse
+    applies into checked. Live-measured: 1,519 rows under the old tag vs 136 under this one, with
+    98 already real hits (a genuine, non-trivial 38-row remaining gap, not an artifact)."""
+    bk_only_no_tax = row(raw={"bankruptcy": {"chapter": "13", "date_filed": "2026-01-01"}})
+    assert "bankruptcy_tax_combo" not in gm.applicable_columns(
+        bk_only_no_tax, gm.row_rules(bk_only_no_tax, bk_only_no_tax["raw"], set()))
+
+    bk_and_tax = row(raw={"bankruptcy": {"chapter": "13", "date_filed": "2026-01-01"},
+                           "multi_year_delinquent_tax": {"years": [2024]}})
+    assert "bankruptcy_tax_combo" in gm.applicable_columns(
+        bk_and_tax, gm.row_rules(bk_and_tax, bk_and_tax["raw"], set()))
+
+    bk_type_no_dict = row(listing_type="bankruptcy", raw={"multi_year_delinquent_tax": {"years": [2024]}})
+    assert "bankruptcy_tax_combo" not in gm.applicable_columns(
+        bk_type_no_dict, gm.row_rules(bk_type_no_dict, bk_type_no_dict["raw"], set()))
+
+    tax_only_no_bk = row(raw={"multi_year_delinquent_tax": {"years": [2024]}})
+    assert "bankruptcy_tax_combo" not in gm.applicable_columns(
+        tax_only_no_bk, gm.row_rules(tax_only_no_bk, tax_only_no_bk["raw"], set()))
+
+
 def test_divorce_no_subsequent_deed_is_nc_only():
     """enrichment_divorce_no_subsequent_deed.py hard-skips every SC row; the Spec had no
     states= override, so SC rows counted as a gap for a signal that can never close there

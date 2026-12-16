@@ -559,6 +559,18 @@ def row_rules(rec: dict, raw: dict, owner: set[str]) -> set[str]:
     # enrichment_bankruptcy_stay._FORECLOSURE_TYPES by importing it rather than re-typing it.
     if isinstance(raw.get("bankruptcy"), dict) and lt in _BK_STAY_TYPES:
         r.add("bankrupt_stay_eligible")
+    # bankruptcy_tax_combo's real producer (enrichment_bankruptcy_tax_combo.py) requires a real
+    # bankruptcy match (raw.bankruptcy a dict with date_filed) AND raw.tax_owed with a positive
+    # balance -- no listing_type restriction at all, unlike bankrupt_stay_eligible above. The
+    # shared 'bankrupt' tag over-applies here too (self-scan 2026-12-16, same precedent as
+    # bankrupt_stay_eligible's 2026-10-17 fix): it fires on lt=='bankruptcy' with no bankruptcy
+    # dict at all, and on courtlistener-only/bankruptcy_stay-only signals -- live-measured 1,519
+    # rows vs 225 with a real bankruptcy dict. Requiring tax_status_known() too (not the full
+    # tax_owed>0 hit condition itself, which would collapse applies into checked) narrows further
+    # to 136 -- a real, non-trivial remaining gap (38 of 136, 28%), not an artifact of the
+    # eligibility rule itself matching the hit condition exactly.
+    if isinstance(raw.get("bankruptcy"), dict) and tax_status_known(raw):
+        r.add("bankrupt_tax_combo_eligible")
     if "divorce" in owner or lt == "divorce_notice":
         r.add("divorced")
     if lt in ("foreclosure_sale", "lis_pendens", "auction", "sheriff_sale", "hoa_sale"):
@@ -1017,10 +1029,15 @@ SPECS: dict[str, Spec] = {
                             ambiguity="the shared 'bankrupt' tag over-applied here ~70x (includes every "
                                      "listing_type=='bankruptcy' row itself, which the real producer always "
                                      "skips); narrowed to its own applies rule 2026-10-17 gap-sweep"),
-    "bankruptcy_tax_combo": Spec(_S, "derived", "federal", applies="bankrupt",
+    "bankruptcy_tax_combo": Spec(_S, "derived", "federal", applies="bankrupt_tax_combo_eligible",
                                  producers=("enrichment_bankruptcy_tax_combo.py",),
                                  statewide=(("NC", "derived"), ("SC", "derived")),
-                                 doc="raw.bankruptcy_tax_combo present; checked = tax roll read"),
+                                 doc="raw.bankruptcy_tax_combo present; applies = a real bankruptcy match "
+                                     "with any property-tax signal on the row; checked = its own key",
+                                 ambiguity="the shared 'bankrupt' tag over-applied here too (includes "
+                                          "lt=='bankruptcy' with no bankruptcy dict, and courtlistener-only/"
+                                          "bankruptcy_stay-only signals); narrowed to its own eligibility "
+                                          "rule 2026-12-16 self-scan, same precedent as bankruptcy_stay above"),
     "condemned": Spec(_S, "county", "code", ledger="vacant_structure",
                       # 2026-11-10 (vacant/condemned coverage-gap research pass): three real
                       # producers were missing from this tuple entirely -- gastonia_code_
