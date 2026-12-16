@@ -144,6 +144,28 @@ FOOTPRINT: tuple[str, ...] = (
     # rows are not flip-scoped; FORECLOSURE_SALE for these is remapped below.
     "Wake", "Columbus", "Union", "Randolph", "Harnett", "Bertie", "Wilson",
     "Halifax", "Moore",
+    # 2026-12-16: same wall, same fix, the rest of the gap_matrix-flagged Tyler
+    # portal-nc AWS-WAF casualties for atty_heir_candidates/atty_probate_case/
+    # lt_estate_lead/probate (42 counties walled there tonight, minus the 6
+    # already covered above -- Currituck/Haywood/Hyde/Mitchell/Pender/Bertie --
+    # leaves 36 candidates). Live-verified each against ncnotices.com's own
+    # advanced-search county checkbox list (the real <label> set rendered by
+    # #ctl00_ContentPlaceHolder1_as1_lstCounty, not assumed): 35 of 36 are
+    # genuine, tickable checkboxes there, added below. The 36th, Camden, is
+    # NOT on ncnotices.com's list at all (confirmed absent from the live,
+    # fully-enumerated 97-county label set) -- left out deliberately, not
+    # forgotten; Camden's probate gap stays genuinely open on this source.
+    # (Side note, not acted on here: Currituck and Hyde -- already in
+    # FOOTPRINT since 2026-08-12 -- are ALSO now absent from that same live
+    # 97-label set, so their own county-checkbox ticks are presumably
+    # silently failing every run via this file's own _tick_county() "county
+    # not found" path. Worth a follow-up check; out of scope for this task.)
+    "Alexander", "Alleghany", "Ashe", "Beaufort", "Cherokee", "Chowan", "Clay",
+    "Davidson", "Davie", "Duplin", "Edgecombe", "Gates", "Graham", "Granville",
+    "Greene", "Hoke", "Jackson", "Jones", "Lenoir", "Macon", "Martin",
+    "Northampton", "Orange", "Pamlico", "Perquimans", "Person", "Stokes",
+    "Surry", "Swain", "Tyrrell", "Vance", "Washington", "Watauga", "Wilkes",
+    "Yancey",
 )
 _FOOTPRINT_LOWER = {c.lower(): c for c in FOOTPRINT}
 #: The subset of FOOTPRINT that is ALSO in the 18-county WNC+Upstate-SC flip
