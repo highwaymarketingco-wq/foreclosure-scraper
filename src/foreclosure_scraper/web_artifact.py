@@ -4391,12 +4391,16 @@ def _count_guard_and_backup(docs: Path, listings_path: Path, new_count: int, sum
     16K+ leads) and the prior data was gone -- _atomic_write_bytes replaces the file, so the old
     content is lost.
 
-    This does TWO things before any write:
-      1. COUNT GUARD -- if the new board is >10% smaller than the existing board AND the caller
+    This does THREE things before any write:
+      1. DISK GUARD -- if free disk can't cover the old file + backup copy + new tmp file
+         overlapping during this write (2x-3x the board's current size + 1GiB headroom,
+         see inline comment), it RAISES rather than risk a half-written tmp file or a
+         backup that itself runs out of room mid-copy.
+      2. COUNT GUARD -- if the new board is >10% smaller than the existing board AND the caller
          didn't set BOARD_ALLOW_SHRINK, it RAISES. This catches the exact bug that killed
          53K->37K: a script calling write_artifact with a filtered subset. The caller must
          either fix their data or explicitly opt in with BOARD_ALLOW_SHRINK=1.
-      2. TIMESTAMPED BACKUP -- copies the existing listings.json + detail to backups/ with a
+      3. TIMESTAMPED BACKUP -- copies the existing listings.json + detail to backups/ with a
          timestamp, so even if the guard is bypassed, the prior board is recoverable. Keeps the
          last _BACKUP_KEEP backups.
 
@@ -4409,6 +4413,33 @@ def _count_guard_and_backup(docs: Path, listings_path: Path, new_count: int, sum
     # (no board file yet) the guard block never executes.
     _accepted_intentional = 0
     if _board_file_present(listings_path):
+        # --- disk guard (preflight) ---
+        # 2026-12-16: a VM hit 100%/244MB free from a single write, alone, with zero queue
+        # contention -- the OLD listings_path (not yet replaced), the BACKUP copy made just
+        # below (when BOARD_BACKUP_KEEP>0), and the NEW tmp file this call's caller is about
+        # to grow to full size before os.replace() all coexist on disk at once. need = 2x
+        # (old lingering + new tmp growing) plus 1x more when a backup copy will also be
+        # made, plus the same 1GiB headroom checkpoint.py:234 uses for its own, narrower
+        # one-extra-copy case. Converts a silent mid-write disk exhaustion (real corruption
+        # risk: a half-written tmp file, or a backup copy that itself fails partway) into a
+        # clean refusal before any bytes move.
+        try:
+            _board_size = listings_path.stat().st_size
+            _free = shutil.disk_usage(listings_path.parent).free
+        except OSError:
+            _board_size = _free = None
+        if _board_size is not None and _free is not None:
+            _disk_multiplier = 3 if _BACKUP_KEEP > 0 else 2
+            _disk_need = _board_size * _disk_multiplier + (1 << 30)
+            if _free < _disk_need:
+                raise RuntimeError(
+                    f"DISK GUARD: refusing to write -- {_free >> 20:,}MB free, need "
+                    f"~{_disk_need >> 20:,}MB ({_disk_multiplier}x the current "
+                    f"{_board_size >> 20:,}MB board + 1GiB headroom) to survive the "
+                    f"old-file/backup/new-tmp overlap during this write. Free disk space, "
+                    f"or set BOARD_BACKUP_KEEP=0 to drop the backup copy's share of that "
+                    f"overlap."
+                )
         # --- count guard (high-water mark) ---
         # Bug fix: the old guard compared against the current on-disk board.
         # Once a bad 22K run published, the guard's baseline became 22K — so

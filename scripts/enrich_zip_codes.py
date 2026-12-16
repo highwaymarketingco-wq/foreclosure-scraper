@@ -8,7 +8,7 @@ Strategy:
 
 Streaming save to avoid OOM on 8GB machine.
 """
-import json, sys, os, time, asyncio, gzip, traceback
+import json, sys, os, shutil, time, asyncio, gzip, traceback
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
@@ -52,6 +52,20 @@ def stream_save(listings, path_board, path_gz):
     t0 = time.time()
     print(f"  [stream_save] Writing {len(listings)} listings...")
     tmp_board = str(path_board) + ".tmp"
+    # 2026-12-16: this writer has no backup and no count guard (unlike web_artifact.py's
+    # write path) -- the OLD board and the growing NEW tmp file are the only two things
+    # that can overlap here, but that overlap alone was enough to put a VM at 100%/244MB
+    # free from a script like this running ALONE, zero queue contention. Refuse cleanly
+    # rather than risk a half-written tmp file; same shape as checkpoint.py:234's preflight.
+    if Path(path_board).exists():
+        _need = Path(path_board).stat().st_size * 2 + (1 << 30)
+        _free = shutil.disk_usage(Path(path_board).parent).free
+        if _free < _need:
+            raise RuntimeError(
+                f"DISK GUARD: refusing to write -- {_free // (1 << 20):,}MB free, need "
+                f"~{_need // (1 << 20):,}MB (2x the current board + 1GiB headroom) for "
+                f"the old-file/new-tmp overlap during this write."
+            )
     with open(tmp_board, 'w') as f:
         f.write('[')
         for i, li in enumerate(listings):

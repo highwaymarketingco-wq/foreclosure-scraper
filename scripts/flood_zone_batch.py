@@ -7,7 +7,7 @@ new zones are added or max iterations reached.
 
 Run ALONE — no other enrichment process should be writing docs/listings.json.
 """
-import asyncio, json, os, sys, time, gzip
+import asyncio, json, os, shutil, sys, time, gzip
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
@@ -25,6 +25,20 @@ def stream_save(listings):
     n = len(listings)
     print(f"  [save] Writing {n} listings...", flush=True)
     tmp = str(BOARD) + ".tmp"
+    # 2026-12-16: this writer has no backup and no count guard (unlike web_artifact.py's
+    # write path) -- the OLD board and the growing NEW tmp file are the only two things
+    # that can overlap here, but that overlap alone was enough to put a VM at 100%/244MB
+    # free from this script running ALONE, zero queue contention. Refuse cleanly rather
+    # than risk a half-written tmp file; same shape as checkpoint.py:234's preflight.
+    if BOARD.exists():
+        _need = BOARD.stat().st_size * 2 + (1 << 30)
+        _free = shutil.disk_usage(BOARD.parent).free
+        if _free < _need:
+            raise RuntimeError(
+                f"DISK GUARD: refusing to write -- {_free // (1 << 20):,}MB free, need "
+                f"~{_need // (1 << 20):,}MB (2x the current board + 1GiB headroom) for "
+                f"the old-file/new-tmp overlap during this write."
+            )
     total = 0
     with open(tmp, 'w') as f:
         f.write('[')
