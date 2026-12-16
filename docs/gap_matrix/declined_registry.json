@@ -7369,6 +7369,54 @@
       "reason": "Both of Dorchester's own live GIS parcel hosts carry no value/assessment field of any kind, confirmed independently on each: gisportal.dorchestercounty.net's General_Data/Parcels_Public (added to parcel_cache.py 2026-10-07; re-confirmed 2026-11-16 that its own comment already documents \"No value field exists on this layer\") and maps.dorchestercounty.net's General_Data/Parcel_PUBLIC FeatureServer/0 (full 38-field schema first dumped live 2026-11-16, re-dumped live again 2026-12-15 -- byte-for-byte identical field list, zero drift in a month: OBJECTID/TMS13/TMS_DEC/TMS/TMSSUB/GIS_ACREAGE/PLAT_DATE/X_cord/Y_cord/FULL_TMS/created_date/last_edited_date/ACCOUNTNO/FULL_PARCELNO/PARCELNO/JURISDICTION/TAX_DISTRICT/OWNER/CARE_OF/MAILING_ADDRESS/CITY_STATE_ZIP/PARENT_PARCELNO/PROPERTY_LOCATION/TAXED_ACRES/PLAT/LOT/OTHER/SUBDIVISION/SUB_INFO/GRANTOR/GRANTEE/DEED/RECORDING_DATE/SALE_DATE/SALE_PRICE/ZONINGCODE/Shape__Area/Shape__Length -- SALE_PRICE is a sale amount, not an assessment). This is the SAME underlying fact the 2026-11-16 vacant_lot/rollback_exposure investigation on this county already established (see parcel_cache.py's own comment and project_dorchester_cluster_2026-11-16.md) -- just not applied to this column at the time. No third live Dorchester parcel source is known. A real GIS-side value field could still turn up if either host adds one later; this is a schema gap, not a dead host, so it is declined on the evidence, not walled.",
       "confirmed_date": "2026-12-15",
       "confidence": "high"
+    },
+    {
+      "state": "NC",
+      "county": "Durham",
+      "column": "marriage_license",
+      "reason": "Tyler Technologies Self-Service -- a genuine login wall, not buildable without an account. Live-tested (HANDOFF item 94, 2026-12-15): the guest disclaimer flow has no CAPTCHA, and the only valid search id is DOCSEARCH5S1 (6 guessed alternates, incl. VRSEARCH5S1/MARRIAGESEARCH/VITALSEARCH5S1, all bounced to home as invalid); that form has no document-type filter, land records only. Corroborated two more ways: the retired enrichment_marriage_license.py (2026-10-02) already investigated and rejected Durham for the same reason (vital records require creating an online profile), and an independent WebSearch confirms the same. A login is a wall under this project's own convention.",
+      "confirmed_date": "2026-12-15",
+      "confidence": "high"
+    },
+    {
+      "state": "NC",
+      "county": "Scotland",
+      "column": "marriage_license",
+      "reason": "Cott Systems eSearch v4 (rod/nc_cott_v4.py, already registered there for land records). Live inspection of the search form and hidden module-select menu (HANDOFF item 94, 2026-12-15): only one module exists, \"Indexed Records\" (land records) -- no vital-records/marriage module at all for this county's own tenant. Not every Cott v4 tenant carries a MARRIAGES index (6 others do, see enrichment_register_checks.py); this one confirmed not to.",
+      "confirmed_date": "2026-12-15",
+      "confidence": "high"
+    },
+    {
+      "state": "NC",
+      "county": "Granville",
+      "column": "marriage_license",
+      "reason": "Cott Systems eSearch v4, same check as Scotland: live inspection of the module-select menu (HANDOFF item 94, 2026-12-15) found only \"Indexed Records\" (land), no vital-records module. Independently confirmed via WebSearch: Granville's actual public marriage-record access is a paid certified-copy-ORDER flow (Permitium/AIS, ~$10/copy + $1 fee) -- a confirmation-only order form, not a discovery search, the same shape this registry already classifies declined elsewhere (Richland/Berkeley SC).",
+      "confirmed_date": "2026-12-15",
+      "confidence": "high"
+    },
+    {
+      "state": "NC",
+      "county": "McDowell",
+      "column": "marriage_license",
+      "reason": "\"The Lookup\" PHP platform (Logan Systems; rod/nc_lookup.py). The searchType=marriage URL-parameter probe was tried and fails: HTTP 200 but only a generic page-shell fallback, not a real result (HANDOFF item 94's own text, 2026-12-15, cross-referenced again independently when Transylvania -- the same platform -- was checked fresh: \"the searchType=marriage URL-parameter probe the sibling session already ruled out on McDowell/Haywood/Bertie fails identically here too\"). No vital-records/marriage module exists on this tenant.",
+      "confirmed_date": "2026-12-15",
+      "confidence": "high"
+    },
+    {
+      "state": "NC",
+      "county": "Haywood",
+      "column": "marriage_license",
+      "reason": "\"The Lookup\" PHP platform (Logan Systems; rod/nc_lookup.py), same check and same result as McDowell/Bertie: the searchType=marriage URL-parameter probe returns only a generic page-shell fallback, not a real result (HANDOFF item 94, 2026-12-15, cross-referenced again when Transylvania -- the same platform -- was independently checked fresh). No vital-records/marriage module on this tenant.",
+      "confirmed_date": "2026-12-15",
+      "confidence": "high"
+    },
+    {
+      "state": "NC",
+      "county": "Bertie",
+      "column": "marriage_license",
+      "reason": "\"The Lookup\" PHP platform (Logan Systems; rod/nc_lookup.py), same check and same result as McDowell/Haywood: the searchType=marriage URL-parameter probe returns only a generic page-shell fallback, not a real result (HANDOFF item 94, 2026-12-15, cross-referenced again when Transylvania -- the same platform -- was independently checked fresh). No vital-records/marriage module on this tenant.",
+      "confirmed_date": "2026-12-15",
+      "confidence": "high"
     }
   ]
 }
