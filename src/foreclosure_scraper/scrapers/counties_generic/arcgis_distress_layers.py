@@ -270,10 +270,25 @@ LAYERS: tuple[Layer, ...] = (
     # Lincoln publishes 3,465 violations back to 1999; only 66 are OPEN, and a
     # closed violation is not a distress signal. NAME / PHONE / EMAIL on this
     # layer are the COMPLAINANT's and are deliberately not requested.
+    #
+    # 2026-12-15 HOST MIGRATION -- CONFIRMED DEAD, same finding as the dedicated
+    # counties_nc/lincoln_code_violations.py scraper's own 2026-12-15 note (read
+    # that docstring for the full investigation): arcgisserver.lincolncountync.gov
+    # redirects to a /arcgis/ path that doesn't exist on the new host at all. The
+    # real current path is /server/rest/services/ComDev/MapServer -- confirmed
+    # live to return HTTP 499 "Token Required", same wall as TRACKiT (the other
+    # historical name for this same case table) and ComDevData (lincoln_vacant.py's
+    # own historical service name, also confirmed walled) -- the county's whole
+    # Community-Development/code-enforcement service family is now token-walled,
+    # while every Tax/Assessor service in this migration stayed public. Already
+    # in this module's `tolerate` list below (added 2026-09-15 for the OLD host's
+    # TLS issue), so this does not change how a continuing failure here is
+    # handled -- URL updated to the accurate (still-walled) new-host path for
+    # diagnostic honesty only, same reasoning as the dedicated scraper's fix.
     Layer(
         slug="lincoln_code_violations",
         state="NC", county="Lincoln",
-        url=("https://arcgisserver.lincolncountync.gov/arcgis/rest/services/"
+        url=("https://gis.lincolncountync.gov/server/rest/services/"
              "ComDev/MapServer/15"),
         listing_type=ListingType.DISTRESSED,
         where="STATUS='Open'",
