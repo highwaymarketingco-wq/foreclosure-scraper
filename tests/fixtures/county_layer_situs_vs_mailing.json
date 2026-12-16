@@ -326,7 +326,7 @@
    ]
   },
   "lincoln_taxparcelviewer": {
-   "url": "https://arcgisserver.lincolncountync.gov/arcgis/rest/services/Server_TaxParcelViewerSP/MapServer/0",
+   "url": "https://gis.lincolncountync.gov/server/rest/services/Tax/Server_TaxParcelViewerSP/MapServer/0",
    "fields": [
     "PIN",
     "AKACRC",
