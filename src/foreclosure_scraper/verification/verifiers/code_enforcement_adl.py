@@ -96,9 +96,25 @@ _NAME = __name__.rsplit(".", 1)[-1]
 _HENDERSON_SLUG = "henderson_ordinance_violations_tracking"
 
 #: Lincoln County's own standalone scraper (counties_nc/lincoln_code_violations.py) reads the
-#: identical arcgisserver.lincolncountync.gov .../MapServer/15 layer the generic Layer entry
-#: below also names, under its own second source tag -- not a LAYERS entry, so it cannot be
+#: identical .../ComDev/MapServer/15 layer (gis.lincolncountync.gov since the 2026-12-15 host
+#: migration, see arcgis_distress_layers.py's own Layer entry) the generic Layer entry below
+#: also names, under its own second source tag -- not a LAYERS entry, so it cannot be
 #: discovered the generic way and is named explicitly, pointed at the same Layer object.
+#:
+#: 2026-12-15 HOST MIGRATION NOTE: this layer is now confirmed token-walled on the new host
+#: (HTTP 499/404 depending on the exact sub-path -- see arcgis_distress_layers.py's and
+#: counties_nc/lincoln_code_violations.py's own 2026-12-15 notes for the full investigation).
+#: No code change was needed HERE: this module never hardcodes a URL (it reads `lay.url` off
+#: the registry, by design -- see the module docstring above), so it already inherited the
+#: fixed-but-still-walled URL, and `_arcgis_layer.load_layer()`'s existing error handling
+#: (ArcGIS answers an error as HTTP 200 with an error-shaped body; `_get()` raises on that,
+#: `load_layer()` catches it into `LayerSnapshot.error`) already turns this into a live-
+#: confirmed "unconfirmed"/"layer_unavailable" verdict, never a false "refuted" that would
+#: wrongly claim the case closed. The fixture (code_enforcement_adl.json.gz) holds real
+#: captured Lincoln responses from 2026-11-16, before the host died; its 7 Lincoln-keyed
+#: entries were re-keyed to the new host's URL (same captured content, since the live data
+#: is gone and cannot be recaptured) so the existing tests keep exercising the real
+#: pagination-offset-fix logic they were written for.
 _LINCOLN_ARCHIVE_SLUG = "lincoln_county_code_violations_archive"
 _LINCOLN_LAYER_SLUG = "lincoln_code_violations"
 
