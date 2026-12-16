@@ -398,7 +398,31 @@ def _pid_variants(parcel_id: str) -> list[str]:
     1358 leads with a parcel_id and ~2% resolved because of this. We now try,
     in order: the raw id, the id minus any trailing ' 000'/'-000' card suffix
     (Union '104-00-00-015 000' → '104-00-00-015'), and the fully-stripped id.
-    """
+
+    ROOT CAUSE 2 (2026-12-09/16): the suffix regex only stripped EXACTLY 3
+    zeros after a separator, built for Union's one sample. Buncombe's board
+    parcel_id ends in a LONGER all-zero card/unit placeholder fused onto the
+    last dash-group ('9696-02-7803-00000', 5 zeros) -- the character 3 before
+    the end is another '0', not a separator, so the old regex silently did
+    nothing, and `enrich_tax_relief()` never saw a candidate matching the live
+    layer's dashless 10-digit `pin` field (confirmed: the live layer is
+    `pin='9696027803'` -- first 3 dash-groups concatenated, the 00000 group
+    dropped entirely, not just shortened). Generalized the suffix regex to any
+    LENGTH of trailing zeros (`0+` not `0{3}`), and added a 4th candidate that
+    chains both transforms (suffix dropped, THEN separators stripped) since
+    neither existing variant ever combined them -- confirmed live against two
+    real Buncombe board rows (9696-02-7803-00000 -> pin 9696027803 / owner
+    ATKIN ANTONY JUDE; 0646-44-1256-00000 -> pin 0646441256 / owner VESS
+    THEODORE M, both exact matches on the live Property_2025 layer; the old
+    2-candidate list returns zero features for both).
+
+    NOT a fix for Carteret's separate 2026-12-09 owner_mailing regression,
+    despite initial suspicion in project memory: Carteret's board parcel_id
+    has NO separator at all ('634603235674000', pure digits) so neither the
+    old nor the new suffix regex ever fires either way -- live-confirmed the
+    RAW candidate (variant 1, unchanged) already matches Carteret's PIN15
+    field exactly (634603235674000 -> owner BASS BRANDON, exact match). That
+    regression has a different, still-unknown root cause."""
     raw = (parcel_id or "").strip()
     out: list[str] = []
 
@@ -410,9 +434,16 @@ def _pid_variants(parcel_id: str) -> list[str]:
             out.append(v)
 
     _add(raw)
-    # trailing card/sub-parcel suffix some exports append (' 000', '-000', '.000')
-    _add(re.sub(r"[\s.\-]0{3}$", "", raw))
+    # trailing card/sub-parcel placeholder some exports append (' 000', '-000',
+    # '.000', or a longer all-zero group like '-00000') -- any length, as long
+    # as it is a distinct separator-delimited group, never a bare digit run.
+    suffix_stripped = re.sub(r"[\s.\-]0+$", "", raw)
+    _add(suffix_stripped)
     _add(re.sub(r"[^A-Za-z0-9]", "", raw))
+    # suffix dropped AND separators stripped -- the combination neither of the
+    # above two produces alone, needed when the live layer stores the PIN both
+    # dashless AND without the card/unit placeholder (Buncombe's tax_relief).
+    _add(re.sub(r"[^A-Za-z0-9]", "", suffix_stripped))
     return out
 
 

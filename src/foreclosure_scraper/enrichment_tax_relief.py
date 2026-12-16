@@ -383,8 +383,13 @@ async def enrich_tax_relief(listings: list[Listing], max_queries: int = 200) -> 
             counts["queried"] += 1
             hit = None
             unit = cfg.get("unit_field") and condo_units.unit_pinnum(li.state, county, li.parcel_id)
+            # 2026-12-16: was `[:3]`, an arbitrary cap left over from when
+            # _pid_variants() only ever returned at most 3 candidates. It now
+            # returns up to 4 (see its own docstring, ROOT CAUSE 2) and
+            # Buncombe's correct candidate lands at index 3 -- a `[:3]` slice
+            # here would silently drop it again even with that fix in place.
             pin_field, pids = ((cfg["unit_field"], [unit]) if unit
-                               else (cfg["pin_field"], _pid_variants(li.parcel_id)[:3]))
+                               else (cfg["pin_field"], _pid_variants(li.parcel_id)))
             for pid in pids:
                 safe = pid.replace("'", "''")
                 # cfg["where_extra"] MUST be parenthesized here (2026-10-30 fix):

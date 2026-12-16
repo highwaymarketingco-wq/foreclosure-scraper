@@ -305,6 +305,34 @@ def test_kill_switch_short_circuits(monkeypatch):
     assert calls["n"] == 0
 
 
+def test_buncombe_zero_group_parcel_id_reaches_the_fourth_pid_candidate(monkeypatch):
+    """2026-12-16 regression guard: enrich_tax_relief() used to slice
+    _pid_variants(...)[:3], an arbitrary cap left over from when that function
+    only ever returned at most 3 candidates. Buncombe's real board parcel_id
+    shape ('9696-02-7803-00000') now needs its 4th candidate (the suffix
+    dropped AND fully stripped) to reach the live layer's dashless `pin`
+    field -- a reintroduced `[:3]` here would silently starve Buncombe again
+    even with _pid_variants() itself fixed. Fail the first 3 candidates on
+    purpose so only a real, untruncated candidate list can pass."""
+    seen = []
+
+    async def fake_query(http, url, where, out_fields=None, count=1):
+        seen.append(where)
+        # exact LIKE value, not a loose substring check -- '9696027803' is
+        # itself a substring of the 3rd (wrong) candidate '969602780300000',
+        # so a bare `in` check here would pass even with the old [:3] bug.
+        if "pin LIKE '%9696027803%'" in where:
+            return [{"Exempt": "ELD"}]
+        return []
+
+    monkeypatch.setattr(mod, "_query", fake_query)
+    li = _lead(state="NC", county="Buncombe", parcel_id="9696-02-7803-00000")
+    stats = _run([li])
+    assert stats == {"queried": 1, "tagged": 1}
+    assert li.raw["tax_relief"]["kind"] == "elderly"
+    assert len(seen) == 4, f"expected all 4 candidates to be tried, got {seen}"
+
+
 def test_max_queries_caps_the_batch(monkeypatch):
     async def fake_query(http, url, where, out_fields=None, count=1):
         return []
