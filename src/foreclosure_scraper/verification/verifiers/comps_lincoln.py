@@ -4,45 +4,70 @@ comps_laurens.py/comps_gaston.py (read any of their docstrings for the full rati
 module exists because gap_matrix's own gap_list shows `comps` as built-not-verified for ~20+
 counties, Lincoln (1,271 est_rows_affected) among them.
 
-THE SOURCE. Lincoln's own county GIS (arcgisserver.lincolncountync.gov), the SAME layer
-already registered and audited in enrichment_arcgis.py (`addr_field: "PHYSICALADDR"`).
-Live-queried `?f=json` on the layer root 2026-12-01: `PHYSICALADDR` (a plain combined situs
-string, e.g. "156 SHIELDS DR" -- confirmed live, the same house+street-prefix LIKE every comps
-verifier uses, no concatenation needed), `SDATE` (esriFieldTypeString, length 10, format
-MM/DD/YYYY e.g. "07/14/2026" -- a THIRD distinct date-field shape this vein has hit: Mecklenburg/
-Henderson/Gaston use epoch-millisecond esriFieldTypeDate, Laurens uses a bare YYYYMMDD string,
-this layer uses a slash-delimited MM/DD/YYYY string), `SALEPRICE` (esriFieldTypeInteger, a real
-numeric field, no comma-string parsing needed), `DEEDBK`/`DEEDPG` (string fields, same
-multi-parcel-deed guard every comps verifier uses). `QUALIFIEDCODE` also exists (a CAMA
-qualified/disqualified-sale code with ~29 distinct values observed live: O/K/2/J/T/E/A/#/3/X/
-S/D/4/F/P/L/U/Q/G/R/Z/C/5/M/B/Y/I/V/null/"") but is NOT used for filtering -- its legend isn't
-published anywhere this codebase can read, and the three real comps live-verified below (QUAL
-codes T, C, E) span three different codes with no correlation to data quality, so the empirical
-nominal-price check below is the right tool here, not a guess at an unpublished code's meaning.
+THE SOURCE -- TWO TABLES, as of the 2026-12-15 host migration off the dead
+arcgisserver.lincolncountync.gov (see enrichment_owner_mailing.py / f18aa83b for the
+canonical replacement host). The Parcels layer this module originally used for BOTH
+situs and sale data (Tax/Server_OperationalSP/MapServer/6, the SAME layer registered in
+enrichment_arcgis.py) now carries SALEPRICE/SDATE for ZERO of its 57,146 rows -- live-
+confirmed 2026-12-15 (`returnCountOnly` on `SALEPRICE IS NOT NULL` -> 0). Sale history
+has moved to its own table, Tax/Server_Tables/MapServer/4 ("Sales", 317,471 rows),
+joined by the Parcels layer's AKPAR_ == the Sales table's AMPAR. So: resolve the comp's
+address to a parcel on the Parcels layer (AKPAR_, PHYSICALADDR -- no sale data requested
+there anymore), then fetch that parcel's sale history from the Sales table (AMSLAM,
+AMDBOK, AMDPGE, AMDDATESTR) -- one extra query per distinct parcel, not per comp (same
+per-sweep cache as the address query).
 
-THREE LIVE CHECKS RUN BEFORE WRITING ANY MATCHING CODE (2026-12-01, the same discipline that
-correctly rejected Spartanburg SC and Pickens SC as dead ends and correctly cleared Henderson/
-Gaston/Laurens earlier the same day):
-  1. Populated: `SALEPRICE > 0` returns 27,716 of 57,148 parcels (48.5%) -- above Henderson's
-     46% and Pickens's 47% "usable" bar, in line with Gaston's 58.8%.
-  2. Nominal-consideration garbage (the Laurens landmine): `SALEPRICE > 0 AND SALEPRICE <= 100`
-     returns only 3 of 57,148 -- negligible, even lower than Gaston's already-low 26/118,239. A
-     defensive NOMINAL_PRICE_FLOOR is kept anyway, same value as Gaston's, since the data here
-     is genuinely clean.
-  3. Freshness (the Pickens landmine): `SDATE LIKE '%/2026'` returns 5,415 real sales (`%/2025`
-     returns 5,045), confirming the layer is actively, currently maintained -- not stale.
+Live-verified 2026-12-15 against the SAME three real comps this module was built and
+tested against on 2026-12-01 (byte-for-byte matching results, confirming the sale DATA
+itself is unchanged, only its table moved): "156 Shields Dr" -> AKPAR_ 103722 -> Sales
+row AMSLAM 399000, AMDBOK/AMDPGE "3520"/"74", AMDDATESTR "07/14/2026" (3 sale-history
+rows total for this parcel: 2021, 2023, 2026 -- the date-pin disambiguation below
+resolves to the 2026 row, same logic the old single-parcel-collision case already used,
+now exercised on sale HISTORY instead). `AMDDATESTR` (esriFieldTypeString, slash-
+delimited MM/DD/YYYY, e.g. "07/14/2026") is the string counterpart of `AMDTSL`
+(esriFieldTypeInteger, YYYYMMDD) -- using AMDDATESTR keeps `_sale_date`'s existing
+MM/DD/YYYY parser unchanged. `AMSLAM` (esriFieldTypeInteger) is the same real-numeric
+shape SALEPRICE was. The Sales table carries no situs/address field at all (confirmed
+from its own field list), so the two-step join is required, not a design choice.
 
-Three real board comps live-verified 2026-12-01 (not synthetic):
-  "156 Shields Dr" $399,000 (board, sold 2026-07-13) vs "156 SHIELDS DR" SALEPRICE 399000,
-  SDATE "07/14/2026" -- EXACT price match, 1-day date gap, well inside tolerance: match.
-  "2720 Startown Rd" $93,000 (board, sold 2026-05-07) vs "2720 STARTOWN RD" SALEPRICE 93000,
-  SDATE "05/07/2026" -- EXACT match both fields: match.
-  "401 Little St" $145,000 (board, sold 2026-04-30) vs "401 LITTLE ST" SALEPRICE 0 (nominal
-  floor -> no_price_on_record), SDATE "08/20/2026" -- a LATER deed than the comp's claimed sale
-  (112 days apart, beyond DATE_TOLERANCE_DAYS): the layer's "only the latest deed" limitation
-  every comps verifier already guards against via the date-gap check, correctly resolves
-  unresolvable rather than a false mismatch. Confirms the date-gap guard matters here, not
-  just a theoretical case copied from a sibling module's docstring.
+`QUALIFIEDCODE` (on the Parcels layer) and `AMQFCD` (on the Sales table, almost
+certainly its successor) are CAMA qualified/disqualified-sale codes, still not used for
+filtering here -- unchanged reasoning from the original 2026-12-01 analysis: three real
+comps verified below (QUAL codes T, C, E on the old layer) spanned three different codes
+with no correlation to data quality, so the empirical nominal-price check is the right
+tool, not a guess at an unpublished code's meaning.
+
+THREE LIVE CHECKS, RE-RUN AGAINST THE SALES TABLE 2026-12-15 (originally run against the
+single Parcels layer 2026-12-01; the same discipline that correctly rejected Spartanburg SC
+and Pickens SC as dead ends and correctly cleared Henderson/Gaston/Laurens):
+  1. Populated: `AMSLAM > 0` returns 99,333 of 317,471 sale-history ROWS (31.3% -- not directly
+     comparable to the old PARCEL-level 48.5%, since this table is one row per sale EVENT, not
+     per parcel, and most parcels carry 2-3+ historical rows).
+  2. Nominal-consideration garbage (the Laurens landmine): `AMSLAM > 0 AND AMSLAM <= 100`
+     returns only 36 of 317,471 (0.01%) -- still negligible. NOMINAL_PRICE_FLOOR kept at the
+     same value, unchanged.
+  3. Freshness (the Pickens landmine): `AMDDATESTR LIKE '%/2026'` returns 7,669 real sales,
+     confirming the table is actively, currently maintained -- not stale.
+
+Three real board comps live-verified 2026-12-15 against the new Sales table (the SAME three
+addresses this module was built and tested against on 2026-12-01 -- the sale data itself is
+unchanged, only its table moved):
+  "156 Shields Dr" $399,000 (board, sold 2026-07-13) -> AKPAR_ 103722 -> 3 Sales rows (2021,
+  2023, 2026); date-pinned to AMSLAM 399000, AMDDATESTR "07/14/2026" -- EXACT price match,
+  1-day date gap: match.
+  "2720 Startown Rd" $93,000 (board, sold 2026-05-07) -> AKPAR_ 18110 -> AMSLAM 93000,
+  AMDDATESTR "05/07/2026" -- EXACT match both fields: match.
+  "401 Little St" $145,000 (board, sold 2026-04-30) -> AKPAR_ 106648 -> 3 Sales rows: AMSLAM
+  145000/AMDDATESTR "04/30/2026" (gap 0 days), AMSLAM 0/"06/14/2023", AMSLAM 0/"08/20/2026".
+  THE MIGRATION FIXED A REAL LIMITATION: on the old single-latest-deed layer this comp read as
+  SALEPRICE 0, SDATE "08/20/2026" (112 days off, correctly resolved unresolvable rather than a
+  false mismatch -- the scenario this module's date-gap guard was built and tested against).
+  With the full Sales history now visible, date-pinning against the comp's claimed 2026-04-30
+  sale correctly finds the 04/30/2026 row instead (gap 0, exact price match): this comp now
+  resolves `match`, not `unresolvable`. The date-gap guard is unchanged and still covers a
+  genuinely-missing-sale case (see test_a_claimed_sale_with_no_matching_history_entry_is_
+  unresolvable) -- this one specific comp just no longer needs it, because the data it was
+  missing is no longer missing.
 
 NO BOUNDARY SIGNAL USED, DELIBERATELY. No ZIP/municipality field was sampled for a border-
 county allowlist (Lincoln borders Mecklenburg, Gaston, Catawba, Iredell) -- following Laurens's
@@ -61,8 +86,9 @@ GOVERNS = () (informational): comps feed calc's ARV, not the distress score dire
 TTL 30 days, retry 14: a deed changes rarely, this is a drift check.
 
 EVIDENCE: address, sale price, sale date, and deed book/page only -- NAME1/NAME2/ADDRESS1/
-ADDRESS2/CITY/STATE/ZIP/COOWNERID/OWNERID (owner identity and mailing address) are never
-requested from the layer or published, even though they exist on it.
+ADDRESS2/CITY/STATE/ZIP/COOWNERID/OWNERID (owner identity and mailing address, on the Parcels
+layer) and AMOWID (the Sales table's own owner reference) are never requested from either
+table or published, even though they exist on both.
 """
 from __future__ import annotations
 
@@ -80,7 +106,7 @@ SIGNAL = "comps"
 VERSION = "v1"
 TTL_DAYS = 30
 RETRY_DAYS = 14
-SOURCE = "Lincoln County NC parcel layer (arcgisserver.lincolncountync.gov)"
+SOURCE = "Lincoln County NC parcel + sales tables (gis.lincolncountync.gov)"
 GOVERNS: tuple[str, ...] = ()
 DETAIL_KEYS = ("comps",)
 ROW_SUMMARY_EXCLUDE = ("owner_name",)
@@ -92,17 +118,31 @@ PRICE_TOLERANCE = xc.PRICE_DISAGREEMENT_TOLERANCE
 DATE_TOLERANCE_DAYS = xc.DATE_TOLERANCE_DAYS
 #: a comp sale this recent may not be on the layer yet
 RECORDING_LAG_DAYS = 90
-#: defensive floor only -- live-measured 2026-12-01: just 3 of 57,148 parcels show SALEPRICE
-#: in (0, 100], even cleaner than Gaston's already-low 26/118,239. Kept low on purpose: this
-#: data is genuinely clean, a high floor here would just hide real low-value rural sales.
+#: defensive floor only -- live-measured 2026-12-15 against the Sales table: 36 of 317,471
+#: sale-history rows show AMSLAM in (0, 100] (0.01%), still negligible. Kept low on purpose:
+#: this data is genuinely clean, a high floor here would just hide real low-value rural sales.
 NOMINAL_PRICE_FLOOR = 100.0
 
-LAYER_QUERY = ("https://arcgisserver.lincolncountync.gov/arcgis/rest/services/"
-              "Server_TaxParcelViewerSP/MapServer/0/query")
-LAYER = LAYER_QUERY.rsplit("/query", 1)[0]
-#: situs + sale columns only -- never NAME1/NAME2/ADDRESS1/ADDRESS2/CITY/STATE/ZIP/COOWNERID/
+#: Parcels layer: resolves a comp's street address to a parcel (AKPAR_). Sale price/date no
+#: longer live here (see module docstring) -- this query is situs-only.
+PARCEL_LAYER_QUERY = ("https://gis.lincolncountync.gov/server/rest/services/"
+                      "Tax/Server_OperationalSP/MapServer/6/query")
+PARCEL_LAYER = PARCEL_LAYER_QUERY.rsplit("/query", 1)[0]
+#: situs + join-key only -- never NAME1/NAME2/ADDRESS1/ADDRESS2/CITY/STATE/ZIP/COOWNERID/
 #: OWNERID (owner identity or mailing address, personal data this verifier never requests).
-_FIELDS = "PHYSICALADDR,SDATE,SALEPRICE,DEEDBK,DEEDPG"
+_PARCEL_FIELDS = "AKPAR_,PHYSICALADDR"
+
+#: Sales table: full sale history for a parcel, keyed by AMPAR == the Parcels layer's AKPAR_.
+SALES_LAYER_QUERY = ("https://gis.lincolncountync.gov/server/rest/services/"
+                     "Tax/Server_Tables/MapServer/4/query")
+SALES_LAYER = SALES_LAYER_QUERY.rsplit("/query", 1)[0]
+#: sale price/date/deed only -- never AMOWID (the Sales table's own owner reference).
+_SALES_FIELDS = "AMSLAM,AMDBOK,AMDPGE,AMDDATESTR"
+#: kept for the no-personal-column test, which checks every field this module requests
+#: from either table.
+_FIELDS = _PARCEL_FIELDS + "," + _SALES_FIELDS
+
+LAYER = f"{PARCEL_LAYER} + {SALES_LAYER}"
 RESULT_COUNT = "10"
 
 _NAME = __name__.rsplit(".", 1)[-1]
@@ -165,13 +205,24 @@ def street_where(parts: dict, *, broad: bool = False) -> str:
     return (f"UPPER(PHYSICALADDR) LIKE '{_esc(parts['house'])} {_esc(street)}%'")
 
 
-def query_url(where: str) -> str:
-    return LAYER_QUERY + "?" + urlencode({"where": where, "outFields": _FIELDS,
-                                          "returnGeometry": "false", "f": "json",
-                                          "resultRecordCount": RESULT_COUNT})
+def parcel_query_url(where: str) -> str:
+    return PARCEL_LAYER_QUERY + "?" + urlencode({"where": where, "outFields": _PARCEL_FIELDS,
+                                                  "returnGeometry": "false", "f": "json",
+                                                  "resultRecordCount": RESULT_COUNT})
 
 
-# client -> {where: ("ok", [attrs]) | ("error", msg)}; dies with the sweep's client.
+def sales_query_url(ampar: str) -> str:
+    return SALES_LAYER_QUERY + "?" + urlencode({"where": f"AMPAR='{_esc(ampar)}'",
+                                                 "outFields": _SALES_FIELDS, "f": "json"})
+
+
+def deed_count_url(book: str, page: str) -> str:
+    where = f"AMDBOK='{_esc(book)}' AND AMDPGE='{_esc(page)}'"
+    return SALES_LAYER_QUERY + "?" + urlencode({"where": where, "returnCountOnly": "true",
+                                                "f": "json"})
+
+
+# client -> {cache_key: ("ok", ...) | ("error", msg)}; dies with the sweep's client.
 _RUNS: "weakref.WeakKeyDictionary[Any, dict]" = weakref.WeakKeyDictionary()
 
 
@@ -182,32 +233,40 @@ def _cache(client: Any) -> dict:
         return {}
 
 
-def count_url(where: str) -> str:
-    return LAYER_QUERY + "?" + urlencode({"where": where, "returnCountOnly": "true", "f": "json"})
-
-
-async def _query(client: Any, where: str, counter: list, *, count: bool = False
-                 ) -> tuple[str, Any]:
-    """("ok", [attribute dicts]) or, count=True, ("ok", n); ("error", message) on a failure.
-    One request per distinct query per sweep run."""
+async def _query(client: Any, kind: str, key_value: str, counter: list) -> tuple[str, Any]:
+    """kind='parcel' (where-clause -> situs rows), 'sales_hist' (AKPAR_/AMPAR -> that
+    parcel's full sale history), or 'deed_count' (book+page, joined by "\\x1f", -> a row
+    count on the Sales table). ("ok", [attribute dicts]) for parcel/sales_hist, ("ok", n)
+    for deed_count; ("error", message) on a failure. One request per distinct (kind,
+    key_value) per sweep run -- cache keys are kind-qualified so a parcel WHERE-clause and
+    a sales AMPAR value can never collide even if the literal strings matched."""
     cache = _cache(client)
-    key = ("count:" if count else "rows:") + where
-    if key in cache:
-        return cache[key]
+    cache_key = f"{kind}:{key_value}"
+    if cache_key in cache:
+        return cache[cache_key]
     counter[0] += 1
+    if kind == "parcel":
+        url = parcel_query_url(key_value)
+    elif kind == "sales_hist":
+        url = sales_query_url(key_value)
+    elif kind == "deed_count":
+        book, page = key_value.split("\x1f", 1)
+        url = deed_count_url(book, page)
+    else:  # pragma: no cover - programmer error, not a runtime condition
+        raise ValueError(f"unknown query kind {kind!r}")
     try:
-        data = await client.get_json(count_url(where) if count else query_url(where))
+        data = await client.get_json(url)
         if not isinstance(data, dict) or data.get("error"):
             err = (data or {}).get("error") if isinstance(data, dict) else type(data).__name__
             out: tuple[str, Any] = ("error", f"ArcGIS error: {str(err)[:160]}")
-        elif count:
+        elif kind == "deed_count":
             out = ("ok", int(data["count"]))
         else:
             out = ("ok", [f.get("attributes") or {} for f in (data.get("features") or [])
                           if isinstance(f, dict)])
     except Exception as exc:  # noqa: BLE001 - the comp answers lookup_failed
         out = ("error", f"{type(exc).__name__}: {str(exc)[:160]}")
-    cache[key] = out
+    cache[cache_key] = out
     return out
 
 
@@ -225,10 +284,10 @@ def _num(v: Any) -> Optional[float]:
 
 
 def _sale_price(v: Any) -> Optional[float]:
-    """SALEPRICE is a real numeric (esriFieldTypeInteger) field here -- no string-comma
-    parsing needed, unlike Laurens's Sale_Price. Returns None for zero/missing AND for
-    nominal-consideration deeds below NOMINAL_PRICE_FLOOR (see module docstring: this layer
-    is cleaner even than Gaston's, but a handful of sub-$100 deeds still exist)."""
+    """AMSLAM (Sales table; was SALEPRICE on the old single-layer design) is a real numeric
+    (esriFieldTypeInteger) field -- no string-comma parsing needed, unlike Laurens's
+    Sale_Price. Returns None for zero/missing AND for nominal-consideration deeds below
+    NOMINAL_PRICE_FLOOR."""
     f = _num(v)
     if f is None:
         return None
@@ -236,9 +295,10 @@ def _sale_price(v: Any) -> Optional[float]:
 
 
 def _sale_date(v: Any) -> Optional[date]:
-    """SDATE is a plain MM/DD/YYYY string here -- confirmed live 2026-12-01 (e.g.
-    "07/14/2026"), a THIRD date-field shape in this vein (not the epoch-ms of Mecklenburg/
-    Henderson/Gaston, not the bare YYYYMMDD string of Laurens)."""
+    """AMDDATESTR (Sales table; was SDATE on the old single-layer design) is a plain
+    MM/DD/YYYY string -- confirmed live (e.g. "07/14/2026"), a THIRD date-field shape in
+    this vein (not the epoch-ms of Mecklenburg/Henderson/Gaston, not the bare YYYYMMDD
+    string of Laurens)."""
     if not isinstance(v, str) or not v.strip():
         return None
     try:
@@ -284,46 +344,76 @@ async def check_comp(comp: dict, client: Any, counter: list, today: date) -> dic
         return _done(view, "unresolvable", "no_house_number")
 
     where = street_where(parts)
-    st, feats = await _query(client, where, counter)
+    st, parcels = await _query(client, "parcel", where, counter)
     if st != "ok":
-        view["error"] = feats
+        view["error"] = parcels
         return _done(view, "lookup_failed", "lookup_error")
     identified = "street"
-    if not feats:
+    if not parcels:
         broad = street_where(parts, broad=True)
         if broad != where:
-            st, feats = await _query(client, broad, counter)
+            st, parcels = await _query(client, "parcel", broad, counter)
             if st != "ok":
-                view["error"] = feats
+                view["error"] = parcels
                 return _done(view, "lookup_failed", "lookup_error")
             identified = "street_broad"
-    if not feats:
+    if not parcels:
         return await _not_found(view)
 
-    cands = feats
+    # One or more parcels matched the address (almost always one; the street-collision case
+    # the old design guarded against). For each, pull its FULL sale history from the Sales
+    # table (one query per distinct AKPAR_, not per comp) and pool every row together --
+    # date-pinning below then finds the sale closest to this comp's claimed date, whether
+    # that's disambiguating between colliding parcels or between one parcel's own past sales
+    # (the common case: most parcels carry 2-3+ historical sale-history rows).
+    akpars = sorted({str(p.get("AKPAR_") or "").strip() for p in parcels if p.get("AKPAR_")})
+    if not akpars:
+        return await _not_found(view)
+    multi_parcel = len(akpars) > 1
+    cands: list[dict] = []
+    for ak in akpars:
+        st, rows = await _query(client, "sales_hist", ak, counter)
+        if st != "ok":
+            view["error"] = rows
+            return _done(view, "lookup_failed", "lookup_error")
+        cands.extend(rows)
+    if not cands:
+        # A real parcel, but no sale-history row at all -- e.g. never resold, or too old to
+        # be digitized. Same conservative label as a nominal/zero-price row: there is simply
+        # no usable price here to compare against.
+        return _done(view, "unresolvable", "no_price_on_record")
+
     rec: Optional[dict]
     if len(cands) > 1:
+        # Two distinct kinds of ambiguity get disambiguated the same way (nearest sale date
+        # to the comp's claim) but are NOT equally trustworthy: multiple candidate PARCELS
+        # (multi_parcel, the street-collision case the old design guarded against) means
+        # real identification uncertainty, while one parcel's own sale HISTORY (the common
+        # case now that full history is visible) is a confidently-identified parcel, just
+        # picking which of its past sales this comp refers to. "+sale_pin" (not "+date_pin")
+        # for the latter, so the hard-mismatch guard below can still fire for it.
         dated: list[tuple[int, dict]] = []
         for f in cands:
-            dd = _sale_date(f.get("SDATE"))
+            dd = _sale_date(f.get("AMDDATESTR"))
             if dd is not None and claimed is not None:
                 dated.append((abs((dd - claimed).days), f))
+        ambiguous_reason = "ambiguous_parcel" if multi_parcel else "ambiguous_sale"
         if not dated:
             view["candidates"] = len(cands)
-            return _done(view, "unresolvable", "ambiguous_parcel")
+            return _done(view, "unresolvable", ambiguous_reason)
         dated.sort(key=lambda t: t[0])
         if len(dated) >= 2 and dated[0][0] == dated[1][0]:
             view["candidates"] = len(cands)
-            return _done(view, "unresolvable", "ambiguous_parcel")
+            return _done(view, "unresolvable", ambiguous_reason)
         rec = dated[0][1]
         view["candidates"] = len(cands)
-        identified += "+date_pin"
+        identified += "+date_pin" if multi_parcel else "+sale_pin"
     else:
         rec = cands[0]
 
-    county_price = _sale_price(rec.get("SALEPRICE"))
-    deed = _sale_date(rec.get("SDATE"))
-    book, page = str(rec.get("DEEDBK") or "").strip(), str(rec.get("DEEDPG") or "").strip()
+    county_price = _sale_price(rec.get("AMSLAM"))
+    deed = _sale_date(rec.get("AMDDATESTR"))
+    book, page = str(rec.get("AMDBOK") or "").strip(), str(rec.get("AMDPGE") or "").strip()
     view.update(county_pin=f"{book}/{page}" if book and page else None, county_price=county_price,
                 deed_date=deed.isoformat() if deed else None,
                 deed=f"{book}/{page}" if book and page else None)
@@ -337,8 +427,11 @@ async def check_comp(comp: dict, client: Any, counter: list, today: date) -> dic
         return _done(view, "unresolvable",
                     "later_sale_on_record" if gap > 0 else "claimed_sale_not_recorded")
     if county_price is None:
-        # Either zero/missing or a nominal-consideration deed (NOMINAL_PRICE_FLOOR) -- the
-        # real sale this comp claims may simply not be the LATEST deed this layer shows.
+        # The date-pinned record (closest Sales-history row to the comp's claimed date) is
+        # zero/missing or a nominal-consideration deed (NOMINAL_PRICE_FLOOR). With the full
+        # sale history now visible (see module docstring), this is a genuinely price-less
+        # record close to the claimed date, not a hidden-behind-a-later-deed case -- that
+        # case is now resolved correctly by date-pinning instead.
         return _done(view, "unresolvable", "no_price_on_record")
     if board_price is None:
         return _done(view, "unresolvable", "no_board_price")
@@ -354,14 +447,17 @@ async def check_comp(comp: dict, client: Any, counter: list, today: date) -> dic
         return _done(view, "match")
     if corrected:
         return _done(view, "unresolvable", "county_changed_since_correction")
-    if identified != "street":
+    # "+sale_pin" is excluded from NEITHER a street_broad match NOR a multi-parcel
+    # "+date_pin" -- it's a confidently-identified single parcel, just disambiguated among
+    # its own past sales (see the comment where it's set, above). "street_broad" and
+    # "+date_pin" (genuine identification uncertainty) still bar a hard mismatch verdict.
+    if identified not in ("street", "street+sale_pin"):
         return _done(view, "unresolvable", "price_differs_identity_by_date_only")
     # A deed that conveys several parcels records their combined price on each: not this
     # comp's one-house price. One count request, only for a prospective mismatch.
     if not (book and page):
         return _done(view, "unresolvable", "price_differs_deed_unidentified")
-    dw = f"DEEDBK='{_esc(book)}' AND DEEDPG='{_esc(page)}'"
-    st, n = await _query(client, dw, counter, count=True)
+    st, n = await _query(client, "deed_count", f"{book}\x1f{page}", counter)
     if st != "ok":
         view["error"] = n
         return _done(view, "lookup_failed", "deed_count_error")
