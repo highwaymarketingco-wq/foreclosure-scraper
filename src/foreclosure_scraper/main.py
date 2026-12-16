@@ -3802,6 +3802,7 @@ async def run_enrich_tail(st: TailState) -> dict:
     # (FORECLOSURE_<COUNTY>_ROLLBACK=0 turns each off), _await_capped, stats only when matched.
     for _mod, _fn, _tag in (
         ("enrichment_bertie_rollback_exposure", "enrich_bertie_rollback_exposure", "bertie_rollback"),
+        ("enrichment_currituck_rollback_exposure", "enrich_currituck_rollback_exposure", "currituck_rollback"),
         ("enrichment_davidson_rollback_exposure", "enrich_davidson_rollback_exposure", "davidson_rollback"),
         ("enrichment_haywood_rollback_exposure", "enrich_haywood_rollback_exposure", "haywood_rollback"),
         ("enrichment_macon_rollback_exposure", "enrich_macon_rollback_exposure", "macon_rollback"),
