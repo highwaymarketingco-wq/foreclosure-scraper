@@ -44,7 +44,7 @@ import pytest
 
 from foreclosure_scraper import board_persist as bp
 from foreclosure_scraper import web_artifact as wa
-from foreclosure_scraper.board_persist import merge_prior_board
+from foreclosure_scraper.board_persist import merge_prior_board, merge_prior_board_streaming
 from foreclosure_scraper.enrichment_vision import _needs_vision
 from foreclosure_scraper.models import Listing, ListingType
 
@@ -453,3 +453,58 @@ def test_many_prior_only_rows_all_survive_or_age_consistently(tmp_path):
     for li in out:
         if li.street_address != "99 New Rd":
             assert (li.raw or {}).get("pulled_sale", {}).get("consecutive_misses") == 1
+
+
+# --------------------------------------------------------------------------
+# merge_prior_board_streaming — the chunked-consumption wrapper (2026-12-16).
+# merge_prior_board() itself is completely unchanged by it; these tests pin
+# that the wrapper's batches reassemble into EXACTLY what the plain function
+# returns, across batch sizes that don't evenly divide the row count (so an
+# off-by-one in the last short batch would show up), a batch size of 1, and
+# one larger than the whole merged set (a single batch).
+# --------------------------------------------------------------------------
+
+@pytest.mark.parametrize("batch_size", [1, 3, 7, 10_000])
+def test_streaming_wrapper_batches_reassemble_to_the_same_result(tmp_path, batch_size):
+    prior = [_li(street_address=f"{i} Pine St", zip_code="28801") for i in range(17)]
+    _write_board(tmp_path, prior)
+    fresh = [
+        _li(street_address="3 Pine St", zip_code="28801"),  # matches a prior row
+        _li(street_address="99 New Rd", zip_code="28803"),  # fresh-only
+    ]
+    direct_out, direct_stats = merge_prior_board(list(fresh), docs_dir=tmp_path, now=NOW)
+    batches, stream_stats = merge_prior_board_streaming(
+        list(fresh), docs_dir=tmp_path, now=NOW, batch_size=batch_size
+    )
+    streamed_out: list[Listing] = []
+    seen_batches = 0
+    for batch in batches:
+        seen_batches += 1
+        assert len(batch) <= batch_size
+        streamed_out.extend(batch)
+
+    assert stream_stats == direct_stats
+    assert len(streamed_out) == len(direct_out)
+    # Order and identity (by dedupe_key, the thing that actually matters for a
+    # published board) must match exactly, not just the same rows in some order.
+    assert [li.dedupe_key() for li in streamed_out] == [li.dedupe_key() for li in direct_out]
+    assert [li.street_address for li in streamed_out] == [li.street_address for li in direct_out]
+    if direct_out:
+        expected_batches = -(-len(direct_out) // batch_size)  # ceil division
+        assert seen_batches == expected_batches
+    else:
+        assert seen_batches == 0
+
+
+def test_streaming_wrapper_stats_available_before_batches_are_consumed(tmp_path):
+    """stats comes back immediately (merge_prior_board() already ran) -- a caller
+    that logs stats up front, then streams batches afterward, must see the real
+    final stats, not a placeholder that only fills in once the generator drains."""
+    prior = [_li(street_address="10 Oak St", zip_code="28801")]
+    _write_board(tmp_path, prior)
+    fresh = [_li(street_address="99 New Rd", zip_code="28803")]
+    batches, stats = merge_prior_board_streaming(fresh, docs_dir=tmp_path, now=NOW, batch_size=50)
+    # Read before touching `batches` at all.
+    assert stats["prior_count"] == 1
+    assert stats["merged_count"] == 2
+    assert list(batches) and True  # draining it afterward still works

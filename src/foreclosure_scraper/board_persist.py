@@ -133,7 +133,7 @@ import re
 import traceback
 from datetime import datetime, timedelta
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any, Iterator, Optional
 
 import structlog
 
@@ -1382,3 +1382,64 @@ def merge_prior_board(
     stats["merged_count"] = len(kept)
     log.info("board_persist.done", **{k: v for k, v in stats.items() if k != "folded_prior_keys"})
     return kept, stats
+
+
+def merge_prior_board_streaming(
+    fresh_deduped: list[Listing],
+    docs_dir: Path | str | None = None,
+    now: Optional[datetime] = None,
+    max_misses: Optional[int] = None,
+    batch_size: int = 20000,
+) -> tuple[Iterator[list[Listing]], dict]:
+    """Chunked-consumption interface onto :func:`merge_prior_board`: the exact same
+    merge, the exact same ``stats``, with the merged rows handed back as an
+    iterator of bounded batches instead of one ``kept`` list -- so a caller that
+    only needs to stream the merged board through enrichment and a staged write
+    never has to hold the WHOLE thing in its own hands at once, even before
+    merge_prior_board()'s own internals are rewritten to stream their output.
+
+    WHY A WRAPPER, NOT A REWRITE (yet, 2026-12-16). merge_prior_board() itself is
+    completely UNCHANGED by this function and still builds `kept` as one full
+    in-memory list before returning -- this wrapper does not reduce THAT peak by
+    one byte. What it changes is the CONTRACT handed to the caller: main.py's
+    run() can be rewritten to consume `batches` one chunk at a time (running
+    each through the per-row enrichment groups/filters and staging it to disk)
+    without a corresponding rewrite of merge_prior_board()'s own ~540-line body
+    (condo-unit/placeholder-twin deferred resolution, the alias-touched
+    post-dedup fold, the drop-rate check) having to land in the same change.
+    Splitting the interface change from the internals change lets each be
+    tested and landed independently -- this one first, since it carries NONE of
+    the internals rewrite's correctness risk: merge_prior_board() itself is not
+    touched, so every one of its existing tests still pins its exact behavior.
+
+    Once a future change makes merge_prior_board() itself yield instead of
+    return, this function's body is the only thing that needs to change (to
+    forward the real generator instead of chunking an already-complete list);
+    callers written against this function's (batches, stats) contract do not.
+
+    Returns ``(batches, stats)``. ``stats`` is available immediately --
+    merge_prior_board() has already run to completion by the time this
+    function returns (see above: nothing is saved on ITS side yet). ``batches``
+    is a generator yielding `fresh_deduped + kept`'s rows in groups of at most
+    ``batch_size`` (the last group may be smaller); exhausting it lazily frees
+    each slice of the already-built `kept` list as the caller finishes with it,
+    rather than the caller holding a second full reference to the whole thing.
+    """
+    merged, stats = merge_prior_board(fresh_deduped, docs_dir, now, max_misses)
+
+    def _batches() -> Iterator[list[Listing]]:
+        while merged:
+            batch = merged[:batch_size]
+            # del on a slice SHRINKS `merged` in place and drops its own references to
+            # these rows -- unlike a plain `merged[:batch_size]` read, which would leave
+            # `merged` at full length until the whole generator is exhausted. Once the
+            # caller also drops `batch` after it finishes with it, these Listing objects
+            # become collectable instead of staying referenced from two places for the
+            # rest of the run. This is the one piece of this wrapper that genuinely
+            # bounds extra memory instead of just changing how the same fully-built
+            # `merged` list is handed over -- merge_prior_board()'s OWN peak while
+            # building `merged` is still unchanged; see the docstring above.
+            del merged[:batch_size]
+            yield batch
+
+    return _batches(), stats
