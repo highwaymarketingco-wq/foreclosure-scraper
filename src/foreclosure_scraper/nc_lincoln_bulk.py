@@ -52,11 +52,11 @@ import json
 import os
 import re
 import time
-import urllib.request
 import zipfile
 from pathlib import Path
 from typing import Any, Iterable, Optional
 
+import httpx
 import structlog
 
 from .models import Listing
@@ -64,7 +64,11 @@ from .models import Listing
 log = structlog.get_logger(__name__)
 
 INDEX_PAGE = "https://www.lincolncountync.gov/470/GIS-Download-Page"
-FTP_BASE = "https://arcgisserver.lincolncountync.gov/ftp"
+# 2026-12-15 HOST MIGRATION: arcgisserver.lincolncountync.gov is fully dead. The
+# county's own GIS-Download-Page now links these same files, same /ftp/ path and
+# filenames, at gis.lincolncountync.gov -- live-verified 2026-12-15 (parceldata.zip,
+# sales.zip, improvements.zip all 200, fresh Last-Modified, same CSV column schema).
+FTP_BASE = "https://gis.lincolncountync.gov/ftp"
 
 # name -> (zip member csv, join-key column)
 BULK_FILES = {
@@ -156,18 +160,25 @@ def parse_sale_date(v: Any) -> str:
 # ------------------------------------------------------------------ fetching --
 
 def _http_get(url: str, timeout: float = 300.0) -> tuple[bytes, dict]:
-    req = urllib.request.Request(url, headers=_UA)
-    with urllib.request.urlopen(req, timeout=timeout) as r:
-        return r.read(), {k.lower(): v for k, v in r.headers.items()}
+    # httpx, not urllib.request: gis.lincolncountync.gov's cert chains to an
+    # SSL.com root that urllib's default SSLContext (the bare OS/Python trust
+    # store on at least one real install, live-confirmed 2026-12-15 --
+    # "unable to get local issuer certificate") does not carry, while httpx's
+    # certifi-backed bundle does. The cert itself is valid (openssl s_client
+    # verify return code 0); this is a client trust-store gap, not a reason
+    # for verify=False.
+    r = httpx.get(url, headers=_UA, timeout=timeout, follow_redirects=True)
+    r.raise_for_status()
+    return r.content, {k.lower(): v for k, v in r.headers.items()}
 
 
 def _head(url: str, timeout: float = 60.0) -> dict:
-    req = urllib.request.Request(url, headers=_UA, method="HEAD")
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as r:
-            h = {k.lower(): v for k, v in r.headers.items()}
-            return {"last_modified": h.get("last-modified", ""),
-                    "length": h.get("content-length", "")}
+        r = httpx.head(url, headers=_UA, timeout=timeout, follow_redirects=True)
+        r.raise_for_status()
+        h = {k.lower(): v for k, v in r.headers.items()}
+        return {"last_modified": h.get("last-modified", ""),
+                "length": h.get("content-length", "")}
     except Exception:  # noqa: BLE001
         return {}
 
