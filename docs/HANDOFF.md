@@ -1243,6 +1243,14 @@ Four files a running job owns are shipped as patches, not applied: `run_daily_vi
 
     **Net effect**: Lincoln County goes from zero working owner/mailing coverage to 97.5% in one night -- comparable in scale to Spartanburg's item-93 win, and a larger proportional jump since Lincoln had nothing working at all beforehand.
 
+127. **DONE (2026-12-16) -- checked whether Anson NC's Logan Remote register has the same unexploited vital-records index item 90's note flagged for Vance, one of the 8 Logan Remote counties ("Anson, Cherokee, Bladen, Ashe, Martin, Warren, Swain, Wilkes") plus Union "never reached at all." Live-verified through the project's own `rod/nc_render.py` `browser_page()` mechanism (no agent-level browser tool used anywhere). Confirmed: yes, and selecting it looks like a small, mechanical extension of the existing working code, not a structurally harder problem.**
+
+    **Finding**: `SearchStart.aspx` -- the exact page `rod/nc_logan_remote.py` already loads for every county on this platform -- carries an index-type selector with "Consolidated Real Property Index (Land)", "Births", "Deaths" and "Marriages" as options, same as Vance's. Each option is a plain `<span class="nobr">` with no id, structurally identical to the Human/Non-Human toggle the code already drives (`name_type()`, `rp.click_local("span:text-is(...)")`) -- not a different widget type, not a separate page/URL.
+
+    **Live-verified the mechanical part**: clicked "Marriages" with the exact same `rp.click_local()` call the code already uses for its local-only toggle -- no wall, no error, no server round-trip (consistent with `click_local`'s documented no-pace/no-mark_done behavior). The resulting page still shows the same Surname / Given Name fields (`input_beside()` still finds them), meaning `_render_search()`'s existing fill-surname / press-Tab / set-dates / click-Search / read-Directory / read-Index-Detail flow looks directly reusable -- the only new step would be one `click_local` on the index-type label before the existing surname fill, likely parameterized the same way `side`/`date_thru` already are.
+
+    **Not done (by design, per explicit instruction)**: no adapter code changed, no full name search run in Marriages mode (to avoid spending guest-search allowance beyond what answering "is this small or hard" required), no board write. Cherokee/Bladen/Ashe/Martin/Warren/Swain/Wilkes/Union are presumably the same platform with the same opportunity, but only Anson was actually checked tonight -- not claimed for the others.
+
 Retained from the previous edition. Re-probe before believing a "dead" entry (`docs/MASTER_GAPS_WALLS_AND_MANUAL_LANES.md` rule 4).
 
 - PACER: paid. CourtListener covers bankruptcy.
