@@ -31,6 +31,7 @@ import structlog
 from ...base_scraper import BaseScraper
 from ...models import Listing, ListingType, PropertyKind
 from ...enrichment_gaston_rod import _PageSession
+from ...rod.models import RodDoc, normalize_doc_type
 
 log = structlog.get_logger()
 
@@ -433,9 +434,14 @@ def _has_distress_signal(row: dict) -> bool:
 async def _seed_and_search(
     client: httpx.AsyncClient,
     base: str,
-    surname: str
+    surname: str,
+    distress_only: bool = True,
 ) -> list[dict]:
-    """3-step session + search, return distress instruments."""
+    """3-step session + search. Returns distress-filtered instruments by
+    default (the sweep scraper's own use); search_by_name() below passes
+    distress_only=False since a per-lead ROD lookup needs every recorded
+    document for the name, not just the ones that look like distress
+    signals."""
     try:
         # Step 1: GET / for session cookie
         await client.get(base, follow_redirects=True)
@@ -461,17 +467,74 @@ async def _seed_and_search(
         
         # Parse and filter
         all_rows = _parse_rows(resp.text)
+        if not distress_only:
+            return all_rows
         distress_rows = [r for r in all_rows if _has_distress_signal(r)]
-        
+
         if distress_rows:
-            log.info("ccs_name.distress_found", surname=surname, 
+            log.info("ccs_name.distress_found", surname=surname,
                     total=len(all_rows), distress=len(distress_rows))
-        
+
         return distress_rows
-        
+
     except Exception as exc:
         log.error("ccs_name.exception", surname=surname, error=str(exc)[:200])
         return []
+
+
+# 2026-12-16: Gates NC only. Gates has no Cloudflare wall at all (confirmed
+# live, repeated checks -- see _CLOUDFLARE_BLOCKED above) so this is a plain
+# httpx lookup, same as the sweep scraper's own unblocked path. This was a
+# pure plumbing gap: rod/enrich.py's VENDORS dispatch (the per-lead ROD
+# lookup behind the liens/lien_priority/divorce_no_subsequent_deed gap-matrix
+# columns) had no entry for this module at all, so Gates never got looked up
+# there even though this file's own sweep scraper already worked against it.
+#
+# Deliberately NOT Caldwell/Franklin/Hertford: those 3 need
+# _run_stealthy_county()'s scrapling StealthyFetcher Cloudflare-solve below,
+# which is a bot-detection bypass action and out of scope for this fix --
+# see docs/HANDOFF.md. Do not extend GATES_NAME_SEARCH_COUNTIES or this
+# function to cover them without separate, explicit sign-off.
+GATES_NAME_SEARCH_COUNTIES = {("NC", "Gates")}
+
+
+def _instrument_to_rod_doc(county: str, state: str, instr: dict) -> RodDoc:
+    date_str = (instr.get("date") or "").strip()
+    recorded = None
+    for fmt in ("%m/%d/%Y", "%Y-%m-%d"):
+        try:
+            recorded = datetime.strptime(date_str, fmt)
+            break
+        except ValueError:
+            continue
+    return RodDoc(
+        county=county, state=state,
+        doc_type=normalize_doc_type(instr.get("kind")),
+        recorded_date=recorded,
+        book=instr.get("book") or None,
+        page=instr.get("page") or None,
+        grantor=instr.get("grantor") or None,
+        grantee=instr.get("grantee") or None,
+        instrument_no=instr.get("docno") or None,
+        notes=(instr.get("description") or "")[:500] or None,
+        raw={"kind": instr.get("kind"), "ccs_name_search": True},
+    )
+
+
+async def search_by_name(state: str, county: str, name: str, max_docs: int = 30) -> list[RodDoc]:
+    """Gates-only ROD name search for rod/enrich.py's VENDORS dispatch, same
+    calling convention as rod/cchs.py's search_by_name(). Plain httpx only --
+    see GATES_NAME_SEARCH_COUNTIES above for why this does not cover
+    Caldwell/Franklin/Hertford. Searches by SURNAME only, the only
+    granularity this vendor's grid supports per _body()'s own design."""
+    if (state, county) not in GATES_NAME_SEARCH_COUNTIES or not name or not name.strip():
+        return []
+    surname = name.strip().split()[0]
+    base = _resolve_base(_COUNTIES[county])
+    async with httpx.AsyncClient(timeout=30.0, follow_redirects=True) as client:
+        rows = await _seed_and_search(client, base, surname, distress_only=False)
+    docs = [_instrument_to_rod_doc(county, state, r) for r in rows]
+    return docs[:max_docs]
 
 
 async def _stealthy_seed_and_search(session: _PageSession, base: str, surname: str) -> list[dict]:

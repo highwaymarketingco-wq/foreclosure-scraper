@@ -1252,11 +1252,16 @@ def test_rod_enrich_lien_priority_credit_reads_vendors_not_text():
     literal county-name text at all -- its VENDORS dict is built entirely at import time from
     rod/cchs.py, rod/aumentum.py, rod/cott.py and rod/kofile.py's own constants. A blanket grep
     over this one file finds nothing; _rod_enrich_lien_priority_credit() reads VENDORS' own keys
-    directly instead."""
+    directly instead.
+
+    2026-12-16: VENDORS grew a 5th source, scrapers/counties_nc/nc_ccs_name_search.py's
+    GATES_NAME_SEARCH_COUNTIES -- Gates NC only (no Cloudflare wall there, plain httpx; the
+    module already had a working reader, it was just never in this dispatch table), 11 -> 12."""
     assert gm.counties_named_in([gm.PKG / "rod/enrich.py"]) == set()
     credit = gm._rod_enrich_lien_priority_credit()
     assert ("NC", "Buncombe") in credit and ("SC", "Oconee") in credit
-    assert len(credit) == 11
+    assert ("NC", "Gates") in credit
+    assert len(credit) == 12
 
 
 def test_built_in_code_adds_lien_priority_credit():

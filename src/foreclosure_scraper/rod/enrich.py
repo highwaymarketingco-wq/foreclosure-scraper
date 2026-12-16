@@ -9,6 +9,7 @@ from typing import Any
 import structlog
 
 from ..models import Listing
+from ..scrapers.counties_nc import nc_ccs_name_search
 from . import aumentum, cchs, cott, kofile
 from .models import LienPosition, RodDoc
 from .priority import compute_priority
@@ -22,6 +23,13 @@ VENDORS = {
     **{k: aumentum for k in aumentum.AUMENTUM_COUNTIES},
     **{k: cott for k in cott.COTT_COUNTIES},
     **{k: kofile for k in kofile.KOFILE_COUNTIES},
+    # Gates NC (2026-12-16): nc_ccs_name_search.py already had a working plain-
+    # httpx reader for Gates (no Cloudflare wall there) but was never in this
+    # dispatch table -- a pure plumbing gap, same class as the earlier phase-
+    # budget/region-extraction regressions. Deliberately Gates only: see
+    # GATES_NAME_SEARCH_COUNTIES's own comment for why Caldwell/Franklin/
+    # Hertford are excluded.
+    **{k: nc_ccs_name_search for k in nc_ccs_name_search.GATES_NAME_SEARCH_COUNTIES},
 }
 
 
