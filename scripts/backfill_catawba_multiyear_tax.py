@@ -33,7 +33,6 @@ from __future__ import annotations
 
 import argparse
 import asyncio
-import contextlib
 import multiprocessing as mp
 import os
 import sys
@@ -50,7 +49,7 @@ from foreclosure_scraper.enrichment_catawba_multiyear_tax import (  # noqa: E402
 )
 from foreclosure_scraper.models import Listing  # noqa: E402
 from foreclosure_scraper.web_artifact import (  # noqa: E402
-    _APPEND_SIG_FIELDS, board_lock, board_patch_size_state, patch_existing_rows,
+    _APPEND_SIG_FIELDS, BoardLockBusy, board_lock, board_patch_size_state, patch_existing_rows,
 )
 
 _LIGHT_FIELDS = _APPEND_SIG_FIELDS + ("raw",)
@@ -251,61 +250,73 @@ def main() -> int:
 
     docs = REPO / "docs"
 
-    lock = contextlib.nullcontext() if args.dry_run else board_lock(REPO, owner="catawba_mydt_backfill")
-    with lock:
-        candidates, total_rows, ambiguous = _collect_candidates(docs)
-        print(f"board rows streamed: {total_rows:,}")
-        print(f"{COUNTY} NC eligible candidates: {len(candidates):,}")
-        if ambiguous:
-            print(f"excluded as ambiguous-identity (shared dedupe_key with another "
-                  f"candidate, never guessed at): {ambiguous:,}")
+    candidates, total_rows, ambiguous = _collect_candidates(docs)
+    print(f"board rows streamed: {total_rows:,}")
+    print(f"{COUNTY} NC eligible candidates: {len(candidates):,}")
+    if ambiguous:
+        print(f"excluded as ambiguous-identity (shared dedupe_key with another "
+              f"candidate, never guessed at): {ambiguous:,}")
 
-        before = {key: dict(li.raw) if isinstance(li.raw, dict) else {}
-                 for key, li in candidates.items()}
+    before = {key: dict(li.raw) if isinstance(li.raw, dict) else {}
+             for key, li in candidates.items()}
 
-        if candidates:
-            print(f"\n=== {COUNTY} NC: running real enrich_with_catawba_multiyear_tax in "
-                  f"batches ===")
-            asyncio.run(_run_batches(candidates, args.max_batches))
+    if candidates:
+        print(f"\n=== {COUNTY} NC: running real enrich_with_catawba_multiyear_tax in "
+              f"batches ===")
+        asyncio.run(_run_batches(candidates, args.max_batches))
 
-        patches = _build_patches(candidates, before)
-        print(f"\npatches staged: {len(patches):,}")
-        by_kind = {"qualified": 0, "checked_no_qualify": 0}
-        for p in patches.values():
-            r = p["raw"]
-            if r.get(RAW_KEY) is not None:
-                by_kind["qualified"] += 1
-            else:
-                by_kind["checked_no_qualify"] += 1
-        print(f"    qualified (multi_year_delinquent_tax written): {by_kind['qualified']:,}")
-        print(f"    checked, did not qualify (sentinel only):      {by_kind['checked_no_qualify']:,}")
+    patches = _build_patches(candidates, before)
+    print(f"\npatches staged: {len(patches):,}")
+    by_kind = {"qualified": 0, "checked_no_qualify": 0}
+    for p in patches.values():
+        r = p["raw"]
+        if r.get(RAW_KEY) is not None:
+            by_kind["qualified"] += 1
+        else:
+            by_kind["checked_no_qualify"] += 1
+    print(f"    qualified (multi_year_delinquent_tax written): {by_kind['qualified']:,}")
+    print(f"    checked, did not qualify (sentinel only):      {by_kind['checked_no_qualify']:,}")
 
-        if args.dry_run:
-            print("\nDRY RUN -- nothing written. (Note: enrich_with_catawba_multiyear_tax above "
-                  "still hits the real live portal -- this module has no network-free dry-run "
-                  "mode; --dry-run here only controls whether the result is WRITTEN to the "
-                  "board.)")
-            return 0
-        if not patches:
-            print("\nnothing to do.")
-            return 0
+    if args.dry_run:
+        print("\nDRY RUN -- nothing written. (Note: enrich_with_catawba_multiyear_tax above "
+              "still hits the real live portal -- this module has no network-free dry-run "
+              "mode; --dry-run here only controls whether the result is WRITTEN to the "
+              "board.)")
+        return 0
+    if not patches:
+        print("\nnothing to do.")
+        return 0
 
-        size_state = board_patch_size_state(docs)
-        if not size_state["ok"] and not args.allow_large:
-            print(f"\nREFUSING: {size_state['reason']}. Re-run with --allow-large under "
-                  f"supervision.")
-            return 1
+    size_state = board_patch_size_state(docs)
+    if not size_state["ok"] and not args.allow_large:
+        print(f"\nREFUSING: {size_state['reason']}. Re-run with --allow-large under "
+              f"supervision.")
+        return 1
 
-        stats_patch, watchdog = _run_patch_supervised(
-            patches, {"ambiguous": ambiguous}, docs,
-            timeout_s=args.patch_timeout_s, mem_ceiling_mb=args.patch_mem_ceiling_mb,
-            allow_large=args.allow_large,
-        )
-        print(f"\nwatchdog: peak VmRSS {watchdog['peak_rss_mb']:.0f} MB, "
-              f"peak VmHWM {watchdog['peak_vmhwm_mb']:.0f} MB, wall {watchdog['elapsed_s']:.1f}s")
-        print(f"wrote board: patched {stats_patch['applied']:,}/{len(patches):,} rows "
-              f"(existing board: {stats_patch['existing']:,}, not_found: {stats_patch['not_found']:,}, "
-              f"duplicate_key_matches: {stats_patch['duplicate_key_matches']:,})")
+    # Lock wraps ONLY the final write, never the live fetch above -- matching
+    # backfill_harnett_multiyear_tax.py's documented discipline (holding the board lock across
+    # a live network fetch blocks every other concurrent writer for however long the scrape
+    # takes). The previous version of this function held the lock for its entire body
+    # (collect+fetch+write) with no wait=, so it crashed instantly -- wait=0 default -- on any
+    # contention with the Harnett/Rowan loops already running continuously on this same VM;
+    # that is the documented reason this backfill never actually landed rows.
+    lock = board_lock(REPO, owner="catawba_mydt_backfill", wait=3600, poll=10)
+    try:
+        with lock:
+            stats_patch, watchdog = _run_patch_supervised(
+                patches, {"ambiguous": ambiguous}, docs,
+                timeout_s=args.patch_timeout_s, mem_ceiling_mb=args.patch_mem_ceiling_mb,
+                allow_large=args.allow_large,
+            )
+    except BoardLockBusy as exc:
+        print(f"{exc} -- refusing to write ({len(patches):,} patches from this "
+              f"invocation's live queries are lost; re-run to redo them and retry).")
+        return 1
+    print(f"\nwatchdog: peak VmRSS {watchdog['peak_rss_mb']:.0f} MB, "
+          f"peak VmHWM {watchdog['peak_vmhwm_mb']:.0f} MB, wall {watchdog['elapsed_s']:.1f}s")
+    print(f"wrote board: patched {stats_patch['applied']:,}/{len(patches):,} rows "
+          f"(existing board: {stats_patch['existing']:,}, not_found: {stats_patch['not_found']:,}, "
+          f"duplicate_key_matches: {stats_patch['duplicate_key_matches']:,})")
     return 0
 
 

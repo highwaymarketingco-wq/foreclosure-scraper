@@ -242,8 +242,15 @@ def main() -> int:
 
     docs = REPO / "docs"
 
+    # No live network fetch anywhere in this script (pure board restatement from data
+    # already in raw), so holding the lock across the whole function is safe -- unlike
+    # backfill_catawba_multiyear_tax.py/backfill_iredell_multiyear_tax.py, which fetch
+    # live over the network and needed their lock scope narrowed instead. This one only
+    # needed wait=/poll= added so it tolerates contention with the Harnett/Rowan loops
+    # already running continuously on this same VM instead of crashing instantly (wait=0
+    # default) -- same reason those two never landed rows.
     lock = contextlib.nullcontext() if args.dry_run else board_lock(
-        REPO, owner="transylvania_multiyear_tax_backfill")
+        REPO, owner="transylvania_multiyear_tax_backfill", wait=600, poll=10)
     with lock:
         candidates, total_rows, ambiguity = _collect_candidates(docs)
         print(f"board rows streamed: {total_rows:,}")
