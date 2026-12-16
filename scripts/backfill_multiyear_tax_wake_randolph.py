@@ -338,7 +338,7 @@ def main() -> int:
 
     docs = REPO / "docs"
 
-    lock = contextlib.nullcontext() if args.dry_run else board_lock(REPO, owner="wake_randolph_mydt_backfill")
+    lock = contextlib.nullcontext() if args.dry_run else board_lock(REPO, owner="wake_randolph_mydt_backfill", wait=600, poll=10)
     with lock:
         by_county, prior_qualified, total_rows, ambiguous = _collect_candidates(docs)
         print(f"board rows streamed: {total_rows:,}")
