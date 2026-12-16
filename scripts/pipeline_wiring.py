@@ -84,6 +84,45 @@ def _joined_prefix(node) -> str | None:
     return None
 
 
+def _literal_tuple_loop_bindings(node: ast.For) -> dict[str, list[str]] | None:
+    """If `node` is `for X[, Y, Z] in ((lit, lit, lit), (lit, lit, lit), ...):` -- or the
+    single-target form `for X in (lit, lit, ...):` -- return {var_name: [literal values in
+    loop order]} for every Name target. None for any other shape (a target that is not a bare
+    Name, an iterable that is not a List/Tuple literal, or a row whose arity or constant-ness
+    does not match): those fall back to the existing prefix-wildcard treatment, unchanged.
+
+    Found 2026-12-16 (prerun_gate unwired-check self-audit): main.py's own "Wiring-completion
+    pass" (2026-12-09, kanban t_5849d24f) added two `for _mod, _fn, _tag in ((lit, lit, lit),
+    ...): importlib.import_module(f"foreclosure_scraper.{_mod}")` loops. file_imports() could
+    not resolve `_mod` and fell back to _joined_prefix()'s wildcard, which for a BARE package
+    prefix (no sub-path after "foreclosure_scraper.") adds every module in the whole package as
+    an edge -- so unwired() silently stopped reporting ANY unreached module at all, codebase-wide,
+    not just the two loops' own real 11 targets. This resolves the loop to its exact, finite name
+    set instead, so only those real targets become edges and everything else stays precise."""
+    target = node.target
+    names = list(target.elts) if isinstance(target, ast.Tuple) else [target]
+    if not names or not all(isinstance(n, ast.Name) for n in names):
+        return None
+    it = node.iter
+    if not isinstance(it, (ast.List, ast.Tuple)) or not it.elts:
+        return None
+    arity = len(names)
+    bindings: dict[str, list[str]] = {n.id: [] for n in names}
+    for row in it.elts:
+        if arity == 1:
+            if not (isinstance(row, ast.Constant) and isinstance(row.value, str)):
+                return None
+            bindings[names[0].id].append(row.value)
+            continue
+        if not isinstance(row, (ast.List, ast.Tuple)) or len(row.elts) != arity:
+            return None
+        for n, elt in zip(names, row.elts):
+            if not (isinstance(elt, ast.Constant) and isinstance(elt.value, str)):
+                return None
+            bindings[n.id].append(elt.value)
+    return bindings
+
+
 def file_imports(mod: str, path: Path, known: set[str]) -> tuple[set[str], set[str]]:
     """(modules imported, packages loaded whole) by one file, as dotted names inside the package."""
     is_pkg = path.name == "__init__.py"
@@ -93,7 +132,29 @@ def file_imports(mod: str, path: Path, known: set[str]) -> tuple[set[str], set[s
         return set(), set()
     out: set[str] = set()
     whole: set[str] = set()
-    for node in ast.walk(tree):
+    scope: dict[str, list[str]] = {}
+
+    def resolve_exact(arg) -> set[str] | None:
+        """The exact target module names for a dynamic import, when its f-string is exactly
+        `CONSTANT_PREFIX{single_placeholder}` and that placeholder is a Name currently bound by
+        an enclosing literal-tuple for-loop. None when it can't be resolved this precisely (a
+        multi-placeholder or suffixed f-string, or a Name not in `scope`) -- the caller then
+        falls back to the existing prefix-wildcard treatment, exactly as before this function
+        existed."""
+        if not (isinstance(arg, ast.JoinedStr) and arg.values
+                and isinstance(arg.values[0], ast.Constant) and isinstance(arg.values[0].value, str)):
+            return None
+        prefix = arg.values[0].value
+        rest = arg.values[1:]
+        if len(rest) != 1 or not isinstance(rest[0], ast.FormattedValue):
+            return None
+        fv = rest[0].value
+        if not (isinstance(fv, ast.Name) and fv.id in scope):
+            return None
+        return {f"{prefix}{v}" for v in scope[fv.id]}
+
+    def visit(node) -> None:
+        nonlocal out
         if isinstance(node, ast.Import):
             for a in node.names:
                 if a.name.startswith(PKG):
@@ -103,33 +164,54 @@ def file_imports(mod: str, path: Path, known: set[str]) -> tuple[set[str], set[s
                 base = _resolve_from(mod, is_pkg, node.level, node.module)
             else:
                 base = node.module or ""
-            if not base.startswith(PKG):
-                continue
-            out.add(base)
-            for a in node.names:
-                sub = f"{base}.{a.name}"
-                if sub in known:
-                    out.add(sub)
+            if base.startswith(PKG):
+                out.add(base)
+                for a in node.names:
+                    sub = f"{base}.{a.name}"
+                    if sub in known:
+                        out.add(sub)
         elif isinstance(node, ast.Call):
             fn = node.func
             name = fn.attr if isinstance(fn, ast.Attribute) else getattr(fn, "id", "")
-            if name not in ("import_module", "__import__") or not node.args:
-                continue
-            arg = node.args[0]
-            if isinstance(arg, ast.Constant) and isinstance(arg.value, str):
-                tgt = arg.value
-                if tgt.startswith("."):
-                    lvl = len(tgt) - len(tgt.lstrip("."))
-                    tgt = _resolve_from(mod, is_pkg, lvl, tgt.lstrip(".") or None)
-                if tgt.startswith(PKG):
-                    out.add(tgt)
-            pre = _joined_prefix(arg)
-            if pre:
-                if pre.startswith("."):
-                    lvl = len(pre) - len(pre.lstrip("."))
-                    pre = _resolve_from(mod, is_pkg, lvl, pre.lstrip(".").rstrip(".") or None) + "."
-                if pre.startswith(PKG + "."):
-                    whole.add(pre.rstrip("."))
+            if name in ("import_module", "__import__") and node.args:
+                arg = node.args[0]
+                if isinstance(arg, ast.Constant) and isinstance(arg.value, str):
+                    tgt = arg.value
+                    if tgt.startswith("."):
+                        lvl = len(tgt) - len(tgt.lstrip("."))
+                        tgt = _resolve_from(mod, is_pkg, lvl, tgt.lstrip(".") or None)
+                    if tgt.startswith(PKG):
+                        out.add(tgt)
+                else:
+                    exact = resolve_exact(arg)
+                    if exact is not None:
+                        out |= {t for t in exact if t.startswith(PKG)}
+                    else:
+                        pre = _joined_prefix(arg)
+                        if pre:
+                            if pre.startswith("."):
+                                lvl = len(pre) - len(pre.lstrip("."))
+                                pre = _resolve_from(mod, is_pkg, lvl,
+                                                     pre.lstrip(".").rstrip(".") or None) + "."
+                            if pre.startswith(PKG + "."):
+                                whole.add(pre.rstrip("."))
+        if isinstance(node, ast.For):
+            bindings = _literal_tuple_loop_bindings(node)
+            if bindings:
+                saved = {k: scope.get(k) for k in bindings}
+                scope.update(bindings)
+                for child in ast.iter_child_nodes(node):
+                    visit(child)
+                for k, v in saved.items():
+                    if v is None:
+                        scope.pop(k, None)
+                    else:
+                        scope[k] = v
+                return
+        for child in ast.iter_child_nodes(node):
+            visit(child)
+
+    visit(tree)
     if mod in _DYNAMIC_PACKAGE_LOADERS:
         whole.add(_DYNAMIC_PACKAGE_LOADERS[mod])
     return out, whole

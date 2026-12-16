@@ -218,6 +218,54 @@ def test_dynamic_package_loads_count_as_wired(repo):
     assert W.unwired(repo) == []
 
 
+def test_literal_tuple_dynamic_import_resolves_exactly_not_as_a_wildcard(repo):
+    """Found 2026-12-16 (prerun_gate unwired-check self-audit): main.py's own real
+    "Wiring-completion pass" (2026-12-09) has exactly this shape -- a for-loop over a literal
+    tuple feeding importlib.import_module(f"foreclosure_scraper.{var}"). The f-string's only
+    constant prefix is the BARE package name, so the old code fell back to _joined_prefix()'s
+    wildcard and treated main.py as reaching EVERY module in the whole package -- unwired()
+    silently returned 0 unreached modules codebase-wide, not just for that loop's own real
+    targets. This must resolve to exactly the named modules, leaving an unrelated third module
+    (named nowhere in the loop) correctly unwired."""
+    _tree(repo, {
+        "main.py": ("import importlib\n"
+                    "for _mod, _fn in ((\"enrichment_a\", \"enrich_a\"), (\"enrichment_b\", \"enrich_b\")):\n"
+                    "    _m = importlib.import_module(f\"foreclosure_scraper.{_mod}\")\n"),
+        "enrichment_a.py": "def enrich_a(x): return x\n",
+        "enrichment_b.py": "def enrich_b(x): return x\n",
+        "enrichment_c.py": "def enrich_c(x): return x\n",
+    })
+    assert {r["module"] for r in W.unwired(repo)} == {"enrichment_c"}
+
+
+def test_literal_single_target_loop_also_resolves_exactly(repo):
+    """The single-target form `for _mod in ("a", "b"):` (no tuple-unpacking) must resolve the
+    same way as the multi-target form above."""
+    _tree(repo, {
+        "main.py": ("import importlib\n"
+                    "for _mod in (\"enrichment_a\", \"enrichment_b\"):\n"
+                    "    _m = importlib.import_module(f\"foreclosure_scraper.{_mod}\")\n"),
+        "enrichment_a.py": "def enrich_a(x): return x\n",
+        "enrichment_b.py": "def enrich_b(x): return x\n",
+        "enrichment_c.py": "def enrich_c(x): return x\n",
+    })
+    assert {r["module"] for r in W.unwired(repo)} == {"enrichment_c"}
+
+
+def test_non_literal_loop_var_still_falls_back_to_the_wildcard(repo):
+    """A for-loop whose iterable is NOT a literal tuple/list (e.g. a runtime registry/dict) can't
+    be resolved exactly -- it must keep the pre-existing wildcard behavior, not newly regress to
+    treating the loop body as reaching nothing."""
+    _tree(repo, {
+        "main.py": ("import importlib\n"
+                    "REGISTRY = compute_registry()\n"
+                    "for _mod in REGISTRY:\n"
+                    "    _m = importlib.import_module(f\"foreclosure_scraper.{_mod}\")\n"),
+        "enrichment_a.py": "def enrich_a(x): return x\n",
+    })
+    assert W.unwired(repo) == []
+
+
 # ----------------------------------------------------------------------------------------- flags
 VM_LIB = '''vm_load_env() {
   export FORECLOSURE_ROLE=vm
