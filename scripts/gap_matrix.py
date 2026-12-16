@@ -2200,11 +2200,36 @@ def checked_columns(rec: dict, pos: set[str], verdicts: dict[str, Optional[str]]
     if rec.get("land_use") or raw.get("vacant_lot"):
         out.add("vacant_lot")
     if raw.get("rod") or raw.get("liens"):
-        out |= {"liens", "lien_priority"}
+        out.add("liens")
     sweep = raw.get("rod_lien_sweep")
     if isinstance(sweep, dict) and sweep.get("status") and sweep.get("checked_at"):
         out.add("liens")          # 'screened, none found' is a check; the stamp carries its window
-    if raw.get("nc_ecourts") or raw.get("court") or raw.get("court_record"):
+    # lien_priority and child_support are DERIVED signals a step further downstream than their
+    # own applies= gate (has_rod / court_case): rod/enrich.py only ever computes lien_priority
+    # when its OWN narrow vendor coverage (cchs/aumentum/cott/kofile counties, a subset of every
+    # has_rod-gated row) finds at least one document; enrichment_case_detail._apply_court_detail /
+    # enrichment_nc_case_status_tyler._promote_court_detail only ever compute child_support after
+    # the real court-detail PAGE was fetched, a step further than merely having a court case.
+    # Found 2026-12-16 self-auditing gap_matrix: both columns used to reuse their own bare
+    # applies= predicate as their "checked" signal too (has_rod for lien_priority, court_case for
+    # child_support), which makes chk == app on every row by construction -- the column can never
+    # show a gap no matter how little of the real downstream work has happened. Live-confirmed on
+    # the board: both columns read 100% "resolved" in gap_matrix while raw.lien_priority /
+    # raw.child_support were literally never set anywhere (0 of 31,268 / 0 of 30,405 applicable
+    # rows). The correct "checked" evidence is the derived key's own presence, or (child_support
+    # only) a reliable upstream trace the detail fetch ran regardless of what it found:
+    # raw["nc_case_status"] (NC Tyler path, set unconditionally once a case is captured, before
+    # _promote_court_detail even runs) or raw["court_record_url"] (both paths, set only when the
+    # case-detail page was actually fetched and parsed as a real case, not merely requested).
+    # rod/enrich.py has no equivalent "searched, found zero docs" stamp for lien_priority -- a row
+    # it searched-and-found-nothing on is indistinguishable from one it never reached at all, so
+    # this undercounts "checked" there exactly the same documented way this file's own "What this
+    # does not measure" section already flags for every other roster-scope signal with no per-row
+    # negative record; it does not falsely report a gap as resolved, which is the one failure mode
+    # that matters here.
+    if _present(raw.get("lien_priority")):
+        out.add("lien_priority")
+    if raw.get("nc_case_status") or raw.get("court_record_url"):
         out.add("child_support")
     if raw.get("liensnc"):
         out.add("liensnc_posthumous_filing")

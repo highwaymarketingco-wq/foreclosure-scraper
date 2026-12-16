@@ -232,6 +232,47 @@ def test_jail_booking_screen_counts_as_checked_but_never_as_a_positive_hit():
     assert "jail_booking" in gm.checked_columns(hit, pos2, {})
 
 
+def test_child_support_checked_only_by_evidence_the_detail_fetch_ran():
+    """Found 2026-12-16 self-auditing gap_matrix: child_support's "checked" rule used to be the
+    exact same predicate as its own applies= gate (court_case: raw.nc_ecourts/court/court_record),
+    so chk == app on every row by construction -- the column could never show a gap no matter how
+    little of the real court-DETAIL fetch (a step further downstream than merely having a court
+    case) had actually run. Live-confirmed on the board: 30,405 applicable rows, 100% read
+    "resolved" in gap_matrix, 0 ever had raw.child_support (or any other court-detail field) set
+    at all. The correct evidence is a trace the detail fetch itself happened, regardless of
+    what it found: raw.nc_case_status (NC Tyler path) or raw.court_record_url (either path)."""
+    has_case_only = row(raw={"nc_ecourts": {"case_number": "26CV1"}})
+    assert "child_support" not in gm.checked_columns(has_case_only, set(), {})  # the old bug's exact shape
+
+    nc_fetched = row(raw={"nc_ecourts": {"case_number": "26CV1"}, "nc_case_status": {"status": "pending"}})
+    assert "child_support" in gm.checked_columns(nc_fetched, set(), {})         # fetched, nothing found
+
+    sc_fetched = row(raw={"court": {"case_number": "2026-CP-01-0001"},
+                           "court_record_url": "https://example.test/case/1"})
+    assert "child_support" in gm.checked_columns(sc_fetched, set(), {})         # fetched, nothing found
+
+    real_hit = row(raw={"court_record": {"x": 1}, "court_record_url": "https://example.test/case/2",
+                         "child_support": {"flag": True, "count": 1}})
+    assert "child_support" in gm.checked_columns(real_hit, set(), {})          # a real hit is still checked
+
+
+def test_lien_priority_checked_only_by_its_own_key_not_the_bare_has_rod_gate():
+    """Found 2026-12-16 self-auditing gap_matrix: lien_priority's "checked" rule used to be the
+    exact same bare predicate as its own applies= gate (has_rod: raw.rod/raw.liens), so chk ==
+    app on every row by construction. rod/enrich.py only ever computes lien_priority for its own
+    narrow vendor coverage (cchs/aumentum/cott/kofile counties, a subset of every has_rod-gated
+    row) AND only when it found at least one document -- live-confirmed 31,268 applicable rows,
+    100% read "resolved" in gap_matrix, 0 ever had raw.lien_priority set. liens itself is
+    unaffected (its own applies= is "all rows", not has_rod, so the shared has_rod line staying
+    unconditional for liens alone is correct and untouched here)."""
+    has_rod_only = row(raw={"rod": {"docs": []}})
+    assert "lien_priority" not in gm.checked_columns(has_rod_only, set(), {})  # the old bug's exact shape
+    assert "liens" in gm.checked_columns(has_rod_only, set(), {})             # liens' own rule is unchanged
+
+    real_hit = row(raw={"rod": {"docs": [1]}, "lien_priority": {"rank": 1, "position": "first"}})
+    assert "lien_priority" in gm.checked_columns(real_hit, set(), {})
+
+
 def test_tax_status_known_ignores_state_income_lien():
     assert gm.tax_status_known({"nc_ptscloud_delinquent_tax": {"x": 1}})
     assert gm.tax_status_known({"rutherford_tax": {"x": 1}})
