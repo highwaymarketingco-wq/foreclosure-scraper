@@ -1,16 +1,16 @@
 {
- "generated": "2026-11-06 17:27 EST",
- "commit": "60181489",
+ "generated": "2026-12-16 04:24 GMT",
+ "commit": "88e89ccc8",
  "fingerprint": {
   "inputs": {
    "docs/walls_register.json": "fe0651e20d9ef95d",
-   "docs/county_records/county_records_matrix.json": "48adb93a841480ac",
+   "docs/county_records/county_records_matrix.json": "09479a6ce0145430",
    "docs/county_records/nc_rod_platform_clusters.md": "a4f5831e7c7cbb9d",
    "docs/county_records/sc_rod_platform_clusters.md": "a1031bf224f1ac1c",
    "docs/new_sources_2026-10-07_contact_and_facts.json": "aa5cddac3cb79e06",
    "docs/new_sources_2026-10-07_distress.json": "7572dfc70ff761f3",
    "docs/new_sources_2026-10-07_liens_courts.json": "78c80420b0cb1aa0",
-   "docs/gap_matrix/declined_registry.json": "86e9091d6b7afe93",
+   "docs/gap_matrix/declined_registry.json": "3a6fada6191b8039",
    "docs/gap_matrix/gap_matrix_2026-10-07.json": "321e8b5f9780fb4d",
    "docs/gap_matrix/gap_matrix_2026-10-09.json": "a20f3554f4355869",
    "docs/gap_matrix/gap_matrix_2026-10-16.json": "9c009b312dd7afcd",
@@ -25,7 +25,19 @@
    "docs/gap_matrix/gap_matrix_2026-10-28.json": "45bddf0d13bb66b2",
    "docs/gap_matrix/gap_matrix_2026-11-03.json": "a35fa4541a9e2841",
    "docs/gap_matrix/gap_matrix_2026-11-04.json": "e8bf42e1386d7d5a",
-   "docs/gap_matrix/county_signal_coverage_2026-11-04.csv": "c9b6b3990746a005"
+   "docs/gap_matrix/gap_matrix_2026-11-12.json": "d91359c122a593f1",
+   "docs/gap_matrix/gap_matrix_2026-11-15.json": "1834d54ca139bd96",
+   "docs/gap_matrix/gap_matrix_2026-11-16.json": "c5d1e4af407d6cf3",
+   "docs/gap_matrix/gap_matrix_2026-11-17.json": "141e79b9b195e31b",
+   "docs/gap_matrix/gap_matrix_2026-11-18.json": "a767806875b8baf8",
+   "docs/gap_matrix/gap_matrix_2026-11-19.json": "ddb288dd8dcd14d4",
+   "docs/gap_matrix/gap_matrix_2026-11-20.json": "e766c0c79d365b35",
+   "docs/gap_matrix/gap_matrix_2026-11-23.json": "4794c932a06febb0",
+   "docs/gap_matrix/gap_matrix_2026-11-24.json": "65559c257c4665da",
+   "docs/gap_matrix/gap_matrix_2026-11-28.json": "996a4de0064461f7",
+   "docs/gap_matrix/gap_matrix_2026-11-29.json": "fe7a0c931a0722e6",
+   "docs/gap_matrix/gap_matrix_2026-12-11.json": "87c337f86d51d994",
+   "docs/gap_matrix/county_signal_coverage_2026-12-11.csv": "16463e356072687a"
   },
   "adapters": [
    "NC|Alamance|nc_cott_v4|FORECLOSURE_NC_COTT_ROD|off",
@@ -148,117 +160,177 @@
   {
    "path": "docs/walls_register.json",
    "sha": "fe0651e20d9ef95d",
-   "date": "2026-10-11"
+   "date": "2026-11-12"
   },
   {
    "path": "docs/county_records/county_records_matrix.json",
-   "sha": "48adb93a841480ac",
-   "date": "2026-10-24"
+   "sha": "09479a6ce0145430",
+   "date": "2026-11-17"
   },
   {
    "path": "docs/county_records/nc_rod_platform_clusters.md",
    "sha": "a4f5831e7c7cbb9d",
-   "date": "2026-10-09"
+   "date": "2026-11-12"
   },
   {
    "path": "docs/county_records/sc_rod_platform_clusters.md",
    "sha": "a1031bf224f1ac1c",
-   "date": "2026-10-07"
+   "date": "2026-11-12"
   },
   {
    "path": "docs/new_sources_2026-10-07_contact_and_facts.json",
    "sha": "aa5cddac3cb79e06",
-   "date": "2026-10-07"
+   "date": "2026-11-12"
   },
   {
    "path": "docs/new_sources_2026-10-07_distress.json",
    "sha": "7572dfc70ff761f3",
-   "date": "2026-10-08"
+   "date": "2026-11-12"
   },
   {
    "path": "docs/new_sources_2026-10-07_liens_courts.json",
    "sha": "78c80420b0cb1aa0",
-   "date": "2026-10-08"
+   "date": "2026-11-12"
   },
   {
    "path": "docs/gap_matrix/declined_registry.json",
-   "sha": "86e9091d6b7afe93",
-   "date": "2026-10-24"
+   "sha": "3a6fada6191b8039",
+   "date": "2026-11-29"
   },
   {
    "path": "docs/gap_matrix/gap_matrix_2026-10-07.json",
    "sha": "321e8b5f9780fb4d",
-   "date": "2026-10-07"
+   "date": "2026-11-12"
   },
   {
    "path": "docs/gap_matrix/gap_matrix_2026-10-09.json",
    "sha": "a20f3554f4355869",
-   "date": "2026-10-09"
+   "date": "2026-11-12"
   },
   {
    "path": "docs/gap_matrix/gap_matrix_2026-10-16.json",
    "sha": "9c009b312dd7afcd",
-   "date": "2026-10-16"
+   "date": "2026-11-12"
   },
   {
    "path": "docs/gap_matrix/gap_matrix_2026-10-17.json",
    "sha": "da7bc641995b1d36",
-   "date": "2026-10-17"
+   "date": "2026-11-12"
   },
   {
    "path": "docs/gap_matrix/gap_matrix_2026-10-18.json",
    "sha": "6879ea62de6d37cc",
-   "date": "2026-10-19"
+   "date": "2026-11-12"
   },
   {
    "path": "docs/gap_matrix/gap_matrix_2026-10-19.json",
    "sha": "713bb14ca8d6847d",
-   "date": "2026-10-19"
+   "date": "2026-11-12"
   },
   {
    "path": "docs/gap_matrix/gap_matrix_2026-10-20.json",
    "sha": "b2c564d4b73b2918",
-   "date": "2026-10-20"
+   "date": "2026-11-12"
   },
   {
    "path": "docs/gap_matrix/gap_matrix_2026-10-21.json",
    "sha": "90c3e7cad907f878",
-   "date": "2026-10-21"
+   "date": "2026-11-12"
   },
   {
    "path": "docs/gap_matrix/gap_matrix_2026-10-22.json",
    "sha": "54c132af6fbd1149",
-   "date": "2026-10-22"
+   "date": "2026-11-12"
   },
   {
    "path": "docs/gap_matrix/gap_matrix_2026-10-23.json",
    "sha": "d34a8f9a5d8727b0",
-   "date": "2026-10-23"
+   "date": "2026-11-12"
   },
   {
    "path": "docs/gap_matrix/gap_matrix_2026-10-24.json",
    "sha": "0e63df8a7792956b",
-   "date": "2026-10-24"
+   "date": "2026-11-12"
   },
   {
    "path": "docs/gap_matrix/gap_matrix_2026-10-28.json",
    "sha": "45bddf0d13bb66b2",
-   "date": "2026-10-28"
+   "date": "2026-11-12"
   },
   {
    "path": "docs/gap_matrix/gap_matrix_2026-11-03.json",
    "sha": "a35fa4541a9e2841",
-   "date": "2026-11-03"
+   "date": "2026-11-12"
   },
   {
    "path": "docs/gap_matrix/gap_matrix_2026-11-04.json",
    "sha": "e8bf42e1386d7d5a",
-   "date": "2026-11-04"
+   "date": "2026-11-12"
   },
   {
-   "path": "docs/gap_matrix/county_signal_coverage_2026-11-04.csv",
-   "sha": "c9b6b3990746a005",
-   "date": "2026-11-04 17:02 (file time)"
+   "path": "docs/gap_matrix/gap_matrix_2026-11-12.json",
+   "sha": "d91359c122a593f1",
+   "date": "2026-11-12"
+  },
+  {
+   "path": "docs/gap_matrix/gap_matrix_2026-11-15.json",
+   "sha": "1834d54ca139bd96",
+   "date": "2026-11-15"
+  },
+  {
+   "path": "docs/gap_matrix/gap_matrix_2026-11-16.json",
+   "sha": "c5d1e4af407d6cf3",
+   "date": "2026-11-17"
+  },
+  {
+   "path": "docs/gap_matrix/gap_matrix_2026-11-17.json",
+   "sha": "141e79b9b195e31b",
+   "date": "2026-11-17"
+  },
+  {
+   "path": "docs/gap_matrix/gap_matrix_2026-11-18.json",
+   "sha": "a767806875b8baf8",
+   "date": "2026-11-19"
+  },
+  {
+   "path": "docs/gap_matrix/gap_matrix_2026-11-19.json",
+   "sha": "ddb288dd8dcd14d4",
+   "date": "2026-11-20"
+  },
+  {
+   "path": "docs/gap_matrix/gap_matrix_2026-11-20.json",
+   "sha": "e766c0c79d365b35",
+   "date": "2026-11-20"
+  },
+  {
+   "path": "docs/gap_matrix/gap_matrix_2026-11-23.json",
+   "sha": "4794c932a06febb0",
+   "date": "2026-11-23"
+  },
+  {
+   "path": "docs/gap_matrix/gap_matrix_2026-11-24.json",
+   "sha": "65559c257c4665da",
+   "date": "2026-11-24"
+  },
+  {
+   "path": "docs/gap_matrix/gap_matrix_2026-11-28.json",
+   "sha": "996a4de0064461f7",
+   "date": "2026-11-29"
+  },
+  {
+   "path": "docs/gap_matrix/gap_matrix_2026-11-29.json",
+   "sha": "fe7a0c931a0722e6",
+   "date": "2026-11-29"
+  },
+  {
+   "path": "docs/gap_matrix/gap_matrix_2026-12-11.json",
+   "sha": "87c337f86d51d994",
+   "date": "2026-12-11 19:43 (file time)"
+  },
+  {
+   "path": "docs/gap_matrix/county_signal_coverage_2026-12-11.csv",
+   "sha": "16463e356072687a",
+   "date": "2026-12-11 19:43 (file time)"
   }
  ],
  "run_meta": {
