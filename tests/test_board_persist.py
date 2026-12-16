@@ -602,3 +602,125 @@ def test_on_batch_still_folds_an_alias_touched_row_against_an_already_flushed_on
     assert len(merged) == 1 + len(padding), "the aliased pair must fold into ONE row"
     folded = [li for li in merged if li.parcel_id == "3600000001"]
     assert len(folded) == 1
+
+
+# --------------------------------------------------------------------------
+# StagedBatchWriter / iter_staged_rows (2026-12-16, Phase 0 of the full streaming
+# restructuring): the disk-staging primitive an on_batch callback can use to persist
+# merge_prior_board's chunks without holding a second full-length reference to them --
+# written to prove round-trip fidelity and lifecycle correctness BEFORE anything in
+# main.py is wired to depend on it.
+# --------------------------------------------------------------------------
+
+def test_staged_batches_round_trip_in_order(tmp_path):
+    path = tmp_path / "staged.json.gz"
+    batches = [
+        [_li(street_address="1 Main St", zip_code="28801")],
+        [_li(street_address="2 Oak St", zip_code="28802"),
+         _li(street_address="3 Elm St", zip_code="28803")],
+        [_li(street_address="4 Pine St", zip_code="28804")],
+    ]
+    w = bp.StagedBatchWriter(path)
+    for batch in batches:
+        w.append(batch)
+    w.close()
+
+    expected_keys = [li.dedupe_key() for batch in batches for li in batch]
+    read_back = list(bp.iter_staged_rows(path))
+    assert [li.dedupe_key() for li in read_back] == expected_keys
+    assert [li.street_address for li in read_back] == [
+        "1 Main St", "2 Oak St", "3 Elm St", "4 Pine St",
+    ]
+
+
+def test_staged_batches_handles_empty_batches_mixed_with_real_ones(tmp_path):
+    """append([]) must be a true no-op -- no stray comma, no phantom row."""
+    path = tmp_path / "staged.json.gz"
+    w = bp.StagedBatchWriter(path)
+    w.append([])
+    w.append([_li(street_address="1 Main St", zip_code="28801")])
+    w.append([])
+    w.append([_li(street_address="2 Oak St", zip_code="28802")])
+    w.append([])
+    w.close()
+    read_back = list(bp.iter_staged_rows(path))
+    assert [li.street_address for li in read_back] == ["1 Main St", "2 Oak St"]
+
+
+def test_staged_batches_writer_closed_with_zero_batches_is_a_valid_empty_file(tmp_path):
+    path = tmp_path / "staged.json.gz"
+    w = bp.StagedBatchWriter(path)
+    w.close()
+    assert path.exists()
+    assert list(bp.iter_staged_rows(path)) == []
+
+
+def test_staged_batches_one_row_per_batch_still_reassembles(tmp_path):
+    """batch_size=1 is the on_batch extreme merge_prior_board's own tests already use --
+    pin that the writer's inter-batch comma handling is correct at that extreme too, not
+    just within a single multi-row batch."""
+    path = tmp_path / "staged.json.gz"
+    rows = [_li(street_address=f"{i} Filler Rd", zip_code="28801") for i in range(12)]
+    w = bp.StagedBatchWriter(path)
+    for li in rows:
+        w.append([li])
+    w.close()
+    read_back = list(bp.iter_staged_rows(path))
+    assert [li.dedupe_key() for li in read_back] == [li.dedupe_key() for li in rows]
+
+
+def test_staged_batches_append_after_close_raises(tmp_path):
+    path = tmp_path / "staged.json.gz"
+    w = bp.StagedBatchWriter(path)
+    w.close()
+    with pytest.raises(RuntimeError):
+        w.append([_li(street_address="1 Main St", zip_code="28801")])
+
+
+def test_staged_batches_abort_discards_the_file(tmp_path):
+    path = tmp_path / "staged.json.gz"
+    w = bp.StagedBatchWriter(path)
+    w.append([_li(street_address="1 Main St", zip_code="28801")])
+    w.abort()
+    assert not path.exists()
+    # idempotent -- a second abort(), or an abort() after close() elsewhere, must not raise
+    w.abort()
+
+
+def test_staged_batches_close_is_idempotent(tmp_path):
+    path = tmp_path / "staged.json.gz"
+    w = bp.StagedBatchWriter(path)
+    w.append([_li(street_address="1 Main St", zip_code="28801")])
+    w.close()
+    w.close()  # must not raise, must not touch the already-published file
+    assert [li.street_address for li in bp.iter_staged_rows(path)] == ["1 Main St"]
+
+
+def test_staged_batches_creates_parent_directory(tmp_path):
+    path = tmp_path / "nested" / "dir" / "staged.json.gz"
+    w = bp.StagedBatchWriter(path)
+    w.append([_li(street_address="1 Main St", zip_code="28801")])
+    w.close()
+    assert path.exists()
+    assert [li.street_address for li in bp.iter_staged_rows(path)] == ["1 Main St"]
+
+
+def test_staged_batches_file_is_strictly_valid_json_not_just_leniently_parseable(tmp_path):
+    """board_parts._iter_array (iter_staged_rows' own reader) tolerates a missing comma
+    between elements -- it decodes whatever object starts at the next non-skip character
+    and does not care whether a separator preceded it. That means the round-trip tests
+    above would NOT catch a writer that forgets a comma between batches: this file's
+    on-disk bytes must still be real, standard json.loads()-valid JSON (matching
+    checkpoint._write_rows_gz's own format), since nothing else reading this file gets
+    to rely on our reader's leniency."""
+    import gzip as _gzip
+    path = tmp_path / "staged.json.gz"
+    w = bp.StagedBatchWriter(path)
+    w.append([_li(street_address="1 Main St", zip_code="28801")])
+    w.append([_li(street_address="2 Oak St", zip_code="28802"),
+               _li(street_address="3 Elm St", zip_code="28803")])
+    w.close()
+    with _gzip.open(path, "rt", encoding="utf-8") as fh:
+        text = fh.read()
+    parsed = json.loads(text)  # raises if the comma/bracket placement is actually wrong
+    assert [row["street_address"] for row in parsed] == ["1 Main St", "2 Oak St", "3 Elm St"]

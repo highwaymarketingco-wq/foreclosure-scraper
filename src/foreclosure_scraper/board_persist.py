@@ -128,8 +128,11 @@ web_artifact.py, which this module imports directly) and the existing
 """
 from __future__ import annotations
 
+import gzip
+import json
 import os
 import re
+import tempfile
 import traceback
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -1523,3 +1526,89 @@ def merge_prior_board_streaming(
             yield batch
 
     return _batches(), stats
+
+
+class StagedBatchWriter:
+    """Writes ``on_batch``'s chunks to one gzipped JSON array on disk, one batch at a time, so
+    a caller that wants every merged row back later (e.g. ``main.py`` right before ``validate()``)
+    does not have to keep its own second full-length reference to them alive for however long
+    ``merge_prior_board``'s own flushing takes -- the rows live on disk between the two instead
+    of in two places in memory at once. Same on-disk shape as ``checkpoint._write_rows_gz``'s
+    ``board.json.gz`` (one gzipped JSON array), so :func:`iter_staged_rows` below is a thin
+    wrapper over the already-proven ``board_parts.iter_gz_rows`` -- nothing new on the read side.
+
+    Usage::
+
+        w = StagedBatchWriter(path)
+        try:
+            for batch in chunks:
+                w.append(batch)
+            w.close()
+        except BaseException:
+            w.abort()
+            raise
+
+    A writer that is never ``close()``'d leaves no file at ``path`` -- the temp file stays
+    unpublished (and should be cleaned up via ``abort()``), the same crash-safety shape as
+    ``checkpoint.save()``'s temp-file-plus-``os.replace`` pattern.
+    """
+
+    def __init__(self, path: Path | str):
+        self.path = Path(path)
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        fd, self._tmp = tempfile.mkstemp(dir=self.path.parent, suffix=".tmp")
+        os.close(fd)
+        self._fh = gzip.open(self._tmp, "wt", encoding="utf-8")
+        self._fh.write("[")
+        self._wrote_any = False
+        self._closed = False
+
+    def append(self, listings: list[Listing]) -> None:
+        """Write one batch. A no-op for an empty batch. Raises if called after close()/abort()."""
+        if self._closed:
+            raise RuntimeError("StagedBatchWriter.append() called after close()/abort()")
+        for li in listings:
+            if self._wrote_any:
+                self._fh.write(", ")
+            self._fh.write(json.dumps(li.model_dump(mode="json")))
+            self._wrote_any = True
+
+    def close(self) -> None:
+        """Finish the array and atomically publish the file at ``self.path``. Idempotent."""
+        if self._closed:
+            return
+        self._closed = True
+        try:
+            self._fh.write("]")
+            self._fh.close()
+            os.replace(self._tmp, self.path)
+        except BaseException:
+            try:
+                os.unlink(self._tmp)
+            except OSError:
+                pass
+            raise
+
+    def abort(self) -> None:
+        """Discard the staged file without publishing it. Idempotent; safe after close()."""
+        if not self._closed:
+            self._closed = True
+            try:
+                self._fh.close()
+            except Exception:  # noqa: BLE001 - best-effort close before deleting the temp file
+                pass
+        try:
+            os.unlink(self._tmp)
+        except OSError:
+            pass
+
+
+def iter_staged_rows(path: Path | str) -> Iterator[Listing]:
+    """Stream back a file written by :class:`StagedBatchWriter`, as ``Listing``s, one row at a
+    time (constant memory) -- the same ``share_row`` key/value interning ``checkpoint.load()``
+    and ``merge_prior_board()`` already use on every other board re-read, so this costs no more
+    per row than either of those."""
+    from .board_parts import iter_gz_rows
+    key_cache: dict = {}
+    for rec in iter_gz_rows(path):
+        yield Listing.model_validate(share_row(rec, key_cache))
