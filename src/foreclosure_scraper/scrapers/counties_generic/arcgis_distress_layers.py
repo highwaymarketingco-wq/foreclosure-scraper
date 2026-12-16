@@ -1524,6 +1524,17 @@ class ArcgisDistressLayers(BaseScraper):
         # as Clinton/Lincoln: losing this one layer must not discard the other
         # 29 (2026-12-06's run lost a 226,162-row Greenville layer plus
         # everything else to exactly this kind of single-host failure).
+        #
+        # columbia_code_vacant_boarded/columbia_code_demolition added
+        # 2026-12-15: both hard-fail with HTTP 400 "'outFields' parameter is
+        # invalid" -- a schema drift on Columbia's host, reproduced
+        # identically across 2 independent runs. greenville_city_demolition_
+        # permits added same day: ConnectTimeout, also reproduced 2/2. All
+        # three were previously untolerated and PartialHarvest discarded the
+        # other 24 live layers' rows every single run (confirmed twice in a
+        # row: "lost columbia_code_demolition, columbia_code_vacant_boarded,
+        # greenville_city_demolition_permits (24/29)", scraped/kept 0 both
+        # times despite 24 layers logging real leads moments earlier).
         guard = LayerHarvest(
             self.slug, [lay.slug for lay in LAYERS],
             tolerate=("laurens_county_owned", "pickens_county_owned",
@@ -1531,7 +1542,9 @@ class ArcgisDistressLayers(BaseScraper):
                       "durham_open_code_violations",
                       "rockhill_code_housing", "rockhill_code_demolition",
                       "rockhill_code_exterior_major",
-                      "new_hanover_demolition_permits"),
+                      "new_hanover_demolition_permits",
+                      "columbia_code_vacant_boarded", "columbia_code_demolition",
+                      "greenville_city_demolition_permits"),
             attempts=3)
         async with client(timeout=45.0) as c:
             with guard:
