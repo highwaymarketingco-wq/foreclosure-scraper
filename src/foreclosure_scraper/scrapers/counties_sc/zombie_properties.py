@@ -46,7 +46,7 @@ ListingType: DISTRESSED
 from __future__ import annotations
 
 import asyncio
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from typing import Iterable
 
 import structlog
@@ -66,6 +66,21 @@ _SALE_TYPES = {
 }
 
 ZOMBIE_AGE_MONTHS = 12
+
+
+def _naive_utc(dt: datetime) -> datetime:
+    """Normalize a Listing.first_seen value to naive UTC. Board rows mix
+    naive and timezone-aware first_seen values (Listing.first_seen defaults
+    to the naive datetime.utcnow(), but a value parsed back from JSON can
+    carry an explicit offset depending on how/when that row was written) --
+    confirmed live in production (2026-12-16 full-pipeline run): TypeError:
+    can't compare offset-naive and offset-aware datetimes, inside this
+    scraper's own first_seen<->first_seen and first_seen<->now comparisons.
+    Normalizing every first_seen to naive UTC the instant it's read, before
+    any comparison, fixes every comparison site in this function at once."""
+    if dt.tzinfo is not None:
+        return dt.astimezone(timezone.utc).replace(tzinfo=None)
+    return dt
 
 
 def _iter_board_listings():
@@ -130,8 +145,10 @@ class ZombieProperties(BaseScraper):
                 f = facts.setdefault(listing.dedupe_key(), [False, None, False, False])
                 if listing.listing_type == ListingType.LIS_PENDENS:
                     f[0] = True
-                    if listing.first_seen and (f[1] is None or listing.first_seen < f[1]):
-                        f[1] = listing.first_seen
+                    if listing.first_seen:
+                        fs = _naive_utc(listing.first_seen)
+                        if f[1] is None or fs < f[1]:
+                            f[1] = fs
                 if listing.listing_type in _SALE_TYPES:
                     f[2] = True
                 if (listing.auction_status or "").lower() in TERMINAL_AUCTION_STATUSES:

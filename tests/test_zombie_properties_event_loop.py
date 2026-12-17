@@ -27,7 +27,7 @@ returned; on the fix it increments throughout.
 from __future__ import annotations
 
 import asyncio
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from unittest.mock import patch
 
 import pytest
@@ -140,3 +140,21 @@ async def test_the_board_is_streamed_never_loaded_whole():
         out = await ZombieProperties().fetch()
     assert it.call_count == 2                       # pass 1 (facts) and pass 2 (base rows of zombie keys only)
     assert len(out) == 1 and out[0].street_address == "1 Slow Lane Extended"
+
+
+@pytest.mark.asyncio
+async def test_handles_timezone_aware_first_seen_without_raising():
+    """Regression for the live production bug (2026-12-16 full-pipeline
+    run): TypeError: can't compare offset-naive and offset-aware datetimes.
+    Listing.first_seen defaults to naive datetime.utcnow(), but a board row
+    whose first_seen was parsed back from JSON with an explicit UTC offset
+    is timezone-aware -- this scraper's own now/cutoff (also naive
+    utcnow()) must not blow up comparing against it, and the aware value
+    must still be treated as genuinely old."""
+    old_aware = datetime.now(timezone.utc) - timedelta(days=400)
+    board = [_li(parcel_id="A1", street_address="1 Aware Ave", first_seen=old_aware)]
+    with patch(_ITER, side_effect=lambda: iter(board)):
+        out = await ZombieProperties().fetch()
+    assert len(out) == 1
+    assert out[0].street_address == "1 Aware Ave"
+    assert out[0].raw["zombie_property"]["months_stalled"] >= 12
