@@ -364,7 +364,15 @@ class ScDorTaxLienScraper(BaseScraper):
             log.warning("sc_dor_lien.no_playwright")
             return []
 
-        all_rows: list[dict[str, Any]] = []
+        # 2026-12-17 fix: bank into self.partial as each pair completes, not
+        # a local list -- confirmed live in production (scraper.timeout with
+        # no salvage) that the 150-pair sweep was hitting its own 1200s
+        # timeout_s with rows only in a local `all_rows` list, so
+        # base_scraper had nothing to salvage and the run shipped 0 instead
+        # of whatever prefix of the sweep had completed. Same pattern as
+        # wnc_rod_foreclosure_starts.py's self.partial fix.
+        seen_ids: set[str] = set()
+        raw_row_count = 0
         async with async_playwright() as p:
             browser = await p.chromium.launch(headless=True)
             page = await browser.new_page()
@@ -385,25 +393,22 @@ class ScDorTaxLienScraper(BaseScraper):
                         if pair_rows:
                             log.info("sc_dor_lien.pair_done", first=first, last=last,
                                      rows=len(pair_rows))
-                        all_rows.extend(pair_rows)
+                        raw_row_count += len(pair_rows)
+                        for row in pair_rows:
+                            lien_id = row.get("lien_id")
+                            if lien_id and lien_id in seen_ids:
+                                continue
+                            if lien_id:
+                                seen_ids.add(lien_id)
+                            li = _row_to_listing(row, self.slug)
+                            if li:
+                                self.partial.append(li)
                         await page.wait_for_timeout(int(_SEARCH_BETWEEN_DELAY_S * 1000))
             except Exception as exc:  # noqa: BLE001
                 log.warning("sc_dor_lien.fetch_failed", error=str(exc)[:200])
             finally:
                 await browser.close()
 
-        seen_ids: set[str] = set()
-        results: list[Listing] = []
-        for row in all_rows:
-            lien_id = row.get("lien_id")
-            if lien_id and lien_id in seen_ids:
-                continue
-            if lien_id:
-                seen_ids.add(lien_id)
-            li = _row_to_listing(row, self.slug)
-            if li:
-                results.append(li)
-
-        log.info("sc_dor_lien.done", raw_rows=len(all_rows),
-                  unique_liens=len(seen_ids), in_footprint=len(results))
-        return results
+        log.info("sc_dor_lien.done", raw_rows=raw_row_count,
+                  unique_liens=len(seen_ids), in_footprint=len(self.partial))
+        return self.partial
