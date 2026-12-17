@@ -1,19 +1,19 @@
 {
  "buckets": 2,
  "counts": {
-  "confirmed": 4874,
-  "refuted": 6463,
+  "confirmed": 4872,
+  "refuted": 6465,
   "rows": 11926,
   "stale": 549,
   "unconfirmed": 40,
   "wall": 0
  },
- "generated_at": "2026-12-17T14:01:49Z",
+ "generated_at": "2026-12-17T14:25:10Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-17T14:01:48Z",
+  "at": "2026-12-17T14:25:10Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
@@ -24,15 +24,15 @@
    },
    "requests": {
     "gis.buncombecounty.org": 4,
+    "gis.charlottenc.gov": 88,
     "gis.gastoncountync.gov": 56,
     "gisweb.hendersoncountync.gov": 1,
     "maps.spartanburgcounty.org": 49,
-    "portal-nc.tylertech.cloud": 38,
+    "portal-nc.tylertech.cloud": 41,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
-    "roster:cc.southernsoftware.com": 1,
     "roster:cherokee-so-sc.zuercherportal.com": 1,
-    "roster:forsythsheriffnc.policetocitizen.com": 1,
+    "roster:jail.richlandcountysc.gov": 1,
     "roster:laurens-911-sc.zuercherportal.com": 1,
     "roster:lexingtonsheriffsc.policetocitizen.com": 1,
     "roster:oconee-so-sc.zuercherportal.com": 1,
@@ -45,13 +45,18 @@
     "www.courtlistener.com": 2
    }
   },
-  "result": {},
-  "seconds": 521,
+  "result": {
+   "checked": 44,
+   "confirmed": 5,
+   "refuted": 39
+  },
+  "seconds": 692,
   "selection": {
    "applies": 12078,
+   "due_ttl": 44,
    "not_due_retry": 43,
    "not_due_retry_transient": 3,
-   "not_due_ttl": 12032
+   "not_due_ttl": 11988
   },
   "source": null,
   "tier": null
@@ -62,17 +67,17 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 6578899,
+   "bytes": 6581527,
    "file": "000.json",
    "rows": 5836,
-   "sha256": "0500bb9bd8b041caf640b2f571577af4d644c157eae11a66984d822214c05f27"
+   "sha256": "129fc66a71551529aed3ad321362c2cae6e43f0ede15cb105ba26c2ced6357be"
   },
   {
    "bucket": 1,
-   "bytes": 6870899,
+   "bytes": 6873679,
    "file": "001.json",
    "rows": 6090,
-   "sha256": "fde855a9f8f6757df94c987ff7a9ef32fea6c5e4b19c1ae6b842a9b3cdcd8927"
+   "sha256": "3d1f8795ea3c5f9af190e0ad37c84ca442193e13e0628cf6d09205740bddd3ea"
   }
  ],
  "signal": "code_enforcement",

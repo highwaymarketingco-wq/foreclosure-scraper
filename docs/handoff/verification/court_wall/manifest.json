@@ -3,17 +3,17 @@
  "counts": {
   "confirmed": 0,
   "refuted": 0,
-  "rows": 11008,
+  "rows": 11058,
   "stale": 0,
   "unconfirmed": 0,
-  "wall": 11008
+  "wall": 11058
  },
- "generated_at": "2026-12-17T14:01:53Z",
+ "generated_at": "2026-12-17T14:25:17Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-17T14:01:53Z",
+  "at": "2026-12-17T14:25:16Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
@@ -24,15 +24,15 @@
    },
    "requests": {
     "gis.buncombecounty.org": 4,
+    "gis.charlottenc.gov": 88,
     "gis.gastoncountync.gov": 56,
     "gisweb.hendersoncountync.gov": 1,
     "maps.spartanburgcounty.org": 49,
-    "portal-nc.tylertech.cloud": 38,
+    "portal-nc.tylertech.cloud": 41,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
-    "roster:cc.southernsoftware.com": 1,
     "roster:cherokee-so-sc.zuercherportal.com": 1,
-    "roster:forsythsheriffnc.policetocitizen.com": 1,
+    "roster:jail.richlandcountysc.gov": 1,
     "roster:laurens-911-sc.zuercherportal.com": 1,
     "roster:lexingtonsheriffsc.policetocitizen.com": 1,
     "roster:oconee-so-sc.zuercherportal.com": 1,
@@ -49,25 +49,25 @@
    "checked": 50,
    "wall": 50
   },
-  "seconds": 521,
+  "seconds": 692,
   "selection": {
    "applies": 12894,
-   "due_new": 1307,
-   "not_due_ttl": 11587
+   "due_new": 1257,
+   "not_due_ttl": 11637
   },
   "source": null,
   "tier": null
  },
- "rows": 11008,
+ "rows": 11058,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 8325893,
+   "bytes": 8364043,
    "file": "000.json",
-   "rows": 11008,
-   "sha256": "ff46155813e9825c029338bb201ba746ce7d119cb12bcc9ac9c85ec5e8131aa6"
+   "rows": 11058,
+   "sha256": "4433adf67f3f3e413dec7df71eb8240e0255646079d47cfe14b2ecf1dedaeafa"
   }
  ],
  "signal": "court_wall",
