@@ -1,7 +1,10 @@
 """scripts/recover_vm_local_patches.py: the VM-local-enrichment recovery diff (2026-12-17).
 
-Exercises build_patches() directly against two small, real board directories, loaded via
-load_board() -- the exact same path the real tool uses -- rather than through the git-archive
+Exercises build_patches() directly against two small, real board directories, streamed via
+board_stream.iter_board_rows_with_detail() -- the exact same path the real tool uses (see that
+module's own docstring for why: a full load_board()-based version of this script climbed past
+40GB RSS on VM1's real ~935K-row board and forced an emergency kill; the streaming + scoped-
+fields rewrite is what made a second attempt safe) -- rather than through the git-archive
 wrapper (thin enough to trust once syntax-checked; see _export_baseline, a two-line subprocess
 wrapper with nothing of its own to get wrong).
 
@@ -102,13 +105,13 @@ def test_an_existing_raw_key_overwritten_with_a_new_value_is_patched_not_merged_
     row = _listing()
     _write_baseline(baseline_docs, [row])
     key = row.dedupe_key()
-    _enrich(baseline_docs, {key: {"raw": {"calc": {"assessed": 100}}}})
+    _enrich(baseline_docs, {key: {"raw": {"gis": {"assessed": 100}}}})
 
     shutil.copytree(baseline_docs, current_docs)
-    _enrich(current_docs, {key: {"raw": {"calc": {"assessed": 250}}}})
+    _enrich(current_docs, {key: {"raw": {"gis": {"assessed": 250}}}})
 
     patches, report = recover.build_patches(current_docs, baseline_docs)
-    assert patches[key]["raw"] == {"calc": {"assessed": 250}}
+    assert patches[key]["raw"] == {"gis": {"assessed": 250}}
 
 
 def test_a_raw_key_removed_in_current_is_reported_but_not_patched(tmp_path):
@@ -128,6 +131,28 @@ def test_a_raw_key_removed_in_current_is_reported_but_not_patched(tmp_path):
     patches, report = recover.build_patches(current_docs, baseline_docs)
     assert key not in patches  # calc unchanged, deed_chain gone -- merge can't express delete
     assert report["removed_raw_keys_not_patched"] == {"deed_chain": 1}
+
+
+def test_an_out_of_scope_raw_key_is_never_patched_or_reported_removed(tmp_path):
+    """The whole point of _SCOPED_RAW_KEYS: a raw key none of the 8 known wrappers write
+    (e.g. "vision", a real LAZY_DETAIL_KEYS entry this recovery deliberately does not need --
+    see MEMORY in the module docstring) must be invisible to this tool entirely, whether it
+    changes, is added, or disappears. Catching it as a false "removed" key (it is untracked,
+    not actually removed) would be exactly the bug _scoped() on BOTH sides exists to avoid."""
+    baseline_docs = tmp_path / "baseline" / "docs"
+    current_docs = tmp_path / "current" / "docs"
+    row = _listing()
+    _write_baseline(baseline_docs, [row])
+    key = row.dedupe_key()
+    _enrich(baseline_docs, {key: {"raw": {"vision": {"note": "old"}}}})
+
+    _write_baseline(current_docs, [row])  # current never got `vision` at all
+    _enrich(current_docs, {key: {"raw": {"gis": {"owner": "Jane Doe"}}}})  # one real change
+
+    patches, report = recover.build_patches(current_docs, baseline_docs)
+    assert patches[key]["raw"] == {"gis": {"owner": "Jane Doe"}}  # only the scoped change
+    assert "vision" not in patches[key].get("raw", {})
+    assert report["removed_raw_keys_not_patched"] == {}  # NOT {"vision": 1} -- never tracked
 
 
 def test_a_row_present_only_in_current_is_reported_as_new_not_folded_into_patches(tmp_path):

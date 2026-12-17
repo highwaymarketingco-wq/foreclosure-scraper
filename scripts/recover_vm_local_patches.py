@@ -14,26 +14,47 @@ origin's history actually agreed), then writing it in the exact shape
 sync_vm_patch_exports.py already knows how to pull and replay -- no new replay mechanism,
 just a different way of producing its input.
 
-WHAT COUNTS AS "CHANGED". For each listing present in both snapshots (matched by
-Listing.dedupe_key(), the same narrow identity patch_existing_rows() itself uses -- see its
-docstring on why that is the safe choice here, not append_new_rows()'s looser fuzzy match):
-  - Every top-level Listing field EXCEPT the identity fields that feed dedupe_key() itself
-    (source_url, street_address, city, state, zip_code, county, parcel_id, case_number -- a
-    bulk recovery pass has no business silently rewriting what identifies a row) and the
-    provenance timestamps (first_seen, last_seen -- these move on every touch regardless of
-    real content change, and including them would make EVERY row look "changed").
-  - Every top-level KEY of `raw` that exists in the CURRENT snapshot, compared by value. Only
-    top-level raw keys travel in the patch, matching patch_existing_rows()'s own MERGE
-    semantics (a raw update merges into the existing raw dict, never replaces it) -- this is
-    what lets the recovered patch combine safely with whatever the Mac's own board has grown
-    under OTHER raw keys since VM1 diverged, instead of clobbering it. A raw key removed
-    between baseline and current (present in baseline, absent now) is reported but not
+WHAT COUNTS AS "CHANGED". SCOPED, not a fully generic every-field diff (see MEMORY below for
+why): only the fields the 8 known wrappers actually write, read directly from each one's own
+source (_TOP_FIELDS/_RAW_WATCH_KEYS/_WATCH_KEYS/_SCALAR_WATCH_FIELDS literals in
+backfill_gis_attrs_boardwide.py, backfill_mecklenburg_gis_attrs.py, backfill_deed_chain_v2.py,
+backfill_mecklenburg_tax.py, backfill_greenville_tax.py, backfill_york_tax.py,
+backfill_mecklenburg_code_enforcement.py, backfill_comps.py -- see _SCOPED_TOP_FIELDS /
+_SCOPED_RAW_KEYS below for the exact union). For each listing present in both snapshots
+(matched by Listing.dedupe_key(), the same narrow identity patch_existing_rows() itself uses
+-- see its docstring on why that is the safe choice here, not append_new_rows()'s looser
+fuzzy match):
+  - Each field in _SCOPED_TOP_FIELDS that differs. street_address is deliberately NOT in this
+    set even though gis_attrs_boardwide's own _TOP_FIELDS includes it (a real, legitimate
+    fill-when-null case) -- a bulk recovery pass still has no business touching what feeds
+    dedupe_key() itself, and the trade-off is explicit: a handful of address fills from this
+    window are not recovered, while deed_chain/tax/code_enforcement/comps enrichment (the
+    actual multi-week network-cost work) is.
+  - Each key in _SCOPED_RAW_KEYS that exists in the CURRENT snapshot's raw, compared by value.
+    Only these named top-level raw keys travel in the patch, matching patch_existing_rows()'s
+    own MERGE semantics (a raw update merges into the existing raw dict, never replaces it) --
+    this is what lets the recovered patch combine safely with whatever the Mac's own board has
+    grown under OTHER raw keys since VM1 diverged, instead of clobbering it. A scoped key
+    removed between baseline and current (present in baseline, absent now) is reported but not
     patched -- merge semantics have no way to express "delete this key" and none of the 8
     wrappers in question are expected to remove enrichment they or anyone else already wrote.
 Rows in CURRENT with no match in baseline (a genuinely NEW row, not expected from this
 wrapper set but checked for) are reported, never silently folded into the patch -- patch_
 existing_rows() is for existing rows only; a real new row needs append_new_rows() instead,
 a human decision this script defers rather than guesses at.
+
+MEMORY: WHY SCOPED, NOT GENERIC. A first version compared every top-level Listing field and
+every top-level raw key, keyed on Listing.dedupe_key(), same as patch_existing_rows() itself
+reasons about identity. Correct, and covered by the test suite below -- but on VM1's real
+~935K-row board (45GB RAM, 8 other live wrappers also needing headroom), holding even a lean
+per-row dict for every row of ONE board snapshot climbed past 28GB RSS and climbing, because
+the board carries DOZENS of other sources' raw sub-keys accumulated over months, none of which
+this recovery needs. Killed before it reached the same swap-exhaustion crisis a full
+load_board()-based version hit first (~43GB RSS, swap 100% full, forced an emergency kill --
+see this session's own report). Restricting both the baseline map and the per-row diff to only
+the ~30 fields these 8 specific wrappers ever touch keeps one row at a lean, bounded size
+regardless of how much OTHER enrichment it carries, which is what makes holding the whole
+baseline board in memory safe here.
 
 USAGE (run ON the VM, in its own checkout -- needs both the live on-disk board AND VM1's own
 git history, which is exactly where both already are):
@@ -51,7 +72,6 @@ from __future__ import annotations
 import argparse
 import json
 import os
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -61,13 +81,6 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "src"))
-
-# Fields dedupe_key() itself is built from (see Listing.dedupe_key()) -- excluded from the
-# generic field diff: a bulk recovery pass has no business silently rewriting row identity.
-_IDENTITY_FIELDS = {"source_url", "street_address", "city", "state", "zip_code", "county",
-                    "parcel_id", "case_number"}
-# Provenance timestamps that move on every touch regardless of real content change.
-_PROVENANCE_FIELDS = {"first_seen", "last_seen"}
 
 
 def _export_baseline(repo: str, commit: str, dest: Path) -> Path:
@@ -82,40 +95,81 @@ def _export_baseline(repo: str, commit: str, dest: Path) -> Path:
     return dest / "docs"
 
 
-def _board_map(docs_dir: Path, allow_large: bool = True) -> dict:
-    if allow_large:
-        os.environ["BOARD_LOAD_ALLOW_LARGE"] = "1"
-    from foreclosure_scraper.web_artifact import load_board
-    listings = load_board(docs_dir)
-    out: dict[str, object] = {}
-    dupes = 0
-    for li in listings:
-        k = li.dedupe_key()
-        if k in out:
-            dupes += 1
-        out[k] = li  # last one wins, same as how a dict naturally resolves a collision
-    if dupes:
-        print(f"  note: {dupes} duplicate dedupe_key() collision(s) in {docs_dir} "
-              f"(pre-existing on the board, not introduced by this diff)")
+# The one LAZY_DETAIL_KEYS entry any of the known VM wrappers actually write (comps, per
+# backfill_comps.py's own "no raw.comps yet" candidate filter). load_board() merges all five
+# (vision, foreclosure_sold_comps, comps, cama, rent_comps) into EVERY row regardless of need
+# -- measured here at ~40GB RSS for two full-board loads on VM1 (45GB RAM, 8 other live
+# wrappers also needing headroom), which drove swap to 100% full and forced killing the first
+# attempt before it took the box down. Streaming via board_stream.iter_board_rows_with_detail()
+# with only this one key named avoids materializing the other four (the actually-heavy
+# vision/comps-sold/cama/rent-comps blobs) at all, on every row, board-wide.
+_NEEDED_DETAIL_KEYS = ("comps",)
+
+
+def _stream_rows(docs_dir: Path):
+    from foreclosure_scraper.board_stream import iter_board_rows_with_detail
+    path = Path(docs_dir) / "listings.json.gz"
+    yield from iter_board_rows_with_detail(path, keys=_NEEDED_DETAIL_KEYS)
+
+
+def _row_key(rec: dict) -> str | None:
+    """dedupe_key() for a raw board dict, via the SAME lightweight, unvalidated
+    Listing.model_construct() pattern append_new_rows()/patch_existing_rows() already use
+    (_APPEND_SIG_FIELDS) -- never a full Listing.model_validate() of the whole row."""
+    from foreclosure_scraper.web_artifact import _APPEND_SIG_FIELDS
+    from foreclosure_scraper.models import Listing
+    light = Listing.model_construct(**{k: rec.get(k) for k in _APPEND_SIG_FIELDS})
+    try:
+        return light.dedupe_key()
+    except Exception:  # noqa: BLE001 - a row with no usable identity contributes nothing here
+        return None
+
+
+# Top-level Listing fields the 8 known wrappers write, read directly from each script's own
+# _TOP_FIELDS/_SCALAR_WATCH_FIELDS literal (see the module docstring for exactly which file).
+# street_address deliberately excluded -- see MEMORY/WHAT COUNTS AS CHANGED above.
+_SCOPED_TOP_FIELDS = (
+    "assessed_value", "market_value", "tax_value", "living_sqft", "year_built", "acreage",
+    "land_use", "owner_name", "bedrooms", "bathrooms", "lot_size_sqft",
+)
+# Top-level raw sub-keys the 8 known wrappers write, same sourcing.
+_SCOPED_RAW_KEYS = (
+    "gis", "gis_attrs", "gis_attrs_full", "owner_name_as_of",           # gis_attrs_* (2 scripts)
+    "deed_chain",                                                       # deed_chain_v2
+    "multi_year_delinquent_tax", "two_year_delinquent",                 # meck_tax, york_tax
+    "_mecklenburg_mydt_checked",                                        # meck_tax
+    "greenville_tax_history", "tax_owed",                               # greenville_tax
+    "code_enforcement",                                                 # meck_code_enforcement
+    "comps", "comps_note", "comps_geo_warning", "comp_median_ppsf",     # comps
+    "rent_comps", "rent_median_ppsf", "estimated_monthly_rent",
+    "condition_tier", "market_velocity",
+)
+
+
+def _scoped(rec: dict) -> dict:
+    """The lean per-row dict actually kept in memory: only the fields/raw-keys the 8 known
+    wrappers touch, out of however much else a row's raw carries. This is what keeps the
+    baseline map small enough to hold whole -- see MEMORY in the module docstring."""
+    out = {f: rec.get(f) for f in _SCOPED_TOP_FIELDS}
+    raw = rec.get("raw") or {}
+    out["raw"] = {k: raw[k] for k in _SCOPED_RAW_KEYS if k in raw}
     return out
 
 
-def _field_diff(current, baseline) -> dict:
-    """{field: current_value} for every top-level Listing field (excluding identity +
-    provenance) that differs, plus a "raw" sub-dict of every top-level raw key that differs,
-    for one matched (current, baseline) pair. Empty dict if nothing differs."""
+def _dict_diff(current: dict, baseline: dict) -> dict:
+    """{field: current_value} for every _SCOPED_TOP_FIELDS entry that differs, plus a "raw"
+    sub-dict of every _SCOPED_RAW_KEYS entry that differs, for one already-_scoped() pair.
+    Empty dict if nothing differs. Values are already JSON-safe (board_parts parsed them
+    straight off disk), so no re-serialization is needed to compare or store them."""
     patch: dict = {}
-    for name in type(current).model_fields:
-        if name in _IDENTITY_FIELDS or name in _PROVENANCE_FIELDS or name == "raw":
-            continue
-        cur_v = getattr(current, name)
-        base_v = getattr(baseline, name)
+    for name in _SCOPED_TOP_FIELDS:
+        cur_v, base_v = current.get(name), baseline.get(name)
         if cur_v != base_v:
-            # JSON-safe: enums/datetimes need a plain value, not the live Python object.
-            patch[name] = json.loads(current.model_dump_json(include={name}))[name]
+            patch[name] = cur_v
 
     raw_patch: dict = {}
-    cur_raw, base_raw = current.raw or {}, baseline.raw or {}
+    cur_raw = current.get("raw") or {}
+    base_raw = baseline.get("raw") or {}
     for key, val in cur_raw.items():
         if key not in base_raw or base_raw[key] != val:
             raw_patch[key] = val
@@ -125,42 +179,61 @@ def _field_diff(current, baseline) -> dict:
 
 
 def build_patches(current_docs: Path, baseline_docs: Path) -> tuple[dict, dict]:
-    """Returns (patches, report). report has counts and the list of raw keys touched, lists
-    of removed-raw-key and new-row cases (reported, never silently folded in)."""
-    print(f"loading current board: {current_docs}")
-    current = _board_map(current_docs)
-    print(f"  {len(current):,} listings")
-    print(f"loading baseline board: {baseline_docs}")
-    baseline = _board_map(baseline_docs)
-    print(f"  {len(baseline):,} listings")
+    """Returns (patches, report). Streams BASELINE fully into one lean {key: scoped_row} map
+    (only _SCOPED_TOP_FIELDS/_SCOPED_RAW_KEYS kept per row -- see MEMORY in the module
+    docstring for why), then streams CURRENT row by row, scoping and diffing each one against
+    that map immediately and discarding it -- CURRENT is never held in memory as a whole, so
+    peak memory is roughly one lean board map plus one row, not two full boards' worth."""
+    print(f"loading baseline board (streaming, scoped): {baseline_docs}")
+    baseline: dict[str, dict] = {}
+    baseline_dupes = 0
+    baseline_count = 0
+    for rec in _stream_rows(baseline_docs):
+        baseline_count += 1
+        key = _row_key(rec)
+        if key is None:
+            continue
+        if key in baseline:
+            baseline_dupes += 1
+        baseline[key] = _scoped(rec)
+    print(f"  {baseline_count:,} rows read, {len(baseline):,} keyed "
+          f"({baseline_dupes} duplicate dedupe_key() collision(s))")
 
     patches: dict[str, dict] = {}
     raw_keys_touched: dict[str, int] = {}
     removed_raw_keys: dict[str, int] = {}
     new_rows: list[str] = []
+    current_count = 0
 
-    for key, cur in current.items():
+    print(f"streaming current board (scoping + diffing as it goes): {current_docs}")
+    for rec in _stream_rows(current_docs):
+        current_count += 1
+        key = _row_key(rec)
+        if key is None:
+            continue
         base = baseline.get(key)
         if base is None:
             new_rows.append(key)
             continue
-        # Removed-key detection is independent of whether any OTHER field also changed --
-        # a row that only lost a raw key (every other field, including raw's other keys,
-        # unchanged) must still be reported, not skipped because `diff` came out empty.
-        cur_raw, base_raw = cur.raw or {}, base.raw or {}
-        for rk in base_raw:
-            if rk not in cur_raw:
+        cur = _scoped(rec)
+        # Removed-key detection is independent of whether any OTHER field also changed -- a
+        # row that only lost a scoped raw key (everything else unchanged) must still be
+        # reported, not skipped because `diff` came out empty. Both sides are already scoped
+        # to the same _SCOPED_RAW_KEYS, so this never flags an untracked, unrelated key.
+        for rk in base["raw"]:
+            if rk not in cur["raw"]:
                 removed_raw_keys[rk] = removed_raw_keys.get(rk, 0) + 1
-        diff = _field_diff(cur, base)
+        diff = _dict_diff(cur, base)
         if not diff:
             continue
         patches[key] = diff
         for rk in diff.get("raw", {}):
             raw_keys_touched[rk] = raw_keys_touched.get(rk, 0) + 1
+    print(f"  {current_count:,} rows read")
 
     report = {
-        "current_count": len(current),
-        "baseline_count": len(baseline),
+        "current_count": current_count,
+        "baseline_count": baseline_count,
         "changed_rows": len(patches),
         "raw_keys_touched": dict(sorted(raw_keys_touched.items(), key=lambda kv: -kv[1])),
         "new_rows_not_patched": len(new_rows),
