@@ -811,12 +811,25 @@ def dedupe(listings: list[Listing]) -> list[Listing]:
     # Same candidates, same order, same scores: only faster, which matters because the
     # identity rule leaves more rows unconsumed to run their own candidate loops.
     norm_addrs = [_norm_addr(li.street_address) for li in merged]
-    # Each row's validated parcel ('ST|parcel', or None). Two rows whose parcels differ can never
-    # merge (identity_conflict), so such a pair is skipped before the fuzzy score: without this,
-    # every lot of a county's vacant roll (21,767 Gaston rows, each its own parcel) scores against
-    # every other one, now that they are no longer folded away. Same merges as scoring them; only
-    # the refusal counts logged below no longer include these pairs.
-    row_pks = [(merged_ids[j] or ident(merged[j])).pk for j in range(len(merged))]
+    # Each row's validated parcel ('ST|parcel', or None) and real house number (identity_conflict's
+    # OWN 'house_number' check, '' when none/sentinel). Two rows whose parcels differ, or whose real
+    # house numbers differ, can never merge (identity_conflict), so such a pair is skipped before
+    # the fuzzy score: without this, every lot of a county's vacant roll (21,767 Gaston rows, each
+    # its own parcel) scores against every other one, now that they are no longer folded away; and
+    # a single-county source where many rows share one invalid/placeholder parcel (so neither side
+    # of the pair has a pk to compare) falls through to comparing every such row against every row
+    # in its (county, state) locale block -- the house-number pre-filter catches most of those too,
+    # since real house numbers are usually present and distinct even when the parcel is not.
+    # Measured: 882 spartanburg_homestead rows sharing the placeholder parcel 'parcel:SC:
+    # spartanburg:0' made pass 2 run ~30,000^2/2 full fuzzy comparisons (the whole county-wide
+    # locale block, no parcel to skip on) instead of returning in seconds. Both pre-filters compute
+    # the IDENTICAL values identity_conflict() checks, so skipping on them changes no merge, only
+    # how many pairs reach the fuzzy score -- same merges as scoring them; only the refusal counts
+    # logged below no longer include these pairs (same tradeoff the parcel pre-filter already made).
+    _row_idents = [merged_ids[j] or ident(merged[j]) for j in range(len(merged))]
+    row_pks = [ri.pk for ri in _row_idents]
+    row_hns = [ri.hn for ri in _row_idents]
+    del _row_idents
     by_zip: dict[str, list[int]] = {}
     by_locale: dict[tuple, list[int]] = {}
     for idx, li in enumerate(merged):
@@ -842,6 +855,7 @@ def dedupe(listings: list[Listing]) -> list[Listing]:
         a_id = merged_ids[i]
         a_merged = a_id is not None
         a_pk = row_pks[i]
+        a_hn = row_hns[i]
         county_a = (a.county or "").strip().lower()
         state_a = (a.state or "").strip().lower()
         zip_a = (a.zip_code or "").strip()[:5]
@@ -861,6 +875,9 @@ def dedupe(listings: list[Listing]) -> list[Listing]:
                 continue
             pj = row_pks[j]
             if pj is not None and a_pk is not None and pj != a_pk:
+                continue
+            hj = row_hns[j]
+            if a_hn and hj and a_hn != hj:
                 continue
             b = merged[j]
             if not b.street_address:
@@ -897,11 +914,12 @@ def dedupe(listings: list[Listing]) -> list[Listing]:
                 a = _merge(a, b)
                 a_id = _union(a_id, b_id)
                 a_pk = a_id.pk
+                a_hn = a_id.hn
                 a_merged = True
                 consumed.add(j)
         final.append(a)
         final_ids.append(a_id if a_merged else None)
-    del merged, merged_ids, norm_addrs, row_pks, by_zip, by_locale, consumed
+    del merged, merged_ids, norm_addrs, row_pks, row_hns, by_zip, by_locale, consumed
 
     _p2 = {r: c for (p, r), c in blocked.items() if p == 2}
     if _p2:
