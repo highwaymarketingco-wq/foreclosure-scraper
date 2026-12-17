@@ -4446,6 +4446,7 @@ def write_manifest(docs: Path | str, precomputed: dict | None = None,
                    shard_meta: dict | None = None, parts_block: dict | None = None,
                    slim_parts_block: dict | None = None) -> Path:
     docs = Path(docs)
+    _board_db.guard_file_write(docs, "a direct board manifest write (write_manifest)")
     man = build_manifest(docs, precomputed, meta, slim_count, shard_meta, parts_block,
                          slim_parts_block)
     mp = docs / MANIFEST_NAME
@@ -4582,6 +4583,8 @@ def reseal_board(docs_dir: Path | str = "docs", *, resplit: bool = False,
     Does not take the board lock: the caller owns the load -> mutate -> write span (run it under
     scripts/with_board_lock.sh). Returns the parts block."""
     docs = Path(docs_dir)
+    if _board_db.routes(docs):  # board_db route: a direct file writer would be erased by export
+        raise _board_db.NotRoutedYet("reseal_board")
     meta_path = docs / "run_meta.json"
     try:
         meta = json.loads(meta_path.read_text())
@@ -5718,7 +5721,8 @@ def append_new_rows(new_listings: list[Listing], summary: dict,
     listings_path = docs / "listings.json"
 
     if _board_db.routes(docs):  # board_db route: one short transaction, no board lock needed
-        return _board_db.append_new_rows(new_listings, summary)
+        return _board_db.append_new_rows(new_listings, summary, sig_fn=sig_fn,
+                                         sig_fields=sig_fields)
     require_board_lock(docs)
     _check_not_changed_since_load(listings_path)
 
@@ -5937,6 +5941,29 @@ class BoardPatchCountMismatch(RuntimeError):
     exist to catch, just caught here too, before a patch pass could make it worse."""
 
 
+def _is_weak_addr_key(k: str) -> bool:
+    """addr: key on the county-wide fallback (no zip): see patch_existing_rows()."""
+    if not k.startswith("addr:"):
+        return False
+    locale = k.rsplit("|", 1)[-1]
+    return ":" in locale
+
+
+def _is_weak_case_key(k: str) -> bool:
+    """case: key whose case number has no letters: see patch_existing_rows()."""
+    if not k.startswith("case:"):
+        return False
+    case_part = k.rsplit(":", 1)[-1]
+    return bool(case_part) and not any(ch.isalpha() for ch in case_part)
+
+
+def _is_weak_identity_key(k: str) -> bool:
+    """A patch key that may name several unrelated rows, so patch_existing_rows() refuses it
+    when it matches more than one row (unsafe_identity_skipped). Shared with board_db so the
+    file board and the database refuse exactly the same keys."""
+    return k.startswith("url:") or _is_weak_addr_key(k) or _is_weak_case_key(k)
+
+
 def patch_existing_rows(patches: dict[str, dict], summary: dict,
                         docs_dir: Path | str = "docs") -> dict:
     """Mutate a SMALL, known set of EXISTING board rows in place -- set specific fields on the
@@ -6106,11 +6133,7 @@ def patch_existing_rows(patches: dict[str, dict], summary: dict,
     # does (zip_code is a 5-digit string), the county+state branch always does. Blanket-refusing
     # the zip-qualified variant too would wrongly refuse genuine, correct same-property duplicate
     # patches -- the exact regression caught by that test when this was first tried unnarrowed.
-    def _is_weak_addr_key(k: str) -> bool:
-        if not k.startswith("addr:"):
-            return False
-        locale = k.rsplit("|", 1)[-1]
-        return ":" in locale
+    # (_is_weak_addr_key, module level: board_db applies the same rule.)
 
     # EXTENDED TO A NARROW case: VARIANT (2026-12-15, same session as the addr: extension
     # above -- resolving the open question the first version of that follow-up had explicitly
@@ -6159,14 +6182,9 @@ def patch_existing_rows(patches: dict[str, dict], summary: dict,
     # NEGATIVES (no letter-containing collision is ever a real problem) and exactly one false
     # POSITIVE, in the same safe direction (needlessly refuses, never wrongly applies) every
     # other guard in this function already accepts for url:/addr:.
-    def _is_weak_case_key(k: str) -> bool:
-        if not k.startswith("case:"):
-            return False
-        case_part = k.rsplit(":", 1)[-1]
-        return bool(case_part) and not any(ch.isalpha() for ch in case_part)
+    # (_is_weak_case_key, module level: board_db applies the same rule.)
 
-    weak_identity_keys = [k for k in patches
-                          if k.startswith("url:") or _is_weak_addr_key(k) or _is_weak_case_key(k)]
+    weak_identity_keys = [k for k in patches if _is_weak_identity_key(k)]
     unsafe_identity_skipped: list = []
     if weak_identity_keys and _board_file_present(listings_path):
         weak_identity_key_set = set(weak_identity_keys)
@@ -6537,6 +6555,7 @@ def write_board_stream(docs: Path | str, rows: Iterator[dict], summary: dict, *,
         meta["by_source"] = summary["by_source"]
     if prior_board_block is not None:
         meta["board"] = prior_board_block
+    _slim_parts_block = _carry_forward_slim_parts(meta, prior_meta)
     _apply_health_freshness(meta, prior_meta, summary, _now_iso, _now)
     _atomic_write_bytes(meta_path, json.dumps(meta, ensure_ascii=False, default=str,
                                               indent=2).encode("utf-8"))
@@ -6550,7 +6569,7 @@ def write_board_stream(docs: Path | str, rows: Iterator[dict], summary: dict, *,
         pass
     try:
         write_manifest(docs, _manifest_pre, meta, slim_count=slim_count, shard_meta=shard_meta,
-                       parts_block=_parts_block)
+                       parts_block=_parts_block, slim_parts_block=_slim_parts_block)
     except Exception:  # noqa: BLE001
         try:
             (docs / MANIFEST_NAME).unlink(missing_ok=True)

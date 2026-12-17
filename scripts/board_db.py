@@ -156,7 +156,7 @@ def cmd_export(a) -> int:
     if not board_db.routes(docs):
         sys.exit(f"{p} is bound to {board_db.bound_docs()}, not {docs.resolve()}; refusing")
     t0 = time.time()
-    stats = board_db.export_to_docs(docs)
+    stats = board_db.export_to_docs(docs, force=a.force)
     print(json.dumps({**stats, "seconds": round(time.time() - t0, 1)}))
     return 0
 
@@ -187,6 +187,9 @@ def main(argv=None) -> int:
         s = sub.add_parser(name)
         if name != "status":
             s.add_argument("--docs", default=str(ROOT / "docs"))
+        if name == "export":
+            s.add_argument("--force", action="store_true",
+                           help="overwrite files that changed outside the database")
         if name == "setup":
             s.add_argument("--quick", action="store_true", help="skip the row-by-row compare")
             s.add_argument("--force", action="store_true",

@@ -702,6 +702,9 @@ def write_parts(docs, blobs: Iterable[bytes], *, cap: Optional[int] = None,
     `listings_slim_part_NNN.json.gz`, alongside the board's own `listings_part_NNN.json.gz`):
     every name this call writes, checks or removes uses it. Every existing caller leaves it
     None and gets today's PART_PREFIX, unchanged."""
+    if prefix is None:  # the board itself (not the slim twin): see board_db.guard_file_write
+        from . import board_db
+        board_db.guard_file_write(docs, "a direct board parts write (write_parts)")
     docs = Path(docs)
     docs.mkdir(parents=True, exist_ok=True)
     _prefix = prefix if prefix is not None else PART_PREFIX

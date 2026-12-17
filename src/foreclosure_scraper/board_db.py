@@ -180,10 +180,46 @@ class NotRoutedYet(RuntimeError):
     Running it on the files would be silently overwritten by the next export."""
 
     def __init__(self, fn: str):
+        what = fn if " " in fn else f"{fn}()"
         super().__init__(
-            f"{fn}() is not supported on the board database yet. To run it: export the database "
-            f"to docs/ (scripts/board_db.py export), run {fn}() with {ENV} unset, then re-import "
-            f"(scripts/board_db.py import).")
+            f"{what} is not supported on the board database yet: the next export would erase "
+            f"it. To run it: export the database to docs/ (scripts/board_db.py export), run it "
+            f"with {ENV} unset, then re-import (scripts/board_db.py setup --force).")
+
+
+class BoardFilesChangedOutsideDb(RuntimeError):
+    """docs/ was rewritten by something that did not go through the database (a job run
+    without BOARD_DB set). Exporting would erase that write."""
+
+
+# Board-file writes are allowed for docs/ the database owns only inside these: the export
+# and write_artifact()'s full rewrite. Anything else (a script calling write_parts() or
+# write_manifest() itself) would be erased by the next export, so it refuses.
+_FILE_WRITERS = 0
+
+
+@contextmanager
+def files_writer():
+    global _FILE_WRITERS
+    _FILE_WRITERS += 1
+    try:
+        yield
+    finally:
+        _FILE_WRITERS -= 1
+
+
+def guard_file_write(docs: Path | str, what: str) -> None:
+    if _FILE_WRITERS == 0 and routes(docs):
+        raise NotRoutedYet(what)
+
+
+def _manifest_sha(docs: Path) -> str | None:
+    """Fingerprint of the published files: every write rewrites the manifest."""
+    m = Path(docs) / "board.manifest.json"
+    try:
+        return hashlib.sha256(m.read_bytes()).hexdigest()
+    except OSError:
+        return None
 
 
 # write_seq this process saw when it last read the whole board, per database file. Mirrors
@@ -311,6 +347,7 @@ def _replace_from_docs(conn, docs: Path, *, progress=None) -> int:
     set_meta(conn, "schema_version", SCHEMA_VERSION)
     set_meta(conn, "imported_at", time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()))
     set_meta(conn, "imported_rows", n)
+    set_meta(conn, "files_sha", _manifest_sha(docs))
     _bump(conn)
     return n
 
@@ -349,7 +386,8 @@ def full_rewrite(docs: Path | str):
                     f"write_artifact refused: the board database changed since this process "
                     f"read it (write_seq {seen} -> {now}). Writing now would silently revert "
                     f"those writes. Re-run from a fresh load.")
-            yield
+            with files_writer():
+                yield
             _replace_from_docs(conn, Path(docs))
             _SEEN_SEQ[str(db_path())] = _seq(conn)
 
@@ -401,14 +439,21 @@ def _iter_on(conn, chunk: int, strip: tuple) -> Iterator[dict]:
 # writes: same contracts as web_artifact.append_new_rows / patch_existing_rows
 # ---------------------------------------------------------------------------------------------
 
-def append_new_rows(new_listings: list, summary: dict) -> dict:
+def append_new_rows(new_listings: list, summary: dict, *, sig_fn=None,
+                    sig_fields: tuple[str, ...] | None = None) -> dict:
     """web_artifact.append_new_rows() against the database. Same dedupe (a candidate matching
-    an existing row by any _append_row_sigs() signature is skipped), same return dict."""
-    from .web_artifact import _append_row_sigs, _to_dict
+    an existing row by any _append_row_sigs() signature is skipped), same return dict.
+
+    sig_fn / sig_fields: the caller's own signature function, as on files. The stored
+    signature index only holds the default signatures, so a custom sig_fn is checked by
+    scanning every row (a minute or two on the full board, and no write lock held for it)."""
+    from .web_artifact import _APPEND_SIG_FIELDS, _append_row_sigs, _to_dict
     if not new_listings:
         return {"existing": None, "candidates": 0, "added": 0, "already_on_board": 0,
                 "added_by_source": {}, "skipped_by_source": {}, "written": False,
                 "total_after": None}
+    if sig_fn is not None:
+        return _append_custom_sigs(new_listings, sig_fn, sig_fields or _APPEND_SIG_FIELDS)
     cand = [(li, {_sig_hash(s) for s in _append_row_sigs(li)}) for li in new_listings]
     added_by_source: collections.Counter = collections.Counter()
     skipped_by_source: collections.Counter = collections.Counter()
@@ -442,11 +487,50 @@ def append_new_rows(new_listings: list, summary: dict) -> dict:
     return stats
 
 
+def _append_custom_sigs(new_listings: list, sig_fn, sig_fields: tuple[str, ...]) -> dict:
+    """append_new_rows() with a caller-supplied signature function: same matching as the file
+    version (each existing row as a thin Listing built from sig_fields, signed by sig_fn)."""
+    from .models import Listing
+    from .web_artifact import _to_dict
+    cand_sigs: dict = collections.defaultdict(list)
+    for i, li in enumerate(new_listings):
+        for sig in sig_fn(li):
+            cand_sigs[sig].append(i)
+    conn = connect()
+    with closing(conn):
+        shared = _Shared(conn)
+        with write_txn(conn):
+            existing = count(conn)
+            hit: set[int] = set()
+            for rec in _iter_on(conn, 2000, ()):
+                light = Listing.model_construct(**{k: rec.get(k) for k in sig_fields})
+                for sig in sig_fn(light):
+                    hit.update(cand_sigs.get(sig, ()))
+            added_by_source: collections.Counter = collections.Counter()
+            skipped_by_source: collections.Counter = collections.Counter()
+            fresh = []
+            for i, li in enumerate(new_listings):
+                (skipped_by_source if i in hit else added_by_source)[li.source] += 1
+                if i not in hit:
+                    fresh.append(li)
+            for li in fresh:
+                _insert(conn, _to_dict(li), shared)
+            total = existing + len(fresh)
+            if fresh:
+                _bump(conn)
+    log.info("board_db.appended", existing=existing, added=len(fresh), total=total,
+             custom_sigs=True)
+    return {"existing": existing, "candidates": len(new_listings), "added": len(fresh),
+            "already_on_board": len(new_listings) - len(fresh), "written": bool(fresh),
+            "added_by_source": dict(added_by_source),
+            "skipped_by_source": dict(skipped_by_source), "total_after": total}
+
+
 def patch_existing_rows(patches: dict[str, dict], summary: dict) -> dict:
     """web_artifact.patch_existing_rows() against the database. `patches` maps a row's
     dedupe_key() to its field updates; `raw` is merged (dict.update), other fields are set.
-    A url: key matching more than one row is refused (unsafe_identity_skipped), exactly as on
-    files. A patch that changes identity fields re-keys the row and its signatures."""
+    A weak-identity key (url:, county-wide addr:, digits-only case:) matching more than one
+    row is refused (unsafe_identity_skipped), exactly as on files. A patch that changes identity fields re-keys the row and its signatures."""
     empty = {"existing": None, "patches": 0, "matched": 0, "applied": 0, "not_found": 0,
              "duplicate_key_matches": 0, "written": False, "total_after": None,
              "unsafe_identity_skipped": []}
@@ -456,8 +540,9 @@ def patch_existing_rows(patches: dict[str, dict], summary: dict) -> dict:
     with closing(conn):
         shared = _Shared(conn)
         with write_txn(conn):
+            from .web_artifact import _is_weak_identity_key
             unsafe = sorted(
-                k for k in patches if k.startswith("url:") and conn.execute(
+                k for k in patches if _is_weak_identity_key(k) and conn.execute(
                     "SELECT count(*) FROM listings WHERE dedupe_key=?", (k,)).fetchone()[0] > 1)
             pending = {k: v for k, v in patches.items() if k not in unsafe}
             if not pending:
@@ -509,17 +594,44 @@ def patch_existing_rows(patches: dict[str, dict], summary: dict) -> dict:
 # publish: database -> docs/ files the dashboard reads
 # ---------------------------------------------------------------------------------------------
 
-def export_to_docs(docs: Path | str, summary: dict | None = None) -> dict:
+def export_to_docs(docs: Path | str, summary: dict | None = None, *,
+                   force: bool = False) -> dict:
     """Rewrite the published board files in `docs` from the database, in one streamed pass
-    (web_artifact.write_board_stream). Needs the board lock, like any file-board write."""
+    (web_artifact.write_board_stream). Needs the board lock, like any file-board write.
+
+    Refuses (BoardFilesChangedOutsideDb) when the files changed since the database last
+    imported or exported them: some job wrote docs/ without BOARD_DB, and exporting would erase
+    that write. force=True overwrites anyway."""
     from . import web_artifact as wa
+    docs = Path(docs)
     conn = connect()
     with closing(conn):
+        expected = get_meta(conn, "files_sha")
+        current = _manifest_sha(docs)
+        if expected and current and current != expected and not force:
+            raise BoardFilesChangedOutsideDb(
+                f"{docs} was rewritten outside the board database since its last import or "
+                f"export (manifest written_at "
+                f"{_manifest_written_at(docs)}). Some job wrote the files with {ENV} unset; "
+                f"exporting now would erase that write. Find that job and give it {ENV}. Then "
+                f"either re-import if the files are right and the database has nothing newer "
+                f"(scripts/board_db.py setup --force), or export with --force to discard it.")
         conn.execute("BEGIN")  # one read snapshot (WAL): writers carry on, export stays consistent
         try:
             n = count(conn)
-            return wa.write_board_stream(Path(docs), iter_records(conn=conn),
-                                         summary or {"notes": "board_db export"},
-                                         count=n, event="board_db.exported")
+            with files_writer():
+                stats = wa.write_board_stream(docs, iter_records(conn=conn),
+                                              summary or {"notes": "board_db export"},
+                                              count=n, event="board_db.exported")
         finally:
             conn.execute("COMMIT")
+        with write_txn(conn):
+            set_meta(conn, "files_sha", _manifest_sha(docs))
+    return stats
+
+
+def _manifest_written_at(docs: Path) -> str | None:
+    try:
+        return json.loads((docs / "board.manifest.json").read_text()).get("written_at")
+    except (OSError, ValueError, AttributeError):
+        return None

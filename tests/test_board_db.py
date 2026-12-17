@@ -127,13 +127,34 @@ def test_patch_merges_raw_and_keeps_detail(boards):
     assert row["raw"]["comps"] == [{"addr": "3 Elm St"}] and row["raw"]["vision"]
 
 
-def test_url_key_shared_by_two_rows_is_refused_like_files(tmp_path, monkeypatch):
+_SHARED_KEY_CASES = {
     # Guilford 2026-11-06: identity-less rows sharing a portal-root URL share one url: key.
+    "url_shared": (dict(street_address=None, source_url="https://bcpwa.ncptscloud.com/"),
+                   "url:https://bcpwa.ncptscloud.com/", True),
+    # Greenville 2026-12-15: a bare highway name, no zip, shared by distinct properties.
+    "addr_county_wide": (dict(street_address="Hwy 276", zip_code=None, state="SC",
+                              county="Greenville"), "addr:hwy 276|SC:greenville", True),
+    # Zip-qualified addr: shared by two rows is the same property: patch both, flag duplicate.
+    "addr_with_zip": (dict(street_address="7 Shared St"), "addr:7 shared st|28052", False),
+    # Orangeburg: a digits-only instrument number reused across unrelated liens.
+    "case_digits_only": (dict(street_address=None, zip_code=None, state="SC",
+                              county="Orangeburg", case_number="2025000021"),
+                         "case:SC:orangeburg:2025000021", True),
+    # A case number with letters is a real docket: patch both, flag duplicate.
+    "case_with_letters": (dict(street_address=None, zip_code=None, state="SC",
+                               county="Orangeburg", case_number="2025CP3800021"),
+                          None, False),
+}
+
+
+@pytest.mark.parametrize("case", sorted(_SHARED_KEY_CASES))
+def test_key_shared_by_two_rows_is_handled_exactly_like_files(case, tmp_path, monkeypatch):
+    """Same weak-identity refusals as patch_existing_rows() on files (_is_weak_identity_key),
+    and the same patch-all-and-flag for strong keys that two rows share."""
+    fields, want_key, refused = _SHARED_KEY_CASES[case]
     monkeypatch.delenv(board_db.ENV, raising=False)
     board_db._BOUND_CACHE.clear()
-    shared_url = "https://bcpwa.ncptscloud.com/"
-    seed = [_lead(0, street_address=None, source_url=shared_url),
-            _lead(1, street_address=None, source_url=shared_url)]
+    seed = [_lead(0, **fields), _lead(1, **fields)]
     file_docs, db_docs = tmp_path / "f" / "docs", tmp_path / "d" / "docs"
     file_docs.mkdir(parents=True)
     wa.write_artifact(seed, {"notes": "seed"}, docs_dir=file_docs)
@@ -141,9 +162,15 @@ def test_url_key_shared_by_two_rows_is_refused_like_files(tmp_path, monkeypatch)
     monkeypatch.setenv(board_db.ENV, str(tmp_path / "board.db"))
     board_db.import_from_docs(db_docs)
     k = _key(seed[0])
-    assert k == f"url:{shared_url}"
+    assert k == _key(seed[1]) and (want_key is None or k == want_key)
     f, d = _both_patch((file_docs, db_docs), {k: {"living_sqft": 9}})
-    assert f == d and d["unsafe_identity_skipped"] == [k] and d["applied"] == 0
+    assert f == d
+    if refused:
+        assert d["unsafe_identity_skipped"] == [k] and d["applied"] == 0
+    else:
+        assert d["unsafe_identity_skipped"] == [] and d["applied"] == 2
+        assert d["duplicate_key_matches"] == 1
+    assert list(board_db.iter_records()) == _rows(file_docs)
     board_db._BOUND_CACHE.clear()
 
 
@@ -174,6 +201,24 @@ def test_append_matches_file_board_exactly(boards):
     d = wa.append_new_rows(cands, {"notes": "a"}, docs_dir=db_docs)
     assert f == d
     assert d["added"] == 2 and d["already_on_board"] == 2
+    assert list(board_db.iter_records()) == _rows(file_docs)
+
+
+def test_append_with_a_custom_signature_function_matches_files(boards):
+    """append_new_rows(sig_fn=..., sig_fields=...) (ingest_new_county_sources.py): the
+    database checks the caller's own signatures, not its stored default index."""
+    file_docs, db_docs = boards
+
+    def street_only(li):  # deliberately narrower than _append_row_sigs: street address only
+        return {("street", (li.street_address or "").lower())} if li.street_address else set()
+
+    new = [_lead(2, parcel_id="9999-00-0002", source_url="https://example.test/other"),
+           _lead(40, street_address="40 Fresh Ln")]
+    kw = dict(sig_fn=street_only, sig_fields=("street_address",))
+    f = wa.append_new_rows(new, {"notes": "a"}, docs_dir=file_docs, **kw)
+    d = wa.append_new_rows(new, {"notes": "a"}, docs_dir=db_docs, **kw)
+    assert {k: f[k] for k in d} == d
+    assert d["added"] == 1 and d["already_on_board"] == 1
     assert list(board_db.iter_records()) == _rows(file_docs)
 
 
@@ -232,6 +277,10 @@ def test_unrouted_writers_refuse_instead_of_diverging(boards):
         wa.delete_rows(["deadbeef"], {}, docs_dir=db_docs)
     with pytest.raises(board_db.NotRoutedYet):
         wa.merge_duplicate_rows([["a", "b"]], {}, docs_dir=db_docs)
+    # direct listings.json writers re-cut the parts through reseal_board(); the next export
+    # would erase their edits, so it refuses too
+    with pytest.raises(board_db.NotRoutedYet):
+        wa.reseal_board(db_docs, resplit=True)
 
 
 def test_export_works_on_a_parts_only_docs_dir(boards):
@@ -317,3 +366,35 @@ def test_setup_imports_and_proves_every_row(boards, tmp_path, monkeypatch, capsy
     assert board_db.routes(file_docs)
     with pytest.raises(SystemExit, match="already holds 6 rows"):
         cli.main(["setup", "--docs", str(file_docs)])
+
+
+# --- writes that bypass the save functions --------------------------------------------------
+
+def test_direct_board_file_writes_refuse_on_routed_docs(boards):
+    """Scripts that call write_parts()/write_manifest() themselves (backfill_lincoln_pin_parcel_id
+    and others) would be erased by the next export, so they refuse; unrouted dirs are untouched."""
+    from foreclosure_scraper import board_parts as bp
+    file_docs, db_docs = boards
+    with pytest.raises(board_db.NotRoutedYet, match="write_parts"):
+        bp.write_parts(db_docs, [b"{}"])
+    with pytest.raises(board_db.NotRoutedYet, match="write_manifest"):
+        wa.write_manifest(db_docs)
+    wa.write_manifest(file_docs)  # not routed: fine
+
+
+def test_export_refuses_to_erase_a_write_made_without_board_db(boards, monkeypatch):
+    """A job on the database machine that forgot BOARD_DB rewrites the files directly. The
+    export notices (manifest fingerprint) instead of silently overwriting that work."""
+    _, db_docs = boards
+    board_db.export_to_docs(db_docs)
+    board_db.export_to_docs(db_docs)  # its own previous export is not "outside"
+    db = board_db.db_path()
+    monkeypatch.delenv(board_db.ENV)
+    board_db._BOUND_CACHE.clear()
+    wa.patch_existing_rows({_key(_lead(0)): {"living_sqft": 777}}, {}, docs_dir=db_docs)
+    monkeypatch.setenv(board_db.ENV, str(db))
+    board_db._BOUND_CACHE.clear()
+    with pytest.raises(board_db.BoardFilesChangedOutsideDb):
+        board_db.export_to_docs(db_docs)
+    board_db.export_to_docs(db_docs, force=True)
+    assert not any(r.get("living_sqft") == 777 for r in _rows(db_docs))

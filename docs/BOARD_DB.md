@@ -85,7 +85,10 @@ file, so it only happens once, but a fresh checkout hits it on its first write.
 3. Keep `BOARD_DB` set for every board job on that machine (put it in `.env` or the job's
    environment). Then:
    * `append_new_rows()` and `patch_existing_rows()` write to the database. No lock needed and
-     no `*_ALLOW_LARGE` flags needed. Same arguments, same return values, same matching rules.
+     no `*_ALLOW_LARGE` flags needed. Same arguments, same return values, same matching rules:
+     the weak-identity refusals (`url:`, county-wide `addr:`, digits-only `case:`) come from the
+     same `_is_weak_identity_key()` the file path uses, and `append_new_rows(sig_fn=...)` checks
+     the caller's own signatures (a full scan, a minute or two at full size).
    * `load_board()`, `read_board_records()` and `board_stream.iter_board_rows*()` read from it.
    * `write_artifact()` (full rescrape) still writes the files, then re-syncs the database. It
      refuses if the database changed since that process loaded it, the same protection
@@ -141,6 +144,24 @@ FROM listings GROUP BY county ORDER BY rows DESC;
 * The ~140 scripts that use `load_board()` then `write_artifact()` still do a full rewrite.
   They work with the database switched on (it re-syncs afterwards), but they are as slow as
   before. Converting the hot ones to `patch_existing_rows()` is the next speed-up.
+* Scripts that write `docs/listings.json` themselves and then call `reseal_board()` (17 of
+  them today: `enrich_zip_codes.py`, `flood_zone_batch.py`, `enrich_batch.py`,
+  `patch_owner_mailing.py`, `title_search_pipeline.py` and others; `grep -l reseal_board scripts/`)
+  bypass the save functions entirely. Aimed at the database's `docs/`, `reseal_board()` now
+  refuses, so they stop with a clear error instead of having their edits erased by the next
+  export. Moving each onto `patch_existing_rows()` is part of the migration.
+* Seven more scripts skip even `reseal_board()` and call `write_parts()` / `write_manifest()`
+  themselves: `backfill_lincoln_pin_parcel_id.py`, `backfill_newberry_qpaybill_parcel_id.py`,
+  `backfill_greene_parno_altparno.py`, `fix_amount_owed_collision_targets.py`,
+  `repair_dedupe_key_collision.py`, `repair_deed_ref_bound_sibling_positions.py`,
+  `repair_multiyear_tax_sibling_positions.py`. Both functions now refuse on the database's
+  `docs/` unless called by the export or a full `write_artifact()`, so these stop with a clear
+  error too.
+* A job that runs WITHOUT `BOARD_DB` on the database machine cannot be stopped by any of the
+  above, because to it the files are just files. The export catches it afterwards instead: the
+  database remembers a fingerprint of the manifest it last imported or exported, and refuses
+  to export over files that changed since (`BoardFilesChangedOutsideDb`), naming what to do.
+  `export --force` overwrites anyway.
 * `merge_duplicate_rows()` and `delete_rows()` are not routed yet. Aimed at the database's
   `docs/` they refuse with a clear error rather than edit files the next export would
   overwrite. To run one: export, run it with `BOARD_DB` unset, then re-import.
