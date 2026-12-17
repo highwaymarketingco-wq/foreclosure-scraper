@@ -8,12 +8,12 @@
   "unconfirmed": 189,
   "wall": 0
  },
- "generated_at": "2026-12-17T07:45:46Z",
+ "generated_at": "2026-12-17T08:13:02Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-17T07:45:46Z",
+  "at": "2026-12-17T08:13:02Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
@@ -24,13 +24,14 @@
    },
    "requests": {
     "gis.buncombecounty.org": 4,
-    "gis.charlottenc.gov": 4,
-    "gis.gastoncountync.gov": 20,
-    "gis.lincolncountync.gov": 4,
+    "gis.charlottenc.gov": 100,
+    "gis.gastoncountync.gov": 19,
     "gis.sumter-sc.com": 51,
-    "gisweb.hendersoncountync.gov": 3,
+    "gisweb.hendersoncountync.gov": 9,
+    "laurenscountygis.org": 13,
     "maps.spartanburgcounty.org": 49,
-    "portal-nc.tylertech.cloud": 40,
+    "meckgis.mecklenburgcountync.gov": 3,
+    "portal-nc.tylertech.cloud": 31,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
     "roster:cherokee-so-sc.zuercherportal.com": 1,
@@ -50,7 +51,7 @@
    "checked": 7,
    "unconfirmed": 7
   },
-  "seconds": 501,
+  "seconds": 642,
   "selection": {
    "applies": 463,
    "due_ttl": 7,
@@ -69,7 +70,7 @@
    "bytes": 688563,
    "file": "000.json",
    "rows": 572,
-   "sha256": "d4815d3acfd7142bbe86b0677ff8496af636a6068f309e2800994614bfc6784d"
+   "sha256": "87fec88230ac928a4899893e7a8a0b9b74cbc5aadca3b1a0974832ba3e05c2d3"
   }
  ],
  "signal": "bankruptcy_stay",
