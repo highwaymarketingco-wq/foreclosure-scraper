@@ -1,19 +1,19 @@
 {
  "buckets": 8,
  "counts": {
-  "confirmed": 37736,
+  "confirmed": 37785,
   "refuted": 15,
-  "rows": 39183,
+  "rows": 39232,
   "stale": 253,
   "unconfirmed": 1179,
   "wall": 0
  },
- "generated_at": "2026-12-17T17:46:22Z",
+ "generated_at": "2026-12-17T18:05:29Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-17T17:46:20Z",
+  "at": "2026-12-17T18:05:27Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
@@ -24,7 +24,7 @@
    },
    "requests": {
     "gis.buncombecounty.org": 4,
-    "gis.gastoncountync.gov": 9,
+    "gis.gastoncountync.gov": 8,
     "gisweb.hendersoncountync.gov": 1,
     "maps.spartanburgcounty.org": 49,
     "portal-nc.tylertech.cloud": 32,
@@ -38,7 +38,8 @@
     "roster:pickens-so-sc.zuercherportal.com": 1,
     "roster:rowancountync.policetocitizen.com": 1,
     "roster:union-so-sc.zuercherportal.com": 1,
-    "services9.arcgis.com": 49,
+    "services.nconemap.gov": 3,
+    "services9.arcgis.com": 46,
     "tax.buncombenc.gov": 1,
     "vt.ncsbe.gov": 3,
     "www.courtlistener.com": 2
@@ -49,79 +50,79 @@
    "confirmed": 49,
    "unconfirmed": 1
   },
-  "seconds": 488,
+  "seconds": 453,
   "selection": {
    "applies": 52165,
-   "due_new": 13083,
-   "due_retry": 101,
+   "due_new": 13034,
+   "due_retry": 102,
    "due_retry_transient": 235,
    "due_ttl": 122,
-   "not_due_retry": 839,
-   "not_due_ttl": 37785,
+   "not_due_retry": 838,
+   "not_due_ttl": 37834,
    "same_property_queued": 3
   },
   "source": null,
   "tier": null
  },
- "rows": 39183,
+ "rows": 39232,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 4710469,
+   "bytes": 4718904,
    "file": "000.json",
-   "rows": 4931,
-   "sha256": "6830b6a1140c6084c931d205cc4156d2707f701f9923ab4654b5a9fbac3e443e"
+   "rows": 4940,
+   "sha256": "02f8c22cc68b3e0da2c8ea1dd59548dfd4359b71919e2263ff45edab67e57fef"
   },
   {
    "bucket": 1,
-   "bytes": 4691308,
+   "bytes": 4698680,
    "file": "001.json",
-   "rows": 4903,
-   "sha256": "8b121222b11b236048fb1d4246cc8e92d3d6017c9a1d2bdc302c02ef24e9892e"
+   "rows": 4911,
+   "sha256": "4ea79f37254bbfcdfc4c929ef8169819ea7700e152f4ef93257cd4b2dad4ed23"
   },
   {
    "bucket": 2,
-   "bytes": 4703318,
+   "bytes": 4708959,
    "file": "002.json",
-   "rows": 4930,
-   "sha256": "134b06200980794ea9e00687df5be7a0240768bb668d022ad817a25076730cce"
+   "rows": 4936,
+   "sha256": "07264772bec7c603fd20df61557e42141f1ec0df815cbbb86b5d81da005a8fa7"
   },
   {
    "bucket": 3,
-   "bytes": 4632535,
+   "bytes": 4637260,
    "file": "003.json",
-   "rows": 4848,
-   "sha256": "5f7c292b9a0d0963d81c6f621210f7fdc5368ec42fea171c00fbb63d48148405"
+   "rows": 4853,
+   "sha256": "bc9932ef18d36a5c9a7800b329599d25ebdb8acd171ab8439573f59604289e60"
   },
   {
    "bucket": 4,
-   "bytes": 4764389,
+   "bytes": 4769148,
    "file": "004.json",
-   "rows": 4990,
-   "sha256": "cb0f0243b00e0a62327b6fe37231f344699ef61107b44f86b0ddcaa881d52820"
+   "rows": 4995,
+   "sha256": "6e3ab3561b3fc10a955c4a17742d1b5824ad7876c6e4805d991d0db158b208ee"
   },
   {
    "bucket": 5,
-   "bytes": 4650092,
+   "bytes": 4656640,
    "file": "005.json",
-   "rows": 4864,
-   "sha256": "80138b2d80db10c3ed308e12889efedf084ea48a4c0d801f0b02bd5013389feb"
+   "rows": 4871,
+   "sha256": "7839c290ab09a70f72419775867d31cfa1bc86cf2bb8cd1308c7536028a50af7"
   },
   {
    "bucket": 6,
-   "bytes": 4644013,
+   "bytes": 4648573,
    "file": "006.json",
-   "rows": 4863,
-   "sha256": "574843d08f7f65a8d026b40551baaa31b1cd81a3692cfd5b1c8a1fc75f90470d"
+   "rows": 4868,
+   "sha256": "e2da0e8b7774f3410476b501acf6ec19c4a6dd066dbbad577f24b7ce87d7572c"
   },
   {
    "bucket": 7,
-   "bytes": 4634496,
+   "bytes": 4638227,
    "file": "007.json",
-   "rows": 4854,
-   "sha256": "d4a57066d7092dd290a1fa90bb50eeb74d952e210b15fbc075ec33ef4848b648"
+   "rows": 4858,
+   "sha256": "de9bc8edb4e1977801f4fb665e352a5506996bc011eb0fc9c08838358881691c"
   }
  ],
  "signal": "heir_roll",

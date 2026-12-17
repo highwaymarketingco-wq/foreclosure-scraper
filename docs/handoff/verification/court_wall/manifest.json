@@ -3,17 +3,17 @@
  "counts": {
   "confirmed": 0,
   "refuted": 0,
-  "rows": 11458,
+  "rows": 11508,
   "stale": 0,
   "unconfirmed": 0,
-  "wall": 11458
+  "wall": 11508
  },
- "generated_at": "2026-12-17T17:46:18Z",
+ "generated_at": "2026-12-17T18:05:24Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-17T17:46:17Z",
+  "at": "2026-12-17T18:05:24Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
@@ -24,7 +24,7 @@
    },
    "requests": {
     "gis.buncombecounty.org": 4,
-    "gis.gastoncountync.gov": 9,
+    "gis.gastoncountync.gov": 8,
     "gisweb.hendersoncountync.gov": 1,
     "maps.spartanburgcounty.org": 49,
     "portal-nc.tylertech.cloud": 32,
@@ -38,7 +38,8 @@
     "roster:pickens-so-sc.zuercherportal.com": 1,
     "roster:rowancountync.policetocitizen.com": 1,
     "roster:union-so-sc.zuercherportal.com": 1,
-    "services9.arcgis.com": 49,
+    "services.nconemap.gov": 3,
+    "services9.arcgis.com": 46,
     "tax.buncombenc.gov": 1,
     "vt.ncsbe.gov": 3,
     "www.courtlistener.com": 2
@@ -48,32 +49,32 @@
    "checked": 50,
    "wall": 50
   },
-  "seconds": 488,
+  "seconds": 453,
   "selection": {
    "applies": 12894,
-   "due_new": 857,
-   "not_due_ttl": 12037
+   "due_new": 807,
+   "not_due_ttl": 12087
   },
   "source": null,
   "tier": null
  },
- "rows": 11458,
+ "rows": 11508,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 4297891,
+   "bytes": 4316984,
    "file": "000.json",
-   "rows": 5679,
-   "sha256": "291c424b4aef3c3a55750889606586bbaba497ec4ff3b5a565bbaed17b6e7881"
+   "rows": 5704,
+   "sha256": "bdf3803d4ef6f4c7a77c826e12c78eb9d905cd2e32878ddef617e4df54c6b69d"
   },
   {
    "bucket": 1,
-   "bytes": 4370381,
+   "bytes": 4389478,
    "file": "001.json",
-   "rows": 5779,
-   "sha256": "890ae24e05679d037f10ea0b39f7b136927a659f9a719d3e8f1ed91db7062fb3"
+   "rows": 5804,
+   "sha256": "a244526c2bdb02b21fd809662b424e2ff616ffb41625ba5ee06761e574da6b2b"
   }
  ],
  "signal": "court_wall",

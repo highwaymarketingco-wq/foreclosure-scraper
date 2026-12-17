@@ -3,17 +3,17 @@
  "counts": {
   "confirmed": 0,
   "refuted": 0,
-  "rows": 8200,
+  "rows": 8250,
   "stale": 0,
   "unconfirmed": 0,
-  "wall": 8200
+  "wall": 8250
  },
- "generated_at": "2026-12-17T17:46:18Z",
+ "generated_at": "2026-12-17T18:05:25Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-17T17:46:18Z",
+  "at": "2026-12-17T18:05:24Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
@@ -24,7 +24,7 @@
    },
    "requests": {
     "gis.buncombecounty.org": 4,
-    "gis.gastoncountync.gov": 9,
+    "gis.gastoncountync.gov": 8,
     "gisweb.hendersoncountync.gov": 1,
     "maps.spartanburgcounty.org": 49,
     "portal-nc.tylertech.cloud": 32,
@@ -38,7 +38,8 @@
     "roster:pickens-so-sc.zuercherportal.com": 1,
     "roster:rowancountync.policetocitizen.com": 1,
     "roster:union-so-sc.zuercherportal.com": 1,
-    "services9.arcgis.com": 49,
+    "services.nconemap.gov": 3,
+    "services9.arcgis.com": 46,
     "tax.buncombenc.gov": 1,
     "vt.ncsbe.gov": 3,
     "www.courtlistener.com": 2
@@ -48,25 +49,25 @@
    "checked": 50,
    "wall": 50
   },
-  "seconds": 488,
+  "seconds": 453,
   "selection": {
    "applies": 9091,
-   "due_new": 1827,
-   "not_due_ttl": 7264
+   "due_new": 1777,
+   "not_due_ttl": 7314
   },
   "source": null,
   "tier": null
  },
- "rows": 8200,
+ "rows": 8250,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 7011757,
+   "bytes": 7054767,
    "file": "000.json",
-   "rows": 8200,
-   "sha256": "fd47fe9f47ffcae21d510506a12f3afca16efe86a49b877dfa1739913eeb6d47"
+   "rows": 8250,
+   "sha256": "8dd73f5060d6251a4e14510685aa6e5ef0b31363db1d86e9aac119228ce94f41"
   }
  ],
  "signal": "divorce",
