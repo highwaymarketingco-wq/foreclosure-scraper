@@ -55,6 +55,16 @@ export BOARD_BACKUP_KEEP=1  # persist only 1 backup per type -- /etc/environment
                             # cron-spawned processes (confirmed 2026-11-27); this export is the
                             # only durable place for it, since relaunch()'s children inherit
                             # whatever this script's own environment holds at call time.
+export PATCH_EXPORT_DIR="$ROOT/patch_export"  # lets patch_existing_rows() (web_artifact.py)
+                            # additionally drop each patch as a small JSON sidecar here, for
+                            # scripts/sync_vm_patch_exports.py (Mac side) to pull and replay --
+                            # the cross-machine path back to origin for whatever a wrapper
+                            # patches locally (see that script's own module docstring). Found
+                            # 2026-12-17 that this had silently gone unset for ~26 days (last
+                            # export Nov 21) because it was previously only ever a manual shell
+                            # export in some now-ended session, never made durable like
+                            # BOARD_BACKUP_KEEP above -- same "only this script's own export
+                            # reaches every wrapper, regardless of launch path" reasoning.
 
 alive() {  # alive "<match-pattern>" -> exit 0 if a real process matches, 1 if not
   local n
