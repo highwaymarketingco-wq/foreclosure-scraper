@@ -3,17 +3,17 @@
  "counts": {
   "confirmed": 0,
   "refuted": 0,
-  "rows": 11958,
+  "rows": 12008,
   "stale": 0,
   "unconfirmed": 0,
-  "wall": 11958
+  "wall": 12008
  },
- "generated_at": "2026-12-17T22:19:10Z",
+ "generated_at": "2026-12-17T22:47:46Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-17T22:19:09Z",
+  "at": "2026-12-17T22:47:46Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
@@ -24,13 +24,11 @@
    },
    "requests": {
     "devsvcs.gastonianc.gov": 53,
-    "gis.berkeleycountysc.gov": 16,
     "gis.buncombecounty.org": 2,
-    "gis.lincolncountync.gov": 10,
-    "gisweb.hendersoncountync.gov": 45,
+    "gisweb.hendersoncountync.gov": 62,
     "maps.hokecounty.org": 49,
     "maps.spartanburgcounty.org": 49,
-    "portal-nc.tylertech.cloud": 35,
+    "portal-nc.tylertech.cloud": 22,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
     "roster:cherokee-so-sc.zuercherportal.com": 1,
@@ -51,32 +49,32 @@
    "checked": 50,
    "wall": 50
   },
-  "seconds": 693,
+  "seconds": 623,
   "selection": {
    "applies": 12894,
-   "due_new": 357,
-   "not_due_ttl": 12537
+   "due_new": 307,
+   "not_due_ttl": 12587
   },
   "source": null,
   "tier": null
  },
- "rows": 11958,
+ "rows": 12008,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 4465849,
+   "bytes": 4485675,
    "file": "000.json",
-   "rows": 5899,
-   "sha256": "37c30677f90e5bf94033b5294dee47590515230b35fe3a9f11b3ec4631502039"
+   "rows": 5925,
+   "sha256": "293373ca94ee62a0f6d768d9ea374fe8fa8c2b326af34115066ec96aad1ff6d2"
   },
   {
    "bucket": 1,
-   "bytes": 4584112,
+   "bytes": 4602412,
    "file": "001.json",
-   "rows": 6059,
-   "sha256": "5212a77faebe47dc5e0180e0afbdc63f4aa84dc39fbc12e1d9d9c94231d5a462"
+   "rows": 6083,
+   "sha256": "38e41229805ca1f984b9d58a9e5a08f92109495ec1d9857b3aab62e25b9e486d"
   }
  ],
  "signal": "court_wall",
