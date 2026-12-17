@@ -513,6 +513,53 @@ BOARD_DELETE_MAX_SOURCE_MB = 2300.0
 # trial says otherwise.
 BOARD_PRIOR_MERGE_MAX_SOURCE_MB = 1200.0
 
+# BOARD_PRIOR_MERGE_STREAMING_MAX_SOURCE_MB (2026-12-17): the ceiling above protects the
+# on_batch=None call shape ONLY -- the one where merge_prior_board() still builds `kept` as one
+# full in-memory list. board_persist.merge_prior_board(on_batch=...) (added 2026-12-16) is a
+# structurally different shape: every row NOT flagged as a post-alias-dedup fold risk (see
+# merge_prior_board()'s own `risk_keys`/`_route()` comments) is handed to the caller's on_batch
+# as soon as it is known safe, instead of accumulating in `kept` -- so peak memory is bounded by
+# len(fresh_deduped) plus a few small, NAMED-SOURCE-bounded structures (the alias table, at most
+# ALIAS_SOURCES' own rows -- 4 specific NC county sources, measured 2026-12-17 against the real
+# 971,956-row board at 37,377 rows, 3.8% of the board and NOT growing with the board's unrelated
+# 96.2%; the condo/placeholder-twin deferred groups, each capped at MAX_GROUP_ROWS=4 per group),
+# not by the board's own on-disk size at all. Gating that call shape by BOARD_PRIOR_MERGE_MAX_
+# SOURCE_MB tests the wrong variable and defeats the whole point of building on_batch.
+#
+# MEASURED (2026-12-17, this Mac, tracemalloc -- see test_board_load_memory.py's
+# test_on_batch_peak_memory_does_not_scale_with_prior_board_size, byte-identical across 3
+# repeated runs, the same reproducibility bar this file's own load_board() tracemalloc tests
+# insist on): on_batch=None's traced peak scaled 3.52x (33.6->118.3 MB) for a 4x increase in the
+# prior board's row count (4,000->16,000 + a fixed 80 real ALIAS_SOURCES rows), consistent with
+# BOARD_PRIOR_MERGE_MAX_SOURCE_MB's own ~4.4x source:peak ratio above -- the ceiling it protects
+# really does scale with board size. A real on_batch sink (StagedBatchWriter, writing each batch
+# to disk and letting it go, never accumulating) scaled only 2.25x (11.7->26.3 MB) over the
+# IDENTICAL size jump -- real, meaningfully sub-linear growth (roughly size**0.57), NOT flat and
+# NOT zero; do not round this up to "O(1)". Its peak:source ratio at the two measured sizes was
+# 1.91x (small) and 1.08x (large) -- IMPROVING, not worsening, as scale grew within the tested
+# range, the opposite direction load_board()'s own ~4.4x ratio moves in. See that test for the
+# exact numbers measured the day this constant was added -- re-run it before trusting this
+# comment if either the board's alias-source share or the merge logic itself has changed since.
+#
+# WHAT THIS IS NOT: a measurement anywhere near the real board's actual scale (this test's
+# largest board, 16,080 rows / ~24 MB source, is roughly 300x SMALLER than the real board's
+# ~972K rows / ~7,490 MB measured the same day -- see HANDOFF item 135/the memory note this
+# constant's own task left). The peak:source ratio improving as tested scale grew is a real,
+# good sign, not proof it keeps improving (or even stays sub-linear) three more orders of
+# magnitude out -- extrapolating that far on two data points is exactly the "reasoning by
+# analogy" this file's own discipline refuses to do elsewhere. Nor is this proof that a REAL
+# full-pipeline run streaming through this path is safe end to end: main.py's run() does not
+# pass on_batch yet (it still calls the plain, blocking merge_prior_board(); see
+# BOARD_PRIOR_MERGE_MAX_SOURCE_MB's own comment on why that caller-side rewrite is a separate,
+# larger, not-yet-done piece of work). This ceiling only governs whether board_persist.py itself
+# will attempt the on_batch call shape at all. Set to cover today's real board (~7,490 MB) with
+# some headroom, deliberately not far beyond it -- raise it further only with a fresh measurement
+# closer to real scale, same discipline as every other ceiling in this file; a future on_batch
+# caller hitting this ceiling is a prompt to run that trial, not to bump the number on faith.
+# BOARD_PRIOR_MERGE_ALLOW_LARGE=1 (the same override as the ceiling above) bypasses this one
+# too, since both answer "is a human willing to supervise this run."
+BOARD_PRIOR_MERGE_STREAMING_MAX_SOURCE_MB = 8000.0
+
 # run_meta health older than this is nulled (audit O4).
 HEALTH_MAX_AGE_HOURS = 48.0
 
@@ -1653,28 +1700,37 @@ def board_prior_merge_size_state(docs_dir: Path | str, *, max_mb: float | None =
     return {"source_mb": source_mb, "max_mb": limit, "ok": ok, "reason": reason}
 
 
-def _raise_if_board_too_large_to_prior_merge(docs: Path) -> None:
+def _raise_if_board_too_large_to_prior_merge(docs: Path, *, streaming: bool = False) -> None:
     """The prior-board-merge counterpart of _raise_if_board_too_large_to_merge()/_to_delete():
     called eagerly by board_persist.merge_prior_board() before it streams anything.
     BOARD_PRIOR_MERGE_ALLOW_LARGE=1 overrides for one run; BOARD_PRIOR_MERGE_MAX_SOURCE_MB (see
     its comment above BOARD_LOAD_MAX_SOURCE_MB) is the ceiling. Imported directly by
     board_persist.py (a sibling module, not this one) the same way append_new_rows() already
     imports dedupe.py's _strong_sigs across module lines -- a leading underscore here means
-    "internal to this file's own callers," not "may not be imported by name."""
+    "internal to this file's own callers," not "may not be imported by name."
+
+    streaming=True (2026-12-17, passed by merge_prior_board() exactly when it was given a real
+    on_batch) checks BOARD_PRIOR_MERGE_STREAMING_MAX_SOURCE_MB instead -- see that constant's own
+    comment for why the on_batch call shape is NOT governed by the same board-size ceiling as the
+    on_batch=None (full-materialization) shape this function otherwise protects."""
     if os.environ.get("BOARD_PRIOR_MERGE_ALLOW_LARGE", "").strip().lower() in ("1", "true", "yes"):
         return
-    size_state = board_prior_merge_size_state(docs)
+    ceiling_name = ("BOARD_PRIOR_MERGE_STREAMING_MAX_SOURCE_MB" if streaming
+                    else "BOARD_PRIOR_MERGE_MAX_SOURCE_MB")
+    default_ceiling = (BOARD_PRIOR_MERGE_STREAMING_MAX_SOURCE_MB if streaming
+                        else BOARD_PRIOR_MERGE_MAX_SOURCE_MB)
+    max_mb = float(os.environ.get(ceiling_name, default_ceiling))
+    size_state = board_prior_merge_size_state(docs, max_mb=max_mb)
     if size_state["ok"]:
         return
-    log.error("board.prior_merge_too_large", **size_state, docs_dir=str(docs))
+    log.error("board.prior_merge_too_large", **size_state, docs_dir=str(docs), streaming=streaming)
     raise BoardLoadTooLarge(
         f"merge_prior_board refused to stream {docs}: {size_state['reason']}. "
         f"merge_prior_board() streams the existing board (see BOARD_PRIOR_MERGE_MAX_SOURCE_MB's "
         f"comment) but its own return contract is still a full list[Listing] of the merged "
         f"board, so peak memory stays proportional to the board's size. "
         f"BOARD_PRIOR_MERGE_ALLOW_LARGE=1 overrides for one supervised run; "
-        f"BOARD_PRIOR_MERGE_MAX_SOURCE_MB raises the ceiling once a larger size is measured "
-        f"safe on this machine."
+        f"{ceiling_name} raises the ceiling once a larger size is measured safe on this machine."
     )
 
 

@@ -926,7 +926,11 @@ def merge_prior_board(
         stats["fresh_only"] = len(fresh_deduped)
         return list(fresh_deduped), stats
 
-    _raise_if_board_too_large_to_prior_merge(docs)
+    # streaming=True when a real on_batch is given: peak memory no longer scales with the
+    # board's own size in that shape (see BOARD_PRIOR_MERGE_STREAMING_MAX_SOURCE_MB's comment
+    # in web_artifact.py), so it is checked against its own, separately-measured ceiling instead
+    # of the on_batch=None full-materialization one.
+    _raise_if_board_too_large_to_prior_merge(docs, streaming=on_batch is not None)
 
     # --- SMALL index built from the fresh scrape ONLY (bounded by len(fresh_deduped),
     # never by the board's size) -- the same signature trick append_new_rows() uses to

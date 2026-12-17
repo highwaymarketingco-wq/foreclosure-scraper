@@ -328,6 +328,39 @@ def test_prior_merge_ceiling_is_independent_of_loads_ceiling(tmp_path, monkeypat
     assert stats["prior_count"] == 1
 
 
+def test_on_batch_is_gated_by_its_own_streaming_ceiling_not_the_full_materialization_one(
+        tmp_path, monkeypatch):
+    """2026-12-17: the whole point of on_batch is that peak memory stops scaling with board
+    size (see BOARD_PRIOR_MERGE_STREAMING_MAX_SOURCE_MB's comment) -- so gating a real on_batch
+    call by the SAME ceiling that protects the on_batch=None (full-materialization) shape tests
+    the wrong variable and would make on_batch dead code on any board already over
+    BOARD_PRIOR_MERGE_MAX_SOURCE_MB (true of the real board since well before this fix). Set
+    BOTH ceilings tiny: on_batch=None still correctly refuses (pinned below, so a future change
+    that accidentally widens on_batch=None's exemption would be caught here too); on_batch must
+    succeed anyway, under ITS OWN (separately set, also tiny here) ceiling."""
+    prior = [_li(street_address=f"{i} Pine St", zip_code="28801") for i in range(50)]
+    _write_board(tmp_path, prior)
+    monkeypatch.setenv("BOARD_PRIOR_MERGE_MAX_SOURCE_MB", "0.0001")
+    fresh = [_li(street_address="99 New Rd", zip_code="28803")]
+
+    with pytest.raises(wa.BoardLoadTooLarge):
+        merge_prior_board(list(fresh), docs_dir=tmp_path, now=NOW)
+
+    monkeypatch.setenv("BOARD_PRIOR_MERGE_STREAMING_MAX_SOURCE_MB", "0.0001")
+    received: list[Listing] = []
+    with pytest.raises(wa.BoardLoadTooLarge):
+        merge_prior_board(list(fresh), docs_dir=tmp_path, now=NOW,
+                           on_batch=received.extend, batch_size=10)
+
+    monkeypatch.setenv("BOARD_PRIOR_MERGE_STREAMING_MAX_SOURCE_MB", "40000")
+    received.clear()
+    out, stats = merge_prior_board(list(fresh), docs_dir=tmp_path, now=NOW,
+                                   on_batch=received.extend, batch_size=10)
+    assert stats["prior_count"] == 50
+    assert len(received) == 50
+    assert [li.street_address for li in out] == ["99 New Rd"]
+
+
 # --------------------------------------------------------------------------
 # Invariant 8 — house-number guard (dedupe()'s own safety net, replicated)
 # --------------------------------------------------------------------------

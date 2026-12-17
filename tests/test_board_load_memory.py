@@ -59,6 +59,7 @@ from pathlib import Path
 
 import pytest
 
+from foreclosure_scraper import board_persist as bp
 from foreclosure_scraper import web_artifact as wa
 from foreclosure_scraper.board_persist import merge_prior_board as new_merge_prior_board
 from foreclosure_scraper.models import Listing, ListingType
@@ -703,4 +704,194 @@ def test_merge_prior_board_traces_meaningfully_less_memory_with_the_extended_sha
         f"should use meaningfully less memory than with only fema_disaster shared "
         f"({old_mb:.0f} MB traced peak) on a {size_mb:.0f} MB board of {MERGE_N_ROWS:,} rows "
         f"carrying all 8 newly-shared blocks -- the improvement did not show up as expected"
+    )
+
+
+# ===========================================================================
+# merge_prior_board(on_batch=...) streaming ceiling (2026-12-17, task_main_pipeline_dormant):
+# on_batch's whole premise -- see BOARD_PRIOR_MERGE_STREAMING_MAX_SOURCE_MB's comment in
+# web_artifact.py -- is that peak memory stops scaling with the PRIOR BOARD's size, bounded
+# instead by the fresh scrape plus a few small, named-source-bounded structures (the alias
+# table, the condo/placeholder-twin deferred groups). This test proves that claim empirically,
+# the same way every other claim in this file is proven, rather than assuming it from the
+# code's shape: traced peak for on_batch=None and for a real (non-accumulating) on_batch sink,
+# at TWO prior-board sizes 4x apart, holding the fresh scrape's own size FIXED across both so
+# the comparison isolates "does peak scale with the PRIOR board" and nothing else.
+#
+# A fixed, small number of real ALIAS_SOURCES rows (NOT scaling with board size -- matching the
+# real board's own shape: 37,377 of 971,956 real rows measured 2026-12-17, 3.8%, capped by 4
+# specific NC county sources rather than growing with the board) is mixed into both board
+# sizes, so this measurement actually exercises the alias-table/disk_table seeding prescan
+# merge_prior_board() runs before its main loop, not an idealized zero-alias best case.
+# ===========================================================================
+
+ON_BATCH_SMALL_N = 4_000
+ON_BATCH_LARGE_N = 16_000  # 4x ON_BATCH_SMALL_N
+ON_BATCH_ALIAS_ROWS = 80   # fixed across both sizes -- NOT a fraction of N
+ON_BATCH_FRESH_N = 100     # fixed across both sizes -- isolates peak vs PRIOR board size
+ON_BATCH_PAD_LEN = 150     # same per-row weight as MERGE_PAD_LEN
+
+_ON_BATCH_ALIAS_SPECS = [
+    ("counties_nc.lincoln_vacant", "lincoln_vacant", "PARCELID"),
+    ("counties_nc.rutherford_tax", "rutherford_tax", "parcel"),
+    ("counties_nc.rutherford_wildfire_tax", "rutherford_wildfire", "parcel"),
+    ("counties_nc.nc_county_pdf_delinquent_tax", "nc_county_pdf_delinquent_tax", "county_id"),
+]
+
+
+def _on_batch_prior_lead(i: int) -> Listing:
+    pad = "x" * ON_BATCH_PAD_LEN
+    return Listing(
+        source=f"src.{i % 3}", source_url=f"https://example.test/ob{i}",
+        listing_type=ListingType.FORECLOSURE_SALE, state="NC", county=f"County{i % 40}",
+        zip_code=f"{28801 + (i % 500)}", parcel_id=f"OB{i}", street_address=f"{i} Birch St",
+        raw={
+            "grade": {"overall": "B", "notes": pad},
+            "calc": {"arv": 200000 + i, "notes": pad},
+            "skip_trace": {"owner": f"Owner {i}", "notes": pad},
+        },
+    )
+
+
+def _on_batch_alias_lead(i: int) -> Listing:
+    """A real ALIAS_SOURCES row shape (parcel_alias.py): parcel_id is a 10-digit PIN, the
+    source's own raw block carries the short id -- so merge_prior_board()'s disk_table-seeding
+    prescan (filters _iter_board_records() to ALIAS_SOURCES) has real rows to find and build a
+    table from, exactly as it would against the real board's own Lincoln/Rutherford rows."""
+    source, block, short_key = _ON_BATCH_ALIAS_SPECS[i % len(_ON_BATCH_ALIAS_SPECS)]
+    pin = f"9{i:09d}"[-10:]
+    return Listing(
+        source=source, source_url=f"https://example.test/obalias{i}",
+        listing_type=ListingType.FORECLOSURE_SALE, state="NC", county="Lincoln",
+        zip_code="28092", parcel_id=pin, street_address=f"{i} Alias Rd",
+        raw={block: {short_key: f"AK{i}"}},
+    )
+
+
+def _write_on_batch_board(docs: Path, n_rows: int) -> None:
+    rows = [_on_batch_prior_lead(i) for i in range(n_rows)]
+    rows += [_on_batch_alias_lead(i) for i in range(ON_BATCH_ALIAS_ROWS)]
+    wa.write_artifact(rows, {"notes": "on_batch memory-scaling fixture"}, docs_dir=docs)
+
+
+def _on_batch_fresh_batch() -> list[Listing]:
+    """FIXED size regardless of which board this runs against -- isolates whether peak scales
+    with the PRIOR board's size, not with the fresh scrape's (already proven bounded/cheap by
+    every other comparison in this file). Half match an existing prior row's parcel_id (exercises
+    the merge path, not just pass-through aging), half are brand new."""
+    half = ON_BATCH_FRESH_N // 2
+    matched = [
+        Listing(source="src.fresh", source_url=f"https://example.test/obfresh{i}",
+               listing_type=ListingType.FORECLOSURE_SALE, state="NC", county=f"County{i % 40}",
+               zip_code=f"{28801 + (i % 500)}", parcel_id=f"OB{i}", street_address=f"{i} Birch St",
+               raw={"grade": {"overall": "A"}})
+        for i in range(half)  # same parcel_id as the first `half` prior rows -> matched
+    ]
+    new = [
+        Listing(source="src.fresh", source_url=f"https://example.test/obnew{i}",
+               listing_type=ListingType.FORECLOSURE_SALE, state="NC", county=f"County{i % 40}",
+               zip_code=f"{28801 + (i % 500)}", parcel_id=f"OBNEW{i}",
+               street_address=f"{i} New Birch St", raw={"grade": {"overall": "A"}})
+        for i in range(half)
+    ]
+    return matched + new
+
+
+def _on_batch_peak(docs: Path, on_batch, batch_size: int = 500) -> tuple[int, dict]:
+    """batch_size=500 (well under ON_BATCH_SMALL_N) deliberately forces several real flushes
+    during even the smaller run, so this measures genuine incremental flushing, not one giant
+    batch handed over right before return (which could hide a real problem by accident)."""
+    gc.collect()
+    tracemalloc.start()
+    try:
+        _out, stats = new_merge_prior_board(
+            _on_batch_fresh_batch(), docs_dir=docs, now=NOW,
+            on_batch=on_batch, batch_size=batch_size,
+        )
+        _current, peak = tracemalloc.get_traced_memory()
+    finally:
+        tracemalloc.stop()
+    return peak, stats
+
+
+def test_on_batch_peak_memory_does_not_scale_with_prior_board_size(tmp_path_factory):
+    small_docs = tmp_path_factory.mktemp("on_batch_small") / "docs"
+    large_docs = tmp_path_factory.mktemp("on_batch_large") / "docs"
+    _write_on_batch_board(small_docs, ON_BATCH_SMALL_N)
+    _write_on_batch_board(large_docs, ON_BATCH_LARGE_N)
+
+    # on_batch=None: the full-materialization shape BOARD_PRIOR_MERGE_MAX_SOURCE_MB protects.
+    # Expected (and the whole reason that ceiling exists) to scale roughly WITH the board.
+    #
+    # Measured INTERLEAVED per size (none_n then batch_n, THEN move to the next size) rather
+    # than all none_* first and all batch_* second: an earlier version of this test measured
+    # both modes' SMALL size, then both modes' LARGE size, and got a confusing, non-reproducing
+    # result for on_batch specifically (its small-board peak measured meaningfully higher
+    # in that order than in this one, on an otherwise-identical computation) -- almost
+    # certainly a process-level cache (row_keys.py-style interning, or similar) still warm
+    # from an earlier call bleeding into tracemalloc's peak for a later, unrelated one.
+    # Interleaving by size, confirmed stable across repeated standalone runs before this test
+    # was written this way, avoids relying on any one call's measurement being uncontaminated
+    # by what ran immediately before it in the same process.
+    none_small_peak, none_small_stats = _on_batch_peak(small_docs, None)
+    gc.collect()
+
+    # A real, non-accumulating sink: StagedBatchWriter writes each batch to its own disk file
+    # and keeps no Python reference to it afterward. A list.extend() sink would defeat this
+    # measurement by accumulating every row in Python memory anyway -- not what a real caller
+    # (main.py, once it is rewritten to consume batches) would actually do.
+    small_staged = tmp_path_factory.mktemp("on_batch_small_staged") / "staged.json.gz"
+    writer = bp.StagedBatchWriter(small_staged)
+    try:
+        batch_small_peak, batch_small_stats = _on_batch_peak(small_docs, writer.append)
+        writer.close()
+    except BaseException:
+        writer.abort()
+        raise
+    gc.collect()
+
+    none_large_peak, none_large_stats = _on_batch_peak(large_docs, None)
+    gc.collect()
+
+    large_staged = tmp_path_factory.mktemp("on_batch_large_staged") / "staged.json.gz"
+    writer = bp.StagedBatchWriter(large_staged)
+    try:
+        batch_large_peak, batch_large_stats = _on_batch_peak(large_docs, writer.append)
+        writer.close()
+    except BaseException:
+        writer.abort()
+        raise
+    gc.collect()
+
+    assert none_small_stats["prior_count"] == ON_BATCH_SMALL_N + ON_BATCH_ALIAS_ROWS
+    assert none_large_stats["prior_count"] == ON_BATCH_LARGE_N + ON_BATCH_ALIAS_ROWS
+    assert batch_small_stats["merged_count"] == none_small_stats["merged_count"]
+    assert batch_large_stats["merged_count"] == none_large_stats["merged_count"]
+
+    none_growth = none_large_peak / none_small_peak
+    batch_growth = batch_large_peak / batch_small_peak
+    none_mb = (none_small_peak / 1e6, none_large_peak / 1e6)
+    batch_mb = (batch_small_peak / 1e6, batch_large_peak / 1e6)
+
+    # The actual claim under test: on_batch's peak growth, going 4x on the PRIOR board alone,
+    # must be meaningfully less than on_batch=None's OWN growth over the identical size jump --
+    # a relative, self-calibrating assertion (against this run's own on_batch=None measurement)
+    # rather than a pinned absolute ratio, so this stays robust to this machine's own background
+    # load while still failing if the architecture regresses toward scaling with board size.
+    #
+    # NOT a claim of FLAT (O(1)) memory -- measured (2026-12-17, this test, repeated 3x with
+    # byte-identical results each time) at ~2.2-2.25x growth for this 4x size jump, i.e. real,
+    # sub-linear growth (roughly size**0.57), not zero. 0.75 is set against that real number
+    # (2.25/3.52 = 0.64) with real headroom, not a value picked to make this pass regardless --
+    # a future change that made on_batch scale closer to on_batch=None's own ~linear growth
+    # would still be caught; one that made it scale even BETTER would not be penalized for it.
+    assert batch_growth < none_growth * 0.75, (
+        f"on_batch's traced peak grew {batch_growth:.2f}x ({batch_mb[0]:.1f}->{batch_mb[1]:.1f} "
+        f"MB) when the prior board grew {ON_BATCH_LARGE_N / ON_BATCH_SMALL_N:.0f}x "
+        f"({ON_BATCH_SMALL_N:,}->{ON_BATCH_LARGE_N:,} rows) -- expected to grow much LESS than "
+        f"on_batch=None's own {none_growth:.2f}x growth ({none_mb[0]:.1f}->{none_mb[1]:.1f} MB) "
+        f"over the identical size jump. If on_batch's peak is now scaling with board size too, "
+        f"the architecture no longer delivers what BOARD_PRIOR_MERGE_STREAMING_MAX_SOURCE_MB's "
+        f"comment in web_artifact.py claims -- fix the claim or fix the regression, don't widen "
+        f"this assertion to paper over it."
     )
