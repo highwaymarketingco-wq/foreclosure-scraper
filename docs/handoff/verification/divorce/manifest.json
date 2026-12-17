@@ -3,17 +3,17 @@
  "counts": {
   "confirmed": 0,
   "refuted": 0,
-  "rows": 8250,
+  "rows": 8300,
   "stale": 0,
   "unconfirmed": 0,
-  "wall": 8250
+  "wall": 8300
  },
- "generated_at": "2026-12-17T18:05:25Z",
+ "generated_at": "2026-12-17T18:25:06Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-17T18:05:24Z",
+  "at": "2026-12-17T18:25:05Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
@@ -24,10 +24,10 @@
    },
    "requests": {
     "gis.buncombecounty.org": 4,
-    "gis.gastoncountync.gov": 8,
+    "gis.gastoncountync.gov": 6,
     "gisweb.hendersoncountync.gov": 1,
     "maps.spartanburgcounty.org": 49,
-    "portal-nc.tylertech.cloud": 32,
+    "portal-nc.tylertech.cloud": 33,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
     "roster:cherokee-so-sc.zuercherportal.com": 1,
@@ -38,8 +38,7 @@
     "roster:pickens-so-sc.zuercherportal.com": 1,
     "roster:rowancountync.policetocitizen.com": 1,
     "roster:union-so-sc.zuercherportal.com": 1,
-    "services.nconemap.gov": 3,
-    "services9.arcgis.com": 46,
+    "services.nconemap.gov": 49,
     "tax.buncombenc.gov": 1,
     "vt.ncsbe.gov": 3,
     "www.courtlistener.com": 2
@@ -49,25 +48,25 @@
    "checked": 50,
    "wall": 50
   },
-  "seconds": 453,
+  "seconds": 681,
   "selection": {
-   "applies": 9091,
-   "due_new": 1777,
-   "not_due_ttl": 7314
+   "applies": 9327,
+   "due_new": 1963,
+   "not_due_ttl": 7364
   },
   "source": null,
   "tier": null
  },
- "rows": 8250,
+ "rows": 8300,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 7054767,
+   "bytes": 7097239,
    "file": "000.json",
-   "rows": 8250,
-   "sha256": "8dd73f5060d6251a4e14510685aa6e5ef0b31363db1d86e9aac119228ce94f41"
+   "rows": 8300,
+   "sha256": "737871fa0c4feb36d6960a00db90dc1b67bda595dcde089ad355f691ffb40f45"
   }
  ],
  "signal": "divorce",
