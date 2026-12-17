@@ -8,12 +8,12 @@
   "unconfirmed": 79,
   "wall": 0
  },
- "generated_at": "2026-12-17T16:30:21Z",
+ "generated_at": "2026-12-17T17:03:00Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-17T16:30:21Z",
+  "at": "2026-12-17T17:03:00Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
@@ -24,10 +24,10 @@
    },
    "requests": {
     "gis.buncombecounty.org": 4,
-    "gis.gastoncountync.gov": 9,
+    "gis.gastoncountync.gov": 7,
     "gisweb.hendersoncountync.gov": 1,
     "maps.spartanburgcounty.org": 49,
-    "portal-nc.tylertech.cloud": 38,
+    "portal-nc.tylertech.cloud": 28,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
     "roster:cherokee-so-sc.zuercherportal.com": 1,
@@ -38,7 +38,9 @@
     "roster:pickens-so-sc.zuercherportal.com": 1,
     "roster:rowancountync.policetocitizen.com": 1,
     "roster:union-so-sc.zuercherportal.com": 1,
-    "services9.arcgis.com": 49,
+    "roster:webapps.moorecountync.gov": 1,
+    "services.nconemap.gov": 1,
+    "services9.arcgis.com": 48,
     "tax.buncombenc.gov": 1,
     "vt.ncsbe.gov": 3,
     "www.courtlistener.com": 2
@@ -48,7 +50,7 @@
    "checked": 50,
    "unconfirmed": 50
   },
-  "seconds": 443,
+  "seconds": 548,
   "selection": {
    "applies": 575,
    "due_new": 125,
@@ -69,7 +71,7 @@
    "bytes": 568091,
    "file": "000.json",
    "rows": 452,
-   "sha256": "c4eab4754c440cd2791f0cb49c8cdd380cda28e5a625b6c4e4fa308d414c7bcb"
+   "sha256": "0e485a9470b7418bbef160ec975ae649e6420371d434356a130fbfba55b754ae"
   }
  ],
  "signal": "foreclosure_sale_list",
