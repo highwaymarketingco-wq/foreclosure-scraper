@@ -33,6 +33,7 @@ os.environ.setdefault("PYTHONPATH", "src")
 from foreclosure_scraper.web_artifact import (
     _project_slim_record,
     _shard_record,
+    _bulk_noise_sources,
     DETAIL_SHARD_DIR,
     DETAIL_SHARD_SIZE,
 )
@@ -137,6 +138,16 @@ def main():
 
     t0 = time.monotonic()
 
+    # Pass 0: just each row's `source`, to decide the bulk-noise set
+    # (web_artifact._bulk_noise_sources) before projecting any row — the
+    # predicate is global (>=N rows for that source across the WHOLE board),
+    # so there is no way to know it mid-stream. Costs one extra char-by-char
+    # pass over BOARD_PATH; holds only a small Counter, never a row.
+    print("Pass 0: scanning sources for the bulk-noise set...")
+    bulk_sources = _bulk_noise_sources(
+        rec.get("source") for rec in _stream_json_array(BOARD_PATH) if isinstance(rec, dict))
+    print(f"  {len(bulk_sources)} bulk sources found")
+
     # Prepare shard directory
     if SHARD_DIR.exists():
         import shutil
@@ -158,7 +169,7 @@ def main():
             total += 1
 
             # Write slim record
-            slim_rec = _project_slim_record(rec)
+            slim_rec = _project_slim_record(rec, bulk_sources)
             slim_bytes = json.dumps(
                 slim_rec, ensure_ascii=False, default=str,
                 separators=(",", ":")

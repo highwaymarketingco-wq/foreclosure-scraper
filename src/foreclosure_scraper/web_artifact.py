@@ -3409,15 +3409,124 @@ def _slim_life_event_count(le) -> int | float:
         return 0
 
 
-def _project_slim_record(rec: dict) -> dict:
+# ===========================================================================
+# BULK-NOISE STUB — the lighter treatment for untriaged bulk-parcel-source rows.
+#
+# WHY. The board grew ~4.3x (217,773 -> 935,137 rows) in under 3 months while
+# the ten-plus "*" whole-block _SLIM_RAW entries (rule 3 above) were each added
+# individually, each justified on its own — nobody was tracking the aggregate.
+# Measured on the live board (2026-12-16): 30 sources with >=5,000 rows account
+# for 831,568 of 935,137 rows (89%), and within those, 477,746 rows have NEVER
+# been through lead enrichment (none of fullmer/data_quality/call_ready/
+# property_category/qa_flags present -- a tightly correlated, near-binary
+# bundle, confirmed by combo-counting: 421,194 rows had all five absent,
+# 338,159 had all five present) and carry no foreclosure-sale signal either.
+# Measured on exactly that population: upset_bid_deadline/redemption_deadline/
+# opening_bid/judgment_amount/plaintiff are ~0.00%, case_number 0.11% (525
+# rows, noise). There is nothing on these rows worth slim's full treatment.
+#
+# THE SCOPE LINE. This NEVER touches a hand-curated source, no matter how the
+# row looks: _is_bulk_noise_row returns False immediately when the source is
+# not in `bulk_sources`. `bulk_sources` is recomputed FRESH every publish by
+# _bulk_noise_sources (never hard-coded), so the bulk/non-bulk line cannot
+# drift as the board grows or shrinks.
+#
+# WHAT IT DOES NOT TOUCH: calc and grade. A noise row's stub omits `raw`
+# entirely (see _bulk_noise_stub), so calc/grade are simply ABSENT for it —
+# never sub-allowlisted, never partially populated. That is deliberately the
+# "missing" failure mode rule 3 above says is fine, not the "fabricated" one
+# ("undefined undefined undefined undefined" / false "CONFIDENCE: LOW") it
+# says is never fine. Do not extend this to drop calc/grade from a NON-noise
+# bulk row (one that passed the enrichment-bundle check): those rows are, by
+# construction, the ones that WERE triaged -- real working leads, not inert
+# ones -- and are exactly the population rule 3's warning is about.
+#
+# INDEX ALIGNMENT IS UNTOUCHED. A noise row still gets exactly one array slot,
+# via _bulk_noise_stub, same as every other row — only its CONTENT shrinks.
+# listings_detail.json and detail_shards/*.json.gz are never read here and
+# never need to change: they are joined to slim by array position (see
+# _shard_record's and _rm_detail_shards's own docstrings below), and nothing
+# here changes payload's length or order.
+# ===========================================================================
+
+_BULK_SOURCE_ROW_THRESHOLD = 5000
+
+_LEAD_ENRICHMENT_RAW_KEYS = ("fullmer", "data_quality", "call_ready", "property_category", "qa_flags")
+
+# _SLIM_TOP minus the three costliest-but-near-useless-on-noise-rows fields
+# (source_url is usually a shared generic portal URL on these sources, not a
+# per-parcel link; owner_name/defendant are real bytes a never-enriched,
+# no-sale-signal row rarely needs). Derived from _SLIM_TOP, not hand-listed,
+# so it cannot drift if _SLIM_TOP changes.
+_BULK_NOISE_SKIP_TOP = frozenset({"source_url", "owner_name", "defendant"})
+_BULK_NOISE_STUB_FIELDS = tuple(k for k in _SLIM_TOP if k not in _BULK_NOISE_SKIP_TOP)
+
+
+def _bulk_noise_sources(sources) -> frozenset[str]:
+    """The sources with >= _BULK_SOURCE_ROW_THRESHOLD rows, from any iterable of
+    each record's `source` value (a generator over a stream is fine — this
+    holds only a small Counter, never more than one row's worth of memory
+    beyond whatever the caller's own iteration already costs)."""
+    counts = collections.Counter(s for s in sources if s is not None)
+    return frozenset(s for s, n in counts.items() if n >= _BULK_SOURCE_ROW_THRESHOLD)
+
+
+def _is_bulk_noise_row(rec: dict, bulk_sources: frozenset) -> bool:
+    """True when `rec` gets the lighter bulk-noise stub instead of the full slim
+    projection: its source is one of `bulk_sources`, it has never been through
+    lead enrichment, and it carries no foreclosure-sale signal of its own."""
+    if rec.get("source") not in bulk_sources:
+        return False
+    raw = rec.get("raw")
+    if isinstance(raw, dict) and any(k in raw for k in _LEAD_ENRICHMENT_RAW_KEYS):
+        return False
+    if rec.get("sale_date") or rec.get("auction_status"):
+        return False
+    return True
+
+
+def _slim_kw_vacant(rec: dict):
+    """kw_vacant precompute, shared by _project_slim_record and
+    _bulk_noise_stub so the two never compute it differently. None means
+    "write nothing" (mirrors the `elif desc` fixed-point rule in
+    _project_slim_record's own comment below)."""
+    kwv = rec.get("kw_vacant")
+    if kwv is not None:
+        return bool(kwv)
+    desc = rec.get("description")
+    if isinstance(desc, str) and desc:
+        low = desc.lower()
+        return any(m in low for m in _VACANT_MARKERS)
+    return None
+
+
+def _bulk_noise_stub(rec: dict) -> dict:
+    """The lighter-than-slim projection for a bulk-noise row (_is_bulk_noise_row):
+    _BULK_NOISE_STUB_FIELDS only, `raw` omitted entirely. Still exactly one
+    dict — the array slot and its position are unchanged, only its content."""
+    out = {k: rec[k] for k in _BULK_NOISE_STUB_FIELDS if k in rec}
+    kwv = _slim_kw_vacant(rec)
+    if kwv is not None:
+        out["kw_vacant"] = kwv
+    return out
+
+
+def _project_slim_record(rec: dict, bulk_sources: frozenset | None = None) -> dict:
     """Build-side ``projectRecord(rec, lean=true)``.
 
     Pure: never mutates `rec` or anything reachable from it. The "*" blocks are
     passed through by REFERENCE (they are large and this runs 38,500 times), so
     every derived value below is written into a dict this function created.
+
+    `bulk_sources`: the bulk-noise source set from _bulk_noise_sources, or None
+    (the default) to skip bulk-noise stubbing entirely — every existing caller
+    that does not pass it keeps today's behavior unchanged.
     """
     if not isinstance(rec, dict):
         return rec
+
+    if bulk_sources is not None and _is_bulk_noise_row(rec, bulk_sources):
+        return _bulk_noise_stub(rec)
 
     out: dict = {}
     for k in _SLIM_TOP:
@@ -3439,12 +3548,9 @@ def _project_slim_record(rec: dict) -> dict:
     # projectRecord(slim) stop deep-equalling slim. _catOf reads an absent
     # kw_vacant and a false one identically once description is also gone, so
     # this is byte-saving, not behaviour.
-    kwv = rec.get("kw_vacant")
+    kwv = _slim_kw_vacant(rec)
     if kwv is not None:
-        out["kw_vacant"] = bool(kwv)
-    elif desc:
-        low = desc.lower()
-        out["kw_vacant"] = any(m in low for m in _VACANT_MARKERS)
+        out["kw_vacant"] = kwv
 
     raw = rec.get("raw")
     if not isinstance(raw, dict):
@@ -3524,6 +3630,14 @@ def _project_slim_record(rec: dict) -> dict:
             if m or p:
                 r["helene"] = h
 
+    # A bulk-source row that passed _is_bulk_noise_row's enrichment check (so it
+    # got here instead of the stub) still has no per-lead reason to carry the
+    # full equity block -- equity is the single lowest-populated "*" field among
+    # bulk rows (13.2%) and, unlike calc/grade, dropping it produces no fabricated
+    # value: the withheld_reason/withheld prose is either present or it is not.
+    if bulk_sources is not None and rec.get("source") in bulk_sources:
+        r.pop("equity", None)
+
     out["raw"] = r
     return out
 
@@ -3538,9 +3652,15 @@ def _slim_payload_bytes(payload: list) -> bytes:
     COMPACT SEPARATORS, and only here: default separators cost 17.1 MB of pure
     whitespace at this record count. listings.json keeps its default separators
     because its bytes must not change.
+
+    `payload` is already fully resident here, so computing the bulk-noise
+    source set (see _bulk_noise_sources) once up front is free — no extra pass
+    over anything bigger than `payload` itself.
     """
+    bulk_sources = _bulk_noise_sources(
+        rec.get("source") for rec in payload if isinstance(rec, dict))
     parts = [
-        json.dumps(_project_slim_record(rec), ensure_ascii=False, default=str,
+        json.dumps(_project_slim_record(rec, bulk_sources), ensure_ascii=False, default=str,
                    separators=(",", ":")).encode("utf-8")
         for rec in payload
     ]
@@ -4888,6 +5008,11 @@ def write_artifact(
 
     _slim_on = os.getenv("FORECLOSURE_SLIM") != "0"      # emergency stop, see _emit_slim
     _shards_on = os.getenv("FORECLOSURE_DETAIL_SHARDS") != "0"
+    # `listings` is already fully resident (that is the precondition for calling
+    # write_artifact at all — see republish_slim_only.py's docstring on why a
+    # board too big for this list exists uses a different script), so this is a
+    # single cheap pass over an attribute already in hand, not extra I/O.
+    _bulk_sources = _bulk_noise_sources(li.source for li in listings)
     slim_path = docs / "listings_slim.json"
     slim_gz_path = docs / "listings_slim.json.gz"
     detail_path = docs / "listings_detail.json"
@@ -4946,8 +5071,8 @@ def write_artifact(
                 try:
                     if slim_w is None:
                         slim_w = _ArrayFileWriter(slim_path, sep=b",")
-                    slim_w.add(json.dumps(_project_slim_record(rec), ensure_ascii=False, default=str,
-                                          separators=(",", ":")).encode("utf-8"))
+                    slim_w.add(json.dumps(_project_slim_record(rec, _bulk_sources), ensure_ascii=False,
+                                          default=str, separators=(",", ":")).encode("utf-8"))
                 except Exception as exc:  # noqa: BLE001
                     slim_err = exc
             if _slim_on and _shards_on and slim_err is None and shard_err is None:

@@ -66,7 +66,19 @@ sys.path.insert(0, str(REPO / "src"))
 DOCS = REPO / "docs"
 
 
-def _build_slim_rows(annotate_stale_links, is_valid_addr, project_slim_record, iter_board_rows):
+def _build_slim_rows(annotate_stale_links, is_valid_addr, project_slim_record,
+                      bulk_noise_sources, iter_board_rows):
+    # Pass 1: just the `source` of every row, to decide the bulk-noise set
+    # (web_artifact._bulk_noise_sources) BEFORE projecting any row — the
+    # predicate is global (>=N rows for that source across the WHOLE board),
+    # so there is no way to know it mid-stream. Still bounded memory: this
+    # never holds more than a small Counter, never a row.
+    bulk_sources = bulk_noise_sources(
+        rec.get("source") for rec in iter_board_rows(DOCS / "listings.json.gz")
+        if isinstance(rec, dict))
+
+    # Pass 2: the real build, same as before, now with bulk_sources threaded
+    # through so bulk-noise rows (see _is_bulk_noise_row) get the lighter stub.
     rows = []
     dropped = 0
     for rec in iter_board_rows(DOCS / "listings.json.gz"):
@@ -76,7 +88,7 @@ def _build_slim_rows(annotate_stale_links, is_valid_addr, project_slim_record, i
         annotate_stale_links(rec)
         if not is_valid_addr(rec.get("street_address")):
             rec["street_address"] = None
-        rows.append(project_slim_record(rec))
+        rows.append(project_slim_record(rec, bulk_sources))
     return rows, dropped
 
 
@@ -94,11 +106,13 @@ def main() -> int:
     from foreclosure_scraper.board_stream import iter_board_rows
     from foreclosure_scraper.stale_link_fallback import annotate_stale_links
     from foreclosure_scraper.web_artifact import (
-        _is_valid_street_address, _project_slim_record, _atomic_write_bytes, board_lock,
+        _is_valid_street_address, _project_slim_record, _bulk_noise_sources,
+        _atomic_write_bytes, board_lock,
     )
 
     rows, dropped = _build_slim_rows(
-        annotate_stale_links, _is_valid_street_address, _project_slim_record, iter_board_rows,
+        annotate_stale_links, _is_valid_street_address, _project_slim_record,
+        _bulk_noise_sources, iter_board_rows,
     )
     print(f"projected {len(rows):,} rows, dropped {dropped:,} malformed")
 

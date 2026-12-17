@@ -24,12 +24,19 @@ from pathlib import Path
 
 import pytest
 
+from foreclosure_scraper import web_artifact
 from foreclosure_scraper.models import Listing, ListingType
 from foreclosure_scraper.web_artifact import (
     LAZY_DETAIL_KEYS,
     _emit_slim,
     _load_prior_details_by_key,
     _project_slim_record,
+    _bulk_noise_sources,
+    _is_bulk_noise_row,
+    _bulk_noise_stub,
+    _slim_payload_bytes,
+    _LEAD_ENRICHMENT_RAW_KEYS,
+    _BULK_NOISE_STUB_FIELDS,
     _SLIM_RAW,
     _SLIM_RAW_SCALARS,
     _SLIM_TOP,
@@ -334,6 +341,140 @@ def test_block_existence_survives_an_empty_sub_key_filter():
                                                       "bankruptcy": {"nope": 2}}})
     assert out["raw"]["upset_bid"] == {}
     assert out["raw"]["bankruptcy"] == {}
+
+
+# --------------------------------------------------------------------------
+# (c2) bulk-noise stub — the lighter treatment for untriaged bulk sources
+# --------------------------------------------------------------------------
+
+_BULK_SRC = "counties_generic.some_bulk_source"
+
+
+def test_bulk_noise_sources_threshold(monkeypatch):
+    monkeypatch.setattr(web_artifact, "_BULK_SOURCE_ROW_THRESHOLD", 3)
+    sources = ["a", "a", "a", "b", "b", None, "a"]
+    assert _bulk_noise_sources(sources) == frozenset({"a"})
+
+
+def test_is_bulk_noise_row_scope_and_signal():
+    bulk = frozenset({_BULK_SRC})
+    # bulk source, never enriched, no sale signal of its own -> noise
+    assert _is_bulk_noise_row({"source": _BULK_SRC}, bulk) is True
+    # not a bulk source at all -> never noise, however it looks otherwise.
+    # This is the scope line: a hand-curated source is untouched no matter what.
+    assert _is_bulk_noise_row({"source": "hand_curated"}, bulk) is False
+    # bulk source but already through lead enrichment (any ONE of the bundle
+    # present) -> not noise, a real triaged lead
+    for key in _LEAD_ENRICHMENT_RAW_KEYS:
+        rec = {"source": _BULK_SRC, "raw": {key: {"x": 1}}}
+        assert _is_bulk_noise_row(rec, bulk) is False, key
+    # bulk source, unenriched, but carries its own sale signal -> not noise
+    assert _is_bulk_noise_row({"source": _BULK_SRC, "sale_date": "2026-01-01"}, bulk) is False
+    assert _is_bulk_noise_row({"source": _BULK_SRC, "auction_status": "scheduled"}, bulk) is False
+
+
+def test_bulk_noise_stub_shape():
+    rec = {
+        "source": _BULK_SRC, "source_url": "https://shared-portal/x",
+        "owner_name": "Jane Doe", "defendant": "John Doe",
+        "street_address": "1 Main St", "parcel_id": "P1",
+        "description": "vacant lot",
+        "raw": {"calc": {"arv": 1}, "grade": {"overall": "A"}, "equity": {"x": 1}},
+    }
+    stub = _bulk_noise_stub(rec)
+    assert "raw" not in stub          # calc/grade/equity all gone — omitted, not sub-allowlisted
+    assert "source_url" not in stub
+    assert "owner_name" not in stub
+    assert "defendant" not in stub
+    assert stub["street_address"] == "1 Main St"
+    assert stub["parcel_id"] == "P1"
+    assert stub["kw_vacant"] is True  # precomputed from description, same helper as the full path
+    assert set(stub) <= set(_BULK_NOISE_STUB_FIELDS) | {"kw_vacant"}
+
+
+def test_project_slim_record_stubs_bulk_noise_rows_only():
+    bulk = frozenset({_BULK_SRC})
+    noise = {"source": _BULK_SRC, "street_address": "1 Main St", "owner_name": "Jane",
+             "raw": {"calc": {"a": 1}, "grade": {"b": 2}, "equity": {"c": 3}}}
+
+    out = _project_slim_record(noise, bulk)
+    assert out == _bulk_noise_stub(noise)
+    assert "raw" not in out
+
+    # same row, bulk_sources omitted (every caller that hasn't been threaded
+    # through yet): must be completely unaffected, not partially.
+    out_default = _project_slim_record(dict(noise))
+    assert out_default["raw"]["equity"] == {"c": 3}
+    assert out_default["owner_name"] == "Jane"
+
+
+def test_project_slim_record_drops_only_equity_for_enriched_bulk_rows():
+    """A bulk-source row that passed enrichment (so it is NOT noise) still has
+    no per-lead reason to carry the full equity block — but calc/grade/fullmer
+    stay whole. This is deliberately the ONLY lever pulled for this population;
+    extending it to calc/grade would be the exact thing rule 3 above warns
+    against, applied to real triaged leads rather than inert ones."""
+    bulk = frozenset({_BULK_SRC})
+    enriched = {"source": _BULK_SRC, "owner_name": "Jane",
+                "raw": {"calc": {"a": 1}, "grade": {"b": 2}, "equity": {"c": 3},
+                        "fullmer": {"rank": 1}}}
+    out = _project_slim_record(enriched, bulk)
+    assert out["raw"]["calc"] == {"a": 1}
+    assert out["raw"]["grade"] == {"b": 2}
+    assert out["raw"]["fullmer"] == {"rank": 1}
+    assert "equity" not in out["raw"]
+    assert out["owner_name"] == "Jane"
+
+
+def test_project_slim_record_never_touches_a_hand_curated_source():
+    """The scope line again, from the full (non-stub) branch: bulk_sources
+    being non-empty must never reach a source that isn't in it."""
+    bulk = frozenset({_BULK_SRC})
+    curated = {"source": "hand_curated", "raw": {"equity": {"c": 3}}}
+    out = _project_slim_record(curated, bulk)
+    assert out["raw"]["equity"] == {"c": 3}
+
+
+def test_slim_payload_bytes_preserves_row_count_and_order(monkeypatch):
+    """The real production threading: _slim_payload_bytes computes bulk_sources
+    itself from `payload`. Index alignment is the real invariant under test —
+    row count and order must be exactly payload's, whether or not a row got
+    stubbed (listings_detail.json / detail_shards are joined to slim by array
+    position; see _shard_record's and _rm_detail_shards's own docstrings)."""
+    monkeypatch.setattr(web_artifact, "_BULK_SOURCE_ROW_THRESHOLD", 2)
+    payload = [
+        {"source": _BULK_SRC, "parcel_id": "noise-1"},
+        {"source": _BULK_SRC, "parcel_id": "noise-2",
+         "raw": {"fullmer": {"rank": 1}, "equity": {"x": 1}}},
+        {"source": "hand_curated", "parcel_id": "curated-1"},
+    ]
+    out = json.loads(_slim_payload_bytes(payload))
+    assert len(out) == len(payload) == 3
+    assert out[0]["parcel_id"] == "noise-1" and "raw" not in out[0]
+    assert out[1]["parcel_id"] == "noise-2"
+    assert out[1]["raw"]["fullmer"] == {"rank": 1}
+    assert "equity" not in out[1]["raw"]
+    assert out[2]["source"] == "hand_curated"  # 1 row, below the threshold of 2 -> never bulk
+
+
+def test_write_artifact_stubs_bulk_noise_rows_end_to_end(tmp_path, monkeypatch):
+    """write_artifact()'s own inline per-row slim write (NOT _emit_slim, which
+    nothing in production calls anymore — see republish_slim_only.py /
+    streaming_shard_builder.py for the two scripts that actually regenerate
+    slim at this board's real size) must thread bulk_sources through too."""
+    monkeypatch.setattr(web_artifact, "_BULK_SOURCE_ROW_THRESHOLD", 2)
+    noise1 = Listing(source="bulk_src", source_url="u1", listing_type=ListingType.FORECLOSURE_SALE,
+                      state="NC", county="X", street_address="1 Main St", parcel_id="P1")
+    noise2 = Listing(source="bulk_src", source_url="u2", listing_type=ListingType.FORECLOSURE_SALE,
+                      state="NC", county="X", street_address="2 Main St", parcel_id="P2")
+    curated = _lead(0)  # source="x", a single row -- never crosses the threshold
+    _listings, _details, slim = _write(tmp_path, [noise1, noise2, curated])
+
+    assert len(slim) == 3
+    assert "raw" not in slim[0] and slim[0]["street_address"] == "1 Main St"
+    assert "raw" not in slim[1] and slim[1]["street_address"] == "2 Main St"
+    assert "raw" in slim[2]  # hand-curated source: untouched
+    assert slim[2]["raw"]["grade"] == {"overall": "B", "overall_score": 81, "financial": "A"}
 
 
 # --------------------------------------------------------------------------
