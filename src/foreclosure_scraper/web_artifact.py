@@ -3382,6 +3382,22 @@ _SLIM_RAW: dict[str, str | tuple[str, ...]] = {
     # see WHY a phone is (or isn't) marked do_not_dial. No known defect like owner_email above;
     # a plain list, copied through verbatim (shape-drift branch, same as qa_flags/also_seen_in).
     "dnc_scrub": "*",
+    # APPENDED LAST (2026-12-17, found via web_artifact.slim_dropped_keys on a
+    # sc_dor_tax_lien landing -- 910 rows, same exact gap class as
+    # greenwood_corebtpay_delinquent_tax/jail_booking above: this scraper had a
+    # "built but unwired" self.partial bug (see that fix's own commit) and had
+    # shipped 0 rows to the board since it was written, so nobody had reason to
+    # register either of its raw blocks yet. Both are small, stable, all-scalar
+    # (no free text, no fast-churning derived values -- rule 3's shard-churn/
+    # fabricated-number concerns don't apply), so a listed sub-tuple rather than
+    # "*" is both cheap and precise. sc_state_tax_lien is deliberately shaped by
+    # the scraper to match what enrichment_lien_stack.py already reads from a
+    # different, narrower existing SCDOR source, for cross-referencing. Mirrors
+    # the two entries appended at the end of _LEAN_RAW in docs/dashboard.js
+    # (tests/test_board_slim.py pins them equal).
+    "sc_state_tax_lien": ("owner", "balance", "source"),
+    "sc_dor_tax_lien": ("lien_id", "name2", "balance", "date_filed", "date_satisfied",
+                         "county_as_listed", "raw_address"),
 }
 
 

@@ -556,6 +556,14 @@ const _LEAN_RAW = {
   // result, read alongside owner_phone. Mirrors the entry appended at the end of _SLIM_RAW in
   // web_artifact.py (tests/test_board_slim.py pins them equal).
   dnc_scrub: "*",
+  // APPENDED LAST (2026-12-17, sc_dor_tax_lien landing, 910 rows). Both small, stable,
+  // all-scalar blocks -- sc_state_tax_lien is deliberately shaped to match the existing
+  // SCDOR cross-reference source enrichment_lien_stack.py already reads; sc_dor_tax_lien is
+  // this source's own per-lien detail. Mirrors the two entries appended at the end of
+  // _SLIM_RAW in web_artifact.py (tests/test_board_slim.py pins them equal).
+  sc_state_tax_lien: ["owner", "balance", "source"],
+  sc_dor_tax_lien: ["lien_id", "name2", "balance", "date_filed", "date_satisfied",
+                     "county_as_listed", "raw_address"],
 };
 const _LEAN_RAW_KEYS = Object.keys(_LEAN_RAW);
 const _LEAN_RAW_SCALARS = [
