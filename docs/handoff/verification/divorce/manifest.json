@@ -3,36 +3,36 @@
  "counts": {
   "confirmed": 0,
   "refuted": 0,
-  "rows": 7700,
+  "rows": 7750,
   "stale": 0,
   "unconfirmed": 0,
-  "wall": 7700
+  "wall": 7750
  },
- "generated_at": "2026-12-17T13:40:01Z",
+ "generated_at": "2026-12-17T14:01:54Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-17T13:40:00Z",
+  "at": "2026-12-17T14:01:53Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
   "recheck_only": false,
   "requests": {
    "errors": {
-    "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:lexingtonsheriffsc.policetocitizen.com": 1
    },
    "requests": {
     "gis.buncombecounty.org": 4,
-    "gis.charlottenc.gov": 100,
-    "gis.gastoncountync.gov": 55,
+    "gis.gastoncountync.gov": 56,
     "gisweb.hendersoncountync.gov": 1,
     "maps.spartanburgcounty.org": 49,
-    "portal-nc.tylertech.cloud": 35,
+    "portal-nc.tylertech.cloud": 38,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
+    "roster:cc.southernsoftware.com": 1,
     "roster:cherokee-so-sc.zuercherportal.com": 1,
+    "roster:forsythsheriffnc.policetocitizen.com": 1,
     "roster:laurens-911-sc.zuercherportal.com": 1,
     "roster:lexingtonsheriffsc.policetocitizen.com": 1,
     "roster:oconee-so-sc.zuercherportal.com": 1,
@@ -49,25 +49,25 @@
    "checked": 50,
    "wall": 50
   },
-  "seconds": 711,
+  "seconds": 521,
   "selection": {
    "applies": 8656,
-   "due_new": 1892,
-   "not_due_ttl": 6764
+   "due_new": 1842,
+   "not_due_ttl": 6814
   },
   "source": null,
   "tier": null
  },
- "rows": 7700,
+ "rows": 7750,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 6588644,
+   "bytes": 6631358,
    "file": "000.json",
-   "rows": 7700,
-   "sha256": "e2aa0911bef17583e28e055ee0f4416630446d45cbcb903efe10facb3935840b"
+   "rows": 7750,
+   "sha256": "a614f103718eda41e34dfb22d4d972630378fd67c3f9c826c62e0dba974ff313"
   }
  ],
  "signal": "divorce",
