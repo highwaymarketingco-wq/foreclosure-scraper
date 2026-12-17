@@ -621,12 +621,24 @@ class NCECourtsLisPendens(BaseScraper):
                 log.warning("nc_ecourts.template_json_failed", error=str(exc))
                 return []
 
-            # Step 2: paginate through all hits across the 14 target counties.
-            # Time budget: stop paginating at 250s (of the 300s scraper timeout)
-            # so we leave ~50s for hit→Listing conversion + docket history.
-            # With self.partial, any listings already converted are salvaged.
+            # Step 2: paginate through all hits across all 100 target counties.
+            # 2026-12-17 fix: this was hardcoded to 250.0 -- a leftover from
+            # when timeout_s was 300s (see the 2026-09-23 comment on timeout_s
+            # above: it was bumped 600->900 specifically to give full-corpus
+            # pagination room, but this inner budget was never bumped to
+            # match, so it kept cutting the fetch off at under a third of the
+            # time already allocated for exactly this work). Confirmed live in
+            # logs/local-run-20261215T222150.log (2026-12-16 04:15 UTC): hit
+            # the 250s/page-cap wall at fetched=30600 of reported_total=76280
+            # -- 40% of that run's available corpus, the rest silently lost
+            # every run. Tying it to timeout_s instead of a bare constant means
+            # it tracks any future timeout_s change automatically. 200s margin
+            # is generous: the same log shows hit->Listing conversion + docket
+            # history for all 30,600 hits took under 1.5s end to end.
+            # With self.partial, any listings already converted are salvaged
+            # regardless, so widening this adds no new failure mode.
             import time as _time
-            _budget = 250.0
+            _budget = self.timeout_s - 200.0
             _t0 = _time.monotonic()
             all_hits: list[dict] = []
             page_from = 0
