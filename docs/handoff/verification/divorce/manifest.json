@@ -3,17 +3,17 @@
  "counts": {
   "confirmed": 0,
   "refuted": 0,
-  "rows": 8100,
+  "rows": 8150,
   "stale": 0,
   "unconfirmed": 0,
-  "wall": 8100
+  "wall": 8150
  },
- "generated_at": "2026-12-17T17:02:57Z",
+ "generated_at": "2026-12-17T17:21:56Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-17T17:02:57Z",
+  "at": "2026-12-17T17:21:56Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
@@ -30,17 +30,16 @@
     "portal-nc.tylertech.cloud": 28,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
+    "roster:cc.southernsoftware.com": 2,
     "roster:cherokee-so-sc.zuercherportal.com": 1,
-    "roster:laurens-911-sc.zuercherportal.com": 1,
+    "roster:forsythsheriffnc.policetocitizen.com": 1,
+    "roster:guilfordcountysheriff.policetocitizen.com": 1,
     "roster:lexingtonsheriffsc.policetocitizen.com": 1,
     "roster:oconee-so-sc.zuercherportal.com": 1,
-    "roster:onlineservices.cabarruscounty.us": 1,
     "roster:pickens-so-sc.zuercherportal.com": 1,
     "roster:rowancountync.policetocitizen.com": 1,
     "roster:union-so-sc.zuercherportal.com": 1,
-    "roster:webapps.moorecountync.gov": 1,
-    "services.nconemap.gov": 1,
-    "services9.arcgis.com": 48,
+    "services9.arcgis.com": 49,
     "tax.buncombenc.gov": 1,
     "vt.ncsbe.gov": 3,
     "www.courtlistener.com": 2
@@ -50,25 +49,25 @@
    "checked": 50,
    "wall": 50
   },
-  "seconds": 548,
+  "seconds": 545,
   "selection": {
    "applies": 8897,
-   "due_new": 1733,
-   "not_due_ttl": 7164
+   "due_new": 1683,
+   "not_due_ttl": 7214
   },
   "source": null,
   "tier": null
  },
- "rows": 8100,
+ "rows": 8150,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 6926439,
+   "bytes": 6968866,
    "file": "000.json",
-   "rows": 8100,
-   "sha256": "bf6cd850f6ccd09d3edfb55dfe724fa3da77653a8ab2aadf2d1d09fb9375fba7"
+   "rows": 8150,
+   "sha256": "46a1e9904535136b120c7cd460b83611b4cdf9e7da0fc432187b7af79504c400"
   }
  ],
  "signal": "divorce",

@@ -8,12 +8,12 @@
   "unconfirmed": 272,
   "wall": 0
  },
- "generated_at": "2026-12-17T17:03:03Z",
+ "generated_at": "2026-12-17T17:22:00Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-17T17:03:03Z",
+  "at": "2026-12-17T17:22:00Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
@@ -30,17 +30,16 @@
     "portal-nc.tylertech.cloud": 28,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
+    "roster:cc.southernsoftware.com": 2,
     "roster:cherokee-so-sc.zuercherportal.com": 1,
-    "roster:laurens-911-sc.zuercherportal.com": 1,
+    "roster:forsythsheriffnc.policetocitizen.com": 1,
+    "roster:guilfordcountysheriff.policetocitizen.com": 1,
     "roster:lexingtonsheriffsc.policetocitizen.com": 1,
     "roster:oconee-so-sc.zuercherportal.com": 1,
-    "roster:onlineservices.cabarruscounty.us": 1,
     "roster:pickens-so-sc.zuercherportal.com": 1,
     "roster:rowancountync.policetocitizen.com": 1,
     "roster:union-so-sc.zuercherportal.com": 1,
-    "roster:webapps.moorecountync.gov": 1,
-    "services.nconemap.gov": 1,
-    "services9.arcgis.com": 48,
+    "services9.arcgis.com": 49,
     "tax.buncombenc.gov": 1,
     "vt.ncsbe.gov": 3,
     "www.courtlistener.com": 2
@@ -48,17 +47,15 @@
   },
   "result": {
    "checked": 50,
-   "confirmed": 6,
-   "stale": 1,
-   "unconfirmed": 43
+   "unconfirmed": 50
   },
-  "seconds": 548,
+  "seconds": 545,
   "selection": {
    "applies": 974,
-   "due_retry": 149,
-   "due_ttl": 76,
-   "not_due_retry": 61,
-   "not_due_ttl": 688,
+   "due_retry": 171,
+   "due_ttl": 69,
+   "not_due_retry": 39,
+   "not_due_ttl": 695,
    "same_property_queued": 2
   },
   "source": null,
@@ -73,7 +70,7 @@
    "bytes": 1967657,
    "file": "000.json",
    "rows": 1180,
-   "sha256": "c781363027ed6d8a41b695557511d5a651a5a1b40791f7398d9d260251dabb2a"
+   "sha256": "f13983c5abbe1bb6b2dcfe69baad634fb26e1ead124efd6d01b2b05092166854"
   }
  ],
  "signal": "jail_booking",
