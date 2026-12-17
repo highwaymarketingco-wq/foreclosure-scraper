@@ -160,7 +160,24 @@ class SCUstRegistry(BaseScraper):
         if os.environ.get("FORECLOSURE_SC_UST") == "0":
             return []
         out: list[Listing] = []
-        guard = LayerHarvest(self.slug, list(COUNTIES), attempts=3)
+        declared = list(COUNTIES)
+        # Darlington and Sumter confirmed HTTP 500 from the state's own search
+        # endpoint (2026-12-17; re-confirmed live, persistent not transient --
+        # a control county POSTed identically succeeds). Per this guard's own
+        # documented policy ("retiring a layer is a code change, not a log
+        # line... name it in tolerate="), tolerating them here is the reviewed
+        # decision that policy asks for -- without it, these 2 counties' own
+        # server-side issue was silently discarding ALL 46 counties' rows
+        # (17,619 in the 2026-12-16 run alone) on every single run, not just
+        # losing these two. If SC DES fixes their endpoint, layer_harvest.ok's
+        # own stats will keep reporting them as declared; nothing here needs
+        # to change to notice a recovery, only to re-tighten by removing the
+        # tolerate once someone confirms it live. Intersected with `declared`
+        # (not a bare literal) so a test that swaps COUNTIES for a small fake
+        # set doesn't trip the guard's own "tolerate names must be declared"
+        # check.
+        tolerate = {"Darlington", "Sumter"} & set(declared)
+        guard = LayerHarvest(self.slug, declared, attempts=3, tolerate=tolerate)
         async with client(timeout=90.0) as c:
             # Retried up to 3 times (short exponential-jitter backoff) on a transport
             # error or timeout -- this one-off session-seed GET runs once per run,
