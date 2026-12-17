@@ -494,23 +494,7 @@ class TerryHoweAuctions(BaseScraper):
                 break
         return kept
 
-    async def fetch(self) -> Iterable[Listing]:
-        auctions = await self._fetch_catalog()
-        if not auctions:
-            log.info("terry_howe_auctions.empty_catalog")
-            return []
-
-        # Detail-enrich the newest kept posts (sale_date + single-property street +
-        # docs), bounded + politely concurrent.
-        to_enrich = auctions[:_MAX_DETAIL_FETCH]
-        sem = asyncio.Semaphore(_DETAIL_CONCURRENCY)
-
-        async def _guarded(a: _Auction) -> None:
-            async with sem:
-                await _enrich_from_detail(a)
-
-        await asyncio.gather(*(_guarded(a) for a in to_enrich), return_exceptions=True)
-
+    def _rebuild_partial(self, auctions: list[_Auction]) -> None:
         out: list[Listing] = []
         seen: set[tuple] = set()
         for a in auctions:
@@ -521,7 +505,47 @@ class TerryHoweAuctions(BaseScraper):
                     continue
                 seen.add(key)
                 out.append(li)
+        self.partial = out
 
-        log.info("terry_howe_auctions.done", auctions=len(auctions), listings=len(out),
+    async def fetch(self) -> Iterable[Listing]:
+        auctions = await self._fetch_catalog()
+        if not auctions:
+            log.info("terry_howe_auctions.empty_catalog")
+            return []
+
+        # 2026-12-17 fix: bank a baseline (un-enriched) self.partial right away,
+        # then rebuild it as each detail fetch completes -- confirmed live in
+        # production (bare scraper.timeout, no salvage) that this scraper had
+        # the identical "gather-then-build defeats self.partial" bug class
+        # sc_probate_notices.py's own 2026-10-01 audit found and fixed:
+        # asyncio.gather does not resolve until every detail fetch finishes,
+        # and the listings themselves were only built AFTER gather returned,
+        # so a timeout mid-enrichment discarded the whole catalog even though
+        # most auctions' baseline listings (and any detail fetches that had
+        # already finished) were real, available data. Same fix shape:
+        # asyncio.as_completed instead of gather, banking self.partial after
+        # every single task resolves instead of waiting for the slowest one.
+        self._rebuild_partial(auctions)
+
+        # Detail-enrich the newest kept posts (sale_date + single-property street +
+        # docs), bounded + politely concurrent.
+        to_enrich = auctions[:_MAX_DETAIL_FETCH]
+        sem = asyncio.Semaphore(_DETAIL_CONCURRENCY)
+
+        async def _guarded(a: _Auction) -> None:
+            async with sem:
+                await _enrich_from_detail(a)
+
+        tasks = [asyncio.ensure_future(_guarded(a)) for a in to_enrich]
+        for finished in asyncio.as_completed(tasks):
+            try:
+                await finished
+            except asyncio.CancelledError:
+                raise  # propagate -- an outer wait_for cancelling us, not a task failure
+            except Exception:  # noqa: BLE001 -- one auction's detail fetch must not sink the rest
+                continue
+            self._rebuild_partial(auctions)
+
+        log.info("terry_howe_auctions.done", auctions=len(auctions), listings=len(self.partial),
                  enriched=len(to_enrich))
-        return out
+        return self.partial
