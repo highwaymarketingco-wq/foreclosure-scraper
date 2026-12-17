@@ -276,7 +276,24 @@ def scan_thin(docs: Path) -> tuple[list[_ThinRow], int]:
     """PASS 1 for one round: stream the board, keep a thin record for every
     state==SC + owner_name + resolvable-county row (enrich_sc_divorce()'s own
     pre-staleness filter) -- read-only, no lock. Re-run each round so a prior
-    round's own patch is already reflected on the next scan."""
+    round's own patch is already reflected on the next scan.
+
+    Also requires parcel_id or street_address or (case_number and county) --
+    i.e. excludes any row whose dedupe_key() would fall through to the generic
+    'url:{source_url}' branch. Found live 2026-12-17: bulk county tax-portal
+    ingestions (qpaybill-style, one shared URL for every row) give thousands
+    of rows no other identity signal -- 1,020 Orangeburg + smaller Lexington/
+    Newberry/Laurens clusters all collapsed onto one dedupe_key each.
+    build_patches()'s own in-batch collision guard correctly refuses to patch
+    them (same protection backfill_voter_phone.py needed after its one real
+    match got stamped onto 11,029 unrelated Madison County rows sharing a
+    single bulk-portal URL), but a row dropped there is never marked fetched,
+    so _thin_order_key()'s never-fetched-sorts-first rule puts it straight
+    back at the head of every future round's queue -- a permanent, self-
+    perpetuating stuck cluster rather than a one-time wasted search. This
+    guard stops any row with no real identity signal from ever entering the
+    candidate pool in the first place, same shape as backfill_voter_phone.py's
+    own guard (scripts/backfill_voter_phone.py's _candidates())."""
     thin: list[_ThinRow] = []
     scanned = 0
     for rec in iter_board_rows(docs / "listings.json.gz"):
@@ -286,6 +303,9 @@ def scan_thin(docs: Path) -> tuple[list[_ThinRow], int]:
         if not rec.get("owner_name"):
             continue
         if _county_code(rec.get("county")) is None:
+            continue
+        if not (rec.get("parcel_id") or rec.get("street_address")
+                or (rec.get("case_number") and rec.get("county"))):
             continue
         thin.append(_thin_row(rec))
     return thin, scanned

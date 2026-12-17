@@ -101,6 +101,40 @@ def test_scan_thin_keeps_only_sc_owner_named_resolvable_county_rows(tmp_path, mo
     assert thin[0].owner_name == "John Smith"
 
 
+def _bulk_portal_row(i, owner, county="Orangeburg",
+                      shared_url="https://orangeburgtreasurer.qpaybill.com/Taxes/TaxesDefaultType4.aspx"):
+    """A row with no parcel_id/street_address/case_number -- only a shared bulk-portal
+    source_url, same shape as the real Orangeburg/Lexington/Newberry/Laurens qpaybill
+    clusters found live 2026-12-17 (see scan_thin()'s own docstring)."""
+    return {
+        "state": "SC", "county": county, "parcel_id": None, "street_address": None,
+        "zip_code": None, "case_number": None, "source_url": shared_url,
+        "source": "counties_sc.qpaybill_tax", "owner_name": owner, "sale_date": None,
+        "raw": {"distress_stack": {"tier": None, "categories": []}},
+    }
+
+
+def test_scan_thin_excludes_rows_with_no_real_identity_signal(tmp_path, monkeypatch):
+    """Guard added 2026-12-17 alongside the dedupe_key collision it was causing (same
+    shape as backfill_voter_phone.py's own guard). Must exclude a row with none of
+    parcel_id/street_address/(case_number+county), keep one with any single one of
+    those fields, and NOT key off whether source_url happens to be shared -- that's
+    incidental to the real bulk-portal pattern, not the guard's own condition."""
+    rows = [
+        _sc_row(1, owner="Has Parcel And Address"),
+        _bulk_portal_row(2, owner="No Identity A"),      # excluded: no identity field
+        _bulk_portal_row(3, owner="No Identity B"),      # same shared URL, also excluded
+        {**_sc_row(4, owner="Has Case Number"), "parcel_id": None, "street_address": None,
+         "case_number": "2024DR1234"},                   # kept: case_number + county
+        {**_bulk_portal_row(5, owner="Has Parcel Despite Shared Url"), "parcel_id": "P5"},
+    ]
+    monkeypatch.setattr(B, "iter_board_rows", lambda path: iter(rows))
+    thin, scanned = B.scan_thin(tmp_path)
+    assert scanned == 5
+    kept = {r.owner_name for r in thin}
+    assert kept == {"Has Parcel And Address", "Has Case Number", "Has Parcel Despite Shared Url"}
+
+
 # --------------------------------------------------------------------------- #
 # _select_targets(): staleness + ordering + cap, cross-checked against the
 # real enrichment_sc_divorce module's own private helpers on equivalent
