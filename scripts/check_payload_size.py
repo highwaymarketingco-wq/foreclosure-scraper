@@ -45,6 +45,10 @@ ROOT = Path(__file__).resolve().parent.parent
 # Same list as scripts/board_payload.sh (a file that does not exist is skipped). The board itself
 # is docs/listings_part_NNN.json.gz (collect() adds every part on disk); docs/listings.json.gz is
 # the legacy single file, still reported while one lingers so a stale 84 MiB copy cannot hide.
+# SLIM-PARTS-V1: the slim payload is likewise docs/listings_slim_part_NNN.json.gz now (collect()
+# adds every one on disk, same as the board's own parts); docs/listings_slim.json.gz is kept here
+# as the legacy single-file name, reported while one lingers (pre-migration checkout, or a stale
+# copy left behind).
 PAYLOAD_FILES = (
     "docs/listings.json.gz",
     "docs/listings_detail.json.gz",
@@ -60,8 +64,11 @@ PAYLOAD_DIRS = ("docs/detail_shards", "docs/parcel_photos")
 # The per-file cap for a board part (src/foreclosure_scraper/board_parts.py PART_MAX_BYTES, 24 MiB;
 # each part also has to fit Cloudflare's 25 MiB per-asset cap). A part over it means the split did
 # not run, or something wrote a part by hand: WARN. GitHub's own limits still apply on top.
+# _write_slim_parts (web_artifact.py) calls the same write_parts with the same default cap, so
+# slim parts are held to the identical PART_MAX_MIB.
 PART_MAX_MIB = 24.0
 PART_GLOB = "listings_part_*.json.gz"
+SLIM_PART_GLOB = "listings_slim_part_*.json.gz"
 
 
 def collect(root: Path) -> list:
@@ -73,6 +80,9 @@ def collect(root: Path) -> list:
     docs = root / "docs"
     if docs.is_dir():
         for p in sorted(docs.glob(PART_GLOB)):
+            if p.is_file():
+                rows.append((str(p.relative_to(root)), p.stat().st_size))
+        for p in sorted(docs.glob(SLIM_PART_GLOB)):
             if p.is_file():
                 rows.append((str(p.relative_to(root)), p.stat().st_size))
     for rel in PAYLOAD_DIRS:
@@ -101,11 +111,37 @@ def site_bytes(root: Path) -> int:
         return sum(sz for _, sz in collect(root))
 
 
+def _block_problems(docs: Path, blk, glob: str, legacy_name: str, out: list, warn: list) -> None:
+    """Shared by parts_problems() for the board's own `parts` block and SLIM-PARTS-V1's sibling
+    `slim_parts` block: names and sizes (problems), a stale on-disk extra (problem), and a
+    lingering legacy single file beside the parts (warning)."""
+    on_disk = sorted(p.name for p in docs.glob(glob) if p.is_file()) if docs.is_dir() else []
+    if not (isinstance(blk, dict) and isinstance(blk.get("files"), list)):
+        return
+    listed = [e.get("name") for e in blk["files"] if isinstance(e, dict)]
+    for e in blk["files"]:
+        if not isinstance(e, dict):
+            continue
+        p = docs / str(e.get("name"))
+        if not p.is_file():
+            out.append("%s is in the manifest but missing on disk" % e.get("name"))
+        elif e.get("bytes") is not None and p.stat().st_size != e["bytes"]:
+            out.append("%s is %d bytes, the manifest says %s (a torn or half-written set)"
+                       % (e.get("name"), p.stat().st_size, e["bytes"]))
+    for n in on_disk:
+        if n not in listed:
+            out.append("%s is on disk but not in the manifest (a stale part)" % n)
+    if (docs / legacy_name).is_file():
+        warn.append("docs/%s still exists beside the parts: retire it (git rm) "
+                    "so the stale single file stops shipping" % legacy_name)
+
+
 def parts_problems(root: Path) -> tuple:
-    """(problems, warnings) from a cheap consistency check of the board parts against
-    docs/board.manifest.json: names and sizes (problems), and a lingering single
-    listings.json.gz that shadows nothing but wastes 84 MiB of every deploy (warning).
-    No hashing here (job_watch runs this hourly); scripts/board_manifest.py --verify hashes."""
+    """(problems, warnings) from a cheap consistency check of the board parts AND the
+    SLIM-PARTS-V1 slim parts against docs/board.manifest.json: names and sizes (problems), and
+    a lingering legacy single file that shadows nothing but wastes space in every deploy
+    (warning). No hashing here (job_watch runs this hourly); scripts/board_manifest.py --verify
+    hashes."""
     out = []
     warn = []
     docs = root / "docs"
@@ -113,54 +149,49 @@ def parts_problems(root: Path) -> tuple:
         man = json.loads((docs / "board.manifest.json").read_text())
     except (OSError, ValueError):
         man = None
-    blk = man.get("parts") if isinstance(man, dict) else None
-    on_disk = sorted(p.name for p in docs.glob(PART_GLOB) if p.is_file()) if docs.is_dir() else []
-    if isinstance(blk, dict) and isinstance(blk.get("files"), list):
-        listed = [e.get("name") for e in blk["files"] if isinstance(e, dict)]
-        for e in blk["files"]:
-            if not isinstance(e, dict):
-                continue
-            p = docs / str(e.get("name"))
-            if not p.is_file():
-                out.append("%s is in the manifest but missing on disk" % e.get("name"))
-            elif e.get("bytes") is not None and p.stat().st_size != e["bytes"]:
-                out.append("%s is %d bytes, the manifest says %s (a torn or half-written set)"
-                           % (e.get("name"), p.stat().st_size, e["bytes"]))
-        for n in on_disk:
-            if n not in listed:
-                out.append("%s is on disk but not in the manifest (a stale part)" % n)
-        if (docs / "listings.json.gz").is_file():
-            warn.append("docs/listings.json.gz still exists beside the parts: retire it (git rm) "
-                        "so the stale single file stops shipping")
+    _block_problems(docs, man.get("parts") if isinstance(man, dict) else None,
+                    PART_GLOB, "listings.json.gz", out, warn)
+    _block_problems(docs, man.get("slim_parts") if isinstance(man, dict) else None,
+                    SLIM_PART_GLOB, "listings_slim.json.gz", out, warn)
     return out, warn
 
 
 def evaluate(rows: list, warn_mib: float, gate_mib: float, part_max_mib: float = PART_MAX_MIB) -> dict:
-    """Every file against GitHub's limits, and every board part against the PART cap.
+    """Every file against GitHub's limits, and every board part (and SLIM-PARTS-V1 slim part)
+    against the PART cap.
 
-    The per-file check: a listings_part_NNN.json.gz over `part_max_mib` is WARN (status
-    "OVER_PART") even though it is far below GitHub's 100 MiB, because the split's whole
-    guarantee is that no part gets close; a part that is over the cap means the writer did not cut
-    it. The board's TOTAL (all parts) is reported separately and is not a per-file figure: it is
-    the number that grows 2 to 4 MiB a day and it is fine for it to."""
+    The per-file check: a listings_part_NNN.json.gz or listings_slim_part_NNN.json.gz over
+    `part_max_mib` is WARN (status "OVER_PART") even though it is far below GitHub's 100 MiB,
+    because the split's whole guarantee is that no part gets close; a part that is over the cap
+    means the writer did not cut it (_write_slim_parts calls the same write_parts as the board,
+    so the same cap applies). The board's and slim's TOTALs (all parts) are reported separately
+    and are not per-file figures: they are the numbers that grow day to day and it is fine for
+    them to."""
     files = []
     worst = 0
     parts_total = 0
     parts_n = 0
+    slim_total = 0
+    slim_n = 0
     for rel, size in rows:
         mib = size / MIB
-        is_part = os.path.basename(rel).startswith("listings_part_")
+        base = os.path.basename(rel)
+        is_slim_part = base.startswith("listings_slim_part_")
+        is_part = not is_slim_part and base.startswith("listings_part_")
         if mib >= gate_mib:
             status, code = "BLOCK", 2
         elif mib >= warn_mib:
             status, code = "WARN", 1
-        elif is_part and mib > part_max_mib:
+        elif (is_part or is_slim_part) and mib > part_max_mib:
             status, code = "OVER_PART", 1
         else:
             status, code = "ok", 0
         if is_part:
             parts_total += size
             parts_n += 1
+        elif is_slim_part:
+            slim_total += size
+            slim_n += 1
         worst = max(worst, code)
         files.append({"path": rel, "bytes": size, "mib": round(mib, 2),
                       "pct_of_github_limit": round(100.0 * mib / GITHUB_HARD_MIB, 1),
@@ -172,6 +203,11 @@ def evaluate(rows: list, warn_mib: float, gate_mib: float, part_max_mib: float =
                               "largest_mib": max(f["mib"] for f in files
                                                  if os.path.basename(f["path"]).startswith("listings_part_")),
                               "part_max_mib": part_max_mib}
+    if slim_n:
+        res["slim_parts"] = {"count": slim_n, "total_mib": round(slim_total / MIB, 2),
+                             "largest_mib": max(f["mib"] for f in files
+                                                if os.path.basename(f["path"]).startswith("listings_slim_part_")),
+                             "part_max_mib": part_max_mib}
     return res
 
 
@@ -222,6 +258,10 @@ def main(argv=None) -> int:
     if bp:
         print(f"board: {bp['count']} parts, {bp['total_mib']:.1f} MiB in all, largest {bp['largest_mib']:.1f} MiB "
               f"(cap {bp['part_max_mib']:g} MiB per part; GitHub limits apply per FILE, so the total may grow)")
+    sp = res.get("slim_parts")
+    if sp:
+        print(f"slim: {sp['count']} parts, {sp['total_mib']:.1f} MiB in all, largest {sp['largest_mib']:.1f} MiB "
+              f"(cap {sp['part_max_mib']:g} MiB per part; GitHub limits apply per FILE, so the total may grow)")
     for msg in res.get("parts_problems", []):
         print(f"  PARTS PROBLEM: {msg}")
     for msg in res.get("parts_warnings", []):

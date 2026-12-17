@@ -745,12 +745,17 @@ function projectRecord(rec, lean) {
 //
 // assetUrl() (defined above, by fetchJsonMaybeGz) is referenced but not declared in this
 // region, the same way fetchJsonMaybeGz() itself is: the test's sandbox supplies both.
+//
+// The pre-migration single-file slim payload (SLIM-PARTS-V1, 2026-12-16, replaced it with
+// listings_slim_part_NNN.json.gz below); only fetched when run_meta lists no slim_parts (a
+// publish from before that migration, or a rollback).
 const BOARD_SLIM_FILE = "listings_slim.json.gz";
 // The pre-split single-file board. Since the payload split (audit O1) the full board is
 // docs/listings_part_NNN.json.gz, listed in run_meta.json's "board_parts" block; this name is
 // only fetched when run_meta lists no parts (a publish from before the split, or a rollback).
 const BOARD_FAT_FILE = "listings.json.gz";
 const BOARD_PARTS_SCHEMA = "board-parts-v1";
+const SLIM_PARTS_SCHEMA = "slim-parts-v1";
 
 /**
  * run_meta.json's "board_parts" block, validated, as {files:[{name,start,end,records,sha256}],
@@ -782,6 +787,35 @@ function boardPartsFromMeta(meta) {
   }
   if (typeof bp.records === "number" && bp.records !== expectStart) return null;
   if (typeof bp.count === "number" && bp.count !== files.length) return null;
+  return { files, records: expectStart };
+}
+
+/**
+ * run_meta.json's "slim_parts" block (SLIM-PARTS-V1, 2026-12-16), validated the same way
+ * boardPartsFromMeta validates "board_parts" -- same shape, same checks, just
+ * listings_slim_part_NNN.json.gz names and the "slim-parts-v1" schema -- or null when there is
+ * none we can trust (then the caller falls back to the single BOARD_SLIM_FILE, exactly the
+ * legacy path boardPartsFromMeta's own caller falls back to BOARD_FAT_FILE on).
+ */
+function slimPartsFromMeta(meta) {
+  const sp = meta && typeof meta === "object" ? meta.slim_parts : null;
+  if (!sp || typeof sp !== "object" || Array.isArray(sp)) return null;
+  if (sp.schema !== SLIM_PARTS_SCHEMA || !Array.isArray(sp.files) || sp.files.length === 0) return null;
+  const files = [];
+  let expectStart = 0;
+  for (let i = 0; i < sp.files.length; i++) {
+    const e = sp.files[i];
+    if (!e || typeof e !== "object") return null;
+    if (e.name !== "listings_slim_part_" + String(i).padStart(3, "0") + ".json.gz") return null;
+    const ok = (n) => typeof n === "number" && isFinite(n) && Math.floor(n) === n && n >= 0;
+    if (!ok(e.start) || !ok(e.end) || !ok(e.records)) return null;
+    if (e.start !== expectStart || e.end < e.start || e.records !== e.end - e.start) return null;
+    expectStart = e.end;
+    files.push({ name: e.name, start: e.start, end: e.end, records: e.records,
+                 sha256: typeof e.sha256 === "string" ? e.sha256 : "" });
+  }
+  if (typeof sp.records === "number" && sp.records !== expectStart) return null;
+  if (typeof sp.count === "number" && sp.count !== files.length) return null;
   return { files, records: expectStart };
 }
 
@@ -838,16 +872,24 @@ function boardProgress(msg) {
  * `board` is run_meta.json's "board" block, or null when it has none.
  * `parts` is boardPartsFromMeta(META), or null: when set, the FULL board is the listed parts
  * (fetched in parallel, consumed in order, concatenated) instead of the single fat file.
+ * `slimParts` is slimPartsFromMeta(META), or null: when set, the slim payload is the listed
+ * listings_slim_part_NNN.json.gz parts instead of the single legacy BOARD_SLIM_FILE.
  */
-async function loadBoardStreaming(bust, onProgress, board, parts) {
+async function loadBoardStreaming(bust, onProgress, board, parts, slimParts) {
   const ac = new AbortController();
   const q = `?t=${encodeURIComponent(bust)}`;
   const state = { lastByteAt: Date.now() };
 
-  // What to fetch, in order of preference. The phone asks for the slim file first. The full
-  // board is the numbered parts run_meta lists, or the single fat file when it lists none.
+  // What to fetch, in order of preference. The phone asks for the slim file first: the numbered
+  // listings_slim_part_NNN.json.gz parts run_meta lists, or the single legacy file when it lists
+  // none. The full board is the numbered listings_part_ parts run_meta lists, or the single fat
+  // file when it lists none.
   const sources = [];
-  if (LEAN) sources.push({ names: [BOARD_SLIM_FILE], parts: null });
+  if (LEAN) {
+    sources.push(slimParts && slimParts.files && slimParts.files.length
+      ? { names: slimParts.files.map((f) => f.name), parts: slimParts, isSlim: true }
+      : { names: [BOARD_SLIM_FILE], parts: null, isSlim: true });
+  }
   if (parts && parts.files && parts.files.length) sources.push({ names: parts.files.map((f) => f.name), parts });
   else sources.push({ names: [BOARD_FAT_FILE], parts: null });
 
@@ -856,7 +898,6 @@ async function loadBoardStreaming(bust, onProgress, board, parts) {
   // fallback for a missing slim file) keeps two in flight so it never buffers the whole board.
   const depth = LEAN ? 2 : Infinity;
   let responses = null;
-  let usedName = "";
   let used = null;
   for (const src of sources) {
     const started = [];
@@ -873,7 +914,6 @@ async function loadBoardStreaming(bust, onProgress, board, parts) {
       continue;
     }
     responses = { src, start, started, first };
-    usedName = src.names[0];
     used = src;
     break;
   }
@@ -897,13 +937,13 @@ async function loadBoardStreaming(bust, onProgress, board, parts) {
     // cannot change a single value; it can only rebuild 38,500 objects for
     // nothing, on the device with the least memory to spare.
     //
-    // But skip it only on a POSITIVE handshake: we fetched the slim file AND
-    // run_meta declares schema "slim-v1". Absent block, unknown schema, or a
-    // fallback to the fat file all mean project — the projector is also what
-    // re-derives kw_vacant / acres / lrcpwa.mail_state / life_events when the
-    // payload drifts from the contract, and that self-healing is worth more
-    // than the CPU whenever we are not certain what we are holding.
-    if (project && usedName === BOARD_SLIM_FILE && boardExpectedCount(board) !== null) {
+    // But skip it only on a POSITIVE handshake: we fetched a slim source (the legacy single
+    // file OR the SLIM-PARTS-V1 parts, either way marked isSlim) AND run_meta declares schema
+    // "slim-v1". Absent block, unknown schema, or a fallback to the fat file all mean project —
+    // the projector is also what re-derives kw_vacant / acres / lrcpwa.mail_state / life_events
+    // when the payload drifts from the contract, and that self-healing is worth more than the
+    // CPU whenever we are not certain what we are holding.
+    if (project && used.isSlim && boardExpectedCount(board) !== null) {
       project = false;
     }
     if (project) {
@@ -1093,6 +1133,10 @@ async function loadDataset(name) {
       const board = (META && META.board) || null;
       // The board as parts (audit O1), or null for a publish from before the split.
       const parts = boardPartsFromMeta(META);
+      // The slim payload as parts (SLIM-PARTS-V1), or null for a publish from before that
+      // migration -- read regardless of LEAN, same as `parts`, since loadBoardStreaming only
+      // consults it on the LEAN branch but takes it as a plain argument either way.
+      const slimParts = slimPartsFromMeta(META);
       const declared = boardExpectedCount(board);
       const total = declared || (parts && parts.records) || Number(META.total) || 0;
       let painted = 0;
@@ -1105,7 +1149,7 @@ async function loadDataset(name) {
       };
       try {
         if (NOSTREAM) throw new Error("NOSTREAM");
-        LISTINGS = await loadBoardStreaming(bust, onProgress, board, parts);
+        LISTINGS = await loadBoardStreaming(bust, onProgress, board, parts, slimParts);
       } catch (streamErr) {
         const em = String(streamErr && streamErr.message);
         // A machine with the headroom for the old path should show a board

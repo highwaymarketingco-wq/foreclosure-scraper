@@ -140,9 +140,10 @@ def test_large_board_first_write_then_rewrite_is_byte_identical(tmp_path, small_
     ref, new = _run_both(tmp_path, [lambda: _board(3500), lambda: _board(3500, gen=1)])
     _assert_same(ref, new)
     names = set(ref)
-    assert {"listings.json", "listings_detail.json", "listings_detail.json.gz", "listings_slim.json",
-            "listings_slim.json.gz", "run_meta.json", "board.manifest.json"} <= names
+    assert {"listings.json", "listings_detail.json", "listings_detail.json.gz",
+            "run_meta.json", "board.manifest.json"} <= names
     assert sum(1 for f in names if f.startswith("listings_part_")) > 5
+    assert any(f.startswith("listings_slim_part_") for f in names), "SLIM-PARTS-V1"
     assert sum(1 for f in names if f.startswith("detail_shards/")) == 4
 
 
@@ -180,7 +181,7 @@ def test_gz_only_prior_board_is_byte_identical(tmp_path, small_parts):
     """A fresh clone: only the parts and the sidecar .gz exist when the second write runs."""
     def drop_plain(docs: Path, k: int) -> None:
         if k == 1:
-            for name in ("listings.json", "listings_detail.json", "listings_slim.json"):
+            for name in ("listings.json", "listings_detail.json"):  # listings_slim.json never existed (SLIM-PARTS-V1)
                 (docs / name).unlink()
     ref, new = _run_both(tmp_path, [lambda: _board(2600), lambda: _board(2600, gen=1)],
                          before_each=drop_plain)
@@ -210,7 +211,8 @@ def test_a_slim_projection_failure_is_byte_identical(tmp_path, monkeypatch):
     monkeypatch.setattr(wa, "_project_slim_record", flaky)
     ref, new = _run_both(tmp_path, [lambda: _board(1500)])
     _assert_same(ref, new)
-    assert "listings_slim.json" not in new and not any(f.startswith("detail_shards/") for f in new)
+    assert not any(f.startswith("listings_slim_part_") for f in new), "SLIM-PARTS-V1"
+    assert not any(f.startswith("detail_shards/") for f in new)
 
 
 def test_a_failure_mid_stream_leaves_the_published_set_untouched(tmp_path, small_parts, monkeypatch):

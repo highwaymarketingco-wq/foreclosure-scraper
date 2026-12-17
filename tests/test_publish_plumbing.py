@@ -29,10 +29,12 @@ from pathlib import Path
 import pytest
 
 from foreclosure_scraper.models import Listing, ListingType
+from foreclosure_scraper import board_parts as bp
 from foreclosure_scraper.web_artifact import (
     BOARD_LOCK_ENV,
     BoardLockBusy,
     DETAIL_SHARD_DIR,
+    _SLIM_PART_PREFIX,
     board_lock,
     board_lock_dir,
     load_board,
@@ -388,7 +390,7 @@ def test_payload_add_stages_the_whole_payload(tmp_path):
     assert r.returncode == 0, r.stderr
     staged = set(_git(root, "diff", "--cached", "--name-only").stdout.split())
     for required in ("docs/listings_part_000.json.gz", "docs/listings_detail.json.gz",
-                     "docs/listings_slim.json.gz", "docs/run_meta.json",
+                     "docs/listings_slim_part_000.json.gz", "docs/run_meta.json",
                      "docs/board.manifest.json", "docs/run_health.json"):
         assert required in staged, f"{required} was not staged"
     assert "docs/listings.json.gz" not in staged
@@ -623,15 +625,14 @@ def test_slim_emergency_stop_deletes_the_previous_slim_files(tmp_path, monkeypat
     and sale dates beside a current desktop, with no error: the exact failure
     the flag exists to prevent, caused by the flag."""
     write_artifact([_lead(i) for i in range(4)], {"notes": "t"}, docs_dir=tmp_path)
-    slim = tmp_path / "listings_slim.json"
-    gz = tmp_path / "listings_slim.json.gz"
-    assert slim.exists() and gz.exists()
-    stale = gz.read_bytes()
+    slim_parts = bp.list_part_files(tmp_path, _SLIM_PART_PREFIX)
+    assert slim_parts, "fixture must actually produce a slim part to go stale"
+    stale = slim_parts[0].read_bytes()
 
     monkeypatch.setenv("FORECLOSURE_SLIM", "0")
     write_artifact([_lead(i + 50) for i in range(4)], {"notes": "t"},
                    docs_dir=tmp_path)
-    assert not slim.exists() and not gz.exists(), (
+    assert not bp.list_part_files(tmp_path, _SLIM_PART_PREFIX), (
         "the previous board's slim payload survived an emergency stop"
     )
     assert stale  # the bytes that used to be served to phones

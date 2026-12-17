@@ -134,6 +134,28 @@ def parts_pathspec(root: str | Path) -> list[str]:
     return ["docs/" + n for n in sorted(names)]
 
 
+SLIM_PARTS_GLOB = "docs/listings_slim_part_*.json.gz"
+
+
+def slim_parts_pathspec(root: str | Path) -> list[str]:
+    """Every slim part that exists on disk OR is tracked (SLIM-PARTS-V1, 2026-12-16), as
+    repo-relative paths, in name order -- the slim-payload sibling of parts_pathspec. The
+    published slim payload is docs/listings_slim_part_NNN.json.gz; the single
+    docs/listings_slim.json.gz this replaced is no longer part of a publish.
+
+    Slim is a derivative, so unlike parts_pathspec an empty return is not itself an error: a
+    board published with FORECLOSURE_SLIM=0, or from before slim existed, legitimately has none.
+    But if ANY slim parts exist or are tracked, pass the WHOLE list to the same `git add` as the
+    board parts (git stages a failing pathspec as nothing at all, never half the set), so a
+    stale part can never be left committed beside a fresh board that dropped it."""
+    root = Path(root)
+    names = {p.name for p in (root / "docs").glob("listings_slim_part_*.json.gz") if p.is_file()}
+    for rel in _tracked(root, SLIM_PARTS_GLOB):
+        if fnmatch.fnmatch(rel, SLIM_PARTS_GLOB):
+            names.add(Path(rel).name)
+    return ["docs/" + n for n in sorted(names)]
+
+
 def board_seal_pathspec(root: str | Path) -> list[str]:
     """The board parts plus the manifest that lists them: the pair that must travel together."""
     return parts_pathspec(root) + manifest_pathspec(root)

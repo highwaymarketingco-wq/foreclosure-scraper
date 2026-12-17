@@ -32,6 +32,7 @@ from pathlib import Path
 
 import pytest
 
+from foreclosure_scraper import board_parts as bp
 from foreclosure_scraper import main as M
 from foreclosure_scraper import placeholder_twins as PT
 from foreclosure_scraper import web_artifact as wa
@@ -340,7 +341,9 @@ def test_kept_rows_publish_their_own_detail_not_the_prior_boards_copy(tmp_path):
     assert got == {pid: json.loads(json.dumps(d, default=str)) for pid, d in own.items()}
     # and the derivatives are projections of exactly that
     shard = json.loads(gzip.decompress((docs / "detail_shards" / "00000.json.gz").read_bytes()))
-    slim = json.loads((docs / "listings_slim.json").read_text())
+    slim = []
+    for p in bp.list_part_files(docs, wa._SLIM_PART_PREFIX):          # SLIM-PARTS-V1
+        slim.extend(json.loads(gzip.decompress(p.read_bytes())))
     assert not any("HALLIDAY" in _text(x) or "DEAR FRANCIS" in _text(x) for x in shard + slim)
 
 

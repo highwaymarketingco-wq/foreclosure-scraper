@@ -39,6 +39,11 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 PART_RE = re.compile(r"^docs/listings_part_(\d{3,})\.json\.gz$")
+SLIM_PART_RE = re.compile(r"^docs/listings_slim_part_(\d{3,})\.json\.gz$")
+SLIM_PART_PREFIX = "listings_slim_part_"       # web_artifact._SLIM_PART_PREFIX, duplicated here
+SLIM_PARTS_SCHEMA = "slim-parts-v1"            # web_artifact._SLIM_PARTS_SCHEMA, duplicated here --
+                                                # this hook stays stdlib-only and loads only
+                                                # board_parts.py, never the heavy web_artifact module
 MANIFEST = "docs/board.manifest.json"
 RUN_META = "docs/run_meta.json"
 
@@ -81,47 +86,38 @@ def blob_bytes(root: Path, oid: str) -> bytes:
     return _git(root, "cat-file", "blob", oid).stdout
 
 
-def check(root: Path) -> list:
-    """The list of problems; empty means the staged board is consistent (or not a parts board)."""
-    changed = staged_paths(root)
-    touches = [p for p in changed if PART_RE.match(p) or p == MANIFEST]
-    if not touches:
-        return []
-    bp = _load_parts_module(root)
-    if bp is None:
-        return []     # a checkout that predates the split: nothing to enforce
-
-    parts_idx = {p: oid for p, oid in index_blobs(root, "docs/listings_part_*.json.gz").items()
-                 if PART_RE.match(p)}
-    man_blobs = index_blobs(root, MANIFEST)
-    if MANIFEST not in man_blobs:
-        if parts_idx:
-            return ["board parts are staged but docs/board.manifest.json is not in the index; "
-                    "the manifest lists the parts and must travel with them"]
-        return []
-    try:
-        man = json.loads(blob_bytes(root, man_blobs[MANIFEST]).decode("utf-8"))
-    except ValueError as exc:
-        return ["staged docs/board.manifest.json is not valid JSON: %s" % exc]
-    blk = bp.manifest_parts_block(man)
+def _check_one_part_set(root: Path, bp, man: dict, part_re, manifest_key: str,
+                        schema: str, run_meta_key: str, prefix: str, label: str,
+                        manifest_count_key: str) -> list:
+    """One part set's half of check(): `label` board parts (manifest["parts"],
+    run_meta["board_parts"], listings_part_*) or SLIM-PARTS-V1's sibling slim parts
+    (manifest["slim_parts"], run_meta["slim_parts"], listings_slim_part_*) -- same rules,
+    parameterized so the two never drift apart. Unlike board parts, slim is OPTIONAL: neither
+    staged nor described is not a problem, just nothing to check."""
+    idx = {p: oid for p, oid in index_blobs(root, "docs/%s*.json.gz" % prefix).items()
+          if part_re.match(p)}
+    blk = man.get(manifest_key)
+    if not (isinstance(blk, dict) and blk.get("schema") == schema and isinstance(blk.get("files"), list)):
+        blk = None
     if blk is None:
-        if parts_idx:
-            return ["board parts are staged but the staged manifest has no parts block "
-                    "(a manifest from the single-file layout describes a different board)"]
-        return []
+        if idx:
+            return ["%s parts are staged but the staged manifest has no %s block "
+                    "(a manifest from a different write, or from before the split, describes "
+                    "a different board)" % (label, manifest_key)]
+        return []        # neither staged nor described: nothing of this kind to check
 
     problems = []
     try:
-        entries = bp.normalize_entries(blk)
+        entries = bp.normalize_entries(blk, prefix)
     except Exception as exc:  # noqa: BLE001
-        return ["staged manifest parts block is malformed: %s" % exc]
+        return ["staged manifest %s block is malformed: %s" % (manifest_key, exc)]
 
     listed = {"docs/" + e["name"]: e for e in entries}
-    for path in sorted(set(parts_idx) - set(listed)):
+    for path in sorted(set(idx) - set(listed)):
         problems.append("%s is staged but the staged manifest does not list it (a stale "
                         "higher-numbered part, or parts from two different writes)" % path)
     for path in sorted(listed):
-        oid = parts_idx.get(path)
+        oid = idx.get(path)
         if oid is None:
             problems.append("%s is listed by the manifest but is not in the index" % path)
             continue
@@ -132,33 +128,68 @@ def check(root: Path) -> list:
         elif hashlib.sha256(data).hexdigest() != ent["sha256"]:
             problems.append("%s: staged sha256 does not match the manifest (parts from a "
                             "different write than the manifest)" % path)
-    if entries and man.get("count") is not None and man["count"] != entries[-1]["end"]:
-        problems.append("manifest count %s != rows covered by its parts %d"
-                        % (man["count"], entries[-1]["end"]))
+    if entries and man.get(manifest_count_key) is not None and man[manifest_count_key] != entries[-1]["end"]:
+        problems.append("manifest %s %s != rows covered by its %s parts %d"
+                        % (manifest_count_key, man[manifest_count_key], label, entries[-1]["end"]))
 
     meta_blobs = index_blobs(root, RUN_META)
     if RUN_META not in meta_blobs:
-        problems.append("docs/run_meta.json is not in the index: the dashboard reads the part list "
-                        "from it")
+        problems.append("docs/run_meta.json is not in the index: the dashboard reads the %s "
+                        "list from it" % label)
     else:
         raw = blob_bytes(root, meta_blobs[RUN_META])
-        want = (man.get("files") or {}).get("run_meta.json") or {}
-        if want.get("sha256") and hashlib.sha256(raw).hexdigest() != want["sha256"]:
-            problems.append("staged docs/run_meta.json is not the run_meta.json the staged manifest "
-                            "hashed (run_meta and the manifest are from different writes)")
         try:
             meta = json.loads(raw.decode("utf-8"))
-            rb = meta.get("board_parts") if isinstance(meta, dict) else None
+            rb = meta.get(run_meta_key) if isinstance(meta, dict) else None
             if rb is None:
-                problems.append("staged docs/run_meta.json has no board_parts list")
+                problems.append("staged docs/run_meta.json has no %s list" % run_meta_key)
             else:
-                got = [(e["name"], e["bytes"], e["sha256"]) for e in bp.normalize_entries(rb)]
+                got = [(e["name"], e["bytes"], e["sha256"]) for e in bp.normalize_entries(rb, prefix)]
                 exp = [(e["name"], e["bytes"], e["sha256"]) for e in entries]
                 if got != exp:
-                    problems.append("staged run_meta.json board_parts differs from the staged "
-                                    "manifest's parts")
+                    problems.append("staged run_meta.json %s differs from the staged "
+                                    "manifest's %s" % (run_meta_key, manifest_key))
         except Exception as exc:  # noqa: BLE001
-            problems.append("staged run_meta.json board_parts is unusable: %s" % exc)
+            problems.append("staged run_meta.json %s is unusable: %s" % (run_meta_key, exc))
+    return problems
+
+
+def check(root: Path) -> list:
+    """The list of problems; empty means the staged board (and slim payload) is one consistent
+    set of parts, or there is no parts board staged at all."""
+    changed = staged_paths(root)
+    touches = [p for p in changed if PART_RE.match(p) or SLIM_PART_RE.match(p) or p == MANIFEST]
+    if not touches:
+        return []
+    bp = _load_parts_module(root)
+    if bp is None:
+        return []     # a checkout that predates the split: nothing to enforce
+
+    parts_idx = {p: oid for p, oid in index_blobs(root, "docs/listings_part_*.json.gz").items()
+                 if PART_RE.match(p)}
+    slim_idx = {p: oid for p, oid in index_blobs(root, "docs/listings_slim_part_*.json.gz").items()
+               if SLIM_PART_RE.match(p)}
+    man_blobs = index_blobs(root, MANIFEST)
+    if MANIFEST not in man_blobs:
+        if parts_idx or slim_idx:
+            return ["board or slim parts are staged but docs/board.manifest.json is not in the "
+                    "index; the manifest lists the parts and must travel with them"]
+        return []
+    try:
+        man = json.loads(blob_bytes(root, man_blobs[MANIFEST]).decode("utf-8"))
+    except ValueError as exc:
+        return ["staged docs/board.manifest.json is not valid JSON: %s" % exc]
+    if not isinstance(man, dict):
+        man = {}
+
+    problems = _check_one_part_set(root, bp, man, PART_RE, "parts", bp.PARTS_SCHEMA,
+                                   "board_parts", bp.PART_PREFIX, "board", "count")
+    # Only a BOARD manifest (parts block present) requires board_parts to exist at all -- a
+    # legacy single-file manifest with no "parts" block was already handled above. SLIM-PARTS-V1
+    # is a sibling, independently optional (FORECLOSURE_SLIM=0, or a pre-migration write): absent
+    # from both sides is fine, same rule _check_one_part_set already applies on its own.
+    problems += _check_one_part_set(root, bp, man, SLIM_PART_RE, "slim_parts", SLIM_PARTS_SCHEMA,
+                                     "slim_parts", SLIM_PART_PREFIX, "slim", "slim_count")
     return problems
 
 

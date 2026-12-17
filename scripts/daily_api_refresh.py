@@ -35,7 +35,7 @@ from foreclosure_scraper.distress_score import score_board
 from foreclosure_scraper.enrichment_title_risk import enrich_title_risk
 from foreclosure_scraper.web_artifact import write_artifact, _to_dict, load_board
 from foreclosure_scraper.publish import (
-    manifest_pathspec, parts_pathspec, push_deferred, push_with_retries,
+    manifest_pathspec, parts_pathspec, push_deferred, push_with_retries, slim_parts_pathspec,
 )
 
 try:
@@ -350,22 +350,15 @@ async def main() -> int:
             # 84 MiB listings.json.gz was days from GitHub's 100 MiB limit). Every
             # part goes into this one `git add` together with the manifest below, so
             # a publish is all parts or none.
-            # listings_slim.json.gz is the mobile payload write_artifact() emits.
-            # Appended ONLY IF IT EXISTS: a pathspec matching no file makes
-            # `git add` exit 128 and stage NOTHING AT ALL, which would silently
-            # stop publishing the dashboard on a checkout where the slim emitter
-            # has not run yet.
-            pub = [*parts_pathspec(root), "docs/listings_detail.json.gz",
-                   "docs/run_meta.json"]
-            # "exists" alone is the wrong gate once it IS tracked: the emitter
-            # deletes both slim files if projection fails, and that DELETION has
-            # to be staged or phones keep being served the last published slim
-            # beside a board that has moved on. The 128-exit only fires when the
-            # path is absent AND untracked, so test for both.
-            if (Path(root) / "docs" / "listings_slim.json.gz").exists() or subprocess.run(
-                    ["git", "ls-files", "--error-unmatch", "docs/listings_slim.json.gz"],
-                    cwd=root, capture_output=True).returncode == 0:
-                pub.append("docs/listings_slim.json.gz")
+            # docs/listings_slim_part_NNN.json.gz (SLIM-PARTS-V1, 2026-12-16) is the mobile
+            # payload write_artifact() emits, in the same part-file shape as the board itself.
+            # slim_parts_pathspec returns [] when none exist or are tracked (slim is a
+            # derivative: FORECLOSURE_SLIM=0, or a checkout from before slim existed, legitimately
+            # has none) -- an empty list extends `pub` with nothing, same effect as the old
+            # append-only-if-it-exists gate, but it also stages a STALE part's deletion if this
+            # write dropped or shrank the slim payload, which a single `.exists()` check missed.
+            pub = [*parts_pathspec(root), *slim_parts_pathspec(root),
+                   "docs/listings_detail.json.gz", "docs/run_meta.json"]
             # docs/detail_shards/ is the per-lead detail payload phones fetch,
             # emitted by the same write_artifact() call. Same gate, same reasons
             # — a DIRECTORY pathspec behaves identically: absent AND untracked

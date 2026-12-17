@@ -88,7 +88,12 @@ DOCS="$ROOT/docs"
 # each fits Cloudflare's 25 MiB per-asset cap), added to the release below after every one is
 # checked against run_meta (present, right size, right sha256, none extra). A release built from
 # a pre-split run_meta (no board_parts) falls back to the single listings.json.gz.
-REQUIRED_FILES="listings_slim.json.gz listings_detail.json.gz run_meta.json"
+#
+# THE SLIM PAYLOAD is not in this list either, for the same reason (SLIM-PARTS-V1, 2026-12-16):
+# it is listings_slim_part_NNN.json.gz, checked against run_meta.json's slim_parts the same way,
+# added to the release below (section 1c). A release built from a run_meta with no slim_parts
+# falls back to the single listings_slim.json.gz (a pre-migration publish).
+REQUIRED_FILES="listings_detail.json.gz run_meta.json"
 OPTIONAL_FILES="run_health.json multifamily.json land_buyers.json foreclosure_sold_pool.json"
 SHARD_DIR="detail_shards"
 PHOTO_DIR="parcel_photos"
@@ -188,6 +193,69 @@ case "$PARTS_INFO" in
   *) die "could not check the board parts" ;;
 esac
 
+# ---- 1c. the slim parts named by run_meta.json (SLIM-PARTS-V1, 2026-12-16) -----
+SLIM_INFO="$(python3 - "$DOCS" <<'PY'
+import hashlib, json, os, re, sys
+docs = sys.argv[1]
+CAP = 25 * 1024 * 1024          # same cap as the board parts; defence in depth
+try:
+    m = json.load(open(os.path.join(docs, "run_meta.json")))
+except Exception as e:
+    print("ERR|run_meta.json unreadable: %s" % e); sys.exit(0)
+sp = m.get("slim_parts")
+if not isinstance(sp, dict) or not isinstance(sp.get("files"), list) or not sp["files"]:
+    if os.path.isfile(os.path.join(docs, "listings_slim.json.gz")):
+        print("LEGACY|listings_slim.json.gz"); sys.exit(0)
+    print("ERR|run_meta.json has no slim_parts and there is no docs/listings_slim.json.gz: no slim payload to publish")
+    sys.exit(0)
+names, total, expect = [], 0, 0
+for i, e in enumerate(sp["files"]):
+    n = e.get("name") if isinstance(e, dict) else None
+    if n != "listings_slim_part_%03d.json.gz" % i:
+        print("ERR|slim_parts entry %d is %r, expected listings_slim_part_%03d.json.gz" % (i, n, i)); sys.exit(0)
+    p = os.path.join(docs, n)
+    if not os.path.isfile(p):
+        print("ERR|slim part missing: docs/%s" % n); sys.exit(0)
+    size = os.path.getsize(p)
+    if size != e.get("bytes"):
+        print("ERR|docs/%s is %d bytes, run_meta.json says %s (a torn or mixed part set)" % (n, size, e.get("bytes"))); sys.exit(0)
+    if size > CAP:
+        print("ERR|docs/%s is %d bytes, over Cloudflare's 25 MiB per-asset cap (the split did not run?)" % (n, size)); sys.exit(0)
+    h = hashlib.sha256()
+    with open(p, "rb") as fh:
+        for c in iter(lambda: fh.read(8 << 20), b""):
+            h.update(c)
+    if h.hexdigest() != e.get("sha256"):
+        print("ERR|docs/%s does not match its sha256 in run_meta.json (a torn or mixed part set)" % n); sys.exit(0)
+    if e.get("start") != expect:
+        print("ERR|docs/%s starts at row %s, expected %d" % (n, e.get("start"), expect)); sys.exit(0)
+    expect = e.get("end")
+    total += e.get("records", 0)
+    names.append(n)
+extra = sorted(f for f in os.listdir(docs) if re.match(r"^listings_slim_part_\d{3,}\.json\.gz$", f) and f not in names)
+if extra:
+    print("ERR|slim part file(s) on disk that run_meta.json does not list: %s" % ", ".join(extra[:4])); sys.exit(0)
+print("OK|%d|%d|%s" % (len(names), total, ",".join(names)))
+PY
+)"
+SLIM_N=0; SLIM_ROWS=""
+case "$SLIM_INFO" in
+  OK\|*)
+    _old_ifs="$IFS"; IFS='|'
+    set -- $SLIM_INFO
+    IFS="$_old_ifs"
+    SLIM_N="$2"; SLIM_ROWS="$3"
+    _old_ifs="$IFS"; IFS=','
+    for _sn in $4; do printf '%s\n' "$_sn" >> "$LIST"; done
+    IFS="$_old_ifs"
+    ;;
+  LEGACY\|*)
+    printf '%s\n' "listings_slim.json.gz" >> "$LIST"
+    echo "note: run_meta.json has no slim_parts; releasing the single listings_slim.json.gz (pre-migration layout)" >&2 ;;
+  ERR\|*) die "${SLIM_INFO#ERR|}" ;;
+  *) die "could not check the slim parts" ;;
+esac
+
 while IFS= read -r rel; do
   if is_denied "$rel"; then die "allowlist entry looks sensitive, not uploading: $rel"; fi
 done < "$LIST"
@@ -220,6 +288,9 @@ EOF
 [ -n "$BCOUNT" ] || die "run_meta.json has no board.count, so the board/shard pairing cannot be proven"
 if [ "${PARTS_N:-0}" -gt 0 ]; then
   [ "$PARTS_ROWS" = "$BCOUNT" ] || die "the $PARTS_N board parts hold $PARTS_ROWS rows but run_meta.json declares board.count $BCOUNT (the slim payload and the parts are from different writes)"
+fi
+if [ "${SLIM_N:-0}" -gt 0 ]; then
+  [ "$SLIM_ROWS" = "$BCOUNT" ] || die "the $SLIM_N slim parts hold $SLIM_ROWS rows but run_meta.json declares board.count $BCOUNT (the slim payload and the board are from different writes)"
 fi
 [ "$SHARDS_ACTUAL" -eq "$SCOUNT" ] || die "run_meta declares $SCOUNT detail shards but docs/$SHARD_DIR holds $SHARDS_ACTUAL (a mis-joined board would ship)"
 # contiguous names 00000..N-1
@@ -265,6 +336,11 @@ if [ "${PARTS_N:-0}" -gt 0 ]; then
   echo "board parts        : $PARTS_N parts, $PARTS_ROWS rows, each size and sha256 checked against run_meta.json"
 else
   echo "board parts        : none (pre-split layout: single listings.json.gz)"
+fi
+if [ "${SLIM_N:-0}" -gt 0 ]; then
+  echo "slim parts         : $SLIM_N parts, $SLIM_ROWS rows, each size and sha256 checked against run_meta.json"
+else
+  echo "slim parts         : none (pre-migration layout: single listings_slim.json.gz)"
 fi
 echo "gzip integrity     : all $((FILES)) release files checked"
 echo

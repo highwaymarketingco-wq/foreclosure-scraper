@@ -104,26 +104,34 @@ def max_bytes() -> int:
 # names
 # ---------------------------------------------------------------------------
 
-def part_name(i: int) -> str:
-    return "%s%03d%s" % (PART_PREFIX, i, PART_SUFFIX)
+def part_name(i: int, prefix: str = PART_PREFIX) -> str:
+    return "%s%03d%s" % (prefix, i, PART_SUFFIX)
 
 
-def part_index(name: str) -> Optional[int]:
-    m = PART_NAME_RE.match(os.path.basename(str(name)))
+def _name_re(prefix: Optional[str]):
+    """PART_NAME_RE for the default prefix (precompiled, the hot path); a fresh regex of the
+    same shape for any other prefix (slim's `listings_slim_part_`, so far)."""
+    if prefix is None or prefix == PART_PREFIX:
+        return PART_NAME_RE
+    return re.compile(r"^%s(\d{3,})%s$" % (re.escape(prefix), re.escape(PART_SUFFIX)))
+
+
+def part_index(name: str, prefix: Optional[str] = None) -> Optional[int]:
+    m = _name_re(prefix).match(os.path.basename(str(name)))
     return int(m.group(1)) if m else None
 
 
-def is_part_name(name: str) -> bool:
-    return PART_NAME_RE.match(os.path.basename(str(name))) is not None
+def is_part_name(name: str, prefix: Optional[str] = None) -> bool:
+    return _name_re(prefix).match(os.path.basename(str(name))) is not None
 
 
-def list_part_files(docs) -> List[Path]:
+def list_part_files(docs, prefix: Optional[str] = None) -> List[Path]:
     """The part files in docs/, in index order. Temp files and look-alikes are ignored."""
     docs = Path(docs)
     found = []
     try:
         for p in docs.iterdir():
-            idx = part_index(p.name)
+            idx = part_index(p.name, prefix)
             if idx is not None and p.is_file():
                 found.append((idx, p))
     except OSError:
@@ -166,13 +174,15 @@ def manifest_parts_block(man) -> Optional[dict]:
     return None
 
 
-def normalize_entries(block) -> List[dict]:
+def normalize_entries(block, prefix: str = PART_PREFIX) -> List[dict]:
     """Validate a parts block (from the manifest OR run_meta) and return its entries.
 
-    Each entry: name, start, end, records, bytes, sha256. Names must be part_000..part_{n-1},
-    row ranges contiguous from 0, records == end - start, and the block's own count/records
-    must agree with the list. A block that fails any of that is a corrupt manifest, and the
-    right answer is a refusal, not a guess."""
+    Each entry: name, start, end, records, bytes, sha256. Names must be part_000..part_{n-1}
+    (or `prefix`'s own part_000..part_{n-1} -- slim's listings_slim_part_*, so a caller
+    validating the sibling "slim_parts" block does not need its own copy of this logic), row
+    ranges contiguous from 0, records == end - start, and the block's own count/records must
+    agree with the list. A block that fails any of that is a corrupt manifest, and the right
+    answer is a refusal, not a guess."""
     if not isinstance(block, dict) or not isinstance(block.get("files"), list):
         raise BoardIntegrityError("parts block is missing or malformed")
     out = []
@@ -181,9 +191,9 @@ def normalize_entries(block) -> List[dict]:
         if not isinstance(ent, dict):
             raise BoardIntegrityError("parts block entry %d is not an object" % i)
         name = ent.get("name")
-        if name != part_name(i):
+        if name != part_name(i, prefix):
             raise BoardIntegrityError("parts block entry %d is %r, expected %r (parts must be "
-                                      "listed in order and contiguous)" % (i, name, part_name(i)))
+                                      "listed in order and contiguous)" % (i, name, part_name(i, prefix)))
         start, end, recs = ent.get("start"), ent.get("end"), ent.get("records")
         if not (isinstance(start, int) and isinstance(end, int) and isinstance(recs, int)):
             raise BoardIntegrityError("%s: start/end/records must be integers" % name)
@@ -204,11 +214,15 @@ def normalize_entries(block) -> List[dict]:
 
 
 def make_block(entries: Sequence[dict], *, rows_per_part: Optional[int] = None,
-               cap: Optional[int] = None) -> dict:
-    """The public description of a part set (manifest "parts" and run_meta "board_parts")."""
+               cap: Optional[int] = None, schema: str = PARTS_SCHEMA) -> dict:
+    """The public description of a part set (manifest "parts" and run_meta "board_parts").
+
+    `schema` lets a caller publishing a different part set (slim's "slim-parts-v1", so its
+    block is never mistaken for the board's own) reuse this shape instead of duplicating it;
+    the default is unchanged for every existing caller."""
     files = [{"name": e["name"], "start": e["start"], "end": e["end"], "records": e["records"],
               "bytes": e["bytes"], "sha256": e["sha256"]} for e in entries]
-    return {"schema": PARTS_SCHEMA, "count": len(files),
+    return {"schema": schema, "count": len(files),
             "records": files[-1]["end"] if files else 0,
             "max_bytes": int(cap if cap is not None else max_bytes()),
             "rows_per_part": rows_per_part, "files": files}
@@ -628,7 +642,8 @@ def sample_groups_for(n: int, row_at) -> List[List[bytes]]:
 def write_parts(docs, blobs: Iterable[bytes], *, cap: Optional[int] = None,
                 hint_rows: Optional[int] = None, level: int = 9,
                 write=None, remove_stale: bool = True,
-                sample_groups: Optional[Sequence[Sequence[bytes]]] = None) -> dict:
+                sample_groups: Optional[Sequence[Sequence[bytes]]] = None,
+                prefix: Optional[str] = None) -> dict:
     """Cut `blobs` (one bytes object per row, in board order) into gzipped JSON-array parts of
     at most `cap` bytes each (default PART_MAX_BYTES) and write them to docs/.
 
@@ -681,9 +696,15 @@ def write_parts(docs, blobs: Iterable[bytes], *, cap: Optional[int] = None,
     `listings` list, never a read of `docs` itself, so it never has this hazard -- and it relies
     on the path handed to `write` being the true final `docs/<name>`, not a throwaway staging
     path, so this function leaves that contract (and remove_stale's old immediate timing)
-    completely unchanged whenever `write` is given."""
+    completely unchanged whenever `write` is given.
+
+    `prefix` names a different part set in the same `docs` directory (slim's
+    `listings_slim_part_NNN.json.gz`, alongside the board's own `listings_part_NNN.json.gz`):
+    every name this call writes, checks or removes uses it. Every existing caller leaves it
+    None and gets today's PART_PREFIX, unchanged."""
     docs = Path(docs)
     docs.mkdir(parents=True, exist_ok=True)
+    _prefix = prefix if prefix is not None else PART_PREFIX
     cap = int(cap if cap is not None else max_bytes())
     stage_self = write is None
     writer = write or atomic_write_bytes
@@ -734,7 +755,7 @@ def write_parts(docs, blobs: Iterable[bytes], *, cap: Optional[int] = None,
                 chunk = chunk[:keep]
                 n_per = min(n_per, _quantize(keep))
                 data = gzip_array(chunk, level=level)
-            name = part_name(len(entries))
+            name = part_name(len(entries), _prefix)
             writer(target_dir / name, data)
             entries.append({"name": name, "start": row, "end": row + len(chunk), "records": len(chunk),
                             "bytes": len(data), "sha256": hashlib.sha256(data).hexdigest()})
@@ -744,8 +765,9 @@ def write_parts(docs, blobs: Iterable[bytes], *, cap: Optional[int] = None,
         if not entries:
             # an empty board is still a board: one part holding `[]`
             data = gzip_array([], level=level)
-            writer(target_dir / part_name(0), data)
-            entries.append({"name": part_name(0), "start": 0, "end": 0, "records": 0,
+            name0 = part_name(0, _prefix)
+            writer(target_dir / name0, data)
+            entries.append({"name": name0, "start": 0, "end": 0, "records": 0,
                             "bytes": len(data), "sha256": hashlib.sha256(data).hexdigest()})
 
         if stage_self:
@@ -754,7 +776,7 @@ def write_parts(docs, blobs: Iterable[bytes], *, cap: Optional[int] = None,
             for e in entries:
                 commit_staged_part(stage_dir / e["name"], docs / e["name"])
         if remove_stale:
-            remove_stale_parts(docs, len(entries))
+            remove_stale_parts(docs, len(entries), prefix=_prefix)
         return {"entries": entries, "rows_per_part": n_per, "cap": cap, "records": row}
     finally:
         if stage_dir is not None:
@@ -769,13 +791,15 @@ def write_parts(docs, blobs: Iterable[bytes], *, cap: Optional[int] = None,
                 pass
 
 
-def remove_stale_parts(docs, keep_count: int) -> List[str]:
+def remove_stale_parts(docs, keep_count: int, prefix: Optional[str] = None) -> List[str]:
     """Delete part files numbered >= keep_count (left by a longer previous board) and any part
-    temp files. Returns the names removed."""
+    temp files. Returns the names removed. `prefix` scopes this to one part set, as in
+    write_parts; None (every existing caller) is today's PART_PREFIX, unchanged."""
     docs = Path(docs)
+    _prefix = prefix if prefix is not None else PART_PREFIX
     removed = []
-    for p in list_part_files(docs):
-        idx = part_index(p.name)
+    for p in list_part_files(docs, prefix):
+        idx = part_index(p.name, prefix)
         if idx is not None and idx >= keep_count:
             try:
                 p.unlink()
@@ -784,7 +808,7 @@ def remove_stale_parts(docs, keep_count: int) -> List[str]:
                 pass
     try:
         for p in docs.iterdir():
-            if p.name.startswith(PART_PREFIX) and p.name.endswith(".tmp"):
+            if p.name.startswith(_prefix) and p.name.endswith(".tmp"):
                 try:
                     p.unlink()
                 except OSError:

@@ -221,21 +221,37 @@ def _checkpoint_rows(ckpt_dir: Path) -> Iterator[dict]:
               f"(checkpoint.load() drops them too)", file=sys.stderr)
 
 
+def _slim_names_at(ref: str) -> list[str]:
+    """docs/listings_slim_part_NNN.json.gz names committed at `ref`, in name order (empty
+    list for a commit from before SLIM-PARTS-V1, 2026-12-16, or one with no slim payload)."""
+    r = subprocess.run(["git", "ls-tree", "--name-only", ref, "docs/"],
+                       cwd=REPO, capture_output=True, text=True)
+    if r.returncode != 0:
+        return []
+    names = [ln.split("/", 1)[1] for ln in r.stdout.splitlines()
+             if ln.startswith("docs/listings_slim_part_") and ln.endswith(".json.gz")]
+    return sorted(names)
+
+
 def _previous(ref: str) -> Iterator[dict] | None:
     """Stream the board as of `ref`, for MOVEMENT only (never for invariants).
 
-    Deliberately still listings_slim.json.gz, not the full board: the full
-    board has not been one committed path since the 2026-09-21 payload split
-    (docs/listings.json.gz is no longer written; it is N listings_part_NNN.json.gz
-    files, and N changes between commits), so there is no single path a plain
-    `git show <ref>:<path>` can read for it. The slim file is still committed
-    whole at one stable path on every full write_artifact() run, which makes it
-    the only cheap way to diff "what did the board look like at a past commit"
-    without checking out that commit's entire part set. It undercounts a board
-    published only through append_new_rows()/patch_existing_rows() since the
-    last full write (see _current()'s comment) — MOVEMENT already reports "new"
-    for anything it does not recognize, so that shows up as new leads, not as a
-    hidden gap.
+    Deliberately still the slim payload, not the full board: the full board has not been one
+    committed path since the 2026-09-21 payload split (docs/listings.json.gz is no longer
+    written; it is N listings_part_NNN.json.gz files, and N changes between commits), so there
+    is no single path a plain `git show <ref>:<path>` can read for it. The slim payload is still
+    committed whole, at stable path(s), on every full write_artifact() run, which makes it the
+    only cheap way to diff "what did the board look like at a past commit" without checking out
+    that commit's entire part set. It undercounts a board published only through
+    append_new_rows()/patch_existing_rows() since the last full write (see _current()'s
+    comment) — MOVEMENT already reports "new" for anything it does not recognize, so that shows
+    up as new leads, not as a hidden gap.
+
+    SLIM-PARTS-V1 (2026-12-16): the slim payload is now N listings_slim_part_NNN.json.gz files
+    (same split as the board's own parts, same reason), so `ref` may commit several paths, not
+    one. _slim_names_at(ref) finds them via git ls-tree; a ref from before that migration has
+    none, and SLIM (the legacy single path) is tried instead -- the same graceful "older commit,
+    older shape" fallback restore_board.sh and publish_private.sh use.
 
     A THIRD memory bug this file had (2026-09-30, found while re-measuring the two the
     MEMORY HISTORY comment above _current() documents). This used to be `return
@@ -243,40 +259,46 @@ def _previous(ref: str) -> Iterator[dict] | None:
     returns. Measured in isolation against this repo's real HEAD: 5.97 GB peak memory
     footprint / 2.53 GB peak RSS -- nearly the same crisis as the original `_current()` bug,
     and one the default `main()` invocation would have hit EVERY time (movement runs against
-    HEAD by default), even after _current() itself was fixed. Now: the committed gzip blob
-    (already small, ~50 MB) is written to a temp file and streamed row-by-row through
+    HEAD by default), even after _current() itself was fixed. Now: each committed gzip blob
+    (already small) is written to its own temp file and streamed row-by-row through
     board_parts.iter_gz_rows() -- the same bounded reader iter_board_rows() uses -- and
     movement() (the only caller) immediately reduces each row to _light_calc()'s 5 numbers
-    and discards the rest. Nothing here ever holds more than one row, or the ~50 MB blob
-    itself, in memory at once.
+    and discards the rest. Nothing here ever holds more than one row, or one blob itself, in
+    memory at once.
     """
-    r = subprocess.run(["git", "show", f"{ref}:{SLIM}"],
-                       cwd=REPO, capture_output=True)
-    if r.returncode != 0 or not r.stdout:
-        return None
+    paths = [f"docs/{n}" for n in _slim_names_at(ref)] or [SLIM]
+    tmp_names: list[str] = []
     try:
-        tmp_name = None
-        fd, tmp_name = tempfile.mkstemp(suffix=".json.gz", prefix="board_selfcheck_prev_")
-        with os.fdopen(fd, "wb") as fh:
-            fh.write(r.stdout)
-        with gzip.open(tmp_name, "rb") as fh:
-            fh.read(2)  # cheap validity check: a real gzip member has a 2-byte magic header
+        for p in paths:
+            r = subprocess.run(["git", "show", f"{ref}:{p}"], cwd=REPO, capture_output=True)
+            if r.returncode != 0 or not r.stdout:
+                for t in tmp_names:
+                    os.unlink(t)
+                return None
+            fd, tmp_name = tempfile.mkstemp(suffix=".json.gz", prefix="board_selfcheck_prev_")
+            with os.fdopen(fd, "wb") as fh:
+                fh.write(r.stdout)
+            with gzip.open(tmp_name, "rb") as fh:
+                fh.read(2)  # cheap validity check: a real gzip member has a 2-byte magic header
+            tmp_names.append(tmp_name)
     except OSError:
-        if tmp_name:
+        for t in tmp_names:
             try:
-                os.unlink(tmp_name)
+                os.unlink(t)
             except OSError:
                 pass
         return None
 
     def _stream() -> Iterator[dict]:
         try:
-            yield from _board_parts.iter_gz_rows(tmp_name)
+            for t in tmp_names:
+                yield from _board_parts.iter_gz_rows(t)
         finally:
-            try:
-                os.unlink(tmp_name)
-            except OSError:
-                pass
+            for t in tmp_names:
+                try:
+                    os.unlink(t)
+                except OSError:
+                    pass
 
     return _stream()
 

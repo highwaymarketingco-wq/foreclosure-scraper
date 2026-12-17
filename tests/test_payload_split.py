@@ -83,6 +83,10 @@ def _part_paths(docs: Path) -> list[Path]:
     return bp.list_part_files(docs)
 
 
+def _slim_part_paths(docs: Path) -> list[Path]:
+    return bp.list_part_files(docs, wa._SLIM_PART_PREFIX)
+
+
 def _manifest(docs: Path) -> dict:
     return json.loads((docs / "board.manifest.json").read_text())
 
@@ -463,7 +467,10 @@ def test_read_board_records_merges_the_sidecar_from_a_parts_only_checkout(tmp_pa
     _cap(monkeypatch, 24 * KiB)
     docs = tmp_path / "d"
     _write(docs, 400)
-    for n in ("listings.json", "listings_detail.json", "listings_slim.json"):
+    # listings_slim.json is NOT in this list: SLIM-PARTS-V1 never writes a plain single slim
+    # file at all any more (write_artifact writes listings_slim_part_NNN.json.gz directly,
+    # already git-tracked-shaped, nothing gitignored-plain to unlink here).
+    for n in ("listings.json", "listings_detail.json"):
         (docs / n).unlink()
     recs = wa.read_board_records(docs)
     assert len(recs) == 400
@@ -958,15 +965,18 @@ def test_publish_commit_reports_parts_inconsistent_and_commits_nothing(tmp_path)
 
 def test_unstash_drops_origin_parts_that_our_board_does_not_have(tmp_path):
     """The workflows `git reset --hard origin/main` and re-apply the payload. If origin has more
-    parts than our board, the extras must not survive into our commit."""
+    parts than our board, the extras must not survive into our commit -- board parts AND, since
+    SLIM-PARTS-V1, the slim parts _board_into's write_artifact call also produces."""
     root = _repo(tmp_path)
     _board_into(root, 900)                                              # origin's board: many parts
     n_origin = len(_part_paths(root / "docs"))
+    n_origin_slim = len(_slim_part_paths(root / "docs"))
     assert n_origin >= 4
     _sh(root, 'board_payload_add "$1"')
     _git(root, "commit", "-qm", "origin")
     _board_into(root, 300, notes="other")                               # OUR board: fewer parts
     ours = len(_part_paths(root / "docs"))
+    ours_slim = len(_slim_part_paths(root / "docs"))
     assert ours < n_origin
     tar = tmp_path / "payload.tar"
     assert _sh(root, f'board_payload_stash "$1" "{tar}"').returncode == 0
@@ -974,11 +984,12 @@ def test_unstash_drops_origin_parts_that_our_board_does_not_have(tmp_path):
     assert len(_part_paths(root / "docs")) == n_origin
     assert _sh(root, f'board_payload_unstash "$1" "{tar}"').returncode == 0
     assert len(_part_paths(root / "docs")) == ours, "origin's extra parts must be removed"
+    assert len(_slim_part_paths(root / "docs")) == ours_slim, "origin's extra slim parts must be removed too"
     r = _sh(root, 'board_payload_add "$1"; echo rc=$?')
     assert "rc=0" in r.stdout
     assert _sh(root, 'board_payload_verify_staged "$1"').returncode == 0
     deleted = [ln for ln in _git(root, "diff", "--cached", "--name-status").stdout.splitlines() if ln.startswith("D")]
-    assert len(deleted) == n_origin - ours
+    assert len(deleted) == (n_origin - ours) + (n_origin_slim - ours_slim)
 
 
 def test_python_publishers_stage_every_part_and_the_manifest(tmp_path):
@@ -993,11 +1004,22 @@ def test_python_publishers_stage_every_part_and_the_manifest(tmp_path):
     _git(root, "commit", "-qm", "seed")
     _part_paths(root / "docs")[-1].unlink()                            # tracked-but-deleted still listed
     assert pub.parts_pathspec(root)[-1] == f"docs/{bp.part_name(n - 1)}"
+    # the slim payload's own parts (SLIM-PARTS-V1), same shape, same on-disk-or-tracked rule
+    slim_names = [p.name for p in bp.list_part_files(root / "docs", wa._SLIM_PART_PREFIX)]
+    assert slim_names, "a board written with slim on must have slim parts to test against"
+    assert pub.slim_parts_pathspec(root) == [f"docs/{n}" for n in slim_names]
+    assert "docs/listings_slim.json.gz" not in pub.slim_parts_pathspec(root)
     # and the two inline `pub` lists that used to name docs/listings.json.gz now use it
     for rel in ("scripts/daily_api_refresh.py", "scripts/patch_vision_gemini.py"):
         text = (REPO / rel).read_text()
-        assert '"docs/listings.json.gz"' not in text.split("pub = ")[1].split("]")[0], rel
+        pub_block = text.split("pub = ")[1].split("]")[0]
+        assert '"docs/listings.json.gz"' not in pub_block, rel
         assert "parts_pathspec" in text or "board_seal_pathspec" in text, rel
+        # SLIM-PARTS-V1 (2026-12-16): same reasoning, same two callers, now for the slim
+        # payload's own listings_slim_part_NNN.json.gz -- a bare "docs/listings_slim.json.gz"
+        # here would stage only the legacy name and silently never pick up the parts.
+        assert '"docs/listings_slim.json.gz"' not in pub_block, rel
+        assert "slim_parts_pathspec" in text, rel
 
 
 def test_the_workflows_that_stage_the_payload_check_the_set_before_committing():

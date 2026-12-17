@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""Regenerate listings_slim.json(.gz) and run_meta.json's board block, without
-load_board() or write_artifact() -- both OOM on this board's current size.
+"""Regenerate listings_slim_part_NNN.json.gz (SLIM-PARTS-V1) and run_meta.json's board +
+slim_parts blocks, without load_board() or write_artifact() -- both OOM on this board's
+current size.
 
 HISTORY, READ BEFORE CHANGING THIS AGAIN. v1 of this script streamed
 board_stream.iter_board_rows() (no detail merge -- confirmed slim never reads
@@ -34,15 +35,26 @@ footprint for the whole board, the entire reason "slim" exists) -- the raw
 row is discarded immediately after. No list proportional to the FULL board's
 raw content is ever held.
 
-The board_lock() is held ONLY around the final write (slim files +
-run_meta.json's board key), not the long read -- other standing wrappers on
-the VM need that lock far more often than this script runs, so there's no
-reason to hold it for the few minutes the streaming read takes. The count
-this script writes to run_meta.json always matches exactly what it writes to
-listings_slim.json, by construction, regardless of whether listings.json
-itself changed slightly during the read -- boardExpectedCount() only compares
-those two against each other, so self-consistency (not instant-of-read
-perfection against listings.json) is all it needs.
+The board_lock() is held ONLY around the final write (slim parts +
+run_meta.json's board/slim_parts keys), not the long read -- other standing
+wrappers on the VM need that lock far more often than this script runs, so
+there's no reason to hold it for the few minutes the streaming read takes. The
+count this script writes to run_meta.json's board block always matches
+exactly the rows projected into slim parts, by construction, regardless of
+whether listings.json itself changed slightly during the read --
+boardExpectedCount() only compares those two against each other, so
+self-consistency (not instant-of-read perfection against listings.json) is
+all it needs.
+
+SLIM-PARTS-V1 (2026-12-16): this script never builds a single listings_slim.json(.gz) any
+more -- web_artifact._write_slim_parts cuts the projected rows into
+listings_slim_part_NNN.json.gz the same way the board itself is split (board_parts.py, via
+its `prefix` parameter). This script's own `rows` list is already the SAME bounded-size
+thing the old single-file write serialized in one shot (slim's whole trimmed size, not the
+board's), so _write_slim_parts taking it as a plain list costs nothing new here. Does NOT
+update board.manifest.json's "slim_parts" block (consistent with this script never having
+touched the manifest at all, even for the old single-file layout -- see "Only run_meta.json
+is written" below); only run_meta.json's board/slim_parts keys are kept current.
 
 detail_shards is deliberately left OUT of the board block this writes (not
 carried forward from any prior run_meta.json): this script does not touch
@@ -56,7 +68,6 @@ key is read and preserved untouched -- only "board" is replaced.
 from __future__ import annotations
 
 import argparse
-import gzip
 import json
 import sys
 from pathlib import Path
@@ -107,7 +118,7 @@ def main() -> int:
     from foreclosure_scraper.stale_link_fallback import annotate_stale_links
     from foreclosure_scraper.web_artifact import (
         _is_valid_street_address, _project_slim_record, _bulk_noise_sources,
-        _atomic_write_bytes, board_lock,
+        _write_slim_parts, _atomic_write_bytes, board_lock,
     )
 
     rows, dropped = _build_slim_rows(
@@ -120,14 +131,11 @@ def main() -> int:
         return 0
 
     def _write() -> None:
-        parts = [
+        blobs = [
             json.dumps(r, ensure_ascii=False, default=str, separators=(",", ":")).encode("utf-8")
             for r in rows
         ]
-        body = b"[" + b",".join(parts) + b"]"
-        _atomic_write_bytes(DOCS / "listings_slim.json", body)
-        _atomic_write_bytes(DOCS / "listings_slim.json.gz",
-                             gzip.compress(body, compresslevel=9, mtime=0))
+        slim_parts_block = _write_slim_parts(DOCS, blobs)
 
         meta_path = DOCS / "run_meta.json"
         meta: dict = {}
@@ -139,11 +147,12 @@ def main() -> int:
         if not isinstance(meta, dict):
             meta = {}
         meta["board"] = {"schema": "slim-v1", "count": len(rows)}
+        meta["slim_parts"] = slim_parts_block
         _atomic_write_bytes(
             meta_path,
             json.dumps(meta, ensure_ascii=False, default=str, indent=2).encode("utf-8"),
         )
-        print(f"wrote {DOCS / 'listings_slim.json'} (+.gz) and {meta_path}")
+        print(f"wrote {slim_parts_block['count']} slim part(s) and {meta_path}")
 
     with board_lock(REPO, owner="republish_slim_only", wait=args.wait_seconds):
         _write()

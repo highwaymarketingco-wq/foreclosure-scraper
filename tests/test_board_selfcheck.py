@@ -52,9 +52,19 @@ from pathlib import Path
 
 import pytest
 
+from foreclosure_scraper import board_parts as bp
 from foreclosure_scraper import web_artifact as wa
 from foreclosure_scraper.board_stream import iter_board_rows
 from foreclosure_scraper.models import Listing, ListingType
+
+
+def _slim_rows(docs: Path) -> list:
+    """Every slim row, in board order (SLIM-PARTS-V1): concatenates docs/listings_slim_part_
+    NNN.json.gz the way dashboard.js and the server-side board parts both do."""
+    rows: list = []
+    for p in bp.list_part_files(docs, wa._SLIM_PART_PREFIX):
+        rows.extend(json.loads(gzip.decompress(p.read_bytes())))
+    return rows
 
 REPO = Path(__file__).resolve().parent.parent
 SCRIPTS = REPO / "scripts"
@@ -89,7 +99,7 @@ def test_current_reads_the_real_board_not_the_stale_slim_payload(tmp_path):
     docs = tmp_path / "docs"
     wa.write_artifact([_lead(i) for i in range(5)], {"notes": "seed"}, docs_dir=docs)
 
-    slim_before = json.loads(gzip.decompress((docs / "listings_slim.json.gz").read_bytes()))
+    slim_before = _slim_rows(docs)
     assert len(slim_before) == 5, "sanity: the seed write regenerated slim to match"
 
     stats = wa.append_new_rows([_lead(100), _lead(101), _lead(102)], {"notes": "t"},
@@ -98,7 +108,7 @@ def test_current_reads_the_real_board_not_the_stale_slim_payload(tmp_path):
     assert stats["total_after"] == 8
 
     # The documented, disclosed gap: append_new_rows() does NOT touch slim.
-    slim_after = json.loads(gzip.decompress((docs / "listings_slim.json.gz").read_bytes()))
+    slim_after = _slim_rows(docs)
     assert len(slim_after) == 5, (
         "if this fails, append_new_rows() started regenerating slim and the "
         "board_selfcheck comments/tests describing it as stale need updating too"
@@ -510,6 +520,13 @@ def test_streaming_invariants_agrees_with_the_old_list_based_implementation(tmp_
 # fixed the script. _previous() now streams the committed gzip blob through a temp file via
 # board_parts.iter_gz_rows(), and movement() reduces each prev row to _light_calc()'s 5
 # numbers immediately, never retaining full prev rows.
+#
+# SLIM-PARTS-V1 (2026-12-16): the committed slim payload is now N listings_slim_part_NNN.json.gz
+# files, not one -- _slim_names_at(ref) finds them (git ls-tree) and _previous() streams each
+# part's own temp file in turn, same one-row-at-a-time contract. A ref from before that
+# migration has none, and the legacy single path is tried instead (test fixtures below cover
+# both: _tiny_repo_with_slim is the legacy single-file shape, _tiny_repo_with_slim_parts is
+# the current one).
 # ===========================================================================
 
 def _git(root: Path, *args) -> subprocess.CompletedProcess:
@@ -547,6 +564,43 @@ def test_previous_streams_the_committed_slim_board(tmp_path):
     rows = list(result)
     assert len(rows) == 2
     assert {r["parcel_id"] for r in rows} == {"P1", "P2"}
+
+
+def _tiny_repo_with_slim_parts(tmp_path: Path, part_rows: list) -> Path:
+    """The SLIM-PARTS-V1 sibling of _tiny_repo_with_slim: a throwaway git repo with one commit
+    holding several docs/listings_slim_part_NNN.json.gz, `part_rows` being a list of row-lists,
+    one per part -- enough for _previous() to find and concatenate via git ls-tree/git show."""
+    root = tmp_path / "repo"
+    (root / "docs").mkdir(parents=True)
+    _git(root.parent, "init", "-q", str(root))
+    _git(root, "config", "user.email", "t@t")
+    _git(root, "config", "user.name", "t")
+    names = []
+    for i, rows in enumerate(part_rows):
+        name = f"listings_slim_part_{i:03d}.json.gz"
+        (root / "docs" / name).write_bytes(gzip.compress(json.dumps(rows).encode("utf-8")))
+        names.append(f"docs/{name}")
+    _git(root, "add", *names)
+    r = _git(root, "commit", "-q", "-m", "seed")
+    assert r.returncode == 0, r.stderr
+    return root
+
+
+def test_previous_streams_and_concatenates_the_committed_slim_parts(tmp_path):
+    """SLIM-PARTS-V1: the slim payload _previous() diffs against is now N committed parts,
+    not one file. Every part must be found (via git ls-tree) and streamed in name order."""
+    mod = _load_selfcheck()
+    p0 = [_row("P1", {"arv_expected": 100_000}), _row("P2", {"arv_expected": 200_000})]
+    p1 = [_row("P3", {"arv_expected": 300_000})]
+    mod.REPO = _tiny_repo_with_slim_parts(tmp_path, [p0, p1])
+
+    result = mod._previous("HEAD")
+    assert result is not None
+    assert isinstance(result, types.GeneratorType) or hasattr(result, "__next__"), (
+        "_previous() must stream, not return a fully materialized list"
+    )
+    rows = list(result)
+    assert [r["parcel_id"] for r in rows] == ["P1", "P2", "P3"], "parts concatenate in name order"
 
 
 def test_previous_returns_none_when_the_ref_has_no_slim_file(tmp_path):

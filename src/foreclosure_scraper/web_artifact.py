@@ -3511,6 +3511,59 @@ def _bulk_noise_stub(rec: dict) -> dict:
     return out
 
 
+# SLIM-PARTS-V1 (2026-12-16). Content cuts alone (BULK-NOISE STUB above) still left
+# listings_slim.json.gz ~6 MB over the 100 MB git/GitHub cap after stubbing 491,858
+# zero-signal rows -- the owner's call was to close the rest of the gap structurally, the
+# same way the board itself was split (audit O1, board_parts.py / docs/payload_split_2026-
+# 09-21.md), not by cutting further content. So: docs/listings_slim.json(.gz) is replaced by
+# docs/listings_slim_part_NNN.json.gz, written with board_parts.write_parts's own
+# sizing/compression/atomic-staging engine via its `prefix` parameter -- not a new mechanism.
+# Recorded in board.manifest.json / run_meta.json as a SIBLING "slim_parts" block (own schema
+# "slim-parts-v1", own prefix), never confused with the board's "parts" / "board_parts".
+#
+# Deliberately NOT done here, matching board_parts.py's own smaller scope note for this kind
+# of thing: no cross-write rows-per-part STABILITY hint for slim (write_parts estimates fresh
+# every write; the board passes its prior rows_per_part as hint_rows to keep part boundaries,
+# and so git diffs, small across writes -- slim's content changes enough between writes that
+# this was judged not worth the extra prior-state plumbing in a first cut); no Python-side
+# read/verify/rebuild parity (board_parts.resolve/verify_dir/normalize_entries and
+# scripts/board_manifest.py --rebuild stay board-only) because nothing server-side reads
+# slim-parts back for further processing -- dashboard.js is the only consumer, and it does its
+# own validation (mirroring boardPartsFromMeta); scripts/compare_boards.py's SizeEstimator and
+# scripts/check_payload_size.py / check_staged_parts.py stay unaware of slim-parts, same
+# already-flagged gap as for the bulk-noise stub above.
+_SLIM_PART_PREFIX = "listings_slim_part_"
+_SLIM_PARTS_SCHEMA = "slim-parts-v1"
+
+
+def _write_slim_parts(docs: Path, slim_blobs: list[bytes]) -> dict:
+    """Write `slim_blobs` (one JSON-encoded slim record per row, in board order) as
+    docs/listings_slim_part_NNN.json.gz and return the manifest/run_meta block
+    ("slim_parts": {...}, schema _SLIM_PARTS_SCHEMA). Removes any stale, higher-numbered slim
+    parts left by a shorter previous slim. `slim_blobs` is always a plain list here (slim's
+    whole trimmed size, ~100-170 MB of JSON bytes, is far smaller than the board itself and
+    is already resident by the time any caller has it to pass in), so this never needs
+    write_parts's streaming `sample_groups` path."""
+    _parts = _bp.write_parts(docs, slim_blobs, prefix=_SLIM_PART_PREFIX)
+    return _bp.make_block(_parts["entries"], rows_per_part=_parts["rows_per_part"],
+                          cap=_parts["cap"], schema=_SLIM_PARTS_SCHEMA)
+
+
+def _carry_forward_slim_parts(meta: dict, prior_meta: dict) -> dict | None:
+    """For a caller that never regenerates slim (append_new_rows, patch_existing_rows and
+    the other partial writers -- SLIM-V1 rule 4): the prior run_meta's "slim_parts" block,
+    set onto `meta` unchanged (mirroring how those callers already carry meta["board"]
+    forward from prior_board_block) and also returned, to pass straight through to that
+    caller's write_manifest(slim_parts_block=...) so the manifest keeps describing the slim
+    part files still on disk, not a set this write never touched. None when the prior run_meta
+    had no slim_parts block (pre-split, or slim was never on) -- there is nothing to carry."""
+    prior_slim_parts = prior_meta.get("slim_parts")
+    if isinstance(prior_slim_parts, dict):
+        meta["slim_parts"] = prior_slim_parts
+        return prior_slim_parts
+    return None
+
+
 def _project_slim_record(rec: dict, bulk_sources: frozenset | None = None) -> dict:
     """Build-side ``projectRecord(rec, lean=true)``.
 
@@ -4203,7 +4256,8 @@ def _derive_parts_block(docs: Path, meta: dict | None) -> dict | None:
 
 def build_manifest(docs: Path | str, precomputed: dict | None = None,
                    meta: dict | None = None, slim_count: int | None = None,
-                   shard_meta: dict | None = None, parts_block: dict | None = None) -> dict:
+                   shard_meta: dict | None = None, parts_block: dict | None = None,
+                   slim_parts_block: dict | None = None) -> dict:
     """Manifest for whatever payload files are on disk right now.
 
     `precomputed` maps a file name to an entry already known (write_artifact hashes
@@ -4214,7 +4268,12 @@ def build_manifest(docs: Path | str, precomputed: dict | None = None,
     The board itself is described by the "parts" block (audit O1): one entry per
     listings_part_NNN.json.gz with size, sha256 and its row range, mirrored under "files" so
     every file the manifest names is checked the same way. A board with no part files on disk
-    (the legacy single-gz layout) lists listings.json.gz instead."""
+    (the legacy single-gz layout) lists listings.json.gz instead.
+
+    `slim_parts_block` is the SAME shape for listings_slim_part_NNN.json.gz (SLIM-PARTS-V1,
+    see _write_slim_parts), a sibling of `parts_block`, not derived here when omitted (unlike
+    `parts_block`: there is no _derive_slim_parts_block yet -- an explicit, documented gap, see
+    the SLIM-PARTS-V1 note above _write_slim_parts)."""
     docs = Path(docs)
     pre = precomputed or {}
     files: dict = {}
@@ -4237,6 +4296,10 @@ def build_manifest(docs: Path | str, precomputed: dict | None = None,
         for e in parts_block["files"]:
             files[e["name"]] = {"bytes": e["bytes"], "sha256": e["sha256"], "records": e["records"],
                                 "start": e["start"], "end": e["end"]}
+    if slim_parts_block is not None:
+        for e in slim_parts_block["files"]:
+            files[e["name"]] = {"bytes": e["bytes"], "sha256": e["sha256"], "records": e["records"],
+                                "start": e["start"], "end": e["end"]}
     sd = docs / DETAIL_SHARD_DIR
     if sd.is_dir():
         for fp in sorted(sd.iterdir()):
@@ -4257,14 +4320,18 @@ def build_manifest(docs: Path | str, precomputed: dict | None = None,
     }
     if parts_block is not None:
         man["parts"] = parts_block
+    if slim_parts_block is not None:
+        man["slim_parts"] = slim_parts_block
     return man
 
 
 def write_manifest(docs: Path | str, precomputed: dict | None = None,
                    meta: dict | None = None, slim_count: int | None = None,
-                   shard_meta: dict | None = None, parts_block: dict | None = None) -> Path:
+                   shard_meta: dict | None = None, parts_block: dict | None = None,
+                   slim_parts_block: dict | None = None) -> Path:
     docs = Path(docs)
-    man = build_manifest(docs, precomputed, meta, slim_count, shard_meta, parts_block)
+    man = build_manifest(docs, precomputed, meta, slim_count, shard_meta, parts_block,
+                         slim_parts_block)
     mp = docs / MANIFEST_NAME
     _atomic_write_bytes(mp, json.dumps(man, indent=1, sort_keys=False).encode("utf-8"))
     return mp
@@ -5013,14 +5080,16 @@ def write_artifact(
     # board too big for this list exists uses a different script), so this is a
     # single cheap pass over an attribute already in hand, not extra I/O.
     _bulk_sources = _bulk_noise_sources(li.source for li in listings)
-    slim_path = docs / "listings_slim.json"
-    slim_gz_path = docs / "listings_slim.json.gz"
     detail_path = docs / "listings_detail.json"
     shard_dir = docs / DETAIL_SHARD_DIR
 
     plain_w: _ArrayFileWriter | None = None
     detail_w: _ArrayFileWriter | None = None
-    slim_w: _ArrayFileWriter | None = None
+    # SLIM-PARTS-V1: accumulated, not streamed to a single-file _ArrayFileWriter like plain_w/
+    # detail_w -- slim's trimmed size is small enough to hold as a plain list (see
+    # _write_slim_parts), and write_parts (called after this generator drains, below) wants a
+    # list, not a half-written file. None until the first row proves slim is actually on.
+    _slim_blobs: list[bytes] | None = None
     slim_err: Exception | None = None
     shard_gz: dict = {}          # name -> gzipped shard bytes, written after the board
     shard_err: Exception | None = None
@@ -5035,7 +5104,7 @@ def write_artifact(
     def _rows_for_parts():
         """Pass 2. Yields each row's bytes, in board order, to write_parts; writes everything
         else derived from the row as a side effect, then drops the row."""
-        nonlocal slim_w, slim_err, shard_err, sample_mismatch
+        nonlocal _slim_blobs, slim_err, shard_err, sample_mismatch
         shard_buf: list = []
         for i, li in enumerate(listings):
             rec, d = _row(li)
@@ -5069,10 +5138,10 @@ def write_artifact(
             # costs the derivative, never the board. Projections are pure (never mutate rec).
             if _slim_on and slim_err is None:
                 try:
-                    if slim_w is None:
-                        slim_w = _ArrayFileWriter(slim_path, sep=b",")
-                    slim_w.add(json.dumps(_project_slim_record(rec, _bulk_sources), ensure_ascii=False,
-                                          default=str, separators=(",", ":")).encode("utf-8"))
+                    if _slim_blobs is None:
+                        _slim_blobs = []
+                    _slim_blobs.append(json.dumps(_project_slim_record(rec, _bulk_sources), ensure_ascii=False,
+                                                  default=str, separators=(",", ":")).encode("utf-8"))
                 except Exception as exc:  # noqa: BLE001
                     slim_err = exc
             if _slim_on and _shards_on and slim_err is None and shard_err is None:
@@ -5099,13 +5168,10 @@ def write_artifact(
             raise RuntimeError(f"write_artifact: streamed {plain_w.rows} rows, expected {n}")
         _plain_ent = plain_w.finish()
         _detail_ent = detail_w.finish()
-        if slim_w is not None and slim_err is None:
-            slim_w.finish()
-        elif _slim_on and slim_err is None and n == 0:
-            slim_w = _ArrayFileWriter(slim_path, sep=b",")
-            slim_w.finish()
+        if _slim_on and slim_err is None and _slim_blobs is None and n == 0:
+            _slim_blobs = []     # an empty board is still a board: one empty slim part
     except BaseException:
-        for w in (plain_w, detail_w, slim_w):
+        for w in (plain_w, detail_w):
             if w is not None:
                 w.abort()
         for _final, tmp in staged:
@@ -5150,31 +5216,28 @@ def write_artifact(
     detail_digest = hashlib.sha256(detail_gz).hexdigest()[:16]
     del detail_gz
 
-    # SLIM-V1, the mobile payload. Emitted only after the authoritative files are on disk:
-    # nothing below this line can change listings.json's bytes, and a bug in the derivative
-    # cannot cost a run its board. Same outcomes as _emit_slim: FORECLOSURE_SLIM=0 or a
-    # projection failure DELETES the slim files (a stale slim file beside a fresh board is a
-    # silently mis-joined board on a phone), otherwise both are replaced.
+    # SLIM-PARTS-V1, the mobile payload. Emitted only after the authoritative files are on
+    # disk: nothing below this line can change listings.json's bytes, and a bug in the
+    # derivative cannot cost a run its board. Same outcomes as the old single-file SLIM-V1:
+    # FORECLOSURE_SLIM=0 or a projection failure REMOVES every slim part (a stale slim part
+    # beside a fresh board is a silently mis-joined board on a phone), otherwise the whole set
+    # is replaced.
     _report_slim_drops(listings)   # loud about what slim leaves behind — see the docstring
     slim_count: int | None = None
-    if _slim_on and slim_err is None and slim_w is not None:
+    _slim_parts_block: dict | None = None
+    if _slim_on and slim_err is None and _slim_blobs is not None:
         try:
-            slim_w.commit()
-            _atomic_write_bytes(slim_gz_path, gzip.compress(slim_path.read_bytes(),
-                                                            compresslevel=9, mtime=0))
+            _slim_parts_block = _write_slim_parts(docs, _slim_blobs)
             slim_count = n
         except Exception as exc:  # noqa: BLE001
             slim_err = exc
     if slim_count is None:
-        if slim_w is not None:
-            slim_w.abort()
-        for p in (slim_path, slim_gz_path):
-            try:
-                p.unlink(missing_ok=True)
-            except OSError:
-                pass
+        # No valid new set (slim off, disabled, or failed): remove every slim part so a
+        # phone never reads a stale set beside this write's board.
+        _bp.remove_stale_parts(docs, 0, prefix=_SLIM_PART_PREFIX)
         if slim_err is not None:
             log.warning("web_artifact.slim_failed", error=str(slim_err))
+    del _slim_blobs
 
     # DETAIL SHARDS, the mobile detail payload. Same outcomes as _emit_detail_shards: gated on
     # the slim emit having succeeded (the two are one mobile payload, advertised in one
@@ -5284,6 +5347,14 @@ def write_artifact(
         meta["board"] = {"schema": "slim-v1", "count": slim_count}
         if shard_meta is not None:
             meta["board"]["detail_shards"] = shard_meta
+    # SLIM-PARTS-V1, a sibling of board_parts above (own schema, own prefix -- see
+    # _write_slim_parts). Absent, like meta["board"] just above, whenever this write has no
+    # valid slim (off, disabled or failed): there is nothing stale to describe, and this
+    # function does not carry a prior write's slim_parts forward (unlike append_new_rows and
+    # friends, which never touch slim at all and must carry the LAST valid one forward so the
+    # manifest keeps describing files still on disk -- see _carry_forward_slim_parts).
+    if _slim_parts_block is not None:
+        meta["slim_parts"] = _slim_parts_block
 
     # PRESERVE per-source health across partial writers (extracted to
     # _apply_health_freshness, shared with append_new_rows -- see its docstring).
@@ -5339,7 +5410,7 @@ def write_artifact(
     # which is exactly the signal the next reader needs (BoardIntegrityError).
     try:
         write_manifest(docs, _manifest_pre, meta, slim_count=slim_count, shard_meta=shard_meta,
-                       parts_block=_parts_block)
+                       parts_block=_parts_block, slim_parts_block=_slim_parts_block)
     except Exception:  # noqa: BLE001
         # A manifest we could not write must not pass for a current one.
         try:
@@ -5682,6 +5753,7 @@ def append_new_rows(new_listings: list[Listing], summary: dict,
         # Unchanged by this call -- carried forward verbatim, not recomputed, since this
         # function never touches the slim/shard files (see the docstring above).
         meta["board"] = prior_board_block
+    _slim_parts_block = _carry_forward_slim_parts(meta, prior_meta)
     _apply_health_freshness(meta, prior_meta, summary, _now_iso, _now)
     _atomic_write_bytes(meta_path, json.dumps(meta, ensure_ascii=False, default=str, indent=2).encode("utf-8"))
 
@@ -5709,7 +5781,7 @@ def append_new_rows(new_listings: list[Listing], summary: dict,
     # THE MANIFEST, last (same reasoning as write_artifact: everything above is on disk by now).
     try:
         write_manifest(docs, _manifest_pre, meta, slim_count=slim_count, shard_meta=shard_meta,
-                       parts_block=_parts_block)
+                       parts_block=_parts_block, slim_parts_block=_slim_parts_block)
     except Exception:  # noqa: BLE001
         try:
             (docs / MANIFEST_NAME).unlink(missing_ok=True)
@@ -6185,6 +6257,7 @@ def patch_existing_rows(patches: dict[str, dict], summary: dict,
         meta["by_source"] = summary["by_source"]
     if prior_board_block is not None:
         meta["board"] = prior_board_block
+    _slim_parts_block = _carry_forward_slim_parts(meta, prior_meta)
     _apply_health_freshness(meta, prior_meta, summary, _now_iso, _now)
     _atomic_write_bytes(meta_path, json.dumps(meta, ensure_ascii=False, default=str, indent=2).encode("utf-8"))
 
@@ -6207,7 +6280,7 @@ def patch_existing_rows(patches: dict[str, dict], summary: dict,
     # on disk by now).
     try:
         write_manifest(docs, _manifest_pre, meta, slim_count=slim_count, shard_meta=shard_meta,
-                       parts_block=_parts_block)
+                       parts_block=_parts_block, slim_parts_block=_slim_parts_block)
     except Exception:  # noqa: BLE001
         try:
             (docs / MANIFEST_NAME).unlink(missing_ok=True)
@@ -6655,6 +6728,7 @@ def merge_duplicate_rows(merge_groups: list[list[str]], summary: dict,
         meta["by_source"] = summary["by_source"]
     if prior_board_block is not None:
         meta["board"] = prior_board_block
+    _slim_parts_block = _carry_forward_slim_parts(meta, prior_meta)
     _apply_health_freshness(meta, prior_meta, summary, _now_iso, _now)
     _atomic_write_bytes(meta_path, json.dumps(meta, ensure_ascii=False, default=str, indent=2).encode("utf-8"))
 
@@ -6683,7 +6757,7 @@ def merge_duplicate_rows(merge_groups: list[list[str]], summary: dict,
     # THE MANIFEST, last (same reasoning as the other three writers).
     try:
         write_manifest(docs, _manifest_pre, meta, slim_count=slim_count, shard_meta=shard_meta,
-                       parts_block=_parts_block)
+                       parts_block=_parts_block, slim_parts_block=_slim_parts_block)
     except Exception:  # noqa: BLE001
         try:
             (docs / MANIFEST_NAME).unlink(missing_ok=True)
@@ -6972,6 +7046,7 @@ def delete_rows(hashes: list[str], summary: dict, docs_dir: Path | str = "docs",
         meta["by_source"] = summary["by_source"]
     if prior_board_block is not None:
         meta["board"] = prior_board_block
+    _slim_parts_block = _carry_forward_slim_parts(meta, prior_meta)
     _apply_health_freshness(meta, prior_meta, summary, _now_iso, _now)
     _atomic_write_bytes(meta_path, json.dumps(meta, ensure_ascii=False, default=str, indent=2).encode("utf-8"))
 
@@ -7000,7 +7075,7 @@ def delete_rows(hashes: list[str], summary: dict, docs_dir: Path | str = "docs",
     # THE MANIFEST, last (same reasoning as the other three writers).
     try:
         write_manifest(docs, _manifest_pre, meta, slim_count=slim_count, shard_meta=shard_meta,
-                       parts_block=_parts_block)
+                       parts_block=_parts_block, slim_parts_block=_slim_parts_block)
     except Exception:  # noqa: BLE001
         try:
             (docs / MANIFEST_NAME).unlink(missing_ok=True)

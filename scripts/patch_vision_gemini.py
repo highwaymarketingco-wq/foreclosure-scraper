@@ -98,7 +98,7 @@ from foreclosure_scraper.publish import board_seal_pathspec  # noqa: E402
 from foreclosure_scraper.web_artifact import (  # noqa: E402
     BoardLoadTooLarge, BoardLockBusy, _iter_board_records, board_lock, patch_existing_rows,
 )
-from foreclosure_scraper.publish import manifest_pathspec, push_deferred, push_with_retries  # noqa: E402
+from foreclosure_scraper.publish import manifest_pathspec, push_deferred, push_with_retries, slim_parts_pathspec  # noqa: E402
 
 REPO = Path(__file__).resolve().parent.parent
 DOCS = REPO / "docs"
@@ -394,18 +394,14 @@ async def _run() -> int:
             # 100MB/file limit and Pages excludes them); load_board rebuilds from
             # the .gz. Naming a gitignored path in `git add` fails the whole add,
             # so it must NOT appear here.
-            # listings_slim.json.gz is the mobile payload write_artifact() emits.
-            # patch_existing_rows() does NOT regenerate it (disclosed gap, same as
-            # append_new_rows()) -- it is appended ONLY IF IT EXISTS/tracked, same
-            # gate as before, so a stale-but-present slim file still gets staged
-            # (and carried forward unchanged) rather than silently dropped from the
-            # commit.
-            pub = [*board_seal_pathspec(root), "docs/listings_detail.json.gz",
-                   "docs/run_meta.json"]
-            if (DOCS / "listings_slim.json.gz").exists() or subprocess.run(
-                    ["git", "ls-files", "--error-unmatch", "docs/listings_slim.json.gz"],
-                    cwd=root, capture_output=True).returncode == 0:
-                pub.append("docs/listings_slim.json.gz")
+            # docs/listings_slim_part_NNN.json.gz (SLIM-PARTS-V1, 2026-12-16) is the mobile
+            # payload write_artifact() emits. patch_existing_rows() does NOT regenerate it
+            # (disclosed gap, same as append_new_rows()) -- it carries the prior slim_parts
+            # block forward unchanged, so slim_parts_pathspec's on-disk-or-tracked set still
+            # gets staged (and carried forward unchanged) rather than silently dropped from
+            # the commit. Empty when slim is off or this checkout predates it either way.
+            pub = [*board_seal_pathspec(root), *slim_parts_pathspec(root),
+                   "docs/listings_detail.json.gz", "docs/run_meta.json"]
             if (DOCS / "detail_shards").is_dir() or subprocess.run(
                     ["git", "ls-files", "--error-unmatch", "docs/detail_shards"],
                     cwd=root, capture_output=True).returncode == 0:

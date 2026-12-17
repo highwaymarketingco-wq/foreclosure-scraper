@@ -43,6 +43,16 @@
 #    slim/detail/shard set is a mis-joined board. board_payload_verify_staged is the second
 #    lock on the same door (scripts/check_staged_parts.py, also run by the pre-commit hook).
 #
+#  * THE SLIM PAYLOAD IS docs/listings_slim_part_NNN.json.gz too (SLIM-PARTS-V1, 2026-12-16),
+#    NOT a single docs/listings_slim.json.gz — same reason, same shape, same manifest. It is
+#    enumerated and staged exactly like the board parts (board_payload_slim_part_paths, folded
+#    into the same atomic `git add` in board_payload_add), since a torn slim part set is the
+#    same mis-joined-board risk the board's own parts guard against. Unlike the board, having
+#    none is not an error: FORECLOSURE_SLIM=0 and a pre-migration checkout both legitimately
+#    produce zero slim parts, so the old single listings_slim.json.gz name stays in the plain
+#    per-path list below only to stage ITS deletion where it is still tracked from before this
+#    migration.
+#
 #  * ONE PUBLISH, ALL SIX FILES. index i is the join across listings.json,
 #    listings_detail.json, listings_slim.json and detail_shards/, and that
 #    alignment only holds within a single write_artifact() call. Staging some
@@ -61,10 +71,22 @@ board_payload_part_paths() {
   } | sort -u
 }
 
+# board_payload_slim_part_paths <repo-root>: the slim-payload sibling of board_payload_part_paths
+# (SLIM-PARTS-V1, 2026-12-16): every docs/listings_slim_part_NNN.json.gz that exists on disk or
+# is tracked, one per line, sorted.
+board_payload_slim_part_paths() {
+  {
+    find "$1/docs" -maxdepth 1 -type f -name 'listings_slim_part_*.json.gz' 2>/dev/null \
+      | while IFS= read -r _bpf; do printf 'docs/%s\n' "${_bpf##*/}"; done
+    git -C "$1" ls-files -- 'docs/listings_slim_part_*.json.gz' 2>/dev/null
+  } | sort -u
+}
+
 # board_payload_paths <repo-root> — newline-separated, safe to hand to `git add`.
 board_payload_paths() {
   _bproot="$1"
   board_payload_part_paths "$_bproot"
+  board_payload_slim_part_paths "$_bproot"
   for _bp in \
       docs/listings_detail.json.gz \
       docs/listings_slim.json.gz \
@@ -85,16 +107,18 @@ board_payload_paths() {
 }
 
 # board_payload_add <repo-root> — stage every payload path that is safe to stage.
-# The board parts go in ONE `git add` (all or none). If that fails, the whole board payload is
-# UNSTAGED and 1 is returned: staging the rest without the parts would ship a mis-joined board
-# (slim, detail and shards from write N beside parts from write N-1). Everything else keeps the
-# per-path rule (one bad pathspec must not void the publish).
+# The board parts AND slim parts go in ONE `git add` (all or none, both sets together: index i
+# is the same join whether it is the board or its slim derivative). If that fails, the whole
+# board payload is UNSTAGED and 1 is returned: staging the rest without them would ship a
+# mis-joined board (detail and shards from write N beside parts from write N-1). Everything else
+# keeps the per-path rule (one bad pathspec must not void the publish).
 board_payload_add() {
-  _bpparts="$(board_payload_part_paths "$1")"
+  _bpparts="$(board_payload_part_paths "$1"; board_payload_slim_part_paths "$1")"
   if [ -n "$_bpparts" ]; then
     if ! printf '%s\n' "$_bpparts" | ( cd "$1" && xargs git add -- ) >/dev/null 2>&1; then
-      echo "==> !! PARTS_STAGE_FAILED: could not stage every docs/listings_part_NNN.json.gz;" \
-           "unstaging the whole board payload (a partial part set ships a mis-joined board)" >&2
+      echo "==> !! PARTS_STAGE_FAILED: could not stage every docs/listings_part_NNN.json.gz" \
+           "or docs/listings_slim_part_NNN.json.gz; unstaging the whole board payload" \
+           "(a partial part set ships a mis-joined board)" >&2
       board_payload_paths "$1" | while IFS= read -r _bpp; do
         [ -n "$_bpp" ] && git -C "$1" reset -q -- "$_bpp" >/dev/null 2>&1
       done
@@ -102,7 +126,7 @@ board_payload_add() {
     fi
   fi
   board_payload_paths "$1" | while IFS= read -r _bpp; do
-    case "$_bpp" in docs/listings_part_*) continue ;; esac
+    case "$_bpp" in docs/listings_part_*|docs/listings_slim_part_*) continue ;; esac
     [ -n "$_bpp" ] && git -C "$1" add "$_bpp" 2>/dev/null
   done
   return 0
@@ -174,6 +198,13 @@ board_payload_unstash() {
   # the deletion is staged by board_payload_add because tracked parts stay in the payload list.
   if tar -tf "$_butar" 2>/dev/null | grep -q 'docs/listings_part_'; then
     ( cd "$_buroot" && find docs -maxdepth 1 -type f -name 'listings_part_*.json.gz' 2>/dev/null ) \
+      | while IFS= read -r _bup; do
+          tar -tf "$_butar" 2>/dev/null | grep -qx "$_bup" || rm -f "$_buroot/$_bup"
+        done
+  fi
+  # Same strays, same reason, for the slim derivative's own part set (SLIM-PARTS-V1).
+  if tar -tf "$_butar" 2>/dev/null | grep -q 'docs/listings_slim_part_'; then
+    ( cd "$_buroot" && find docs -maxdepth 1 -type f -name 'listings_slim_part_*.json.gz' 2>/dev/null ) \
       | while IFS= read -r _bup; do
           tar -tf "$_butar" 2>/dev/null | grep -qx "$_bup" || rm -f "$_buroot/$_bup"
         done

@@ -24,7 +24,7 @@ from pathlib import Path
 
 import pytest
 
-from foreclosure_scraper import web_artifact
+from foreclosure_scraper import board_parts, web_artifact
 from foreclosure_scraper.models import Listing, ListingType
 from foreclosure_scraper.web_artifact import (
     LAZY_DETAIL_KEYS,
@@ -97,11 +97,22 @@ def _read(p: Path):
     return json.loads(p.read_text())
 
 
+def _slim_rows(docs: Path) -> list:
+    """Every slim row, in board order: concatenates docs/listings_slim_part_NNN.json.gz
+    (SLIM-PARTS-V1), the same way dashboard.js's loadBoardStreaming does for the client and
+    the same way the board's own listings_part_NNN.json.gz are concatenated server-side.
+    There is no single listings_slim.json to read any more — see web_artifact._write_slim_parts."""
+    rows: list = []
+    for p in board_parts.list_part_files(docs, web_artifact._SLIM_PART_PREFIX):
+        rows.extend(json.loads(gzip.decompress(p.read_bytes())))
+    return rows
+
+
 def _write(tmp_path, leads, notes="t"):
     write_artifact(leads, {"notes": notes}, docs_dir=tmp_path)
     return (_read(tmp_path / "listings.json"),
             _read(tmp_path / "listings_detail.json"),
-            _read(tmp_path / "listings_slim.json"))
+            _slim_rows(tmp_path))
 
 
 # --------------------------------------------------------------------------
@@ -122,11 +133,23 @@ def test_slim_is_index_aligned_with_listings_and_detail(tmp_path):
         assert details[i]["comps"][0]["addr"] == f"{i} Elm"
 
 
-def test_slim_gz_matches_slim_json(tmp_path):
+def test_every_slim_part_is_a_complete_gzip_json_array_on_its_own(tmp_path):
+    """Mirrors test_payload_split.py's same-named check for the board's own parts (audit
+    O1): since SLIM-PARTS-V1 (2026-12-16) there is no single listings_slim.json/.gz pair to
+    compare byte-for-byte any more (web_artifact._write_slim_parts) -- each
+    listings_slim_part_NNN.json.gz must instead be its own complete, independently valid
+    gzip of a JSON array, and concatenating them in name order must equal exactly what
+    _slim_rows() (== _project_slim_record applied to every row, in board order) returns."""
     _write(tmp_path, [_lead(0), _lead(1)])
-    raw = (tmp_path / "listings_slim.json").read_bytes()
-    assert gzip.decompress((tmp_path / "listings_slim.json.gz").read_bytes()) == raw
-    assert json.loads(raw.decode("utf-8")) == _read(tmp_path / "listings_slim.json")
+    part_files = board_parts.list_part_files(tmp_path, web_artifact._SLIM_PART_PREFIX)
+    assert part_files, "at least one slim part must be written"
+    seen = []
+    for p in part_files:
+        arr = json.loads(gzip.decompress(p.read_bytes()))
+        assert isinstance(arr, list), f"{p.name} is not a standalone JSON array"
+        seen.extend(arr)
+    assert seen == _slim_rows(tmp_path)
+    assert len(seen) == 2
 
 
 def test_run_meta_carries_the_board_block(tmp_path):
@@ -142,7 +165,7 @@ def test_run_meta_carries_the_board_block(tmp_path):
     # never happen is a sibling displacing or rewriting the two keys above.
     assert set(meta["board"]) - {"schema", "count"} <= {"detail_shards"}
     # count is the client's alignment check: slim.length must equal it.
-    assert meta["board"]["count"] == meta["total"] == len(_read(tmp_path / "listings_slim.json"))
+    assert meta["board"]["count"] == meta["total"] == len(_slim_rows(tmp_path))
 
 
 def test_slim_uses_compact_separators(tmp_path):
@@ -150,7 +173,8 @@ def test_slim_uses_compact_separators(tmp_path):
     of it. (listings.json keeps its default separators — its bytes must not
     change — so this must NOT be asserted there.)"""
     _write(tmp_path, [_lead(0)])
-    text = (tmp_path / "listings_slim.json").read_text()
+    part_files = board_parts.list_part_files(tmp_path, web_artifact._SLIM_PART_PREFIX)
+    text = gzip.decompress(part_files[0].read_bytes()).decode("utf-8")
     assert '", "' not in text and '": ' not in text
     assert (tmp_path / "listings.json").read_text().count('", "') > 0
 
@@ -198,13 +222,14 @@ def test_slim_emission_does_not_change_listings_or_detail_bytes(tmp_path, monkey
     monkeypatch.setenv("FORECLOSURE_SLIM", "0")
     off = tmp_path / "off"
     write_artifact(leads, {"notes": "t"}, docs_dir=off)
-    assert not (off / "listings_slim.json").exists()
+    assert not board_parts.list_part_files(off, web_artifact._SLIM_PART_PREFIX)
     assert "board" not in _read(off / "run_meta.json")
+    assert "slim_parts" not in _read(off / "run_meta.json")
 
     monkeypatch.delenv("FORECLOSURE_SLIM")
     on = tmp_path / "on"
     write_artifact(leads, {"notes": "t"}, docs_dir=on)
-    assert (on / "listings_slim.json").exists()
+    assert board_parts.list_part_files(on, web_artifact._SLIM_PART_PREFIX)
 
     # the board's published form is the parts (audit O1), no longer one listings.json.gz
     for name in ("listings.json", "listings_part_000.json.gz",
@@ -482,21 +507,22 @@ def test_write_artifact_stubs_bulk_noise_rows_end_to_end(tmp_path, monkeypatch):
 # --------------------------------------------------------------------------
 
 def test_load_board_ignores_listings_slim(tmp_path):
-    """listings_slim.json is an additive derivative and load_board is the read
-    side of the authoritative board. If load_board ever grew a slim fallback,
-    one write_artifact later the allowlist would BE the board and ~80 raw keys
-    would be gone permanently. Garbage in the slim file must change nothing."""
+    """listings_slim_part_NNN.json.gz (SLIM-PARTS-V1) is an additive derivative and
+    load_board is the read side of the authoritative board. If load_board ever grew a slim
+    fallback, one write_artifact later the allowlist would BE the board and ~80 raw keys
+    would be gone permanently. Garbage in a slim part must change nothing."""
     write_artifact([_lead(0), _lead(1)], {"notes": "t"}, docs_dir=tmp_path)
     expected = [li.model_dump(mode="json") for li in load_board(tmp_path)]
+    slim_part_0 = tmp_path / (web_artifact._SLIM_PART_PREFIX + "000.json.gz")
+    assert slim_part_0.exists(), "fixture must actually produce a slim part to corrupt"
 
     for junk in (b"[]",
                  b'[{"raw":{}},{"raw":{}}]',
                  b'{"not":"even an array"}',
                  b"this is not json at all"):
-        (tmp_path / "listings_slim.json").write_bytes(junk)
-        (tmp_path / "listings_slim.json.gz").write_bytes(gzip.compress(junk))
+        slim_part_0.write_bytes(gzip.compress(junk))
         got = [li.model_dump(mode="json") for li in load_board(tmp_path)]
-        assert got == expected, f"load_board was influenced by the slim file: {junk[:32]!r}"
+        assert got == expected, f"load_board was influenced by the slim part: {junk[:32]!r}"
 
     # and the real proof: full fidelity is still there behind the garbage
     board = load_board(tmp_path)
@@ -507,8 +533,14 @@ def test_stale_slim_is_removed_when_emission_fails(tmp_path):
     """Index i is the join across all three files, and it only holds within one
     write_artifact call. A stale slim file beside a fresh board is a silently
     mis-joined board on a phone — worse than no slim file, because the client's
-    404 fallback (stream the fat file) is a correct board."""
-    write_artifact([_lead(0)], {"notes": "t"}, docs_dir=tmp_path)
+    404 fallback (stream the fat file) is a correct board.
+
+    Exercises _emit_slim directly (dead in production since the board outgrew it, still
+    covered here for its own single-file behavior -- see the SLIM-PARTS-V1 note above
+    _write_slim_parts) rather than write_artifact, which no longer produces a single
+    listings_slim.json at all to go stale in the first place."""
+    count = _emit_slim(tmp_path, [{"raw": {"grade": {"overall": "A"}}}])
+    assert count == 1
     assert (tmp_path / "listings_slim.json").exists()
 
     # A tuple dict KEY is one of the few things json.dumps still refuses:
@@ -517,6 +549,20 @@ def test_stale_slim_is_removed_when_emission_fails(tmp_path):
     assert count is None
     assert not (tmp_path / "listings_slim.json").exists()
     assert not (tmp_path / "listings_slim.json.gz").exists()
+
+
+def test_write_artifact_removes_stale_slim_parts_when_emission_fails(tmp_path, monkeypatch):
+    """The SLIM-PARTS-V1 equivalent of the _emit_slim test above, through the real
+    write_artifact path: a slim part set from an earlier successful write must not survive
+    beside a board for which THIS write's slim emission failed or was disabled."""
+    write_artifact([_lead(0)], {"notes": "t"}, docs_dir=tmp_path)
+    assert board_parts.list_part_files(tmp_path, web_artifact._SLIM_PART_PREFIX)
+
+    monkeypatch.setenv("FORECLOSURE_SLIM", "0")
+    write_artifact([_lead(0)], {"notes": "t"}, docs_dir=tmp_path)
+    assert not board_parts.list_part_files(tmp_path, web_artifact._SLIM_PART_PREFIX)
+    meta = _read(tmp_path / "run_meta.json")
+    assert "board" not in meta and "slim_parts" not in meta
 
 
 # --------------------------------------------------------------------------

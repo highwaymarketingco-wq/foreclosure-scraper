@@ -8,11 +8,17 @@ which OOMs the 24GB VM on a 3.9GB board. Instead, this script:
    parser as clean_board.py — no ijson dependency, no full load).
 2. For each row dict, calls _project_slim_record() and _shard_record()
    directly — these are pure functions that take a dict and return a dict.
-3. Writes listings_slim.json incrementally (one row at a time to a temp
-   file, then renames).
+3. Accumulates every projected slim record's bytes in a plain list, then
+   (SLIM-PARTS-V1, 2026-12-16) cuts it into listings_slim_part_NNN.json.gz via
+   web_artifact._write_slim_parts -- not written incrementally to a single
+   growing file any more. This list is slim's own trimmed size (~100-170 MB
+   of JSON bytes for the whole board), not the board's -- the same reasoning
+   that lets write_artifact and republish_slim_only.py hold it as a list too;
+   it is nowhere near what OOM-killed the VM above (that was list[Listing],
+   board-sized, per row, not slim's already-trimmed projection).
 4. Writes detail shards in batches of DETAIL_SHARD_SIZE to .json.gz files.
 
-This produces the same slim file and shard structure as write_artifact(),
+This produces the same slim parts and shard structure as write_artifact(),
 just without the board rewrite (the board is already written) and without
 the prior-detail sidecar join (which is a cross-run optimization, not
 required for the dashboard to function).
@@ -34,14 +40,13 @@ from foreclosure_scraper.web_artifact import (
     _project_slim_record,
     _shard_record,
     _bulk_noise_sources,
+    _write_slim_parts,
     DETAIL_SHARD_DIR,
     DETAIL_SHARD_SIZE,
 )
 
 BOARD_PATH = Path("docs/listings.json")
 DOCS_DIR = Path("docs")
-SLIM_PATH = DOCS_DIR / "listings_slim.json"
-SLIM_GZ_PATH = DOCS_DIR / "listings_slim.json.gz"
 SHARD_DIR = DOCS_DIR / DETAIL_SHARD_DIR
 
 
@@ -133,7 +138,7 @@ def main():
     print("=" * 60)
     print("STREAMING SLIM + SHARD BUILDER")
     print(f"Board: {BOARD_PATH} ({BOARD_PATH.stat().st_size / 1e9:.2f} GB)")
-    print(f"Output: {SLIM_PATH} + {SHARD_DIR}/")
+    print(f"Output: {DOCS_DIR}/listings_slim_part_NNN.json.gz + {SHARD_DIR}/")
     print("=" * 60)
 
     t0 = time.monotonic()
@@ -154,105 +159,78 @@ def main():
         shutil.rmtree(SHARD_DIR)
     SHARD_DIR.mkdir(parents=True, exist_ok=True)
 
-    # Temp files
-    slim_tmp = SLIM_PATH.with_suffix(".tmp")
+    slim_blobs: list[bytes] = []
     shard_buf: list[bytes] = []
     shard_idx = 0
     total = 0
 
     print("Streaming board and building slim + shards...")
-    with open(slim_tmp, "wb") as slim_f:
-        slim_f.write(b"[")
-        first = True
+    for rec in _stream_json_array(BOARD_PATH):
+        total += 1
 
-        for rec in _stream_json_array(BOARD_PATH):
-            total += 1
+        # Project slim record, accumulated for _write_slim_parts below
+        # (SLIM-PARTS-V1) -- not written incrementally any more.
+        slim_rec = _project_slim_record(rec, bulk_sources)
+        slim_blobs.append(json.dumps(
+            slim_rec, ensure_ascii=False, default=str,
+            separators=(",", ":")
+        ).encode("utf-8"))
 
-            # Write slim record
-            slim_rec = _project_slim_record(rec, bulk_sources)
-            slim_bytes = json.dumps(
-                slim_rec, ensure_ascii=False, default=str,
+        # Write shard record
+        # _shard_record takes (rec, det) — det is the sidecar dict.
+        # We pass empty dict since we're not doing the prior-detail join.
+        try:
+            shard_rec = _shard_record(rec, {})
+            shard_bytes = json.dumps(
+                shard_rec, ensure_ascii=False, default=str,
                 separators=(",", ":")
             ).encode("utf-8")
-            if not first:
-                slim_f.write(b",")
-            slim_f.write(slim_bytes)
-            first = False
+            shard_buf.append(shard_bytes)
+        except Exception:
+            # If shard record fails, use a minimal record
+            shard_buf.append(json.dumps(
+                {"i": total - 1}, separators=(",", ":")
+            ).encode("utf-8"))
 
-            # Write shard record
-            # _shard_record takes (rec, det) — det is the sidecar dict.
-            # We pass empty dict since we're not doing the prior-detail join.
-            try:
-                shard_rec = _shard_record(rec, {})
-                shard_bytes = json.dumps(
-                    shard_rec, ensure_ascii=False, default=str,
-                    separators=(",", ":")
-                ).encode("utf-8")
-                shard_buf.append(shard_bytes)
-            except Exception:
-                # If shard record fails, use a minimal record
-                shard_buf.append(json.dumps(
-                    {"i": total - 1}, separators=(",", ":")
-                ).encode("utf-8"))
-
-            # Flush shard when full
-            if len(shard_buf) >= DETAIL_SHARD_SIZE:
-                name = f"{shard_idx:05d}.json.gz"
-                shard_bytes = gzip.compress(
-                    b"[" + b",".join(shard_buf) + b"]",
-                    compresslevel=9, mtime=0
-                )
-                (SHARD_DIR / name).write_bytes(shard_bytes)
-                shard_buf = []
-                shard_idx += 1
-
-            if total % 50000 == 0:
-                elapsed = time.monotonic() - t0
-                print(f"  {total:>8,d} rows | slim+shards building | "
-                      f"{total/elapsed:.0f} rows/s | {elapsed:.0f}s",
-                      flush=True)
-
-        # Write final partial shard
-        if shard_buf:
+        # Flush shard when full
+        if len(shard_buf) >= DETAIL_SHARD_SIZE:
             name = f"{shard_idx:05d}.json.gz"
             shard_bytes = gzip.compress(
                 b"[" + b",".join(shard_buf) + b"]",
                 compresslevel=9, mtime=0
             )
             (SHARD_DIR / name).write_bytes(shard_bytes)
+            shard_buf = []
+            shard_idx += 1
 
-        slim_f.write(b"]")
+        if total % 50000 == 0:
+            elapsed = time.monotonic() - t0
+            print(f"  {total:>8,d} rows | slim+shards building | "
+                  f"{total/elapsed:.0f} rows/s | {elapsed:.0f}s",
+                  flush=True)
 
-    # Rename slim temp to final
-    slim_tmp.rename(SLIM_PATH)
-
-    # Write gzipped slim
-    print("Compressing slim file...")
-    with open(SLIM_PATH, "rb") as f_in:
-        with gzip.open(SLIM_GZ_PATH, "wb", compresslevel=9) as f_out:
-            shutil_copy = f_out.write(f_in.read())
-    # Reset mtime for reproducibility
-    import shutil as _shutil
-    # Read back and re-write with mtime=0
-    with open(SLIM_GZ_PATH, "rb") as f:
-        data = f.read()
-    with open(SLIM_GZ_PATH, "wb") as f:
-        f.write(gzip.compress(
-            open(SLIM_PATH, "rb").read(),
+    # Write final partial shard
+    if shard_buf:
+        name = f"{shard_idx:05d}.json.gz"
+        shard_bytes = gzip.compress(
+            b"[" + b",".join(shard_buf) + b"]",
             compresslevel=9, mtime=0
-        ))
+        )
+        (SHARD_DIR / name).write_bytes(shard_bytes)
+
+    print("Writing slim parts...")
+    slim_parts_block = _write_slim_parts(DOCS_DIR, slim_blobs)
+    del slim_blobs
 
     elapsed = time.monotonic() - t0
-    slim_size = SLIM_PATH.stat().st_size / 1e6
-    slim_gz_size = SLIM_GZ_PATH.stat().st_size / 1e6
     n_shards = len(list(SHARD_DIR.glob("*.json.gz")))
 
     print()
     print("=" * 60)
     print(f"DONE in {elapsed:.0f}s")
     print(f"  Total rows:      {total:,}")
-    print(f"  Slim file:       {SLIM_PATH} ({slim_size:.1f} MB)")
-    print(f"  Slim gzip:       {SLIM_GZ_PATH} ({slim_gz_size:.1f} MB)")
+    print(f"  Slim parts:      {slim_parts_block['count']} files, "
+          f"{slim_parts_block['records']:,} records")
     print(f"  Detail shards:   {SHARD_DIR} ({n_shards} files)")
     print("=" * 60)
 

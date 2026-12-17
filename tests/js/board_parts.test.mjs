@@ -69,7 +69,7 @@ function load({ lean = false, files }) {
   };
   vm.createContext(sandbox);
   const api = vm.runInContext(
-    `"use strict";\n${PORTABLE}\n${LOADER}\n;({ loadBoardStreaming, boardPartsFromMeta, fetchFullBoardFallback, boardExpectedCount })`,
+    `"use strict";\n${PORTABLE}\n${LOADER}\n;({ loadBoardStreaming, boardPartsFromMeta, slimPartsFromMeta, fetchFullBoardFallback, boardExpectedCount })`,
     sandbox,
   );
   return { ...api, calls };
@@ -83,6 +83,19 @@ function metaFor(counts) {
     return e;
   });
   return { board_parts: { schema: "board-parts-v1", count: files.length, records: start, max_bytes: 25165824, rows_per_part: 3, files } };
+}
+
+// The SLIM-PARTS-V1 sibling of metaFor: listings_slim_part_NNN.json.gz instead of
+// listings_part_NNN.json.gz, merged into the SAME run_meta object a real publish would produce
+// (both blocks can coexist; loadBoardStreaming reads board_parts and slim_parts independently).
+function metaForSlim(counts, boardMeta = {}) {
+  let start = 0;
+  const files = counts.map((n, i) => {
+    const e = { name: `listings_slim_part_${String(i).padStart(3, "0")}.json.gz`, start, end: start + n, records: n, bytes: 1, sha256: "0".repeat(64) };
+    start += n;
+    return e;
+  });
+  return { ...boardMeta, slim_parts: { schema: "slim-parts-v1", count: files.length, records: start, max_bytes: 25165824, rows_per_part: 3, files } };
 }
 
 // ---------------------------------------------------------------------------
@@ -117,6 +130,42 @@ test("boardPartsFromMeta refuses anything that is not exactly the writer's shape
     const m = good();
     mutate(m);
     assert.equal(S.boardPartsFromMeta(m), null, why);
+  }
+});
+
+// ---------------------------------------------------------------------------
+test("slimPartsFromMeta accepts a well-formed block and reports the row total (SLIM-PARTS-V1)", () => {
+  const S = load({ files: {} });
+  const p = plain(S.slimPartsFromMeta(metaForSlim([3, 3, 2])));
+  assert.equal(p.records, 8);
+  assert.deepEqual(p.files.map((f) => [f.name, f.start, f.end, f.records]),
+    [["listings_slim_part_000.json.gz", 0, 3, 3], ["listings_slim_part_001.json.gz", 3, 6, 3], ["listings_slim_part_002.json.gz", 6, 8, 2]]);
+});
+
+test("slimPartsFromMeta refuses anything that is not exactly the writer's shape", () => {
+  const S = load({ files: {} });
+  const good = () => metaForSlim([3, 3, 2]);
+  assert.equal(S.slimPartsFromMeta(null), null);
+  assert.equal(S.slimPartsFromMeta({}), null);
+  assert.equal(S.slimPartsFromMeta({ slim_parts: [] }), null);
+  const cases = {
+    "wrong schema": (m) => { m.slim_parts.schema = "slim-parts-v9"; },
+    "no files": (m) => { m.slim_parts.files = []; },
+    "names out of order": (m) => { m.slim_parts.files.reverse(); },
+    "a gap in the names": (m) => { m.slim_parts.files[1].name = "listings_slim_part_005.json.gz"; },
+    "a path in a name": (m) => { m.slim_parts.files[0].name = "../listings_slim_part_000.json.gz"; },
+    "the board's own part name": (m) => { m.slim_parts.files[0].name = "listings_part_000.json.gz"; },
+    "rows not contiguous": (m) => { m.slim_parts.files[1].start = 4; },
+    "records != end - start": (m) => { m.slim_parts.files[1].records = 9; },
+    "negative": (m) => { m.slim_parts.files[0].start = -1; },
+    "non-integer": (m) => { m.slim_parts.files[0].end = 2.5; },
+    "declared total wrong": (m) => { m.slim_parts.records = 99; },
+    "declared count wrong": (m) => { m.slim_parts.count = 7; },
+  };
+  for (const [why, mutate] of Object.entries(cases)) {
+    const m = good();
+    mutate(m);
+    assert.equal(S.slimPartsFromMeta(m), null, why);
   }
 });
 
@@ -218,7 +267,53 @@ test("a phone takes the slim file and never fetches a part when slim exists", as
   assert.deepEqual(S.calls.map((c) => c.split("?")[0]), ["listings_slim.json.gz"]);
 });
 
-test("a phone whose slim file 404s falls back to the parts, two in flight at most", async () => {
+// ---------------------------------------------------------------------------
+test("a phone takes the slim PARTS (SLIM-PARTS-V1) and never fetches the board or the legacy slim file", async () => {
+  const slim = rows(0, 6).map((r) => ({ ...r }));
+  const S = load({ lean: true, files: {
+    "listings_slim_part_000.json.gz": { body: gz(slim.slice(0, 3)) },
+    "listings_slim_part_001.json.gz": { body: gz(slim.slice(3, 6)) },
+    "listings_slim.json.gz": { body: gz(slim) },                         // must never be fetched
+    "listings_part_000.json.gz": { body: gz(rows(0, 6)) },               // must never be fetched
+  } });
+  const slimParts = S.slimPartsFromMeta(metaForSlim([3, 3]));
+  const out = await S.loadBoardStreaming("t", null, { schema: "slim-v1", count: 6 },
+    S.boardPartsFromMeta(metaFor([6])), slimParts);
+  assert.equal(out.length, 6);
+  assert.deepEqual(S.calls.map((c) => c.split("?")[0]),
+    ["listings_slim_part_000.json.gz", "listings_slim_part_001.json.gz"]);
+});
+
+test("a phone's slim-parts row count is still checked against run_meta.board, same as the legacy single file", async () => {
+  const S = load({ lean: true, files: {
+    "listings_slim_part_000.json.gz": { body: gz(rows(0, 3)) },
+    "listings_slim_part_001.json.gz": { body: gz(rows(3, 3)) },
+  } });
+  const slimParts = S.slimPartsFromMeta(metaForSlim([3, 3]));
+  await assert.rejects(
+    S.loadBoardStreaming("t", null, { schema: "slim-v1", count: 7 }, null, slimParts),
+    (e) => /^BOARD_COUNT:6:7$/.test(e.message));
+});
+
+test("a phone's torn slim part set is refused, never served as a short board", async () => {
+  const S = load({ lean: true, files: {
+    "listings_slim_part_000.json.gz": { body: gz(rows(0, 3)) },
+    "listings_slim_part_001.json.gz": { body: "gone", status: 404 },
+  } });
+  const slimParts = S.slimPartsFromMeta(metaForSlim([3, 3]));
+  await assert.rejects(S.loadBoardStreaming("t", null, null, null, slimParts),
+    /board part missing: listings_slim_part_001/);
+});
+
+test("a phone with no slim_parts block still takes the legacy single slim file, unchanged", async () => {
+  const slim = rows(0, 4).map((r) => ({ ...r }));
+  const S = load({ lean: true, files: { "listings_slim.json.gz": { body: gz(slim) } } });
+  const out = await S.loadBoardStreaming("t", null, { schema: "slim-v1", count: 4 }, null, null);
+  assert.equal(out.length, 4);
+  assert.deepEqual(S.calls.map((c) => c.split("?")[0]), ["listings_slim.json.gz"]);
+});
+
+test("a phone whose legacy slim file 404s (no slim_parts block) falls back to the board parts, two in flight at most", async () => {
   const S = load({ lean: true, files: {
     // part 0 is slow, so while it is outstanding the window (two parts) is all that may be in flight
     "listings_part_000.json.gz": { body: gz(rows(0, 2)), delayMs: 40 },

@@ -2,9 +2,12 @@
 # rewrite (origin/main 37f28ced, src/foreclosure_scraper/web_artifact.py), kept VERBATIM as the
 # reference tests/test_write_artifact_streaming.py compares the streaming writer against, byte
 # for byte. It is exec'd inside a copy of web_artifact's own namespace, so it calls the same
-# helpers (_to_dict, _emit_slim, _emit_detail_shards, _load_prior_details_by_key, ...) the
-# module still ships. Not imported by production code. Do not "fix" or modernize it: its only
-# job is to be the old behaviour.
+# helpers (_to_dict, _project_slim_record, _emit_detail_shards, _load_prior_details_by_key, ...)
+# the module still ships. Not imported by production code. Do not "fix" or modernize it: its
+# only job is to be the old (list-materializing, not streaming) behaviour -- SLIM-PARTS-V1
+# (2026-12-16) is the one exception, same precedent as the 2026-09-21 payload split below: the
+# payload SHAPE this compares against is the CURRENT one, so a payload-shape migration updates
+# both writers together, same as _bp.write_parts already does for the board's own parts.
 def write_artifact(
     listings: list[Listing],
     summary: dict,
@@ -116,13 +119,34 @@ def write_artifact(
     detail_digest = hashlib.sha256(detail_gz).hexdigest()[:16]
     del detail_gz
 
-    # SLIM-V1, the mobile payload. Derived from the SAME `payload` list, and
-    # deliberately emitted only after the two authoritative files are already on
-    # disk: nothing below this line can change listings.json's bytes, and a bug
-    # in the derivative cannot cost a run its board. See the SLIM-V1 block above.
+    # SLIM-PARTS-V1, the mobile payload: N independently gzipped parts, same split as the
+    # board's own parts above (audit O1) and the same reason (a single listings_slim.json.gz
+    # was ~6 MB over the 100 MB cap after bulk-noise stubbing). Derived from the SAME `payload`
+    # list, and deliberately emitted only after the two authoritative files are already on
+    # disk: nothing below this line can change listings.json's bytes, and a bug in the
+    # derivative cannot cost a run its board. See web_artifact.py's SLIM-PARTS-V1 block.
     del detail_bytes    # free the sidecar bytes before projecting (8 GB box)
     _report_slim_drops(listings)   # loud about what slim leaves behind — see the docstring
-    slim_count = _emit_slim(docs, payload)
+    slim_count: int | None = None
+    _slim_parts_block: dict | None = None
+    if os.getenv("FORECLOSURE_SLIM") != "0":
+        try:
+            _bulk_sources_slim = _bulk_noise_sources(li.source for li in listings)
+            _slim_blobs = [
+                json.dumps(_project_slim_record(rec, _bulk_sources_slim), ensure_ascii=False,
+                          default=str, separators=(",", ":")).encode("utf-8")
+                for rec in payload
+            ]
+            _slim_parts_block = _write_slim_parts(docs, _slim_blobs)
+            slim_count = len(payload)
+            del _slim_blobs
+        except Exception as exc:  # noqa: BLE001
+            log.warning("web_artifact.slim_failed", error=str(exc))
+    if slim_count is None:
+        # Emergency stop or a projection failure: remove every slim part so a phone never
+        # reads a stale set beside this write's board (same outcome _emit_slim's old
+        # single-file remove-on-failure path had).
+        _bp.remove_stale_parts(docs, 0, prefix=_SLIM_PART_PREFIX)
 
     # DETAIL SHARDS, the mobile detail payload. Same contract as the slim file
     # and deliberately last: every authoritative byte is already on disk, this
@@ -207,6 +231,10 @@ def write_artifact(
         meta["board"] = {"schema": "slim-v1", "count": slim_count}
         if shard_meta is not None:
             meta["board"]["detail_shards"] = shard_meta
+    # SLIM-PARTS-V1, a sibling of board_parts above: absent, like meta["board"] just above,
+    # whenever this write has no valid slim.
+    if _slim_parts_block is not None:
+        meta["slim_parts"] = _slim_parts_block
 
     # PRESERVE per-source health across partial writers (extracted to
     # _apply_health_freshness, shared with append_new_rows -- see its docstring).
@@ -262,7 +290,7 @@ def write_artifact(
     # which is exactly the signal the next reader needs (BoardIntegrityError).
     try:
         write_manifest(docs, _manifest_pre, meta, slim_count=slim_count, shard_meta=shard_meta,
-                       parts_block=_parts_block)
+                       parts_block=_parts_block, slim_parts_block=_slim_parts_block)
     except Exception:  # noqa: BLE001
         # A manifest we could not write must not pass for a current one.
         try:

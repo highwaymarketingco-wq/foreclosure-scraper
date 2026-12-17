@@ -27,6 +27,7 @@ from pathlib import Path
 
 import pytest
 
+from foreclosure_scraper import board_parts as bp
 from foreclosure_scraper.models import Listing, ListingType
 from foreclosure_scraper.web_artifact import (
     DETAIL_SHARD_DIR,
@@ -34,15 +35,28 @@ from foreclosure_scraper.web_artifact import (
     DETAIL_SHARD_SIZE,
     LAZY_DETAIL_KEYS,
     _SHARD_SKIP_RAW,
+    _SLIM_PART_PREFIX,
     write_artifact,
 )
 
-# Payload files whose bytes may never move because a shard emit happened.
+# Payload files whose bytes may never move because a shard emit happened. Every board in this
+# file is small enough that slim is always exactly one part (listings_slim_part_000.json.gz,
+# SLIM-PARTS-V1) -- if a test here ever writes enough leads to split slim into two parts, this
+# tuple and _slim_rows() below need to grow with it.
 _AUTHORITATIVE = (
     "listings.json", "listings_part_000.json.gz",       # the board is parts since audit O1
     "listings_detail.json", "listings_detail.json.gz",
-    "listings_slim.json", "listings_slim.json.gz",
+    "listings_slim_part_000.json.gz",
 )
+
+
+def _slim_rows(docs: Path) -> list:
+    """Every slim row, in board order (SLIM-PARTS-V1): concatenates docs/listings_slim_part_
+    NNN.json.gz the way dashboard.js and the server-side board parts both do."""
+    rows: list = []
+    for p in bp.list_part_files(docs, _SLIM_PART_PREFIX):
+        rows.extend(json.loads(gzip.decompress(p.read_bytes())))
+    return rows
 
 
 def _lead(i: int) -> Listing:
@@ -173,7 +187,7 @@ def test_shard_carries_raw_keys_slim_drops(tmp_path):
     leave ~46 "Everything We Found" blocks blank on the phone."""
     write_artifact([_lead(0)], {"notes": "t"}, docs_dir=tmp_path)
     shard = _read_shard(tmp_path, 0)[0]
-    slim_raw = json.loads((tmp_path / "listings_slim.json").read_text())[0]["raw"]
+    slim_raw = _slim_rows(tmp_path)[0]["raw"]
 
     for k in ("amount_owed", "tenure", "eviction_market", "recorded_sales"):
         assert k not in slim_raw, f"{k} unexpectedly survives the slim projection"
@@ -189,7 +203,7 @@ def test_shard_restores_blocks_slim_only_partially_keeps(tmp_path):
     """
     write_artifact([_lead(0)], {"notes": "t"}, docs_dir=tmp_path)
     shard = _read_shard(tmp_path, 0)[0]
-    slim_raw = json.loads((tmp_path / "listings_slim.json").read_text())[0]["raw"]
+    slim_raw = _slim_rows(tmp_path)[0]["raw"]
 
     assert set(slim_raw["zillow"]) == {"photo"}
     assert shard["zillow"]["description"] == "desc 0"
@@ -242,7 +256,7 @@ def test_valuation_derived_blocks_leave_the_shard_entirely(tmp_path):
     """
     write_artifact([_lead(0)], {"notes": "t"}, docs_dir=tmp_path)
     shard = _read_shard(tmp_path, 0)[0]
-    slim_raw = json.loads((tmp_path / "listings_slim.json").read_text())[0]["raw"]
+    slim_raw = _slim_rows(tmp_path)[0]["raw"]
     src = _lead(0).raw
 
     for k in _VALUATION_DERIVED:

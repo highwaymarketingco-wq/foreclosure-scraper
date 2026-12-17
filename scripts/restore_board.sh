@@ -33,7 +33,7 @@ export PATH="$HOME/.local/bin:/opt/homebrew/bin:$PATH"
 ROOT="${FORECLOSURE_ROOT:-$(cd "$(dirname "$0")/.." && pwd)}"
 cd "$ROOT" || exit 1
 
-PAYLOAD_FILES=(docs/listings_detail.json.gz docs/listings_slim.json.gz \
+PAYLOAD_FILES=(docs/listings_detail.json.gz \
                docs/run_meta.json docs/run_health.json docs/board.manifest.json)
 PAYLOAD_DIR=docs/detail_shards
 PLAIN_FILES=(docs/listings.json docs/listings_detail.json docs/listings_slim.json)
@@ -43,6 +43,14 @@ PLAIN_FILES=(docs/listings.json docs/listings_detail.json docs/listings_slim.jso
 # photo directory has thousands of files).
 board_names_in() {   # <commit> -> one docs/<name> per line
   git ls-tree --name-only "$1" docs/ 2>/dev/null | grep -E '^docs/(listings_part_[0-9]+\.json\.gz|listings\.json\.gz)$'
+}
+
+# the slim files a commit holds: the parts (listings_slim_part_NNN.json.gz, SLIM-PARTS-V1,
+# 2026-12-16) and, before that migration, the single listings_slim.json.gz. Always optional
+# (see below): a commit with neither restores a board with no slim payload, same as a board
+# published before slim existed at all.
+slim_names_in() {   # <commit> -> one docs/<name> per line
+  git ls-tree --name-only "$1" docs/ 2>/dev/null | grep -E '^docs/(listings_slim_part_[0-9]+\.json\.gz|listings_slim\.json\.gz)$'
 }
 
 if [ "${1:-}" = "--list" ]; then
@@ -82,6 +90,12 @@ RESTORE=()
 BOARD_IN_COMMIT=$(board_names_in "$FULL")
 [ -n "$BOARD_IN_COMMIT" ] || { echo "$SHORT has no docs/listings_part_NNN.json.gz and no docs/listings.json.gz: not a board commit" >&2; job_event_end failed "" "not_a_board_commit"; exit 2; }
 for f in $BOARD_IN_COMMIT; do RESTORE+=("$f"); done
+SLIM_IN_COMMIT=$(slim_names_in "$FULL")
+if [ -n "$SLIM_IN_COMMIT" ]; then
+  for f in $SLIM_IN_COMMIT; do RESTORE+=("$f"); done
+else
+  echo "note: $SHORT has no slim payload (no listings_slim_part_*.json.gz, no listings_slim.json.gz)"
+fi
 for f in "${PAYLOAD_FILES[@]}"; do have "$f" && RESTORE+=("$f") || echo "note: $SHORT has no $f"; done
 have "$PAYLOAD_DIR" && RESTORE+=("$PAYLOAD_DIR") || echo "note: $SHORT has no $PAYLOAD_DIR (mobile detail will fall back to desktop-only)"
 
@@ -106,6 +120,7 @@ for f in "${PLAIN_FILES[@]}"; do [ -e "$f" ] && mv "$f" "$KEEPDIR/"; done
 # every current board part goes (moved, not copied): the commit being restored may hold fewer
 # parts than the tree, and a stray part the restored manifest does not list is a torn set
 for f in docs/listings_part_[0-9]*.json.gz; do [ -e "$f" ] && mv "$f" "$KEEPDIR/"; done
+for f in docs/listings_slim_part_[0-9]*.json.gz; do [ -e "$f" ] && mv "$f" "$KEEPDIR/"; done
 for f in docs/listings.json.gz docs/listings_detail.json.gz docs/listings_slim.json.gz docs/board.manifest.json; do
   [ -e "$f" ] && cp -p "$f" "$KEEPDIR/" 2>/dev/null
 done
@@ -121,7 +136,7 @@ have docs/board.manifest.json || { [ -e docs/board.manifest.json ] && mv docs/bo
 
 # 4. digests, and the manifest check
 echo "restored files (sha256):"
-for f in docs/listings_part_[0-9]*.json.gz docs/listings.json.gz docs/listings_detail.json.gz docs/listings_slim.json.gz docs/run_meta.json; do
+for f in docs/listings_part_[0-9]*.json.gz docs/listings_slim_part_[0-9]*.json.gz docs/listings.json.gz docs/listings_detail.json.gz docs/listings_slim.json.gz docs/run_meta.json; do
   [ -f "$f" ] && printf '  %s  %s\n' "$(shasum -a 256 "$f" | cut -c1-16)" "$f"
 done
 if [ -d "$PAYLOAD_DIR" ]; then

@@ -142,7 +142,7 @@ def test_manifest_is_written_last_and_describes_every_payload_file(tmp_path):
     assert man["schema"] == wa.MANIFEST_SCHEMA and man["count"] == 7 and man["detail_count"] == 7
     files = man["files"]
     for name in ("listings.json", "listings_detail.json", "listings_part_000.json.gz",
-                 "listings_detail.json.gz", "listings_slim.json", "listings_slim.json.gz",
+                 "listings_detail.json.gz", "listings_slim_part_000.json.gz",
                  "run_meta.json"):
         assert name in files, name
         assert files[name]["bytes"] == (docs / name).stat().st_size
@@ -188,7 +188,7 @@ def test_write_artifact_will_not_publish_on_top_of_a_torn_set(tmp_path):
 def test_a_fresh_clone_with_only_the_gz_twins_loads_and_verifies(tmp_path):
     docs = tmp_path / "d"
     wa.write_artifact([_lead(i) for i in range(4)], {"notes": "t"}, docs_dir=docs)
-    for name in ("listings.json", "listings_detail.json", "listings_slim.json"):
+    for name in ("listings.json", "listings_detail.json"):  # listings_slim.json never existed (SLIM-PARTS-V1)
         (docs / name).unlink()
     assert len(wa.load_board(docs)) == 4
     assert wa.verify_manifest(docs)["ok"]
@@ -597,7 +597,7 @@ def test_no_check_when_load_board_read_the_gz_twin(tmp_path):
     so there is nothing to compare, and a rewrite must always go through."""
     docs = tmp_path / "d"
     wa.write_artifact([_lead(i) for i in range(3)], {"notes": "t"}, docs_dir=docs)
-    for name in ("listings.json", "listings_detail.json", "listings_slim.json"):
+    for name in ("listings.json", "listings_detail.json"):  # listings_slim.json never existed (SLIM-PARTS-V1)
         (docs / name).unlink()
     wa._LOAD_STAMPS.clear()
     board = wa.load_board(docs)                              # read from the gz

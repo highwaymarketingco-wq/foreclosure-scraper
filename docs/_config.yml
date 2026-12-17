@@ -112,9 +112,19 @@ include:
   # exclude like `listings_p` or `listings_` cannot 404 the board silently: `include` overrides
   # `exclude` in Jekyll. It is a PREFIX, on purpose, because the part count grows with the board.
   - listings_part_
+  # The slim derivative is listings_slim_part_NNN.json.gz too (SLIM-PARTS-V1, 2026-12-16), same
+  # reason as listings_part_ just above: "listings_slim_part_" diverges from every exclude entry
+  # above (listings.json, listings_detail.json, listings_slim.json) by the 10th character at the
+  # latest, so the parts already publish without this line; it is here for the same future-proofing
+  # as listings_part_, against an exclude like `listings_s` or `listings_slim_` that would
+  # otherwise 404 the slim payload silently.
+  - listings_slim_part_
   # Legacy single-file board. Kept until the dashboard's rollback path is retired (a rollback to
   # the pre-split dashboard.js fetches it). Remove together with the file (git rm), see
   # docs/payload_split_2026-09-21.md.
   - listings.json.gz
   - listings_detail.json.gz
+  # Legacy single-file slim payload too (SLIM-PARTS-V1 replaced it with listings_slim_part_
+  # above). Same retirement condition: remove together with the file once nothing -- no old
+  # dashboard.js build, no restore_board.sh/publish_private.sh LEGACY fallback -- still needs it.
   - listings_slim.json.gz
