@@ -262,6 +262,33 @@ function sessionOk() {
 }
 
 // ------------- Load data -----------------------------------------------------
+// Where the board's big generated payloads live. GitHub Pages stopped being able to
+// afford them (980 MB against a 950 MB build limit, failing every deploy since
+// 2026-10-11 — see OPERATIONS.md section 8) so listings_part_*/detail_shards/
+// listings_slim/listings_detail/parcel_photos are served from here instead.
+// run_meta.json, multifamily.json and land_buyers.json are small (<300 KB combined)
+// and stay same-origin on Pages, fetched with bare relative paths as always.
+//
+// "" (same-origin) is both today's behaviour before this moved and the rollback path:
+// set this back to "" and every fetch below resolves exactly as it did before.
+const DATA_BASE = "https://assets.highwaymarketing.co/";
+
+/**
+ * Resolves a payload-relative name (e.g. "listings_part_037.json", "parcel_photos/x.jpg")
+ * against DATA_BASE. Passes an already-absolute URL through untouched — board.listings.json
+ * stores a satellite-tile URL in the same raw.zillow.photo field it sometimes stores a real
+ * parcel_photos/... path in (measured: ~2.5% of records are the latter; see docs/_config.yml's
+ * own comment on this field), so this must be safe to call on every photo value unconditionally,
+ * not just the ones known in advance to be relative. loadBoardStreaming() (BOARD-LOADER region,
+ * sliced out and run separately by tests/js/board_parts.test.mjs) also calls this; that test
+ * supplies its own sandboxed stand-in rather than extracting the real one, same as it already
+ * does for fetchJsonMaybeGz below.
+ */
+function assetUrl(relPath) {
+  if (!relPath || /^([a-z][a-z0-9+.-]*:)?\/\//i.test(relPath)) return relPath;
+  return DATA_BASE + relPath;
+}
+
 // Fetch JSON, preferring a gzipped copy (~16x smaller). Robust to both GitHub
 // Pages behaviours: if the .gz is served as raw gzip we inflate it via
 // DecompressionStream; if the server already inflated it (Content-Encoding: gzip)
@@ -272,8 +299,9 @@ function sessionOk() {
 // as it was, because it works and desktop is not what is broken.
 async function fetchJsonMaybeGz(base, bust) {
   const q = bust ? `?t=${bust}` : "";
+  const url = assetUrl(base);
   try {
-    const r = await fetch(`${base}.gz${q}`);
+    const r = await fetch(`${url}.gz${q}`);
     if (r.ok) {
       const buf = new Uint8Array(await r.arrayBuffer());
       const isGzip = buf.length > 1 && buf[0] === 0x1f && buf[1] === 0x8b;
@@ -285,7 +313,7 @@ async function fetchJsonMaybeGz(base, bust) {
       return JSON.parse(new TextDecoder().decode(buf)); // server already inflated
     }
   } catch (e) { /* fall through to plain .json */ }
-  const r2 = await fetch(`${base}${q}`);
+  const r2 = await fetch(`${url}${q}`);
   if (!r2.ok) throw new Error(`${base} missing`);
   return await r2.json();
 }
@@ -714,6 +742,9 @@ function projectRecord(rec, lean) {
 // The board loader and the pure helpers it needs, sliced out and run under node by
 // tests/js/board_parts.test.mjs (together with the PORTABLE region above), so the code
 // under test is the code that ships. Nothing here may run at load time.
+//
+// assetUrl() (defined above, by fetchJsonMaybeGz) is referenced but not declared in this
+// region, the same way fetchJsonMaybeGz() itself is: the test's sandbox supplies both.
 const BOARD_SLIM_FILE = "listings_slim.json.gz";
 // The pre-split single-file board. Since the payload split (audit O1) the full board is
 // docs/listings_part_NNN.json.gz, listed in run_meta.json's "board_parts" block; this name is
@@ -831,7 +862,7 @@ async function loadBoardStreaming(bust, onProgress, board, parts) {
     const started = [];
     const start = (i) => {
       if (started[i]) return;
-      started[i] = fetch(src.names[i] + q, { signal: ac.signal }).catch(() => null);
+      started[i] = fetch(assetUrl(src.names[i]) + q, { signal: ac.signal }).catch(() => null);
     };
     for (let i = 0; i < src.names.length && i < depth; i++) start(i);
     // The first response decides whether this source exists at all (a 404 on the slim file
@@ -4609,7 +4640,7 @@ function renderCards() {
         // photograph makes no claim about coordinates, so geo trust is
         // irrelevant to it), and a satellite tile on a coordinate geoTrust()
         // accepts (16,728). Neither is touched.
-        photo = `<div class="card-img" style="background-image:url('${l.raw.zillow.photo}')"></div>`;
+        photo = `<div class="card-img" style="background-image:url('${assetUrl(l.raw.zillow.photo)}')"></div>`;
       } else if (l.raw && l.raw.zillow && l.raw.zillow.photo && realPropertyPhoto(l)) {
         // GATED, and REPLACED. The stored image is a tile computed from a
         // coordinate this file does not trust — but a genuine photograph of the
@@ -4618,7 +4649,7 @@ function renderCards() {
         // title says where it came from so it is never mistaken for a fresh
         // capture.
         const _rp = realPropertyPhoto(l);
-        photo = `<div class="card-img" style="background-image:url('${_rp}')" `
+        photo = `<div class="card-img" style="background-image:url('${assetUrl(_rp)}')" `
           + `title="${_attr("County assessor / listing photo. The satellite tile this record stored was discarded: " + geoTrust(l).why + ", so an aerial computed from it would picture the wrong place.")}"></div>`;
       } else if (l.raw && l.raw.zillow && l.raw.zillow.photo) {
         // GATED, and EMPTY. A satellite tile of an untrusted point, and no
@@ -5650,7 +5681,7 @@ function renderDetail(l, detailState) {
 
   // Photos
   const photos = (l.raw && l.raw.zillow && l.raw.zillow.photos) || [];
-  $("d-photos").innerHTML = photos.length ? photos.slice(0, 6).map((p) => `<img src="${p}" loading="lazy">`).join("") : "";
+  $("d-photos").innerHTML = photos.length ? photos.slice(0, 6).map((p) => `<img src="${assetUrl(p)}" loading="lazy">`).join("") : "";
 
   // ----- Vision condition report -----
   const vision = (l.raw && l.raw.vision) || null;

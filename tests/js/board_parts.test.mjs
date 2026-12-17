@@ -57,6 +57,10 @@ function load({ lean = false, files }) {
     parseInt, parseFloat, isNaN, console,
     // the loader only calls these on paths these tests do not take, but the region references them
     document: undefined, $: () => null,
+    // identity: these tests key `files` by the bare name, same as DATA_BASE === "" in the real
+    // file. assetUrl's own DATA_BASE-prefixing and already-absolute-URL passthrough are verified
+    // separately, outside this harness (it has no fixture for a second origin).
+    assetUrl: (relPath) => relPath,
     fetchJsonMaybeGz: async (base, bust) => {
       const r = await fetchStub(`${base}.gz?t=${bust}`);
       if (!r.ok) throw new Error(`${base} missing`);
