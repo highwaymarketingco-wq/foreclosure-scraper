@@ -8,12 +8,12 @@
   "unconfirmed": 272,
   "wall": 0
  },
- "generated_at": "2026-12-17T07:30:48Z",
+ "generated_at": "2026-12-17T07:45:55Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-17T07:30:48Z",
+  "at": "2026-12-17T07:45:55Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
@@ -24,16 +24,13 @@
    },
    "requests": {
     "gis.buncombecounty.org": 4,
-    "gis.charlottenc.gov": 100,
-    "gis.gastoncountync.gov": 21,
-    "gis.lincolncountync.gov": 10,
-    "gis.nhcgov.com": 6,
-    "gis.sumter-sc.com": 24,
-    "gisweb.hendersoncountync.gov": 1,
-    "laurenscountygis.org": 11,
+    "gis.charlottenc.gov": 4,
+    "gis.gastoncountync.gov": 20,
+    "gis.lincolncountync.gov": 4,
+    "gis.sumter-sc.com": 51,
+    "gisweb.hendersoncountync.gov": 3,
     "maps.spartanburgcounty.org": 49,
-    "meckgis.mecklenburgcountync.gov": 7,
-    "portal-nc.tylertech.cloud": 37,
+    "portal-nc.tylertech.cloud": 40,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
     "roster:cherokee-so-sc.zuercherportal.com": 1,
@@ -44,7 +41,6 @@
     "roster:pickens-so-sc.zuercherportal.com": 1,
     "roster:rowancountync.policetocitizen.com": 1,
     "roster:union-so-sc.zuercherportal.com": 1,
-    "services.nconemap.gov": 37,
     "tax.buncombenc.gov": 1,
     "vt.ncsbe.gov": 3,
     "www.courtlistener.com": 2
@@ -52,17 +48,17 @@
   },
   "result": {
    "checked": 50,
-   "confirmed": 7,
-   "stale": 2,
+   "confirmed": 5,
+   "stale": 4,
    "unconfirmed": 41
   },
-  "seconds": 739,
+  "seconds": 501,
   "selection": {
    "applies": 974,
    "due_retry": 188,
-   "due_ttl": 132,
+   "due_ttl": 123,
    "not_due_retry": 22,
-   "not_due_ttl": 632,
+   "not_due_ttl": 641,
    "same_property_queued": 2
   },
   "source": null,
@@ -74,10 +70,10 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 1968844,
+   "bytes": 1968836,
    "file": "000.json",
    "rows": 1180,
-   "sha256": "7fdc1a4a1938dcb82a4df2eb00b52a04b0ef17abc441f5c9b36766bfb5f95c18"
+   "sha256": "435606c53e8a11d50cef6506ae3d0901110b024de6aeecb19f3c985f948f3cdd"
   }
  ],
  "signal": "jail_booking",
