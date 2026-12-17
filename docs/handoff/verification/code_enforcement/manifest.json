@@ -1,19 +1,19 @@
 {
  "buckets": 2,
  "counts": {
-  "confirmed": 4874,
-  "refuted": 6463,
+  "confirmed": 4877,
+  "refuted": 6460,
   "rows": 11926,
   "stale": 549,
   "unconfirmed": 40,
   "wall": 0
  },
- "generated_at": "2026-12-17T00:45:26Z",
+ "generated_at": "2026-12-17T03:45:04Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-17T00:45:25Z",
+  "at": "2026-12-17T03:45:03Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
@@ -24,44 +24,44 @@
    },
    "requests": {
     "gis.buncombecounty.org": 4,
-    "gis.charlottenc.gov": 86,
-    "gisweb.hendersoncountync.gov": 29,
+    "gis.charlottenc.gov": 100,
+    "gisweb.hendersoncountync.gov": 8,
+    "laurenscountygis.org": 21,
     "maps.spartanburgcounty.org": 49,
-    "meckgis.mecklenburgcountync.gov": 8,
-    "portal-nc.tylertech.cloud": 13,
+    "portal-nc.tylertech.cloud": 28,
     "roster:anderson-so-sc.zuercherportal.com": 1,
+    "roster:apps.alamance-nc.com": 1,
+    "roster:apps.pittcountync.gov": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
+    "roster:cc.southernsoftware.com": 2,
     "roster:cherokee-so-sc.zuercherportal.com": 1,
-    "roster:injail.catawbacountync.gov": 1,
+    "roster:guilfordcountysheriff.policetocitizen.com": 1,
     "roster:laurens-911-sc.zuercherportal.com": 1,
     "roster:lexingtonsheriffsc.policetocitizen.com": 1,
     "roster:oconee-so-sc.zuercherportal.com": 1,
     "roster:onlineservices.cabarruscounty.us": 1,
-    "roster:p2c.nhcgov.com": 1,
-    "roster:pasquotank-911-nc.zuercherportal.com": 1,
     "roster:pickens-so-sc.zuercherportal.com": 1,
     "roster:rowancountync.policetocitizen.com": 1,
-    "roster:tepsweb.cityofgastonia.com": 1,
     "roster:union-so-sc.zuercherportal.com": 1,
-    "roster:www2.co.davidson.nc.us": 1,
-    "services1.arcgis.com": 100,
+    "services1.arcgis.com": 20,
+    "services8.arcgis.com": 122,
     "tax.buncombenc.gov": 1,
     "vt.ncsbe.gov": 3,
     "www.courtlistener.com": 2
    }
   },
   "result": {
-   "checked": 43,
-   "confirmed": 3,
-   "refuted": 40
+   "checked": 50,
+   "confirmed": 6,
+   "refuted": 44
   },
-  "seconds": 787,
+  "seconds": 1069,
   "selection": {
    "applies": 12078,
-   "due_ttl": 43,
+   "due_ttl": 50,
    "not_due_retry": 44,
    "not_due_retry_transient": 2,
-   "not_due_ttl": 11989
+   "not_due_ttl": 11982
   },
   "source": null,
   "tier": null
@@ -72,17 +72,17 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 6536199,
+   "bytes": 6545029,
    "file": "000.json",
    "rows": 5836,
-   "sha256": "f5c6d5ee58af1aa94ed7f954954ed0c1e75155a97fa177c4ceb5454b62e9b0c1"
+   "sha256": "0c19cf567d2df123a7aba61f7491134423f2b2a0f62d4cadf2e9e5337fbd375d"
   },
   {
    "bucket": 1,
-   "bytes": 6825128,
+   "bytes": 6836480,
    "file": "001.json",
    "rows": 6090,
-   "sha256": "49bc5f53cdb47a178e5f210947caf2965d4bbacadb7e53557a5fabdd7ecd5644"
+   "sha256": "62eaa4bd709cc32c47b7c6f224873c1bdbf909d778fd4103662cee6e37b575ac"
   }
  ],
  "signal": "code_enforcement",
