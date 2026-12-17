@@ -98,6 +98,15 @@ _UA = ("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "
 
 PAGE_ROWS = 100
 PACE_S = float(os.getenv("ITS_TAX_PACE_S", "1.5"))
+#: 2026-12-17 throughput-ceiling test (side session, see shared notes
+#: throughput_ceiling_stress_test_2026-12-16.md): concurrent page-fetches against ONE county
+#: session measured a real 2-4x speedup at 5x concurrency with zero server pushback (429/403/
+#: 503) in short bursts against this exact vendor platform (Surry); 10x degraded (rising queue
+#: latency, not rejection) so this is opt-in and capped by this var, not raised by default --
+#: see fetch_year()'s concurrent branch. "1" (default) is byte-identical to the prior
+#: fully-sequential behavior, so an already-running county loop is unaffected unless its own
+#: invocation sets this explicitly.
+ITS_TAX_CONCURRENCY = max(1, int(os.getenv("ITS_TAX_CONCURRENCY", "1")))
 #: A safety CEILING, not a target -- see the module docstring's DATE COVERAGE note.
 #: Onslow/Graham's real measured depth is 16/11 years; 20 leaves headroom for every portal
 #: on this vendor without reading decades of guaranteed-empty years by default.
@@ -674,12 +683,12 @@ async def fetch_year(client: httpx.AsyncClient, portal: ITSPortal, year: int, *,
         p.raise_for_status()
     await asyncio.sleep(PACE_S)
     bills: list[dict] = []
-    page = 1
     total_pages = 1
-    while page <= min(total_pages, MAX_PAGES_PER_YEAR):
-        # Highest-volume call site in this module -- up to MAX_PAGES_PER_YEAR pages per year,
-        # PACE_S apart, for up to YEARS_BACK years per county. Same retry cushioning as the
-        # search-init POST above; a real bad status still raises unretried below.
+
+    async def _fetch_page(pg: int) -> tuple[dict, list[dict]]:
+        """One page's POST + retry cushioning, shared by both branches below. Page content
+        (``Page``/``Table``) is independent per page -- only VIEWSTATE-style session state
+        (established once, above, before this is ever called) is shared."""
         if portal.full_model:
             async for attempt in AsyncRetrying(
                 stop=stop_after_attempt(3),
@@ -689,7 +698,7 @@ async def fetch_year(client: httpx.AsyncClient, portal: ITSPortal, year: int, *,
             ):
                 with attempt:
                     d = await client.post(f"{portal.base}/TaxBillSearch/GetSearchTableData", headers=hdr,
-                                          data={"Page": str(page), "NumRows": str(page_rows),
+                                          data={"Page": str(pg), "NumRows": str(page_rows),
                                                 "Table": table, "PostData": ""})
         else:
             async for attempt in AsyncRetrying(
@@ -700,15 +709,19 @@ async def fetch_year(client: httpx.AsyncClient, portal: ITSPortal, year: int, *,
             ):
                 with attempt:
                     d = await client.post(f"{portal.base}/TaxBillSearch/GetSearchTableData", headers=hdr,
-                                          json={"Page": page, "NumRows": page_rows, "Table": "PayTaxBills"})
+                                          json={"Page": pg, "NumRows": page_rows, "Table": "PayTaxBills"})
         d.raise_for_status()
         try:
             j = d.json()
         except ValueError as exc:
-            raise RuntimeError(f"{portal.county} page {page}: not JSON (session lost?)") from exc
+            raise RuntimeError(f"{portal.county} page {pg}: not JSON (session lost?)") from exc
         rows = j.get("rows")
         if not isinstance(rows, list):
-            raise RuntimeError(f"{portal.county} page {page}: no rows list")
+            raise RuntimeError(f"{portal.county} page {pg}: no rows list")
+        return j, rows
+
+    def _consume(j: dict, rows: list[dict]) -> None:
+        nonlocal total_pages
         stats["pages"] += 1
         stats["records"] = j.get("numRecords")
         total_pages = int(j.get("total") or 1)
@@ -719,14 +732,40 @@ async def fetch_year(client: httpx.AsyncClient, portal: ITSPortal, year: int, *,
                 stats["skipped_non_real"] += 1
                 continue
             bills.append(b)
-        if max_rows and len(bills) >= max_rows:
-            break
-        page += 1
-        if page <= total_pages:
+
+    # Page 1 always goes first and alone: it is what tells us total_pages, so nothing later
+    # can be fanned out before it lands.
+    _consume(*await _fetch_page(1))
+    if max_rows and len(bills) >= max_rows:
+        return bills, stats
+
+    remaining = list(range(2, min(total_pages, MAX_PAGES_PER_YEAR) + 1))
+    if remaining and ITS_TAX_CONCURRENCY > 1 and not max_rows:
+        # See ITS_TAX_CONCURRENCY's own comment above: a validated, opt-in concurrent branch.
+        # Pages are independent once the session/table above is established, so this fans out
+        # cleanly -- confirmed live against this exact platform (Surry, full_model=True).
+        if deadline is not None and time.monotonic() > deadline:
+            stats["truncated"] = True
+        else:
+            sem = asyncio.Semaphore(ITS_TAX_CONCURRENCY)
+
+            async def _bounded(pg: int) -> tuple[dict, list[dict]]:
+                async with sem:
+                    return await _fetch_page(pg)
+
+            for result in await asyncio.gather(*(_bounded(pg) for pg in remaining)):
+                _consume(*result)
+    else:
+        page = 2
+        while page <= min(total_pages, MAX_PAGES_PER_YEAR):
             if deadline is not None and time.monotonic() > deadline:
                 stats["truncated"] = True
                 break
             await asyncio.sleep(PACE_S)
+            _consume(*await _fetch_page(page))
+            if max_rows and len(bills) >= max_rows:
+                break
+            page += 1
     return bills, stats
 
 
