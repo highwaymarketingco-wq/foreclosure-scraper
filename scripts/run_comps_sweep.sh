@@ -37,7 +37,11 @@ ITERATIONS=400
 
 mkdir -p logs
 
-COUNTIES=("Mecklenburg:NC" "Wake:NC" "Buncombe:NC" "York:SC" "Spartanburg:SC" "")
+# UPDATED 2026-12-17: Greenville:SC added, leading the list -- 213,737-row comps gap
+# found via a live VM3 board scan (iter_board_rows_with_detail with keys=("comps",),
+# since comps is a lazy-detail sidecar key a naive iter_board_rows() scan undercounts),
+# bigger than any county already in this list and missing from it entirely until now.
+COUNTIES=("Greenville:SC" "Mecklenburg:NC" "Wake:NC" "Buncombe:NC" "York:SC" "Spartanburg:SC" "")
 
 i=0
 while [ "$i" -lt "$ITERATIONS" ]; do
