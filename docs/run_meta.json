@@ -1,5 +1,5 @@
 {
-  "run_time": "2026-12-17T05:01:40.961397Z",
+  "run_time": "2026-12-17T05:13:29.636968Z",
   "total": 968194,
   "by_source": {
     "national.auction_bank_reo": 3,
@@ -806,8 +806,8 @@
         "start": 390000,
         "end": 403000,
         "records": 13000,
-        "bytes": 14197106,
-        "sha256": "1bc7f35c062fd8623c71c4f259392c7d78636ff1314a02588cff7406c9c6f40e"
+        "bytes": 14197187,
+        "sha256": "a15ac9473dbbaa3a471f796ebbb9a0565c6d4bd28fdca2ab2d34addced2e2971"
       },
       {
         "name": "listings_part_031.json.gz",
@@ -1181,7 +1181,7 @@
     "regressions"
   ],
   "health_as_of": "2026-10-16T20:24:46.640274Z",
-  "health_age_hours": 1472.62,
+  "health_age_hours": 1472.81,
   "health_stale": true,
   "source_last_success": {
     "city_websites.charlotte_open_data": "2026-10-16T20:24:46.640274Z",

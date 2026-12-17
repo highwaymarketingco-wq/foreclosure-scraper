@@ -1,7 +1,7 @@
 {
  "schema": "board-manifest-v1",
- "written_at": "2026-12-17T05:01:42.622772Z",
- "run_time": "2026-12-17T05:01:40.961397Z",
+ "written_at": "2026-12-17T05:13:33.253302Z",
+ "run_time": "2026-12-17T05:13:29.636968Z",
  "count": 968194,
  "detail_count": 968194,
  "slim_count": 968194,
@@ -14,8 +14,8 @@
  },
  "files": {
   "listings.json": {
-   "bytes": 7429737682,
-   "sha256": "8eb50d9e060b76db09ca40c16ba0c908a6f071aad46ea2646fd83248f559af4a",
+   "bytes": 7429740512,
+   "sha256": "503c4c5d5d7da77c5642b608ba5773a4a90631e2077dea21edc27a541df28022",
    "records": 968194
   },
   "listings_detail.json": {
@@ -40,7 +40,7 @@
   },
   "run_meta.json": {
    "bytes": 53269,
-   "sha256": "0f2db57faadd937684364c84677a9a9843c5fd085320f7c56be0c23b00a1c24b"
+   "sha256": "ecd7f8f53ff9833e370d9aaa80293bd0ee84d32672af0d53a214e0932ce3f866"
   },
   "listings_part_000.json.gz": {
    "bytes": 18691361,
@@ -253,8 +253,8 @@
    "end": 390000
   },
   "listings_part_030.json.gz": {
-   "bytes": 14197106,
-   "sha256": "1bc7f35c062fd8623c71c4f259392c7d78636ff1314a02588cff7406c9c6f40e",
+   "bytes": 14197187,
+   "sha256": "a15ac9473dbbaa3a471f796ebbb9a0565c6d4bd28fdca2ab2d34addced2e2971",
    "records": 13000,
    "start": 390000,
    "end": 403000
@@ -4696,8 +4696,8 @@
     "start": 390000,
     "end": 403000,
     "records": 13000,
-    "bytes": 14197106,
-    "sha256": "1bc7f35c062fd8623c71c4f259392c7d78636ff1314a02588cff7406c9c6f40e"
+    "bytes": 14197187,
+    "sha256": "a15ac9473dbbaa3a471f796ebbb9a0565c6d4bd28fdca2ab2d34addced2e2971"
    },
    {
     "name": "listings_part_031.json.gz",
