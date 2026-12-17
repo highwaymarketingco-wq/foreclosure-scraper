@@ -54,10 +54,24 @@ def main() -> int:
             os.environ["BOARD_PATCH_ALLOW_LARGE"] = "1"
             os.environ["BOARD_APPEND_ALLOW_LARGE"] = "1"
 
-    print("fetching ScDorTaxLienScraper (150 name-pairs, up to 1200s)...")
-    s = ScDorTaxLienScraper()
-    listings = asyncio.run(s.safe_run())
-    print(f"outcome={s.last_outcome} reason={s.last_reason!r} classified={len(listings)}")
+    # 2026-12-17: cache the fetch to disk before touching the lock. The
+    # 150-pair sweep takes ~15 min of real scraping -- under heavy
+    # multi-session lock contention a long board_lock() wait can still
+    # expire (BoardLockBusy), and without a cache that discards the whole
+    # fetch for no reason, forcing a full re-scrape just to retry a write.
+    cache_path = REPO / "logs" / "sc_dor_tax_lien_fetch_cache.json"
+    if cache_path.exists() and not args.dry_run:
+        import json
+        print(f"found cached fetch at {cache_path}, reusing instead of re-scraping...")
+        listings = [Listing.model_validate(r) for r in json.loads(cache_path.read_text())]
+    else:
+        print("fetching ScDorTaxLienScraper (150 name-pairs, up to 1200s)...")
+        s = ScDorTaxLienScraper()
+        listings = asyncio.run(s.safe_run())
+        print(f"outcome={s.last_outcome} reason={s.last_reason!r} classified={len(listings)}")
+        if listings:
+            import json
+            cache_path.write_text(json.dumps([li.model_dump(mode="json") for li in listings]))
     if not listings:
         print("nothing to land.")
         return 0
@@ -97,11 +111,23 @@ def main() -> int:
         print("nothing new to append.")
         return 0
 
-    with board_lock(REPO, owner="land_sc_dor_tax_lien", wait=900, poll=10):
-        stats = append_new_rows(
-            new_listings, {"counties_sc.sc_dor_tax_lien": len(new_listings)},
-            docs_dir=docs_dir)
+    from foreclosure_scraper.web_artifact import BoardLockBusy
+    try:
+        # 2026-12-17: raised to 1800s -- this Mac is under heavy multi-session
+        # lock contention tonight (confirmed live: three different sessions'
+        # writers traded the lock within one 15-minute window), and the
+        # on-disk cache above means a longer wait here costs nothing extra
+        # if it does expire.
+        with board_lock(REPO, owner="land_sc_dor_tax_lien", wait=1800, poll=10):
+            stats = append_new_rows(
+                new_listings, {"counties_sc.sc_dor_tax_lien": len(new_listings)},
+                docs_dir=docs_dir)
+    except BoardLockBusy as exc:
+        print(f"lock still busy after waiting: {exc}")
+        print(f"fetch stays cached at {cache_path} -- re-run to retry the write only.")
+        return 1
     print(f"append_new_rows: {stats}")
+    cache_path.unlink(missing_ok=True)
     return 0
 
 
