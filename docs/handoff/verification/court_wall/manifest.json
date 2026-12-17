@@ -3,31 +3,33 @@
  "counts": {
   "confirmed": 0,
   "refuted": 0,
-  "rows": 10608,
+  "rows": 10658,
   "stale": 0,
   "unconfirmed": 0,
-  "wall": 10608
+  "wall": 10658
  },
- "generated_at": "2026-12-17T10:50:43Z",
+ "generated_at": "2026-12-17T11:18:28Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-17T10:50:43Z",
+  "at": "2026-12-17T11:18:28Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
   "recheck_only": false,
   "requests": {
    "errors": {
+    "gis.buncombecounty.org": 4,
     "roster:lexingtonsheriffsc.policetocitizen.com": 1
    },
    "requests": {
-    "gis.buncombecounty.org": 4,
-    "gis.gastoncountync.gov": 6,
-    "gisweb.hendersoncountync.gov": 49,
+    "gis.buncombecounty.org": 5,
+    "gis.charlottenc.gov": 76,
+    "gis.gastoncountync.gov": 7,
+    "gisweb.hendersoncountync.gov": 50,
     "maps.spartanburgcounty.org": 49,
-    "portal-nc.tylertech.cloud": 36,
+    "portal-nc.tylertech.cloud": 34,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
     "roster:cherokee-so-sc.zuercherportal.com": 1,
@@ -38,9 +40,6 @@
     "roster:pickens-so-sc.zuercherportal.com": 1,
     "roster:rowancountync.policetocitizen.com": 1,
     "roster:union-so-sc.zuercherportal.com": 1,
-    "services.nconemap.gov": 1,
-    "tax.buncombenc.gov": 1,
-    "vt.ncsbe.gov": 3,
     "www.courtlistener.com": 2
    }
   },
@@ -48,25 +47,25 @@
    "checked": 50,
    "wall": 50
   },
-  "seconds": 489,
+  "seconds": 639,
   "selection": {
    "applies": 12894,
-   "due_new": 1708,
-   "not_due_ttl": 11186
+   "due_new": 1658,
+   "not_due_ttl": 11236
   },
   "source": null,
   "tier": null
  },
- "rows": 10608,
+ "rows": 10658,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 8020972,
+   "bytes": 8058265,
    "file": "000.json",
-   "rows": 10608,
-   "sha256": "1d2155f062e02e59357405344417c3a2e931c702025fd34536585ac84d1f927f"
+   "rows": 10658,
+   "sha256": "471678d58fae3740b62d9bc111cf7afc1f305a7745521700858bc823f72f1388"
   }
  ],
  "signal": "court_wall",
