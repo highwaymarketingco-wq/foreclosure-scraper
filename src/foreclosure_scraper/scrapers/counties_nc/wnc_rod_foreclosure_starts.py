@@ -172,7 +172,11 @@ class WNCRodForeclosureStarts(BaseScraper):
     # Small counties: a quiet three weeks genuinely can yield very few. Zero is
     # a legitimate outcome here, not evidence of a break.
     expected_min_count = 0
-    timeout_s = 900.0
+    # 2026-12-17: raised 900 -> 2700 (3x), same proven-shape justification as
+    # greenwood_corebtpay_delinquent_tax.py's measured 3x bump: self.partial
+    # already banks each county as it finishes (see the comment below), so
+    # more time is strictly additive -- never a downside.
+    timeout_s = 2700.0
 
     async def fetch(self) -> Iterable[Listing]:
         # enrichment_rod_lookup.bulk_by_date() is entirely synchronous

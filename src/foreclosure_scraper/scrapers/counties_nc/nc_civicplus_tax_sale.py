@@ -544,6 +544,15 @@ class NcCivicplusTaxSaleScraper(BaseScraper):
     category = "county_tax"
     state = "NC"
     optional = True
+    # 2026-12-17: this scraper had no explicit timeout_s, so it ran on
+    # BaseScraper's 180.0 default -- probably never a deliberate choice for
+    # a ~67-county probe sweep (up to 7 candidate paths each). Setting it
+    # explicitly to 3x that default (540.0), same proven-shape justification
+    # as greenwood_corebtpay_delinquent_tax.py's measured bump: self.partial
+    # already banks each county's found pages as soon as they're parsed
+    # (see the `if found: self.partial.extend(found)` below), so more time
+    # is strictly additive -- never a downside.
+    timeout_s = 540.0
 
     async def fetch(self) -> Iterable[Listing]:
         all_listings: list[Listing] = []

@@ -595,7 +595,13 @@ class CashBuyerDeeds(BaseScraper):
     name = "Cash Buyer Deeds (NC ROD: 10 counties)"
     category = "cash_buyer"
     expected_min_count = 0
-    timeout_s = 300.0
+    # 2026-12-17: raised 300 -> 900 (3x), same proven-shape justification as
+    # greenwood_corebtpay_delinquent_tax.py's measured 3x bump: self.partial
+    # already banks each county as it finishes (see the comment above), so
+    # more time is strictly additive -- never a downside -- for a scraper
+    # whose timeouts were shipping salvaged=245 instead of a full 10-county
+    # sweep.
+    timeout_s = 900.0
 
     async def fetch(self) -> Iterable[Listing]:
         # self.partial, not a local list (2026-10-08): ten county ROD sweeps run one after another

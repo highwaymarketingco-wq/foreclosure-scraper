@@ -746,7 +746,17 @@ class GreenwoodCorebtpayDelinquentTax(BaseScraper):
     slug = SLUG
     name = "Greenwood County SC Delinquent Tax (CORE/eGov)"
     category = "county_tax"
-    timeout_s = 1800.0
+    # 2026-12-17: raised 1800 -> 5400 (3x) per a real measurement trial, not
+    # a guess -- self.partial banks every prefix (see _tracking_progress
+    # below), so more time here is strictly additive, never a downside.
+    # Real result at 5400s: salvaged=23,478 vs 1800s's 13,254 (+77%), though
+    # still only ~22% of the full 676-prefix base sweep -- no timeout_s
+    # alone gets this source to a complete harvest (the base sweep alone
+    # would need ~6.75 hours at the observed rate). The sharper, still-open
+    # lever is the ~14 recurring ~214s stalls (prefix_error, empty message)
+    # that ate over half the 5400s trial for zero rows each -- see the
+    # fetch() docstring/comments below for the retry/backoff trace.
+    timeout_s = 5400.0
     expected_min_count = 0
     optional = True
 
