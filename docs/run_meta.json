@@ -1,6 +1,6 @@
 {
-  "run_time": "2026-12-17T16:07:57.118287Z",
-  "total": 971887,
+  "run_time": "2026-12-17T16:46:56.436395Z",
+  "total": 971956,
   "by_source": {
     "national.auction_bank_reo": 3,
     "national.bankruptcy_rss_relief_from_stay": 14,
@@ -237,8 +237,8 @@
     "courts.lis_pendens_discovery": 0
   },
   "by_state": {
-    "SC": 553851,
-    "NC": 418036
+    "SC": 553887,
+    "NC": 418069
   },
   "by_source_on_board": {
     "counties_generic.arcgis_distress.greenville_unpaid_tax_parcels": 220842,
@@ -258,7 +258,7 @@
     "counties_nc.lincoln_vacant": 15916,
     "counties_sc.sc_ust_registry": 15873,
     "counties_nc.nc_ecourts_lis_pendens": 15565,
-    "counties_nc.nc_metro_demolition_permits": 13851,
+    "counties_nc.nc_metro_demolition_permits": 13853,
     "counties_nc.nc_ecourts_lis_pendens.judgment_lien": 13769,
     "counties_nc.nc_tax_lien_ads": 12683,
     "counties_nc.transylvania_vacant": 10935,
@@ -281,7 +281,7 @@
     "counties_nc.rutherford_wildfire_tax": 3116,
     "counties.column_legal_notices": 3038,
     "counties_sc.horry_delinquent_xlsx": 2976,
-    "counties_generic.arcgis_distress.spartanburg_property_cleanup": 2761,
+    "counties_generic.arcgis_distress.spartanburg_property_cleanup": 2787,
     "counties_nc.rowan_delinquent_tax": 2678,
     "counties_nc.polk_tax": 2618,
     "public_notices.nc_notices_counties": 2544,
@@ -307,9 +307,9 @@
     "counties_generic.arcgis_distress.durham_open_code_violations": 1298,
     "counties_nc.gastonia_code_enforcement": 1198,
     "counties.multi_year_delinquent_tax": 1152,
+    "counties_generic.arcgis_distress.buncombe_landslide_damage": 1090,
     "counties_sc.greenville_tax_distress": 1090,
     "counties_generic.arcgis_distress.spartanburg_infill_eligible": 1073,
-    "counties_generic.arcgis_distress.buncombe_landslide_damage": 1059,
     "counties_generic.arcgis_distress.columbia_code_vacant_boarded": 978,
     "national.landwatch": 975,
     "counties_nc.guilford_tax_foreclosures": 956,
@@ -332,8 +332,8 @@
     "counties_sc.cherokee_delinquent_tax": 530,
     "counties_sc.sc_probate_net": 520,
     "counties_generic.arcgis_distress.haywood_storm_damage": 486,
+    "counties_generic.arcgis_distress.greenville_city_demolition_permits": 477,
     "counties_generic.arcgis_distress.burke_storm_damage": 467,
-    "counties_generic.arcgis_distress.greenville_city_demolition_permits": 467,
     "counties_sc.sc_public_index_lis_pendens": 452,
     "counties_nc.transylvania_delinquent_tax": 446,
     "public_notices.gannett_obituaries": 446,
@@ -551,13 +551,13 @@
     "counties_sc.berkeley_paystar_tax: got 25, expected ≥ 500"
   ],
   "errors": [],
-  "notes": "daily vision pass: 47013 of 971887 listings have a vision report (+749 this run)",
-  "detail_count": 971887,
-  "detail_digest": "212cf75f8a133070",
+  "notes": "scoped scraper landing: +448 rows, existing rows untouched",
+  "detail_count": 971956,
+  "detail_digest": "f724f680f9d58e99",
   "board_parts": {
     "schema": "board-parts-v1",
     "count": 85,
-    "records": 971887,
+    "records": 971956,
     "max_bytes": 25165824,
     "rows_per_part": 11500,
     "files": [
@@ -702,8 +702,8 @@
         "start": 195500,
         "end": 207000,
         "records": 11500,
-        "bytes": 6411782,
-        "sha256": "2f162a8ec6f393ed634713dd29b1c3518bc7c76a8424b3b6d4e9fce89679fa2c"
+        "bytes": 6452166,
+        "sha256": "14f2ba81599565bcca07ec16599743e2f7633566ead134503e499f185b4761b0"
       },
       {
         "name": "listings_part_018.json.gz",
@@ -1236,10 +1236,10 @@
       {
         "name": "listings_part_084.json.gz",
         "start": 966000,
-        "end": 971887,
-        "records": 5887,
-        "bytes": 1130202,
-        "sha256": "19e09142c8cf697213a6cad5d307bb02d1cd030e71ca9a7d2ba8680e3b8de97d"
+        "end": 971956,
+        "records": 5956,
+        "bytes": 1134447,
+        "sha256": "e2cc2a8f37bfef389d2f6f6506537a819750827c655717d4e8580c19aff47813"
       }
     ]
   },
@@ -1254,7 +1254,7 @@
     "regressions"
   ],
   "health_as_of": "2026-10-16T20:24:46.640274Z",
-  "health_age_hours": 1483.72,
+  "health_age_hours": 1484.37,
   "health_stale": true,
   "source_last_success": {
     "city_websites.charlotte_open_data": "2026-10-16T20:24:46.640274Z",
