@@ -4254,6 +4254,46 @@ def _derive_parts_block(docs: Path, meta: dict | None) -> dict | None:
     return _bp.make_block(entries, rows_per_part=rpp)
 
 
+def _derive_slim_parts_block(docs: Path, meta: dict | None) -> dict | None:
+    """_derive_parts_block's sibling for listings_slim_part_NNN.json.gz (SLIM-PARTS-V1):
+    the slim_parts block for whatever slim part files are on disk, or None when there are
+    none (slim off, or a pre-migration checkout -- genuinely optional, never an error).
+
+    Always derived FRESH from the files on disk, never carried forward from a possibly-stale
+    `meta`: unlike _carry_forward_slim_parts (for a partial writer that never touches slim and
+    so has nothing better to report), a caller of this one is a reseal/rebuild -- recomputing
+    from the current state is the whole point, and the files it names are already read here to
+    hash and count them, so there is no extra cost to describing the ones that actually exist
+    right now rather than repeating an old record of a possibly-different set."""
+    names = _bp.list_part_files(docs, prefix=_SLIM_PART_PREFIX)
+    if not names:
+        return None
+    known: dict = {}
+    try:
+        for e in _bp.normalize_entries((meta or {}).get("slim_parts") or {}, _SLIM_PART_PREFIX):
+            known[e["name"]] = e
+    except BoardIntegrityError:
+        known = {}
+    entries = []
+    row = 0
+    for i, fp in enumerate(names):
+        if _bp.part_index(fp.name, _SLIM_PART_PREFIX) != i:
+            raise BoardIntegrityError(f"slim parts are not contiguous: expected "
+                                      f"{_bp.part_name(i, _SLIM_PART_PREFIX)}, found {fp.name}")
+        size = fp.stat().st_size
+        sha = _sha256_file(fp)
+        k = known.get(fp.name)
+        if k and k["bytes"] == size and k["sha256"] == sha:
+            n = k["records"]
+        else:
+            n = sum(1 for _ in _bp.iter_gz_rows(fp))
+        entries.append({"name": fp.name, "start": row, "end": row + n, "records": n,
+                        "bytes": size, "sha256": sha})
+        row += n
+    rpp = ((meta or {}).get("slim_parts") or {}).get("rows_per_part")
+    return _bp.make_block(entries, rows_per_part=rpp, schema=_SLIM_PARTS_SCHEMA)
+
+
 def build_manifest(docs: Path | str, precomputed: dict | None = None,
                    meta: dict | None = None, slim_count: int | None = None,
                    shard_meta: dict | None = None, parts_block: dict | None = None,
@@ -4490,7 +4530,8 @@ def reseal_board(docs_dir: Path | str = "docs", *, resplit: bool = False,
     pre = precomputed if precomputed is not None else _seal_precompute(docs, meta, block)
     board = meta.get("board") or {}
     write_manifest(docs, pre, meta, slim_count=board.get("count"),
-                   shard_meta=board.get("detail_shards"), parts_block=block)
+                   shard_meta=board.get("detail_shards"), parts_block=block,
+                   slim_parts_block=_derive_slim_parts_block(docs, meta))
     return block or {}
 
 
