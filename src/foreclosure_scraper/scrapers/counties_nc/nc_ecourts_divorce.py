@@ -640,10 +640,21 @@ class NCECourtsDivorce(BaseScraper):
                 return []
 
             # Step 2: page through the family/divorce judgments.
-            # Time budget: stop at 250s to leave room for conversion.
+            # 2026-12-17 fix: same stale-constant bug as nc_ecourts_lis_pendens.py
+            # (see that module's own fix) -- the 2026-09-27 change above raised
+            # JUDGMENT_MAX_PAGES 25->600 and timeout_s 600->1200 specifically
+            # because this scraper's query was capped at ~4.8% of its corpus,
+            # explicitly citing lis_pendens's 2026-09-23 fix as the precedent.
+            # But this inner _budget constant was left at 250.0, so it still cut
+            # the fetch off after only 150 of the needed ~600 pages. Confirmed
+            # live in logs/local-run-20261215T222150.log (2026-12-16 04:14 UTC):
+            # time_budget_reached at page=150, listings=1563 -- nowhere near the
+            # ~640s (600 pages * ~1.07s/page, this class's own 2026-09-27 math)
+            # actually needed. Tying it to timeout_s fixes it the same way and
+            # auto-tracks any future timeout_s change.
             import time as _time
             _t0 = _time.monotonic()
-            _budget = 250.0
+            _budget = self.timeout_s - 200.0
             pg = 0
             total = 0
             for pg in range(self.JUDGMENT_MAX_PAGES):
