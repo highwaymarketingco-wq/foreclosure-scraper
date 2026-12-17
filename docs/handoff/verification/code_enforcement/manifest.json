@@ -1,19 +1,19 @@
 {
  "buckets": 2,
  "counts": {
-  "confirmed": 4877,
-  "refuted": 6460,
+  "confirmed": 4874,
+  "refuted": 6463,
   "rows": 11926,
   "stale": 549,
   "unconfirmed": 40,
   "wall": 0
  },
- "generated_at": "2026-12-17T03:45:04Z",
+ "generated_at": "2026-12-17T04:15:42Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-17T03:45:03Z",
+  "at": "2026-12-17T04:15:41Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
@@ -25,17 +25,14 @@
    "requests": {
     "gis.buncombecounty.org": 4,
     "gis.charlottenc.gov": 100,
-    "gisweb.hendersoncountync.gov": 8,
-    "laurenscountygis.org": 21,
+    "gis.gastoncountync.gov": 4,
+    "gisweb.hendersoncountync.gov": 1,
+    "laurenscountygis.org": 25,
     "maps.spartanburgcounty.org": 49,
-    "portal-nc.tylertech.cloud": 28,
+    "portal-nc.tylertech.cloud": 36,
     "roster:anderson-so-sc.zuercherportal.com": 1,
-    "roster:apps.alamance-nc.com": 1,
-    "roster:apps.pittcountync.gov": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
-    "roster:cc.southernsoftware.com": 2,
     "roster:cherokee-so-sc.zuercherportal.com": 1,
-    "roster:guilfordcountysheriff.policetocitizen.com": 1,
     "roster:laurens-911-sc.zuercherportal.com": 1,
     "roster:lexingtonsheriffsc.policetocitizen.com": 1,
     "roster:oconee-so-sc.zuercherportal.com": 1,
@@ -43,19 +40,19 @@
     "roster:pickens-so-sc.zuercherportal.com": 1,
     "roster:rowancountync.policetocitizen.com": 1,
     "roster:union-so-sc.zuercherportal.com": 1,
-    "services1.arcgis.com": 20,
-    "services8.arcgis.com": 122,
+    "services8.arcgis.com": 8,
     "tax.buncombenc.gov": 1,
     "vt.ncsbe.gov": 3,
-    "www.courtlistener.com": 2
+    "www.courtlistener.com": 2,
+    "www.horrycountysc.gov": 96
    }
   },
   "result": {
    "checked": 50,
-   "confirmed": 6,
-   "refuted": 44
+   "confirmed": 5,
+   "refuted": 45
   },
-  "seconds": 1069,
+  "seconds": 795,
   "selection": {
    "applies": 12078,
    "due_ttl": 50,
@@ -72,17 +69,17 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 6545029,
+   "bytes": 6548187,
    "file": "000.json",
    "rows": 5836,
-   "sha256": "0c19cf567d2df123a7aba61f7491134423f2b2a0f62d4cadf2e9e5337fbd375d"
+   "sha256": "5dcca0732725d31d2d9654fa55ce138718f6ecc2406d73128cb54446c2cb95b6"
   },
   {
    "bucket": 1,
-   "bytes": 6836480,
+   "bytes": 6839415,
    "file": "001.json",
    "rows": 6090,
-   "sha256": "62eaa4bd709cc32c47b7c6f224873c1bdbf909d778fd4103662cee6e37b575ac"
+   "sha256": "6a38654369de17d7dfa68c67f153bb5df2b6240b7ea8dc54272169360d709447"
   }
  ],
  "signal": "code_enforcement",
