@@ -245,6 +245,17 @@ def _make_listing(pid: str, state: str = "NC") -> Listing:
     )
 
 
+async def _fake_hydrate_detail_fields(pid: str, url: str) -> dict:
+    """Shared no-op stand-in for cx._hydrate_detail_fields (the detail-field
+    HYDRATE pass added 2026-11-09 -- a third real-network-capable step inside
+    fetch(), separate from _fetch_state/_fetch_detail_photos). _make_listing()
+    always leaves units/price empty, so EVERY listing built by it is a
+    hydrate candidate; any fetch()-exercising test that skips this mock falls
+    through to a real StealthyFetcher render of the listing's (fake) crexi.com
+    URL. Returns falsy so fetch()'s `if not fields: continue` is a no-op."""
+    return {}
+
+
 @pytest.mark.asyncio
 async def test_fetch_photo_enrichment_failure_never_drops_a_listing(monkeypatch):
     """One listing's detail-page fetch raises, the other succeeds -- both
@@ -265,6 +276,14 @@ async def test_fetch_photo_enrichment_failure_never_drops_a_listing(monkeypatch)
     # fetch() calls the module-level _fetch_detail_photos name directly, so
     # patch it there (not just the class), mirroring how fetch() resolves it.
     monkeypatch.setattr(cx, "_fetch_detail_photos", fake_fetch_detail_photos)
+    # _make_listing() always leaves units/price empty, so both listings here
+    # are also candidates for the separate detail-field HYDRATE pass added
+    # 2026-11-09 (fetch()'s third loop, _hydrate_detail_fields) -- mock it
+    # too or this falls through to a real Scrapling/StealthyFetcher render
+    # of the fake crexi.com URL (2026-12-17: this exact gap, on the sibling
+    # test below with more listings, was a real unmocked network call that
+    # hung the full `pytest tests/` run).
+    monkeypatch.setattr(cx, "_hydrate_detail_fields", _fake_hydrate_detail_fields)
 
     scraper = cx.CrexiMultifamily()
     out = list(await scraper.fetch())
@@ -293,6 +312,12 @@ async def test_fetch_photo_enrichment_respects_the_cap_not_every_listing(monkeyp
 
     monkeypatch.setattr(cx, "_fetch_state", fake_fetch_state)
     monkeypatch.setattr(cx, "_fetch_detail_photos", counting_fetch_detail_photos)
+    # See _fake_hydrate_detail_fields docstring: all DETAIL_PHOTO_CAP+5
+    # listings here are also hydrate-pass candidates and must not hit the
+    # real site. Confirmed 2026-12-17: unmocked, this test made real
+    # StealthyFetcher requests to crexi.com and hung the full suite at this
+    # exact test (~18% through a `pytest tests/` run).
+    monkeypatch.setattr(cx, "_hydrate_detail_fields", _fake_hydrate_detail_fields)
 
     scraper = cx.CrexiMultifamily()
     out = list(await scraper.fetch())
@@ -319,6 +344,10 @@ async def test_fetch_photo_enrichment_time_budget_stops_early(monkeypatch):
     monkeypatch.setattr(cx, "_fetch_detail_photos", slow_fetch_detail_photos)
     # Force the budget to already be spent before the loop starts.
     monkeypatch.setattr(cx, "DETAIL_PHOTO_BUDGET_S", -1.0)
+    # See _fake_hydrate_detail_fields docstring: the photo-budget cutoff
+    # above only stops the PHOTO pass; these listings still fall through to
+    # the separate hydrate pass and must not hit the real site.
+    monkeypatch.setattr(cx, "_hydrate_detail_fields", _fake_hydrate_detail_fields)
 
     scraper = cx.CrexiMultifamily()
     out = list(await scraper.fetch())

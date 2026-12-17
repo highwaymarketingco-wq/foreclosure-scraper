@@ -147,13 +147,35 @@ def test_nc_batch_does_not_overwrite_existing(monkeypatch):
 
 
 def test_no_nc_index_call_when_no_nc_listings(monkeypatch):
+    """Regression guard (2026-12-17): this test's only job is to prove the NC
+    index is never built for an SC-only listing list. It passes `_sc(1)` into
+    `enrich_with_court_records`, which means the SC branch (enrich_with_court_
+    records' line ~253 `await _scpi_scrape(county)`) runs too -- exactly like
+    test_sc_path_backfills_empty_fields / test_sc_path_never_clobbers_existing_
+    fields above, which both mock `sc_public_index._scrape_county` for that
+    reason. This test originally skipped that mock (only patching the NC-side
+    `_build_nc_case_index`/`fetch_rendered`), so it fell through to the REAL,
+    unmocked `_scrape_county("Spartanburg")` -- a live Playwright/Scrapling
+    fetch against publicindex.sccourts.org. That hit real transient 500s and
+    the scraper's own cap_split date-window-halving retry logic, and blocked
+    inside Playwright's async navigation wait in a way a SIGALRM-based pytest-
+    timeout cannot cleanly interrupt -- the exact `pytest tests/` full-suite
+    hang confirmed via `sample`/`lsof` on 2026-12-17 (CLOSE_WAIT TCP state,
+    process pinned at ~18% through the suite every run). Mock it here too."""
+    from foreclosure_scraper.scrapers.counties_sc import sc_public_index as scpi
+
     called = {"n": 0}
 
     async def spy():
         called["n"] += 1
         return {}
 
+    async def fake_scrape(county):
+        return []
+
     monkeypatch.setattr(ec, "_build_nc_case_index", spy)
     monkeypatch.setattr(ec, "fetch_rendered", lambda *a, **k: "")
+    monkeypatch.setattr(scpi, "_scrape_county", fake_scrape)
+    monkeypatch.setattr(ec.asyncio, "sleep", _fake_no_sleep)
     asyncio.run(ec.enrich_with_court_records([_sc(1)]))  # SC only
     assert called["n"] == 0  # never touches the NC search when no NC case#s
