@@ -8,12 +8,14 @@ via `uv run python -m foreclosure_scraper.scrapers.counties_sc.laurens_overage_c
 """
 from __future__ import annotations
 
+import asyncio
 import json
 from datetime import datetime
 from pathlib import Path
 
 from foreclosure_scraper.main import DATELESS_OK_SOURCES, _active_only
 from foreclosure_scraper.models import Listing, ListingType
+from foreclosure_scraper.scrapers.counties_sc import laurens_overage_claims as M
 from foreclosure_scraper.scrapers.counties_sc.laurens_overage_claims import (
     TMS_RE,
     _money,
@@ -116,3 +118,47 @@ def test_fixture_page_normalizes_to_expected_real_claims():
     assert by_item["1412"]["owner_name"].count(";") == 3  # four names, three separators
     for r in records:
         assert r["tax_sale_date"] == "DECEMBER 8, 2021"
+
+
+def test_ocr_document_handles_a_bare_list_page(monkeypatch):
+    """Regression for the live production bug (2026-12-16 full-pipeline run):
+    AttributeError: 'list' object has no attribute 'get'. Gemini's
+    response_mime_type="application/json" only guarantees valid JSON, not
+    the {"tax_sale_date", "rows"} shape the prompt asks for -- it returned
+    the rows array bare for at least one real page. _ocr_document must treat
+    that as the rows themselves instead of raising."""
+    bare_rows = [
+        {"item": "1", "map_number": "906-10-02-022", "owner_name": "TEST OWNER",
+         "amount": "100.00"},
+    ]
+    monkeypatch.setattr("foreclosure_scraper.enrichment_vision._parse_gemini_keys",
+                         lambda: ["fake-key"])
+    monkeypatch.setattr(M, "_split_pdf_pages", lambda data: [b"fake-page-bytes"])
+
+    async def _fake_ocr_page(page_pdf, keys):
+        return bare_rows
+
+    monkeypatch.setattr(M, "_ocr_page", _fake_ocr_page)
+    pages = asyncio.run(M._ocr_document(b"fake-pdf-bytes"))
+    assert pages == [{"tax_sale_date": "", "rows": bare_rows}]
+
+
+def test_ocr_document_skips_an_unexpected_scalar_page(monkeypatch):
+    """A page that OCRs to neither a dict nor a list (e.g. a bare string or
+    number) is logged and skipped, not raised -- other pages in the same
+    document still get read."""
+    monkeypatch.setattr("foreclosure_scraper.enrichment_vision._parse_gemini_keys",
+                         lambda: ["fake-key"])
+    monkeypatch.setattr(M, "_split_pdf_pages", lambda data: [b"page-1", b"page-2"])
+    good_page = {"tax_sale_date": "JUNE 1, 2022", "rows": [
+        {"item": "2", "map_number": "100-01-01-001", "owner_name": "OWNER TWO",
+         "amount": "50.00"},
+    ]}
+    responses = iter(["not-a-dict-or-list", good_page])
+
+    async def _fake_ocr_page(page_pdf, keys):
+        return next(responses)
+
+    monkeypatch.setattr(M, "_ocr_page", _fake_ocr_page)
+    pages = asyncio.run(M._ocr_document(b"fake-pdf-bytes"))
+    assert pages == [good_page]

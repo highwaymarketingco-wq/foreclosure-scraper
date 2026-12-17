@@ -254,6 +254,21 @@ async def _ocr_document(data: bytes, max_pages: int = 20, on_page=None) -> list[
             raise
         if got is None:
             break
+        # 2026-12-17 fix: response_mime_type="application/json" only
+        # guarantees valid JSON, not the specific {"tax_sale_date", "rows"}
+        # shape the prompt asks for -- confirmed live in production
+        # (AttributeError: 'list' object has no attribute 'get') that Gemini
+        # sometimes returns the rows array bare instead of wrapped. Treat a
+        # bare list as the rows themselves; the page's tax_sale_date is then
+        # unknown, same as _normalize_row's existing `tax_sale_date or None`
+        # handling for a missing date. Any other unexpected shape is logged
+        # and that one page is skipped (continue, not break -- a later page
+        # in the same document can still be the expected shape).
+        if isinstance(got, list):
+            got = {"tax_sale_date": "", "rows": got}
+        elif not isinstance(got, dict):
+            log.warning("laurens_overage.ocr_unexpected_shape", type=type(got).__name__)
+            continue
         if got.get("rows"):
             out.append(got)
             if on_page is not None:
