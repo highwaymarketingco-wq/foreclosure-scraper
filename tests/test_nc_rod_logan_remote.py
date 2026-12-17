@@ -7,9 +7,11 @@ blocked page and a CAPTCHA (walled, never retried), and the registry."""
 from __future__ import annotations
 
 import asyncio
+import time
 
 import pytest
 
+from foreclosure_scraper.models import Listing, ListingType
 from foreclosure_scraper.rod import nc_logan_remote as lr
 from foreclosure_scraper.rod import nc_polite
 from foreclosure_scraper.rod.nc_chain import OwnerName
@@ -183,6 +185,56 @@ def test_registry_entries_are_off_by_default():
     assert len(lr.COUNTIES) == 11
     for county in lr.COUNTIES:
         assert g.RENDER_ROD_CONFIG[("NC", county)] == ("nc_logan_remote", lr.ENV_FLAG, "0")
+
+
+def _lead(county, owner, raw=None):
+    return Listing(source="x", source_url="u", listing_type=ListingType.FORECLOSURE_SALE, state="NC",
+                   county=county, owner_name=owner, raw=raw or {})
+
+
+def _as_bladen(monkeypatch):
+    # Bladen's real root needs an extra opening.asp entry page; reuse the Vance-rooted fake under
+    # the "Bladen" key the enricher's registry actually looks up.
+    monkeypatch.setitem(lr.COUNTIES, "Bladen", lr.RemoteCounty(ROOT, ""))
+
+
+def test_logan_vital_render_off_by_default(fake, monkeypatch):
+    from foreclosure_scraper.enrichment_nc_rod_render import enrich_logan_vital_render
+    fake(search_page=BLADEN_SEARCH_PAGE)
+    _as_bladen(monkeypatch)
+    monkeypatch.delenv("FORECLOSURE_NC_LOGAN_REMOTE_MARRIAGE", raising=False)
+    leads = [_lead("Bladen", "TESTER ALVIN Q")]
+    stats = asyncio.run(enrich_logan_vital_render(leads, t0=time.monotonic(), budget_s=60.0))
+    assert stats["logan_vital_targets"] == 0 and "marriage_license" not in leads[0].raw
+
+
+def test_logan_vital_render_found_and_idempotent(fake, monkeypatch):
+    from foreclosure_scraper.enrichment_nc_rod_render import enrich_logan_vital_render
+    made = fake(search_page=BLADEN_SEARCH_PAGE)
+    _as_bladen(monkeypatch)
+    monkeypatch.setenv("FORECLOSURE_NC_LOGAN_REMOTE_MARRIAGE", "1")
+    leads = [_lead("Bladen", "TESTER ALVIN Q"), _lead("Bladen", "EXAMPLE HOLDINGS LLC", raw={})]
+    stats = asyncio.run(enrich_logan_vital_render(leads, t0=time.monotonic(), budget_s=60.0))
+    hit = leads[0].raw["marriage_license"]
+    assert hit["source"] == "nc_logan_remote_marriage_index" and hit["spouse_name"] == "EXAMPLE BANK"
+    assert hit["book"] == "700" and stats["logan_vital_found"] == 1
+    assert "marriage_license" not in leads[1].raw                     # entity: skipped
+    assert lr.index_type_span("Marriages") in [sel for kind, sel in made[0].log if kind == "click"]
+    again = asyncio.run(enrich_logan_vital_render(leads, t0=time.monotonic(), budget_s=60.0))
+    assert again["logan_vital_targets"] == 0                           # idempotent: already stamped
+
+
+def test_logan_vital_render_no_match_is_stamped(fake, monkeypatch):
+    from foreclosure_scraper.enrichment_nc_rod_render import enrich_logan_vital_render
+    fake(search_page=BLADEN_SEARCH_PAGE)
+    _as_bladen(monkeypatch)
+    monkeypatch.setenv("FORECLOSURE_NC_LOGAN_REMOTE_MARRIAGE", "1")
+    leads = [_lead("Bladen", "NOBODY NOWHERE")]
+    stats = asyncio.run(enrich_logan_vital_render(leads, t0=time.monotonic(), budget_s=60.0))
+    assert leads[0].raw["marriage_license"] == {
+        "status": "no_match", "checked_at": leads[0].raw["marriage_license"]["checked_at"],
+        "source": "nc_logan_remote_marriage_index"}
+    assert stats["logan_vital_no_match"] == 1
 
 
 def test_entry_page_for_opening_asp_counties(fake, monkeypatch):

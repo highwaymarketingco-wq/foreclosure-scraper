@@ -89,6 +89,78 @@ async def enrich_marriage_render(listings: Iterable[Listing], *, t0: float, budg
     return out
 
 
+#: Bladen (nc_logan_remote) and Union (nc_logan_blazor): the same adapter search() used for the land
+#: lookup above, with index_type="Marriages" -- a single atomic call, not a second browser session
+#: reusing an open one the way Harris's marriage index does, so each flag here stands alone and does
+#: NOT also require FORECLOSURE_NC_LOGAN_REMOTE_ROD / FORECLOSURE_NC_LOGAN_BLAZOR_ROD (the land-index
+#: platform flags) to be on. Those two are explicitly owner-governed (docs/owner_manual_inputs.json)
+#: with their own cost/yield math for the whole 18-county Logan cluster; this capability is
+#: deliberately independent of that decision. OFF by default; live-verified 2026-12-16 on both
+#: counties via rod/nc_render.py's own browser_page(), never yet run against real board owners.
+LOGAN_VITAL_CONFIG: dict[tuple[str, str], tuple[str, str, str]] = {
+    ("NC", "Bladen"): ("nc_logan_remote", "FORECLOSURE_NC_LOGAN_REMOTE_MARRIAGE", "0"),
+    ("NC", "Union"):  ("nc_logan_blazor", "FORECLOSURE_NC_LOGAN_BLAZOR_MARRIAGE", "0"),
+}
+
+
+async def enrich_logan_vital_render(listings: Iterable[Listing], *, t0: float, budget_s: float) -> dict:
+    """raw['marriage_license'] for Bladen and Union via each adapter's own index_type="Marriages"
+    search (see LOGAN_VITAL_CONFIG for why this doesn't also gate on the land-index platform flag).
+    Persons only; a lead that already carries raw['marriage_license'] is skipped; a clean "no licence
+    under this name" is stamped {status: no_match, checked_at, source}; walls, caps and errors stay
+    unstamped."""
+    out = {"logan_vital_targets": 0, "logan_vital_searched": 0, "logan_vital_found": 0,
+           "logan_vital_no_match": 0}
+    now = datetime.now(timezone.utc)
+    by_county: dict[tuple[str, str], list[Listing]] = {}
+    for li in listings:
+        key = ((li.state or "").upper(), (li.county or "").strip())
+        entry = LOGAN_VITAL_CONFIG.get(key)
+        if entry is None or os.environ.get(entry[1], entry[2]) != "1":
+            continue
+        if isinstance(li.raw, dict) and li.raw.get("marriage_license"):
+            continue
+        who = parse_owner(li.owner_name or "")
+        if who is None or who.entity:
+            continue
+        by_county.setdefault(key, []).append(li)
+    for key, targets in sorted(by_county.items()):
+        state, county = key
+        module_name = LOGAN_VITAL_CONFIG[key][0]
+        mod = importlib.import_module(f"foreclosure_scraper.rod.{module_name}")
+        adapter = mod.ADAPTER
+        source = f"{module_name}_marriage_index"
+        targets.sort(key=lambda li: not imminent(li, now))
+        for li in targets:
+            if time.monotonic() - t0 > budget_s:
+                return out
+            who = parse_owner(li.owner_name)
+            out["logan_vital_targets"] += 1
+            res = await asyncio.to_thread(adapter.search, county, who, "both", None, "Marriages")
+            out["logan_vital_searched"] += 1
+            if res.status in ("walled", "capped"):
+                break
+            if res.status != "ok":
+                continue
+            if not isinstance(li.raw, dict):
+                li.raw = {}
+            mine = [r for r in res.records if names_owner(who, r.grantors) or names_owner(who, r.grantees)]
+            if mine:
+                rec = max(mine, key=lambda r: r.recorded or "")
+                spouses = rec.grantees if names_owner(who, rec.grantors) else rec.grantors
+                li.raw["marriage_license"] = {
+                    "spouse_name": (spouses[0] if spouses else None), "license_date": rec.recorded,
+                    "book": rec.book, "page": rec.page, "doc_type": rec.doc_type, "county_issued": county,
+                    "searched_name": who.label, "match_confidence": "high" if who.first else "medium",
+                    "source": source,
+                }
+                out["logan_vital_found"] += 1
+            else:
+                li.raw["marriage_license"] = {"status": "no_match", "checked_at": now.isoformat(), "source": source}
+                out["logan_vital_no_match"] += 1
+    return out
+
+
 async def enrich_nc_rod_render(listings: Iterable[Listing]) -> dict:
     listings = list(listings)
     budget_s = float(os.environ.get("FORECLOSURE_NC_ROD_RENDER_BUDGET_S", "3600"))
@@ -154,6 +226,7 @@ async def enrich_nc_rod_render(listings: Iterable[Listing]) -> dict:
         if stats["budget_exhausted"]:
             break
     stats.update(await enrich_marriage_render(listings, t0=t0, budget_s=budget_s))
+    stats.update(await enrich_logan_vital_render(listings, t0=t0, budget_s=budget_s))
     log.info("nc_rod_render.done", **{k: v for k, v in stats.items() if not isinstance(v, list)},
              walled=stats["walled_counties"], capped=stats["capped_counties"])
     return stats
