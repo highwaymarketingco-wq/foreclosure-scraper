@@ -267,7 +267,20 @@ MAX_REQUESTS = int(os.getenv("GREENWOOD_COREBTPAY_MAX_REQUESTS", str(len(PREFIXE
 _PACE_S = float(os.getenv("GREENWOOD_COREBTPAY_PACE_S", "3.0"))
 _DETAIL_PACE_S = float(os.getenv("GREENWOOD_COREBTPAY_DETAIL_PACE_S", "1.5"))
 
-_REQUEST_TIMEOUT = float(os.getenv("GREENWOOD_COREBTPAY_TIMEOUT_S", "60.0"))
+#: 2026-12-17: raised 60 -> 120. Traced the ~214s recurring prefix_error
+#: stalls found in the 5400s timeout_s trial (see the class's own comment):
+#: 3 retry attempts in _post_search() x up to 60s each + backoff (5+10+15s)
+#: = ~210s, matching what was observed almost exactly. Live-verified
+#: directly (3/3 prefixes that had stalled that night -- AL, EN, ES) that
+#: the server was NOT stuck: each succeeded cleanly on a single request
+#: given more patience, taking 84.3-90.0s and returning a consistent
+#: ~3.44 MB response each time -- simply longer than 60s to render/transmit
+#: a large result page, not a dead connection. A SHORTER timeout would make
+#: this worse (converts a slow-but-successful fetch into a guaranteed
+#: failure); 120s gives a ~33% margin over the observed max (90.0s) so
+#: these prefixes succeed on the first attempt instead of burning through
+#: all 3 retries for nothing.
+_REQUEST_TIMEOUT = float(os.getenv("GREENWOOD_COREBTPAY_TIMEOUT_S", "120.0"))
 
 #: Off-season stop (2026-10-09 source audit). From about October to the next January the
 #: portal lists only PAID bills (module docstring, "A SEASONAL OBSERVATION"): the 10/8 VM
