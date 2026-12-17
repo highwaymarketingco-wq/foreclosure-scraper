@@ -1,0 +1,18 @@
+{
+  "kind": "recovered_historical_leads",
+  "provenance": {
+    "origin_branch": "vm-overnight-2026-11-13",
+    "origin_commit": "3f69e02c17bc97aa0274a36d036d71b5b49c6a39",
+    "origin_hand_off_generated_at": "2026-11-11T11:56:44.761068+00:00",
+    "original_sources": [
+      "national.sc_public_index",
+      "national.sc_public_index.judgment_lien"
+    ]
+  },
+  "extraction": {
+    "extracted_at_utc": "2026-12-17",
+    "method": "identity-key comparison (case_number/parcel_id/street_address+zip) against the live board (968,261 rows at scan time); rows below had no match anywhere on the board under any of those keys",
+    "reason": "genuinely unreconciled SC Charleston civil court case / judgment-lien filings with no natural expiration date (unlike the auction/sale-dated rows in the same branch, which were confirmed stale and were NOT extracted); too thin (no address/parcel) to be an actionable lead without further enrichment -- preserved as raw data only, not merged into the board"
+  },
+  "row_count": 44
+}
