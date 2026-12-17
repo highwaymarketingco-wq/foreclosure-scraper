@@ -1,19 +1,19 @@
 {
  "buckets": 1,
  "counts": {
-  "confirmed": 51,
+  "confirmed": 53,
   "refuted": 1,
-  "rows": 252,
-  "stale": 10,
-  "unconfirmed": 188,
+  "rows": 256,
+  "stale": 11,
+  "unconfirmed": 189,
   "wall": 0
  },
- "generated_at": "2026-12-17T04:15:47Z",
+ "generated_at": "2026-12-17T05:19:08Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-17T04:15:47Z",
+  "at": "2026-12-17T05:19:08Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
@@ -23,13 +23,11 @@
     "roster:lexingtonsheriffsc.policetocitizen.com": 1
    },
    "requests": {
-    "gis.buncombecounty.org": 4,
-    "gis.charlottenc.gov": 100,
-    "gis.gastoncountync.gov": 4,
+    "gis.buncombecounty.org": 2,
+    "gis.rutherfordcountync.gov": 52,
     "gisweb.hendersoncountync.gov": 1,
-    "laurenscountygis.org": 25,
     "maps.spartanburgcounty.org": 49,
-    "portal-nc.tylertech.cloud": 36,
+    "portal-nc.tylertech.cloud": 40,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
     "roster:cherokee-so-sc.zuercherportal.com": 1,
@@ -40,33 +38,34 @@
     "roster:pickens-so-sc.zuercherportal.com": 1,
     "roster:rowancountync.policetocitizen.com": 1,
     "roster:union-so-sc.zuercherportal.com": 1,
-    "services8.arcgis.com": 8,
+    "saludacountysc.net": 11,
+    "services.nconemap.gov": 20,
+    "services3.arcgis.com": 78,
     "tax.buncombenc.gov": 1,
     "vt.ncsbe.gov": 3,
-    "www.courtlistener.com": 2,
-    "www.horrycountysc.gov": 96
+    "www.courtlistener.com": 2
    }
   },
   "result": {},
-  "seconds": 795,
+  "seconds": 700,
   "selection": {
-   "applies": 200,
-   "not_due_retry": 138,
-   "not_due_ttl": 62
+   "applies": 207,
+   "not_due_retry": 142,
+   "not_due_ttl": 65
   },
   "source": null,
   "tier": null
  },
- "rows": 252,
+ "rows": 256,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 462623,
+   "bytes": 469367,
    "file": "000.json",
-   "rows": 252,
-   "sha256": "ed45dd8ed437b90e9b5a97d1d0ee205b46c966fc2ebd0ad5f1c2a45cfb351968"
+   "rows": 256,
+   "sha256": "c32c5f16c7beb9e3ec592e72d3ba8d187f7014fc276070a67c4f3ef45cd444af"
   }
  ],
  "signal": "foreclosure_rod",

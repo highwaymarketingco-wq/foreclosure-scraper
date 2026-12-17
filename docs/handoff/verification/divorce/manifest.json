@@ -3,17 +3,17 @@
  "counts": {
   "confirmed": 0,
   "refuted": 0,
-  "rows": 6700,
+  "rows": 6800,
   "stale": 0,
   "unconfirmed": 0,
-  "wall": 6700
+  "wall": 6800
  },
- "generated_at": "2026-12-17T04:15:46Z",
+ "generated_at": "2026-12-17T05:19:06Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-17T04:15:45Z",
+  "at": "2026-12-17T05:19:06Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
@@ -23,13 +23,11 @@
     "roster:lexingtonsheriffsc.policetocitizen.com": 1
    },
    "requests": {
-    "gis.buncombecounty.org": 4,
-    "gis.charlottenc.gov": 100,
-    "gis.gastoncountync.gov": 4,
+    "gis.buncombecounty.org": 2,
+    "gis.rutherfordcountync.gov": 52,
     "gisweb.hendersoncountync.gov": 1,
-    "laurenscountygis.org": 25,
     "maps.spartanburgcounty.org": 49,
-    "portal-nc.tylertech.cloud": 36,
+    "portal-nc.tylertech.cloud": 40,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
     "roster:cherokee-so-sc.zuercherportal.com": 1,
@@ -40,36 +38,37 @@
     "roster:pickens-so-sc.zuercherportal.com": 1,
     "roster:rowancountync.policetocitizen.com": 1,
     "roster:union-so-sc.zuercherportal.com": 1,
-    "services8.arcgis.com": 8,
+    "saludacountysc.net": 11,
+    "services.nconemap.gov": 20,
+    "services3.arcgis.com": 78,
     "tax.buncombenc.gov": 1,
     "vt.ncsbe.gov": 3,
-    "www.courtlistener.com": 2,
-    "www.horrycountysc.gov": 96
+    "www.courtlistener.com": 2
    }
   },
   "result": {
    "checked": 50,
    "wall": 50
   },
-  "seconds": 795,
+  "seconds": 700,
   "selection": {
-   "applies": 6910,
-   "due_new": 1161,
-   "not_due_ttl": 5749
+   "applies": 7603,
+   "due_new": 1754,
+   "not_due_ttl": 5849
   },
   "source": null,
   "tier": null
  },
- "rows": 6700,
+ "rows": 6800,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 5750009,
+   "bytes": 5835821,
    "file": "000.json",
-   "rows": 6700,
-   "sha256": "a51693838c71d887f0cdf5ce6e142e8a651519c18dba7b81e15dd1d8b268e801"
+   "rows": 6800,
+   "sha256": "419d5e5f511641253d60fd24a7482f9871b8d46340b1825a541ca213677ca056"
   }
  ],
  "signal": "divorce",

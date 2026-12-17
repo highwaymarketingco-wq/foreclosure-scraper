@@ -3,17 +3,17 @@
  "counts": {
   "confirmed": 609,
   "refuted": 25,
-  "rows": 1179,
-  "stale": 271,
+  "rows": 1180,
+  "stale": 272,
   "unconfirmed": 272,
   "wall": 0
  },
- "generated_at": "2026-12-17T04:15:49Z",
+ "generated_at": "2026-12-17T05:19:10Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-17T04:15:49Z",
+  "at": "2026-12-17T05:19:10Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
@@ -23,13 +23,11 @@
     "roster:lexingtonsheriffsc.policetocitizen.com": 1
    },
    "requests": {
-    "gis.buncombecounty.org": 4,
-    "gis.charlottenc.gov": 100,
-    "gis.gastoncountync.gov": 4,
+    "gis.buncombecounty.org": 2,
+    "gis.rutherfordcountync.gov": 52,
     "gisweb.hendersoncountync.gov": 1,
-    "laurenscountygis.org": 25,
     "maps.spartanburgcounty.org": 49,
-    "portal-nc.tylertech.cloud": 36,
+    "portal-nc.tylertech.cloud": 40,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
     "roster:cherokee-so-sc.zuercherportal.com": 1,
@@ -40,41 +38,42 @@
     "roster:pickens-so-sc.zuercherportal.com": 1,
     "roster:rowancountync.policetocitizen.com": 1,
     "roster:union-so-sc.zuercherportal.com": 1,
-    "services8.arcgis.com": 8,
+    "saludacountysc.net": 11,
+    "services.nconemap.gov": 20,
+    "services3.arcgis.com": 78,
     "tax.buncombenc.gov": 1,
     "vt.ncsbe.gov": 3,
-    "www.courtlistener.com": 2,
-    "www.horrycountysc.gov": 96
+    "www.courtlistener.com": 2
    }
   },
   "result": {
    "checked": 50,
-   "confirmed": 3,
-   "stale": 6,
+   "confirmed": 7,
+   "stale": 2,
    "unconfirmed": 41
   },
-  "seconds": 795,
+  "seconds": 700,
   "selection": {
    "applies": 974,
-   "due_retry": 155,
-   "due_ttl": 129,
-   "not_due_retry": 55,
-   "not_due_ttl": 635,
+   "due_retry": 173,
+   "due_ttl": 112,
+   "not_due_retry": 37,
+   "not_due_ttl": 652,
    "same_property_queued": 2
   },
   "source": null,
   "tier": null
  },
- "rows": 1179,
+ "rows": 1180,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 1967747,
+   "bytes": 1968843,
    "file": "000.json",
-   "rows": 1179,
-   "sha256": "58a6b9d66b1dce0ac770275c52861e523e68e431a71bad81a5ac7c749dfcc512"
+   "rows": 1180,
+   "sha256": "79ff0c8f65ef84b2fa4671af9ac80f3323849b5dc1fa18787d2d8aeeb9a8a080"
   }
  ],
  "signal": "jail_booking",

@@ -3,17 +3,17 @@
  "counts": {
   "confirmed": 1128,
   "refuted": 3,
-  "rows": 2037,
+  "rows": 2038,
   "stale": 300,
-  "unconfirmed": 606,
+  "unconfirmed": 607,
   "wall": 0
  },
- "generated_at": "2026-12-17T04:15:52Z",
+ "generated_at": "2026-12-17T05:19:13Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-17T04:15:52Z",
+  "at": "2026-12-17T05:19:13Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
@@ -23,13 +23,11 @@
     "roster:lexingtonsheriffsc.policetocitizen.com": 1
    },
    "requests": {
-    "gis.buncombecounty.org": 4,
-    "gis.charlottenc.gov": 100,
-    "gis.gastoncountync.gov": 4,
+    "gis.buncombecounty.org": 2,
+    "gis.rutherfordcountync.gov": 52,
     "gisweb.hendersoncountync.gov": 1,
-    "laurenscountygis.org": 25,
     "maps.spartanburgcounty.org": 49,
-    "portal-nc.tylertech.cloud": 36,
+    "portal-nc.tylertech.cloud": 40,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
     "roster:cherokee-so-sc.zuercherportal.com": 1,
@@ -40,33 +38,34 @@
     "roster:pickens-so-sc.zuercherportal.com": 1,
     "roster:rowancountync.policetocitizen.com": 1,
     "roster:union-so-sc.zuercherportal.com": 1,
-    "services8.arcgis.com": 8,
+    "saludacountysc.net": 11,
+    "services.nconemap.gov": 20,
+    "services3.arcgis.com": 78,
     "tax.buncombenc.gov": 1,
     "vt.ncsbe.gov": 3,
-    "www.courtlistener.com": 2,
-    "www.horrycountysc.gov": 96
+    "www.courtlistener.com": 2
    }
   },
   "result": {},
-  "seconds": 795,
+  "seconds": 700,
   "selection": {
-   "applies": 2023,
-   "not_due_retry": 594,
+   "applies": 2031,
+   "not_due_retry": 602,
    "not_due_ttl": 1429
   },
   "source": null,
   "tier": null
  },
- "rows": 2037,
+ "rows": 2038,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 2378625,
+   "bytes": 2379798,
    "file": "000.json",
-   "rows": 2037,
-   "sha256": "2e773a56142d8b53d47c0572bab4c234e3307eb026c1f49b44c00ac196cbb616"
+   "rows": 2038,
+   "sha256": "f91419b87f61d000e816e400cdb919445e2f12d72cf47a93100c227045538f87"
   }
  ],
  "signal": "probate_heir",
