@@ -3,17 +3,17 @@
  "counts": {
   "confirmed": 0,
   "refuted": 0,
-  "rows": 7250,
+  "rows": 7350,
   "stale": 0,
   "unconfirmed": 0,
-  "wall": 7250
+  "wall": 7350
  },
- "generated_at": "2026-12-17T09:56:39Z",
+ "generated_at": "2026-12-17T10:50:44Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-17T09:56:38Z",
+  "at": "2026-12-17T10:50:43Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
@@ -24,12 +24,10 @@
    },
    "requests": {
     "gis.buncombecounty.org": 4,
-    "gis.gastoncountync.gov": 7,
-    "gis.sumter-sc.com": 51,
-    "gisweb.hendersoncountync.gov": 1,
-    "laurenscountygis.org": 7,
+    "gis.gastoncountync.gov": 6,
+    "gisweb.hendersoncountync.gov": 49,
     "maps.spartanburgcounty.org": 49,
-    "portal-nc.tylertech.cloud": 31,
+    "portal-nc.tylertech.cloud": 36,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
     "roster:cherokee-so-sc.zuercherportal.com": 1,
@@ -40,6 +38,7 @@
     "roster:pickens-so-sc.zuercherportal.com": 1,
     "roster:rowancountync.policetocitizen.com": 1,
     "roster:union-so-sc.zuercherportal.com": 1,
+    "services.nconemap.gov": 1,
     "tax.buncombenc.gov": 1,
     "vt.ncsbe.gov": 3,
     "www.courtlistener.com": 2
@@ -49,25 +48,25 @@
    "checked": 50,
    "wall": 50
   },
-  "seconds": 527,
+  "seconds": 489,
   "selection": {
    "applies": 8460,
-   "due_new": 2146,
-   "not_due_ttl": 6314
+   "due_new": 2046,
+   "not_due_ttl": 6414
   },
   "source": null,
   "tier": null
  },
- "rows": 7250,
+ "rows": 7350,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 6209773,
+   "bytes": 6293955,
    "file": "000.json",
-   "rows": 7250,
-   "sha256": "73f88e0d0cd730f540f01c0a3116799fc505ee4cd0b865d713fc42fe00a1cd46"
+   "rows": 7350,
+   "sha256": "90af6ddaeb500345bb6a512f7068280a367d2fdf774a635aab1f9a3eb75bb852"
   }
  ],
  "signal": "divorce",
