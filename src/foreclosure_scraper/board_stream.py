@@ -36,6 +36,10 @@ def iter_board_rows(path: Path | str = "docs/listings.json.gz") -> Iterator[dict
     `path` is docs/listings.json.gz (or docs/listings.json). If a parts board sits beside it the
     parts are read (in order, after a manifest check: BoardIntegrityError if they disagree);
     else `path` itself is read as one gzipped JSON array."""
+    from . import board_db
+    if board_db.routes_path(path):  # board_db route: published rows, lazy detail stripped
+        yield from board_db.iter_records(drop_detail=True)
+        return
     try:
         res = board_parts.resolve_source(path)
     except board_parts.UnlistedPartsError:
@@ -103,6 +107,10 @@ def iter_board_rows_with_detail(path: Path | str = "docs/listings.json.gz",
     keys = tuple(k for k in keys if k)
     if not keys:
         yield from iter_board_rows(path)
+        return
+    from . import board_db
+    if board_db.routes_path(path):  # board_db route: keep only the requested detail keys
+        yield from board_db.iter_records(drop_detail=True, keep_detail=keys)
         return
     src = detail_source(Path(path).parent)
     details = (board_parts.iter_gz_rows(src) if src.name.endswith(".gz")

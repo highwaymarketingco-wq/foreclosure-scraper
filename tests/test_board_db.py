@@ -1,0 +1,319 @@
+"""board_db: the board in SQLite, routed in place of the file board for one bound docs/ dir.
+
+The contract is parity: every routed call must leave the board in the same state, and return
+the same stats, as the file implementation it replaces. Most tests here build two identical
+boards (one on files, one imported into a database), run the same call against both, and
+compare the full row streams.
+"""
+from __future__ import annotations
+
+import json
+import shutil
+from pathlib import Path
+
+import pytest
+
+from foreclosure_scraper import board_db, board_stream
+from foreclosure_scraper import web_artifact as wa
+from foreclosure_scraper.models import Listing, ListingType
+
+FEMA = {"NC": {"declaration": {"disaster_number": 4827, "declaration_title": "TROPICAL STORM HELENE",
+                               "programs": {"ih": True, "pa": True}}}}
+
+
+def _lead(i: int, **kw) -> Listing:
+    base = dict(source=f"src.{i % 2}", source_url=f"https://example.test/u{i}",
+                listing_type=ListingType.FORECLOSURE_SALE, state="NC", county="Gaston",
+                parcel_id=None, street_address=f"{i + 1} Main St", zip_code="28052",
+                raw={"grade": {"overall": "B"}, "comps": [{"addr": f"{i + 1} Elm St"}],
+                     "vision": {"parsed": True}, "fema_disaster": FEMA})
+    base.update(kw)
+    return Listing(**base)
+
+
+def _rows(docs: Path) -> list[dict]:
+    return list(wa._iter_board_records(docs, files_only=True))
+
+
+@pytest.fixture
+def boards(tmp_path, monkeypatch):
+    """(file_docs, db_docs): the same 6-row board twice; db_docs is imported and routed."""
+    monkeypatch.delenv(board_db.ENV, raising=False)
+    board_db._BOUND_CACHE.clear()
+    board_db._SEEN_SEQ.clear()
+    wa._LOAD_STAMPS.clear()
+    file_docs = tmp_path / "files" / "docs"
+    file_docs.mkdir(parents=True)
+    leads = [_lead(i) for i in range(5)] + [_lead(9, parcel_id="3555-12-3456")]
+    wa.write_artifact(leads, {"notes": "seed"}, docs_dir=file_docs)
+    db_docs = tmp_path / "db" / "docs"
+    shutil.copytree(file_docs, db_docs)
+    db = tmp_path / "board.db"
+    monkeypatch.setenv(board_db.ENV, str(db))
+    board_db.import_from_docs(db_docs, db)
+    assert board_db.routes(db_docs) and not board_db.routes(file_docs)
+    yield file_docs, db_docs
+    board_db._BOUND_CACHE.clear()
+    board_db._SEEN_SEQ.clear()
+
+
+def _key(li: Listing) -> str:
+    return li.dedupe_key()
+
+
+# --- import / read ---------------------------------------------------------------------------
+
+def test_import_round_trips_every_row_exactly(boards):
+    file_docs, db_docs = boards
+    assert list(board_db.iter_records()) == _rows(file_docs)
+
+
+def test_shared_fema_blob_is_stored_once_and_reattached(boards):
+    _, db_docs = boards
+    with board_db.closing(board_db.connect()) as c:
+        assert c.execute("SELECT count(*) FROM shared_blobs").fetchone()[0] == 1
+        doc = c.execute("SELECT doc FROM listings LIMIT 1").fetchone()[0]
+    assert "fema_disaster" not in json.loads(doc)["raw"]
+    assert all(r["raw"]["fema_disaster"] == FEMA for r in board_db.iter_records())
+
+
+def test_routed_reads_come_from_the_database(boards):
+    file_docs, db_docs = boards
+    assert [r["source_url"] for r in wa.read_board_records(db_docs)] == \
+        [r["source_url"] for r in _rows(file_docs)]
+    assert len(wa.load_board(db_docs)) == 6
+
+
+def test_board_stream_strips_lazy_detail_unless_asked(boards):
+    file_docs, db_docs = boards
+    slim = list(board_stream.iter_board_rows(db_docs / "listings.json.gz"))
+    assert slim == list(board_stream.iter_board_rows(file_docs / "listings.json.gz"))
+    assert all("comps" not in r["raw"] for r in slim)
+    with_comps = list(board_stream.iter_board_rows_with_detail(db_docs / "listings.json.gz",
+                                                               keys=("comps",)))
+    assert all("comps" in r["raw"] and "vision" not in r["raw"] for r in with_comps)
+
+
+def test_unbound_docs_dir_is_never_routed(boards, tmp_path):
+    other = tmp_path / "scratch" / "docs"
+    other.mkdir(parents=True)
+    assert not board_db.routes(other)
+
+
+# --- patch parity ----------------------------------------------------------------------------
+
+def _both_patch(boards, patches):
+    file_docs, db_docs = boards
+    f = wa.patch_existing_rows(patches, {"notes": "p"}, docs_dir=file_docs)
+    d = wa.patch_existing_rows(patches, {"notes": "p"}, docs_dir=db_docs)
+    return f, d
+
+
+def test_patch_matches_file_board_exactly(boards):
+    file_docs, _ = boards
+    patches = {_key(_lead(1)): {"parcel_id": "3555-00-1111", "raw": {"gis_fill": {"ok": 1}}},
+               _key(_lead(3)): {"living_sqft": 1450},
+               "addr:nowhere|00000": {"living_sqft": 1}}
+    f, d = _both_patch(boards, patches)
+    assert f == d
+    assert d["applied"] == 2 and d["not_found"] == 1
+    assert list(board_db.iter_records()) == _rows(file_docs)
+
+
+def test_patch_merges_raw_and_keeps_detail(boards):
+    _both_patch(boards, {_key(_lead(2)): {"raw": {"grade": {"overall": "A"}}}})
+    row = next(r for r in board_db.iter_records() if r["source_url"].endswith("/u2"))
+    assert row["raw"]["grade"] == {"overall": "A"}
+    assert row["raw"]["comps"] == [{"addr": "3 Elm St"}] and row["raw"]["vision"]
+
+
+def test_url_key_shared_by_two_rows_is_refused_like_files(tmp_path, monkeypatch):
+    # Guilford 2026-11-06: identity-less rows sharing a portal-root URL share one url: key.
+    monkeypatch.delenv(board_db.ENV, raising=False)
+    board_db._BOUND_CACHE.clear()
+    shared_url = "https://bcpwa.ncptscloud.com/"
+    seed = [_lead(0, street_address=None, source_url=shared_url),
+            _lead(1, street_address=None, source_url=shared_url)]
+    file_docs, db_docs = tmp_path / "f" / "docs", tmp_path / "d" / "docs"
+    file_docs.mkdir(parents=True)
+    wa.write_artifact(seed, {"notes": "seed"}, docs_dir=file_docs)
+    shutil.copytree(file_docs, db_docs)
+    monkeypatch.setenv(board_db.ENV, str(tmp_path / "board.db"))
+    board_db.import_from_docs(db_docs)
+    k = _key(seed[0])
+    assert k == f"url:{shared_url}"
+    f, d = _both_patch((file_docs, db_docs), {k: {"living_sqft": 9}})
+    assert f == d and d["unsafe_identity_skipped"] == [k] and d["applied"] == 0
+    board_db._BOUND_CACHE.clear()
+
+
+def test_patch_that_sets_a_parcel_rekeys_the_row(boards):
+    _, db_docs = boards
+    _both_patch(boards, {_key(_lead(4)): {"parcel_id": "3555-77-0004"}})
+    new_key = _key(_lead(4, parcel_id="3555-77-0004"))
+    d = wa.patch_existing_rows({new_key: {"living_sqft": 2000}}, {}, docs_dir=db_docs)
+    assert d["applied"] == 1
+    # and append dedupe sees the new parcel signature
+    a = wa.append_new_rows([_lead(77, parcel_id="3555-77-0004", street_address="1 Other Rd")],
+                           {}, docs_dir=db_docs)
+    assert a["added"] == 0 and a["already_on_board"] == 1
+
+
+def test_empty_patches_is_a_no_op(boards):
+    f, d = _both_patch(boards, {})
+    assert f == d and d["written"] is False
+
+
+# --- append parity ---------------------------------------------------------------------------
+
+def test_append_matches_file_board_exactly(boards):
+    file_docs, db_docs = boards
+    cands = [_lead(1), _lead(50), _lead(51, parcel_id="3555-12-3456", street_address="x"),
+             _lead(52, street_address="99 Pine Ave", zip_code="28054")]
+    f = wa.append_new_rows(cands, {"notes": "a"}, docs_dir=file_docs)
+    d = wa.append_new_rows(cands, {"notes": "a"}, docs_dir=db_docs)
+    assert f == d
+    assert d["added"] == 2 and d["already_on_board"] == 2
+    assert list(board_db.iter_records()) == _rows(file_docs)
+
+
+def test_append_nothing_new_writes_nothing(boards):
+    _, db_docs = boards
+    before = board_db.count()
+    d = wa.append_new_rows([_lead(0)], {}, docs_dir=db_docs)
+    assert d["written"] is False and board_db.count() == before
+
+
+# --- publish ---------------------------------------------------------------------------------
+
+def test_export_writes_files_that_match_the_database_and_verify(boards):
+    _, db_docs = boards
+    wa.patch_existing_rows({_key(_lead(1)): {"living_sqft": 1234}}, {}, docs_dir=db_docs)
+    wa.append_new_rows([_lead(60)], {}, docs_dir=db_docs)
+    before = _rows(db_docs)
+    assert len(before) == 6  # the files have not moved yet
+    board_db.export_to_docs(db_docs)
+    after = _rows(db_docs)
+    assert after == list(board_db.iter_records())
+    assert len(after) == 7
+    assert wa.verify_manifest(db_docs)["ok"]
+
+
+# --- full rewrite (write_artifact) -----------------------------------------------------------
+
+def test_write_artifact_on_routed_docs_resyncs_the_database(boards):
+    _, db_docs = boards
+    leads = wa.load_board(db_docs)
+    leads[0].living_sqft = 3333
+    wa.write_artifact(leads, {"notes": "full"}, docs_dir=db_docs)
+    assert next(board_db.iter_records())["living_sqft"] == 3333
+    assert list(board_db.iter_records()) == _rows(db_docs)
+
+
+def test_write_artifact_refuses_when_the_database_changed_since_load(boards):
+    _, db_docs = boards
+    leads = wa.load_board(db_docs)
+    # another process patches after our load
+    board_db._SEEN_SEQ[str(board_db.db_path())] -= 1
+    with pytest.raises(board_db.BoardDbChangedSinceLoad):
+        wa.write_artifact(leads, {"notes": "stale"}, docs_dir=db_docs)
+
+
+def test_own_patch_after_load_does_not_block_own_rewrite(boards):
+    _, db_docs = boards
+    leads = wa.load_board(db_docs)
+    wa.patch_existing_rows({_key(_lead(1)): {"living_sqft": 1}}, {}, docs_dir=db_docs)
+    wa.write_artifact(leads, {"notes": "ok"}, docs_dir=db_docs)
+
+
+def test_unrouted_writers_refuse_instead_of_diverging(boards):
+    _, db_docs = boards
+    with pytest.raises(board_db.NotRoutedYet):
+        wa.delete_rows(["deadbeef"], {}, docs_dir=db_docs)
+    with pytest.raises(board_db.NotRoutedYet):
+        wa.merge_duplicate_rows([["a", "b"]], {}, docs_dir=db_docs)
+
+
+def test_export_works_on_a_parts_only_docs_dir(boards):
+    # A fresh clone has only the gzipped parts: no plain listings.json / listings_detail.json.
+    # Backing up after the new parts are written fails there; export backs up first.
+    _, db_docs = boards
+    for name in ("listings.json", "listings_detail.json"):
+        (db_docs / name).unlink(missing_ok=True)
+    wa.patch_existing_rows({_key(_lead(1)): {"living_sqft": 777}}, {}, docs_dir=db_docs)
+    board_db.export_to_docs(db_docs)
+    assert _rows(db_docs) == list(board_db.iter_records())
+
+
+def test_export_is_a_consistent_snapshot_while_others_write(boards):
+    _, db_docs = boards
+    seen = []
+    real = wa.write_board_stream
+
+    def spy(docs, rows, summary, **kw):
+        it = iter(rows)
+        first = next(it)
+        wa.append_new_rows([_lead(90)], {}, docs_dir=db_docs)  # lands mid-export
+        seen.append(kw["count"])
+        return real(docs, iter([first, *it]), summary, **kw)
+
+    wa.write_board_stream = spy
+    try:
+        board_db.export_to_docs(db_docs)
+    finally:
+        wa.write_board_stream = real
+    assert len(_rows(db_docs)) == seen[0] == 6 and board_db.count() == 7
+
+
+# --- cross-machine replay (scripts/sync_vm_patch_exports.py) --------------------------------
+
+def _load_sync_script():
+    import importlib.util
+    path = Path(__file__).resolve().parents[1] / "scripts" / "sync_vm_patch_exports.py"
+    spec = importlib.util.spec_from_file_location("sync_vm_patch_exports", path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def test_vm_patch_export_replays_into_the_database(boards, tmp_path, monkeypatch):
+    """The VM side patches its own file board with PATCH_EXPORT_DIR set; the board machine
+    replays that export file with the existing sync script. With BOARD_DB on, the replay goes
+    to the database (seconds) instead of a full board rewrite, and lands the same rows."""
+    file_docs, db_docs = boards
+    export_dir = tmp_path / "patch_export"
+    patches = {_key(_lead(2)): {"living_sqft": 1800, "raw": {"gis_fill": {"src": "vm"}}},
+               _key(_lead(4)): {"parcel_id": "3555-00-4444"}}
+    monkeypatch.setenv("PATCH_EXPORT_DIR", str(export_dir))
+    vm = wa.patch_existing_rows(patches, {"notes": "vm"}, docs_dir=file_docs)
+    monkeypatch.delenv("PATCH_EXPORT_DIR")
+    [exported] = list(export_dir.glob("*.json"))
+    payload = json.loads(exported.read_text())
+
+    sync = _load_sync_script()
+    stats = sync.apply_export(payload, db_docs, exported.name)
+    assert stats["applied"] == vm["applied"] == 2 and stats["written"]
+    assert list(board_db.iter_records()) == _rows(file_docs)
+
+
+def _load_cli():
+    import importlib.util
+    path = Path(__file__).resolve().parents[1] / "scripts" / "board_db.py"
+    spec = importlib.util.spec_from_file_location("board_db_cli", path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def test_setup_imports_and_proves_every_row(boards, tmp_path, monkeypatch, capsys):
+    file_docs, _ = boards
+    db = tmp_path / "fresh.db"
+    monkeypatch.setenv(board_db.ENV, str(db))
+    board_db._BOUND_CACHE.clear()
+    cli = _load_cli()
+    assert cli.main(["setup", "--docs", str(file_docs)]) == 0
+    out = capsys.readouterr().out
+    assert "all 6 rows match" in out and f"export {board_db.ENV}={db}" in out
+    assert board_db.routes(file_docs)
+    with pytest.raises(SystemExit, match="already holds 6 rows"):
+        cli.main(["setup", "--docs", str(file_docs)])
