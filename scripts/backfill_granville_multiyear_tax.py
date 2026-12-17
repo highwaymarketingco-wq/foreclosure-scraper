@@ -115,7 +115,7 @@ def main() -> int:
         print("\nDRY RUN -- nothing written.")
         return 0
 
-    with board_lock(REPO, owner="granville_multiyear_tax_backfill"):
+    with board_lock(REPO, owner="granville_multiyear_tax_backfill", wait=600, poll=10):
         if patches:
             pstats = patch_existing_rows(patches, {"granville_multiyear_tax_patch": len(patches)}, docs_dir=docs_dir)
             print("patch_existing_rows:", pstats)

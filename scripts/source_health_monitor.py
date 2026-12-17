@@ -21,6 +21,10 @@ from collections import Counter, defaultdict
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+import sys
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
+from foreclosure_scraper.web_artifact import read_board_json
+
 DOCS = Path(__file__).resolve().parent.parent / "docs"
 HISTORY = DOCS / "source_health_history.json"
 REPORT = DOCS / "source_health.json"
@@ -87,7 +91,7 @@ def evaluate(rows: list[dict], history: list[dict], now: datetime,
 
 
 def main() -> int:
-    rows = json.loads((DOCS / "listings.json").read_text())
+    rows = read_board_json(DOCS / "listings.json")
     now = datetime.now(timezone.utc)
     fresh_days = float(os.environ.get("HEALTH_FRESH_DAYS", "3"))
 

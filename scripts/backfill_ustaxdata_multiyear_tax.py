@@ -111,7 +111,7 @@ def main() -> int:
     if _allow_large:
         os.environ["BOARD_PATCH_ALLOW_LARGE"] = "1"
 
-    with board_lock(REPO, owner="ustaxdata_mydt_backfill"):
+    with board_lock(REPO, owner="ustaxdata_mydt_backfill", wait=600, poll=10):
         result = patch_existing_rows(patches, {"qualified": qualified}, docs_dir=docs)
     print(f"\nwrote board: patched {result['applied']:,}/{len(patches):,} rows "
           f"(existing: {result['existing']:,}, not_found: {result['not_found']:,}, "

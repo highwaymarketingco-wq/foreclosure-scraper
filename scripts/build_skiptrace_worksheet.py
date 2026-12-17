@@ -10,6 +10,7 @@ from urllib.parse import quote
 DOCS = Path(__file__).resolve().parent.parent / "docs"
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 from foreclosure_scraper.enrichment_sc_phone import usable_owner_phone
+from foreclosure_scraper.web_artifact import read_board_json
 
 def first_last(owner):
     o = re.sub(r"[^A-Za-z ]", " ", owner or "").strip()
@@ -20,7 +21,7 @@ def first_last(owner):
     return f"{t[1].title()} {t[0].title()}"
 
 def main():
-    d = json.loads((DOCS / "listings.json").read_text())
+    d = read_board_json(DOCS / "listings.json")
     rows = []
     for x in d:
         on = x.get("owner_name")
