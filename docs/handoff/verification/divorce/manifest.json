@@ -3,34 +3,33 @@
  "counts": {
   "confirmed": 0,
   "refuted": 0,
-  "rows": 7550,
+  "rows": 7600,
   "stale": 0,
   "unconfirmed": 0,
-  "wall": 7550
+  "wall": 7600
  },
- "generated_at": "2026-12-17T12:31:49Z",
+ "generated_at": "2026-12-17T12:50:53Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-17T12:31:49Z",
+  "at": "2026-12-17T12:50:53Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
   "recheck_only": false,
   "requests": {
    "errors": {
-    "devsvcs.gastonianc.gov": 4,
     "roster:lexingtonsheriffsc.policetocitizen.com": 1
    },
    "requests": {
-    "devsvcs.gastonianc.gov": 8,
     "gis.buncombecounty.org": 4,
-    "gis.charlottenc.gov": 96,
-    "gis.gastoncountync.gov": 7,
-    "gisweb.hendersoncountync.gov": 50,
+    "gis.charlottenc.gov": 4,
+    "gis.gastoncountync.gov": 22,
+    "gis.rutherfordcountync.gov": 16,
+    "gisweb.hendersoncountync.gov": 19,
     "maps.spartanburgcounty.org": 49,
-    "portal-nc.tylertech.cloud": 35,
+    "portal-nc.tylertech.cloud": 37,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
     "roster:cherokee-so-sc.zuercherportal.com": 1,
@@ -50,25 +49,25 @@
    "checked": 50,
    "wall": 50
   },
-  "seconds": 1128,
+  "seconds": 478,
   "selection": {
    "applies": 8588,
-   "due_new": 1974,
-   "not_due_ttl": 6614
+   "due_new": 1924,
+   "not_due_ttl": 6664
   },
   "source": null,
   "tier": null
  },
- "rows": 7550,
+ "rows": 7600,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 6462161,
+   "bytes": 6502993,
    "file": "000.json",
-   "rows": 7550,
-   "sha256": "fc6442498a18d2d2dd04057271f556a5de643f3e0b21049879dd4352376b83be"
+   "rows": 7600,
+   "sha256": "ca99028da28dfcfbcd5657a7552b81235264a483c8fdc502e44cfc4b15c9cfbe"
   }
  ],
  "signal": "divorce",
