@@ -3,17 +3,17 @@
  "counts": {
   "confirmed": 0,
   "refuted": 0,
-  "rows": 10058,
+  "rows": 10208,
   "stale": 0,
   "unconfirmed": 0,
-  "wall": 10058
+  "wall": 10208
  },
- "generated_at": "2026-12-17T05:19:06Z",
+ "generated_at": "2026-12-17T07:30:44Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-17T05:19:05Z",
+  "at": "2026-12-17T07:30:43Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
@@ -23,11 +23,17 @@
     "roster:lexingtonsheriffsc.policetocitizen.com": 1
    },
    "requests": {
-    "gis.buncombecounty.org": 2,
-    "gis.rutherfordcountync.gov": 52,
+    "gis.buncombecounty.org": 4,
+    "gis.charlottenc.gov": 100,
+    "gis.gastoncountync.gov": 21,
+    "gis.lincolncountync.gov": 10,
+    "gis.nhcgov.com": 6,
+    "gis.sumter-sc.com": 24,
     "gisweb.hendersoncountync.gov": 1,
+    "laurenscountygis.org": 11,
     "maps.spartanburgcounty.org": 49,
-    "portal-nc.tylertech.cloud": 40,
+    "meckgis.mecklenburgcountync.gov": 7,
+    "portal-nc.tylertech.cloud": 37,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
     "roster:cherokee-so-sc.zuercherportal.com": 1,
@@ -38,9 +44,7 @@
     "roster:pickens-so-sc.zuercherportal.com": 1,
     "roster:rowancountync.policetocitizen.com": 1,
     "roster:union-so-sc.zuercherportal.com": 1,
-    "saludacountysc.net": 11,
-    "services.nconemap.gov": 20,
-    "services3.arcgis.com": 78,
+    "services.nconemap.gov": 37,
     "tax.buncombenc.gov": 1,
     "vt.ncsbe.gov": 3,
     "www.courtlistener.com": 2
@@ -50,25 +54,25 @@
    "checked": 50,
    "wall": 50
   },
-  "seconds": 700,
+  "seconds": 739,
   "selection": {
    "applies": 12894,
-   "due_new": 2258,
-   "not_due_ttl": 10636
+   "due_new": 2108,
+   "not_due_ttl": 10786
   },
   "source": null,
   "tier": null
  },
- "rows": 10058,
+ "rows": 10208,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 7611509,
+   "bytes": 7723229,
    "file": "000.json",
-   "rows": 10058,
-   "sha256": "ef59ad054b6f64e39e6dd2eaeeeae283dbd460e6937e3551448e8b36206de237"
+   "rows": 10208,
+   "sha256": "0d2bdd123d5ed81ab9eff1cb5c3c382db008b8a72a215d2be6bc2710034fba8f"
   }
  ],
  "signal": "court_wall",
