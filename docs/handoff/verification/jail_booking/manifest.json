@@ -8,26 +8,27 @@
   "unconfirmed": 285,
   "wall": 0
  },
- "generated_at": "2026-12-18T07:58:22Z",
+ "generated_at": "2026-12-18T08:24:57Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-18T07:58:22Z",
+  "at": "2026-12-18T08:24:56Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
   "recheck_only": false,
   "requests": {
-   "errors": {},
+   "errors": {
+    "roster:buncombecountyso.policetocitizen.com": 1
+   },
    "requests": {
-    "devsvcs.gastonianc.gov": 162,
+    "devsvcs.gastonianc.gov": 165,
     "gis.buncombecounty.org": 8,
-    "gis.nhcgov.com": 79,
+    "gis.nhcgov.com": 114,
     "gisweb.hendersoncountync.gov": 1,
     "maps.spartanburgcounty.org": 49,
     "portal-nc.tylertech.cloud": 32,
-    "rockhillgis.cityofrockhill.com": 3,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
     "roster:cherokee-so-sc.zuercherportal.com": 1,
@@ -48,7 +49,7 @@
    "checked": 41,
    "unconfirmed": 41
   },
-  "seconds": 921,
+  "seconds": 1042,
   "selection": {
    "applies": 974,
    "due_ttl": 41,
@@ -64,10 +65,10 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 2027062,
+   "bytes": 2027064,
    "file": "000.json",
    "rows": 1227,
-   "sha256": "3f7db8a0e29e2f3c6a32a0faa7d1210b90848acbf44d9d32a6fd13c97faa80d3"
+   "sha256": "b8bdcfac00866e28c45446ce6f9f6dc6d089d8eb5f5d78e82b0c3227ebaeabe2"
   }
  ],
  "signal": "jail_booking",
