@@ -66,6 +66,13 @@ build-backend = "hatchling.build"
 packages = ["src/foreclosure_scraper", "src/porsche_scraper"]
 
 [tool.pytest.ini_options]
+# Without this, pytest's default rootdir-wide collection sweeps in every
+# test_*.py anywhere in the repo, including ~75 ad-hoc manual debug/browser
+# scripts at the repo root and in scripts/ that were never meant to run
+# under pytest. Several import secrets files or launch a real browser at
+# module level, so collecting them crashes CI before any real test runs
+# (2026-12-18). The actual suite lives in tests/ only.
+testpaths = ["tests"]
 # Default retention (3 sessions, policy="all") let pytest's own tmp_path
 # fixture accumulate to 57GB in /private/var/.../T across one day's many
 # separate agent-run invocations (2026-10-03). Keep tmp dirs only for
