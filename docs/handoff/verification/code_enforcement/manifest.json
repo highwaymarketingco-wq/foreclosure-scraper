@@ -8,12 +8,12 @@
   "unconfirmed": 38,
   "wall": 0
  },
- "generated_at": "2026-12-18T17:36:50Z",
+ "generated_at": "2026-12-18T18:10:30Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-18T17:36:49Z",
+  "at": "2026-12-18T18:10:29Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
@@ -22,15 +22,18 @@
    "errors": {},
    "requests": {
     "devsvcs.gastonianc.gov": 232,
+    "gis.berkeleycountysc.gov": 6,
     "gis.buncombecounty.org": 8,
-    "gis.gastoncountync.gov": 21,
+    "gis.gastoncountync.gov": 23,
     "gisweb.hendersoncountync.gov": 1,
     "maps.spartanburgcounty.org": 49,
-    "portal-nc.tylertech.cloud": 38,
+    "portal-nc.tylertech.cloud": 35,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
+    "roster:cc.southernsoftware.com": 2,
     "roster:cherokee-so-sc.zuercherportal.com": 1,
-    "roster:laurens-911-sc.zuercherportal.com": 1,
+    "roster:forsythsheriffnc.policetocitizen.com": 1,
+    "roster:guilfordcountysheriff.policetocitizen.com": 1,
     "roster:lexingtonsheriffsc.policetocitizen.com": 1,
     "roster:oconee-so-sc.zuercherportal.com": 1,
     "roster:onlineservices.cabarruscounty.us": 1,
@@ -47,7 +50,7 @@
    "checked": 50,
    "unconfirmed": 50
   },
-  "seconds": 1117,
+  "seconds": 1371,
   "selection": {
    "applies": 12079,
    "due_retry": 6,
@@ -64,17 +67,17 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 6625955,
+   "bytes": 6625958,
    "file": "000.json",
    "rows": 5836,
-   "sha256": "a48fef516f05481a7448ab82df433a2e2206f53cbd3f3e637de76e64566e11d7"
+   "sha256": "8f34cca44122e74465945b93d598b77abc49a8d079d656e96e4668af1c387356"
   },
   {
    "bucket": 1,
-   "bytes": 6932810,
+   "bytes": 6932815,
    "file": "001.json",
    "rows": 6091,
-   "sha256": "9c0603135939fbb75a4fff0890f2090e84318d7b877dd4dd2228a3069af6aa52"
+   "sha256": "dc3f2c7f7b757a2d58ae868d7ebb8c163f09700365676b6d5a4572a53fd15628"
   }
  ],
  "signal": "code_enforcement",
