@@ -8,12 +8,12 @@
   "unconfirmed": 79,
   "wall": 0
  },
- "generated_at": "2026-12-18T19:09:34Z",
+ "generated_at": "2026-12-18T20:09:28Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-18T19:09:34Z",
+  "at": "2026-12-18T20:09:28Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
@@ -22,18 +22,22 @@
    "errors": {},
    "requests": {
     "devsvcs.gastonianc.gov": 232,
-    "gis.berkeleycountysc.gov": 11,
+    "gis.berkeleycountysc.gov": 6,
     "gis.buncombecounty.org": 8,
-    "gis.gastoncountync.gov": 51,
+    "gis.gastoncountync.gov": 13,
     "gisweb.hendersoncountync.gov": 1,
     "laurenscountygis.org": 47,
     "maps.spartanburgcounty.org": 49,
-    "portal-nc.tylertech.cloud": 44,
+    "portal-nc.tylertech.cloud": 47,
     "roster:anderson-so-sc.zuercherportal.com": 1,
+    "roster:bookings.darlingtonsheriff.org": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
     "roster:cherokee-so-sc.zuercherportal.com": 1,
+    "roster:hoke-so-nc.zuercherportal.com": 1,
     "roster:laurens-911-sc.zuercherportal.com": 1,
     "roster:lexingtonsheriffsc.policetocitizen.com": 1,
+    "roster:morgantonpdnc.policetocitizen.com": 1,
+    "roster:mugshots.spartanburgsheriff.org": 1,
     "roster:oconee-so-sc.zuercherportal.com": 1,
     "roster:onlineservices.cabarruscounty.us": 1,
     "roster:pickens-so-sc.zuercherportal.com": 1,
@@ -49,7 +53,7 @@
    "checked": 50,
    "unconfirmed": 50
   },
-  "seconds": 1000,
+  "seconds": 962,
   "selection": {
    "applies": 575,
    "due_new": 125,
@@ -67,10 +71,10 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 570168,
+   "bytes": 570172,
    "file": "000.json",
    "rows": 452,
-   "sha256": "2030579dab87dac2cc3fb080dd32f76e51c2743ac782432fab623c827db3c5dd"
+   "sha256": "b85202bd86be21c6c32b8c28660a2efd151235dac6c52347e24ae2af6f22c2c8"
   }
  ],
  "signal": "foreclosure_sale_list",
