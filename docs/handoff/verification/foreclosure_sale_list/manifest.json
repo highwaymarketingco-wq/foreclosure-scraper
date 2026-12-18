@@ -8,12 +8,12 @@
   "unconfirmed": 79,
   "wall": 0
  },
- "generated_at": "2026-12-18T20:09:28Z",
+ "generated_at": "2026-12-18T20:59:32Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-18T20:09:28Z",
+  "at": "2026-12-18T20:59:32Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
@@ -22,22 +22,21 @@
    "errors": {},
    "requests": {
     "devsvcs.gastonianc.gov": 232,
-    "gis.berkeleycountysc.gov": 6,
+    "gis.berkeleycountysc.gov": 10,
     "gis.buncombecounty.org": 8,
-    "gis.gastoncountync.gov": 13,
+    "gis.gastoncountync.gov": 18,
     "gisweb.hendersoncountync.gov": 1,
     "laurenscountygis.org": 47,
     "maps.spartanburgcounty.org": 49,
-    "portal-nc.tylertech.cloud": 47,
+    "portal-nc.tylertech.cloud": 38,
     "roster:anderson-so-sc.zuercherportal.com": 1,
-    "roster:bookings.darlingtonsheriff.org": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
+    "roster:cc.southernsoftware.com": 1,
     "roster:cherokee-so-sc.zuercherportal.com": 1,
     "roster:hoke-so-nc.zuercherportal.com": 1,
     "roster:laurens-911-sc.zuercherportal.com": 1,
     "roster:lexingtonsheriffsc.policetocitizen.com": 1,
     "roster:morgantonpdnc.policetocitizen.com": 1,
-    "roster:mugshots.spartanburgsheriff.org": 1,
     "roster:oconee-so-sc.zuercherportal.com": 1,
     "roster:onlineservices.cabarruscounty.us": 1,
     "roster:pickens-so-sc.zuercherportal.com": 1,
@@ -53,14 +52,14 @@
    "checked": 50,
    "unconfirmed": 50
   },
-  "seconds": 962,
+  "seconds": 957,
   "selection": {
    "applies": 575,
    "due_new": 125,
    "due_retry": 79,
-   "due_ttl": 320,
+   "due_ttl": 321,
    "not_due_retry": 1,
-   "not_due_ttl": 50
+   "not_due_ttl": 49
   },
   "source": null,
   "tier": null
@@ -71,10 +70,10 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 570172,
+   "bytes": 570173,
    "file": "000.json",
    "rows": 452,
-   "sha256": "b85202bd86be21c6c32b8c28660a2efd151235dac6c52347e24ae2af6f22c2c8"
+   "sha256": "923283838ed8e2312ec176e1b01a48313294addcab0b526112e59e050d94cc81"
   }
  ],
  "signal": "foreclosure_sale_list",
