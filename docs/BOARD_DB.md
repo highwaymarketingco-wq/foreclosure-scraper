@@ -120,6 +120,10 @@ SQLite is one file on one machine. Two ways to bring the VMs and laptops in:
   costing a full board rewrite, and one machine can absorb the whole fleet's output
   (`test_vm_patch_export_replays_into_the_database` runs exactly this path). Do not set
   `PATCH_EXPORT_DIR` on the database machine itself, or replays get re-exported.
+* **Spoke mode:** a VM can run its own database for its own jobs and keep `PATCH_EXPORT_DIR`
+  set: the export happens before the database route, so its patches still flow to the central
+  board. Replay with `sync_vm_patch_exports.py --merge` so many small export files cost one
+  central board write. Step by step for VM3's comps rotation: `docs/RUNBOOK_VM3_BOARD_DB.md`.
 * **Next step:** the same module on Postgres (VM1), so every machine writes directly. The
   routing, tests and contracts stay the same; only the connection layer changes.
 
