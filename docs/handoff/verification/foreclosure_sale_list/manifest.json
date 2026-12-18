@@ -8,30 +8,29 @@
   "unconfirmed": 79,
   "wall": 0
  },
- "generated_at": "2026-12-18T00:19:09Z",
+ "generated_at": "2026-12-18T00:37:55Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-18T00:19:09Z",
+  "at": "2026-12-18T00:37:55Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
   "recheck_only": false,
   "requests": {
    "errors": {
+    "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:kershaw-so-sc.zuercherportal.com": 1
    },
    "requests": {
     "devsvcs.gastonianc.gov": 53,
     "gis.buncombecounty.org": 2,
-    "gis.rutherfordcountync.gov": 55,
+    "gis.rutherfordcountync.gov": 43,
     "gisweb.hendersoncountync.gov": 1,
-    "maps.hokecounty.org": 17,
     "maps.spartanburgcounty.org": 49,
-    "portal-nc.tylertech.cloud": 32,
+    "portal-nc.tylertech.cloud": 30,
     "roster:anderson-so-sc.zuercherportal.com": 1,
-    "roster:brunswick-so-nc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
     "roster:cherokee-so-sc.zuercherportal.com": 1,
     "roster:kershaw-so-sc.zuercherportal.com": 1,
@@ -42,7 +41,7 @@
     "roster:pickens-so-sc.zuercherportal.com": 1,
     "roster:rowancountync.policetocitizen.com": 1,
     "roster:union-so-sc.zuercherportal.com": 1,
-    "services3.arcgis.com": 35,
+    "services3.arcgis.com": 52,
     "tax.buncombenc.gov": 1,
     "vt.ncsbe.gov": 3,
     "www.courtlistener.com": 2
@@ -52,7 +51,7 @@
    "checked": 50,
    "unconfirmed": 50
   },
-  "seconds": 686,
+  "seconds": 627,
   "selection": {
    "applies": 575,
    "due_new": 125,
@@ -70,10 +69,10 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 569532,
+   "bytes": 569653,
    "file": "000.json",
    "rows": 452,
-   "sha256": "3bb2308aa7ebc35a7ab5ab914b7a306f37170cd9b067a5dee874bc689fa8de09"
+   "sha256": "670fa5642f1309178e3929135fc77e4fe3d7ee7599f99f6d1861bb1428e3ab4a"
   }
  ],
  "signal": "foreclosure_sale_list",

@@ -3,35 +3,34 @@
  "counts": {
   "confirmed": 0,
   "refuted": 0,
-  "rows": 8900,
+  "rows": 8950,
   "stale": 0,
   "unconfirmed": 0,
-  "wall": 8900
+  "wall": 8950
  },
- "generated_at": "2026-12-18T00:19:06Z",
+ "generated_at": "2026-12-18T00:37:53Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-18T00:19:06Z",
+  "at": "2026-12-18T00:37:53Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
   "recheck_only": false,
   "requests": {
    "errors": {
+    "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:kershaw-so-sc.zuercherportal.com": 1
    },
    "requests": {
     "devsvcs.gastonianc.gov": 53,
     "gis.buncombecounty.org": 2,
-    "gis.rutherfordcountync.gov": 55,
+    "gis.rutherfordcountync.gov": 43,
     "gisweb.hendersoncountync.gov": 1,
-    "maps.hokecounty.org": 17,
     "maps.spartanburgcounty.org": 49,
-    "portal-nc.tylertech.cloud": 32,
+    "portal-nc.tylertech.cloud": 30,
     "roster:anderson-so-sc.zuercherportal.com": 1,
-    "roster:brunswick-so-nc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
     "roster:cherokee-so-sc.zuercherportal.com": 1,
     "roster:kershaw-so-sc.zuercherportal.com": 1,
@@ -42,7 +41,7 @@
     "roster:pickens-so-sc.zuercherportal.com": 1,
     "roster:rowancountync.policetocitizen.com": 1,
     "roster:union-so-sc.zuercherportal.com": 1,
-    "services3.arcgis.com": 35,
+    "services3.arcgis.com": 52,
     "tax.buncombenc.gov": 1,
     "vt.ncsbe.gov": 3,
     "www.courtlistener.com": 2
@@ -52,25 +51,25 @@
    "checked": 50,
    "wall": 50
   },
-  "seconds": 686,
+  "seconds": 627,
   "selection": {
-   "applies": 10498,
-   "due_new": 2527,
-   "not_due_ttl": 7971
+   "applies": 10741,
+   "due_new": 2720,
+   "not_due_ttl": 8021
   },
   "source": null,
   "tier": null
  },
- "rows": 8900,
+ "rows": 8950,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 7609291,
+   "bytes": 7650731,
    "file": "000.json",
-   "rows": 8900,
-   "sha256": "2bfec375fcf6fa7036bb53fc7ddc943e2c4b5f176a0407a81129697ab62026cd"
+   "rows": 8950,
+   "sha256": "601063bded2b900e636377a229930689a29ec8a4a0d3830f2aa6ff50147f892a"
   }
  ],
  "signal": "divorce",
