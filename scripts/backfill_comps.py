@@ -62,6 +62,7 @@ import contextlib
 import copy
 import re
 import sys
+import time
 import urllib.parse
 from pathlib import Path
 from typing import Optional
@@ -72,7 +73,9 @@ sys.path.insert(0, str(REPO / "src"))
 from foreclosure_scraper.board_stream import iter_board_rows_with_detail  # noqa: E402
 from foreclosure_scraper.enrichment_comps import enrich_with_comps  # noqa: E402
 from foreclosure_scraper.models import Listing  # noqa: E402
-from foreclosure_scraper.web_artifact import BoardLockBusy, board_lock, patch_existing_rows  # noqa: E402
+from foreclosure_scraper.web_artifact import (  # noqa: E402
+    BoardChangedSinceLoad, BoardIntegrityError, BoardLockBusy, board_lock, patch_existing_rows,
+)
 
 # Every Listing field enrich_with_comps()/its helpers read or write. Wider than
 # backfill_mecklenburg_tax.py's _LIGHT_FIELDS because the comp matcher gates on
@@ -95,6 +98,14 @@ _RAW_WATCH_KEYS = (
 # top-level scalar fields _backfill_property_data() can fill (only when currently
 # None -- never clears an existing value).
 _SCALAR_WATCH_FIELDS = ("living_sqft", "bedrooms", "bathrooms", "year_built", "lot_size_sqft")
+
+# Outer write-retry policy (2026-12-17) -- see main()'s own comment at the write block for
+# the full incident this responds to. ~7.5 minutes of total backoff across 6 attempts,
+# comfortably past the single 8+-minute lock hold directly observed live on VM1 (polling
+# logs/.board.lock's own pid file), not just the sub-second case the original ~48s internal
+# retry budget (board_parts._TORN_READ_RETRIES) was calibrated against.
+_WRITE_ATTEMPTS = 6
+_WRITE_BACKOFF_S = (15, 30, 60, 120, 240)
 
 
 def _dedupe_key(li: Listing) -> Optional[str]:
@@ -292,15 +303,70 @@ def main() -> int:
     # THE LOCK, narrowed to just this write. patch_existing_rows() self-enforces
     # require_board_lock() regardless, so this is belt-and-suspenders, not the only
     # thing standing between this script and a lock-less write.
-    try:
-        with board_lock(REPO, owner="backfill_comps", wait=3600, poll=10):
-            result = patch_existing_rows(
-                patches, {"backfill_comps": f"n={len(patches)}, counties={len(counties_touched)}"},
-                docs_dir=docs)
-    except BoardLockBusy as exc:
-        print(f"{exc} -- refusing to write ({len(patches):,} patches from this invocation's "
-              f"live queries are lost; re-run to redo them and retry).")
-        return 1
+    #
+    # OUTER RETRY (2026-12-17, found live on VM1: logs/comps_sweep_20261217.log had 945
+    # BoardIntegrityError/_TornPartsError crashes in one night -- vs 17 across the entire
+    # prior 11-day comps_sweep_20261206.log run -- with ZERO successful writes for 5+ hours
+    # straight). Root cause, confirmed live rather than assumed: VM1 was running 8 concurrent
+    # board-writing backfills at once tonight (ps -ef: comps, york_tax, greenville_tax,
+    # deed_chain_v2, meck_code_enforcement, meck_gis_attrs, meck_tax, gis_attrs_boardwide)
+    # against a disk at 97% full (6.4GB free, worse than the 89%-disk/6-lane incident that
+    # already forced _TORN_READ_RETRIES's budget from ~3s to ~48s on 2026-11-28) -- and
+    # patch_existing_rows() rewrites EVERY part file on EVERY call regardless of how few rows
+    # changed (write_parts()'s default staged-commit path reads the whole board via
+    # _rows_for_parts(), re-chunks it from scratch, and commit_staged_part() unconditionally
+    # os.replace()s every entry; this is deliberate, NOT a bug -- see write_parts()'s own
+    # docstring on why a smarter per-part-only rewrite risks exactly the boundary-drift
+    # corruption this staged-then-commit design was built to prevent). Under that load, one
+    # single lock-hold was directly observed (logs/.board.lock's own pid file, polled live)
+    # still in progress after 8+ continuous minutes for ONE 300-row backfill_mecklenburg_
+    # code_enforcement.py batch -- 10x+ past the ~48s budget _bp.resolve()'s own internal
+    # retry already spends before raising. A caller with nothing standing between it and that
+    # raise loses its entire invocation's live-fetched comps on the very first unlucky moment.
+    #
+    # This retries the WRITE ONLY (patches/candidates/keys/before are already in memory --
+    # nothing live gets re-fetched) up to _WRITE_ATTEMPTS times, releasing the lock between
+    # attempts (so a retry here never itself blocks every other writer the way holding across
+    # a sleep would) with a growing backoff long enough to plausibly outlast the single 8+
+    # minute hold actually observed, not just the sub-second case the original budget assumed.
+    # BoardIntegrityError (_TornPartsError's parent) is explicitly retried too: its own
+    # docstring says a genuinely torn state can be a slow concurrent write still finishing,
+    # not only permanent damage -- but if every attempt exhausts the same way, retrying
+    # further would just waste time against a board that is NOT going to fix itself (no
+    # amount of waiting resolves a manifest left behind by an earlier writer's own crash); the
+    # final attempt's failure says so explicitly, naming the real fix
+    # (scripts/board_manifest.py --rebuild) instead of leaving a bare traceback.
+    result = None
+    for attempt in range(_WRITE_ATTEMPTS):
+        try:
+            with board_lock(REPO, owner="backfill_comps", wait=3600, poll=10):
+                result = patch_existing_rows(
+                    patches,
+                    {"backfill_comps": f"n={len(patches)}, counties={len(counties_touched)}"},
+                    docs_dir=docs)
+            break
+        except (BoardLockBusy, BoardChangedSinceLoad) as exc:
+            if attempt == _WRITE_ATTEMPTS - 1:
+                print(f"{exc} -- refusing to write ({len(patches):,} patches from this "
+                      f"invocation's live queries are lost; re-run to redo them and retry).")
+                return 1
+            print(f"  board write contention (attempt {attempt + 1}/{_WRITE_ATTEMPTS}), "
+                  f"retrying: {type(exc).__name__}: {exc}")
+            time.sleep(_WRITE_BACKOFF_S[attempt])
+        except BoardIntegrityError as exc:
+            if attempt == _WRITE_ATTEMPTS - 1:
+                print(f"REFUSING after {_WRITE_ATTEMPTS} attempts over "
+                      f"{sum(_WRITE_BACKOFF_S):,}s: the board's parts and its manifest are "
+                      f"still inconsistent -- {exc}\nThis is NOT something retrying here can "
+                      f"fix: it needs scripts/board_manifest.py --rebuild (or "
+                      f"scripts/restore_board.sh) run once, by a human or a separate process, "
+                      f"before any writer can succeed. {len(patches):,} patches from this "
+                      f"invocation's live queries are lost; re-run after the rebuild to redo "
+                      f"them.")
+                return 1
+            print(f"  board parts/manifest mismatch (attempt {attempt + 1}/{_WRITE_ATTEMPTS}), "
+                  f"retrying in case a slow concurrent write is still finishing: {exc}")
+            time.sleep(_WRITE_BACKOFF_S[attempt])
     print(f"patch_existing_rows: {result}")
     return 0
 
