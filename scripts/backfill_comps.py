@@ -60,7 +60,9 @@ import argparse
 import asyncio
 import contextlib
 import copy
+import re
 import sys
+import urllib.parse
 from pathlib import Path
 from typing import Optional
 
@@ -102,6 +104,67 @@ def _dedupe_key(li: Listing) -> Optional[str]:
         return None
 
 
+# STRUCTURALLY-GENERIC url: IDENTITY PATTERNS (2026-12-17, found analyzing a full night's
+# worth of patch_existing_rows()'s own unsafe_identity_skipped output from VM1's comps sweep,
+# not one candidate at a time: 836 total catches / 13 distinct url: keys across
+# logs/comps_sweep_20261206.log, every single one a url:-keyed row with no
+# parcel_id/street_address/case_number, re-discovered as unsafe over and over because nothing
+# upstream of patch_existing_rows()'s own live board-wide collision check ever remembers a
+# key is bad between rounds. Each pattern below is a DOMAIN+PATH SHAPE that is, BY THAT SITE'S
+# OWN URL DESIGN, always a many-properties-one-page reference, never a single listing:
+#   fema.gov/disaster/<number>    a disaster DECLARATION (a whole county/region), 289 catches
+#                                  (3637 x173, 3632 x116)
+#   terryhowe.com/auctions/<slug> an auction-house EVENT CATALOG (many lots on one page),
+#                                  242 catches across 5 distinct auction-event URLs
+#   <enotice cloudfunctions host>/api/search/... a legal-notice aggregator's SEARCH-RESULTS
+#                                  endpoint (not a single notice's permalink), 61 catches
+#   */FeatureServer/<n> or */MapServer/<n> (no further path segment) an ArcGIS REST LAYER root
+#                                  (every feature in that layer, not one) -- generalized rather
+#                                  than hardcoded to the one host caught so far
+#                                  (services9.arcgis.com), since this project leans on ArcGIS
+#                                  REST endpoints as a fallback source_url elsewhere too and the
+#                                  risk shape is identical on any host.
+# This does NOT replace patch_existing_rows()'s own board-wide collision check (still the
+# correctness backstop for a pattern not on this list, or one of these that somehow stops
+# colliding) -- it only means a backfill_comps.py candidate matching one of these KNOWN
+# patterns never reaches the live HomeHarvest fetch in the first place, since that fetch's
+# result was always going to be thrown away by the existing check anyway. NOT a domain
+# blanket-ban: www.landandfarm.com/property/<slug> also recurred in the same analysis (183
+# catches across 3 distinct per-listing-shaped URLs) but is deliberately left OFF this list --
+# a landandfarm listing URL looks exactly like a genuine per-property permalink, unlike every
+# pattern above, so the repeat collision there is more likely duplicate re-ingestion of the
+# same lead than a generic-identity problem, and folding a real-looking per-property host into
+# a "this domain is always generic" rule is the exact over-broad mistake patch_existing_rows()'s
+# own url: design comment already warns against (an earlier blanket "refuse every url: key"
+# version silently discarded 100% of NC incarceration enrichment's real work, because every
+# one of ITS candidates' only identity is a genuinely-unique per-booking docket url).
+_GENERIC_URL_SERVICE_ROOT_RE = re.compile(r"/(?:FeatureServer|MapServer)/\d+/?(?:\?.*)?$", re.I)
+_GENERIC_URL_PATH_PREFIXES = (
+    ("fema.gov", "/disaster/"),
+    ("terryhowe.com", "/auctions/"),
+    ("us-central1-enotice-production.cloudfunctions.net", "/api/search/"),
+)
+
+
+def _is_structurally_generic_url(url: str) -> bool:
+    """True when `url` is, by its OWN site's URL design, always a many-properties-one-page
+    reference rather than a single listing's permalink -- see the comment above this
+    function's data and reasoning. Pure/offline: no network, no board I/O."""
+    try:
+        parsed = urllib.parse.urlsplit(url)
+    except ValueError:
+        return False
+    host = parsed.hostname or ""
+    host = host[4:] if host.startswith("www.") else host
+    path = parsed.path or "/"
+    if _GENERIC_URL_SERVICE_ROOT_RE.search(path):
+        return True
+    for domain, prefix in _GENERIC_URL_PATH_PREFIXES:
+        if (host == domain or host.endswith("." + domain)) and path.startswith(prefix):
+            return True
+    return False
+
+
 def _parse_counties(spec: str) -> set[tuple[str, str]]:
     """'Mecklenburg:NC,Wake:NC' -> {('NC','Mecklenburg'), ('NC','Wake')}."""
     out: set[tuple[str, str]] = set()
@@ -139,6 +202,7 @@ def main() -> int:
     keys: list[Optional[str]] = []
     before: list[dict] = []
     scanned = 0
+    skipped_generic_url = 0
     for rec in iter_board_rows_with_detail(docs / "listings.json.gz", keys=("comps",)):
         scanned += 1
         if len(candidates) >= args.max_rows:
@@ -151,8 +215,16 @@ def main() -> int:
         if raw.get("comps"):
             continue  # already has comps -- not the backlog this script targets
         li = Listing.model_construct(**{k: rec.get(k) for k in _LIGHT_FIELDS})
+        key = _dedupe_key(li)
+        if key is not None and key.startswith("url:") and _is_structurally_generic_url(key[4:]):
+            # never a safe identity (see _is_structurally_generic_url's own comment) --
+            # patch_existing_rows() would always throw this row's patch away anyway, so
+            # skip it here, before a live HomeHarvest fetch is wasted on it, and before it
+            # takes a --max-rows slot a genuinely processable candidate could have used.
+            skipped_generic_url += 1
+            continue
         candidates.append(li)
-        keys.append(_dedupe_key(li))
+        keys.append(key)
         raw = li.raw if isinstance(li.raw, dict) else {}
         snap = {k: raw.get(k) for k in _RAW_WATCH_KEYS}
         for f in _SCALAR_WATCH_FIELDS:
@@ -166,7 +238,9 @@ def main() -> int:
 
     print(f"scanned: {scanned:,} board rows"
           + (f" (filtered to {sorted(want_counties)})" if want_counties else " (no county filter)"))
-    print(f"candidates (no raw.comps yet, within --max-rows {args.max_rows:,}): {len(candidates):,}")
+    print(f"candidates (no raw.comps yet, within --max-rows {args.max_rows:,}): {len(candidates):,}"
+          f" (skipped as a structurally-generic url: identity, no live fetch spent: "
+          f"{skipped_generic_url:,})")
     if not candidates:
         print("nothing to do.")
         return 0
