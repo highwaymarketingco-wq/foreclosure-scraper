@@ -8,12 +8,12 @@
   "unconfirmed": 79,
   "wall": 0
  },
- "generated_at": "2026-12-17T22:47:48Z",
+ "generated_at": "2026-12-18T00:19:09Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-17T22:47:48Z",
+  "at": "2026-12-18T00:19:09Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
@@ -25,11 +25,13 @@
    "requests": {
     "devsvcs.gastonianc.gov": 53,
     "gis.buncombecounty.org": 2,
-    "gisweb.hendersoncountync.gov": 62,
-    "maps.hokecounty.org": 49,
+    "gis.rutherfordcountync.gov": 55,
+    "gisweb.hendersoncountync.gov": 1,
+    "maps.hokecounty.org": 17,
     "maps.spartanburgcounty.org": 49,
-    "portal-nc.tylertech.cloud": 22,
+    "portal-nc.tylertech.cloud": 32,
     "roster:anderson-so-sc.zuercherportal.com": 1,
+    "roster:brunswick-so-nc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
     "roster:cherokee-so-sc.zuercherportal.com": 1,
     "roster:kershaw-so-sc.zuercherportal.com": 1,
@@ -40,6 +42,7 @@
     "roster:pickens-so-sc.zuercherportal.com": 1,
     "roster:rowancountync.policetocitizen.com": 1,
     "roster:union-so-sc.zuercherportal.com": 1,
+    "services3.arcgis.com": 35,
     "tax.buncombenc.gov": 1,
     "vt.ncsbe.gov": 3,
     "www.courtlistener.com": 2
@@ -47,17 +50,16 @@
   },
   "result": {
    "checked": 50,
-   "confirmed": 1,
-   "unconfirmed": 49
+   "unconfirmed": 50
   },
-  "seconds": 623,
+  "seconds": 686,
   "selection": {
    "applies": 575,
    "due_new": 125,
    "due_retry": 79,
-   "due_ttl": 323,
+   "due_ttl": 321,
    "not_due_retry": 1,
-   "not_due_ttl": 47
+   "not_due_ttl": 49
   },
   "source": null,
   "tier": null
@@ -68,10 +70,10 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 569050,
+   "bytes": 569532,
    "file": "000.json",
    "rows": 452,
-   "sha256": "1e64a52a7a7510495f04e5ef23adeaa86405007d85890c596008c1d946299cff"
+   "sha256": "3bb2308aa7ebc35a7ab5ab914b7a306f37170cd9b067a5dee874bc689fa8de09"
   }
  ],
  "signal": "foreclosure_sale_list",
