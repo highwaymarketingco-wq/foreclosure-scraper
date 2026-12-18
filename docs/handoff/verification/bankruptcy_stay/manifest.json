@@ -8,27 +8,25 @@
   "unconfirmed": 189,
   "wall": 0
  },
- "generated_at": "2026-12-18T08:24:48Z",
+ "generated_at": "2026-12-18T08:48:43Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-18T08:24:48Z",
+  "at": "2026-12-18T08:48:43Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
   "recheck_only": false,
   "requests": {
-   "errors": {
-    "roster:buncombecountyso.policetocitizen.com": 1
-   },
+   "errors": {},
    "requests": {
     "devsvcs.gastonianc.gov": 165,
-    "gis.buncombecounty.org": 8,
-    "gis.nhcgov.com": 114,
+    "gis.buncombecounty.org": 11,
+    "gis.nhcgov.com": 76,
     "gisweb.hendersoncountync.gov": 1,
     "maps.spartanburgcounty.org": 49,
-    "portal-nc.tylertech.cloud": 32,
+    "portal-nc.tylertech.cloud": 27,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
     "roster:cherokee-so-sc.zuercherportal.com": 1,
@@ -36,8 +34,10 @@
     "roster:lexingtonsheriffsc.policetocitizen.com": 1,
     "roster:oconee-so-sc.zuercherportal.com": 1,
     "roster:onlineservices.cabarruscounty.us": 1,
+    "roster:p2c.lincolnsheriff.org": 1,
     "roster:pickens-so-sc.zuercherportal.com": 1,
     "roster:rowancountync.policetocitizen.com": 1,
+    "roster:tepsweb.cityofgastonia.com": 1,
     "roster:union-so-sc.zuercherportal.com": 1,
     "services.nconemap.gov": 49,
     "tax.buncombenc.gov": 1,
@@ -49,7 +49,7 @@
    "checked": 7,
    "unconfirmed": 7
   },
-  "seconds": 1042,
+  "seconds": 948,
   "selection": {
    "applies": 463,
    "due_ttl": 7,
@@ -68,7 +68,7 @@
    "bytes": 688563,
    "file": "000.json",
    "rows": 572,
-   "sha256": "72c205c21cb4553efdaca890c53eb3d0818a6287b0be1f5e2967c35bd04fdb3d"
+   "sha256": "2b823dee279e7b446249884b254f30763bef00c82e0ac8c44f607aca9c0430c6"
   }
  ],
  "signal": "bankruptcy_stay",
