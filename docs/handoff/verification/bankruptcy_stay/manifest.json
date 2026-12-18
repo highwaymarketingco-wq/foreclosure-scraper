@@ -8,41 +8,40 @@
   "unconfirmed": 189,
   "wall": 0
  },
- "generated_at": "2026-12-18T23:11:50Z",
+ "generated_at": "2026-12-18T23:42:38Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-18T23:11:50Z",
+  "at": "2026-12-18T23:42:38Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
   "recheck_only": false,
   "requests": {
-   "errors": {
-    "services.nconemap.gov": 1
-   },
+   "errors": {},
    "requests": {
     "devsvcs.gastonianc.gov": 232,
     "gis.buncombecounty.org": 2,
     "gisweb.hendersoncountync.gov": 1,
     "maps.spartanburgcounty.org": 49,
-    "meckgis.mecklenburgcountync.gov": 62,
-    "portal-nc.tylertech.cloud": 38,
-    "roster:74.218.167.200": 1,
+    "maps.wake.gov": 6,
+    "meckgis.mecklenburgcountync.gov": 67,
+    "portal-nc.tylertech.cloud": 33,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
+    "roster:cc.southernsoftware.com": 1,
     "roster:cherokee-so-sc.zuercherportal.com": 1,
-    "roster:injail.catawbacountync.gov": 1,
     "roster:laurens-911-sc.zuercherportal.com": 1,
     "roster:lexingtonsheriffsc.policetocitizen.com": 1,
     "roster:morgantonpdnc.policetocitizen.com": 1,
     "roster:oconee-so-sc.zuercherportal.com": 1,
     "roster:onlineservices.cabarruscounty.us": 1,
+    "roster:p2c.lincolnsheriff.org": 1,
     "roster:pickens-so-sc.zuercherportal.com": 1,
     "roster:rowancountync.policetocitizen.com": 1,
     "roster:union-so-sc.zuercherportal.com": 1,
-    "services.nconemap.gov": 52,
+    "services.nconemap.gov": 49,
     "tax.buncombenc.gov": 1,
     "vt.ncsbe.gov": 3,
     "www.courtlistener.com": 2
@@ -52,7 +51,7 @@
    "checked": 7,
    "unconfirmed": 7
   },
-  "seconds": 1730,
+  "seconds": 1218,
   "selection": {
    "applies": 463,
    "due_ttl": 7,
@@ -71,7 +70,7 @@
    "bytes": 688563,
    "file": "000.json",
    "rows": 572,
-   "sha256": "dce7cba844340b0787676ab4c9c009ccfe411729a3f5786343bcd13b5e026593"
+   "sha256": "62de0e557feb4b1b7c684c183b3a0d6b7e20f446cf8ac2d30b1ef68bb360820e"
   }
  ],
  "signal": "bankruptcy_stay",
