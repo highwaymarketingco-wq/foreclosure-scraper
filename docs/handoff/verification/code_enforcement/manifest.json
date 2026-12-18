@@ -8,12 +8,12 @@
   "unconfirmed": 38,
   "wall": 0
  },
- "generated_at": "2026-12-18T20:59:25Z",
+ "generated_at": "2026-12-18T22:04:05Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-18T20:59:25Z",
+  "at": "2026-12-18T22:04:04Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
@@ -21,19 +21,19 @@
   "requests": {
    "errors": {},
    "requests": {
+    "arcserver2.oconeesc.com": 24,
     "devsvcs.gastonianc.gov": 232,
-    "gis.berkeleycountysc.gov": 10,
-    "gis.buncombecounty.org": 8,
-    "gis.gastoncountync.gov": 18,
+    "gis.buncombecounty.org": 2,
     "gisweb.hendersoncountync.gov": 1,
-    "laurenscountygis.org": 47,
+    "laurenscountygis.org": 23,
     "maps.spartanburgcounty.org": 49,
-    "portal-nc.tylertech.cloud": 38,
+    "maps.wake.gov": 3,
+    "meckgis.mecklenburgcountync.gov": 80,
+    "portal-nc.tylertech.cloud": 31,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
-    "roster:cc.southernsoftware.com": 1,
     "roster:cherokee-so-sc.zuercherportal.com": 1,
-    "roster:hoke-so-nc.zuercherportal.com": 1,
+    "roster:injail.catawbacountync.gov": 1,
     "roster:laurens-911-sc.zuercherportal.com": 1,
     "roster:lexingtonsheriffsc.policetocitizen.com": 1,
     "roster:morgantonpdnc.policetocitizen.com": 1,
@@ -52,7 +52,7 @@
    "checked": 50,
    "unconfirmed": 50
   },
-  "seconds": 957,
+  "seconds": 1007,
   "selection": {
    "applies": 12079,
    "due_retry": 6,
@@ -72,14 +72,14 @@
    "bytes": 6625958,
    "file": "000.json",
    "rows": 5836,
-   "sha256": "c00232f5c86f1e2facb670c932487f5a45363408237c5eb7b0b29c7c36845fa8"
+   "sha256": "c0cd99ebd6b9ef80f05d587b7ddeaa0b7a5cda0dac764ff21b7f1fe02e7297e7"
   },
   {
    "bucket": 1,
    "bytes": 6932815,
    "file": "001.json",
    "rows": 6091,
-   "sha256": "4d453ab289887d302d341571ebdefb53fbb82c0caf1299f384246d2767c34bcc"
+   "sha256": "b39eb2dfac6e0153e2ba69f28e21abd0afa3efa15d000c3ec46a5d1ef26b01a1"
   }
  ],
  "signal": "code_enforcement",

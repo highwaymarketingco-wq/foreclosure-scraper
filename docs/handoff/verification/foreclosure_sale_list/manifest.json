@@ -8,12 +8,12 @@
   "unconfirmed": 79,
   "wall": 0
  },
- "generated_at": "2026-12-18T20:59:32Z",
+ "generated_at": "2026-12-18T22:04:11Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-18T20:59:32Z",
+  "at": "2026-12-18T22:04:11Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
@@ -21,19 +21,19 @@
   "requests": {
    "errors": {},
    "requests": {
+    "arcserver2.oconeesc.com": 24,
     "devsvcs.gastonianc.gov": 232,
-    "gis.berkeleycountysc.gov": 10,
-    "gis.buncombecounty.org": 8,
-    "gis.gastoncountync.gov": 18,
+    "gis.buncombecounty.org": 2,
     "gisweb.hendersoncountync.gov": 1,
-    "laurenscountygis.org": 47,
+    "laurenscountygis.org": 23,
     "maps.spartanburgcounty.org": 49,
-    "portal-nc.tylertech.cloud": 38,
+    "maps.wake.gov": 3,
+    "meckgis.mecklenburgcountync.gov": 80,
+    "portal-nc.tylertech.cloud": 31,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
-    "roster:cc.southernsoftware.com": 1,
     "roster:cherokee-so-sc.zuercherportal.com": 1,
-    "roster:hoke-so-nc.zuercherportal.com": 1,
+    "roster:injail.catawbacountync.gov": 1,
     "roster:laurens-911-sc.zuercherportal.com": 1,
     "roster:lexingtonsheriffsc.policetocitizen.com": 1,
     "roster:morgantonpdnc.policetocitizen.com": 1,
@@ -52,14 +52,14 @@
    "checked": 50,
    "unconfirmed": 50
   },
-  "seconds": 957,
+  "seconds": 1007,
   "selection": {
    "applies": 575,
    "due_new": 125,
    "due_retry": 79,
-   "due_ttl": 321,
+   "due_ttl": 322,
    "not_due_retry": 1,
-   "not_due_ttl": 49
+   "not_due_ttl": 48
   },
   "source": null,
   "tier": null
@@ -73,7 +73,7 @@
    "bytes": 570173,
    "file": "000.json",
    "rows": 452,
-   "sha256": "923283838ed8e2312ec176e1b01a48313294addcab0b526112e59e050d94cc81"
+   "sha256": "c30b9869c539861bb23993aed099a7c003da245d646072c5ae27b2131c60f03d"
   }
  ],
  "signal": "foreclosure_sale_list",
