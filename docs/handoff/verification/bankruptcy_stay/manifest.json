@@ -8,31 +8,27 @@
   "unconfirmed": 189,
   "wall": 0
  },
- "generated_at": "2026-12-18T11:18:21Z",
+ "generated_at": "2026-12-18T11:46:04Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-18T11:18:21Z",
+  "at": "2026-12-18T11:46:04Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
   "recheck_only": false,
   "requests": {
-   "errors": {
-    "gis.buncombecounty.org": 10
-   },
+   "errors": {},
    "requests": {
     "devsvcs.gastonianc.gov": 165,
-    "gis.berkeleycountysc.gov": 10,
-    "gis.buncombecounty.org": 11,
-    "gis.gastoncountync.gov": 16,
-    "gis.lincolncountync.gov": 13,
-    "gis.rutherfordcountync.gov": 4,
-    "gisweb.hendersoncountync.gov": 10,
-    "laurenscountygis.org": 6,
+    "gis.berkeleycountysc.gov": 9,
+    "gis.buncombecounty.org": 8,
+    "gis.gastoncountync.gov": 25,
+    "gis.rutherfordcountync.gov": 3,
+    "gisweb.hendersoncountync.gov": 6,
     "maps.spartanburgcounty.org": 49,
-    "portal-nc.tylertech.cloud": 33,
+    "portal-nc.tylertech.cloud": 32,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
     "roster:cherokee-so-sc.zuercherportal.com": 1,
@@ -43,7 +39,9 @@
     "roster:pickens-so-sc.zuercherportal.com": 1,
     "roster:rowancountync.policetocitizen.com": 1,
     "roster:union-so-sc.zuercherportal.com": 1,
-    "services.nconemap.gov": 49,
+    "services.nconemap.gov": 27,
+    "tax.buncombenc.gov": 1,
+    "vt.ncsbe.gov": 3,
     "www.courtlistener.com": 2
    }
   },
@@ -51,7 +49,7 @@
    "checked": 7,
    "unconfirmed": 7
   },
-  "seconds": 910,
+  "seconds": 820,
   "selection": {
    "applies": 463,
    "due_ttl": 7,
@@ -70,7 +68,7 @@
    "bytes": 688563,
    "file": "000.json",
    "rows": 572,
-   "sha256": "14951bc30dde54a84f66fbcfe2dba739c62030753ce40b8adef007483c248fce"
+   "sha256": "de68114f5db8c1172af8692dab3c70de1d43738e4894d24fa3e491134c81b7d9"
   }
  ],
  "signal": "bankruptcy_stay",
