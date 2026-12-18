@@ -8,12 +8,12 @@
   "unconfirmed": 189,
   "wall": 0
  },
- "generated_at": "2026-12-18T07:22:36Z",
+ "generated_at": "2026-12-18T07:58:14Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-18T07:22:36Z",
+  "at": "2026-12-18T07:58:14Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
@@ -21,18 +21,18 @@
   "requests": {
    "errors": {},
    "requests": {
-    "devsvcs.gastonianc.gov": 170,
+    "devsvcs.gastonianc.gov": 162,
     "gis.buncombecounty.org": 8,
-    "gis.nhcgov.com": 35,
+    "gis.nhcgov.com": 79,
     "gisweb.hendersoncountync.gov": 1,
     "maps.spartanburgcounty.org": 49,
     "portal-nc.tylertech.cloud": 32,
+    "rockhillgis.cityofrockhill.com": 3,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
     "roster:cherokee-so-sc.zuercherportal.com": 1,
     "roster:laurens-911-sc.zuercherportal.com": 1,
     "roster:lexingtonsheriffsc.policetocitizen.com": 1,
-    "roster:mecksheriffweb.mecklenburgcountync.gov": 1,
     "roster:oconee-so-sc.zuercherportal.com": 1,
     "roster:onlineservices.cabarruscounty.us": 1,
     "roster:pickens-so-sc.zuercherportal.com": 1,
@@ -48,7 +48,7 @@
    "checked": 7,
    "unconfirmed": 7
   },
-  "seconds": 912,
+  "seconds": 921,
   "selection": {
    "applies": 463,
    "due_ttl": 7,
@@ -67,7 +67,7 @@
    "bytes": 688563,
    "file": "000.json",
    "rows": 572,
-   "sha256": "e1b204751941e0f2e9e8e0be03a90b44eceb71ef00489788fae0bf79f998fab9"
+   "sha256": "07ef1cd63909f11acc38c758a689d04e0231c00354f512c3e82b6eafd94c8ce6"
   }
  ],
  "signal": "bankruptcy_stay",
