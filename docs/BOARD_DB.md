@@ -103,11 +103,20 @@ file, so it only happens once, but a fresh checkout hits it on its first write.
    This regenerates `docs/listings_part_*.json.gz`, the detail sidecar, `run_meta.json` and the
    manifest from the database in one streamed pass (3.9 minutes at 1.15M rows).
 
+   For cron, `scripts/board_db_publish.sh --every 60 -- <publish command>` does this under the
+   lock, skips the export when `docs/` is already current or was exported recently, and then
+   runs the publish command (an rsync, a git checkpoint) only if the export did not fail.
+   Anything that serves or copies `docs/` must go through it: with `BOARD_DB` on, `docs/`
+   changes only when exported.
+
 5. Check on it any time:
 
    ```bash
    BOARD_DB=$BOARD_DB .venv/bin/python scripts/board_db.py status
    ```
+
+   `unexported_writes` is how many database writes `docs/` lacks. `--alert-after MINUTES` exits 1
+   with an ALERT line once `docs/` has been behind for longer than that, for a cron alert.
 
 ## Other machines
 

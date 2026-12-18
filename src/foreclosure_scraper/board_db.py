@@ -241,6 +241,35 @@ def _bump(conn) -> None:
         _SEEN_SEQ[key] = before + 1
 
 
+def _mark_files_current(conn, seq: int) -> None:
+    """Record that docs/ now holds the board as of write `seq` (after an import or export)."""
+    set_meta(conn, "files_seq", seq)
+    set_meta(conn, "files_at", time.time())
+
+
+def files_lag(conn=None) -> dict:
+    """How far the published files in docs/ are behind the database.
+
+    unexported_writes: database writes since the files were last imported or exported (0 means
+    the files are current). files_at: when that was (epoch seconds, None if unknown). A
+    database made before this was tracked reports every write as unexported until its next
+    export, so the first check after upgrading errs toward exporting."""
+    own = conn is None
+    conn = conn or connect()
+    try:
+        seq = _seq(conn)
+        files_seq = get_meta(conn, "files_seq")
+        files_at = get_meta(conn, "files_at")
+        last = get_meta(conn, "last_write")
+    finally:
+        if own:
+            conn.close()
+    return {"write_seq": seq,
+            "unexported_writes": seq - int(files_seq) if files_seq is not None else seq,
+            "files_at": float(files_at) if files_at is not None else None,
+            "last_write": float(last) if last is not None else None}
+
+
 def _sig_hash(sig) -> int:
     b = hashlib.blake2b(_ENC.encode(sig).encode("utf-8"), digest_size=8).digest()
     return int.from_bytes(b, "big", signed=True)
@@ -349,6 +378,7 @@ def _replace_from_docs(conn, docs: Path, *, progress=None) -> int:
     set_meta(conn, "imported_rows", n)
     set_meta(conn, "files_sha", _manifest_sha(docs))
     _bump(conn)
+    _mark_files_current(conn, _seq(conn))
     return n
 
 
@@ -618,6 +648,7 @@ def export_to_docs(docs: Path | str, summary: dict | None = None, *,
                 f"(scripts/board_db.py setup --force), or export with --force to discard it.")
         conn.execute("BEGIN")  # one read snapshot (WAL): writers carry on, export stays consistent
         try:
+            snap_seq = _seq(conn)  # first read: the snapshot the export streams from
             n = count(conn)
             with files_writer():
                 stats = wa.write_board_stream(docs, iter_records(conn=conn),
@@ -627,6 +658,7 @@ def export_to_docs(docs: Path | str, summary: dict | None = None, *,
             conn.execute("COMMIT")
         with write_txn(conn):
             set_meta(conn, "files_sha", _manifest_sha(docs))
+            _mark_files_current(conn, snap_seq)
     return stats
 
 
