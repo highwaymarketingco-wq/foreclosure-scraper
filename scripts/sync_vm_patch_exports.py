@@ -23,6 +23,8 @@ file there, independent of and never blocking its normal local board write. This
   2. replays each one's `patches` dict through patch_existing_rows() against THIS machine's
      current, origin-synced board, inside the normal board_lock(),
   3. commits + pushes the result the same way every other script in this session has,
+     With --merge, all pulled files are replayed in as few board writes as possible (one,
+     unless a file re-keys rows; see merge_payloads()), instead of one full write per file.
   4. on success, moves the VM-side files it consumed into patch_export/synced/ (never deletes
      outright -- a failed run leaves them in place to retry next time, a successful run keeps
      them around for audit rather than erasing history).
@@ -42,7 +44,9 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "src"))
 
-from foreclosure_scraper.web_artifact import board_lock, patch_existing_rows  # noqa: E402
+from foreclosure_scraper.web_artifact import (  # noqa: E402
+    _APPEND_SIG_FIELDS, board_lock, patch_existing_rows,
+)
 
 DEFAULT_VM_HOST = "opc@129.146.168.104"
 DEFAULT_SSH_KEY = str(Path.home() / ".ssh" / "oracle_vm_correct")
@@ -101,6 +105,69 @@ def apply_export(payload: dict, docs: Path, source_name: str) -> dict:
     return patch_existing_rows(patches, summary, docs_dir=docs)
 
 
+# Fields that feed Listing.dedupe_key(). A patch that sets one can change which row a LATER
+# patch's key matches, so merging across it would not equal replaying in order.
+_IDENTITY_FIELDS = frozenset(_APPEND_SIG_FIELDS)
+
+
+def _combine(old: dict, new: dict) -> dict:
+    """One key's patch after `old` then `new`, the same way patch_existing_rows() applies two
+    calls in a row: a dict "raw" shallow-merges into raw, every other field overwrites."""
+    out = dict(old)
+    if isinstance(new.get("raw"), dict):
+        raw = dict(old["raw"]) if isinstance(old.get("raw"), dict) else {}
+        raw.update(new["raw"])
+        out["raw"] = raw
+    for field, value in new.items():
+        if field != "raw":
+            out[field] = value
+    return out
+
+
+def merge_payloads(items: list[tuple[str, dict]]) -> list[tuple[str, dict]]:
+    """Fold consecutive export files into as few patch_existing_rows() calls as possible.
+
+    Replaying N files one at a time costs N full board rewrites on a file board. A spoke VM on
+    BOARD_DB saves in seconds, so it produces many small files; replayed one by one they would
+    move the slow part onto this machine. Merging gives the same rows in ONE rewrite.
+
+    Files stay in order. A file whose patches set an identity field (_IDENTITY_FIELDS) is
+    replayed alone, between the merged runs before and after it, so re-keyed rows match
+    exactly as they would have one file at a time."""
+    batches: list[tuple[str, dict]] = []
+    run: list[tuple[str, dict]] = []
+
+    def flush():
+        if not run:
+            return
+        if len(run) == 1:
+            batches.append(run[0])
+        else:
+            patches: dict = {}
+            for _, payload in run:
+                for key, upd in (payload.get("patches") or {}).items():
+                    patches[key] = _combine(patches.get(key, {}), upd)
+            name = f"{run[0][0]}..{run[-1][0]} ({len(run)} files)"
+            batches.append((name, {
+                "patches": patches,
+                "summary": {"vm_patch_sync_merged_files": len(run)},
+                "host": ",".join(sorted({str(p.get("host")) for _, p in run})),
+                "exported_at": run[-1][1].get("exported_at"),
+            }))
+        run.clear()
+
+    for name, payload in items:
+        rekeys = any(_IDENTITY_FIELDS & set(upd) for upd in (payload.get("patches") or {}).values()
+                     if isinstance(upd, dict))
+        if rekeys:
+            flush()
+            batches.append((name, payload))
+        else:
+            run.append((name, payload))
+    flush()
+    return batches
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--dry-run", action="store_true",
@@ -113,6 +180,9 @@ def main() -> int:
                      help="where to stage pulled files (default: a tmp dir under docs/../tmp)")
     ap.add_argument("--max-files", type=int, default=None,
                      help="cap how many export files to pull+apply this run (testing)")
+    ap.add_argument("--merge", action="store_true",
+                     help="replay all pulled files in as few board writes as possible (one, "
+                          "unless a file re-keys rows) instead of one full write per file")
     args = ap.parse_args()
 
     docs = REPO / "docs"
@@ -133,22 +203,28 @@ def main() -> int:
               "duplicate_key_matches": 0, "unsafe_identity_skipped": 0}
     applied_any = False
     lock = contextlib.nullcontext() if args.dry_run else board_lock(REPO, owner="sync_vm_patch_exports")
+    items: list[tuple[str, dict]] = []
+    for path in pulled:
+        try:
+            payload = json.loads(path.read_text())
+        except Exception as exc:  # noqa: BLE001 - one malformed export must not kill the run
+            print(f"  SKIP {path.name}: unreadable ({exc})")
+            continue
+        totals["files"] += 1
+        totals["patches"] += len(payload.get("patches") or {})
+        items.append((path.name, payload))
+    if args.dry_run:
+        for name, payload in items:
+            print(f"  {name}: {len(payload.get('patches') or {})} patch(es), "
+                  f"exported_at={payload.get('exported_at')} host={payload.get('host')}")
+    batches = merge_payloads(items) if args.merge else items
+    if args.merge:
+        print(f"merged {len(items)} file(s) into {len(batches)} board write(s)")
+
     with lock:
-        for path in pulled:
-            try:
-                payload = json.loads(path.read_text())
-            except Exception as exc:  # noqa: BLE001 - one malformed export must not kill the run
-                print(f"  SKIP {path.name}: unreadable ({exc})")
-                continue
-            patches = payload.get("patches") or {}
-            totals["files"] += 1
-            totals["patches"] += len(patches)
-            if args.dry_run:
-                print(f"  {path.name}: {len(patches)} patch(es), "
-                      f"exported_at={payload.get('exported_at')} host={payload.get('host')}")
-                continue
-            stats = apply_export(payload, docs, path.name)
-            print(f"  {path.name}: applied={stats['applied']} not_found={stats['not_found']} "
+        for name, payload in ([] if args.dry_run else batches):
+            stats = apply_export(payload, docs, name)
+            print(f"  {name}: applied={stats['applied']} not_found={stats['not_found']} "
                   f"dup={stats['duplicate_key_matches']} written={stats['written']}")
             totals["applied"] += stats["applied"]
             totals["not_found"] += stats["not_found"]
