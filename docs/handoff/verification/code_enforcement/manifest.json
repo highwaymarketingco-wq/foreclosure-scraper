@@ -8,12 +8,12 @@
   "unconfirmed": 38,
   "wall": 0
  },
- "generated_at": "2026-12-18T11:46:04Z",
+ "generated_at": "2026-12-18T12:41:04Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-18T11:46:04Z",
+  "at": "2026-12-18T12:41:04Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
@@ -22,13 +22,11 @@
    "errors": {},
    "requests": {
     "devsvcs.gastonianc.gov": 165,
-    "gis.berkeleycountysc.gov": 9,
     "gis.buncombecounty.org": 8,
-    "gis.gastoncountync.gov": 25,
-    "gis.rutherfordcountync.gov": 3,
-    "gisweb.hendersoncountync.gov": 6,
+    "gis.gastoncountync.gov": 66,
+    "gisweb.hendersoncountync.gov": 1,
     "maps.spartanburgcounty.org": 49,
-    "portal-nc.tylertech.cloud": 32,
+    "portal-nc.tylertech.cloud": 34,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
     "roster:cherokee-so-sc.zuercherportal.com": 1,
@@ -39,7 +37,6 @@
     "roster:pickens-so-sc.zuercherportal.com": 1,
     "roster:rowancountync.policetocitizen.com": 1,
     "roster:union-so-sc.zuercherportal.com": 1,
-    "services.nconemap.gov": 27,
     "tax.buncombenc.gov": 1,
     "vt.ncsbe.gov": 3,
     "www.courtlistener.com": 2
@@ -49,7 +46,7 @@
    "checked": 50,
    "unconfirmed": 50
   },
-  "seconds": 820,
+  "seconds": 777,
   "selection": {
    "applies": 12079,
    "due_ttl": 172,
@@ -68,14 +65,14 @@
    "bytes": 6624060,
    "file": "000.json",
    "rows": 5836,
-   "sha256": "f7fca8d5db74ec9ccdea322a8f865f7606d4fa3eba5c5a71c2d7ab69aff703d2"
+   "sha256": "497702e52ac1facaa70416b89f11bc971d8712573d7f596169989f93bf5f97f2"
   },
   {
    "bucket": 1,
    "bytes": 6929665,
    "file": "001.json",
    "rows": 6091,
-   "sha256": "04c3c1af6d3d8db35dbb3fe7bfc99152078218fcccc93e5976f68de81abd808f"
+   "sha256": "4d4b0fe43cd61954ee46eb361c169f77cf6916e8c8566b605c2d71f71d897e9d"
   }
  ],
  "signal": "code_enforcement",
