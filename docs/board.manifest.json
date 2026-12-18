@@ -1,25 +1,25 @@
 {
  "schema": "board-manifest-v1",
- "written_at": "2026-12-18T16:54:09.367008Z",
- "run_time": "2026-12-18T16:54:07.788211Z",
+ "written_at": "2026-12-18T20:58:35.559915Z",
+ "run_time": "2026-12-18T20:58:33.775976Z",
  "count": 985110,
  "detail_count": 985110,
  "slim_count": 968261,
  "shards": null,
  "files": {
   "listings.json": {
-   "bytes": 7525960661,
-   "sha256": "7aad88b7e6f1aac1a226c77eb2c121f258344160ef311dd137d1e4ee0fafb4c7",
+   "bytes": 7531631925,
+   "sha256": "05d7d6cbb4aaf319387246b75bb0fc7af28cc03b3c754d238d259beccf2e43ec",
    "records": 985110
   },
   "listings_detail.json": {
-   "bytes": 762314235,
-   "sha256": "6e3598aa2398fd72e4106526ba11050e6cd236bc5666f0e8847d913df1bf2f0f",
+   "bytes": 805298872,
+   "sha256": "8dc29183825bce9cbe68bcde8d2bb05e50803a581078cde81fc4f6660e3c8ebe",
    "records": 985110
   },
   "listings_detail.json.gz": {
-   "bytes": 50510524,
-   "sha256": "3614a609abb59207ee7110baa374d89af8ea6755706f936fbef2ab97fb6a78e5",
+   "bytes": 52483617,
+   "sha256": "62678464bd044c17f0b36ab3ca07e85b24f2b16cb8ca688c5cf525e0c0716eb6",
    "records": 985110
   },
   "listings_slim.json": {
@@ -34,11 +34,11 @@
   },
   "run_meta.json": {
    "bytes": 57382,
-   "sha256": "59a8e8d85325568eccc913c1af7cae49db58dd4539e6b131e178961317741a2f"
+   "sha256": "9cba7005a7914354c4319fb4ca7ea1c0db2f3ae143f55b73b4f32497eb9ba322"
   },
   "listings_part_000.json.gz": {
    "bytes": 17859947,
-   "sha256": "ab08f0b3f42a815e0c30becc375014fc7934c347f001148470ae1947de6d15bc",
+   "sha256": "b5505b665c77c08f1ce3415dd87d07d803f7b7e77fbde9f6281da1f776e0f948",
    "records": 12500,
    "start": 0,
    "end": 12500
@@ -79,29 +79,29 @@
    "end": 75000
   },
   "listings_part_006.json.gz": {
-   "bytes": 10932259,
-   "sha256": "a886aeb6a079efd119559b0974195f91cb863ec6e55fb3b75a994a512523b2e4",
+   "bytes": 10932275,
+   "sha256": "49bf641fd1ce8ef09e82c76d0dc12b9500ae55b0dbad0a2e195d53326125526d",
    "records": 12500,
    "start": 75000,
    "end": 87500
   },
   "listings_part_007.json.gz": {
-   "bytes": 11468540,
-   "sha256": "295aa5beac7b4cafb440dbcdd6bac3441625a89d2380750085fa43233083719c",
+   "bytes": 11469635,
+   "sha256": "f34651fda7dbb79ec2dd3811e192885b773a4cde74f234b47938f95606299901",
    "records": 12500,
    "start": 87500,
    "end": 100000
   },
   "listings_part_008.json.gz": {
-   "bytes": 8564591,
-   "sha256": "ae8c1dba97f7fa79aa326cfabb063578aa951f3a405039def9dfa8dc05da6d55",
+   "bytes": 8582284,
+   "sha256": "a4800adfb8de4a4ab10b9fc9a1052a7fd7b2cc5eb68ad3aac33c1c0eada8ca14",
    "records": 12500,
    "start": 100000,
    "end": 112500
   },
   "listings_part_009.json.gz": {
-   "bytes": 11499628,
-   "sha256": "ef970cdfe7503ff07eef0b647fea0d8f299f23a41c9289d5c98c90aaa8d26205",
+   "bytes": 11499858,
+   "sha256": "6a3df6274771815f8c387c41ae8754ad4f2666b4292722bd77c20797edfa978c",
    "records": 12500,
    "start": 112500,
    "end": 125000
@@ -121,15 +121,15 @@
    "end": 150000
   },
   "listings_part_012.json.gz": {
-   "bytes": 5924350,
-   "sha256": "f4881e25f8c4fa133ae71444dbe4a3b00aeec456c05e806316c50233f1ad704b",
+   "bytes": 5924368,
+   "sha256": "083e57d2c84827373afb73f6cc2c34a2525b9396ccaeb8a772858beb373193e0",
    "records": 12500,
    "start": 150000,
    "end": 162500
   },
   "listings_part_013.json.gz": {
-   "bytes": 10585861,
-   "sha256": "01da65b3a263aedfd6ed6e23338c67c32a85eae39374be19c82499492a77fd71",
+   "bytes": 10588752,
+   "sha256": "c5a5929a92353394d436f3c0ff84d3a93fb50d5580f6ec18a199b71b099d4412",
    "records": 12500,
    "start": 162500,
    "end": 175000
@@ -142,8 +142,8 @@
    "end": 187500
   },
   "listings_part_015.json.gz": {
-   "bytes": 10532770,
-   "sha256": "0f68609823075a7b69038cc181641433c2452f2ecfefa2456bf6e989e9ef5b96",
+   "bytes": 10532789,
+   "sha256": "562fae898efa6f5ccf32643bcc1f49497397f25fe0b5515d7d071e9d0930ccd3",
    "records": 12500,
    "start": 187500,
    "end": 200000
@@ -212,8 +212,8 @@
    "end": 312500
   },
   "listings_part_025.json.gz": {
-   "bytes": 13521417,
-   "sha256": "1a9b49402bd27e2b0d8dab853f8a0e12a8cf1bb32b1bfe0ef1ac1ed3c1e436d5",
+   "bytes": 13521474,
+   "sha256": "f9cf6f5e3cedfb471f6e6c8ea4f38e2dac77382ef49fdc6a153e05a487485920",
    "records": 12500,
    "start": 312500,
    "end": 325000
@@ -254,8 +254,8 @@
    "end": 387500
   },
   "listings_part_031.json.gz": {
-   "bytes": 19422806,
-   "sha256": "941636a96972d47a26fbd9e4b6a640e13c2be14ccee9b7be5555d516e00d42d2",
+   "bytes": 19422857,
+   "sha256": "df885a367fa56a0270acdf39f4d7a6968981f2add52630c40f9de7a5f0f1efd0",
    "records": 12500,
    "start": 387500,
    "end": 400000
@@ -408,8 +408,8 @@
    "end": 662500
   },
   "listings_part_053.json.gz": {
-   "bytes": 5092384,
-   "sha256": "fcd879526b51c3fa8e36b8fad90f08a77944ceddf80199d1e92da16afdbd1cf8",
+   "bytes": 5126158,
+   "sha256": "f400c6d6290f26695da1b714b7598221e85bb9bddae55fd7e67673b0bfdc073a",
    "records": 12500,
    "start": 662500,
    "end": 675000
@@ -429,15 +429,15 @@
    "end": 700000
   },
   "listings_part_056.json.gz": {
-   "bytes": 4688766,
-   "sha256": "7bce401ccf2eaf131f2fd537afb7441bd0ece05d6bbaaa483bb9169e097c0291",
+   "bytes": 4714003,
+   "sha256": "08ecf99d641d1b5157076342302fed5c45934bb89562d30bd93eb8ebe8623e1f",
    "records": 12500,
    "start": 700000,
    "end": 712500
   },
   "listings_part_057.json.gz": {
-   "bytes": 4813633,
-   "sha256": "e11337793a5702833621b85b47d65a131bcf512714c381bd885017e5eed30a85",
+   "bytes": 4846780,
+   "sha256": "fded05614ad94b70b7ac7803920741f2201fc3f52d33ae15c5503ca4098cd930",
    "records": 12500,
    "start": 712500,
    "end": 725000
@@ -576,8 +576,8 @@
    "end": 962500
   },
   "listings_part_077.json.gz": {
-   "bytes": 2457244,
-   "sha256": "71add25c68f28c18f6a7379e084765b6d3ecde0e7fb38ecc983b15f9d3b3bb8c",
+   "bytes": 2457425,
+   "sha256": "87572d736bd8021754fe5675fc7bb34ed25151d42feabe8898d529273b6656a4",
    "records": 12500,
    "start": 962500,
    "end": 975000
@@ -4563,7 +4563,7 @@
     "end": 12500,
     "records": 12500,
     "bytes": 17859947,
-    "sha256": "ab08f0b3f42a815e0c30becc375014fc7934c347f001148470ae1947de6d15bc"
+    "sha256": "b5505b665c77c08f1ce3415dd87d07d803f7b7e77fbde9f6281da1f776e0f948"
    },
    {
     "name": "listings_part_001.json.gz",
@@ -4610,32 +4610,32 @@
     "start": 75000,
     "end": 87500,
     "records": 12500,
-    "bytes": 10932259,
-    "sha256": "a886aeb6a079efd119559b0974195f91cb863ec6e55fb3b75a994a512523b2e4"
+    "bytes": 10932275,
+    "sha256": "49bf641fd1ce8ef09e82c76d0dc12b9500ae55b0dbad0a2e195d53326125526d"
    },
    {
     "name": "listings_part_007.json.gz",
     "start": 87500,
     "end": 100000,
     "records": 12500,
-    "bytes": 11468540,
-    "sha256": "295aa5beac7b4cafb440dbcdd6bac3441625a89d2380750085fa43233083719c"
+    "bytes": 11469635,
+    "sha256": "f34651fda7dbb79ec2dd3811e192885b773a4cde74f234b47938f95606299901"
    },
    {
     "name": "listings_part_008.json.gz",
     "start": 100000,
     "end": 112500,
     "records": 12500,
-    "bytes": 8564591,
-    "sha256": "ae8c1dba97f7fa79aa326cfabb063578aa951f3a405039def9dfa8dc05da6d55"
+    "bytes": 8582284,
+    "sha256": "a4800adfb8de4a4ab10b9fc9a1052a7fd7b2cc5eb68ad3aac33c1c0eada8ca14"
    },
    {
     "name": "listings_part_009.json.gz",
     "start": 112500,
     "end": 125000,
     "records": 12500,
-    "bytes": 11499628,
-    "sha256": "ef970cdfe7503ff07eef0b647fea0d8f299f23a41c9289d5c98c90aaa8d26205"
+    "bytes": 11499858,
+    "sha256": "6a3df6274771815f8c387c41ae8754ad4f2666b4292722bd77c20797edfa978c"
    },
    {
     "name": "listings_part_010.json.gz",
@@ -4658,16 +4658,16 @@
     "start": 150000,
     "end": 162500,
     "records": 12500,
-    "bytes": 5924350,
-    "sha256": "f4881e25f8c4fa133ae71444dbe4a3b00aeec456c05e806316c50233f1ad704b"
+    "bytes": 5924368,
+    "sha256": "083e57d2c84827373afb73f6cc2c34a2525b9396ccaeb8a772858beb373193e0"
    },
    {
     "name": "listings_part_013.json.gz",
     "start": 162500,
     "end": 175000,
     "records": 12500,
-    "bytes": 10585861,
-    "sha256": "01da65b3a263aedfd6ed6e23338c67c32a85eae39374be19c82499492a77fd71"
+    "bytes": 10588752,
+    "sha256": "c5a5929a92353394d436f3c0ff84d3a93fb50d5580f6ec18a199b71b099d4412"
    },
    {
     "name": "listings_part_014.json.gz",
@@ -4682,8 +4682,8 @@
     "start": 187500,
     "end": 200000,
     "records": 12500,
-    "bytes": 10532770,
-    "sha256": "0f68609823075a7b69038cc181641433c2452f2ecfefa2456bf6e989e9ef5b96"
+    "bytes": 10532789,
+    "sha256": "562fae898efa6f5ccf32643bcc1f49497397f25fe0b5515d7d071e9d0930ccd3"
    },
    {
     "name": "listings_part_016.json.gz",
@@ -4762,8 +4762,8 @@
     "start": 312500,
     "end": 325000,
     "records": 12500,
-    "bytes": 13521417,
-    "sha256": "1a9b49402bd27e2b0d8dab853f8a0e12a8cf1bb32b1bfe0ef1ac1ed3c1e436d5"
+    "bytes": 13521474,
+    "sha256": "f9cf6f5e3cedfb471f6e6c8ea4f38e2dac77382ef49fdc6a153e05a487485920"
    },
    {
     "name": "listings_part_026.json.gz",
@@ -4810,8 +4810,8 @@
     "start": 387500,
     "end": 400000,
     "records": 12500,
-    "bytes": 19422806,
-    "sha256": "941636a96972d47a26fbd9e4b6a640e13c2be14ccee9b7be5555d516e00d42d2"
+    "bytes": 19422857,
+    "sha256": "df885a367fa56a0270acdf39f4d7a6968981f2add52630c40f9de7a5f0f1efd0"
    },
    {
     "name": "listings_part_032.json.gz",
@@ -4986,8 +4986,8 @@
     "start": 662500,
     "end": 675000,
     "records": 12500,
-    "bytes": 5092384,
-    "sha256": "fcd879526b51c3fa8e36b8fad90f08a77944ceddf80199d1e92da16afdbd1cf8"
+    "bytes": 5126158,
+    "sha256": "f400c6d6290f26695da1b714b7598221e85bb9bddae55fd7e67673b0bfdc073a"
    },
    {
     "name": "listings_part_054.json.gz",
@@ -5010,16 +5010,16 @@
     "start": 700000,
     "end": 712500,
     "records": 12500,
-    "bytes": 4688766,
-    "sha256": "7bce401ccf2eaf131f2fd537afb7441bd0ece05d6bbaaa483bb9169e097c0291"
+    "bytes": 4714003,
+    "sha256": "08ecf99d641d1b5157076342302fed5c45934bb89562d30bd93eb8ebe8623e1f"
    },
    {
     "name": "listings_part_057.json.gz",
     "start": 712500,
     "end": 725000,
     "records": 12500,
-    "bytes": 4813633,
-    "sha256": "e11337793a5702833621b85b47d65a131bcf512714c381bd885017e5eed30a85"
+    "bytes": 4846780,
+    "sha256": "fded05614ad94b70b7ac7803920741f2201fc3f52d33ae15c5503ca4098cd930"
    },
    {
     "name": "listings_part_058.json.gz",
@@ -5178,8 +5178,8 @@
     "start": 962500,
     "end": 975000,
     "records": 12500,
-    "bytes": 2457244,
-    "sha256": "71add25c68f28c18f6a7379e084765b6d3ecde0e7fb38ecc983b15f9d3b3bb8c"
+    "bytes": 2457425,
+    "sha256": "87572d736bd8021754fe5675fc7bb34ed25151d42feabe8898d529273b6656a4"
    },
    {
     "name": "listings_part_078.json.gz",
