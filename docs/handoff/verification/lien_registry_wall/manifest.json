@@ -3,47 +3,51 @@
  "counts": {
   "confirmed": 0,
   "refuted": 0,
-  "rows": 28110,
+  "rows": 28160,
   "stale": 0,
   "unconfirmed": 0,
-  "wall": 28110
+  "wall": 28160
  },
- "generated_at": "2026-12-18T03:05:16Z",
+ "generated_at": "2026-12-18T03:31:49Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-18T03:05:15Z",
+  "at": "2026-12-18T03:31:48Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
   "recheck_only": false,
   "requests": {
    "errors": {
-    "roster:kershaw-so-sc.zuercherportal.com": 1
+    "roster:kershaw-so-sc.zuercherportal.com": 1,
+    "roster:lexingtonsheriffsc.policetocitizen.com": 1
    },
    "requests": {
     "devsvcs.gastonianc.gov": 53,
-    "gis.buncombecounty.org": 99,
-    "gis.gastoncountync.gov": 49,
+    "gis.buncombecounty.org": 106,
+    "gis.gastoncountync.gov": 1,
     "gisweb.hendersoncountync.gov": 1,
     "maps.spartanburgcounty.org": 49,
-    "portal-nc.tylertech.cloud": 34,
+    "portal-nc.tylertech.cloud": 35,
     "roster:anderson-so-sc.zuercherportal.com": 1,
-    "roster:bookings.darlingtonsheriff.org": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
+    "roster:cc.southernsoftware.com": 1,
     "roster:cherokee-so-sc.zuercherportal.com": 1,
-    "roster:inmate.lancastercountysc.net": 1,
+    "roster:cumberlandsheriffnc.gov": 1,
+    "roster:forsythsheriffnc.policetocitizen.com": 1,
+    "roster:hoke-so-nc.zuercherportal.com": 1,
     "roster:kershaw-so-sc.zuercherportal.com": 1,
     "roster:laurens-911-sc.zuercherportal.com": 1,
     "roster:lexingtonsheriffsc.policetocitizen.com": 1,
+    "roster:mecksheriffweb.mecklenburgcountync.gov": 1,
     "roster:oconee-so-sc.zuercherportal.com": 1,
     "roster:onlineservices.cabarruscounty.us": 1,
     "roster:pickens-so-sc.zuercherportal.com": 1,
     "roster:rowancountync.policetocitizen.com": 1,
-    "roster:tepsweb.cityofgastonia.com": 1,
     "roster:union-so-sc.zuercherportal.com": 1,
-    "roster:www.horrycountysc.gov": 1,
+    "roster:wakeso.policetocitizen.com": 1,
+    "services3.arcgis.com": 48,
     "tax.buncombenc.gov": 1,
     "vt.ncsbe.gov": 3,
     "www.courtlistener.com": 2
@@ -53,47 +57,46 @@
    "checked": 50,
    "wall": 50
   },
-  "seconds": 778,
+  "seconds": 846,
   "selection": {
    "applies": 66624,
-   "due_new": 37906,
-   "not_due_ttl": 28718,
-   "same_property_queued": 1
+   "due_new": 37855,
+   "not_due_ttl": 28769
   },
   "source": null,
   "tier": null
  },
- "rows": 28110,
+ "rows": 28160,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 6401886,
+   "bytes": 6414277,
    "file": "000.json",
-   "rows": 7148,
-   "sha256": "b15edb0bc1f695e7d8a06e902bd43cd048f695abbe3f377ce9af7117f260933d"
+   "rows": 7162,
+   "sha256": "f6393194d6de180d3f98a6ad9849203f44a3ea632e01bad67b99d652aaa876f8"
   },
   {
    "bucket": 1,
-   "bytes": 6356208,
+   "bytes": 6369296,
    "file": "001.json",
-   "rows": 7102,
-   "sha256": "06a56bb14d7123d7c96b3647d3bfb48aedc175dbf5529ba07434b963eb596273"
+   "rows": 7117,
+   "sha256": "2e8e1283db10f64a97019d3d3740a0fb9f2b583f2d493870e9cdcf5716b7f8aa"
   },
   {
    "bucket": 2,
-   "bytes": 6120606,
+   "bytes": 6131091,
    "file": "002.json",
-   "rows": 6837,
-   "sha256": "ee90020c2df7205bf8625c725d28fa07eb6bbffbfa4b91857f576ed75847334a"
+   "rows": 6849,
+   "sha256": "3da12eb06dd2b37c1d52a49cc31503e9d9db20ae25610db1f8960c8dbf34aae3"
   },
   {
    "bucket": 3,
-   "bytes": 6288982,
+   "bytes": 6296959,
    "file": "003.json",
-   "rows": 7023,
-   "sha256": "bc427075c40496c1e8b548d574f240b8717c5470903610409e4906764c034938"
+   "rows": 7032,
+   "sha256": "a143e3d2f6c03806f61c00d6711428f08bb611cecf81223a35ae9563cf70dc39"
   }
  ],
  "signal": "lien_registry_wall",

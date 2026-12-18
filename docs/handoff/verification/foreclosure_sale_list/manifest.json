@@ -8,42 +8,46 @@
   "unconfirmed": 79,
   "wall": 0
  },
- "generated_at": "2026-12-18T03:05:14Z",
+ "generated_at": "2026-12-18T03:31:45Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-18T03:05:14Z",
+  "at": "2026-12-18T03:31:45Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
   "recheck_only": false,
   "requests": {
    "errors": {
-    "roster:kershaw-so-sc.zuercherportal.com": 1
+    "roster:kershaw-so-sc.zuercherportal.com": 1,
+    "roster:lexingtonsheriffsc.policetocitizen.com": 1
    },
    "requests": {
     "devsvcs.gastonianc.gov": 53,
-    "gis.buncombecounty.org": 99,
-    "gis.gastoncountync.gov": 49,
+    "gis.buncombecounty.org": 106,
+    "gis.gastoncountync.gov": 1,
     "gisweb.hendersoncountync.gov": 1,
     "maps.spartanburgcounty.org": 49,
-    "portal-nc.tylertech.cloud": 34,
+    "portal-nc.tylertech.cloud": 35,
     "roster:anderson-so-sc.zuercherportal.com": 1,
-    "roster:bookings.darlingtonsheriff.org": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
+    "roster:cc.southernsoftware.com": 1,
     "roster:cherokee-so-sc.zuercherportal.com": 1,
-    "roster:inmate.lancastercountysc.net": 1,
+    "roster:cumberlandsheriffnc.gov": 1,
+    "roster:forsythsheriffnc.policetocitizen.com": 1,
+    "roster:hoke-so-nc.zuercherportal.com": 1,
     "roster:kershaw-so-sc.zuercherportal.com": 1,
     "roster:laurens-911-sc.zuercherportal.com": 1,
     "roster:lexingtonsheriffsc.policetocitizen.com": 1,
+    "roster:mecksheriffweb.mecklenburgcountync.gov": 1,
     "roster:oconee-so-sc.zuercherportal.com": 1,
     "roster:onlineservices.cabarruscounty.us": 1,
     "roster:pickens-so-sc.zuercherportal.com": 1,
     "roster:rowancountync.policetocitizen.com": 1,
-    "roster:tepsweb.cityofgastonia.com": 1,
     "roster:union-so-sc.zuercherportal.com": 1,
-    "roster:www.horrycountysc.gov": 1,
+    "roster:wakeso.policetocitizen.com": 1,
+    "services3.arcgis.com": 48,
     "tax.buncombenc.gov": 1,
     "vt.ncsbe.gov": 3,
     "www.courtlistener.com": 2
@@ -53,7 +57,7 @@
    "checked": 50,
    "unconfirmed": 50
   },
-  "seconds": 778,
+  "seconds": 846,
   "selection": {
    "applies": 575,
    "due_new": 125,
@@ -74,7 +78,7 @@
    "bytes": 569660,
    "file": "000.json",
    "rows": 452,
-   "sha256": "4971321d9761cf98ffb0f6072d17ed4cfa09619952341e10a57f6c7f270470ae"
+   "sha256": "a6840ff783486e617e8b46cce5d02611a03b96661ab774ee2bb8e813217f57b5"
   }
  ],
  "signal": "foreclosure_sale_list",
