@@ -1,50 +1,50 @@
 {
  "buckets": 4,
  "counts": {
-  "confirmed": 31970,
+  "confirmed": 32019,
   "refuted": 99,
-  "rows": 33565,
+  "rows": 33614,
   "stale": 1225,
   "unconfirmed": 271,
   "wall": 0
  },
- "generated_at": "2026-12-18T00:59:21Z",
+ "generated_at": "2026-12-18T01:29:41Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-18T00:59:19Z",
+  "at": "2026-12-18T01:29:39Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
   "recheck_only": false,
   "requests": {
    "errors": {
+    "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:kershaw-so-sc.zuercherportal.com": 1
    },
    "requests": {
     "devsvcs.gastonianc.gov": 53,
     "gis.buncombecounty.org": 2,
-    "gis.rutherfordcountync.gov": 44,
+    "gis.rutherfordcountync.gov": 30,
     "gisweb.hendersoncountync.gov": 1,
     "maps.spartanburgcounty.org": 49,
-    "portal-nc.tylertech.cloud": 35,
+    "portal-nc.tylertech.cloud": 29,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
     "roster:cherokee-so-sc.zuercherportal.com": 1,
-    "roster:forsythsheriffnc.policetocitizen.com": 1,
+    "roster:cumberlandsheriffnc.gov": 1,
+    "roster:guilfordcountysheriff.policetocitizen.com": 1,
     "roster:kershaw-so-sc.zuercherportal.com": 1,
     "roster:laurens-911-sc.zuercherportal.com": 1,
     "roster:lexingtonsheriffsc.policetocitizen.com": 1,
-    "roster:mecksheriffweb.mecklenburgcountync.gov": 1,
     "roster:oconee-so-sc.zuercherportal.com": 1,
     "roster:onlineservices.cabarruscounty.us": 1,
-    "roster:p2c.lincolnsheriff.org": 1,
+    "roster:p2c.nhcgov.com": 1,
     "roster:pickens-so-sc.zuercherportal.com": 1,
     "roster:rowancountync.policetocitizen.com": 1,
-    "roster:tepsweb.cityofgastonia.com": 1,
     "roster:union-so-sc.zuercherportal.com": 1,
-    "roster:www2.dconc.gov": 1,
+    "roster:www2.co.davidson.nc.us": 1,
     "services3.arcgis.com": 52,
     "tax.buncombenc.gov": 1,
     "vt.ncsbe.gov": 3,
@@ -56,51 +56,51 @@
    "confirmed": 49,
    "unconfirmed": 1
   },
-  "seconds": 683,
+  "seconds": 719,
   "selection": {
    "applies": 141375,
-   "due_new": 106727,
+   "due_new": 106678,
    "due_retry": 398,
    "due_ttl": 79,
    "due_version": 1,
    "not_due_retry": 52,
-   "not_due_ttl": 34118,
+   "not_due_ttl": 34167,
    "same_property_queued": 5
   },
   "source": null,
   "tier": null
  },
- "rows": 33565,
+ "rows": 33614,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 8119180,
+   "bytes": 8131243,
    "file": "000.json",
-   "rows": 8372,
-   "sha256": "3cc79f704352aa1c77dc1e475b5335c86d6552c056f39aedb8e641c9d49c7891"
+   "rows": 8385,
+   "sha256": "5f947eb8f42a230492f789072ffff030783cfd83e1d8724ae57c8069c69ed547"
   },
   {
    "bucket": 1,
-   "bytes": 8122499,
+   "bytes": 8132712,
    "file": "001.json",
-   "rows": 8401,
-   "sha256": "eefebe5a099d136ee0b13e926daf8e8fc2262423bd03bfbb234fb5867819b73e"
+   "rows": 8412,
+   "sha256": "84f57a27eec6dbe41fd96f470e28a676c9be164b804285a9b3361154d5038f56"
   },
   {
    "bucket": 2,
-   "bytes": 8136982,
+   "bytes": 8149976,
    "file": "002.json",
-   "rows": 8416,
-   "sha256": "320d9309b58dba0876e6e584953a88cedb1e05961e335de15198cfaa4a6fb9f2"
+   "rows": 8430,
+   "sha256": "36ce59629a39c3096841354d928c10abffedf07e432e3184c993e7cb1649f2a2"
   },
   {
    "bucket": 3,
-   "bytes": 8082926,
+   "bytes": 8093149,
    "file": "003.json",
-   "rows": 8376,
-   "sha256": "4c97ec7b4812def7cde9a3097bf5b78145016b8973425551ceca5ba217e30b8c"
+   "rows": 8387,
+   "sha256": "bb7d929a67438bcc15af6ccf8b927407d5ae7927c143da4680f0952274eecd72"
   }
  ],
  "signal": "elderly_disabled",
