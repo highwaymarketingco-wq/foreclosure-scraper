@@ -8,12 +8,12 @@
   "unconfirmed": 38,
   "wall": 0
  },
- "generated_at": "2026-12-18T06:27:07Z",
+ "generated_at": "2026-12-18T06:55:57Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-18T06:27:06Z",
+  "at": "2026-12-18T06:55:56Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
@@ -21,14 +21,13 @@
   "requests": {
    "errors": {},
    "requests": {
-    "devsvcs.gastonianc.gov": 53,
-    "gis.buncombecounty.org": 8,
-    "gis.lincolncountync.gov": 1,
-    "gis.nhcgov.com": 11,
-    "gis.rutherfordcountync.gov": 49,
+    "devsvcs.gastonianc.gov": 169,
+    "gis.buncombecounty.org": 9,
+    "gis.nhcgov.com": 3,
+    "gis.rutherfordcountync.gov": 31,
     "gisweb.hendersoncountync.gov": 1,
     "maps.spartanburgcounty.org": 49,
-    "portal-nc.tylertech.cloud": 27,
+    "portal-nc.tylertech.cloud": 29,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
     "roster:cherokee-so-sc.zuercherportal.com": 1,
@@ -39,23 +38,23 @@
     "roster:pickens-so-sc.zuercherportal.com": 1,
     "roster:rowancountync.policetocitizen.com": 1,
     "roster:union-so-sc.zuercherportal.com": 1,
+    "services.nconemap.gov": 18,
     "tax.buncombenc.gov": 1,
     "vt.ncsbe.gov": 3,
-    "webgis2.durhamnc.gov": 3,
     "www.courtlistener.com": 2
    }
   },
   "result": {
-   "checked": 25,
-   "confirmed": 3,
-   "unconfirmed": 22
+   "checked": 50,
+   "refuted": 1,
+   "unconfirmed": 49
   },
-  "seconds": 585,
+  "seconds": 782,
   "selection": {
    "applies": 12078,
-   "due_ttl": 25,
+   "due_ttl": 55,
    "not_due_retry": 44,
-   "not_due_ttl": 12009
+   "not_due_ttl": 11979
   },
   "source": null,
   "tier": null
@@ -66,17 +65,17 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 6614993,
+   "bytes": 6618098,
    "file": "000.json",
    "rows": 5836,
-   "sha256": "e84151eda6823b35d63900660a5ee2df427299fd3a24d07f0f591f1f480a00da"
+   "sha256": "1e281ee85be78c44e43f3d448ea8c0577d253f894698434d454a93b4bc062888"
   },
   {
    "bucket": 1,
-   "bytes": 6915252,
+   "bytes": 6920222,
    "file": "001.json",
    "rows": 6090,
-   "sha256": "a74f65d631f155e756405a4fdb00c6a1d05cce6295f07b09276c9968812ea570"
+   "sha256": "3665252b93448cb2f24a0bd8ffd8c8bac510237fd91cf83ec42a75b2318b9c1f"
   }
  ],
  "signal": "code_enforcement",

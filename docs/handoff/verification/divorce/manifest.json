@@ -3,17 +3,17 @@
  "counts": {
   "confirmed": 0,
   "refuted": 0,
-  "rows": 9597,
+  "rows": 9647,
   "stale": 0,
   "unconfirmed": 0,
-  "wall": 9597
+  "wall": 9647
  },
- "generated_at": "2026-12-18T06:27:11Z",
+ "generated_at": "2026-12-18T06:56:00Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-18T06:27:10Z",
+  "at": "2026-12-18T06:56:00Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
@@ -21,14 +21,13 @@
   "requests": {
    "errors": {},
    "requests": {
-    "devsvcs.gastonianc.gov": 53,
-    "gis.buncombecounty.org": 8,
-    "gis.lincolncountync.gov": 1,
-    "gis.nhcgov.com": 11,
-    "gis.rutherfordcountync.gov": 49,
+    "devsvcs.gastonianc.gov": 169,
+    "gis.buncombecounty.org": 9,
+    "gis.nhcgov.com": 3,
+    "gis.rutherfordcountync.gov": 31,
     "gisweb.hendersoncountync.gov": 1,
     "maps.spartanburgcounty.org": 49,
-    "portal-nc.tylertech.cloud": 27,
+    "portal-nc.tylertech.cloud": 29,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
     "roster:cherokee-so-sc.zuercherportal.com": 1,
@@ -39,9 +38,9 @@
     "roster:pickens-so-sc.zuercherportal.com": 1,
     "roster:rowancountync.policetocitizen.com": 1,
     "roster:union-so-sc.zuercherportal.com": 1,
+    "services.nconemap.gov": 18,
     "tax.buncombenc.gov": 1,
     "vt.ncsbe.gov": 3,
-    "webgis2.durhamnc.gov": 3,
     "www.courtlistener.com": 2
    }
   },
@@ -49,25 +48,25 @@
    "checked": 50,
    "wall": 50
   },
-  "seconds": 585,
+  "seconds": 782,
   "selection": {
-   "applies": 12514,
-   "due_new": 3843,
-   "not_due_ttl": 8671
+   "applies": 12779,
+   "due_new": 4058,
+   "not_due_ttl": 8721
   },
   "source": null,
   "tier": null
  },
- "rows": 9597,
+ "rows": 9647,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 8194137,
+   "bytes": 8234435,
    "file": "000.json",
-   "rows": 9597,
-   "sha256": "8a38d2219f1124711d3b6349b9fce78adbef662325d9e9badf86336d9c124577"
+   "rows": 9647,
+   "sha256": "54208c571ee38ae88f0720ef1e5cb5572f5faa4cfba6d5f52a2e5fc9e830f0e8"
   }
  ],
  "signal": "divorce",
