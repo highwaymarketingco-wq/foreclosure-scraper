@@ -8,27 +8,29 @@
   "unconfirmed": 286,
   "wall": 0
  },
- "generated_at": "2026-12-18T05:39:04Z",
+ "generated_at": "2026-12-18T06:02:36Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-18T05:39:04Z",
+  "at": "2026-12-18T06:02:35Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
   "recheck_only": false,
   "requests": {
-   "errors": {},
+   "errors": {
+    "roster:rowancountync.policetocitizen.com": 1
+   },
    "requests": {
     "devsvcs.gastonianc.gov": 53,
-    "gis.buncombecounty.org": 7,
+    "gis.buncombecounty.org": 8,
     "gis.lincolncountync.gov": 1,
-    "gis.nhcgov.com": 68,
-    "gis.rutherfordcountync.gov": 21,
+    "gis.nhcgov.com": 17,
+    "gis.rutherfordcountync.gov": 49,
     "gisweb.hendersoncountync.gov": 1,
     "maps.spartanburgcounty.org": 49,
-    "portal-nc.tylertech.cloud": 31,
+    "portal-nc.tylertech.cloud": 29,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
     "roster:cherokee-so-sc.zuercherportal.com": 1,
@@ -40,7 +42,6 @@
     "roster:pickens-so-sc.zuercherportal.com": 1,
     "roster:rowancountync.policetocitizen.com": 1,
     "roster:union-so-sc.zuercherportal.com": 1,
-    "services.nconemap.gov": 28,
     "tax.buncombenc.gov": 1,
     "vt.ncsbe.gov": 3,
     "webgis2.durhamnc.gov": 3,
@@ -51,12 +52,12 @@
    "checked": 50,
    "unconfirmed": 50
   },
-  "seconds": 685,
+  "seconds": 581,
   "selection": {
    "applies": 974,
-   "due_retry": 24,
+   "due_retry": 14,
    "due_ttl": 40,
-   "not_due_retry": 183,
+   "not_due_retry": 193,
    "not_due_ttl": 727
   },
   "source": null,
@@ -71,7 +72,7 @@
    "bytes": 2027303,
    "file": "000.json",
    "rows": 1227,
-   "sha256": "bf00fb94b6cd696071732ae59ae3fc5fdeb6daf01531ae0741c9be9801b92ddc"
+   "sha256": "56276f9b357c122209bf061f599dc4702a5427313c9c714e6ba7454a891a12c4"
   }
  ],
  "signal": "jail_booking",
