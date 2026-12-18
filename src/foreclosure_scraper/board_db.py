@@ -1,0 +1,637 @@
+"""The board as a SQLite database instead of one giant JSON file.
+
+WHY. Every patch_existing_rows()/append_new_rows() call on the file board streams and rewrites
+ALL rows (1M+), backs the whole board up, and re-gzips every part -- under one global lock that
+every machine queues on. Changing 1,000 rows costs the same as changing 1,000,000. Here a patch
+is an indexed UPDATE of just those rows: measured 0.3 s for 1,000 rows on the 637,669-row board
+at ~120 MB RSS.
+
+HOW IT IS SWITCHED ON. Set BOARD_DB to a database path, then run `scripts/board_db.py import`
+once. The database remembers which docs/ directory it was imported from; only calls aimed at
+THAT directory are routed here, so scratch boards in temp dirs (tests, dry runs) keep using
+files exactly as before. With BOARD_DB unset nothing in this module runs.
+
+WHAT IS ROUTED (see web_artifact.py, each marked "board_db route"):
+  * append_new_rows() / patch_existing_rows() -> this module's versions. Same arguments, same
+    return dict, same matching rules (dedupe_key() for patches, the full _append_*_sigs union
+    for appends, the url-key safety refusal). They do NOT need the board lock: each call is
+    one short database transaction, so several machines/processes can write at once.
+  * _iter_board_records() (and so read_board_records() and load_board()) and
+    board_stream.iter_board_rows*() -> read from the database.
+  * write_artifact() still writes files (it is the full-rescrape path); afterwards the
+    database is re-synced from what it wrote. Converting those scripts is the next step.
+
+PUBLISHING. The dashboard still reads docs/listings_part_*.json.gz. `scripts/board_db.py export`
+regenerates them from the database (one streamed pass) -- run it on a schedule, not per patch.
+
+STORAGE. One row per listing: the exact published record as JSON (lazy-detail keys included),
+plus indexed copies of the identity fields. raw.fema_disaster is stored once per distinct value
+in shared_blobs (175 distinct values were ~29% of all board bytes) and re-attached on read.
+"""
+from __future__ import annotations
+
+import collections
+import hashlib
+import json
+import os
+import sqlite3
+import time
+from contextlib import contextmanager
+from pathlib import Path
+from typing import Iterable, Iterator
+
+import structlog
+
+log = structlog.get_logger()
+
+ENV = "BOARD_DB"
+SCHEMA_VERSION = "1"
+SHARED_RAW_KEYS = ("fema_disaster",)
+# How long a writer waits for another writer's transaction (the old lock's --wait 1800).
+BUSY_SECONDS = int(os.environ.get("BOARD_DB_BUSY_SECONDS", "1800"))
+
+_SCHEMA = """
+CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT);
+CREATE TABLE IF NOT EXISTS listings (
+  id          INTEGER PRIMARY KEY,      -- board order
+  dedupe_key  TEXT,                     -- Listing.dedupe_key() of the identity fields
+  state       TEXT,
+  county      TEXT,
+  source      TEXT,
+  parcel_id   TEXT,
+  shared_refs TEXT,                     -- {"fema_disaster": "<ref>"} or NULL
+  doc         TEXT NOT NULL,            -- the published record, JSON
+  updated_at  REAL
+);
+CREATE INDEX IF NOT EXISTS ix_listings_key    ON listings(dedupe_key);
+CREATE INDEX IF NOT EXISTS ix_listings_county ON listings(state, county);
+CREATE INDEX IF NOT EXISTS ix_listings_source ON listings(source);
+CREATE TABLE IF NOT EXISTS sigs (       -- same-property signatures, for append dedupe
+  sig        INTEGER NOT NULL,          -- 64-bit hash of one signature tuple
+  listing_id INTEGER NOT NULL,
+  PRIMARY KEY (sig, listing_id)
+) WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS ix_sigs_listing ON sigs(listing_id);
+CREATE TABLE IF NOT EXISTS shared_blobs (ref TEXT PRIMARY KEY, body TEXT NOT NULL);
+"""
+
+_ENC = json.JSONEncoder(ensure_ascii=False, default=str, separators=(",", ":"))
+
+
+# ---------------------------------------------------------------------------------------------
+# switching
+# ---------------------------------------------------------------------------------------------
+
+def db_path() -> Path | None:
+    v = os.environ.get(ENV, "").strip()
+    return Path(v).expanduser() if v else None
+
+
+def enabled() -> bool:
+    p = db_path()
+    return p is not None and p.exists()
+
+
+def _norm_docs(docs: Path | str) -> str:
+    return str(Path(docs).expanduser().resolve())
+
+
+_BOUND_CACHE: dict[str, str | None] = {}
+
+
+def bound_docs() -> str | None:
+    """The docs/ directory the configured database was imported from, or None."""
+    p = db_path()
+    if p is None or not p.exists():
+        return None
+    k = str(p)
+    if k not in _BOUND_CACHE:
+        with closing(connect(p)) as c:
+            _BOUND_CACHE[k] = get_meta(c, "docs_dir")
+    return _BOUND_CACHE[k]
+
+
+def routes(docs: Path | str) -> bool:
+    """True when calls aimed at `docs` must go to the database instead of the files."""
+    b = bound_docs()
+    return b is not None and b == _norm_docs(docs)
+
+
+def routes_path(path: Path | str) -> bool:
+    """routes() for a caller that names a board FILE (docs/listings.json(.gz)) not its dir."""
+    p = Path(path)
+    return routes(p if p.is_dir() else p.parent)
+
+
+# ---------------------------------------------------------------------------------------------
+# connection + helpers
+# ---------------------------------------------------------------------------------------------
+
+@contextmanager
+def closing(conn: sqlite3.Connection):
+    try:
+        yield conn
+    finally:
+        conn.close()
+
+
+def connect(path: Path | str | None = None) -> sqlite3.Connection:
+    p = Path(path) if path is not None else db_path()
+    if p is None:
+        raise RuntimeError(f"{ENV} is not set")
+    p.parent.mkdir(parents=True, exist_ok=True)
+    conn = sqlite3.connect(str(p), timeout=BUSY_SECONDS, isolation_level=None)
+    conn.execute("PRAGMA journal_mode=WAL")
+    conn.execute("PRAGMA synchronous=NORMAL")
+    conn.execute(f"PRAGMA busy_timeout={BUSY_SECONDS * 1000}")
+    conn.executescript(_SCHEMA)
+    return conn
+
+
+@contextmanager
+def write_txn(conn: sqlite3.Connection):
+    """BEGIN IMMEDIATE: take the write lock up front so a check-then-insert (append dedupe) is
+    atomic against other writers. Other processes wait (busy_timeout), they do not fail."""
+    conn.execute("BEGIN IMMEDIATE")
+    try:
+        yield conn
+    except BaseException:
+        conn.execute("ROLLBACK")
+        raise
+    conn.execute("COMMIT")
+
+
+def get_meta(conn, key: str) -> str | None:
+    r = conn.execute("SELECT value FROM meta WHERE key=?", (key,)).fetchone()
+    return r[0] if r else None
+
+
+def set_meta(conn, key: str, value) -> None:
+    conn.execute("INSERT INTO meta(key,value) VALUES(?,?) "
+                 "ON CONFLICT(key) DO UPDATE SET value=excluded.value", (key, str(value)))
+
+
+class BoardDbChangedSinceLoad(RuntimeError):
+    pass
+
+
+class NotRoutedYet(RuntimeError):
+    """A file-board writer that has no database version yet was aimed at the routed docs/.
+    Running it on the files would be silently overwritten by the next export."""
+
+    def __init__(self, fn: str):
+        what = fn if " " in fn else f"{fn}()"
+        super().__init__(
+            f"{what} is not supported on the board database yet: the next export would erase "
+            f"it. To run it: export the database to docs/ (scripts/board_db.py export), run it "
+            f"with {ENV} unset, then re-import (scripts/board_db.py setup --force).")
+
+
+class BoardFilesChangedOutsideDb(RuntimeError):
+    """docs/ was rewritten by something that did not go through the database (a job run
+    without BOARD_DB set). Exporting would erase that write."""
+
+
+# Board-file writes are allowed for docs/ the database owns only inside these: the export
+# and write_artifact()'s full rewrite. Anything else (a script calling write_parts() or
+# write_manifest() itself) would be erased by the next export, so it refuses.
+_FILE_WRITERS = 0
+
+
+@contextmanager
+def files_writer():
+    global _FILE_WRITERS
+    _FILE_WRITERS += 1
+    try:
+        yield
+    finally:
+        _FILE_WRITERS -= 1
+
+
+def guard_file_write(docs: Path | str, what: str) -> None:
+    if _FILE_WRITERS == 0 and routes(docs):
+        raise NotRoutedYet(what)
+
+
+def _manifest_sha(docs: Path) -> str | None:
+    """Fingerprint of the published files: every write rewrites the manifest."""
+    m = Path(docs) / "board.manifest.json"
+    try:
+        return hashlib.sha256(m.read_bytes()).hexdigest()
+    except OSError:
+        return None
+
+
+# write_seq this process saw when it last read the whole board, per database file. Mirrors
+# web_artifact._LOAD_STAMPS: a full rewrite must not silently revert writes it never saw.
+_SEEN_SEQ: dict[str, int] = {}
+
+
+def _seq(conn) -> int:
+    return int(get_meta(conn, "write_seq") or 0)
+
+
+def _bump(conn) -> None:
+    before = _seq(conn)
+    set_meta(conn, "write_seq", before + 1)
+    set_meta(conn, "last_write", time.time())
+    # A process's OWN write must not count as "changed since you loaded".
+    key = str(db_path())
+    if _SEEN_SEQ.get(key) == before:
+        _SEEN_SEQ[key] = before + 1
+
+
+def _sig_hash(sig) -> int:
+    b = hashlib.blake2b(_ENC.encode(sig).encode("utf-8"), digest_size=8).digest()
+    return int.from_bytes(b, "big", signed=True)
+
+
+def _light_key(rec: dict) -> str | None:
+    from .models import Listing
+    from .web_artifact import _APPEND_SIG_FIELDS
+    try:
+        return Listing.model_construct(**{k: rec.get(k) for k in _APPEND_SIG_FIELDS}).dedupe_key()
+    except Exception:  # noqa: BLE001 - too malformed to key is simply unmatched (as on files)
+        return None
+
+
+def _row_sig_hashes(rec: dict) -> set[int]:
+    from .web_artifact import _append_dict_sigs
+    try:
+        return {_sig_hash(s) for s in _append_dict_sigs(rec)}
+    except Exception:  # noqa: BLE001
+        return set()
+
+
+class _Shared:
+    """raw.fema_disaster (and any other SHARED_RAW_KEYS) stored once per distinct value."""
+
+    def __init__(self, conn):
+        self.conn = conn
+        self.cache: dict[str, object] = {}
+        self.known: set[str] = set()
+
+    def split(self, rec: dict) -> str | None:
+        raw = rec.get("raw")
+        if not isinstance(raw, dict):
+            return None
+        refs = {}
+        for k in SHARED_RAW_KEYS:
+            if k in raw and raw[k] is not None:
+                body = json.dumps(raw.pop(k), sort_keys=True, ensure_ascii=False,
+                                  default=str, separators=(",", ":"))
+                ref = hashlib.sha1(body.encode("utf-8")).hexdigest()[:20]
+                if ref not in self.known:
+                    self.conn.execute("INSERT OR IGNORE INTO shared_blobs VALUES (?,?)",
+                                      (ref, body))
+                    self.known.add(ref)
+                refs[k] = ref
+        return _ENC.encode(refs) if refs else None
+
+    def inflate(self, rec: dict, shared_refs: str | None) -> dict:
+        if not shared_refs:
+            return rec
+        raw = rec.get("raw")
+        if not isinstance(raw, dict):
+            raw = {}
+            rec["raw"] = raw
+        for k, ref in json.loads(shared_refs).items():
+            if ref not in self.cache:
+                row = self.conn.execute("SELECT body FROM shared_blobs WHERE ref=?",
+                                        (ref,)).fetchone()
+                self.cache[ref] = json.loads(row[0]) if row else None
+            raw[k] = json.loads(_ENC.encode(self.cache[ref]))  # a fresh copy per row
+        return rec
+
+
+def _row_values(rec: dict, shared: _Shared) -> tuple:
+    """Columns for one record. Computes identity BEFORE moving shared keys out of raw."""
+    key = _light_key(rec)
+    refs = shared.split(rec)
+    return (key, rec.get("state"), rec.get("county"), rec.get("source"),
+            rec.get("parcel_id"), refs, _ENC.encode(rec), time.time())
+
+
+def _insert(conn, rec: dict, shared: _Shared) -> int:
+    sigs = _row_sig_hashes(rec)
+    cur = conn.execute(
+        "INSERT INTO listings(dedupe_key,state,county,source,parcel_id,shared_refs,doc,updated_at)"
+        " VALUES (?,?,?,?,?,?,?,?)", _row_values(rec, shared))
+    lid = cur.lastrowid
+    conn.executemany("INSERT OR IGNORE INTO sigs(sig,listing_id) VALUES (?,?)",
+                     [(s, lid) for s in sigs])
+    return lid
+
+
+# ---------------------------------------------------------------------------------------------
+# import / read
+# ---------------------------------------------------------------------------------------------
+
+def _replace_from_docs(conn, docs: Path, *, progress=None) -> int:
+    """Delete everything and load the file board in `docs`. Caller owns the transaction."""
+    from . import web_artifact as wa
+    t0 = time.time()
+    shared = _Shared(conn)
+    conn.execute("DELETE FROM sigs")
+    conn.execute("DELETE FROM listings")
+    conn.execute("DELETE FROM shared_blobs")
+    n = 0
+    for rec in wa._iter_board_records(docs, files_only=True):
+        if not isinstance(rec, dict):
+            continue
+        _insert(conn, rec, shared)
+        n += 1
+        if progress and n % 20000 == 0:
+            progress(n, time.time() - t0)
+    set_meta(conn, "docs_dir", _norm_docs(docs))
+    set_meta(conn, "schema_version", SCHEMA_VERSION)
+    set_meta(conn, "imported_at", time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()))
+    set_meta(conn, "imported_rows", n)
+    set_meta(conn, "files_sha", _manifest_sha(docs))
+    _bump(conn)
+    return n
+
+
+def import_from_docs(docs: Path | str, path: Path | str | None = None, *, progress=None) -> dict:
+    """Replace the database contents with the file board in `docs` (lazy detail merged in),
+    and bind the database to that docs/ directory. One transaction: readers keep seeing the
+    old contents until it commits, and a failure leaves the database as it was."""
+    docs = Path(docs)
+    t0 = time.time()
+    conn = connect(path)
+    with closing(conn):
+        with write_txn(conn):
+            n = _replace_from_docs(conn, docs, progress=progress)
+        conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+    _BOUND_CACHE.clear()
+    stats = {"rows": n, "seconds": round(time.time() - t0, 1),
+             "db_bytes": Path(path or db_path()).stat().st_size}
+    log.info("board_db.imported", **stats)
+    return stats
+
+
+@contextmanager
+def full_rewrite(docs: Path | str):
+    """For web_artifact.write_artifact() aimed at the routed docs/: hold the database write
+    lock for the whole rewrite, refuse if the database changed since this process read it
+    (BoardDbChangedSinceLoad, before any file is written), and afterwards replace the database
+    contents with what was written. Other writers wait (BUSY_SECONDS) rather than interleave."""
+    conn = connect()
+    with closing(conn):
+        with write_txn(conn):
+            seen = _SEEN_SEQ.get(str(db_path()))
+            now = _seq(conn)
+            if seen is not None and seen != now:
+                raise BoardDbChangedSinceLoad(
+                    f"write_artifact refused: the board database changed since this process "
+                    f"read it (write_seq {seen} -> {now}). Writing now would silently revert "
+                    f"those writes. Re-run from a fresh load.")
+            with files_writer():
+                yield
+            _replace_from_docs(conn, Path(docs))
+            _SEEN_SEQ[str(db_path())] = _seq(conn)
+
+
+def count(conn=None) -> int:
+    if conn is None:
+        with closing(connect()) as c:
+            return count(c)
+    return conn.execute("SELECT count(*) FROM listings").fetchone()[0]
+
+
+def iter_records(path: Path | str | None = None, *, chunk: int = 2000,
+                 drop_detail: bool = False, keep_detail: Iterable[str] = (),
+                 conn: sqlite3.Connection | None = None) -> Iterator[dict]:
+    """Every board row in board order, as the full published dict (what _iter_board_records()
+    yields for a file board). drop_detail=True strips the lazy-detail keys except keep_detail
+    (what board_stream.iter_board_rows*() yield). Reads in id-ordered chunks, so memory is flat
+    and a long reader never blocks writers."""
+    from .web_artifact import LAZY_DETAIL_KEYS
+    strip = tuple(k for k in LAZY_DETAIL_KEYS if k not in set(keep_detail)) if drop_detail else ()
+    if conn is not None:  # caller's connection (e.g. inside its read snapshot)
+        yield from _iter_on(conn, chunk, strip)
+        return
+    conn = connect(path)
+    with closing(conn):
+        if path is None:
+            _SEEN_SEQ[str(db_path())] = _seq(conn)
+        yield from _iter_on(conn, chunk, strip)
+
+
+def _iter_on(conn, chunk: int, strip: tuple) -> Iterator[dict]:
+    shared = _Shared(conn)
+    last = 0
+    while True:
+        rows = conn.execute("SELECT id, doc, shared_refs FROM listings WHERE id>? "
+                            "ORDER BY id LIMIT ?", (last, chunk)).fetchall()
+        if not rows:
+            return
+        for lid, doc, refs in rows:
+            rec = shared.inflate(json.loads(doc), refs)
+            if strip and isinstance(rec.get("raw"), dict):
+                for k in strip:
+                    rec["raw"].pop(k, None)
+            yield rec
+        last = rows[-1][0]
+
+
+# ---------------------------------------------------------------------------------------------
+# writes: same contracts as web_artifact.append_new_rows / patch_existing_rows
+# ---------------------------------------------------------------------------------------------
+
+def append_new_rows(new_listings: list, summary: dict, *, sig_fn=None,
+                    sig_fields: tuple[str, ...] | None = None) -> dict:
+    """web_artifact.append_new_rows() against the database. Same dedupe (a candidate matching
+    an existing row by any _append_row_sigs() signature is skipped), same return dict.
+
+    sig_fn / sig_fields: the caller's own signature function, as on files. The stored
+    signature index only holds the default signatures, so a custom sig_fn is checked by
+    scanning every row (a minute or two on the full board, and no write lock held for it)."""
+    from .web_artifact import _APPEND_SIG_FIELDS, _append_row_sigs, _to_dict
+    if not new_listings:
+        return {"existing": None, "candidates": 0, "added": 0, "already_on_board": 0,
+                "added_by_source": {}, "skipped_by_source": {}, "written": False,
+                "total_after": None}
+    if sig_fn is not None:
+        return _append_custom_sigs(new_listings, sig_fn, sig_fields or _APPEND_SIG_FIELDS)
+    cand = [(li, {_sig_hash(s) for s in _append_row_sigs(li)}) for li in new_listings]
+    added_by_source: collections.Counter = collections.Counter()
+    skipped_by_source: collections.Counter = collections.Counter()
+    conn = connect()
+    with closing(conn):
+        shared = _Shared(conn)
+        with write_txn(conn):
+            existing = count(conn)
+            fresh = []
+            for li, sigs in cand:
+                hit = False
+                for s in sigs:
+                    if conn.execute("SELECT 1 FROM sigs WHERE sig=? LIMIT 1", (s,)).fetchone():
+                        hit = True
+                        break
+                (skipped_by_source if hit else added_by_source)[li.source] += 1
+                if not hit:
+                    fresh.append(li)
+            # Insert AFTER checking every candidate: like the file version, candidates are
+            # checked against the existing board only, never against each other.
+            for li in fresh:
+                _insert(conn, _to_dict(li), shared)
+            total = existing + len(fresh)
+            if fresh:
+                _bump(conn)
+    stats = {"existing": existing, "candidates": len(new_listings), "added": len(fresh),
+             "already_on_board": len(new_listings) - len(fresh), "written": bool(fresh),
+             "added_by_source": dict(added_by_source),
+             "skipped_by_source": dict(skipped_by_source), "total_after": total}
+    log.info("board_db.appended", existing=existing, added=len(fresh), total=total)
+    return stats
+
+
+def _append_custom_sigs(new_listings: list, sig_fn, sig_fields: tuple[str, ...]) -> dict:
+    """append_new_rows() with a caller-supplied signature function: same matching as the file
+    version (each existing row as a thin Listing built from sig_fields, signed by sig_fn)."""
+    from .models import Listing
+    from .web_artifact import _to_dict
+    cand_sigs: dict = collections.defaultdict(list)
+    for i, li in enumerate(new_listings):
+        for sig in sig_fn(li):
+            cand_sigs[sig].append(i)
+    conn = connect()
+    with closing(conn):
+        shared = _Shared(conn)
+        with write_txn(conn):
+            existing = count(conn)
+            hit: set[int] = set()
+            for rec in _iter_on(conn, 2000, ()):
+                light = Listing.model_construct(**{k: rec.get(k) for k in sig_fields})
+                for sig in sig_fn(light):
+                    hit.update(cand_sigs.get(sig, ()))
+            added_by_source: collections.Counter = collections.Counter()
+            skipped_by_source: collections.Counter = collections.Counter()
+            fresh = []
+            for i, li in enumerate(new_listings):
+                (skipped_by_source if i in hit else added_by_source)[li.source] += 1
+                if i not in hit:
+                    fresh.append(li)
+            for li in fresh:
+                _insert(conn, _to_dict(li), shared)
+            total = existing + len(fresh)
+            if fresh:
+                _bump(conn)
+    log.info("board_db.appended", existing=existing, added=len(fresh), total=total,
+             custom_sigs=True)
+    return {"existing": existing, "candidates": len(new_listings), "added": len(fresh),
+            "already_on_board": len(new_listings) - len(fresh), "written": bool(fresh),
+            "added_by_source": dict(added_by_source),
+            "skipped_by_source": dict(skipped_by_source), "total_after": total}
+
+
+def patch_existing_rows(patches: dict[str, dict], summary: dict) -> dict:
+    """web_artifact.patch_existing_rows() against the database. `patches` maps a row's
+    dedupe_key() to its field updates; `raw` is merged (dict.update), other fields are set.
+    A weak-identity key (url:, county-wide addr:, digits-only case:) matching more than one
+    row is refused (unsafe_identity_skipped), exactly as on files. A patch that changes identity fields re-keys the row and its signatures."""
+    empty = {"existing": None, "patches": 0, "matched": 0, "applied": 0, "not_found": 0,
+             "duplicate_key_matches": 0, "written": False, "total_after": None,
+             "unsafe_identity_skipped": []}
+    if not patches:
+        return empty
+    conn = connect()
+    with closing(conn):
+        shared = _Shared(conn)
+        with write_txn(conn):
+            from .web_artifact import _is_weak_identity_key
+            unsafe = sorted(
+                k for k in patches if _is_weak_identity_key(k) and conn.execute(
+                    "SELECT count(*) FROM listings WHERE dedupe_key=?", (k,)).fetchone()[0] > 1)
+            pending = {k: v for k, v in patches.items() if k not in unsafe}
+            if not pending:
+                return {**empty, "unsafe_identity_skipped": unsafe}
+            existing = count(conn)
+            matched, dups, applied = set(), set(), 0
+            for key, update in pending.items():
+                rows = conn.execute("SELECT id, doc, shared_refs FROM listings "
+                                    "WHERE dedupe_key=? ORDER BY id", (key,)).fetchall()
+                if not rows:
+                    continue
+                matched.add(key)
+                if len(rows) > 1:
+                    dups.add(key)
+                for lid, doc, refs in rows:
+                    rec = shared.inflate(json.loads(doc), refs)
+                    raw_update = update.get("raw")
+                    if isinstance(raw_update, dict):
+                        raw = rec.get("raw")
+                        if not isinstance(raw, dict):
+                            raw = {}
+                            rec["raw"] = raw
+                        raw.update(raw_update)
+                    for field, value in update.items():
+                        if field != "raw":
+                            rec[field] = value
+                    rec = json.loads(_ENC.encode(rec))  # same JSON round-trip as the files
+                    sigs = _row_sig_hashes(rec)
+                    vals = _row_values(rec, shared)
+                    conn.execute("UPDATE listings SET dedupe_key=?, state=?, county=?, source=?,"
+                                 " parcel_id=?, shared_refs=?, doc=?, updated_at=? WHERE id=?",
+                                 (*vals, lid))
+                    conn.execute("DELETE FROM sigs WHERE listing_id=?", (lid,))
+                    conn.executemany("INSERT OR IGNORE INTO sigs(sig,listing_id) VALUES (?,?)",
+                                     [(s, lid) for s in sigs])
+                    applied += 1
+            if applied:
+                _bump(conn)
+    stats = {"existing": existing, "patches": len(pending), "matched": len(matched),
+             "applied": applied, "not_found": len(pending) - len(matched),
+             "duplicate_key_matches": len(dups), "written": applied > 0,
+             "total_after": existing, "unsafe_identity_skipped": unsafe}
+    log.info("board_db.patched", existing=existing, applied=applied,
+             not_found=stats["not_found"])
+    return stats
+
+
+# ---------------------------------------------------------------------------------------------
+# publish: database -> docs/ files the dashboard reads
+# ---------------------------------------------------------------------------------------------
+
+def export_to_docs(docs: Path | str, summary: dict | None = None, *,
+                   force: bool = False) -> dict:
+    """Rewrite the published board files in `docs` from the database, in one streamed pass
+    (web_artifact.write_board_stream). Needs the board lock, like any file-board write.
+
+    Refuses (BoardFilesChangedOutsideDb) when the files changed since the database last
+    imported or exported them: some job wrote docs/ without BOARD_DB, and exporting would erase
+    that write. force=True overwrites anyway."""
+    from . import web_artifact as wa
+    docs = Path(docs)
+    conn = connect()
+    with closing(conn):
+        expected = get_meta(conn, "files_sha")
+        current = _manifest_sha(docs)
+        if expected and current and current != expected and not force:
+            raise BoardFilesChangedOutsideDb(
+                f"{docs} was rewritten outside the board database since its last import or "
+                f"export (manifest written_at "
+                f"{_manifest_written_at(docs)}). Some job wrote the files with {ENV} unset; "
+                f"exporting now would erase that write. Find that job and give it {ENV}. Then "
+                f"either re-import if the files are right and the database has nothing newer "
+                f"(scripts/board_db.py setup --force), or export with --force to discard it.")
+        conn.execute("BEGIN")  # one read snapshot (WAL): writers carry on, export stays consistent
+        try:
+            n = count(conn)
+            with files_writer():
+                stats = wa.write_board_stream(docs, iter_records(conn=conn),
+                                              summary or {"notes": "board_db export"},
+                                              count=n, event="board_db.exported")
+        finally:
+            conn.execute("COMMIT")
+        with write_txn(conn):
+            set_meta(conn, "files_sha", _manifest_sha(docs))
+    return stats
+
+
+def _manifest_written_at(docs: Path) -> str | None:
+    try:
+        return json.loads((docs / "board.manifest.json").read_text()).get("written_at")
+    except (OSError, ValueError, AttributeError):
+        return None

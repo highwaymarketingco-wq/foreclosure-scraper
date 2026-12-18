@@ -34,6 +34,7 @@ from typing import Callable, Iterator
 
 import structlog
 
+from . import board_db as _board_db
 from . import board_parts as _bp
 from . import log_redact
 from .board_parts import BoardIntegrityError  # noqa: F401  (one class: re-exported here)
@@ -1753,7 +1754,7 @@ def _safe_row_iter(it: Iterator, *, strict: bool) -> Iterator:
         return
 
 
-def _iter_board_records(docs: Path) -> Iterator[dict]:
+def _iter_board_records(docs: Path, *, files_only: bool = False) -> Iterator[dict]:
     """Body of read_board_records(), STREAMED (audit O13's real fix, 2026-09-29): yields each
     board row (a raw dict) with the lazy-detail sidecar merged into its `raw`, one row at a
     time, in board order -- never holding the whole parsed listings.json array, or the whole
@@ -1783,6 +1784,9 @@ def _iter_board_records(docs: Path) -> Iterator[dict]:
     garbage the moment it is done with it -- so it never holds a full parsed-dict copy of the
     board at all, only the one Listing graph it is building.
     """
+    if not files_only and _board_db.routes(docs):  # board_db route: the database is the board
+        yield from _board_db.iter_records()
+        return
     used, rows_iter = _open_board_source_rows(docs / "listings.json")
     _remember_load(docs, used)
     _register_if_held()
@@ -4442,6 +4446,7 @@ def write_manifest(docs: Path | str, precomputed: dict | None = None,
                    shard_meta: dict | None = None, parts_block: dict | None = None,
                    slim_parts_block: dict | None = None) -> Path:
     docs = Path(docs)
+    _board_db.guard_file_write(docs, "a direct board manifest write (write_manifest)")
     man = build_manifest(docs, precomputed, meta, slim_count, shard_meta, parts_block,
                          slim_parts_block)
     mp = docs / MANIFEST_NAME
@@ -4578,6 +4583,8 @@ def reseal_board(docs_dir: Path | str = "docs", *, resplit: bool = False,
     Does not take the board lock: the caller owns the load -> mutate -> write span (run it under
     scripts/with_board_lock.sh). Returns the parts block."""
     docs = Path(docs_dir)
+    if _board_db.routes(docs):  # board_db route: a direct file writer would be erased by export
+        raise _board_db.NotRoutedYet("reseal_board")
     meta_path = docs / "run_meta.json"
     try:
         meta = json.loads(meta_path.read_text())
@@ -5713,6 +5720,9 @@ def append_new_rows(new_listings: list[Listing], summary: dict,
     docs.mkdir(parents=True, exist_ok=True)
     listings_path = docs / "listings.json"
 
+    if _board_db.routes(docs):  # board_db route: one short transaction, no board lock needed
+        return _board_db.append_new_rows(new_listings, summary, sig_fn=sig_fn,
+                                         sig_fields=sig_fields)
     require_board_lock(docs)
     _check_not_changed_since_load(listings_path)
 
@@ -5931,6 +5941,29 @@ class BoardPatchCountMismatch(RuntimeError):
     exist to catch, just caught here too, before a patch pass could make it worse."""
 
 
+def _is_weak_addr_key(k: str) -> bool:
+    """addr: key on the county-wide fallback (no zip): see patch_existing_rows()."""
+    if not k.startswith("addr:"):
+        return False
+    locale = k.rsplit("|", 1)[-1]
+    return ":" in locale
+
+
+def _is_weak_case_key(k: str) -> bool:
+    """case: key whose case number has no letters: see patch_existing_rows()."""
+    if not k.startswith("case:"):
+        return False
+    case_part = k.rsplit(":", 1)[-1]
+    return bool(case_part) and not any(ch.isalpha() for ch in case_part)
+
+
+def _is_weak_identity_key(k: str) -> bool:
+    """A patch key that may name several unrelated rows, so patch_existing_rows() refuses it
+    when it matches more than one row (unsafe_identity_skipped). Shared with board_db so the
+    file board and the database refuse exactly the same keys."""
+    return k.startswith("url:") or _is_weak_addr_key(k) or _is_weak_case_key(k)
+
+
 def patch_existing_rows(patches: dict[str, dict], summary: dict,
                         docs_dir: Path | str = "docs") -> dict:
     """Mutate a SMALL, known set of EXISTING board rows in place -- set specific fields on the
@@ -6051,6 +6084,8 @@ def patch_existing_rows(patches: dict[str, dict], summary: dict,
         except Exception as exc:  # noqa: BLE001 - never let export failure block a real patch
             log.error("patch_export.failed", error=str(exc))
 
+    if _board_db.routes(docs):  # board_db route: indexed UPDATEs, no board lock needed
+        return _board_db.patch_existing_rows(patches, summary)
     require_board_lock(docs)
     _check_not_changed_since_load(listings_path)
 
@@ -6098,11 +6133,7 @@ def patch_existing_rows(patches: dict[str, dict], summary: dict,
     # does (zip_code is a 5-digit string), the county+state branch always does. Blanket-refusing
     # the zip-qualified variant too would wrongly refuse genuine, correct same-property duplicate
     # patches -- the exact regression caught by that test when this was first tried unnarrowed.
-    def _is_weak_addr_key(k: str) -> bool:
-        if not k.startswith("addr:"):
-            return False
-        locale = k.rsplit("|", 1)[-1]
-        return ":" in locale
+    # (_is_weak_addr_key, module level: board_db applies the same rule.)
 
     # EXTENDED TO A NARROW case: VARIANT (2026-12-15, same session as the addr: extension
     # above -- resolving the open question the first version of that follow-up had explicitly
@@ -6151,14 +6182,9 @@ def patch_existing_rows(patches: dict[str, dict], summary: dict,
     # NEGATIVES (no letter-containing collision is ever a real problem) and exactly one false
     # POSITIVE, in the same safe direction (needlessly refuses, never wrongly applies) every
     # other guard in this function already accepts for url:/addr:.
-    def _is_weak_case_key(k: str) -> bool:
-        if not k.startswith("case:"):
-            return False
-        case_part = k.rsplit(":", 1)[-1]
-        return bool(case_part) and not any(ch.isalpha() for ch in case_part)
+    # (_is_weak_case_key, module level: board_db applies the same rule.)
 
-    weak_identity_keys = [k for k in patches
-                          if k.startswith("url:") or _is_weak_addr_key(k) or _is_weak_case_key(k)]
+    weak_identity_keys = [k for k in patches if _is_weak_identity_key(k)]
     unsafe_identity_skipped: list = []
     if weak_identity_keys and _board_file_present(listings_path):
         weak_identity_key_set = set(weak_identity_keys)
@@ -6417,6 +6443,145 @@ def patch_existing_rows(patches: dict[str, dict], summary: dict,
 # recognized the two rows as the same property at scrape time).
 # ===========================================================================
 
+def write_board_stream(docs: Path | str, rows: Iterator[dict], summary: dict, *,
+                       count: int | None = None,
+                       event: str = "web_artifact.stream_written") -> dict:
+    """Rewrite the published board files in `docs` from an iterator of full board rows (lazy
+    detail still inside `raw`), streamed: one row's parsed dict alive at a time. This is the
+    file-writing half of patch_existing_rows() with the patching taken out, so a source other
+    than the current files (board_db's database) can publish the board. Same outputs: plain
+    listings.json, listings_detail.json(.gz), the parts, run_meta.json, the high-water mark and
+    the manifest. Same guards: the board lock, the shrink guard and backup-before-overwrite.
+    Slim/detail-shard payloads are carried forward, as on every streaming write.
+
+    `count`, when the caller knows the row count up front (board_db does), runs the shrink
+    guard and the backup BEFORE anything is written. That order matters on a parts-only docs/
+    (a fresh clone, no plain listings.json): backing up after the new parts are on disk reads
+    parts that no longer match the old manifest and fails with BoardIntegrityError, after the
+    whole rewrite has already been paid for. patch_existing_rows() has that order today."""
+    docs = Path(docs)
+    docs.mkdir(parents=True, exist_ok=True)
+    listings_path = docs / "listings.json"
+    require_board_lock(docs)
+    if count is not None:
+        _count_guard_and_backup(docs, listings_path, count, summary)
+
+    row_enc = json.JSONEncoder(ensure_ascii=False, default=str)
+    by_state: collections.Counter = collections.Counter()
+    by_source: collections.Counter = collections.Counter()
+    plain_w = _ArrayFileWriter(listings_path)
+    detail_path = docs / "listings_detail.json"
+    detail_w = _ArrayFileWriter(detail_path)
+    n = 0
+
+    def _rows_for_parts():
+        nonlocal n
+        for rec in rows:
+            n += 1
+            by_state[str(rec.get("state") or "").strip() or "unknown"] += 1
+            by_source[str(rec.get("source") or "").strip() or "unknown"] += 1
+            raw = rec.get("raw")
+            d: dict = {}
+            if isinstance(raw, dict):
+                for k in LAZY_DETAIL_KEYS:
+                    if k in raw:
+                        d[k] = raw.pop(k)
+            detail_w.add(row_enc.encode(d).encode("utf-8"))
+            blob = row_enc.encode(rec).encode("utf-8")
+            plain_w.add(blob)
+            yield blob
+
+    try:
+        _prior_parts = _bp.manifest_parts_block(_bp.read_manifest(docs)) or {}
+        _parts = _bp.write_parts(docs, _rows_for_parts(),
+                                 hint_rows=_prior_parts.get("rows_per_part"))
+        _plain_ent = plain_w.finish()
+        _detail_ent = detail_w.finish()
+        if count is None:
+            _count_guard_and_backup(docs, listings_path, n, summary)
+        elif n != count:
+            raise RuntimeError(f"write_board_stream: expected {count:,} rows, streamed {n:,}")
+    except BaseException:
+        plain_w.abort()
+        detail_w.abort()
+        raise
+    plain_w.commit()
+    detail_w.commit()
+
+    total = n
+    _parts_block = _bp.make_block(_parts["entries"], rows_per_part=_parts["rows_per_part"],
+                                  cap=_parts["cap"])
+    _manifest_pre: dict = {"listings.json": {**_plain_ent, "records": total}}
+    detail_count = detail_w.rows
+    _manifest_pre["listings_detail.json"] = {**_detail_ent, "records": detail_count}
+    import gzip
+    detail_gz = gzip.compress(detail_path.read_bytes(), compresslevel=9, mtime=0)
+    _manifest_pre["listings_detail.json.gz"] = {"bytes": len(detail_gz),
+                                                "sha256": hashlib.sha256(detail_gz).hexdigest(),
+                                                "records": detail_count}
+    _atomic_write_bytes(docs / "listings_detail.json.gz", detail_gz)
+    detail_digest = hashlib.sha256(detail_gz).hexdigest()[:16]
+    del detail_gz
+
+    meta_path = docs / "run_meta.json"
+    prior_meta: dict = {}
+    if meta_path.exists():
+        try:
+            prior_meta = json.loads(meta_path.read_text())
+        except Exception:  # noqa: BLE001 - a corrupt prior file must not block the write
+            prior_meta = {}
+        if not isinstance(prior_meta, dict):
+            prior_meta = {}
+    prior_board_block = prior_meta.get("board")
+    if not isinstance(prior_board_block, dict):
+        prior_board_block = None
+    slim_count = prior_board_block.get("count") if prior_board_block else None
+    shard_meta = prior_board_block.get("detail_shards") if prior_board_block else None
+
+    _now = datetime.utcnow()
+    _now_iso = _now.isoformat() + "Z"
+    meta = dict(prior_meta)
+    meta.update({
+        "run_time": _now_iso,
+        "total": total,
+        "by_state": dict(sorted(by_state.items(), key=lambda kv: (-kv[1], kv[0]))),
+        "by_source_on_board": dict(sorted(by_source.items(), key=lambda kv: (-kv[1], kv[0]))),
+        "notes": summary.get("notes", prior_meta.get("notes", "")),
+        "detail_count": detail_count,
+        "detail_digest": detail_digest,
+        "board_parts": _parts_block,
+    })
+    if summary.get("by_source"):
+        meta["by_source"] = summary["by_source"]
+    if prior_board_block is not None:
+        meta["board"] = prior_board_block
+    _slim_parts_block = _carry_forward_slim_parts(meta, prior_meta)
+    _apply_health_freshness(meta, prior_meta, summary, _now_iso, _now)
+    _atomic_write_bytes(meta_path, json.dumps(meta, ensure_ascii=False, default=str,
+                                              indent=2).encode("utf-8"))
+    try:
+        _hw_path = docs / "board_highwater.json"
+        _prev_hw = json.loads(_hw_path.read_text()).get("count", 0) if _hw_path.exists() else 0
+        if total > _prev_hw:
+            _atomic_write_bytes(_hw_path, json.dumps({"count": total, "updated_at": _now_iso},
+                                                     indent=2).encode("utf-8"))
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        write_manifest(docs, _manifest_pre, meta, slim_count=slim_count, shard_meta=shard_meta,
+                       parts_block=_parts_block, slim_parts_block=_slim_parts_block)
+    except Exception:  # noqa: BLE001
+        try:
+            (docs / MANIFEST_NAME).unlink(missing_ok=True)
+        except OSError:
+            pass
+        log.error("web_artifact.manifest_failed", exc_info=True)
+    if str(listings_path.resolve()) in _LOAD_STAMPS:
+        _remember_load(docs, listings_path)
+    log.info(event, total=total, bytes=listings_path.stat().st_size)
+    return {"total": total, "detail_count": detail_count, "written": True}
+
+
 class BoardMergeGroupMismatch(RuntimeError):
     """merge_duplicate_rows() refused: at least one merge group did not resolve to EXACTLY its
     expected rows on the CURRENT board -- either an identity key was not found at all (the board
@@ -6618,6 +6783,8 @@ def merge_duplicate_rows(merge_groups: list[list[str]], summary: dict,
     expected rows on the current board (invariant 2 above).
     """
     docs = Path(docs_dir)
+    if _board_db.routes(docs):  # board_db route: not supported yet, refuse rather than diverge
+        raise _board_db.NotRoutedYet("merge_duplicate_rows")
     docs.mkdir(parents=True, exist_ok=True)
     listings_path = docs / "listings.json"
 
@@ -6985,6 +7152,8 @@ def delete_rows(hashes: list[str], summary: dict, docs_dir: Path | str = "docs",
     resolve to exactly one row on the current board.
     """
     docs = Path(docs_dir)
+    if _board_db.routes(docs):  # board_db route: not supported yet, refuse rather than diverge
+        raise _board_db.NotRoutedYet("delete_rows")
     docs.mkdir(parents=True, exist_ok=True)
     listings_path = docs / "listings.json"
 
@@ -7202,3 +7371,19 @@ def delete_rows(hashes: list[str], summary: dict, docs_dir: Path | str = "docs",
              bytes=listings_path.stat().st_size)
     stats["written"] = True
     return stats
+
+
+# board_db route for write_artifact(): the full-rescrape path still writes the files (that
+# logic is unchanged); when it targets the docs/ the database is bound to, it runs inside
+# board_db.full_rewrite(), which refuses a stale rewrite and re-syncs the database afterwards.
+_write_artifact_files = write_artifact
+
+
+def write_artifact(listings, summary, docs_dir="docs", **kwargs):  # noqa: F811
+    if not _board_db.routes(docs_dir):
+        return _write_artifact_files(listings, summary, docs_dir, **kwargs)
+    with _board_db.full_rewrite(docs_dir):
+        return _write_artifact_files(listings, summary, docs_dir, **kwargs)
+
+
+write_artifact.__doc__ = _write_artifact_files.__doc__
