@@ -8,66 +8,59 @@
   "unconfirmed": 38,
   "wall": 0
  },
- "generated_at": "2026-12-18T02:09:00Z",
+ "generated_at": "2026-12-18T02:40:18Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-18T02:08:59Z",
+  "at": "2026-12-18T02:40:17Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
   "recheck_only": false,
   "requests": {
-   "errors": {},
+   "errors": {
+    "roster:kershaw-so-sc.zuercherportal.com": 1
+   },
    "requests": {
     "devsvcs.gastonianc.gov": 53,
-    "gis.buncombecounty.org": 3,
-    "gis.rutherfordcountync.gov": 29,
+    "gis.buncombecounty.org": 76,
+    "gis.gastoncountync.gov": 49,
+    "gis.rutherfordcountync.gov": 5,
     "gisweb.hendersoncountync.gov": 1,
     "maps.spartanburgcounty.org": 49,
-    "portal-nc.tylertech.cloud": 35,
-    "roster:": 1,
-    "roster:74.218.167.200": 1,
+    "portal-nc.tylertech.cloud": 38,
+    "roster:anderson-so-sc.zuercherportal.com": 1,
+    "roster:apps.pittcountync.gov": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
     "roster:cc.southernsoftware.com": 2,
     "roster:cherokee-so-sc.zuercherportal.com": 1,
-    "roster:cumberlandsheriffnc.gov": 1,
-    "roster:guilfordcountysheriff.policetocitizen.com": 1,
-    "roster:injail.catawbacountync.gov": 1,
-    "roster:inmate.lancastercountysc.net": 1,
-    "roster:jail.richlandcountysc.gov": 1,
+    "roster:kershaw-so-sc.zuercherportal.com": 1,
     "roster:laurens-911-sc.zuercherportal.com": 1,
-    "roster:legacyweb.randolphcountync.gov": 1,
     "roster:lexingtonsheriffsc.policetocitizen.com": 1,
     "roster:mecksheriffweb.mecklenburgcountync.gov": 1,
-    "roster:mugshots.spartanburgsheriff.org": 1,
     "roster:oconee-so-sc.zuercherportal.com": 1,
-    "roster:p2c.iredellcountync.gov": 1,
-    "roster:p2c.nhcgov.com": 1,
+    "roster:onlineservices.cabarruscounty.us": 1,
     "roster:pickens-so-sc.zuercherportal.com": 1,
+    "roster:rowancountync.policetocitizen.com": 1,
     "roster:union-so-sc.zuercherportal.com": 1,
-    "roster:wakeso.policetocitizen.com": 1,
-    "roster:webapp01.richmondnc.com": 1,
-    "roster:www.horrycountysc.gov": 1,
-    "services3.arcgis.com": 52,
+    "services3.arcgis.com": 3,
     "tax.buncombenc.gov": 1,
     "vt.ncsbe.gov": 3,
     "www.courtlistener.com": 2
    }
   },
   "result": {
-   "checked": 50,
-   "confirmed": 31,
+   "checked": 33,
+   "confirmed": 14,
    "unconfirmed": 19
   },
-  "seconds": 690,
+  "seconds": 768,
   "selection": {
    "applies": 12078,
-   "due_ttl": 70,
+   "due_ttl": 33,
    "not_due_retry": 44,
-   "not_due_ttl": 11964,
-   "same_property_queued": 6
+   "not_due_ttl": 12001
   },
   "source": null,
   "tier": null
@@ -78,17 +71,17 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 6607964,
+   "bytes": 6608432,
    "file": "000.json",
    "rows": 5836,
-   "sha256": "38ebff08a8acca72269a36d845bd763faa68b90f6d8c505e2667f5d9aaa445c6"
+   "sha256": "ac9ebdeb54156e0e571d07e7d7c25b307a5cf88de4520885f202c14deefbc627"
   },
   {
    "bucket": 1,
-   "bytes": 6908493,
+   "bytes": 6909663,
    "file": "001.json",
    "rows": 6090,
-   "sha256": "5ba13a12aea0dfd5aa2b4ef41a905faeb699d273e8ce94521379c163e2b19619"
+   "sha256": "f61b679591e059687237293a234099c7eb48059e4844bc9c20cd8d1cf9051201"
   }
  ],
  "signal": "code_enforcement",
