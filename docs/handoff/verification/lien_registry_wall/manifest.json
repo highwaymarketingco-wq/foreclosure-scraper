@@ -3,48 +3,53 @@
  "counts": {
   "confirmed": 0,
   "refuted": 0,
-  "rows": 27960,
+  "rows": 28010,
   "stale": 0,
   "unconfirmed": 0,
-  "wall": 27960
+  "wall": 28010
  },
- "generated_at": "2026-12-18T01:29:46Z",
+ "generated_at": "2026-12-18T02:09:14Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-18T01:29:44Z",
+  "at": "2026-12-18T02:09:12Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
   "recheck_only": false,
   "requests": {
-   "errors": {
-    "roster:anderson-so-sc.zuercherportal.com": 1,
-    "roster:kershaw-so-sc.zuercherportal.com": 1
-   },
+   "errors": {},
    "requests": {
     "devsvcs.gastonianc.gov": 53,
-    "gis.buncombecounty.org": 2,
-    "gis.rutherfordcountync.gov": 30,
+    "gis.buncombecounty.org": 3,
+    "gis.rutherfordcountync.gov": 29,
     "gisweb.hendersoncountync.gov": 1,
     "maps.spartanburgcounty.org": 49,
-    "portal-nc.tylertech.cloud": 29,
-    "roster:anderson-so-sc.zuercherportal.com": 1,
+    "portal-nc.tylertech.cloud": 35,
+    "roster:": 1,
+    "roster:74.218.167.200": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
+    "roster:cc.southernsoftware.com": 2,
     "roster:cherokee-so-sc.zuercherportal.com": 1,
     "roster:cumberlandsheriffnc.gov": 1,
     "roster:guilfordcountysheriff.policetocitizen.com": 1,
-    "roster:kershaw-so-sc.zuercherportal.com": 1,
+    "roster:injail.catawbacountync.gov": 1,
+    "roster:inmate.lancastercountysc.net": 1,
+    "roster:jail.richlandcountysc.gov": 1,
     "roster:laurens-911-sc.zuercherportal.com": 1,
+    "roster:legacyweb.randolphcountync.gov": 1,
     "roster:lexingtonsheriffsc.policetocitizen.com": 1,
+    "roster:mecksheriffweb.mecklenburgcountync.gov": 1,
+    "roster:mugshots.spartanburgsheriff.org": 1,
     "roster:oconee-so-sc.zuercherportal.com": 1,
-    "roster:onlineservices.cabarruscounty.us": 1,
+    "roster:p2c.iredellcountync.gov": 1,
     "roster:p2c.nhcgov.com": 1,
     "roster:pickens-so-sc.zuercherportal.com": 1,
-    "roster:rowancountync.policetocitizen.com": 1,
     "roster:union-so-sc.zuercherportal.com": 1,
-    "roster:www2.co.davidson.nc.us": 1,
+    "roster:wakeso.policetocitizen.com": 1,
+    "roster:webapp01.richmondnc.com": 1,
+    "roster:www.horrycountysc.gov": 1,
     "services3.arcgis.com": 52,
     "tax.buncombenc.gov": 1,
     "vt.ncsbe.gov": 3,
@@ -55,47 +60,46 @@
    "checked": 50,
    "wall": 50
   },
-  "seconds": 719,
+  "seconds": 690,
   "selection": {
    "applies": 66624,
-   "due_new": 38057,
-   "not_due_ttl": 28567,
-   "same_property_queued": 1
+   "due_new": 38006,
+   "not_due_ttl": 28618
   },
   "source": null,
   "tier": null
  },
- "rows": 27960,
+ "rows": 28010,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 6368011,
+   "bytes": 6380657,
    "file": "000.json",
-   "rows": 7110,
-   "sha256": "07b1589d281b1409418247365ebaeb8735a7f0a4eddf56ce77e8e049dfbcdbf9"
+   "rows": 7124,
+   "sha256": "994f27655c0348bdb3e6dbc1370e118cc8599f861901913a7249e61a6eec2ec4"
   },
   {
    "bucket": 1,
-   "bytes": 6320806,
+   "bytes": 6336584,
    "file": "001.json",
-   "rows": 7063,
-   "sha256": "9568b10e4b5605e9a267b53cbf1202f6209312f7bc8249567f06435aef3d3d7f"
+   "rows": 7080,
+   "sha256": "a557782e5eed04b434bf972b04c74345b3a70653bd3ccd4811d5f2960f6cd73b"
   },
   {
    "bucket": 2,
-   "bytes": 6092836,
+   "bytes": 6100996,
    "file": "002.json",
-   "rows": 6806,
-   "sha256": "e90d46b0e75ccee8856b4982d1a856ad7670b9bccd12cd4f3f4d563987ea50af"
+   "rows": 6815,
+   "sha256": "8883fd471482d42c0ed700a58a612032fcf9024908804ec987001a7ba1433014"
   },
   {
    "bucket": 3,
-   "bytes": 6251310,
+   "bytes": 6260618,
    "file": "003.json",
-   "rows": 6981,
-   "sha256": "d2cbe1ab0dc747685344779613a3597fe67de779f96704ce32130a957fa0de3f"
+   "rows": 6991,
+   "sha256": "f7b2eafa5f7028ef01c9d48dcca1703f545860f8145ba5a7a53f6a60246b223a"
   }
  ],
  "signal": "lien_registry_wall",
