@@ -3,17 +3,17 @@
  "counts": {
   "confirmed": 0,
   "refuted": 0,
-  "rows": 10247,
+  "rows": 10297,
   "stale": 0,
   "unconfirmed": 0,
-  "wall": 10247
+  "wall": 10297
  },
- "generated_at": "2026-12-18T12:41:08Z",
+ "generated_at": "2026-12-18T13:11:48Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-18T12:41:08Z",
+  "at": "2026-12-18T13:11:47Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
@@ -23,7 +23,7 @@
    "requests": {
     "devsvcs.gastonianc.gov": 165,
     "gis.buncombecounty.org": 8,
-    "gis.gastoncountync.gov": 66,
+    "gis.gastoncountync.gov": 43,
     "gisweb.hendersoncountync.gov": 1,
     "maps.spartanburgcounty.org": 49,
     "portal-nc.tylertech.cloud": 34,
@@ -37,6 +37,7 @@
     "roster:pickens-so-sc.zuercherportal.com": 1,
     "roster:rowancountync.policetocitizen.com": 1,
     "roster:union-so-sc.zuercherportal.com": 1,
+    "services3.arcgis.com": 19,
     "tax.buncombenc.gov": 1,
     "vt.ncsbe.gov": 3,
     "www.courtlistener.com": 2
@@ -46,32 +47,32 @@
    "checked": 50,
    "wall": 50
   },
-  "seconds": 777,
+  "seconds": 807,
   "selection": {
-   "applies": 14755,
-   "due_new": 5434,
-   "not_due_ttl": 9321
+   "applies": 14793,
+   "due_new": 5422,
+   "not_due_ttl": 9371
   },
   "source": null,
   "tier": null
  },
- "rows": 10247,
+ "rows": 10297,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 4249937,
+   "bytes": 4262712,
    "file": "000.json",
-   "rows": 4985,
-   "sha256": "67415f64abb53159cf76bed9a5f486e9ffce63acca6ea30087402da8d89da9d9"
+   "rows": 5000,
+   "sha256": "3626ea423cf6b62d6321093d6719c59ddb12b85478c0cea50adb03b8363df470"
   },
   {
    "bucket": 1,
-   "bytes": 4489223,
+   "bytes": 4518523,
    "file": "001.json",
-   "rows": 5262,
-   "sha256": "2364cbd4f7fdfecc0e998bf610f9ae0066e7af8b6b0865298fe3014d77fe0a1a"
+   "rows": 5297,
+   "sha256": "3b4026c08ce8baea66206e301f06e7b61bae4b3e6c255ec82608e66cebd7cfc0"
   }
  ],
  "signal": "divorce",

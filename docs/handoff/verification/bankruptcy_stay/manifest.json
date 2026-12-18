@@ -8,12 +8,12 @@
   "unconfirmed": 189,
   "wall": 0
  },
- "generated_at": "2026-12-18T12:41:04Z",
+ "generated_at": "2026-12-18T13:11:42Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-18T12:41:04Z",
+  "at": "2026-12-18T13:11:42Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
@@ -23,7 +23,7 @@
    "requests": {
     "devsvcs.gastonianc.gov": 165,
     "gis.buncombecounty.org": 8,
-    "gis.gastoncountync.gov": 66,
+    "gis.gastoncountync.gov": 43,
     "gisweb.hendersoncountync.gov": 1,
     "maps.spartanburgcounty.org": 49,
     "portal-nc.tylertech.cloud": 34,
@@ -37,6 +37,7 @@
     "roster:pickens-so-sc.zuercherportal.com": 1,
     "roster:rowancountync.policetocitizen.com": 1,
     "roster:union-so-sc.zuercherportal.com": 1,
+    "services3.arcgis.com": 19,
     "tax.buncombenc.gov": 1,
     "vt.ncsbe.gov": 3,
     "www.courtlistener.com": 2
@@ -46,7 +47,7 @@
    "checked": 7,
    "unconfirmed": 7
   },
-  "seconds": 777,
+  "seconds": 807,
   "selection": {
    "applies": 463,
    "due_ttl": 7,
@@ -65,7 +66,7 @@
    "bytes": 688563,
    "file": "000.json",
    "rows": 572,
-   "sha256": "a652d0450511303d77fa78f6310c1ca379320cd8ed53103d3e174469fb3e3e8d"
+   "sha256": "33b3bfece14788999fcefbaf24ee7078091ea165fce330d8e5a3d125f2bf2f5a"
   }
  ],
  "signal": "bankruptcy_stay",
