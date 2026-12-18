@@ -223,8 +223,15 @@ def main() -> int:
             if pair not in want_counties:
                 continue
         raw = rec.get("raw") if isinstance(rec.get("raw"), dict) else {}
-        if raw.get("comps"):
-            continue  # already has comps -- not the backlog this script targets
+        if "comps" in raw:
+            # Key-PRESENCE check, not truthiness: enrich_with_comps() now always sets
+            # "comps" (even to [] on a genuine zero-match attempt) specifically so this
+            # gate can tell "already attempted" apart from "never attempted" -- a bare
+            # `if raw.get("comps")` treated an empty-list attempt as still-missing,
+            # which left those rows stuck re-selected as candidates forever, permanently
+            # occupying --max-rows and blocking the scan from reaching fresh rows
+            # further down the board (found 2026-12-18, Gaston NC sweep).
+            continue  # already attempted -- not the backlog this script targets
         li = Listing.model_construct(**{k: rec.get(k) for k in _LIGHT_FIELDS})
         key = _dedupe_key(li)
         if key is not None and key.startswith("url:") and _is_structurally_generic_url(key[4:]):

@@ -1014,8 +1014,15 @@ async def enrich_with_comps(listings: list[Listing]) -> None:
             comps = _pick_3_comps(li, sold_pool, kind_cache)
             if comps and gis_http is not None and pool_key in gis_crosscheck.SUPPORTED:
                 await _apply_gis_crosscheck(gis_http, comps, pool_key, gis_cache)
+            # Always set "comps" -- even [] -- so a zero-match attempt leaves a real,
+            # stable marker. Readers of this field must check key-PRESENCE
+            # ("comps" in raw), not truthiness: a bare `if raw.get("comps")` treats an
+            # attempted-no-match row the same as never-attempted, which left these rows
+            # stuck in backfill_comps.py's "candidates (no raw.comps yet)" pool forever
+            # (found 2026-12-18 live on the Gaston NC sweep -- see backfill_comps.py's
+            # candidate-selection gate for the matching fix).
+            li.raw["comps"] = comps
             if comps:
-                li.raw["comps"] = comps
                 # Honesty gate: only derive ARV $/sqft from comps that are
                 # geographically anchored (same zip / city / within radius).
                 # County-wide "kind only" comps are kept in raw for
