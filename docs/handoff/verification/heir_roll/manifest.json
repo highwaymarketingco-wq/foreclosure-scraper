@@ -8,12 +8,12 @@
   "unconfirmed": 1185,
   "wall": 0
  },
- "generated_at": "2026-12-18T04:22:07Z",
+ "generated_at": "2026-12-18T04:49:42Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-18T04:22:05Z",
+  "at": "2026-12-18T04:49:40Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
@@ -24,13 +24,14 @@
    },
    "requests": {
     "devsvcs.gastonianc.gov": 53,
-    "gis.buncombecounty.org": 104,
-    "gisweb.hendersoncountync.gov": 1,
+    "gis.buncombecounty.org": 48,
+    "gis.gastoncountync.gov": 3,
+    "gis.nhcgov.com": 63,
+    "gisweb.hendersoncountync.gov": 10,
     "maps.spartanburgcounty.org": 49,
-    "portal-nc.tylertech.cloud": 39,
+    "portal-nc.tylertech.cloud": 38,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
-    "roster:cc.southernsoftware.com": 1,
     "roster:cherokee-so-sc.zuercherportal.com": 1,
     "roster:kershaw-so-sc.zuercherportal.com": 1,
     "roster:laurens-911-sc.zuercherportal.com": 1,
@@ -42,6 +43,7 @@
     "roster:rowancountync.policetocitizen.com": 1,
     "roster:union-so-sc.zuercherportal.com": 1,
     "services.nconemap.gov": 49,
+    "services3.arcgis.com": 3,
     "tax.buncombenc.gov": 1,
     "vt.ncsbe.gov": 3,
     "www.courtlistener.com": 2
@@ -52,15 +54,15 @@
    "confirmed": 49,
    "unconfirmed": 1
   },
-  "seconds": 883,
+  "seconds": 706,
   "selection": {
    "applies": 52165,
    "due_new": 12061,
    "due_retry": 114,
    "due_retry_transient": 235,
-   "due_ttl": 527,
+   "due_ttl": 956,
    "not_due_retry": 832,
-   "not_due_ttl": 38396,
+   "not_due_ttl": 37967,
    "same_property_queued": 3
   },
   "source": null,
@@ -72,59 +74,59 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 4828738,
+   "bytes": 4829268,
    "file": "000.json",
    "rows": 5055,
-   "sha256": "be8678db59169a0610653e27bb9d499aae0241a0eafa464a42036a8680657411"
+   "sha256": "395ffcca508334813d5f8b6a80b3515c411f3b4c4630d293b5c66247eac44e28"
   },
   {
    "bucket": 1,
-   "bytes": 4803601,
+   "bytes": 4803813,
    "file": "001.json",
    "rows": 5020,
-   "sha256": "e2475354b284ce4940ba9d9d5356ff6e005b37deb0049b70f7c044c0485a36d1"
+   "sha256": "5414b53fc1039544b2b42e417e2bcdabb4820c74c06f48fae7bbd90e41e9c078"
   },
   {
    "bucket": 2,
-   "bytes": 4827376,
+   "bytes": 4828436,
    "file": "002.json",
    "rows": 5060,
-   "sha256": "5f489cb6357d9d1c23f1e0bc9de64e1ff8726160ef4578bdb4c45cd46bcb7eb1"
+   "sha256": "d630537896b9736369ef9e202ba6489fc3a46a2dde83804a30b28b71c38bdf55"
   },
   {
    "bucket": 3,
-   "bytes": 4747078,
+   "bytes": 4747820,
    "file": "003.json",
    "rows": 4967,
-   "sha256": "ec2db900c4addd84cfbe04dd031ec86ddc55198b485c5ae106d0fe190ea882b1"
+   "sha256": "1f4bbeed3439d0561e64de3d4a89e4580816c9c4d7773799cb707a29314c2cbc"
   },
   {
    "bucket": 4,
-   "bytes": 4879682,
+   "bytes": 4880106,
    "file": "004.json",
    "rows": 5109,
-   "sha256": "95c59f1a45ae07ead05e17e31c0386030cbf3f8409888d4cd3b6b70e2d98721f"
+   "sha256": "9381b90998d8e8ed95eb160087508a3216afc4fdf18542e16334ee72909cefdc"
   },
   {
    "bucket": 5,
-   "bytes": 4784631,
+   "bytes": 4785267,
    "file": "005.json",
    "rows": 5003,
-   "sha256": "cdf4e8ed7f3ee55fe1e2186e2bc67549a55246d4c050692e19017d037c56c7e0"
+   "sha256": "7818e8ff9aa9e447158163a4bb8a8bd33e2c9d56920b4c9952608bcb997830ea"
   },
   {
    "bucket": 6,
-   "bytes": 4738830,
+   "bytes": 4739572,
    "file": "006.json",
    "rows": 4962,
-   "sha256": "ddbf8e6786eee76ab971689b89ef2618933bf9a3da11a6dd34934dfbbdedbf1f"
+   "sha256": "8b2f7a2144979c0604d9efa194cf793fbf92178ff8aa6f2d1c86c3db9d57607e"
   },
   {
    "bucket": 7,
-   "bytes": 4754755,
+   "bytes": 4755603,
    "file": "007.json",
    "rows": 4980,
-   "sha256": "b23410cbeaf8e80d4707855b225a1f96aac1f5320722582a100df07a99f59bda"
+   "sha256": "9122d421e38222c843bd5d788fe24f909905f88cf1b48b62b2e0703d55954892"
   }
  ],
  "signal": "heir_roll",
