@@ -8,35 +8,32 @@
   "unconfirmed": 189,
   "wall": 0
  },
- "generated_at": "2026-12-18T06:02:26Z",
+ "generated_at": "2026-12-18T06:27:06Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-18T06:02:26Z",
+  "at": "2026-12-18T06:27:06Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
   "recheck_only": false,
   "requests": {
-   "errors": {
-    "roster:rowancountync.policetocitizen.com": 1
-   },
+   "errors": {},
    "requests": {
     "devsvcs.gastonianc.gov": 53,
     "gis.buncombecounty.org": 8,
     "gis.lincolncountync.gov": 1,
-    "gis.nhcgov.com": 17,
+    "gis.nhcgov.com": 11,
     "gis.rutherfordcountync.gov": 49,
     "gisweb.hendersoncountync.gov": 1,
     "maps.spartanburgcounty.org": 49,
-    "portal-nc.tylertech.cloud": 29,
+    "portal-nc.tylertech.cloud": 27,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
     "roster:cherokee-so-sc.zuercherportal.com": 1,
     "roster:laurens-911-sc.zuercherportal.com": 1,
     "roster:lexingtonsheriffsc.policetocitizen.com": 1,
-    "roster:mecksheriffweb.mecklenburgcountync.gov": 1,
     "roster:oconee-so-sc.zuercherportal.com": 1,
     "roster:onlineservices.cabarruscounty.us": 1,
     "roster:pickens-so-sc.zuercherportal.com": 1,
@@ -52,7 +49,7 @@
    "checked": 7,
    "unconfirmed": 7
   },
-  "seconds": 581,
+  "seconds": 585,
   "selection": {
    "applies": 463,
    "due_ttl": 7,
@@ -71,7 +68,7 @@
    "bytes": 688563,
    "file": "000.json",
    "rows": 572,
-   "sha256": "5d27d9353fd8d49753862cc79d20292b88060b2bff1d900a824d8cc57f782f50"
+   "sha256": "efea7bb7a4ad621b141ef42ed8324227859c0501e3c43970c26d2c1ae5e5c1c3"
   }
  ],
  "signal": "bankruptcy_stay",
