@@ -3,35 +3,34 @@
  "counts": {
   "confirmed": 0,
   "refuted": 0,
-  "rows": 9400,
+  "rows": 9448,
   "stale": 0,
   "unconfirmed": 0,
-  "wall": 9400
+  "wall": 9448
  },
- "generated_at": "2026-12-18T04:49:39Z",
+ "generated_at": "2026-12-18T05:15:19Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-18T04:49:38Z",
+  "at": "2026-12-18T05:15:19Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
   "recheck_only": false,
   "requests": {
-   "errors": {
-    "roster:kershaw-so-sc.zuercherportal.com": 1
-   },
+   "errors": {},
    "requests": {
     "devsvcs.gastonianc.gov": 53,
-    "gis.buncombecounty.org": 48,
-    "gis.gastoncountync.gov": 3,
-    "gis.nhcgov.com": 63,
-    "gisweb.hendersoncountync.gov": 10,
+    "gis.buncombecounty.org": 11,
+    "gis.lincolncountync.gov": 1,
+    "gis.nhcgov.com": 86,
+    "gisweb.hendersoncountync.gov": 1,
     "maps.spartanburgcounty.org": 49,
-    "portal-nc.tylertech.cloud": 38,
+    "portal-nc.tylertech.cloud": 20,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
+    "roster:cc.southernsoftware.com": 1,
     "roster:cherokee-so-sc.zuercherportal.com": 1,
     "roster:kershaw-so-sc.zuercherportal.com": 1,
     "roster:laurens-911-sc.zuercherportal.com": 1,
@@ -53,25 +52,25 @@
    "checked": 50,
    "wall": 50
   },
-  "seconds": 706,
+  "seconds": 776,
   "selection": {
    "applies": 11996,
-   "due_new": 3525,
-   "not_due_ttl": 8471
+   "due_new": 3475,
+   "not_due_ttl": 8521
   },
   "source": null,
   "tier": null
  },
- "rows": 9400,
+ "rows": 9448,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 8030386,
+   "bytes": 8070758,
    "file": "000.json",
-   "rows": 9400,
-   "sha256": "66525a768a1e7a18ba4ec567c97cacd2494dc830f4b621e3b5063743b17b0997"
+   "rows": 9448,
+   "sha256": "0acd644ffeeea69b78f49c27b8cb508bb038dc40b4c5e64a14de761785682761"
   }
  ],
  "signal": "divorce",

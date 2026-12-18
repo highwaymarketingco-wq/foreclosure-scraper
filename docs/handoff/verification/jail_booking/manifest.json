@@ -4,34 +4,33 @@
   "confirmed": 625,
   "refuted": 25,
   "rows": 1227,
-  "stale": 288,
-  "unconfirmed": 287,
+  "stale": 289,
+  "unconfirmed": 286,
   "wall": 0
  },
- "generated_at": "2026-12-18T04:49:42Z",
+ "generated_at": "2026-12-18T05:15:23Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-18T04:49:42Z",
+  "at": "2026-12-18T05:15:23Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
   "recheck_only": false,
   "requests": {
-   "errors": {
-    "roster:kershaw-so-sc.zuercherportal.com": 1
-   },
+   "errors": {},
    "requests": {
     "devsvcs.gastonianc.gov": 53,
-    "gis.buncombecounty.org": 48,
-    "gis.gastoncountync.gov": 3,
-    "gis.nhcgov.com": 63,
-    "gisweb.hendersoncountync.gov": 10,
+    "gis.buncombecounty.org": 11,
+    "gis.lincolncountync.gov": 1,
+    "gis.nhcgov.com": 86,
+    "gisweb.hendersoncountync.gov": 1,
     "maps.spartanburgcounty.org": 49,
-    "portal-nc.tylertech.cloud": 38,
+    "portal-nc.tylertech.cloud": 20,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
+    "roster:cc.southernsoftware.com": 1,
     "roster:cherokee-so-sc.zuercherportal.com": 1,
     "roster:kershaw-so-sc.zuercherportal.com": 1,
     "roster:laurens-911-sc.zuercherportal.com": 1,
@@ -51,17 +50,17 @@
   },
   "result": {
    "checked": 50,
-   "confirmed": 7,
+   "confirmed": 1,
    "stale": 2,
-   "unconfirmed": 41
+   "unconfirmed": 47
   },
-  "seconds": 706,
+  "seconds": 776,
   "selection": {
    "applies": 974,
    "due_retry": 32,
-   "due_ttl": 51,
+   "due_ttl": 42,
    "not_due_retry": 176,
-   "not_due_ttl": 715
+   "not_due_ttl": 724
   },
   "source": null,
   "tier": null
@@ -72,10 +71,10 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 2025610,
+   "bytes": 2026519,
    "file": "000.json",
    "rows": 1227,
-   "sha256": "f8e090216adaf5783e9565689454c4b451d42e6a6a7184c819410c2775f8f96e"
+   "sha256": "569647982984bca4a184d8b0f8d3df78679a70c11e643827176dfdd45d9d64e8"
   }
  ],
  "signal": "jail_booking",
