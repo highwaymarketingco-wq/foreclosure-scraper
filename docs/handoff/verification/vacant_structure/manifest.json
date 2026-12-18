@@ -8,26 +8,28 @@
   "unconfirmed": 19,
   "wall": 0
  },
- "generated_at": "2026-12-18T22:34:13Z",
+ "generated_at": "2026-12-18T23:11:54Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-18T22:34:13Z",
+  "at": "2026-12-18T23:11:53Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
   "recheck_only": false,
   "requests": {
-   "errors": {},
+   "errors": {
+    "services.nconemap.gov": 1
+   },
    "requests": {
-    "arcserver2.oconeesc.com": 8,
     "devsvcs.gastonianc.gov": 232,
     "gis.buncombecounty.org": 2,
     "gisweb.hendersoncountync.gov": 1,
     "maps.spartanburgcounty.org": 49,
-    "meckgis.mecklenburgcountync.gov": 72,
-    "portal-nc.tylertech.cloud": 30,
+    "meckgis.mecklenburgcountync.gov": 62,
+    "portal-nc.tylertech.cloud": 38,
+    "roster:74.218.167.200": 1,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
     "roster:cherokee-so-sc.zuercherportal.com": 1,
@@ -40,8 +42,7 @@
     "roster:pickens-so-sc.zuercherportal.com": 1,
     "roster:rowancountync.policetocitizen.com": 1,
     "roster:union-so-sc.zuercherportal.com": 1,
-    "services.nconemap.gov": 6,
-    "services1.arcgis.com": 35,
+    "services.nconemap.gov": 52,
     "tax.buncombenc.gov": 1,
     "vt.ncsbe.gov": 3,
     "www.courtlistener.com": 2
@@ -51,7 +52,7 @@
    "checked": 10,
    "unconfirmed": 10
   },
-  "seconds": 999,
+  "seconds": 1730,
   "selection": {
    "applies": 1744,
    "due_ttl": 10,
@@ -70,7 +71,7 @@
    "bytes": 1568959,
    "file": "000.json",
    "rows": 1744,
-   "sha256": "2f61383bdfa4623e0125c60b32ea0dd88f94933ff88179b8e5e69b1278e724c4"
+   "sha256": "2b42b269a3db27ce6f70d28ea338440885492fb9a9aa2f5a9fda01ed8d321573"
   }
  ],
  "signal": "vacant_structure",
