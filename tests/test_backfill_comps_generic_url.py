@@ -140,6 +140,26 @@ def test_deq_nc_other_division_pages_not_flagged():
         "https://www.deq.nc.gov/about/divisions/air-quality") is False
 
 
+def test_catawba_delinquent_advertisement_list_flagged_generic():
+    """catawbacountync.gov's delinquent-tax advertisement-list PDF -- found live 2026-12-19:
+    one bulk document naming every delinquent parcel for a given year, used as the fallback
+    source_url for the whole list. Dominated 4,579 of 7,587 still-missing Catawba rows
+    (60%). The prefix stops short of the year suffix so every edition is caught."""
+    assert B._is_structurally_generic_url(
+        "https://www.catawbacountync.gov/site/assets/files/11653/"
+        "delinquent_advertisement_list-hdr_2026.pdf") is True
+    assert B._is_structurally_generic_url(
+        "https://www.catawbacountync.gov/site/assets/files/11653/"
+        "delinquent_advertisement_list-hdr_2025.pdf") is True
+
+
+def test_catawba_other_assets_not_flagged():
+    """A different document under the same county site is a real, specific reference --
+    only the delinquent-advertisement-list family is generic."""
+    assert B._is_structurally_generic_url(
+        "https://www.catawbacountync.gov/site/assets/files/11653/budget_report.pdf") is False
+
+
 def test_malformed_url_returns_false_not_raise():
     assert B._is_structurally_generic_url("not a url at all :::") is False
     assert B._is_structurally_generic_url("") is False

@@ -161,6 +161,12 @@ _GENERIC_URL_PATH_PREFIXES = (
     # of 1,500 candidates, 82% of that batch) -- same throughput problem as the bare-root
     # hosts below, just a sub-path rather than a root.
     ("deq.nc.gov", "/about/divisions/waste-management/underground-storage-tanks"),
+    # 2026-12-19: Catawba County NC's delinquent-tax advertisement-list PDF (one bulk
+    # document naming every delinquent parcel for a given year, e.g.
+    # .../delinquent_advertisement_list-hdr_2026.pdf) used as the fallback source_url for
+    # the entire list -- 4,579 of 7,587 still-missing Catawba rows (60%) on this one URL.
+    # Prefix stops short of the year/version suffix so every year's edition is caught.
+    ("catawbacountync.gov", "/site/assets/files/11653/delinquent_advertisement_list"),
 )
 # BARE-ROOT generic hosts (2026-12-18, found live on the Guilford NC comps sweep):
 # unlike the prefix rules above (a specific sub-path is generic, the rest of the host is
