@@ -154,6 +154,13 @@ _GENERIC_URL_PATH_PREFIXES = (
     ("fema.gov", "/disaster/"),
     ("terryhowe.com", "/auctions/"),
     ("us-central1-enotice-production.cloudfunctions.net", "/api/search/"),
+    # 2026-12-19: NC DEQ's underground-storage-tank program page -- a bulk import's
+    # fallback source_url for a whole registry, not a per-tank/per-site permalink. Seen
+    # recurring as an unsafe_identity_skipped catch across multiple counties tonight
+    # (Guilford, Forsyth) before dominating Cumberland's remaining candidate pool (1,081
+    # of 1,500 candidates, 82% of that batch) -- same throughput problem as the bare-root
+    # hosts below, just a sub-path rather than a root.
+    ("deq.nc.gov", "/about/divisions/waste-management/underground-storage-tanks"),
 )
 # BARE-ROOT generic hosts (2026-12-18, found live on the Guilford NC comps sweep):
 # unlike the prefix rules above (a specific sub-path is generic, the rest of the host is

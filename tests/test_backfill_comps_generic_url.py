@@ -123,6 +123,23 @@ def test_scheme_and_www_do_not_change_the_verdict():
     assert B._is_structurally_generic_url("https://www.terryhowe.com/auctions/x/") is True
 
 
+def test_deq_nc_underground_storage_tanks_page_flagged_generic():
+    """deq.nc.gov/.../underground-storage-tanks -- found live 2026-12-19, Cumberland NC:
+    a bulk import's fallback source_url for the whole UST registry, recurring across
+    multiple counties tonight (Guilford, Forsyth) before dominating 1,081 of 1,500
+    candidates (82%) in one Cumberland batch."""
+    assert B._is_structurally_generic_url(
+        "https://www.deq.nc.gov/about/divisions/waste-management/"
+        "underground-storage-tanks") is True
+
+
+def test_deq_nc_other_division_pages_not_flagged():
+    """Only the underground-storage-tanks sub-path is generic -- a different DEQ division
+    page is a real, specific page."""
+    assert B._is_structurally_generic_url(
+        "https://www.deq.nc.gov/about/divisions/air-quality") is False
+
+
 def test_malformed_url_returns_false_not_raise():
     assert B._is_structurally_generic_url("not a url at all :::") is False
     assert B._is_structurally_generic_url("") is False
