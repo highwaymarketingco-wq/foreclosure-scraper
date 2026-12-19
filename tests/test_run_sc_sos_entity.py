@@ -206,3 +206,87 @@ def test_force_overrides_the_non_darwin_refusal(monkeypatch, capsys):
     assert rc == 0
     assert "no candidates" not in out  # dry-run path, just an empty scan
     assert "scanned 0 board rows" in out
+
+
+# --------------------------------------------------------------------------- #
+# BoardLoadTooLarge / BoardLockBusy -- cache instead of losing real CAPTCHA-
+# solved results (live-hit 2026-12-19: the board measured 8,262 MB, over
+# BOARD_PATCH_MAX_SOURCE_MB's 2,300 MB ceiling).
+# --------------------------------------------------------------------------- #
+
+def test_board_load_too_large_caches_patches_instead_of_crashing(monkeypatch, tmp_path):
+    rows = [_sc_entity_row("p1")]
+    monkeypatch.setattr(R, "iter_board_rows", lambda path: iter(rows))
+    monkeypatch.setattr(sys, "argv", ["run_sc_sos_entity.py"])
+    monkeypatch.setattr(R, "REPO", tmp_path)
+
+    async def _fake_enrich(listings):
+        listings[0].raw["sc_sos_entity"] = {"status": "Dissolved", "distress": True}
+        return {"targets": 1, "checked": 1, "found": 1, "distress": 1, "errors": 0}
+    monkeypatch.setattr(R, "enrich_sc_sos_entity", _fake_enrich)
+    monkeypatch.setattr(R, "board_lock", lambda *a, **kw: _NullCtx())
+
+    def _boom(*a, **kw):
+        raise R.BoardLoadTooLarge("board source is 8262 MB, over the 2300 MB ceiling")
+    monkeypatch.setattr(R, "patch_existing_rows", _boom)
+
+    rc = R.main()
+    assert rc == 2
+    cache_path = R._pending_cache_path(tmp_path)
+    assert cache_path.exists()
+    import json
+    cached = json.loads(cache_path.read_text())["patches"]
+    assert len(cached) == 1
+    (patch,), = [cached.values()]
+    assert patch["raw"]["sc_sos_entity"]["status"] == "Dissolved"
+
+
+def test_board_lock_busy_also_caches_patches_instead_of_losing_them(monkeypatch, tmp_path):
+    rows = [_sc_entity_row("p1")]
+    monkeypatch.setattr(R, "iter_board_rows", lambda path: iter(rows))
+    monkeypatch.setattr(sys, "argv", ["run_sc_sos_entity.py"])
+    monkeypatch.setattr(R, "REPO", tmp_path)
+
+    async def _fake_enrich(listings):
+        listings[0].raw["sc_sos_entity"] = {"status": "Good Standing", "distress": False}
+        return {"targets": 1, "checked": 1, "found": 1, "distress": 0, "errors": 0}
+    monkeypatch.setattr(R, "enrich_sc_sos_entity", _fake_enrich)
+
+    def _boom_lock(*a, **kw):
+        raise R.BoardLockBusy(tmp_path / "docs", 999, "some_other_writer")
+    monkeypatch.setattr(R, "board_lock", _boom_lock)
+
+    rc = R.main()
+    assert rc == 1
+    assert R._pending_cache_path(tmp_path).exists()
+
+
+def test_cached_patches_from_a_prior_run_are_merged_and_cleared_on_success(monkeypatch, tmp_path):
+    """No fresh candidates this run, but a pending cache from an earlier
+    BoardLoadTooLarge hit exists -- it must still be retried (not treated as
+    'no candidates found'), and cleared once the write succeeds."""
+    monkeypatch.setattr(R, "iter_board_rows", lambda path: iter([]))
+    monkeypatch.setattr(sys, "argv", ["run_sc_sos_entity.py"])
+    monkeypatch.setattr(R, "REPO", tmp_path)
+    monkeypatch.setattr(R, "board_lock", lambda *a, **kw: _NullCtx())
+
+    cache_path = R._pending_cache_path(tmp_path)
+    R._save_pending_cache(tmp_path, {"parcel:sc:richland:oldp1":
+                                      {"raw": {"sc_sos_entity": {"status": "Dissolved"}}}})
+    assert cache_path.exists()
+
+    captured = {}
+
+    def _fake_patch(patches, summary, docs_dir):
+        captured["patches"] = patches
+        return {"applied": len(patches)}
+    monkeypatch.setattr(R, "patch_existing_rows", _fake_patch)
+
+    def _boom_enrich(*a, **kw):
+        raise AssertionError("enrich_sc_sos_entity must not run -- no fresh candidates this run")
+    monkeypatch.setattr(R, "enrich_sc_sos_entity", _boom_enrich)
+
+    rc = R.main()
+    assert rc == 0
+    assert "parcel:sc:richland:oldp1" in captured["patches"]
+    assert not cache_path.exists()  # cleared after a successful write
