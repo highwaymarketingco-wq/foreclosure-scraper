@@ -8,27 +8,25 @@
   "unconfirmed": 189,
   "wall": 0
  },
- "generated_at": "2026-12-19T12:21:41Z",
+ "generated_at": "2026-12-19T13:32:12Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-19T12:21:41Z",
+  "at": "2026-12-19T13:32:12Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
   "recheck_only": false,
   "requests": {
-   "errors": {
-    "tax.buncombenc.gov": 1
-   },
+   "errors": {},
    "requests": {
     "devsvcs.gastonianc.gov": 232,
     "gis.buncombecounty.org": 2,
     "gisweb.hendersoncountync.gov": 1,
     "maps.lex-co.com": 49,
-    "meckgis.mecklenburgcountync.gov": 79,
-    "portal-nc.tylertech.cloud": 30,
+    "meckgis.mecklenburgcountync.gov": 81,
+    "portal-nc.tylertech.cloud": 27,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
     "roster:cc.southernsoftware.com": 1,
@@ -38,7 +36,6 @@
     "roster:morgantonpdnc.policetocitizen.com": 1,
     "roster:oconee-so-sc.zuercherportal.com": 1,
     "roster:onlineservices.cabarruscounty.us": 1,
-    "roster:p2c.nhcgov.com": 1,
     "roster:pasquotank-911-nc.zuercherportal.com": 1,
     "roster:pickens-so-sc.zuercherportal.com": 1,
     "roster:rowancountync.policetocitizen.com": 1,
@@ -53,7 +50,7 @@
    "checked": 7,
    "unconfirmed": 7
   },
-  "seconds": 1143,
+  "seconds": 1175,
   "selection": {
    "applies": 463,
    "due_ttl": 7,
@@ -72,7 +69,7 @@
    "bytes": 688563,
    "file": "000.json",
    "rows": 572,
-   "sha256": "48e45f6eb2943d5cd4b9cfb8627a02d1f9e8925fc8d9d68ddb6e0803ca3d94cd"
+   "sha256": "a93d893a74f6db202909d7994419abe8b8778db8fe401d20a9b0384ccfa94099"
   }
  ],
  "signal": "bankruptcy_stay",
