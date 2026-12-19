@@ -3,17 +3,17 @@
  "counts": {
   "confirmed": 0,
   "refuted": 0,
-  "rows": 12697,
+  "rows": 12747,
   "stale": 0,
   "unconfirmed": 0,
-  "wall": 12697
+  "wall": 12747
  },
- "generated_at": "2026-12-19T16:45:05Z",
+ "generated_at": "2026-12-19T17:29:39Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-19T16:45:04Z",
+  "at": "2026-12-19T17:29:38Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
@@ -22,10 +22,10 @@
    "errors": {},
    "requests": {
     "devsvcs.gastonianc.gov": 232,
-    "gis.buncombecounty.org": 75,
+    "gis.buncombecounty.org": 94,
     "gisweb.hendersoncountync.gov": 1,
-    "meckgis.mecklenburgcountync.gov": 69,
-    "portal-nc.tylertech.cloud": 34,
+    "meckgis.mecklenburgcountync.gov": 62,
+    "portal-nc.tylertech.cloud": 37,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
     "roster:cc.southernsoftware.com": 1,
@@ -39,8 +39,8 @@
     "roster:rowancountync.policetocitizen.com": 1,
     "roster:union-so-sc.zuercherportal.com": 1,
     "services.nconemap.gov": 49,
-    "tax.buncombenc.gov": 8,
-    "vt.ncsbe.gov": 135,
+    "tax.buncombenc.gov": 2,
+    "vt.ncsbe.gov": 87,
     "www.courtlistener.com": 2
    }
   },
@@ -48,32 +48,32 @@
    "checked": 50,
    "wall": 50
   },
-  "seconds": 1356,
+  "seconds": 1339,
   "selection": {
-   "applies": 16001,
-   "due_new": 4230,
-   "not_due_ttl": 11771
+   "applies": 16093,
+   "due_new": 4272,
+   "not_due_ttl": 11821
   },
   "source": null,
   "tier": null
  },
- "rows": 12697,
+ "rows": 12747,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 5331754,
+   "bytes": 5349773,
    "file": "000.json",
-   "rows": 6194,
-   "sha256": "ed380d3b8374d94d8562e471d4a6e4394d9a076401745397e312bdf09ecfeae4"
+   "rows": 6214,
+   "sha256": "637736c1fbe471f3fa7580a9009237d89e07f882e6dde52d23659c4f45f399d4"
   },
   {
    "bucket": 1,
-   "bytes": 5596342,
+   "bytes": 5623284,
    "file": "001.json",
-   "rows": 6503,
-   "sha256": "f98ce25f13fae550e76a10c87dfed6a10c41ec1ae32162d796666268e70e1774"
+   "rows": 6533,
+   "sha256": "af09133f59e521086612e42cfd6955fe09535a27afaa2fc79e923c3865d9c685"
   }
  ],
  "signal": "divorce",
