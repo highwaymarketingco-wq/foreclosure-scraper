@@ -8,12 +8,12 @@
   "unconfirmed": 19,
   "wall": 0
  },
- "generated_at": "2026-12-19T14:07:59Z",
+ "generated_at": "2026-12-19T14:55:42Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-19T14:07:59Z",
+  "at": "2026-12-19T14:55:42Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
@@ -22,11 +22,11 @@
    "errors": {},
    "requests": {
     "devsvcs.gastonianc.gov": 232,
-    "gis.buncombecounty.org": 2,
+    "gis.buncombecounty.org": 8,
     "gisweb.hendersoncountync.gov": 1,
-    "maps.lex-co.com": 49,
-    "meckgis.mecklenburgcountync.gov": 80,
-    "portal-nc.tylertech.cloud": 35,
+    "maps.lex-co.com": 41,
+    "meckgis.mecklenburgcountync.gov": 79,
+    "portal-nc.tylertech.cloud": 25,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
     "roster:cc.southernsoftware.com": 1,
@@ -36,13 +36,13 @@
     "roster:morgantonpdnc.policetocitizen.com": 1,
     "roster:oconee-so-sc.zuercherportal.com": 1,
     "roster:onlineservices.cabarruscounty.us": 1,
-    "roster:pasquotank-911-nc.zuercherportal.com": 1,
     "roster:pickens-so-sc.zuercherportal.com": 1,
     "roster:rowancountync.policetocitizen.com": 1,
     "roster:union-so-sc.zuercherportal.com": 1,
     "services.nconemap.gov": 49,
-    "tax.buncombenc.gov": 1,
-    "vt.ncsbe.gov": 3,
+    "services1.arcgis.com": 3,
+    "tax.buncombenc.gov": 4,
+    "vt.ncsbe.gov": 18,
     "www.courtlistener.com": 2
    }
   },
@@ -50,7 +50,7 @@
    "checked": 10,
    "unconfirmed": 10
   },
-  "seconds": 1229,
+  "seconds": 1079,
   "selection": {
    "applies": 1745,
    "due_ttl": 10,
@@ -69,7 +69,7 @@
    "bytes": 1569856,
    "file": "000.json",
    "rows": 1745,
-   "sha256": "9db7f182224025a5a486206ae971c61b726724652110b108cf8c86d61ca50c52"
+   "sha256": "e6ee045b77777ec136759c2f0c251c13fdd083793b4411805efb0a58098992b5"
   }
  ],
  "signal": "vacant_structure",
