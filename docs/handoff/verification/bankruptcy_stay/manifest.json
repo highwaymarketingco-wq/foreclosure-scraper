@@ -8,12 +8,12 @@
   "unconfirmed": 189,
   "wall": 0
  },
- "generated_at": "2026-12-19T14:55:39Z",
+ "generated_at": "2026-12-19T15:34:17Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-19T14:55:38Z",
+  "at": "2026-12-19T15:34:17Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
@@ -22,11 +22,10 @@
    "errors": {},
    "requests": {
     "devsvcs.gastonianc.gov": 232,
-    "gis.buncombecounty.org": 8,
+    "gis.buncombecounty.org": 51,
     "gisweb.hendersoncountync.gov": 1,
-    "maps.lex-co.com": 41,
-    "meckgis.mecklenburgcountync.gov": 79,
-    "portal-nc.tylertech.cloud": 25,
+    "meckgis.mecklenburgcountync.gov": 60,
+    "portal-nc.tylertech.cloud": 32,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
     "roster:cc.southernsoftware.com": 1,
@@ -40,9 +39,8 @@
     "roster:rowancountync.policetocitizen.com": 1,
     "roster:union-so-sc.zuercherportal.com": 1,
     "services.nconemap.gov": 49,
-    "services1.arcgis.com": 3,
-    "tax.buncombenc.gov": 4,
-    "vt.ncsbe.gov": 18,
+    "tax.buncombenc.gov": 1,
+    "vt.ncsbe.gov": 147,
     "www.courtlistener.com": 2
    }
   },
@@ -50,7 +48,7 @@
    "checked": 7,
    "unconfirmed": 7
   },
-  "seconds": 1079,
+  "seconds": 1282,
   "selection": {
    "applies": 463,
    "due_ttl": 7,
@@ -69,7 +67,7 @@
    "bytes": 688563,
    "file": "000.json",
    "rows": 572,
-   "sha256": "6f8d26e1e2c9eb461e18c1348c0bbae8e06218a68984835ed67b4121f4630a7d"
+   "sha256": "0d688f2fa688cd7fa6dd68fa6a5df8ab3d26e652b1aa1f4f2e2bccb5d4141b85"
   }
  ],
  "signal": "bankruptcy_stay",
