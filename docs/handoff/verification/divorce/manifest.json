@@ -3,17 +3,17 @@
  "counts": {
   "confirmed": 0,
   "refuted": 0,
-  "rows": 11647,
+  "rows": 11697,
   "stale": 0,
   "unconfirmed": 0,
-  "wall": 11647
+  "wall": 11697
  },
- "generated_at": "2026-12-19T04:41:09Z",
+ "generated_at": "2026-12-19T05:05:44Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-19T04:41:09Z",
+  "at": "2026-12-19T05:05:44Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
@@ -23,13 +23,13 @@
    "requests": {
     "devsvcs.gastonianc.gov": 232,
     "gis.buncombecounty.org": 2,
+    "gis.lincolncountync.gov": 6,
     "gisweb.hendersoncountync.gov": 1,
     "maps.spartanburgcounty.org": 49,
-    "maps.wake.gov": 59,
-    "portal-nc.tylertech.cloud": 33,
+    "maps.wake.gov": 60,
+    "portal-nc.tylertech.cloud": 41,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
-    "roster:cc.southernsoftware.com": 1,
     "roster:cherokee-so-sc.zuercherportal.com": 1,
     "roster:laurens-911-sc.zuercherportal.com": 1,
     "roster:lexingtonsheriffsc.policetocitizen.com": 1,
@@ -49,32 +49,32 @@
    "checked": 50,
    "wall": 50
   },
-  "seconds": 1083,
+  "seconds": 1105,
   "selection": {
    "applies": 15455,
-   "due_new": 4734,
-   "not_due_ttl": 10721
+   "due_new": 4684,
+   "not_due_ttl": 10771
   },
   "source": null,
   "tier": null
  },
- "rows": 11647,
+ "rows": 11697,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 4856364,
+   "bytes": 4879826,
    "file": "000.json",
-   "rows": 5668,
-   "sha256": "f459c9471f0320d78ebc177ee1e47692be073a040c4ad395320cb65ee44e45cb"
+   "rows": 5694,
+   "sha256": "13dad914c7da0024cd8b2433c05ede1819ef489c68a2e8f420dc77bf97ffd195"
   },
   {
    "bucket": 1,
-   "bytes": 5124341,
+   "bytes": 5146057,
    "file": "001.json",
-   "rows": 5979,
-   "sha256": "55f5840d5526bf8b40df4a7b51c48fd61a8becd26b7bb18f124551c1123e253a"
+   "rows": 6003,
+   "sha256": "bfead94ceec4f39c9b31c1b87e41c951b2d277fe7b012ef1080ab24ddaef0b8f"
   }
  ],
  "signal": "divorce",

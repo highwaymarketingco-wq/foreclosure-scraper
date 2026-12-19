@@ -8,12 +8,12 @@
   "unconfirmed": 301,
   "wall": 0
  },
- "generated_at": "2026-12-19T04:41:13Z",
+ "generated_at": "2026-12-19T05:05:51Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-19T04:41:13Z",
+  "at": "2026-12-19T05:05:51Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
@@ -23,13 +23,13 @@
    "requests": {
     "devsvcs.gastonianc.gov": 232,
     "gis.buncombecounty.org": 2,
+    "gis.lincolncountync.gov": 6,
     "gisweb.hendersoncountync.gov": 1,
     "maps.spartanburgcounty.org": 49,
-    "maps.wake.gov": 59,
-    "portal-nc.tylertech.cloud": 33,
+    "maps.wake.gov": 60,
+    "portal-nc.tylertech.cloud": 41,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
-    "roster:cc.southernsoftware.com": 1,
     "roster:cherokee-so-sc.zuercherportal.com": 1,
     "roster:laurens-911-sc.zuercherportal.com": 1,
     "roster:lexingtonsheriffsc.policetocitizen.com": 1,
@@ -47,16 +47,15 @@
   },
   "result": {
    "checked": 50,
-   "stale": 1,
-   "unconfirmed": 49
+   "unconfirmed": 50
   },
-  "seconds": 1083,
+  "seconds": 1105,
   "selection": {
    "applies": 974,
-   "due_retry": 72,
-   "due_ttl": 45,
-   "not_due_retry": 134,
-   "not_due_ttl": 723
+   "due_retry": 67,
+   "due_ttl": 44,
+   "not_due_retry": 139,
+   "not_due_ttl": 724
   },
   "source": null,
   "tier": null
@@ -70,7 +69,7 @@
    "bytes": 2068756,
    "file": "000.json",
    "rows": 1264,
-   "sha256": "6c9501508cac63aa33fa3083304f4606d47e33f3f576dbc7739d2b6b136a7f7c"
+   "sha256": "0adec925064aa39b8d568c8f8e5d319144f91e4ab226fd580ffc999bd8a4720c"
   }
  ],
  "signal": "jail_booking",
