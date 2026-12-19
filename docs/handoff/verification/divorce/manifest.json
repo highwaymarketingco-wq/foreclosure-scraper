@@ -3,17 +3,17 @@
  "counts": {
   "confirmed": 0,
   "refuted": 0,
-  "rows": 12447,
+  "rows": 12497,
   "stale": 0,
   "unconfirmed": 0,
-  "wall": 12447
+  "wall": 12497
  },
- "generated_at": "2026-12-19T13:32:17Z",
+ "generated_at": "2026-12-19T14:08:00Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-19T13:32:16Z",
+  "at": "2026-12-19T14:08:00Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
@@ -25,8 +25,8 @@
     "gis.buncombecounty.org": 2,
     "gisweb.hendersoncountync.gov": 1,
     "maps.lex-co.com": 49,
-    "meckgis.mecklenburgcountync.gov": 81,
-    "portal-nc.tylertech.cloud": 27,
+    "meckgis.mecklenburgcountync.gov": 80,
+    "portal-nc.tylertech.cloud": 35,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
     "roster:cc.southernsoftware.com": 1,
@@ -50,32 +50,32 @@
    "checked": 50,
    "wall": 50
   },
-  "seconds": 1175,
+  "seconds": 1229,
   "selection": {
    "applies": 15890,
-   "due_new": 4369,
-   "not_due_ttl": 11521
+   "due_new": 4319,
+   "not_due_ttl": 11571
   },
   "source": null,
   "tier": null
  },
- "rows": 12447,
+ "rows": 12497,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 5221524,
+   "bytes": 5246758,
    "file": "000.json",
-   "rows": 6072,
-   "sha256": "de504de8beb60cec7623461d4b1f1f959ed19dc06fae68694b55701ba9fc1efd"
+   "rows": 6100,
+   "sha256": "fff1fe5d4a939f0980887b2f754347a64e05159a0f2413646bd2d4af2c38584c"
   },
   {
    "bucket": 1,
-   "bytes": 5481114,
+   "bytes": 5500744,
    "file": "001.json",
-   "rows": 6375,
-   "sha256": "545edd6e6ed43339d9f7eec303194f4b4a34cb6cbb7b203508102169747bd7b2"
+   "rows": 6397,
+   "sha256": "d08dfc94093ad2a7a08a25ff64a931b8d30240d089c59830dcb12d174042889c"
   }
  ],
  "signal": "divorce",

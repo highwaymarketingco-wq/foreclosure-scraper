@@ -8,12 +8,12 @@
   "unconfirmed": 38,
   "wall": 0
  },
- "generated_at": "2026-12-19T13:32:12Z",
+ "generated_at": "2026-12-19T14:07:56Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-19T13:32:12Z",
+  "at": "2026-12-19T14:07:56Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
@@ -25,8 +25,8 @@
     "gis.buncombecounty.org": 2,
     "gisweb.hendersoncountync.gov": 1,
     "maps.lex-co.com": 49,
-    "meckgis.mecklenburgcountync.gov": 81,
-    "portal-nc.tylertech.cloud": 27,
+    "meckgis.mecklenburgcountync.gov": 80,
+    "portal-nc.tylertech.cloud": 35,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
     "roster:cc.southernsoftware.com": 1,
@@ -50,7 +50,7 @@
    "checked": 50,
    "unconfirmed": 50
   },
-  "seconds": 1175,
+  "seconds": 1229,
   "selection": {
    "applies": 12106,
    "due_new": 27,
@@ -71,14 +71,14 @@
    "bytes": 6625958,
    "file": "000.json",
    "rows": 5836,
-   "sha256": "79184f0df106993e9a4c9b2c5da00ab2095c894c467dc96eb36d9792c0e0d95a"
+   "sha256": "46f1bd9fce3ffe8e2c9b8613838b64b6e7ca9bbdd6a0b31b3c5441a4a52299ee"
   },
   {
    "bucket": 1,
    "bytes": 6932815,
    "file": "001.json",
    "rows": 6091,
-   "sha256": "654c1a3293f8d6546a354a1af6ca03e5ead683b97d5f69707c149286e56ab341"
+   "sha256": "b001e21251af8e964606ae412edc32b9655214f7f2ecf0720a1f2528779df531"
   }
  ],
  "signal": "code_enforcement",
