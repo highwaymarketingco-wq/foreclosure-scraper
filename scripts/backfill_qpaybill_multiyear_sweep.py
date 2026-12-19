@@ -114,8 +114,11 @@ def main() -> int:
 
     with board_lock(REPO, owner="backfill_qpaybill_multiyear_sweep", wait=900, poll=10):
         result = patch_existing_rows(patches, {"counties": len(by_county)}, docs_dir=docs)
+    existing = result.get("existing")
+    not_found = result.get("not_found")
     print(f"\nwrote board: patched {result['applied']:,}/{len(patches):,} rows "
-          f"(existing: {result['existing']:,}, not_found: {result['not_found']:,})")
+          f"(existing: {existing if existing is None else f'{existing:,}'}, "
+          f"not_found: {not_found if not_found is None else f'{not_found:,}'})")
     return 0
 
 
