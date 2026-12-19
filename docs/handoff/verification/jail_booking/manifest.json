@@ -8,25 +8,27 @@
   "unconfirmed": 301,
   "wall": 0
  },
- "generated_at": "2026-12-19T11:45:30Z",
+ "generated_at": "2026-12-19T12:21:50Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-19T11:45:30Z",
+  "at": "2026-12-19T12:21:50Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
   "recheck_only": false,
   "requests": {
-   "errors": {},
+   "errors": {
+    "tax.buncombenc.gov": 1
+   },
    "requests": {
     "devsvcs.gastonianc.gov": 232,
     "gis.buncombecounty.org": 2,
     "gisweb.hendersoncountync.gov": 1,
     "maps.lex-co.com": 49,
-    "meckgis.mecklenburgcountync.gov": 70,
-    "portal-nc.tylertech.cloud": 25,
+    "meckgis.mecklenburgcountync.gov": 79,
+    "portal-nc.tylertech.cloud": 30,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
     "roster:cc.southernsoftware.com": 1,
@@ -49,17 +51,16 @@
   },
   "result": {
    "checked": 50,
-   "confirmed": 2,
-   "stale": 2,
-   "unconfirmed": 46
+   "confirmed": 3,
+   "unconfirmed": 47
   },
-  "seconds": 1077,
+  "seconds": 1143,
   "selection": {
    "applies": 974,
    "due_retry": 82,
-   "due_ttl": 89,
+   "due_ttl": 95,
    "not_due_retry": 124,
-   "not_due_ttl": 679
+   "not_due_ttl": 673
   },
   "source": null,
   "tier": null
@@ -70,10 +71,10 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 2070040,
+   "bytes": 2070044,
    "file": "000.json",
    "rows": 1264,
-   "sha256": "d681d3eeb05e088a15ad05b897faafdbe89f26d48a2706e9875df7cb1d5d6a04"
+   "sha256": "4596144412b60da08b3f72199974e040a9ba9e635b1164c0b6621e54d1a84d12"
   }
  ],
  "signal": "jail_booking",
