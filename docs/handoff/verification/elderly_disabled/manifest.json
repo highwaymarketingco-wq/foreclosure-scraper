@@ -1,19 +1,19 @@
 {
  "buckets": 8,
  "counts": {
-  "confirmed": 35404,
+  "confirmed": 35429,
   "refuted": 99,
   "rows": 37039,
   "stale": 1266,
-  "unconfirmed": 270,
+  "unconfirmed": 245,
   "wall": 0
  },
- "generated_at": "2026-12-19T16:11:58Z",
+ "generated_at": "2026-12-19T16:45:07Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-19T16:11:56Z",
+  "at": "2026-12-19T16:45:05Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
@@ -24,9 +24,8 @@
     "devsvcs.gastonianc.gov": 232,
     "gis.buncombecounty.org": 75,
     "gisweb.hendersoncountync.gov": 1,
-    "maps.spartanburgcounty.org": 9,
-    "meckgis.mecklenburgcountync.gov": 70,
-    "portal-nc.tylertech.cloud": 30,
+    "meckgis.mecklenburgcountync.gov": 69,
+    "portal-nc.tylertech.cloud": 34,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
     "roster:cc.southernsoftware.com": 1,
@@ -40,26 +39,25 @@
     "roster:rowancountync.policetocitizen.com": 1,
     "roster:union-so-sc.zuercherportal.com": 1,
     "services.nconemap.gov": 49,
-    "tax.buncombenc.gov": 81,
-    "vt.ncsbe.gov": 108,
+    "tax.buncombenc.gov": 8,
+    "vt.ncsbe.gov": 135,
     "www.courtlistener.com": 2
    }
   },
   "result": {
    "checked": 50,
-   "confirmed": 13,
-   "refuted": 1,
-   "unconfirmed": 36
+   "confirmed": 25,
+   "unconfirmed": 25
   },
-  "seconds": 1473,
+  "seconds": 1356,
   "selection": {
    "applies": 141375,
    "due_new": 103182,
-   "due_retry": 429,
-   "due_ttl": 25,
-   "not_due_retry": 23,
-   "not_due_ttl": 37716,
-   "same_property_queued": 21
+   "due_retry": 383,
+   "due_ttl": 10,
+   "not_due_retry": 62,
+   "not_due_ttl": 37738,
+   "same_property_queued": 5
   },
   "source": null,
   "tier": null
@@ -70,59 +68,59 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 4417703,
+   "bytes": 4418355,
    "file": "000.json",
    "rows": 4570,
-   "sha256": "12f9cbc3447e08ffa751336210295eac9c1a046139f0c528294d652e1b938bc5"
+   "sha256": "bd2acad55114b0a87a3fb9d2ebf2ed627653bb395ec551551fe6c8c2bbd7d02d"
   },
   {
    "bucket": 1,
-   "bytes": 4526750,
+   "bytes": 4527928,
    "file": "001.json",
    "rows": 4690,
-   "sha256": "b01f23ddf2dfb70df32d8314cbbc16ba559929e5fda413744e0c9d53a3b48f69"
+   "sha256": "2067277043cf8c7f1dadde9e4ae2abc6304e9d345cde309fc3f70423d3f369d0"
   },
   {
    "bucket": 2,
-   "bytes": 4481594,
+   "bytes": 4482809,
    "file": "002.json",
    "rows": 4645,
-   "sha256": "c147767973913d645e5621e02109fa51715477a902179689e48f6d6bc03679d5"
+   "sha256": "e8bfedb31309848acb10ed13d17096867655e11edc489ee395b2bc816f2a44f2"
   },
   {
    "bucket": 3,
-   "bytes": 4429391,
+   "bytes": 4430295,
    "file": "003.json",
    "rows": 4613,
-   "sha256": "2b187c5a316d35c2e3d99ac515cbe0f0bf4f48f6bb056b97263b2226d1f89f54"
+   "sha256": "9460865c80eb67f21297d1a60df8b79c55f368e580222e7eb027517d373c3eb1"
   },
   {
    "bucket": 4,
-   "bytes": 4526820,
+   "bytes": 4528089,
    "file": "004.json",
    "rows": 4688,
-   "sha256": "dae8de75c1bc1014481fdf89301975da86b1dcd7e66f395ed063eebdbd9fadc5"
+   "sha256": "3e75ecbdbca5976107a4346337b2ef7834bdee03f2729f9fcb8f8a3de2787e64"
   },
   {
    "bucket": 5,
-   "bytes": 4371270,
+   "bytes": 4372721,
    "file": "005.json",
    "rows": 4544,
-   "sha256": "68b9ecf592116bf06e422b6945cf17fd247b525c209a39b37dc7569ce2eb9730"
+   "sha256": "80cfde22c34c188c860301601bf4aad032fdbe5f2940614963e70049636ef0ea"
   },
   {
    "bucket": 6,
-   "bytes": 4465549,
+   "bytes": 4466931,
    "file": "006.json",
    "rows": 4641,
-   "sha256": "b0d3372f6dcdba723d0674851c20b0daa64a5c2bfe857ce19477b1e54cf1851e"
+   "sha256": "58537c782c9a7b1fc203182df9b26d349180de9feeac1e616a1f32200310b3c7"
   },
   {
    "bucket": 7,
-   "bytes": 4477909,
+   "bytes": 4478663,
    "file": "007.json",
    "rows": 4648,
-   "sha256": "1c2f95f274b1a98944e8110b5f1c557c41fb71d1404520e1f39b7ae8d97b2186"
+   "sha256": "dd6107d50dffaa9384cbec8308eef87eb292fedd43727735cd1217fad8a42e9a"
   }
  ],
  "signal": "elderly_disabled",
