@@ -562,7 +562,13 @@ async def enrich_incarceration(listings: list[Listing], max_queries: Optional[in
         return {"queried": 0, "matched": 0, "stale_cleared": stale_cleared}
 
     sem = asyncio.Semaphore(int(os.environ.get("INCARCERATION_CONCURRENCY", "1")))
-    delay = float(os.environ.get("INCARCERATION_DELAY", "1.0"))
+    # Lowered from 1.0s to 0.4s on 2026-12-19: live-tested 40 real requests each
+    # against NC DAC and SC DOC at this pace (80 total, zero 403/429/challenge
+    # pages) before this default moved. See BOP_DELAY in
+    # enrichment_bop_federal.py for the SAME-DAY test that did NOT come back
+    # clean on a different host -- this change is host-specific, not a
+    # blanket "0.4s is always fine" conclusion.
+    delay = float(os.environ.get("INCARCERATION_DELAY", "0.4"))
     counts = {"queried": 0, "matched": 0, "matched_nc": 0, "matched_sc": 0,
               "stamped_miss": 0, "failed": 0, "skipped_fresh": fresh,
               "candidates": len(cands), "selected": len(targets), "blocked_hosts": 0,

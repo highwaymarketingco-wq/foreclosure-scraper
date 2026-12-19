@@ -358,7 +358,14 @@ def test_missing_board_file_is_a_clean_error(tmp_path, capsys):
 
 def test_default_board_path_is_the_repo_gz_and_default_interval_is_polite():
     assert bjr.BOARD_GZ.name == "listings.json.gz" and bjr.BOARD_GZ.parent.name == "docs"
-    assert bjr.MIN_INTERVAL >= 1.0
+    # Lowered 1.0 -> 0.4 on 2026-12-19 after a live-tested clean run (57 real
+    # requests, 14 counties / 8 vendor hosts, zero pushback); still a real
+    # floor, never zero/near-zero.
+    assert 0.1 <= bjr.MIN_INTERVAL <= 1.0
+    # Marion SC (cms.revize.com) has a confirmed, repeated, CURRENT 429
+    # history -- it must keep its own slower pace regardless of the global
+    # default above.
+    assert bjr._HOST_INTERVAL_OVERRIDES.get("cms.revize.com", 0) >= 1.0
 
 
 # --------------------------------------------------------------------------- #

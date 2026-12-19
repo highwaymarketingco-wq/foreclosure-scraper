@@ -115,8 +115,18 @@ DEFAULT_HEADERS = {
 # Minimum spacing between request STARTS to the same host, plus random jitter so
 # the cadence isn't a tell-tale fixed interval. Tunable via env for a slow,
 # extra-polite run.
-_MIN_INTERVAL_S = float(os.environ.get("HTTP_MIN_INTERVAL_S", "0.8"))
-_JITTER_S = float(os.environ.get("HTTP_JITTER_S", "0.7"))
+#
+# Lowered from 0.8/0.7 to 0.4/0.3 on 2026-12-19: live-tested at these values
+# across 5 distinct real hosts that route through this module's client()/
+# get_text()/get_text_impersonate() (NC OneMap ArcGIS -- 59 real point
+# queries, Iredell NC + Rowan NC tax portals, Colleton SC + Dillon SC tax
+# pages), zero 403/429/CAPTCHA/challenge responses. This is a SHARED default
+# behind ~90+ sources -- a host with its own documented pushback history (BOP
+# federal inmate locator, ROD lookups, SC SoS, Marion SC jail roster) is
+# excluded from this conclusion and paced separately; see those modules' own
+# delay constants.
+_MIN_INTERVAL_S = float(os.environ.get("HTTP_MIN_INTERVAL_S", "0.4"))
+_JITTER_S = float(os.environ.get("HTTP_JITTER_S", "0.3"))
 _host_last: dict[str, float] = {}
 _host_locks: dict[tuple[int, str], asyncio.Lock] = {}
 

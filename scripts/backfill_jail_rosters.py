@@ -81,7 +81,18 @@ from foreclosure_scraper.jail_matching import spelling_variants, variant_candida
 from foreclosure_scraper.scrapers.national.jail_bookings import CITIZEN_CONNECT_BASE  # noqa: E402
 
 BOARD_GZ = REPO / "docs" / "listings.json.gz"
-MIN_INTERVAL = 1.0                       # seconds between requests, process-wide
+# Lowered from 1.0 to 0.4 on 2026-12-19: live-tested (dry run, --interval 0.4)
+# across 14 counties / 8 distinct vendor hosts (zuercher, p2c_jqgrid,
+# citizen_connect, tyler_inmate_inquiry, p2c_centralsquare, mcso_json) --
+# 57 real requests, zero hosts pushed back. Marion SC (cms.revize.com) has a
+# confirmed, repeated, CURRENT 429 history and is excluded from that test and
+# from this faster default: see _HOST_INTERVAL_OVERRIDES below, which pins it
+# to the OLD 1.0s pace regardless of this constant.
+MIN_INTERVAL = 0.4                       # seconds between requests, process-wide
+# Hosts that keep their own (slower) pace even as MIN_INTERVAL above drops.
+# cms.revize.com (Marion SC) 429s repeatedly and currently -- never tested at
+# the faster default, never sped up here.
+_HOST_INTERVAL_OVERRIDES = {"cms.revize.com": 1.0}
 BLOCK_STATUS = (401, 403, 429)           # login wall / forbidden / rate limit
 # Counties per write checkpoint in the --apply match+write phase. _patch_parts_in_place()
 # scans every part file regardless of patch count (measured live 2026-12-15 against this
@@ -103,11 +114,21 @@ class HostBlocked(Exception):
 
 
 class Gate:
-    """Spaces every request and remembers which hosts told us to stop."""
+    """Spaces every request and remembers which hosts told us to stop.
+
+    One shared `interval` (process-wide) because `fetch_rosters` below is
+    strictly sequential -- never two hosts in flight at once -- so a single
+    "time since the last request, any host" clock paces everything correctly.
+    `host_intervals` is the one exception: a host listed there (e.g. Marion
+    SC's cms.revize.com, which 429s repeatedly) gets its OWN, usually slower,
+    minimum spacing against that same shared clock instead of `interval`, so
+    lowering the global default never speeds that host up too."""
 
     def __init__(self, interval: float = MIN_INTERVAL, clock=time.monotonic,
-                 sleep=asyncio.sleep):
+                 sleep=asyncio.sleep, host_intervals: dict[str, float] | None = None):
         self.interval = interval
+        self.host_intervals = dict(_HOST_INTERVAL_OVERRIDES if host_intervals is None
+                                   else host_intervals)
         self._clock, self._sleep = clock, sleep
         self._last: float | None = None
         self._lock = asyncio.Lock()
@@ -117,9 +138,10 @@ class Gate:
     async def pace(self, host: str) -> None:
         if host in self.blocked:
             raise HostBlocked(f"{host}: {self.blocked[host]}")
+        interval = self.host_intervals.get(host, self.interval)
         async with self._lock:
             if self._last is not None:
-                wait = self.interval - (self._clock() - self._last)
+                wait = interval - (self._clock() - self._last)
                 if wait > 0:
                     await self._sleep(wait)
             self._last = self._clock()
