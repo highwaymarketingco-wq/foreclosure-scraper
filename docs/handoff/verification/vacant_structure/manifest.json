@@ -8,12 +8,12 @@
   "unconfirmed": 19,
   "wall": 0
  },
- "generated_at": "2026-12-19T05:41:48Z",
+ "generated_at": "2026-12-19T06:44:43Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-19T05:41:48Z",
+  "at": "2026-12-19T06:44:43Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
@@ -23,24 +23,25 @@
    "requests": {
     "devsvcs.gastonianc.gov": 232,
     "gis.buncombecounty.org": 2,
-    "gis.lincolncountync.gov": 11,
+    "gis.lincolncountync.gov": 3,
     "gisweb.hendersoncountync.gov": 1,
     "maps.spartanburgcounty.org": 49,
-    "maps.wake.gov": 44,
-    "portal-nc.tylertech.cloud": 32,
+    "maps.wake.gov": 42,
+    "portal-nc.tylertech.cloud": 36,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
+    "roster:cc.southernsoftware.com": 2,
     "roster:cherokee-so-sc.zuercherportal.com": 1,
-    "roster:cumberlandsheriffnc.gov": 1,
     "roster:laurens-911-sc.zuercherportal.com": 1,
     "roster:lexingtonsheriffsc.policetocitizen.com": 1,
     "roster:morgantonpdnc.policetocitizen.com": 1,
     "roster:oconee-so-sc.zuercherportal.com": 1,
     "roster:onlineservices.cabarruscounty.us": 1,
+    "roster:pasquotank-911-nc.zuercherportal.com": 1,
     "roster:pickens-so-sc.zuercherportal.com": 1,
     "roster:rowancountync.policetocitizen.com": 1,
-    "roster:tepsweb.cityofgastonia.com": 1,
     "roster:union-so-sc.zuercherportal.com": 1,
+    "roster:www2.dconc.gov": 1,
     "services.nconemap.gov": 49,
     "tax.buncombenc.gov": 1,
     "vt.ncsbe.gov": 3,
@@ -51,7 +52,7 @@
    "checked": 10,
    "unconfirmed": 10
   },
-  "seconds": 1083,
+  "seconds": 1041,
   "selection": {
    "applies": 1744,
    "due_ttl": 10,
@@ -70,7 +71,7 @@
    "bytes": 1568959,
    "file": "000.json",
    "rows": 1744,
-   "sha256": "cbfd99c1b194475692ddd85d451b6bc652052e7f3812d23093293170cfcd54be"
+   "sha256": "58ffe3f47d4d697a51ebd834d49ffe076470f4ad1b38c3b7fdf3e571821c7720"
   }
  ],
  "signal": "vacant_structure",
