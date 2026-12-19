@@ -8,12 +8,12 @@
   "unconfirmed": 79,
   "wall": 0
  },
- "generated_at": "2026-12-19T06:44:46Z",
+ "generated_at": "2026-12-19T07:18:10Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-19T06:44:46Z",
+  "at": "2026-12-19T07:18:10Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
@@ -23,14 +23,13 @@
    "requests": {
     "devsvcs.gastonianc.gov": 232,
     "gis.buncombecounty.org": 2,
-    "gis.lincolncountync.gov": 3,
+    "gis.lincolncountync.gov": 146,
     "gisweb.hendersoncountync.gov": 1,
     "maps.spartanburgcounty.org": 49,
-    "maps.wake.gov": 42,
-    "portal-nc.tylertech.cloud": 36,
+    "portal-nc.tylertech.cloud": 27,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
-    "roster:cc.southernsoftware.com": 2,
+    "roster:cc.southernsoftware.com": 1,
     "roster:cherokee-so-sc.zuercherportal.com": 1,
     "roster:laurens-911-sc.zuercherportal.com": 1,
     "roster:lexingtonsheriffsc.policetocitizen.com": 1,
@@ -41,7 +40,6 @@
     "roster:pickens-so-sc.zuercherportal.com": 1,
     "roster:rowancountync.policetocitizen.com": 1,
     "roster:union-so-sc.zuercherportal.com": 1,
-    "roster:www2.dconc.gov": 1,
     "services.nconemap.gov": 49,
     "tax.buncombenc.gov": 1,
     "vt.ncsbe.gov": 3,
@@ -52,7 +50,7 @@
    "checked": 50,
    "unconfirmed": 50
   },
-  "seconds": 1041,
+  "seconds": 1241,
   "selection": {
    "applies": 575,
    "due_new": 125,
@@ -73,7 +71,7 @@
    "bytes": 570173,
    "file": "000.json",
    "rows": 452,
-   "sha256": "964c560d20b2b6f3e80756a687f6ac564c2a6045c3326af628769d20378ba86e"
+   "sha256": "9318822ab2f3acc8a98f692353bc11d98e726b31b213f57554567699b0c4d1b8"
   }
  ],
  "signal": "foreclosure_sale_list",

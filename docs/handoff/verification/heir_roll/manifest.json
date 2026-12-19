@@ -8,12 +8,12 @@
   "unconfirmed": 1184,
   "wall": 0
  },
- "generated_at": "2026-12-19T06:44:47Z",
+ "generated_at": "2026-12-19T07:18:12Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-19T06:44:46Z",
+  "at": "2026-12-19T07:18:10Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
@@ -23,14 +23,13 @@
    "requests": {
     "devsvcs.gastonianc.gov": 232,
     "gis.buncombecounty.org": 2,
-    "gis.lincolncountync.gov": 3,
+    "gis.lincolncountync.gov": 146,
     "gisweb.hendersoncountync.gov": 1,
     "maps.spartanburgcounty.org": 49,
-    "maps.wake.gov": 42,
-    "portal-nc.tylertech.cloud": 36,
+    "portal-nc.tylertech.cloud": 27,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
-    "roster:cc.southernsoftware.com": 2,
+    "roster:cc.southernsoftware.com": 1,
     "roster:cherokee-so-sc.zuercherportal.com": 1,
     "roster:laurens-911-sc.zuercherportal.com": 1,
     "roster:lexingtonsheriffsc.policetocitizen.com": 1,
@@ -41,7 +40,6 @@
     "roster:pickens-so-sc.zuercherportal.com": 1,
     "roster:rowancountync.policetocitizen.com": 1,
     "roster:union-so-sc.zuercherportal.com": 1,
-    "roster:www2.dconc.gov": 1,
     "services.nconemap.gov": 49,
     "tax.buncombenc.gov": 1,
     "vt.ncsbe.gov": 3,
@@ -53,15 +51,15 @@
    "confirmed": 47,
    "unconfirmed": 3
   },
-  "seconds": 1041,
+  "seconds": 1241,
   "selection": {
    "applies": 52165,
-   "due_new": 10904,
-   "due_retry": 136,
+   "due_new": 10857,
+   "due_retry": 137,
    "due_retry_transient": 235,
-   "due_ttl": 5287,
-   "not_due_retry": 809,
-   "not_due_ttl": 34794,
+   "due_ttl": 5437,
+   "not_due_retry": 808,
+   "not_due_ttl": 34691,
    "same_property_queued": 3
   },
   "source": null,
@@ -73,59 +71,59 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 4969941,
+   "bytes": 4970259,
    "file": "000.json",
    "rows": 5188,
-   "sha256": "22a61834f6810ab1a08a50cbccd907ad72e71a4c83d93849c42f426231c59a9a"
+   "sha256": "fd3f33d9f0a73695cb6c754fb213bc7300d34af2a851365bc86987999b8336ed"
   },
   {
    "bucket": 1,
-   "bytes": 4947713,
+   "bytes": 4948331,
    "file": "001.json",
    "rows": 5154,
-   "sha256": "c2af42dc0776110982aa97bc4ae9c629cc504fb7a84271e8aac270aa8063e825"
+   "sha256": "22546e926026f64bcc096cf56eb354253c85fd6d154fb3f4db6d5f2fca37463c"
   },
   {
    "bucket": 2,
-   "bytes": 4988636,
+   "bytes": 4989135,
    "file": "002.json",
    "rows": 5212,
-   "sha256": "1e5f0d2f5063fd3c5a06d1f15d7214930dc0406430ee333e95c3fa12b691fcff"
+   "sha256": "1cbe872cbc6a384dea2101f614c4b6f9238132e8ef2076e1ddec2743f426fa56"
   },
   {
    "bucket": 3,
-   "bytes": 4907339,
+   "bytes": 4908454,
    "file": "003.json",
    "rows": 5118,
-   "sha256": "254fefc06c5d7c8fe2dd1ec5f25ac7c57e5bacc72064a7892b799d1b002bcc70"
+   "sha256": "6aad21748ede21a5a403dc1330d6c74ae0c2f3e7870eda9a496c8d0263852243"
   },
   {
    "bucket": 4,
-   "bytes": 5033217,
+   "bytes": 5033884,
    "file": "004.json",
    "rows": 5257,
-   "sha256": "9fc58c2ed964d66b14af60f3cd2a3b545ab8bc88f3913e05f147c5791c05690b"
+   "sha256": "73d78fc2c6018cd1e5cc998ce0c5ae708e8a07122b26f9766073bc23023d16cb"
   },
   {
    "bucket": 5,
-   "bytes": 4923819,
+   "bytes": 4924140,
    "file": "005.json",
    "rows": 5133,
-   "sha256": "09938c0feaed7b54a0f842aa256ec9a6e06b820eb722486d5b757d2adca90096"
+   "sha256": "31e2590f1760a2abceb168ad64b8940624becf3ee805518da68c39da366e10d1"
   },
   {
    "bucket": 6,
-   "bytes": 4932689,
+   "bytes": 4933113,
    "file": "006.json",
    "rows": 5148,
-   "sha256": "27ec86460f917732a80978b28c228cb9339d75a4cb8cf18e7c87a71090b2f621"
+   "sha256": "54605d98e916a14dc6c110f100cec1bf1aa0e4d9af2af293a3945096c5a24178"
   },
   {
    "bucket": 7,
-   "bytes": 4930780,
+   "bytes": 4931271,
    "file": "007.json",
    "rows": 5150,
-   "sha256": "375c2fc8a143938e16c2d42631f765645cc3fb06d43e896c16511491c5382f77"
+   "sha256": "3f4a2bafe8e822794f79e40fe2c09300d67ddbdd26c9969548fd9dfb78acde94"
   }
  ],
  "signal": "heir_roll",
