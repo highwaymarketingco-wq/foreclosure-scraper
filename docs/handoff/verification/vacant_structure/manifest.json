@@ -8,36 +8,37 @@
   "unconfirmed": 19,
   "wall": 0
  },
- "generated_at": "2026-12-18T23:42:44Z",
+ "generated_at": "2026-12-19T04:06:41Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-18T23:42:44Z",
+  "at": "2026-12-19T04:06:41Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
   "recheck_only": false,
   "requests": {
-   "errors": {},
+   "errors": {
+    "roster:anderson-so-sc.zuercherportal.com": 1
+   },
    "requests": {
     "devsvcs.gastonianc.gov": 232,
     "gis.buncombecounty.org": 2,
     "gisweb.hendersoncountync.gov": 1,
     "maps.spartanburgcounty.org": 49,
-    "maps.wake.gov": 6,
-    "meckgis.mecklenburgcountync.gov": 67,
-    "portal-nc.tylertech.cloud": 33,
+    "maps.wake.gov": 64,
+    "portal-nc.tylertech.cloud": 25,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
     "roster:cc.southernsoftware.com": 1,
     "roster:cherokee-so-sc.zuercherportal.com": 1,
     "roster:laurens-911-sc.zuercherportal.com": 1,
     "roster:lexingtonsheriffsc.policetocitizen.com": 1,
+    "roster:mecksheriffweb.mecklenburgcountync.gov": 1,
     "roster:morgantonpdnc.policetocitizen.com": 1,
     "roster:oconee-so-sc.zuercherportal.com": 1,
     "roster:onlineservices.cabarruscounty.us": 1,
-    "roster:p2c.lincolnsheriff.org": 1,
     "roster:pickens-so-sc.zuercherportal.com": 1,
     "roster:rowancountync.policetocitizen.com": 1,
     "roster:union-so-sc.zuercherportal.com": 1,
@@ -51,7 +52,7 @@
    "checked": 10,
    "unconfirmed": 10
   },
-  "seconds": 1218,
+  "seconds": 1159,
   "selection": {
    "applies": 1744,
    "due_ttl": 10,
@@ -70,7 +71,7 @@
    "bytes": 1568959,
    "file": "000.json",
    "rows": 1744,
-   "sha256": "207ba9299d534324dbf657db834b333404575f710ba80a83a2394ded7f57c624"
+   "sha256": "bc5226b1d559e28bbeae56c611bfa2ee4203b01efdd0dba23ecb9682fde26898"
   }
  ],
  "signal": "vacant_structure",
