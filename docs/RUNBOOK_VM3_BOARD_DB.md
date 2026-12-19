@@ -7,11 +7,14 @@ full board rewrite, and nothing carries VM3's work back to the central board.
 After this runbook:
 
 * VM3's comps saves go to a local SQLite database (`BOARD_DB`): seconds per save, about 64 MB
-  of memory, no full rewrite, no plain `listings.json` or backup copies.
+  of memory, no full rewrite per save.
 * Every save also drops a small patch file in `patch_export/` (`PATCH_EXPORT_DIR`). The Mac
   pulls those on a schedule and replays them into the central board with
   `sync_vm_patch_exports.py --merge` (one board write per sync, however many files).
-* VM3's `docs/` files stop changing. The database is VM3's board from then on.
+* VM3's `docs/` files are rebuilt from the database at most once an hour by
+  `scripts/board_db_publish.sh`, which then runs the pages-assets snapshot in the same locked
+  job. assets.highwaymarketing.co keeps updating, and an hourly check raises an ALERT if
+  `docs/` ever falls more than 2 hours behind the database.
 
 `backfill_comps.py` needs no code changes: it reads through `iter_board_rows_with_detail()` and
 writes through `patch_existing_rows()`, and both route to the database when `BOARD_DB` is set.
@@ -36,8 +39,13 @@ cd /home/opc/foreclosure-scraper && df -h . && free -g && crontab -l
   `BOARD_DB` is set, either go to the database (if it uses `patch_existing_rows`,
   `append_new_rows` or `load_board` + `write_artifact`) or refuse with `NotRoutedYet` (if it
   writes board files directly). Both are safe. Note which jobs those are.
-* If the asset hosting on VM3 serves files out of this checkout's `docs/`, those files freeze
-  at the import snapshot after the switch. Check what directory it serves.
+* Asset hosting (confirmed): `pages-assets-caddy.service` serves a snapshot that
+  `/etc/cron.d/pages-assets-snapshot` rsyncs out of this checkout's `docs/` every 20 minutes
+  (`refresh_snapshot.sh`). With `BOARD_DB` on, `docs/` only changes when the database is
+  exported, so step 5 moves that cron onto `board_db_publish.sh`. Without that step the site
+  keeps "succeeding" while serving an older and older board. Note the exact line in that file
+  now (`cat /etc/cron.d/pages-assets-snapshot`): you need its user and command in step 5 and
+  in rollback.
 
 ## 1. Stop the comps loop cleanly
 
@@ -111,6 +119,11 @@ BOARD_DB=/home/opc/board.db .venv/bin/python3.12 scripts/board_db.py status
 
 ## 5. Turn it on and restart
 
+Do 5a and 5b together: the moment comps writes go to the database, the asset snapshot has to
+come from the export.
+
+### 5a. Comps loop
+
 ```bash
 crontab -e
 ```
@@ -122,6 +135,54 @@ the `#` from the supervisor line:
 BOARD_DB=/home/opc/board.db
 PATCH_EXPORT_DIR=/home/opc/foreclosure-scraper/patch_export
 ```
+
+### 5b. Asset snapshot: export first, then snapshot, in one locked job
+
+Edit `/etc/cron.d/pages-assets-snapshot` (as root). Keep the schedule, keep its snapshot
+command exactly as it is, and put `board_db_publish.sh` in front of it. It must run as `opc`,
+the user that owns the checkout and the board lock files; if the current line runs as root
+because `refresh_snapshot.sh` needs root, stop and tell James before changing it.
+
+```
+BOARD_DB=/home/opc/board.db
+BOARD_BACKUP_KEEP=1
+*/20 * * * * opc sh /home/opc/foreclosure-scraper/scripts/board_db_publish.sh --every 60 -- <the existing refresh_snapshot.sh command> >> /home/opc/foreclosure-scraper/logs/board_db_publish.log 2>&1
+```
+
+What each run does:
+
+1. Takes the board lock. Comps saves to the database are not blocked by the export itself, but
+   `backfill_comps.py` also takes the board lock around its save, so a save may wait a few
+   minutes once an hour while the export runs.
+2. Exports the database to `docs/` if it has writes `docs/` lacks and the last export is at
+   least 60 minutes old. Otherwise it skips the export (prints `skipped`). An export takes a
+   few minutes at about 1 million rows and peaks around 1.3 GB of memory.
+3. Runs the snapshot every time (every 20 minutes, as now, so `parcel_photos/` stays as fresh as
+   today), but only if the export step did not fail. A failed or half-written export is never
+   published.
+
+Because the snapshot now runs inside the lock right after the export, it can no longer copy a
+board that is halfway through being rewritten. Today's 20-minute rsync can, whenever it lands
+during a comps save.
+
+What it refreshes: the export rewrites `listings_part_*.json.gz`, `listings_detail.json.gz`, the
+manifest and `run_meta.json`, the same files a comps save rewrites today. `listings_slim.json.gz`
+and `detail_shards/` are only rebuilt by a full rescrape (`write_artifact()`), today and after
+the switch alike, so nothing changes for them.
+
+### 5c. Alert if the files ever stall
+
+Add to opc's crontab:
+
+```
+7 * * * * cd /home/opc/foreclosure-scraper && .venv/bin/python3.12 scripts/board_db.py status --alert-after 120 > /dev/null 2>> logs/SUPERVISOR_ALERTS.log
+```
+
+It writes an `ALERT: docs/ is N database write(s) behind ...` line when the database has
+writes that `docs/` has lacked for more than 2 hours: the publish job is failing, stuck on the
+lock, or gone. Point whatever reads `SUPERVISOR_ALERTS.log` at it.
+
+### 5d. Start
 
 The supervisor starts the loop within 5 minutes, and `nohup` passes both variables down to
 every `backfill_comps.py`. To start it right away instead:
@@ -139,9 +200,13 @@ tail -f logs/comps_sweep_$(date +%Y%m%d).log
 * Each iteration should end in a `patch_existing_rows: {...}` line seconds after its fetch
   finishes, with no `board write contention` or `REFUSING` lines.
 * `ls patch_export/*.json | wc -l` grows by one per save that changed something.
-* `ls -la docs/listings.json backups/` stops changing: saves no longer write the plain
-  `listings.json` or a backup. Once you are happy, delete the leftover `docs/listings.json` and
-  the old files in `backups/` to reclaim the ~14 GB.
+* `docs/` and `backups/` change at most once an hour (each export), not on every save. With
+  `BOARD_BACKUP_KEEP=1` only one backup is kept. Delete older files in `backups/`.
+* `tail logs/board_db_publish.log`: each run prints either `skipped` or an export line with
+  `"written": true`, then the snapshot's own output. Within the first hour after a comps save,
+  check assets.highwaymarketing.co serves the new snapshot.
+* `BOARD_DB=/home/opc/board.db .venv/bin/python3.12 scripts/board_db.py status` shows
+  `unexported_writes` (database writes not yet in `docs/`) and `files_exported_at`.
 * `grep -c NotRoutedYet logs/*.log` should be 0. If not, a job is writing board files directly:
   see "Rollback" or tell James which script.
 
@@ -179,14 +244,17 @@ and running setup with `--force`:
 sh scripts/with_board_lock.sh board_db_setup -- env BOARD_DB=/home/opc/board.db .venv/bin/python3.12 scripts/board_db.py setup --force
 ```
 
-Do not run `board_db.py export` on VM3. VM3 never publishes, and export refuses when the files
-changed outside the database (they do on every refresh).
+Between pulling the new `docs/` and `setup --force`, the publish job's export refuses (the
+files changed outside the database) and it skips the snapshot, so the site keeps the last good
+snapshot. That is expected; it clears once setup finishes. Comment out the publish line for the
+refresh if you would rather not see the error in its log.
 
 ## Rollback
 
 1. Comment out the supervisor line and stop the loop as in step 1.
 2. Delete the `BOARD_DB=` line from the crontab. Keep `PATCH_EXPORT_DIR`: it is useful either
-   way and is what was missing before.
+   way and is what was missing before. Put `/etc/cron.d/pages-assets-snapshot` back to the line
+   you noted in step 0, and remove the 5c alert line.
 3. Run the Mac sync once so the last patch files land centrally.
 4. Refresh `docs/` from origin as in step 3 (VM3's files are the import-time snapshot), uncomment
    the supervisor, and delete `/home/opc/board.db`.

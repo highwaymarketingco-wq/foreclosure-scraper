@@ -398,3 +398,63 @@ def test_export_refuses_to_erase_a_write_made_without_board_db(boards, monkeypat
         board_db.export_to_docs(db_docs)
     board_db.export_to_docs(db_docs, force=True)
     assert not any(r.get("living_sqft") == 777 for r in _rows(db_docs))
+
+
+# --- keeping docs/ (and whatever serves it) from going silently stale -----------------------
+
+def test_files_lag_tracks_writes_the_files_do_not_have_yet(boards):
+    _, db_docs = boards
+    assert board_db.files_lag()["unexported_writes"] == 0          # just imported
+    wa.patch_existing_rows({_key(_lead(1)): {"living_sqft": 1}}, {}, docs_dir=db_docs)
+    wa.patch_existing_rows({_key(_lead(2)): {"living_sqft": 2}}, {}, docs_dir=db_docs)
+    assert board_db.files_lag()["unexported_writes"] == 2
+    board_db.export_to_docs(db_docs)
+    lag = board_db.files_lag()
+    assert lag["unexported_writes"] == 0 and lag["files_at"] is not None
+
+
+def test_a_write_landing_mid_export_still_counts_as_unexported(boards):
+    _, db_docs = boards
+    real = wa.write_board_stream
+
+    def spy(docs, rows, summary, **kw):
+        it = iter(rows)
+        first = next(it)
+        wa.patch_existing_rows({_key(_lead(3)): {"living_sqft": 3}}, {}, docs_dir=db_docs)
+        return real(docs, iter([first, *it]), summary, **kw)
+
+    wa.write_board_stream = spy
+    try:
+        board_db.export_to_docs(db_docs)
+    finally:
+        wa.write_board_stream = real
+    assert board_db.files_lag()["unexported_writes"] == 1   # not in the files yet: next export
+
+
+def test_export_if_stale_skips_when_current_or_recent(boards, capsys):
+    _, db_docs = boards
+    cli = _load_cli()
+    assert cli.main(["export", "--docs", str(db_docs), "--if-stale", "0"]) == 0
+    assert "files already current" in capsys.readouterr().out
+    wa.patch_existing_rows({_key(_lead(1)): {"living_sqft": 7}}, {}, docs_dir=db_docs)
+    assert cli.main(["export", "--docs", str(db_docs), "--if-stale", "60"]) == 0
+    assert "waiting for 60 min" in capsys.readouterr().out    # imported moments ago
+    assert board_db.files_lag()["unexported_writes"] == 1
+    assert cli.main(["export", "--docs", str(db_docs), "--if-stale", "0"]) == 0
+    assert board_db.files_lag()["unexported_writes"] == 0
+    row = next(r for r in _rows(db_docs) if r["source_url"].endswith("/u1"))
+    assert row["living_sqft"] == 7
+
+
+def test_status_alerts_once_the_files_have_been_behind_too_long(boards, capsys):
+    _, db_docs = boards
+    cli = _load_cli()
+    assert cli.main(["status", "--alert-after", "30"]) == 0          # current: no alert
+    wa.patch_existing_rows({_key(_lead(1)): {"living_sqft": 7}}, {}, docs_dir=db_docs)
+    assert cli.main(["status", "--alert-after", "30"]) == 0          # behind, but only just
+    with board_db.closing(board_db.connect()) as c, board_db.write_txn(c):
+        board_db.set_meta(c, "files_at", __import__("time").time() - 3 * 3600)
+    capsys.readouterr()
+    assert cli.main(["status", "--alert-after", "30"]) == 1
+    err = capsys.readouterr().err
+    assert "ALERT" in err and "1 database write(s) behind" in err
