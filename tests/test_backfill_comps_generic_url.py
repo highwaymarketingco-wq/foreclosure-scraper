@@ -129,12 +129,31 @@ def test_malformed_url_returns_false_not_raise():
 
 
 def test_bare_root_url_on_an_unlisted_host_is_not_flagged_by_this_function():
-    """_is_structurally_generic_url() only recognizes the named domain+path rules and the
-    GIS service-root shape -- it does NOT itself have a generic "bare root path" rule (a
-    bare-root source_url like burkenc.org's is instead guaranteed to be caught by
-    patch_existing_rows()'s own existing board-wide collision check, since by construction
-    every row sharing that exact bare-root string collides; see the module comment)."""
+    """_is_structurally_generic_url() only recognizes the named domain+path rules, the GIS
+    service-root shape, and the explicit _BARE_ROOT_GENERIC_HOSTS list -- an UNLISTED host's
+    bare-root source_url is instead guaranteed to be caught by patch_existing_rows()'s own
+    existing board-wide collision check, since by construction every row sharing that exact
+    bare-root string collides; see the module comment. (That correctness backstop is NOT a
+    throughput guarantee -- see test_known_bare_root_host_is_flagged_generic for the real
+    incident that forced a narrow, named exception to this default.)"""
     assert B._is_structurally_generic_url("https://www.somecountygov.example/") is False
+
+
+def test_known_bare_root_host_is_flagged_generic():
+    """bcpwa.ncptscloud.com/ -- found live 2026-12-18, Guilford NC: the fallback url: identity
+    for 3,383 rows, dense enough in board order to fill --max-rows on four consecutive
+    invocations with zero progress each time (every candidate stripped by patch_existing_
+    rows()'s board-wide unsafe-identity guard, so none ever exits the candidate pool -- a real
+    stuck loop, not just wasted work). Narrowly listed, not a blanket bare-root rule."""
+    assert B._is_structurally_generic_url("https://bcpwa.ncptscloud.com/") is True
+    assert B._is_structurally_generic_url("https://bcpwa.ncptscloud.com") is True
+
+
+def test_bare_root_rule_does_not_match_a_real_path_on_the_same_host():
+    """The bare-root rule is scoped to the root path only -- a real per-record path on the
+    SAME host (hypothetically) must not be swept in by it."""
+    assert B._is_structurally_generic_url(
+        "https://bcpwa.ncptscloud.com/parcel/12345") is False
 
 
 def _comps_row(i, source_url, parcel_id=None, state="NC", county="Buncombe"):

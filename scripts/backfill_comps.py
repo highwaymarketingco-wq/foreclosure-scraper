@@ -155,6 +155,25 @@ _GENERIC_URL_PATH_PREFIXES = (
     ("terryhowe.com", "/auctions/"),
     ("us-central1-enotice-production.cloudfunctions.net", "/api/search/"),
 )
+# BARE-ROOT generic hosts (2026-12-18, found live on the Guilford NC comps sweep):
+# unlike the prefix rules above (a specific sub-path is generic, the rest of the host is
+# fine), these hosts' bare homepage root itself -- the one url: identity every row with no
+# parcel_id/street_address/case_number falls back to -- is shared by THOUSANDS of unrelated
+# rows (a bulk import's generic fallback source_url, not a listing permalink). The project's
+# own earlier design note (see test_backfill_comps_generic_url.py's
+# test_bare_root_url_on_an_unlisted_host_is_not_flagged_by_this_function) deliberately left
+# bare-root hosts off this function, reasoning patch_existing_rows()'s own board-wide
+# unsafe-identity guard always catches the collision anyway, so a dedicated rule here is
+# unnecessary. That's still true for CORRECTNESS (no row was ever mispatched), but it broke
+# down for THROUGHPUT here: bcpwa.ncptscloud.com/ alone is the fallback identity for 3,383
+# Guilford rows, contiguous enough in board order to fill --max-rows on FOUR consecutive
+# invocations with zero progress each time (every candidate stripped by
+# patch_existing_rows()'s guard, so none of them ever exits "no raw.comps yet" -- a real,
+# confirmed stuck loop, not just a few wasted batches). A county-specific list (not a blanket
+# "any bare root is generic" rule) keeps this narrow to hosts actually proven generic.
+_BARE_ROOT_GENERIC_HOSTS = frozenset({
+    "bcpwa.ncptscloud.com",
+})
 
 
 def _is_structurally_generic_url(url: str) -> bool:
@@ -173,6 +192,8 @@ def _is_structurally_generic_url(url: str) -> bool:
     for domain, prefix in _GENERIC_URL_PATH_PREFIXES:
         if (host == domain or host.endswith("." + domain)) and path.startswith(prefix):
             return True
+    if path in ("", "/") and host in _BARE_ROOT_GENERIC_HOSTS:
+        return True
     return False
 
 
