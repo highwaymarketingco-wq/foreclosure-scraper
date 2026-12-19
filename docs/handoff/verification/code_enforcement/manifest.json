@@ -8,12 +8,12 @@
   "unconfirmed": 38,
   "wall": 0
  },
- "generated_at": "2026-12-19T22:52:36Z",
+ "generated_at": "2026-12-19T23:23:19Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-19T22:52:35Z",
+  "at": "2026-12-19T23:23:18Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
@@ -22,16 +22,17 @@
    "errors": {},
    "requests": {
     "devsvcs.gastonianc.gov": 232,
-    "gis.buncombecounty.org": 13,
-    "gis.gastoncountync.gov": 71,
+    "gis.buncombecounty.org": 20,
+    "gis.gastoncountync.gov": 104,
     "gisweb.hendersoncountync.gov": 1,
-    "portal-nc.tylertech.cloud": 28,
+    "portal-nc.tylertech.cloud": 26,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
     "roster:cc.southernsoftware.com": 1,
     "roster:cherokee-so-sc.zuercherportal.com": 1,
     "roster:laurens-911-sc.zuercherportal.com": 1,
     "roster:lexingtonsheriffsc.policetocitizen.com": 1,
+    "roster:mecksheriffweb.mecklenburgcountync.gov": 1,
     "roster:morgantonpdnc.policetocitizen.com": 1,
     "roster:oconee-so-sc.zuercherportal.com": 1,
     "roster:onlineservices.cabarruscounty.us": 1,
@@ -49,14 +50,14 @@
    "checked": 50,
    "unconfirmed": 50
   },
-  "seconds": 1154,
+  "seconds": 1242,
   "selection": {
    "applies": 12106,
    "due_new": 27,
    "due_retry": 21,
-   "due_ttl": 332,
+   "due_ttl": 382,
    "not_due_retry": 23,
-   "not_due_ttl": 11703
+   "not_due_ttl": 11653
   },
   "source": null,
   "tier": null
@@ -70,14 +71,14 @@
    "bytes": 6625958,
    "file": "000.json",
    "rows": 5836,
-   "sha256": "f6b56883987ab13ee30ffd21935ef4d51eb70294bd0afb163445d245355c54c2"
+   "sha256": "01871b1439e1b6aae5e09541b25d83de44f7a8978989021625e339d05c941946"
   },
   {
    "bucket": 1,
    "bytes": 6932815,
    "file": "001.json",
    "rows": 6091,
-   "sha256": "5d98cf61ff3f73407b330907a913fbbbdc9ccc4cd4f118d286e66f18d517732c"
+   "sha256": "52c2b862264674c5f254bfc7b9eeb922ca9d0d627b73a45b61df017568309001"
   }
  ],
  "signal": "code_enforcement",
