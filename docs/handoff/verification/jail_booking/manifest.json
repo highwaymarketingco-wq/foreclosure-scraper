@@ -8,12 +8,12 @@
   "unconfirmed": 301,
   "wall": 0
  },
- "generated_at": "2026-12-19T18:31:42Z",
+ "generated_at": "2026-12-19T19:34:24Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-19T18:31:42Z",
+  "at": "2026-12-19T19:34:24Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
@@ -22,24 +22,24 @@
    "errors": {},
    "requests": {
     "devsvcs.gastonianc.gov": 232,
-    "gis.buncombecounty.org": 10,
+    "gis.buncombecounty.org": 11,
     "gisweb.hendersoncountync.gov": 1,
-    "maps.spartanburgcounty.org": 45,
-    "meckgis.mecklenburgcountync.gov": 47,
-    "portal-nc.tylertech.cloud": 27,
+    "meckgis.mecklenburgcountync.gov": 57,
+    "portal-nc.tylertech.cloud": 29,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
-    "roster:cc.southernsoftware.com": 2,
+    "roster:cc.southernsoftware.com": 1,
     "roster:cherokee-so-sc.zuercherportal.com": 1,
-    "roster:forsythsheriffnc.policetocitizen.com": 1,
-    "roster:guilfordcountysheriff.policetocitizen.com": 1,
+    "roster:laurens-911-sc.zuercherportal.com": 1,
     "roster:lexingtonsheriffsc.policetocitizen.com": 1,
+    "roster:morgantonpdnc.policetocitizen.com": 1,
     "roster:oconee-so-sc.zuercherportal.com": 1,
     "roster:onlineservices.cabarruscounty.us": 1,
     "roster:pickens-so-sc.zuercherportal.com": 1,
     "roster:rowancountync.policetocitizen.com": 1,
     "roster:union-so-sc.zuercherportal.com": 1,
     "services.nconemap.gov": 49,
+    "services1.arcgis.com": 45,
     "tax.buncombenc.gov": 2,
     "vt.ncsbe.gov": 9,
     "www.courtlistener.com": 2
@@ -47,15 +47,17 @@
   },
   "result": {
    "checked": 50,
-   "unconfirmed": 50
+   "confirmed": 3,
+   "stale": 1,
+   "unconfirmed": 46
   },
-  "seconds": 1148,
+  "seconds": 1010,
   "selection": {
    "applies": 974,
-   "due_retry": 143,
-   "due_ttl": 136,
-   "not_due_retry": 63,
-   "not_due_ttl": 632
+   "due_retry": 121,
+   "due_ttl": 151,
+   "not_due_retry": 85,
+   "not_due_ttl": 617
   },
   "source": null,
   "tier": null
@@ -69,7 +71,7 @@
    "bytes": 2070041,
    "file": "000.json",
    "rows": 1264,
-   "sha256": "c01110b10f4abde784052c21f6d6f0bebfd4ccd127593da89a0506737229955a"
+   "sha256": "5fd3d0ddebf3e0cb3012624c2f552f1f1618a1d2233a564bf90effe1f5cfe2e8"
   }
  ],
  "signal": "jail_booking",
