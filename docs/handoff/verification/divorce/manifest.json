@@ -3,17 +3,17 @@
  "counts": {
   "confirmed": 0,
   "refuted": 0,
-  "rows": 13197,
+  "rows": 13247,
   "stale": 0,
   "unconfirmed": 0,
-  "wall": 13197
+  "wall": 13247
  },
- "generated_at": "2026-12-19T22:23:38Z",
+ "generated_at": "2026-12-19T22:52:43Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-19T22:23:37Z",
+  "at": "2026-12-19T22:52:42Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
@@ -22,10 +22,10 @@
    "errors": {},
    "requests": {
     "devsvcs.gastonianc.gov": 232,
-    "gis.buncombecounty.org": 15,
-    "gis.gastoncountync.gov": 87,
+    "gis.buncombecounty.org": 13,
+    "gis.gastoncountync.gov": 71,
     "gisweb.hendersoncountync.gov": 1,
-    "portal-nc.tylertech.cloud": 36,
+    "portal-nc.tylertech.cloud": 28,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
     "roster:cc.southernsoftware.com": 1,
@@ -49,32 +49,32 @@
    "checked": 50,
    "wall": 50
   },
-  "seconds": 1213,
+  "seconds": 1154,
   "selection": {
    "applies": 16246,
-   "due_new": 3975,
-   "not_due_ttl": 12271
+   "due_new": 3925,
+   "not_due_ttl": 12321
   },
   "source": null,
   "tier": null
  },
- "rows": 13197,
+ "rows": 13247,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 5560720,
+   "bytes": 5581528,
    "file": "000.json",
-   "rows": 6446,
-   "sha256": "ecde22dbb869ecdfc225da4b9e5d809a0982b1ae7b519367ce9d9e53b3071cf3"
+   "rows": 6469,
+   "sha256": "cc18bd4cbc80b7f810b74193f58df15aa48d911b9c328bb4cc783ec9e0a81d75"
   },
   {
    "bucket": 1,
-   "bytes": 5820813,
+   "bytes": 5845200,
    "file": "001.json",
-   "rows": 6751,
-   "sha256": "bc639894407239f90e87b0e609847bb01593262f0124dbd4386604474a6905db"
+   "rows": 6778,
+   "sha256": "0e99e4afecd9237dfad68589912fa8c601c6a64805664d24bfc2a7b5bed21b85"
   }
  ],
  "signal": "divorce",

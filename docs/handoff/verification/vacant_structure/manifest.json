@@ -8,12 +8,12 @@
   "unconfirmed": 19,
   "wall": 0
  },
- "generated_at": "2026-12-19T22:23:36Z",
+ "generated_at": "2026-12-19T22:52:42Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-19T22:23:35Z",
+  "at": "2026-12-19T22:52:41Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
@@ -22,10 +22,10 @@
    "errors": {},
    "requests": {
     "devsvcs.gastonianc.gov": 232,
-    "gis.buncombecounty.org": 15,
-    "gis.gastoncountync.gov": 87,
+    "gis.buncombecounty.org": 13,
+    "gis.gastoncountync.gov": 71,
     "gisweb.hendersoncountync.gov": 1,
-    "portal-nc.tylertech.cloud": 36,
+    "portal-nc.tylertech.cloud": 28,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
     "roster:cc.southernsoftware.com": 1,
@@ -49,7 +49,7 @@
    "checked": 10,
    "unconfirmed": 10
   },
-  "seconds": 1213,
+  "seconds": 1154,
   "selection": {
    "applies": 1745,
    "due_ttl": 10,
@@ -68,7 +68,7 @@
    "bytes": 1569856,
    "file": "000.json",
    "rows": 1745,
-   "sha256": "6890432825d8140dfebc64c7f8789a2d0b1bb2f856a2a6f5913e33b04010f4a8"
+   "sha256": "10fe1d09ee67de0f6ca33fb3f4b75a5d502434b23c3b3b75247e1d092cffd56f"
   }
  ],
  "signal": "vacant_structure",
