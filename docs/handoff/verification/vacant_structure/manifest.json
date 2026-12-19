@@ -8,12 +8,12 @@
   "unconfirmed": 19,
   "wall": 0
  },
- "generated_at": "2026-12-19T07:18:06Z",
+ "generated_at": "2026-12-19T07:53:00Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-19T07:18:06Z",
+  "at": "2026-12-19T07:53:00Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
@@ -23,10 +23,10 @@
    "requests": {
     "devsvcs.gastonianc.gov": 232,
     "gis.buncombecounty.org": 2,
-    "gis.lincolncountync.gov": 146,
+    "gis.lincolncountync.gov": 124,
     "gisweb.hendersoncountync.gov": 1,
     "maps.spartanburgcounty.org": 49,
-    "portal-nc.tylertech.cloud": 27,
+    "portal-nc.tylertech.cloud": 35,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
     "roster:cc.southernsoftware.com": 1,
@@ -50,7 +50,7 @@
    "checked": 10,
    "unconfirmed": 10
   },
-  "seconds": 1241,
+  "seconds": 1207,
   "selection": {
    "applies": 1744,
    "due_ttl": 10,
@@ -69,7 +69,7 @@
    "bytes": 1568959,
    "file": "000.json",
    "rows": 1744,
-   "sha256": "93cc19031f7af040dff5614aad0ed8a1691718ee00015c952ecf88b37ee8c890"
+   "sha256": "765a5095a9e2ac1b81b95a654dd5258313012efaf736b8f809ea8e41c6577543"
   }
  ],
  "signal": "vacant_structure",

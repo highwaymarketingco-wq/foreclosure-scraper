@@ -3,17 +3,17 @@
  "counts": {
   "confirmed": 0,
   "refuted": 0,
-  "rows": 11897,
+  "rows": 11947,
   "stale": 0,
   "unconfirmed": 0,
-  "wall": 11897
+  "wall": 11947
  },
- "generated_at": "2026-12-19T07:18:07Z",
+ "generated_at": "2026-12-19T07:53:02Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-19T07:18:07Z",
+  "at": "2026-12-19T07:53:01Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
@@ -23,10 +23,10 @@
    "requests": {
     "devsvcs.gastonianc.gov": 232,
     "gis.buncombecounty.org": 2,
-    "gis.lincolncountync.gov": 146,
+    "gis.lincolncountync.gov": 124,
     "gisweb.hendersoncountync.gov": 1,
     "maps.spartanburgcounty.org": 49,
-    "portal-nc.tylertech.cloud": 27,
+    "portal-nc.tylertech.cloud": 35,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
     "roster:cc.southernsoftware.com": 1,
@@ -50,32 +50,32 @@
    "checked": 50,
    "wall": 50
   },
-  "seconds": 1241,
+  "seconds": 1207,
   "selection": {
-   "applies": 15567,
-   "due_new": 4596,
-   "not_due_ttl": 10971
+   "applies": 15607,
+   "due_new": 4586,
+   "not_due_ttl": 11021
   },
   "source": null,
   "tier": null
  },
- "rows": 11897,
+ "rows": 11947,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 4969107,
+   "bytes": 4994308,
    "file": "000.json",
-   "rows": 5793,
-   "sha256": "533c833058b5d8d4a22d7ae42115795d6159b62fee43baa2ba707b2bd1cbdc2f"
+   "rows": 5821,
+   "sha256": "6ff403a0cc269100a3c05aad8a7ea2cadaeff3098b888fc9f320074f2ed0a732"
   },
   {
    "bucket": 1,
-   "bytes": 5236781,
+   "bytes": 5256614,
    "file": "001.json",
-   "rows": 6104,
-   "sha256": "622f65899b6c73213e5a714a0f016b19ca5463d185c9f3b3291f681e92f0e903"
+   "rows": 6126,
+   "sha256": "4862cebf0c195e2019b09a2218a4677839de12fa4277c74ae5fb66a3dc5fa6bb"
   }
  ],
  "signal": "divorce",
