@@ -3,17 +3,17 @@
  "counts": {
   "confirmed": 0,
   "refuted": 0,
-  "rows": 13397,
+  "rows": 13447,
   "stale": 0,
   "unconfirmed": 0,
-  "wall": 13397
+  "wall": 13447
  },
- "generated_at": "2026-12-20T00:22:19Z",
+ "generated_at": "2026-12-20T00:54:38Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-20T00:22:19Z",
+  "at": "2026-12-20T00:54:38Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
@@ -22,10 +22,10 @@
    "errors": {},
    "requests": {
     "devsvcs.gastonianc.gov": 232,
-    "gis.buncombecounty.org": 12,
-    "gis.gastoncountync.gov": 78,
+    "gis.buncombecounty.org": 13,
+    "gis.gastoncountync.gov": 83,
     "gisweb.hendersoncountync.gov": 1,
-    "portal-nc.tylertech.cloud": 34,
+    "portal-nc.tylertech.cloud": 35,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
     "roster:cc.southernsoftware.com": 1,
@@ -49,32 +49,32 @@
    "checked": 50,
    "wall": 50
   },
-  "seconds": 1129,
+  "seconds": 1266,
   "selection": {
-   "applies": 16340,
-   "due_new": 3869,
-   "not_due_ttl": 12471
+   "applies": 16636,
+   "due_new": 4115,
+   "not_due_ttl": 12521
   },
   "source": null,
   "tier": null
  },
- "rows": 13397,
+ "rows": 13447,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 5651662,
+   "bytes": 5673426,
    "file": "000.json",
-   "rows": 6546,
-   "sha256": "6fd6a96b1a8d1028d0fe65202f32bcd34e5529a3ed7e16ec6b9d9e176d450bf9"
+   "rows": 6570,
+   "sha256": "3365570817d70f586581fd2036a27321b8bb4d90c100257f6f10342a1881d7e7"
   },
   {
    "bucket": 1,
-   "bytes": 5911371,
+   "bytes": 5934928,
    "file": "001.json",
-   "rows": 6851,
-   "sha256": "5835a8b4c586ba3c8367fa7a6dd9432caee1bea7fcd98dc459c19ada3ac2b758"
+   "rows": 6877,
+   "sha256": "e3db2aaf81f3bc3434f4ee6f08ca7e9b687c8decdc537b3fd79402adaddbf6f0"
   }
  ],
  "signal": "divorce",
