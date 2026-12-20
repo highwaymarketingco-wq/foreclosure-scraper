@@ -8,12 +8,12 @@
   "unconfirmed": 299,
   "wall": 0
  },
- "generated_at": "2026-12-20T21:07:10Z",
+ "generated_at": "2026-12-20T21:43:01Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-20T21:07:10Z",
+  "at": "2026-12-20T21:43:01Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
@@ -25,7 +25,7 @@
     "gis.buncombecounty.org": 16,
     "gisweb.hendersoncountync.gov": 1,
     "meckgis.mecklenburgcountync.gov": 77,
-    "portal-nc.tylertech.cloud": 32,
+    "portal-nc.tylertech.cloud": 25,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
     "roster:cherokee-so-sc.zuercherportal.com": 1,
@@ -37,6 +37,7 @@
     "roster:pickens-so-sc.zuercherportal.com": 1,
     "roster:rowancountync.policetocitizen.com": 1,
     "roster:union-so-sc.zuercherportal.com": 1,
+    "roster:www2.co.davidson.nc.us": 1,
     "services.nconemap.gov": 49,
     "services1.arcgis.com": 45,
     "tax.buncombenc.gov": 2,
@@ -46,16 +47,17 @@
   },
   "result": {
    "checked": 50,
-   "stale": 4,
+   "confirmed": 2,
+   "stale": 2,
    "unconfirmed": 46
   },
-  "seconds": 1169,
+  "seconds": 1097,
   "selection": {
    "applies": 974,
    "due_retry": 184,
-   "due_ttl": 335,
+   "due_ttl": 334,
    "not_due_retry": 20,
-   "not_due_ttl": 435,
+   "not_due_ttl": 436,
    "same_property_queued": 2
   },
   "source": null,
@@ -67,10 +69,10 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 2073903,
+   "bytes": 2073899,
    "file": "000.json",
    "rows": 1264,
-   "sha256": "e363734000082290c45171dcb3f3ac9b6bf6f9df79140861c5783afeb55f8165"
+   "sha256": "548059e3a9b1cb45302dab401be830af1d5537c31e43e7e529fbff97a42f8e01"
   }
  ],
  "signal": "jail_booking",
