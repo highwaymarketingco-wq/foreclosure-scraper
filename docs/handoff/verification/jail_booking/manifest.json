@@ -1,19 +1,19 @@
 {
  "buckets": 1,
  "counts": {
-  "confirmed": 637,
+  "confirmed": 636,
   "refuted": 25,
   "rows": 1264,
-  "stale": 299,
+  "stale": 300,
   "unconfirmed": 301,
   "wall": 0
  },
- "generated_at": "2026-12-20T13:32:44Z",
+ "generated_at": "2026-12-20T16:00:16Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-20T13:32:44Z",
+  "at": "2026-12-20T16:00:16Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
@@ -23,13 +23,12 @@
    "requests": {
     "devsvcs.gastonianc.gov": 232,
     "gis.buncombecounty.org": 16,
-    "gis.rutherfordcountync.gov": 27,
+    "gis.rutherfordcountync.gov": 32,
     "gisweb.hendersoncountync.gov": 1,
     "portal-nc.tylertech.cloud": 32,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
     "roster:cherokee-so-sc.zuercherportal.com": 1,
-    "roster:injail.catawbacountync.gov": 1,
     "roster:laurens-911-sc.zuercherportal.com": 1,
     "roster:lexingtonsheriffsc.policetocitizen.com": 1,
     "roster:morgantonpdnc.policetocitizen.com": 1,
@@ -47,17 +46,17 @@
   },
   "result": {
    "checked": 50,
-   "confirmed": 2,
-   "stale": 1,
-   "unconfirmed": 47
+   "confirmed": 1,
+   "stale": 3,
+   "unconfirmed": 46
   },
-  "seconds": 1128,
+  "seconds": 1045,
   "selection": {
    "applies": 974,
    "due_retry": 184,
-   "due_ttl": 292,
+   "due_ttl": 296,
    "not_due_retry": 22,
-   "not_due_ttl": 476,
+   "not_due_ttl": 472,
    "same_property_queued": 2
   },
   "source": null,
@@ -69,10 +68,10 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 2074525,
+   "bytes": 2074382,
    "file": "000.json",
    "rows": 1264,
-   "sha256": "dedbfc822473a4b7215bcf58ebb8166c134cac5aaa8543c366076714d952d507"
+   "sha256": "1651f4a6911428617a46fd80e462bc55b9590fe6b057a1e02ce003e65f18cc48"
   }
  ],
  "signal": "jail_booking",

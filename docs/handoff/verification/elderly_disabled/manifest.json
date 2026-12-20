@@ -1,19 +1,19 @@
 {
  "buckets": 8,
  "counts": {
-  "confirmed": 36954,
+  "confirmed": 37134,
   "refuted": 99,
-  "rows": 38465,
+  "rows": 38645,
   "stale": 1267,
   "unconfirmed": 145,
   "wall": 0
  },
- "generated_at": "2026-12-20T13:32:40Z",
+ "generated_at": "2026-12-20T16:00:13Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-20T13:32:38Z",
+  "at": "2026-12-20T16:00:12Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
@@ -23,13 +23,12 @@
    "requests": {
     "devsvcs.gastonianc.gov": 232,
     "gis.buncombecounty.org": 16,
-    "gis.rutherfordcountync.gov": 27,
+    "gis.rutherfordcountync.gov": 32,
     "gisweb.hendersoncountync.gov": 1,
     "portal-nc.tylertech.cloud": 32,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
     "roster:cherokee-so-sc.zuercherportal.com": 1,
-    "roster:injail.catawbacountync.gov": 1,
     "roster:laurens-911-sc.zuercherportal.com": 1,
     "roster:lexingtonsheriffsc.policetocitizen.com": 1,
     "roster:morgantonpdnc.policetocitizen.com": 1,
@@ -50,78 +49,78 @@
    "confirmed": 45,
    "unconfirmed": 5
   },
-  "seconds": 1128,
+  "seconds": 1045,
   "selection": {
    "applies": 141375,
-   "due_new": 101801,
+   "due_new": 101621,
    "due_retry": 2,
    "due_ttl": 10,
    "not_due_retry": 151,
-   "not_due_ttl": 39411,
+   "not_due_ttl": 39591,
    "same_property_queued": 5
   },
   "source": null,
   "tier": null
  },
- "rows": 38465,
+ "rows": 38645,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 4570589,
+   "bytes": 4594944,
    "file": "000.json",
-   "rows": 4744,
-   "sha256": "028eead325a4726d995768767797c8d209172061b6e5cabe17d130a3311eca81"
+   "rows": 4772,
+   "sha256": "d26007924dbe14734d80c8690e6573ffd89c1f0d9bd4ebf061c04305c7cd971e"
   },
   {
    "bucket": 1,
-   "bytes": 4666588,
+   "bytes": 4691795,
    "file": "001.json",
-   "rows": 4848,
-   "sha256": "c17107b1942e0543c9a23a13f3711e327969e39d082e4ae877b6a965cda0b205"
+   "rows": 4877,
+   "sha256": "3f26cf8130098b694a5317a7d56716c23abe6859524628037238da764f30d6b4"
   },
   {
    "bucket": 2,
-   "bytes": 4640311,
+   "bytes": 4655053,
    "file": "002.json",
-   "rows": 4825,
-   "sha256": "af1015d6e3f577aef55657a69856e4b720ed099f11995f624da70886530c620d"
+   "rows": 4842,
+   "sha256": "6e4c374b9273554d91664be21b799807b38c4d4d9f998de44c215d442ec7270b"
   },
   {
    "bucket": 3,
-   "bytes": 4599095,
+   "bytes": 4614749,
    "file": "003.json",
-   "rows": 4805,
-   "sha256": "4b86bae99c3763319a2db9bcbd08086ac0426b620c172eec41b2af305aaeb9bb"
+   "rows": 4823,
+   "sha256": "c27619d9a3d8c1eccd3699d0714c20137fd9a82aadfc836c02693c5bc0e3a6db"
   },
   {
    "bucket": 4,
-   "bytes": 4683404,
+   "bytes": 4703368,
    "file": "004.json",
-   "rows": 4865,
-   "sha256": "16661ec4371631453ebb39009f393d96c5aa32ac19efc4f66a748d7e5414c0da"
+   "rows": 4888,
+   "sha256": "f4f5adf38bea2fc267b670fd64705ac2388166c1d85bf62af51c0cdf26dfa21c"
   },
   {
    "bucket": 5,
-   "bytes": 4528536,
+   "bytes": 4544208,
    "file": "005.json",
-   "rows": 4722,
-   "sha256": "f080cd217983732c9fbfa41a1e6c04c36c248279fb09dac24634d25df62d8e7a"
+   "rows": 4740,
+   "sha256": "6b4b5a1b43d3837d9f9898856880a627eaaa5bf16057e95b40d38f23e28f2d9c"
   },
   {
    "bucket": 6,
-   "bytes": 4634592,
+   "bytes": 4658906,
    "file": "006.json",
-   "rows": 4833,
-   "sha256": "d1ed71c288b97bd577c5b58d15e131e7ef5c09b4de7aa7dd95419df39dfdd96c"
+   "rows": 4861,
+   "sha256": "a64bd267d24239f37a110b91e408509cd3c5036f7ce498c69356bdfaecadb8f4"
   },
   {
    "bucket": 7,
-   "bytes": 4631844,
+   "bytes": 4648347,
    "file": "007.json",
-   "rows": 4823,
-   "sha256": "6aa0cedfe2146fdbb943c4b92e44579789c8e9e2bd4f5ac175c24dd48eda706e"
+   "rows": 4842,
+   "sha256": "da6da5a44c07ffd39b228476c2b09894894547b08506dad5ffb45aa32a6ede42"
   }
  ],
  "signal": "elderly_disabled",

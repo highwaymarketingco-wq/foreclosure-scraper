@@ -8,12 +8,12 @@
   "unconfirmed": 19,
   "wall": 0
  },
- "generated_at": "2026-12-20T13:32:37Z",
+ "generated_at": "2026-12-20T16:00:10Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-20T13:32:37Z",
+  "at": "2026-12-20T16:00:10Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
@@ -23,13 +23,12 @@
    "requests": {
     "devsvcs.gastonianc.gov": 232,
     "gis.buncombecounty.org": 16,
-    "gis.rutherfordcountync.gov": 27,
+    "gis.rutherfordcountync.gov": 32,
     "gisweb.hendersoncountync.gov": 1,
     "portal-nc.tylertech.cloud": 32,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
     "roster:cherokee-so-sc.zuercherportal.com": 1,
-    "roster:injail.catawbacountync.gov": 1,
     "roster:laurens-911-sc.zuercherportal.com": 1,
     "roster:lexingtonsheriffsc.policetocitizen.com": 1,
     "roster:morgantonpdnc.policetocitizen.com": 1,
@@ -49,7 +48,7 @@
    "checked": 10,
    "unconfirmed": 10
   },
-  "seconds": 1128,
+  "seconds": 1045,
   "selection": {
    "applies": 1745,
    "due_ttl": 10,
@@ -68,7 +67,7 @@
    "bytes": 1569856,
    "file": "000.json",
    "rows": 1745,
-   "sha256": "4c4126c3804c06edd313e52af44197d7d7a32c40f1afc27fdcc84e27251659d1"
+   "sha256": "1bc7a3087e549c2ea1c8faee377e78695fac936c25cb246dd930b8332d75fd90"
   }
  ],
  "signal": "vacant_structure",
