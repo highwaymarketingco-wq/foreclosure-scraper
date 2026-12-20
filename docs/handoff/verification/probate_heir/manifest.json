@@ -8,34 +8,34 @@
   "unconfirmed": 607,
   "wall": 0
  },
- "generated_at": "2026-12-20T02:12:00Z",
+ "generated_at": "2026-12-20T02:54:36Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-20T02:12:00Z",
+  "at": "2026-12-20T02:54:36Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
   "recheck_only": false,
   "requests": {
-   "errors": {},
+   "errors": {
+    "services.nconemap.gov": 3
+   },
    "requests": {
     "devsvcs.gastonianc.gov": 232,
-    "gis.berkeleycountysc.gov": 12,
-    "gis.buncombecounty.org": 32,
-    "gis.gastoncountync.gov": 40,
-    "gis.lincolncountync.gov": 6,
-    "gis.nhcgov.com": 15,
-    "gis.rutherfordcountync.gov": 21,
+    "gis.buncombecounty.org": 21,
+    "gis.nhcgov.com": 18,
+    "gis.rutherfordcountync.gov": 29,
     "gisweb.hendersoncountync.gov": 1,
-    "portal-nc.tylertech.cloud": 25,
+    "portal-nc.tylertech.cloud": 31,
+    "registerofdeeds.buncombenc.gov": 3,
     "roster:anderson-so-sc.zuercherportal.com": 1,
-    "roster:apps.pittcountync.gov": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
     "roster:cc.southernsoftware.com": 1,
     "roster:cherokee-so-sc.zuercherportal.com": 1,
-    "roster:injail.catawbacountync.gov": 1,
+    "roster:forsythsheriffnc.policetocitizen.com": 1,
+    "roster:hoke-so-nc.zuercherportal.com": 1,
     "roster:laurens-911-sc.zuercherportal.com": 1,
     "roster:lexingtonsheriffsc.policetocitizen.com": 1,
     "roster:morgantonpdnc.policetocitizen.com": 1,
@@ -44,20 +44,23 @@
     "roster:pickens-so-sc.zuercherportal.com": 1,
     "roster:rowancountync.policetocitizen.com": 1,
     "roster:union-so-sc.zuercherportal.com": 1,
-    "roster:www.stanlysheriff.us": 1,
-    "services.nconemap.gov": 49,
+    "services.nconemap.gov": 55,
     "services1.arcgis.com": 45,
     "tax.buncombenc.gov": 2,
-    "vt.ncsbe.gov": 9,
+    "vt.ncsbe.gov": 15,
     "www.courtlistener.com": 2
    }
   },
-  "result": {},
-  "seconds": 1100,
+  "result": {
+   "checked": 1,
+   "confirmed": 1
+  },
+  "seconds": 1867,
   "selection": {
    "applies": 2031,
+   "due_ttl": 1,
    "not_due_retry": 602,
-   "not_due_ttl": 1429
+   "not_due_ttl": 1428
   },
   "source": null,
   "tier": null
@@ -68,10 +71,10 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 2379798,
+   "bytes": 2379917,
    "file": "000.json",
    "rows": 2038,
-   "sha256": "f91419b87f61d000e816e400cdb919445e2f12d72cf47a93100c227045538f87"
+   "sha256": "15dee95c9d94992ca8b4d150a2d945c9f399b33f77d454975fca4d25b5976116"
   }
  ],
  "signal": "probate_heir",

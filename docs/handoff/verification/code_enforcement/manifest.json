@@ -8,34 +8,34 @@
   "unconfirmed": 38,
   "wall": 0
  },
- "generated_at": "2026-12-20T02:11:49Z",
+ "generated_at": "2026-12-20T02:54:22Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-20T02:11:48Z",
+  "at": "2026-12-20T02:54:21Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
   "recheck_only": false,
   "requests": {
-   "errors": {},
+   "errors": {
+    "services.nconemap.gov": 3
+   },
    "requests": {
     "devsvcs.gastonianc.gov": 232,
-    "gis.berkeleycountysc.gov": 12,
-    "gis.buncombecounty.org": 32,
-    "gis.gastoncountync.gov": 40,
-    "gis.lincolncountync.gov": 6,
-    "gis.nhcgov.com": 15,
-    "gis.rutherfordcountync.gov": 21,
+    "gis.buncombecounty.org": 21,
+    "gis.nhcgov.com": 18,
+    "gis.rutherfordcountync.gov": 29,
     "gisweb.hendersoncountync.gov": 1,
-    "portal-nc.tylertech.cloud": 25,
+    "portal-nc.tylertech.cloud": 31,
+    "registerofdeeds.buncombenc.gov": 3,
     "roster:anderson-so-sc.zuercherportal.com": 1,
-    "roster:apps.pittcountync.gov": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
     "roster:cc.southernsoftware.com": 1,
     "roster:cherokee-so-sc.zuercherportal.com": 1,
-    "roster:injail.catawbacountync.gov": 1,
+    "roster:forsythsheriffnc.policetocitizen.com": 1,
+    "roster:hoke-so-nc.zuercherportal.com": 1,
     "roster:laurens-911-sc.zuercherportal.com": 1,
     "roster:lexingtonsheriffsc.policetocitizen.com": 1,
     "roster:morgantonpdnc.policetocitizen.com": 1,
@@ -44,11 +44,10 @@
     "roster:pickens-so-sc.zuercherportal.com": 1,
     "roster:rowancountync.policetocitizen.com": 1,
     "roster:union-so-sc.zuercherportal.com": 1,
-    "roster:www.stanlysheriff.us": 1,
-    "services.nconemap.gov": 49,
+    "services.nconemap.gov": 55,
     "services1.arcgis.com": 45,
     "tax.buncombenc.gov": 2,
-    "vt.ncsbe.gov": 9,
+    "vt.ncsbe.gov": 15,
     "www.courtlistener.com": 2
    }
   },
@@ -56,7 +55,7 @@
    "checked": 50,
    "unconfirmed": 50
   },
-  "seconds": 1100,
+  "seconds": 1867,
   "selection": {
    "applies": 12106,
    "due_new": 27,
@@ -77,14 +76,14 @@
    "bytes": 6625958,
    "file": "000.json",
    "rows": 5836,
-   "sha256": "4625e187a623a16197821b24f2da06190a3539223595b35479a74e50ca7a6516"
+   "sha256": "b634aa62b82280b022eb1716c787d9f9bbe2ff31d9d72771115bf9ae51df320d"
   },
   {
    "bucket": 1,
    "bytes": 6932815,
    "file": "001.json",
    "rows": 6091,
-   "sha256": "564021746dc8fa3b7eef8b998b7dfbd70ad25d2112427ddb86b8bfd57aceb853"
+   "sha256": "b845bbf995fce77992f320e27402afd0954521189cbdab3bb45a46347052aab4"
   }
  ],
  "signal": "code_enforcement",
