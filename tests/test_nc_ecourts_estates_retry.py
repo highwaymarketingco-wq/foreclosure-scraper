@@ -109,33 +109,63 @@ def test_wait_search_form_a_non_playwright_error_is_not_retried():
 # Step 3: _select_case_category's page.evaluate
 # ---------------------------------------------------------------------------
 
-class _FlakyEvaluatePage:
-    """Playwright-page double: evaluate raises on the first `fail_times`
-    calls, then returns `result` (mirrors the category <select> becoming
-    reachable once the transient blip clears)."""
+class _FlakyFocusPage:
+    """Playwright-page double of the Kendo Case Type widget: focusing the
+    input (page.click) raises on the first `fail_times` calls, then works and
+    the Estates option really sticks in the bound value (so a True result is
+    backed by DOM state, not by a click merely not raising)."""
 
-    def __init__(self, fail_times: int, exc=None, result=True):
+    def __init__(self, fail_times: int, exc=None):
         self.fail_times = fail_times
         self.exc = exc or PlaywrightError("net::ERR_CONNECTION_RESET")
-        self.result = result
         self.calls = 0
+        self.value = ""
+
+    async def click(self, sel, timeout=None):
+        if sel == nce._CATEGORY_INPUT:
+            self.calls += 1
+            if self.calls <= self.fail_times:
+                raise self.exc
+
+    async def fill(self, sel, text):
+        pass
+
+    async def type(self, sel, text, delay=0):
+        pass
+
+    async def wait_for_timeout(self, ms):
+        pass
+
+    def locator(self, sel):
+        page = self
+
+        class _L:
+            def filter(self, has_text):
+                class _O:
+                    first = None
+
+                    async def click(_s, timeout=None):
+                        if not has_text.search("Estates"):
+                            raise PlaywrightTimeoutError("no such option")
+                        page.value = "Estates"
+                _o = _O()
+                _o.first = _o
+                return _o
+        return _L()
 
     async def evaluate(self, script, arg=None):
-        self.calls += 1
-        if self.calls <= self.fail_times:
-            raise self.exc
-        return self.result
+        return {"present": True, "value": self.value, "shown": self.value, "visible": True}
 
 
 def test_select_case_category_retries_a_transient_error_and_then_succeeds():
-    page = _FlakyEvaluatePage(fail_times=2, result=True)
+    page = _FlakyFocusPage(fail_times=2)
     ok = asyncio.run(nce._select_case_category(page, nce.ESTATE_CATEGORY_LABELS))
     assert ok is True
-    assert page.calls == 3
+    assert page.value == "Estates"
 
 
 def test_select_case_category_error_that_never_clears_returns_false_not_hangs():
-    page = _FlakyEvaluatePage(fail_times=99)
+    page = _FlakyFocusPage(fail_times=99)
     ok = asyncio.run(nce._select_case_category(page, nce.ESTATE_CATEGORY_LABELS))
     assert ok is False
     assert page.calls == 3   # stop_after_attempt(3), then gives up
@@ -143,22 +173,14 @@ def test_select_case_category_error_that_never_clears_returns_false_not_hangs():
 
 def test_select_case_category_retries_a_bare_timeout_error_and_then_succeeds():
     """See test_wait_search_form_retries_a_bare_timeout_error_and_then_succeeds."""
-    page = _FlakyEvaluatePage(fail_times=2, exc=TimeoutError("deadline exceeded"), result=True)
+    page = _FlakyFocusPage(fail_times=2, exc=TimeoutError("deadline exceeded"))
     ok = asyncio.run(nce._select_case_category(page, nce.ESTATE_CATEGORY_LABELS))
     assert ok is True
-    assert page.calls == 3
+    assert page.value == "Estates"
 
 
 def test_select_case_category_a_non_playwright_error_is_not_retried():
-    class _BadPage:
-        def __init__(self):
-            self.calls = 0
-
-        async def evaluate(self, script, arg=None):
-            self.calls += 1
-            raise ValueError("bad JS payload")
-
-    page = _BadPage()
+    page = _FlakyFocusPage(fail_times=99, exc=ValueError("bad JS payload"))
     ok = asyncio.run(nce._select_case_category(page, nce.ESTATE_CATEGORY_LABELS))
     assert ok is False
     assert page.calls == 1   # a non-Playwright error is not a transport/timeout error

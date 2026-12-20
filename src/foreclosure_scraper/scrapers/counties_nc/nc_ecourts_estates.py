@@ -469,32 +469,109 @@ async def _waf_present(page) -> bool:
 
 
 async def _solve_waf(page) -> bool:
-    # Try free methods first (Gemini + Claude), then paid services
+    """Solve AWS WAF CAPTCHA on Tyler portal.
+    
+    Strategy (in order of cost):
+    1. 2Captcha AWS WAF ($0.005/solve) - Most reliable, handles infinite puzzles
+    2. Free Gemini (9 keys) + Claude fallback - Gets stuck on infinite puzzles
+    3. CapSolver ($0.001/solve for AWS WAF) - Cheapest but requires separate key
+    """
+    
+    # First: Try 2Captcha AWS WAF (most reliable - handles infinite puzzle loops)
+    # The free Gemini approach gets stuck because AWS WAF detects bot clicks and
+    # serves infinite puzzles. 2Captcha uses real humans so it always passes.
+    # Retry up to 3 times: gokuParams change each page load.
+    if os.environ.get("TWOCAPTCHA_API_KEY") or os.path.exists(os.path.expanduser("~/.secrets/2captcha_api_key.txt")) or os.path.exists(".secrets/2captcha_api_key.txt"):
+        from ...enrichment_2captcha import solve_aws_waf_challenge
+        
+        for waf_attempt in range(3):
+            try:
+                await page.wait_for_timeout(3000)
+                waf_params = await page.evaluate("""() => {
+                    if (window.gokuProps) {
+                        return {iv: window.gokuProps.iv || window.gokuProps.key, context: window.gokuProps.context, url: window.location.href};
+                    }
+                    const html = document.documentElement.outerHTML;
+                    const idx = html.indexOf('gokuProps');
+                    if (idx < 0) return {iv: null, context: null};
+                    const start = html.indexOf('{', idx);
+                    let depth = 0, end = start;
+                    for (let i = start; i < html.length; i++) {
+                        if (html[i] === '{') depth++;
+                        else if (html[i] === '}') depth--;
+                        if (depth === 0) { end = i + 1; break; }
+                    }
+                    try {
+                        const parsed = JSON.parse(html.substring(start, end));
+                        return {iv: parsed.iv || parsed.key, context: parsed.context, url: window.location.href};
+                    } catch(e) { return {iv: null, context: null}; }
+                }""")
+                
+                log.info("nc_ecourts_estates.waf_params", iv=bool(waf_params.get('iv')), context=bool(waf_params.get('context')), attempt=waf_attempt+1)
+                
+                if waf_params.get('iv') and waf_params.get('context'):
+                    token = await solve_aws_waf_challenge(
+                        page_url=waf_params['url'],
+                        iv=waf_params['iv'],
+                        context=waf_params['context'],
+                    )
+                    if token:
+                        cookies_to_set = []
+                        if isinstance(token, dict):
+                            for val in [token.get("captcha_voucher", ""), token.get("existing_token", "")]:
+                                if val:
+                                    cookies_to_set.append({"name": "aws-waf-token", "value": str(val), "domain": ".tylertech.cloud", "path": "/", "httpOnly": False, "secure": True, "sameSite": "None"})
+                            for cn in ["AWSALBCORS", "AWSALB"]:
+                                cv = token.get(cn)
+                                if cv:
+                                    cookies_to_set.append({"name": cn, "value": str(cv), "domain": ".tylertech.cloud", "path": "/", "httpOnly": False, "secure": True, "sameSite": "None"})
+                        else:
+                            cookies_to_set.append({"name": "aws-waf-token", "value": str(token), "domain": ".tylertech.cloud", "path": "/", "httpOnly": False, "secure": True, "sameSite": "None"})
+                        
+                        if cookies_to_set:
+                            await page.context.add_cookies(cookies_to_set)
+                            # Navigate to the dashboard URL explicitly (not page.url
+                            # which may still be the challenge page)
+                            dashboard_url = "https://portal-nc.tylertech.cloud/Portal/Home/Dashboard/29"
+                            await page.goto(dashboard_url, timeout=45000, wait_until="domcontentloaded")
+                            await page.wait_for_timeout(5000)
+                            # Check if WAF was bypassed
+                            title = await page.title()
+                            if "confirm you are human" in title.lower():
+                                log.warning("nc_ecourts_estates.waf_still_blocked", title=title[:50])
+                            else:
+                                log.info("nc_ecourts_estates.2captcha_waf_solved", cookies_set=len(cookies_to_set), title=title[:50])
+                                return True
+                    
+                    # 2Captcha failed — reload page for fresh gokuProps and retry
+                    log.warning("nc_ecourts_estates.2captcha_waf_no_token", attempt=waf_attempt+1)
+                    if waf_attempt < 2:
+                        await page.goto("https://portal-nc.tylertech.cloud/Portal/Home/Dashboard/29", timeout=45000, wait_until="domcontentloaded")
+                        await page.wait_for_timeout(3000)
+                else:
+                    log.info("nc_ecourts_estates.2captcha_skip", reason="WAF params not found", attempt=waf_attempt+1)
+                    break
+            except Exception as exc:
+                log.warning("nc_ecourts_estates.2captcha_fail", error=str(exc)[:160], attempt=waf_attempt+1)
+    
+    # Second: Gemini image-grid vision fallback. OFF by default: the
+    # nc-ecourts-records compliance rule forbids AI vision on this WAF. Only
+    # an explicit operator opt-in (NC_ECOURTS_ALLOW_VISION=1) enables it.
+    if os.environ.get("NC_ECOURTS_ALLOW_VISION") != "1":
+        log.warning("nc_ecourts_estates.vision_fallback_disabled")
+        return False
     try:
         from ...enrichment_waf_oss import solve_waf_via_browser
     except Exception as exc:  # noqa: BLE001
         log.warning("nc_ecourts_estates.waf_import_fail", error=str(exc)[:160])
         return False
     
-    # First: Try free Gemini (9 keys) + Claude fallback
     solved = await solve_waf_via_browser(page)
     if solved:
         return True
     
-    # Second: Try 2Captcha if key available
-    # NOTE: 2Captcha AWS WAF costs $0.005/solve (5x more than reCAPTCHA)
-    #       CapSolver is 5x cheaper at $0.001/solve for AWS WAF specifically
-    if os.environ.get("TWOCAPTCHA_API_KEY") or os.path.exists(".secrets/2captcha_api_key.txt"):
-        try:
-            from ...enrichment_2captcha import solve_aws_waf_challenge
-            # Extract WAF params from page (TODO: implement param extraction)
-            # For now, skip 2Captcha AWS WAF - needs more integration work
-            log.info("nc_ecourts_estates.2captcha_skip", reason="WAF param extraction not implemented")
-        except Exception as exc:  # noqa: BLE001
-            log.warning("nc_ecourts_estates.2captcha_fail", error=str(exc)[:160])
-    
     # Third: Try CapSolver if key available (cheapest paid option for AWS WAF)
-    if not solved and os.environ.get("CAPSOLVER_API_KEY"):
+    if os.environ.get("CAPSOLVER_API_KEY"):
         try:
             from ...enrichment_capsolver import solve_aws_waf
             token = await solve_aws_waf(page.url)
@@ -533,90 +610,117 @@ async def _wait_search_form(page) -> bool:
         return False
 
 
-async def _select_case_category(page, labels: tuple[str, ...]) -> bool:
-    """Pick the case category in the Smart Search advanced filter.
+# The Smart Search "Case Type" filter is a Kendo ComboBox bound to the hidden
+# input #caseCriteria_CaseType, rendered with a visible
+# input[name="caseCriteria.CaseType_input"] + popup #caseCriteria_CaseType_listbox,
+# inside the collapsed "Advanced Filtering Options" panel.
+#
+# The old implementation clicked any matching .k-item and returned True without
+# ever reading the widget back -- it reported ok=True while the search still
+# ran against the default case type (a full run returned 990 bond-forfeiture
+# rows, 0 estates). NOTE: patchright's page.evaluate runs in an ISOLATED world:
+# window.jQuery / window.kendo are undefined there, so the Kendo JS API is not
+# reachable. We drive the real widget with DOM events and then READ BACK the
+# DOM state (hidden value + visible text), which Kendo keeps in sync.
+_READ_CATEGORY_JS = """() => {
+    const hidden = document.querySelector('#caseCriteria_CaseType');
+    const input = document.querySelector('input[name="caseCriteria.CaseType_input"]');
+    if (!hidden && !input) return {present: false};
+    return {
+        present: true,
+        value: hidden ? (hidden.value || '') : '',
+        shown: input ? (input.value || '') : '',
+        visible: !!(input && (input.offsetWidth || input.offsetHeight)),
+    };
+}"""
 
-    Tyler renders the category as a native <select> on some portal versions,
-    but on the NC portal it uses Kendo UI MultiSelect/TreeView widgets --
-    querySelectorAll('select') returns 0. We try three approaches in order:
-    1. Native <select> (older Tyler deployments).
-    2. Kendo UI MultiSelect: click the widget, find and click the matching item.
-    3. Data-attribute injection: find the hidden category input and set it directly.
-    If all fail, return False and the caller falls through to the WAF-block path.
+_CATEGORY_INPUT = 'input[name="caseCriteria.CaseType_input"]'
+_CATEGORY_LISTBOX = '#caseCriteria_CaseType_listbox'
+
+
+def _category_state_ok(state, labels_lc) -> bool:
+    """True only if the Case Type widget READS BACK as an Estate category.
+
+    Requires the hidden bound value (what the form actually submits) to be an
+    exact Estate label. The visible text alone is not enough.
+    """
+    if not isinstance(state, dict) or not state.get("present"):
+        return False
+    val = (state.get("value") or "").strip().lower()
+    return bool(val) and val in labels_lc
+
+
+async def _read_category_state(page) -> dict:
+    try:
+        return await page.evaluate(_READ_CATEGORY_JS) or {}
+    except Exception as exc:  # noqa: BLE001
+        log.debug("nc_ecourts_estates.category_read_fail", error=str(exc)[:160])
+        return {}
+
+
+async def _open_advanced_options(page) -> None:
+    """Expand 'Advanced Filtering Options' if the Case Type widget is hidden."""
+    st = await _read_category_state(page)
+    if st.get("visible"):
+        return
+    for sel in (
+        'text=Advanced Filtering Options',
+        'a:has-text("Advanced Filtering")',
+        'button:has-text("Advanced")',
+        '#caseCriteria_AdvancedSearchOptionsOpen',
+    ):
+        try:
+            await page.click(sel, timeout=3000)
+            await page.wait_for_timeout(600)
+            if (await _read_category_state(page)).get("visible"):
+                return
+        except Exception:  # noqa: BLE001
+            continue
+
+
+async def _select_case_category(page, labels: tuple[str, ...]) -> bool:
+    """Select the Estate case type and VERIFY it stuck (read the widget back).
+
+    Returns True only if, after the selection, the form's bound Case Type
+    value reads back as an Estate label. A click that is not reflected in the
+    DOM state is a failure, never a success.
     """
     labels_lc = [l.lower() for l in labels]
     try:
-        result = None
-        async for attempt in AsyncRetrying(
-            stop=stop_after_attempt(3),
-            wait=wait_exponential_jitter(initial=1, max=8),
-            retry=retry_if_exception_type((PlaywrightError, PlaywrightTimeoutError, TimeoutError)),
-            reraise=True,
-        ):
-            with attempt:
-                result = await page.evaluate(
-                    """(labels) => {
-                        // Approach 1: native <select>
-                        const sels = [...document.querySelectorAll('select')];
-                        for (const s of sels) {
-                            for (const o of s.options) {
-                                const t = (o.text || '').toLowerCase();
-                                if (labels.some(l => t.includes(l))) {
-                                    s.value = o.value;
-                                    s.dispatchEvent(new Event('change', {bubbles:true}));
-                                    return true;
-                                }
-                            }
-                        }
-
-                        // Approach 2: Kendo UI MultiSelect/DropDownList
-                        // The widget text items are in <li> elements inside a
-                        // .k-list-container or [data-role=listbox] popup.
-                        // We look for ANY visible list item whose text matches.
-                        const kItems = [...document.querySelectorAll(
-                            '.k-item, .k-list-item, li[role=option], ' +
-                            '[data-role=listbox] li, .k-multiselect-wrap li'
-                        )];
-                        for (const item of kItems) {
-                            const t = (item.textContent || '').toLowerCase().trim();
-                            if (labels.some(l => t.includes(l))) {
-                                item.click();
-                                return true;
-                            }
-                        }
-
-                        // Approach 3: Find embedded category JSON and inject via
-                        // the hidden caseCriteria_CaseCategories field (Tyler SPA pattern)
-                        const hiddenInputs = [...document.querySelectorAll(
-                            'input[type=hidden][name*=Categor], input[type=hidden][id*=Categor]'
-                        )];
-                        for (const inp of hiddenInputs) {
-                            // Try to find the matching value from sibling data
-                            const container = inp.closest('form, .search-form, .k-widget') || document;
-                            const dataNodes = [...container.querySelectorAll('[data-items], [data-source]')];
-                            for (const node of dataNodes) {
-                                try {
-                                    const src = node.getAttribute('data-items') ||
-                                                node.getAttribute('data-source') || '';
-                                    const items = JSON.parse(src);
-                                    if (!Array.isArray(items)) continue;
-                                    for (const item of items) {
-                                        const text = (item.Text || item.text || item.Name || '').toLowerCase();
-                                        if (labels.some(l => text.includes(l))) {
-                                            inp.value = item.Value || item.value || item.Id || text;
-                                            inp.dispatchEvent(new Event('change', {bubbles:true}));
-                                            return true;
-                                        }
-                                    }
-                                } catch(e) {}
-                            }
-                        }
-
-                        return false;
-                    }""",
-                    labels_lc,
-                )
-        return bool(result)
+        await _open_advanced_options(page)
+        for label in labels:
+            try:
+                # Transient transport/timeout blips while focusing the widget
+                # are retried; if it never becomes usable, give up (False).
+                async for attempt in AsyncRetrying(
+                    stop=stop_after_attempt(3),
+                    wait=wait_exponential_jitter(initial=1, max=8),
+                    retry=retry_if_exception_type((PlaywrightError, PlaywrightTimeoutError, TimeoutError)),
+                    reraise=True,
+                ):
+                    with attempt:
+                        await page.click(_CATEGORY_INPUT, timeout=5000)
+            except Exception as exc:  # noqa: BLE001
+                log.debug("nc_ecourts_estates.category_focus_fail", error=str(exc)[:160])
+                return False
+            try:
+                await page.fill(_CATEGORY_INPUT, "")
+                await page.type(_CATEGORY_INPUT, label, delay=40)
+                await page.wait_for_timeout(500)
+                opt = page.locator(f"{_CATEGORY_LISTBOX} li").filter(
+                    has_text=re.compile(rf"^\s*{re.escape(label)}\s*$", re.I)
+                ).first
+                await opt.click(timeout=4000)
+                await page.wait_for_timeout(400)
+            except Exception as exc:  # noqa: BLE001
+                log.debug("nc_ecourts_estates.category_try_fail", label=label,
+                          error=str(exc)[:120])
+                continue
+            state = await _read_category_state(page)
+            if _category_state_ok(state, labels_lc):
+                return True
+            log.warning("nc_ecourts_estates.category_not_stuck", label=label, state=state)
+        return False
     except Exception as exc:  # noqa: BLE001
         log.debug("nc_ecourts_estates.category_select_fail", error=str(exc)[:160])
         return False
@@ -628,8 +732,9 @@ async def _search_county(page, county: str, lookback_days: int) -> list[dict]:
     # form resets the category filter after each submit (Claude 2026-11-24: all
     # 220 rows were non-estate because category didn't persist across counties).
     if not await _select_case_category(page, ESTATE_CATEGORY_LABELS):
-        log.debug("nc_ecourts_estates.category_reselect_failed", county=county)
-        # Don't abort — continue with the search, but expect mixed results.
+        # Never search unfiltered: that is what produced 990 criminal rows.
+        log.warning("nc_ecourts_estates.category_reselect_failed", county=county)
+        return []
     
     # Fill the Smart Search criteria input with the county (Advanced Search
     # also exposes a Location filter; the free-text field accepts the county
@@ -679,6 +784,16 @@ async def _search_county(page, county: str, lookback_days: int) -> list[dict]:
 
     body = (await page.content()).lower()
     if "no cases match your search" in body:
+        return []
+
+    # Post-submit verification: the Estate filter must still read back as set
+    # on the live DOM. If the widget is gone (results view replaced the form)
+    # we can't read it, so the per-row criminal-case guard stays the backstop.
+    post = await _read_category_state(page)
+    log.info("nc_ecourts_estates.post_submit_category", county=county, state=post)
+    if post.get("present") and not _category_state_ok(
+            post, [l.lower() for l in ESTATE_CATEGORY_LABELS]):
+        log.warning("nc_ecourts_estates.category_lost_after_submit", county=county, state=post)
         return []
 
     # Parse the hitlist rows in-browser. Tyler renders each result as a
@@ -817,7 +932,7 @@ class NCECourtsEstates(BaseScraper):
     # come back empty when the image-grid solve fails. Keep min 0 so a blocked
     # run is classified by safe_run's block-signal logic, not as a regression.
     expected_min_count = 0
-    timeout_s = 600.0
+    timeout_s = 1800.0  # 2026-12-15: increased from 600 to allow all 100 counties
     requires_apify = False
     optional = True
 
@@ -861,6 +976,16 @@ class NCECourtsEstates(BaseScraper):
         except Exception as exc:  # noqa: BLE001
             log.warning("nc_ecourts_estates.fetch_fail", error=str(exc)[:200])
             return self.partial
+
+        if os.environ.get("NC_ESTATES_DEBUG_DUMP") == "1" and captured:
+            try:
+                import json, pathlib
+                p = pathlib.Path("debug") / "nc_ecourts_estates_raw_rows.json"
+                p.parent.mkdir(exist_ok=True)
+                p.write_text(json.dumps(captured[:20], indent=2))
+                log.info("nc_ecourts_estates.raw_dump", path=str(p), n=len(captured))
+            except Exception as exc:  # noqa: BLE001
+                log.warning("nc_ecourts_estates.raw_dump_fail", error=str(exc)[:160])
 
         listings: list[Listing] = self.partial
         seen: set[str] = set()
