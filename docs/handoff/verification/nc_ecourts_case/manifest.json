@@ -1,31 +1,33 @@
 {
  "buckets": 8,
  "counts": {
-  "confirmed": 30871,
+  "confirmed": 30920,
   "refuted": 23,
-  "rows": 33096,
-  "stale": 1924,
+  "rows": 33146,
+  "stale": 1925,
   "unconfirmed": 278,
   "wall": 0
  },
- "generated_at": "2026-12-20T03:58:04Z",
+ "generated_at": "2026-12-20T04:28:06Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-20T03:58:02Z",
+  "at": "2026-12-20T04:28:04Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
   "recheck_only": false,
   "requests": {
-   "errors": {},
+   "errors": {
+    "roster:lexingtonsheriffsc.policetocitizen.com": 1
+   },
    "requests": {
     "devsvcs.gastonianc.gov": 232,
-    "gis.buncombecounty.org": 20,
-    "gis.nhcgov.com": 76,
+    "gis.buncombecounty.org": 22,
+    "gis.nhcgov.com": 108,
     "gisweb.hendersoncountync.gov": 1,
-    "portal-nc.tylertech.cloud": 33,
+    "portal-nc.tylertech.cloud": 29,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
     "roster:cc.southernsoftware.com": 1,
@@ -47,79 +49,80 @@
   },
   "result": {
    "checked": 50,
-   "confirmed": 50
+   "confirmed": 49,
+   "stale": 1
   },
-  "seconds": 1184,
+  "seconds": 1194,
   "selection": {
    "applies": 49121,
-   "due_new": 16084,
+   "due_new": 16034,
    "due_retry": 197,
    "due_ttl": 13859,
    "not_due_retry": 94,
-   "not_due_ttl": 18887
+   "not_due_ttl": 18937
   },
   "source": null,
   "tier": null
  },
- "rows": 33096,
+ "rows": 33146,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 5158502,
+   "bytes": 5164581,
    "file": "000.json",
-   "rows": 4135,
-   "sha256": "6942c82fba428ac69d17363c50b1f1744a17b140f0d8f9cda930b71eb5165079"
+   "rows": 4140,
+   "sha256": "961a242beb20b5e9a105a1c6d47f1ce3bcfbc80ea4292cddbea16f064afc96f8"
   },
   {
    "bucket": 1,
-   "bytes": 5058521,
+   "bytes": 5072169,
    "file": "001.json",
-   "rows": 4047,
-   "sha256": "cc0cc2b4ebeacac39de2a50b3de80d03078fbe741b08a3b5d3e95d6986784fcb"
+   "rows": 4058,
+   "sha256": "e1aaf9ed9fa5ff92f1d8ddc0afd452a282c8acf7a024198dd62dba9df0b8b540"
   },
   {
    "bucket": 2,
-   "bytes": 5134474,
+   "bytes": 5143107,
    "file": "002.json",
-   "rows": 4117,
-   "sha256": "7d24c2b0f959e40109273eaeb215ef4268dd22b735290b8a710eea4f20ecc6d0"
+   "rows": 4124,
+   "sha256": "925086446dc6970f40752dc8a64415121230bdb1b6b52b7d483a146c636279a3"
   },
   {
    "bucket": 3,
-   "bytes": 5039478,
+   "bytes": 5045606,
    "file": "003.json",
-   "rows": 4037,
-   "sha256": "dc13f6b7b53fcd5d26407bbb37b5a2cfc7190e9b17be5b079263cee4635c918d"
+   "rows": 4042,
+   "sha256": "586dc1807ce9efdcf568435ac4a07c97a75102b25cc29ae64f5e3793fa2d508a"
   },
   {
    "bucket": 4,
-   "bytes": 5176389,
+   "bytes": 5186195,
    "file": "004.json",
-   "rows": 4145,
-   "sha256": "53c1155c7129cec65ea1faf250d1fe5d806a0f26ec0252614459558c6f175590"
+   "rows": 4153,
+   "sha256": "1c7a17bd51fcc3b9489b4af53da13803856b436232487d439c4a71fc644822e5"
   },
   {
    "bucket": 5,
-   "bytes": 5325812,
+   "bytes": 5330741,
    "file": "005.json",
-   "rows": 4264,
-   "sha256": "e0f1e71548cac2f6b8c7b498a8abff7d486e7d7278bd7ed4ee2cb534a76522d8"
+   "rows": 4268,
+   "sha256": "aee878d26e06a0ed859f8cce849c9ac13e64d4050fec5c7e3808493a080b316f"
   },
   {
    "bucket": 6,
-   "bytes": 5205878,
+   "bytes": 5215717,
    "file": "006.json",
-   "rows": 4160,
-   "sha256": "96b1be6ca832878427a49b73d01e1161b7323139a28fcdf043d566d5e91e13e9"
+   "rows": 4168,
+   "sha256": "841840e3f647ea3f8a17b7ba7d7f1ed4a8a4d9702cca8b01074afa20f612f7a2"
   },
   {
    "bucket": 7,
-   "bytes": 5236189,
+   "bytes": 5238641,
    "file": "007.json",
-   "rows": 4191,
-   "sha256": "37cebfe1195394a34dcf37a137417ded8d30d6f8cc8be0e1b24f00e750457926"
+   "rows": 4193,
+   "sha256": "dcda96e994e98280f27e27aaab693cc0e25c7e8d4d123f7b58ca9e130dfa00b3"
   }
  ],
  "signal": "nc_ecourts_case",

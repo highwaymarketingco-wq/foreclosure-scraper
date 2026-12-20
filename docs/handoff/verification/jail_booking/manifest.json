@@ -8,24 +8,26 @@
   "unconfirmed": 301,
   "wall": 0
  },
- "generated_at": "2026-12-20T03:58:01Z",
+ "generated_at": "2026-12-20T04:28:02Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-20T03:58:00Z",
+  "at": "2026-12-20T04:28:02Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
   "recheck_only": false,
   "requests": {
-   "errors": {},
+   "errors": {
+    "roster:lexingtonsheriffsc.policetocitizen.com": 1
+   },
    "requests": {
     "devsvcs.gastonianc.gov": 232,
-    "gis.buncombecounty.org": 20,
-    "gis.nhcgov.com": 76,
+    "gis.buncombecounty.org": 22,
+    "gis.nhcgov.com": 108,
     "gisweb.hendersoncountync.gov": 1,
-    "portal-nc.tylertech.cloud": 33,
+    "portal-nc.tylertech.cloud": 29,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
     "roster:cc.southernsoftware.com": 1,
@@ -50,13 +52,13 @@
    "confirmed": 5,
    "unconfirmed": 45
   },
-  "seconds": 1184,
+  "seconds": 1194,
   "selection": {
    "applies": 974,
    "due_retry": 160,
-   "due_ttl": 186,
+   "due_ttl": 190,
    "not_due_retry": 46,
-   "not_due_ttl": 582,
+   "not_due_ttl": 578,
    "same_property_queued": 2
   },
   "source": null,
@@ -68,10 +70,10 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 2073538,
+   "bytes": 2074088,
    "file": "000.json",
    "rows": 1264,
-   "sha256": "7fb9dcf89e9919f2d12aef157aa12edf713cc6415dc5e3b83d65027a4046a6ba"
+   "sha256": "7020cd0796f70856420f5903a852cff831c272ae95d63b13d7c13060466426ee"
   }
  ],
  "signal": "jail_booking",

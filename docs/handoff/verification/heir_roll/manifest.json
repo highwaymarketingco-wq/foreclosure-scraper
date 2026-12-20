@@ -1,31 +1,33 @@
 {
  "buckets": 8,
  "counts": {
-  "confirmed": 41113,
+  "confirmed": 41154,
   "refuted": 15,
-  "rows": 42571,
+  "rows": 42612,
   "stale": 259,
   "unconfirmed": 1184,
   "wall": 0
  },
- "generated_at": "2026-12-20T03:58:00Z",
+ "generated_at": "2026-12-20T04:28:01Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-20T03:57:58Z",
+  "at": "2026-12-20T04:27:59Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
   "recheck_only": false,
   "requests": {
-   "errors": {},
+   "errors": {
+    "roster:lexingtonsheriffsc.policetocitizen.com": 1
+   },
    "requests": {
     "devsvcs.gastonianc.gov": 232,
-    "gis.buncombecounty.org": 20,
-    "gis.nhcgov.com": 76,
+    "gis.buncombecounty.org": 22,
+    "gis.nhcgov.com": 108,
     "gisweb.hendersoncountync.gov": 1,
-    "portal-nc.tylertech.cloud": 33,
+    "portal-nc.tylertech.cloud": 29,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
     "roster:cc.southernsoftware.com": 1,
@@ -50,79 +52,79 @@
    "confirmed": 41,
    "unconfirmed": 9
   },
-  "seconds": 1184,
+  "seconds": 1194,
   "selection": {
    "applies": 52165,
-   "due_new": 9687,
+   "due_new": 9646,
    "due_retry": 154,
    "due_retry_transient": 235,
-   "due_ttl": 9522,
+   "due_ttl": 9810,
    "not_due_retry": 791,
-   "not_due_ttl": 31776,
+   "not_due_ttl": 31529,
    "same_property_queued": 3
   },
   "source": null,
   "tier": null
  },
- "rows": 42571,
+ "rows": 42612,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 5121769,
+   "bytes": 5130657,
    "file": "000.json",
-   "rows": 5342,
-   "sha256": "0c17342379be8bd66cc3edca07e8fb1a77725203ddd070165aacd1fe938b69cc"
+   "rows": 5352,
+   "sha256": "31484cd6d8deaa7664aad22d633fa6ef499e260b9aa63cb9317df5beac02184c"
   },
   {
    "bucket": 1,
-   "bytes": 5105459,
+   "bytes": 5109898,
    "file": "001.json",
-   "rows": 5313,
-   "sha256": "715a024bbb2e93500eca599520a565764eb19e10f37185d47900eda1324d900e"
+   "rows": 5318,
+   "sha256": "81401aefd8360289110e9959949c88c89207a5a87f243c12938f84de2b673f05"
   },
   {
    "bucket": 2,
-   "bytes": 5129813,
+   "bytes": 5133367,
    "file": "002.json",
-   "rows": 5355,
-   "sha256": "530b46cf719b4481b9fe12a7287ed4b554025a6ba743d1994e4b7a886e5af71b"
+   "rows": 5359,
+   "sha256": "f8d5dc1c0d8e65f2a2f78ac3b9cff2402a0d5eea1be978e0ffdb29a6bb5292a4"
   },
   {
    "bucket": 3,
-   "bytes": 5055275,
+   "bytes": 5058827,
    "file": "003.json",
-   "rows": 5269,
-   "sha256": "373493e4107f44538a0fda31f9b8fc67ae024ad9915309703ea3888539708f9f"
+   "rows": 5273,
+   "sha256": "906366f196c048b36b9e741b23f277c8296ca4bcb4e13e2795c1f32a2f8066f9"
   },
   {
    "bucket": 4,
-   "bytes": 5189759,
+   "bytes": 5192426,
    "file": "004.json",
-   "rows": 5417,
-   "sha256": "3790f944fe0d25e295914fe81ea347712b39e626f2ec5175d7464890e14635ba"
+   "rows": 5420,
+   "sha256": "05809e9a6cae89c3d903b6c464a4e4f46b9cfae549059861777e4570a67e0ed1"
   },
   {
    "bucket": 5,
-   "bytes": 5085384,
+   "bytes": 5091605,
    "file": "005.json",
-   "rows": 5296,
-   "sha256": "f7de522983c3c19fcac573868cda8b691663dc9b043951c663ca52bcd1546938"
+   "rows": 5303,
+   "sha256": "210f69a35af0f5cf9af9dd0d346d5662d2e2a1e8dfbdb35084c3c30f340f193e"
   },
   {
    "bucket": 6,
-   "bytes": 5061049,
+   "bytes": 5065490,
    "file": "006.json",
-   "rows": 5277,
-   "sha256": "7086a3089280145b7c1cf68d0ab3621d671de7be587b16ea02e0b675beae0d80"
+   "rows": 5282,
+   "sha256": "71a9e40f36a9f8f47339b7eb710d938ceb44f9a725ff12a4446cf90572e613c2"
   },
   {
    "bucket": 7,
-   "bytes": 5080978,
+   "bytes": 5083641,
    "file": "007.json",
-   "rows": 5302,
-   "sha256": "8e8ee2a657fa7eeec3783d1a3ade6a0ba78552eb7957b33b71b07f6375a935be"
+   "rows": 5305,
+   "sha256": "410d6b3a8542e28df81c63226781f89485e1f3e6d2aad8a033f7da7f9de14cb9"
   }
  ],
  "signal": "heir_roll",
