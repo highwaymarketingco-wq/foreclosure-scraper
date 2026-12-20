@@ -8,31 +8,30 @@
   "unconfirmed": 38,
   "wall": 0
  },
- "generated_at": "2026-12-20T11:30:45Z",
+ "generated_at": "2026-12-20T12:11:08Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-20T11:30:44Z",
+  "at": "2026-12-20T12:11:07Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
   "recheck_only": false,
   "requests": {
-   "errors": {
-    "roster:lexingtonsheriffsc.policetocitizen.com": 1
-   },
+   "errors": {},
    "requests": {
     "devsvcs.gastonianc.gov": 232,
-    "gis.buncombecounty.org": 16,
-    "gis.rutherfordcountync.gov": 22,
+    "gis.buncombecounty.org": 17,
+    "gis.rutherfordcountync.gov": 24,
     "gisweb.hendersoncountync.gov": 1,
-    "portal-nc.tylertech.cloud": 37,
+    "portal-nc.tylertech.cloud": 33,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
     "roster:cherokee-so-sc.zuercherportal.com": 1,
     "roster:injail.catawbacountync.gov": 1,
     "roster:laurens-911-sc.zuercherportal.com": 1,
+    "roster:legacyweb.randolphcountync.gov": 1,
     "roster:lexingtonsheriffsc.policetocitizen.com": 1,
     "roster:morgantonpdnc.policetocitizen.com": 1,
     "roster:oconee-so-sc.zuercherportal.com": 1,
@@ -51,7 +50,7 @@
    "checked": 50,
    "unconfirmed": 50
   },
-  "seconds": 1060,
+  "seconds": 1066,
   "selection": {
    "applies": 12106,
    "due_new": 27,
@@ -73,14 +72,14 @@
    "bytes": 6630028,
    "file": "000.json",
    "rows": 5836,
-   "sha256": "99d73bc3c45835aff26c1f1d0ed9e60bc5e26cdd80cac8a3c06e4135a2baaf8e"
+   "sha256": "58c06cd35a8c9ef1175524440f5a5e6c1df4d5818bbea77342ba406197c38639"
   },
   {
    "bucket": 1,
    "bytes": 6939275,
    "file": "001.json",
    "rows": 6091,
-   "sha256": "af023ca2b7092a1832d5b99bd9816c80d6d08157d2ddf961c3380cd88417cfa5"
+   "sha256": "da4edbfd648980ea4766f6a3c606235c4f8f652ab80d68f099cccd77b496a108"
   }
  ],
  "signal": "code_enforcement",
