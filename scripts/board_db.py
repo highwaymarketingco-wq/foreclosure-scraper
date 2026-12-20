@@ -16,10 +16,14 @@
       .venv/bin/python scripts/board_db.py export [--docs docs]
       Rewrite docs/listings_part_*.json.gz etc. from the database so the dashboard sees the
       latest rows. Writes files, so it takes the board lock like any file writer. Run it on
-      a schedule (e.g. hourly), not after every patch.
+      a schedule (e.g. hourly), not after every patch. --if-stale MINUTES skips the export
+      when the files are already current or were exported less than MINUTES ago.
+      scripts/board_db_publish.sh wraps this plus a follow-on publish step for cron.
 
-  BOARD_DB=~/board.db .venv/bin/python scripts/board_db.py status
-      Row count, size, last write, what it is bound to.
+  BOARD_DB=~/board.db .venv/bin/python scripts/board_db.py status [--alert-after MINUTES]
+      Row count, size, last write, what it is bound to, and how far docs/ is behind the
+      database. --alert-after exits 1 with an ALERT line once the files have been behind for
+      more than MINUTES, so a stalled export is loud instead of silently stale.
 """
 from __future__ import annotations
 
@@ -155,6 +159,16 @@ def cmd_export(a) -> int:
     docs = Path(a.docs)
     if not board_db.routes(docs):
         sys.exit(f"{p} is bound to {board_db.bound_docs()}, not {docs.resolve()}; refusing")
+    if a.if_stale is not None:
+        lag = board_db.files_lag()
+        age = time.time() - lag["files_at"] if lag["files_at"] else None
+        if lag["unexported_writes"] == 0:
+            print(json.dumps({"skipped": "files already current", **lag}))
+            return 0
+        if age is not None and age < a.if_stale * 60:
+            print(json.dumps({"skipped": f"last export {age / 60:.0f} min ago, "
+                                         f"waiting for {a.if_stale:g} min", **lag}))
+            return 0
     t0 = time.time()
     stats = board_db.export_to_docs(docs, force=a.force)
     print(json.dumps({**stats, "seconds": round(time.time() - t0, 1)}))
@@ -169,14 +183,29 @@ def cmd_status(a) -> int:
         meta = dict(c.execute("SELECT key, value FROM meta").fetchall())
         rows = board_db.count(c)
         last = meta.get("last_write")
+        lag = board_db.files_lag(c)
         print(json.dumps({
             "db": str(p), "bytes": p.stat().st_size, "rows": rows,
             "bound_docs": meta.get("docs_dir"), "imported_at": meta.get("imported_at"),
             "write_seq": int(meta.get("write_seq") or 0),
             "last_write": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(float(last)))
             if last else None,
+            "unexported_writes": lag["unexported_writes"],
+            "files_exported_at": _iso(lag["files_at"]),
         }, indent=2))
+    if a.alert_after is not None and lag["unexported_writes"] > 0:
+        behind = (time.time() - lag["files_at"]) / 60 if lag["files_at"] else float("inf")
+        if behind > a.alert_after:
+            print(f"ALERT: docs/ is {lag['unexported_writes']} database write(s) behind and was "
+                  f"last exported {_iso(lag['files_at']) or 'never'} ({behind:.0f} min > "
+                  f"{a.alert_after:g} min). Anything serving docs/ is stale: check the scheduled "
+                  f"export.", file=sys.stderr)
+            return 1
     return 0
+
+
+def _iso(t) -> str | None:
+    return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(t)) if t else None
 
 
 def main(argv=None) -> int:
@@ -190,6 +219,13 @@ def main(argv=None) -> int:
         if name == "export":
             s.add_argument("--force", action="store_true",
                            help="overwrite files that changed outside the database")
+            s.add_argument("--if-stale", type=float, default=None, metavar="MINUTES",
+                           help="only export when the database has writes the files lack AND "
+                                "the last export is at least MINUTES old (0: whenever behind)")
+        if name == "status":
+            s.add_argument("--alert-after", type=float, default=None, metavar="MINUTES",
+                           help="exit 1 with an ALERT line when the files have been behind the "
+                                "database for more than MINUTES (for cron alerting)")
         if name == "setup":
             s.add_argument("--quick", action="store_true", help="skip the row-by-row compare")
             s.add_argument("--force", action="store_true",
