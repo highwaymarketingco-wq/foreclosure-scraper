@@ -169,7 +169,7 @@ def _strip_court_suffix(loc: str) -> str:
     """'Henderson District Court' -> 'Henderson'."""
     if not loc:
         return ""
-    return re.sub(r"\s+(District|Superior)\s+Court\b.*$", "", loc).strip()
+    return re.sub(r"\s+((District|Superior)\s+Court|Clerk of Superior Court)\b.*$", "", loc).strip()
 
 
 def _clean_name(name: str) -> str:
@@ -939,7 +939,59 @@ class NCECourtsEstates(BaseScraper):
     # How far back to scope the estate search per county.
     LOOKBACK_DAYS = 120
 
+    def _http_collect(self, counties: list[str], lookback: int) -> Optional[list[dict]]:
+        """Browserless path (verified live 2026-12-20): clear the WAF with 2Captcha
+        amazon_waf (full params, cookie = existing_token), then plain HTTP Smart Search
+        with a ``YYE0*`` wildcard + Location + date range per county. Returns None if
+        the WAF could not be cleared (caller falls back to the browser path)."""
+        from datetime import date, timedelta
+        from foreclosure_scraper import tyler_nc_smartsearch as tss
+        sess = tss.open_session(max_attempts=3)
+        if sess is None:
+            log.warning("nc_ecourts_estates.http_waf_wall")
+            return None
+        end = date.today()
+        start = end - timedelta(days=lookback)
+        rows: list[dict] = []
+        for county in counties:
+            try:
+                hits, trunc = tss.enumerate_county(sess, county, start, end)
+            except Exception as exc:  # noqa: BLE001
+                log.warning("nc_ecourts_estates.http_county_fail", county=county, error=str(exc)[:160])
+                continue
+            if trunc:
+                log.warning("nc_ecourts_estates.http_truncated", county=county, windows=trunc[:5])
+            rows.extend(tss.hit_to_row(h, county) for h in hits)
+            log.info("nc_ecourts_estates.http_county", county=county, hits=len(hits))
+        return rows
+
+    def _listings_from_rows(self, captured: list[dict]) -> list[Listing]:
+        listings: list[Listing] = self.partial
+        seen: set[str] = set()
+        for row in captured:
+            li = _row_to_listing(row, self.slug)
+            if li is None:
+                continue
+            key = (li.case_number or "", li.county or "", (li.owner_name or "").lower())
+            if key in seen:
+                continue
+            seen.add(key)
+            listings.append(li)
+        log.info("nc_ecourts_estates.parsed", listings=len(listings), raw_rows=len(captured))
+        return listings
+
     async def fetch(self) -> Iterable[Listing]:
+        if os.environ.get("NC_ECOURTS_SKIP") != "1" and os.environ.get("NC_ESTATES_NO_HTTP") != "1":
+            _only = {c.strip().lower() for c in os.environ.get("NC_ESTATES_COUNTIES", "").split(",") if c.strip()}
+            _cs = [c for c in TARGET_COUNTIES if c.lower() in _only] if _only else TARGET_COUNTIES
+            _lb = int(os.environ.get("NC_ESTATES_LOOKBACK_DAYS", self.LOOKBACK_DAYS))
+            try:
+                rows = await asyncio.to_thread(self._http_collect, list(_cs), _lb)
+            except Exception as exc:  # noqa: BLE001
+                log.warning("nc_ecourts_estates.http_path_fail", error=str(exc)[:200])
+                rows = None
+            if rows is not None:
+                return self._listings_from_rows(rows)
         try:
             from scrapling.fetchers import StealthyFetcher
         except ImportError:

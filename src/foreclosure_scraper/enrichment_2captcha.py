@@ -318,8 +318,15 @@ async def solve_aws_waf_challenge(
     challenge_js: str = None,
     api_key: str = None,
     timeout: float = 120.0,
+    sitekey: str = None,
+    captcha_js: str = None,
 ) -> Optional[str]:
     """Solve AWS WAF Challenge using 2Captcha.
+
+    2026-12-19: gokuProps carries THREE values: ``key`` (the real sitekey), ``iv`` and
+    ``context``. Callers used to send ``iv`` as the sitekey and omit the script URLs.
+    Pass ``sitekey=gokuProps.key`` plus ``challenge_js``/``captcha_js`` (the two
+    awswaf.com script URLs on the challenge page). The legacy call shape still works.
     
     AWS WAF is a 3x3 image grid puzzle (similar to reCAPTCHA image challenge).
     
@@ -361,14 +368,18 @@ async def solve_aws_waf_challenge(
         try:
             params = {
                 "key": key,
-                "method": "aws_waf",
+                "method": "amazon_waf",  # 2026-12-17: 2Captcha rejects "aws_waf" now (ERROR_NO_SUCH_METHOD)
                 "pageurl": page_url,
-                "sitekey": iv,
+                "sitekey": sitekey or iv,
                 "context": context,
                 "json": "1",
             }
+            if sitekey:
+                params["iv"] = iv
             if challenge_js:
                 params["challenge_script"] = challenge_js
+            if captcha_js:
+                params["captcha_script"] = captcha_js
             
             r = await client.get(f"{TWOCAPTCHA_BASE}/in.php", params=params)
             data = r.json()
@@ -522,3 +533,51 @@ async def solve_turnstile(
         log.warning("2captcha.turnstile.timeout", task_id=task_id, timeout_sec=timeout)
         return None
 
+
+
+async def solve_image_captcha(
+    image_b64: str,
+    *,
+    min_len: int = 0,
+    max_len: int = 0,
+    case_sensitive: bool = True,
+    api_key: Optional[str] = None,
+) -> Optional[str]:
+    """Solve a plain distorted-text image CAPTCHA (2Captcha method=base64).
+
+    `image_b64` is the raw base64 payload (no `data:image/...;base64,` prefix).
+    Returns the answer text, or None when no key is set / solve fails / times out.
+    """
+    key = api_key or os.environ.get("TWOCAPTCHA_API_KEY")
+    if not key:
+        for path in ["~/.secrets/2captcha_api_key.txt", ".secrets/2captcha_api_key.txt"]:
+            full = os.path.expanduser(path)
+            if os.path.exists(full):
+                key = open(full).read().strip()
+                break
+    if not key:
+        return None
+    if image_b64.startswith("data:"):
+        image_b64 = image_b64.split(",", 1)[1]
+    async with httpx.AsyncClient(timeout=60) as c:
+        data = {"key": key, "method": "base64", "body": image_b64, "json": 1,
+                "regsense": 1 if case_sensitive else 0}
+        if min_len:
+            data["min_len"] = min_len
+        if max_len:
+            data["max_len"] = max_len
+        r = (await c.post(f"{TWOCAPTCHA_BASE}/in.php", data=data)).json()
+        if r.get("status") != 1:
+            log.warning("2captcha.image_submit_failed", resp=str(r)[:120])
+            return None
+        rid = r["request"]
+        for _ in range(POLL_MAX_ATTEMPTS):
+            await asyncio.sleep(POLL_INTERVAL_SEC)
+            g = (await c.get(f"{TWOCAPTCHA_BASE}/res.php",
+                             params={"key": key, "action": "get", "id": rid, "json": 1})).json()
+            if g.get("status") == 1:
+                return g["request"]
+            if g.get("request") != "CAPCHA_NOT_READY":
+                log.warning("2captcha.image_failed", resp=str(g)[:120])
+                return None
+    return None
