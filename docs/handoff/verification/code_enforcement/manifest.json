@@ -8,12 +8,12 @@
   "unconfirmed": 38,
   "wall": 0
  },
- "generated_at": "2026-12-20T05:53:24Z",
+ "generated_at": "2026-12-20T07:34:12Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-20T05:53:23Z",
+  "at": "2026-12-20T07:34:11Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
@@ -22,23 +22,26 @@
    "errors": {},
    "requests": {
     "devsvcs.gastonianc.gov": 232,
-    "gis.buncombecounty.org": 19,
-    "gis.rutherfordcountync.gov": 36,
+    "gis.buncombecounty.org": 17,
+    "gis.rutherfordcountync.gov": 30,
     "gisweb.hendersoncountync.gov": 1,
-    "portal-nc.tylertech.cloud": 29,
+    "portal-nc.tylertech.cloud": 36,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
-    "roster:cc.southernsoftware.com": 3,
     "roster:cherokee-so-sc.zuercherportal.com": 1,
-    "roster:guilfordcountysheriff.policetocitizen.com": 1,
     "roster:laurens-911-sc.zuercherportal.com": 1,
     "roster:lexingtonsheriffsc.policetocitizen.com": 1,
+    "roster:mecksheriffweb.mecklenburgcountync.gov": 1,
     "roster:morgantonpdnc.policetocitizen.com": 1,
     "roster:oconee-so-sc.zuercherportal.com": 1,
     "roster:onlineservices.cabarruscounty.us": 1,
+    "roster:p2c.iredellcountync.gov": 1,
+    "roster:p2c.nhcgov.com": 1,
     "roster:pickens-so-sc.zuercherportal.com": 1,
     "roster:rowancountync.policetocitizen.com": 1,
     "roster:union-so-sc.zuercherportal.com": 1,
+    "roster:wakeso.policetocitizen.com": 1,
+    "roster:www.fcso.org": 1,
     "services.nconemap.gov": 49,
     "services1.arcgis.com": 45,
     "tax.buncombenc.gov": 2,
@@ -50,14 +53,14 @@
    "checked": 50,
    "unconfirmed": 50
   },
-  "seconds": 1234,
+  "seconds": 1238,
   "selection": {
    "applies": 12106,
    "due_new": 27,
    "due_retry": 25,
-   "due_ttl": 458,
+   "due_ttl": 527,
    "not_due_retry": 19,
-   "not_due_ttl": 11577
+   "not_due_ttl": 11508
   },
   "source": null,
   "tier": null
@@ -68,17 +71,17 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 6625958,
+   "bytes": 6630028,
    "file": "000.json",
    "rows": 5836,
-   "sha256": "779892a3573a5de8a6431a9b147730183e14d35a1e04bd8ff4c529f27f9a1af2"
+   "sha256": "0bbe430df8397a50b79224485bd1848d27d5c2974fc58bc4c7a0291d147bc8d5"
   },
   {
    "bucket": 1,
-   "bytes": 6932815,
+   "bytes": 6939275,
    "file": "001.json",
    "rows": 6091,
-   "sha256": "4aeeb77c16bd9d4caf6433688f9bdcb593007747ea1c9ec4f0a606c12e6731f8"
+   "sha256": "c07897a1e37fe2113c344d7d0d77097eae86bf26beb40051690eb14570c8bf61"
   }
  ],
  "signal": "code_enforcement",
