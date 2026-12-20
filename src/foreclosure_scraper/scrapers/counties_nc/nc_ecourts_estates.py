@@ -939,11 +939,23 @@ class NCECourtsEstates(BaseScraper):
     # How far back to scope the estate search per county.
     LOOKBACK_DAYS = 120
 
-    def _http_collect(self, counties: list[str], lookback: int) -> Optional[list[dict]]:
+    def _http_collect(self, counties: list[str], lookback: int) -> Optional[int]:
         """Browserless path (verified live 2026-12-20): clear the WAF with 2Captcha
         amazon_waf (full params, cookie = existing_token), then plain HTTP Smart Search
         with a ``YYE0*`` wildcard + Location + date range per county. Returns None if
-        the WAF could not be cleared (caller falls back to the browser path)."""
+        the WAF could not be cleared (caller falls back to the browser path), else the
+        raw row count collected.
+
+        Runs on a worker thread via ``asyncio.to_thread`` in fetch(), so
+        base_scraper.safe_run()'s own timeout_s can only cancel *waiting* on this
+        thread, not the thread itself -- Python has no way to force-kill a running
+        thread. See HANDOFF item 143: this used to return everything in one list
+        only once the whole multi-county loop finished, so a mid-sweep timeout
+        discarded every county already collected. Merging into self.partial AS
+        EACH COUNTY FINISHES (mirroring scrapers/national/sc_public_index.py's own
+        fix for the identical failure shape) means safe_run()'s timeout-salvage
+        path has real rows to ship even when this loop doesn't finish in time.
+        """
         from datetime import date, timedelta
         from foreclosure_scraper import tyler_nc_smartsearch as tss
         sess = tss.open_session(max_attempts=3)
@@ -952,7 +964,8 @@ class NCECourtsEstates(BaseScraper):
             return None
         end = date.today()
         start = end - timedelta(days=lookback)
-        rows: list[dict] = []
+        seen: set[str] = set()
+        total = 0
         for county in counties:
             try:
                 hits, trunc = tss.enumerate_county(sess, county, start, end)
@@ -961,14 +974,16 @@ class NCECourtsEstates(BaseScraper):
                 continue
             if trunc:
                 log.warning("nc_ecourts_estates.http_truncated", county=county, windows=trunc[:5])
-            rows.extend(tss.hit_to_row(h, county) for h in hits)
+            county_rows = [tss.hit_to_row(h, county) for h in hits]
+            self._merge_rows(county_rows, seen)
+            total += len(county_rows)
             log.info("nc_ecourts_estates.http_county", county=county, hits=len(hits))
-        return rows
+        return total
 
-    def _listings_from_rows(self, captured: list[dict]) -> list[Listing]:
-        listings: list[Listing] = self.partial
-        seen: set[str] = set()
-        for row in captured:
+    def _merge_rows(self, rows: list[dict], seen: set[str]) -> None:
+        """Convert raw rows to Listings and append the new ones onto self.partial,
+        deduping against `seen` (case_number, county, owner) across the whole call."""
+        for row in rows:
             li = _row_to_listing(row, self.slug)
             if li is None:
                 continue
@@ -976,9 +991,7 @@ class NCECourtsEstates(BaseScraper):
             if key in seen:
                 continue
             seen.add(key)
-            listings.append(li)
-        log.info("nc_ecourts_estates.parsed", listings=len(listings), raw_rows=len(captured))
-        return listings
+            self.partial.append(li)
 
     async def fetch(self) -> Iterable[Listing]:
         if os.environ.get("NC_ECOURTS_SKIP") != "1" and os.environ.get("NC_ESTATES_NO_HTTP") != "1":
@@ -986,12 +999,13 @@ class NCECourtsEstates(BaseScraper):
             _cs = [c for c in TARGET_COUNTIES if c.lower() in _only] if _only else TARGET_COUNTIES
             _lb = int(os.environ.get("NC_ESTATES_LOOKBACK_DAYS", self.LOOKBACK_DAYS))
             try:
-                rows = await asyncio.to_thread(self._http_collect, list(_cs), _lb)
+                total = await asyncio.to_thread(self._http_collect, list(_cs), _lb)
             except Exception as exc:  # noqa: BLE001
                 log.warning("nc_ecourts_estates.http_path_fail", error=str(exc)[:200])
-                rows = None
-            if rows is not None:
-                return self._listings_from_rows(rows)
+                total = None
+            if total is not None:
+                log.info("nc_ecourts_estates.parsed", listings=len(self.partial), raw_rows=total)
+                return self.partial
         try:
             from scrapling.fetchers import StealthyFetcher
         except ImportError:
