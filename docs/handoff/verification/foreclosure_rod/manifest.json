@@ -8,12 +8,12 @@
   "unconfirmed": 190,
   "wall": 0
  },
- "generated_at": "2026-12-20T12:50:48Z",
+ "generated_at": "2026-12-20T13:32:41Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-20T12:50:47Z",
+  "at": "2026-12-20T13:32:41Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
@@ -23,9 +23,9 @@
    "requests": {
     "devsvcs.gastonianc.gov": 232,
     "gis.buncombecounty.org": 16,
-    "gis.rutherfordcountync.gov": 33,
+    "gis.rutherfordcountync.gov": 27,
     "gisweb.hendersoncountync.gov": 1,
-    "portal-nc.tylertech.cloud": 40,
+    "portal-nc.tylertech.cloud": 32,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
     "roster:cherokee-so-sc.zuercherportal.com": 1,
@@ -46,7 +46,7 @@
    }
   },
   "result": {},
-  "seconds": 1052,
+  "seconds": 1128,
   "selection": {
    "applies": 208,
    "not_due_retry": 143,
