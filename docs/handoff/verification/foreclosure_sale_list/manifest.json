@@ -8,12 +8,12 @@
   "unconfirmed": 79,
   "wall": 0
  },
- "generated_at": "2026-12-20T00:54:40Z",
+ "generated_at": "2026-12-20T02:11:55Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-20T00:54:40Z",
+  "at": "2026-12-20T02:11:55Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
@@ -22,14 +22,20 @@
    "errors": {},
    "requests": {
     "devsvcs.gastonianc.gov": 232,
-    "gis.buncombecounty.org": 13,
-    "gis.gastoncountync.gov": 83,
+    "gis.berkeleycountysc.gov": 12,
+    "gis.buncombecounty.org": 32,
+    "gis.gastoncountync.gov": 40,
+    "gis.lincolncountync.gov": 6,
+    "gis.nhcgov.com": 15,
+    "gis.rutherfordcountync.gov": 21,
     "gisweb.hendersoncountync.gov": 1,
-    "portal-nc.tylertech.cloud": 35,
+    "portal-nc.tylertech.cloud": 25,
     "roster:anderson-so-sc.zuercherportal.com": 1,
+    "roster:apps.pittcountync.gov": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
     "roster:cc.southernsoftware.com": 1,
     "roster:cherokee-so-sc.zuercherportal.com": 1,
+    "roster:injail.catawbacountync.gov": 1,
     "roster:laurens-911-sc.zuercherportal.com": 1,
     "roster:lexingtonsheriffsc.policetocitizen.com": 1,
     "roster:morgantonpdnc.policetocitizen.com": 1,
@@ -38,6 +44,7 @@
     "roster:pickens-so-sc.zuercherportal.com": 1,
     "roster:rowancountync.policetocitizen.com": 1,
     "roster:union-so-sc.zuercherportal.com": 1,
+    "roster:www.stanlysheriff.us": 1,
     "services.nconemap.gov": 49,
     "services1.arcgis.com": 45,
     "tax.buncombenc.gov": 2,
@@ -49,7 +56,7 @@
    "checked": 50,
    "unconfirmed": 50
   },
-  "seconds": 1266,
+  "seconds": 1100,
   "selection": {
    "applies": 575,
    "due_new": 125,
@@ -70,7 +77,7 @@
    "bytes": 570173,
    "file": "000.json",
    "rows": 452,
-   "sha256": "cda13d605296d0f5d9d099cd37e86377b7b4cd8b0c7b2060acb0556be69fd066"
+   "sha256": "533056ccc840a7cd5e457cf0f5b27326fd35526c1c67657e8e1165dd60e61e41"
   }
  ],
  "signal": "foreclosure_sale_list",
