@@ -94,6 +94,9 @@ from foreclosure_scraper.name_normalize import is_entity  # noqa: E402
 from foreclosure_scraper.scrapers.national.sc_sos_entity import (  # noqa: E402
     enrich_sc_sos_entity,
 )
+from foreclosure_scraper.sc_sos_entity_http import (  # noqa: E402
+    enrich_sc_sos_entity_http,
+)
 from foreclosure_scraper.web_artifact import (  # noqa: E402
     BoardLoadTooLarge, BoardLockBusy, board_lock, patch_existing_rows,
 )
@@ -212,6 +215,12 @@ def main() -> int:
                          "is NOT the live-lookup cap -- that's SC_SOS_ENTITY_MAX "
                          "(env, default 40), enforced inside enrich_sc_sos_entity() "
                          "itself.")
+    ap.add_argument("--http", action="store_true",
+                    help="Portable path: plain HTTP + 2Captcha visual solve "
+                         "(foreclosure_scraper.sc_sos_entity_http). No browser, no "
+                         "display, no Groq; runs on any host incl. headless VMs. "
+                         "Needs a 2Captcha key (~$0.003 per solve, one token serves "
+                         "many names). Bypasses the Darwin-only guard.")
     ap.add_argument("--force", action="store_true",
                     help="Run even on a non-Darwin host. The module's own docstring "
                          "recommends mac_only (residential IP = better CAPTCHA solve "
@@ -219,7 +228,7 @@ def main() -> int:
                          "which needs a real display regardless.")
     args = ap.parse_args()
 
-    if sys.platform != "darwin" and not args.force:
+    if sys.platform != "darwin" and not args.force and not args.http:
         print(f"refusing to run on {sys.platform!r} -- this scraper is mac_only "
               f"(residential IP for CAPTCHA solve rate + needs a visible browser "
               f"display). Pass --force to override.")
@@ -260,7 +269,8 @@ def main() -> int:
               f"(SC_SOS_ENTITY_MAX={os.environ.get('SC_SOS_ENTITY_MAX', '40')} distinct "
               f"entity names this run, SC_SOS_ENTITY_TIMEOUT_S="
               f"{os.environ.get('SC_SOS_ENTITY_TIMEOUT_S', '900')}s/search)...", flush=True)
-        stats = asyncio.run(enrich_sc_sos_entity(rows))
+        _enrich = enrich_sc_sos_entity_http if args.http else enrich_sc_sos_entity
+        stats = asyncio.run(_enrich(rows))
         print(f"\nenrich_sc_sos_entity: {stats}")
 
         # Diff + patch -- same pattern as backfill_builder_distress.py: only rows whose

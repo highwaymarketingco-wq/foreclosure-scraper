@@ -1,0 +1,158 @@
+
+    <div class="nameAvailabilityContainer" id="nameAvailabilityDiv">
+                 <p class="alert successMessage">This name is available</p>
+
+            <button id="AddEntityButton" class="addNew secondAddNewEntity AddEntityButton" name="ButtonType" value="AddEntity" type="submit"><span>Add New Entity</span></button>
+    </div>
+
+        <p class="alert noResults"><span>No Results</span></p>
+
+
+<script src="/BusinessFiling/bundles/jquery?v=FWFE51m8myfM8tCzFkeko1BY-dQMGR7G6J63_fKhHMs1"></script>
+
+
+<script type="text/javascript">
+    $(".clickableTable tr").click(function (e) {
+        if ($(".adminDissolutionNestedSearch").length > 0 && $(".manualDissolution").length === 0) {
+            $("#loadingDiv").fadeIn();
+            e.preventDefault();
+
+            $("#MessageSpan").text("");
+            $("#MessageDiv").attr('class', 'reviewMessage');
+            $("#ReviewApproveTab").parent('li').removeClass('active');
+            $("#PrintTab").parent('li').removeClass('active');
+            $("#CompareTab").parent('li').addClass('active');
+            $("#loadingDiv").show();
+
+            var param = $(this).find("a").data('id');
+
+            $.ajax({
+                type: "GET",
+                url: siteRoot + "/Inhouse/AdminDissolution/CompareAfterFind" + '/' + param,
+                datatype: "html",
+                cache: false,
+                success: function (data) {
+                    $("#WorkQueueDetailsDiv").html(data);
+                    $("#loadingDiv").hide();
+                    $("#TopNavigationDiv").hide();
+
+                    $("#AmendmentButton").hide();
+                    $(".profileEdit").hide();
+                    $(".lockFilingInfo").hide();
+                    $(".hideAgent").hide();
+                    $(".documentRequestButton").hide();
+                    $(".lockFilingInfo").hide();
+                    $("#HideEntityInfo").hide();
+                    $(".addNew").hide();
+
+                    $("#EntityProfileToggleButton").click(function (event) {
+                        event.preventDefault();
+                        $("#EntityProfile").toggle();
+                    });
+                }
+            });
+        }
+        else if ($("#NestedSearchDiv").length > 0) {
+            $("#loadingDiv").fadeIn();
+            e.preventDefault();
+            
+            var param = $(this).find("a").data('id');
+            var url = siteRoot + "/Inhouse/Dashboard/Profile" + '/' + param;
+            $.ajax({
+                url: url,
+                type: 'GET',
+                data: '',
+                dataType: 'html',
+                success: function (data) {                    
+                    $('#NestedSearchDiv').html(data);
+                    $('#searchResultsDiv').fadeOut();
+                    $("#loadingDiv").fadeOut();
+                    $("#AmendmentButton").hide();
+                    $(".lockFilingInfo").hide();
+                    $(".profileEdit").hide();
+                    $(".hideAgent").hide();
+                    $(".documentRequestButton").hide();
+
+                    if ($(".manualDissolution").length > 0) {
+                        $("#SelectEntityButton").show();
+
+                        $("#SelectEntityButton").on("click", function () {
+                            $("#loadingDiv").show();
+                            $.ajax({
+                                type: "POST",
+                                url: siteRoot + "/Inhouse/AdminDissolution/SelectEntity",
+                                datatype: "html",
+                                cache: false,
+                                success: function (data) {
+                                    if (data.status === "Failure") {
+                                        $("#MessageDiv").addClass("reviewMessage-Error");
+                                        $("#MessageSpan").text(data.message).addClass("reviewMessage-Error");
+                                        $("#MessageDiv").show();
+                                    }
+                                    else {
+                                        $("#WorkQueueDetailsDiv").html(data);
+                                        $("#ManualDissolutionFindTab").parent('li').removeClass('active');
+                                        $("#ScanTab").parent('li').removeClass('active');
+                                        $("#PrintTab").parent('li').removeClass('active');
+                                        $("#ExplanationTab").parent('li').addClass('active');
+                                        $("#TopNavigationDiv").show();
+                                        $("#loadingDiv").hide();
+
+                                        $("#SaveExplanationButton").on("click", function () {
+                                            SaveExplanation();
+                                        });
+                                    }
+                                    $("#loadingDiv").hide();
+                                },
+                                error: function (result) {
+                                    $("#loadingDiv").hide();
+                                    alert(result);
+                                }
+                            });
+                        });
+                    }
+                    else if ($(".orphanImageNestedSearch").length > 0) {
+                        $("#SelectEntityButton").show();
+                        $("#TopNavigationDiv").hide();
+                        $("#AmendmentButton").hide();
+                        $(".profileEdit").hide();
+                        $(".lockFilingInfo").hide();
+                        $(".hideAgent").hide();
+                        $(".documentRequestButton").hide();
+                        $(".lockFilingInfo").hide();
+                        $(".hiddenNbsp").show();
+                        $("#SelectEntityButton").on("click", function () {
+                            $("#loadingDiv").show();
+                            $.ajax({
+                                type: "POST",
+                                url: siteRoot + "/Inhouse/OrphanImage/SelectEntity",
+                                datatype: "html",
+                                cache: false,
+                                success: function (data) {
+                                    $("#WorkQueueDetailsDiv").html(data);
+                                    $("#OrphanImageFindTab").parent('li').removeClass('active');
+                                    $("#OrphanImageReviewTab").parent('li').removeClass('active');
+                                    $("#OrphanImageSelectFilingTab").parent('li').addClass('active');
+                                    $("#loadingDiv").hide();
+                                },
+                                error: function (result) {
+                                    $("#loadingDiv").hide();
+                                    alert(result);
+                                }
+                            });
+                        });
+                    }
+                },
+                error: function () {
+                    alert('Error!');
+                    $("#loadingDiv").fadeOut();
+                }
+            });
+        } else {
+            var link = $(this).find("a").attr("href");
+            if (link) {
+                window.location.href = link;
+            }
+        }
+    });
+</script> 
