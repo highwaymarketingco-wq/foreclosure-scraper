@@ -8,27 +8,28 @@
   "unconfirmed": 189,
   "wall": 0
  },
- "generated_at": "2026-12-20T10:11:49Z",
+ "generated_at": "2026-12-20T11:30:44Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-20T10:11:49Z",
+  "at": "2026-12-20T11:30:44Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
   "recheck_only": false,
   "requests": {
-   "errors": {},
+   "errors": {
+    "roster:lexingtonsheriffsc.policetocitizen.com": 1
+   },
    "requests": {
     "devsvcs.gastonianc.gov": 232,
     "gis.buncombecounty.org": 16,
-    "gis.rutherfordcountync.gov": 30,
+    "gis.rutherfordcountync.gov": 22,
     "gisweb.hendersoncountync.gov": 1,
-    "portal-nc.tylertech.cloud": 38,
+    "portal-nc.tylertech.cloud": 37,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
-    "roster:cc.southernsoftware.com": 2,
     "roster:cherokee-so-sc.zuercherportal.com": 1,
     "roster:injail.catawbacountync.gov": 1,
     "roster:laurens-911-sc.zuercherportal.com": 1,
@@ -36,13 +37,12 @@
     "roster:morgantonpdnc.policetocitizen.com": 1,
     "roster:oconee-so-sc.zuercherportal.com": 1,
     "roster:onlineservices.cabarruscounty.us": 1,
-    "roster:p2c.lincolnsheriff.org": 1,
     "roster:pickens-so-sc.zuercherportal.com": 1,
     "roster:rowancountync.policetocitizen.com": 1,
     "roster:union-so-sc.zuercherportal.com": 1,
     "services.nconemap.gov": 49,
     "services1.arcgis.com": 45,
-    "tax.buncombenc.gov": 1,
+    "tax.buncombenc.gov": 2,
     "vt.ncsbe.gov": 9,
     "www.courtlistener.com": 2
    }
@@ -70,7 +70,7 @@
    "bytes": 692356,
    "file": "000.json",
    "rows": 576,
-   "sha256": "7482f606a07da8ae86382832f6e31b731f1186737fd3c41b603dd2f724557e06"
+   "sha256": "7c0e7eb5f6676b5c22005c294d3021fc83107095bc74e63206e4a7cc11228ac2"
   }
  ],
  "signal": "bankruptcy_stay",
