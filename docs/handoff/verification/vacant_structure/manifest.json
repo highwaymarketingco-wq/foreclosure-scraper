@@ -8,26 +8,24 @@
   "unconfirmed": 19,
   "wall": 0
  },
- "generated_at": "2026-12-19T23:53:36Z",
+ "generated_at": "2026-12-20T00:22:18Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-19T23:53:35Z",
+  "at": "2026-12-20T00:22:18Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
   "recheck_only": false,
   "requests": {
-   "errors": {
-    "roster:lexingtonsheriffsc.policetocitizen.com": 1
-   },
+   "errors": {},
    "requests": {
     "devsvcs.gastonianc.gov": 232,
-    "gis.buncombecounty.org": 13,
-    "gis.gastoncountync.gov": 94,
+    "gis.buncombecounty.org": 12,
+    "gis.gastoncountync.gov": 78,
     "gisweb.hendersoncountync.gov": 1,
-    "portal-nc.tylertech.cloud": 37,
+    "portal-nc.tylertech.cloud": 34,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
     "roster:cc.southernsoftware.com": 1,
@@ -35,13 +33,11 @@
     "roster:laurens-911-sc.zuercherportal.com": 1,
     "roster:lexingtonsheriffsc.policetocitizen.com": 1,
     "roster:morgantonpdnc.policetocitizen.com": 1,
-    "roster:mugshots.spartanburgsheriff.org": 1,
     "roster:oconee-so-sc.zuercherportal.com": 1,
     "roster:onlineservices.cabarruscounty.us": 1,
     "roster:pickens-so-sc.zuercherportal.com": 1,
     "roster:rowancountync.policetocitizen.com": 1,
     "roster:union-so-sc.zuercherportal.com": 1,
-    "roster:www.horrycountysc.gov": 1,
     "services.nconemap.gov": 49,
     "services1.arcgis.com": 45,
     "tax.buncombenc.gov": 2,
@@ -53,7 +49,7 @@
    "checked": 10,
    "unconfirmed": 10
   },
-  "seconds": 1205,
+  "seconds": 1129,
   "selection": {
    "applies": 1745,
    "due_ttl": 10,
@@ -72,7 +68,7 @@
    "bytes": 1569856,
    "file": "000.json",
    "rows": 1745,
-   "sha256": "ab943b5714b76249de63640bd93bd8347a56bd17b0bbc0d0bea9aa31530116e6"
+   "sha256": "56981ac6c9cbaeecf27c4b0bc1799bb1ae567925d25171fdbe5cb7a63ee8c752"
   }
  ],
  "signal": "vacant_structure",
