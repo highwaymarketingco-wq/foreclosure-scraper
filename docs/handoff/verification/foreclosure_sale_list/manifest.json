@@ -8,12 +8,12 @@
   "unconfirmed": 79,
   "wall": 0
  },
- "generated_at": "2026-12-20T23:00:17Z",
+ "generated_at": "2026-12-21T00:13:10Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-20T23:00:17Z",
+  "at": "2026-12-21T00:13:10Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
@@ -22,19 +22,21 @@
    "errors": {},
    "requests": {
     "devsvcs.gastonianc.gov": 232,
-    "gis.buncombecounty.org": 12,
-    "gis.rutherfordcountync.gov": 15,
+    "gis.buncombecounty.org": 14,
+    "gis.rutherfordcountync.gov": 31,
     "gisweb.hendersoncountync.gov": 1,
-    "portal-nc.tylertech.cloud": 34,
+    "portal-nc.tylertech.cloud": 35,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
     "roster:cherokee-so-sc.zuercherportal.com": 1,
+    "roster:guilfordcountysheriff.policetocitizen.com": 1,
     "roster:laurens-911-sc.zuercherportal.com": 1,
     "roster:lexingtonsheriffsc.policetocitizen.com": 1,
     "roster:mecksheriffweb.mecklenburgcountync.gov": 1,
     "roster:morgantonpdnc.policetocitizen.com": 1,
     "roster:oconee-so-sc.zuercherportal.com": 1,
     "roster:onlineservices.cabarruscounty.us": 1,
+    "roster:p2c.iredellcountync.gov": 1,
     "roster:pickens-so-sc.zuercherportal.com": 1,
     "roster:rowancountync.policetocitizen.com": 1,
     "roster:union-so-sc.zuercherportal.com": 1,
@@ -49,7 +51,7 @@
    "checked": 50,
    "unconfirmed": 50
   },
-  "seconds": 1034,
+  "seconds": 1228,
   "selection": {
    "applies": 575,
    "due_new": 125,
@@ -70,7 +72,7 @@
    "bytes": 570174,
    "file": "000.json",
    "rows": 452,
-   "sha256": "d1b94f2b1384953e3a455a17fe8ddbf52c735a32f53faefb76e708d21caa96c3"
+   "sha256": "5bedf918c89086f4259c218dc53fb3843c7caec7fdfbd862bf0e2c4a7dfa3f9e"
   }
  ],
  "signal": "foreclosure_sale_list",

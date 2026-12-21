@@ -3,17 +3,17 @@
  "counts": {
   "confirmed": 0,
   "refuted": 0,
-  "rows": 15247,
+  "rows": 15347,
   "stale": 0,
   "unconfirmed": 0,
-  "wall": 15247
+  "wall": 15347
  },
- "generated_at": "2026-12-20T23:00:15Z",
+ "generated_at": "2026-12-21T00:13:08Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-20T23:00:14Z",
+  "at": "2026-12-21T00:13:08Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
@@ -22,19 +22,21 @@
    "errors": {},
    "requests": {
     "devsvcs.gastonianc.gov": 232,
-    "gis.buncombecounty.org": 12,
-    "gis.rutherfordcountync.gov": 15,
+    "gis.buncombecounty.org": 14,
+    "gis.rutherfordcountync.gov": 31,
     "gisweb.hendersoncountync.gov": 1,
-    "portal-nc.tylertech.cloud": 34,
+    "portal-nc.tylertech.cloud": 35,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
     "roster:cherokee-so-sc.zuercherportal.com": 1,
+    "roster:guilfordcountysheriff.policetocitizen.com": 1,
     "roster:laurens-911-sc.zuercherportal.com": 1,
     "roster:lexingtonsheriffsc.policetocitizen.com": 1,
     "roster:mecksheriffweb.mecklenburgcountync.gov": 1,
     "roster:morgantonpdnc.policetocitizen.com": 1,
     "roster:oconee-so-sc.zuercherportal.com": 1,
     "roster:onlineservices.cabarruscounty.us": 1,
+    "roster:p2c.iredellcountync.gov": 1,
     "roster:pickens-so-sc.zuercherportal.com": 1,
     "roster:rowancountync.policetocitizen.com": 1,
     "roster:union-so-sc.zuercherportal.com": 1,
@@ -49,32 +51,32 @@
    "checked": 50,
    "wall": 50
   },
-  "seconds": 1034,
+  "seconds": 1228,
   "selection": {
-   "applies": 23904,
-   "due_new": 9583,
-   "not_due_ttl": 14321
+   "applies": 24173,
+   "due_new": 9752,
+   "not_due_ttl": 14421
   },
   "source": null,
   "tier": null
  },
- "rows": 15247,
+ "rows": 15347,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 6463128,
+   "bytes": 6505893,
    "file": "000.json",
-   "rows": 7441,
-   "sha256": "88a3faf70beabb4bf9f735ff3797edcc020e612f21f325612b4fd4115ace7b9d"
+   "rows": 7488,
+   "sha256": "0b8c0699da87fd0354fa47ae91751d0a56732ffd6af32a4b48a3ebeecb454a26"
   },
   {
    "bucket": 1,
-   "bytes": 6777985,
+   "bytes": 6825644,
    "file": "001.json",
-   "rows": 7806,
-   "sha256": "7052bc618136362c091df127a631f6746df9bffe6b31b6e773e95513a165ce76"
+   "rows": 7859,
+   "sha256": "6b99946746c535fdfc41ef15f3956bd1fc6ddc87c9caa30ef5ec99cee1982c29"
   }
  ],
  "signal": "divorce",
