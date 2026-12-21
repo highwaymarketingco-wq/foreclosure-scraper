@@ -784,20 +784,63 @@ class Ledger:
     def merge_from(self, other: "Ledger") -> "Ledger":
         """Union with another copy of the same signal's ledger (the file on disk vs. this run's
         copy): no entry is lost; per entry, the newer decisive latest wins under record()'s
-        rule, histories are unioned, the larger check count is kept."""
+        rule, histories are unioned, the larger check count is kept.
+
+        Uses a local copy of index()'s owners map, updated in place as rows are added or gain
+        keys, instead of calling find()/index() per miss: that used to invalidate self._index on
+        every new row (self._index = None inside the loop), so the next miss rebuilt the whole
+        index from scratch -- O(rows_added * ledger_size) on a bulk merge of a near-superset
+        ledger. self._index is still cleared once at the end, so a later caller's index() still
+        rebuilds and reflects the merge exactly as before."""
+        owners: dict[str, set[str]] = {}
+        for ek, e in self.rows.items():
+            for ok in {ek, *(e.get("keys") or [])}:
+                owners.setdefault(ok, set()).add(ek)
+
+        def _register(ek: str, e: dict) -> None:
+            for ok in {ek, *(e.get("keys") or [])}:
+                owners.setdefault(ok, set()).add(ek)
+
+        def _local_find(keys: list[str], address: Any) -> tuple[Optional[str], Optional[dict]]:
+            mine = _parcels(keys)
+            scoped = self.address_scoped and bool(address)
+            for key in keys:
+                claimants = owners.get(key)
+                if not claimants or len(claimants) != 1:
+                    continue
+                ek = next(iter(claimants))
+                e = self.rows.get(ek)
+                if e is None:
+                    continue
+                theirs = _parcels((ek, *(e.get("keys") or [])))
+                if mine and theirs and not (mine & theirs):
+                    continue
+                if scoped and address_conflict(address, _entry_address(e)):
+                    continue
+                return ek, e
+            if self.address_scoped and keys:
+                fb_key = f"{keys[0]}{_UNADDRESSED}"
+                fb = self.rows.get(fb_key)
+                if fb is not None and not address_slot(address):
+                    return fb_key, fb
+            return None, None
+
         for k, o in other.rows.items():
+            ek = k if k in self.rows else None
             b = self.rows.get(k)
             if b is not None and self.address_scoped and \
                     address_conflict(_entry_address(o), _entry_address(b)):
                 b = None        # one key, two addresses: the other copy's entry is another row's
+                ek = None
             if b is None:
-                _, b = self.find([k, *(o.get("keys") or [])], address=_entry_address(o))
+                ek, b = _local_find([k, *(o.get("keys") or [])], address=_entry_address(o))
                 if b is None:
                     nk = k if k not in self.rows else self._own_keys([k, *(o.get("keys") or [])])[0]
                     self.rows[nk] = copy.deepcopy(o)
-                    self._index = None
+                    _register(nk, self.rows[nk])
                     continue
             self._merge_entry(b, o)
+            _register(ek, b)   # b may have gained keys (keys list) in _merge_entry: re-register
         self._index = None
         # the on-disk copies the other one read are now merged into this one too (save() then
         # knows it may replace them), and a bucket count never shrinks
@@ -1112,11 +1155,11 @@ def commit_ledgers(paths: list[Path], message: str, *, repo: Path = REPO) -> tup
     """Commit the given ledgers (ledger_git_paths: both layouts, removals included) and nothing
     else, with a pathspec commit under the board lock. No push. Returns (result, detail),
     result one of committed | unchanged | commit_failed | lock_busy."""
-    from ..web_artifact import BoardLockBusy, board_lock
+    from ..web_artifact import BoardLockBusy, git_commit_lock
 
     wait = float(os.environ.get("VERIFY_GIT_LOCK_WAIT", "600"))
     try:
-        with board_lock(repo, owner="verification_ledger.git", wait=wait, max_runtime=900):
+        with git_commit_lock(repo, owner="verification_ledger.git", wait=wait, max_runtime=900):
             rels: list[str] = []
             for _ in range(2):      # a writer can remove a shard between the listing and the add
                 rels = ledger_git_paths(paths, repo=repo)
@@ -1179,7 +1222,7 @@ def publish_ledgers(paths: list[Path], message: str, *, repo: Path = REPO) -> tu
     fetch and the push run outside it. pull --rebase --autostash before every push."""
     if os.environ.get("HANDOFF_PUSH", "1") == "0":
         return "skipped", "HANDOFF_PUSH=0"
-    from ..web_artifact import BoardLockBusy, board_lock
+    from ..web_artifact import BoardLockBusy, git_commit_lock
 
     wait = float(os.environ.get("VERIFY_GIT_LOCK_WAIT", "600"))
     res, detail = commit_ledgers(paths, message, repo=repo)
@@ -1197,7 +1240,7 @@ def publish_ledgers(paths: list[Path], message: str, *, repo: Path = REPO) -> tu
     last = ""
     for attempt in range(3):
         try:
-            with board_lock(repo, owner="verification_ledger.rebase", wait=wait, max_runtime=900):
+            with git_commit_lock(repo, owner="verification_ledger.rebase", wait=wait, max_runtime=900):
                 if _board_payload_dirty(repo):
                     # Some other process's board patch is in progress right now -- see
                     # _board_payload_dirty's own docstring. Skip the rebase this attempt rather

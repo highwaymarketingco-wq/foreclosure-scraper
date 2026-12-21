@@ -119,6 +119,40 @@ def test_merge_never_loses_entries_and_the_better_latest_wins():
     assert {h["verdict"] for h in a.rows[core.row_key(ROW)]["history"]} == {"confirmed"}
 
 
+def test_merge_from_bulk_insert_is_fast_and_lossless():
+    """merge_from used to set self._index = None inside the loop on every genuinely-new row,
+    so the next miss's find() rebuilt the whole index from scratch (O(rows_added * ledger_size)
+    on a bulk merge of a near-superset ledger -- this is what made an hourly VM1->Mac tax_lien
+    merge of 100K+ rows take ~25 minutes of 99% CPU holding the board lock). merge_from now
+    maintains a local owners map incrementally instead of invalidating/rebuilding it per insert.
+    This proves both that a bulk merge stays fast and that every entry still lands correctly."""
+    import time
+
+    base = L.Ledger("tax_lien")
+    for i in range(3000):
+        row = dict(ROW, parcel_id=f"96491234560{i:04d}", street_address=f"{i} Base St")
+        base.record(row, _res("confirmed", T0), ttl_days=30, now=T0)
+    assert len(base.rows) == 3000
+
+    incoming = L.Ledger("tax_lien")
+    new_rows = []
+    for i in range(1500):
+        row = dict(ROW, parcel_id=f"97591234560{i:04d}", street_address=f"{i} New St")
+        new_rows.append(row)
+        incoming.record(row, _res("refuted", T0 + timedelta(days=1)), ttl_days=30,
+                         now=T0 + timedelta(days=1))
+    assert len(incoming.rows) == 1500
+
+    t0 = time.time()
+    base.merge_from(incoming)
+    elapsed = time.time() - t0
+
+    assert len(base.rows) == 4500                      # nothing lost, nothing deduped away
+    assert elapsed < 5.0, f"merge_from took {elapsed:.1f}s for 3000+1500 rows -- regression?"
+    for row in new_rows[:5] + new_rows[-5:]:             # spot-check real entries landed intact
+        assert base.rows[core.row_key(row)]["latest"]["verdict"] == "refuted"
+
+
 def test_save_is_atomic_one_entry_per_line_and_round_trips(tmp_path):
     led = L.Ledger("tax_lien")
     led.record(ROW, _res("confirmed", T0, total=1.5), ttl_days=30, governs=("tax_lien",), now=T0)

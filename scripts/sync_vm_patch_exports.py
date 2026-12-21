@@ -183,6 +183,13 @@ def main() -> int:
     ap.add_argument("--merge", action="store_true",
                      help="replay all pulled files in as few board writes as possible (one, "
                           "unless a file re-keys rows) instead of one full write per file")
+    ap.add_argument("--wait", type=float, default=0.0,
+                     help="seconds to wait for the board lock at apply time (default: fail "
+                          "fast, matching board_lock()'s own default). The pull and merge "
+                          "above always run lock-free either way; only the apply loop takes "
+                          "the lock, so this is the one knob that controls how patiently an "
+                          "unattended caller waits its turn instead of losing the pull+merge "
+                          "work on a busy board.")
     args = ap.parse_args()
 
     docs = REPO / "docs"
@@ -202,7 +209,8 @@ def main() -> int:
     totals = {"files": 0, "patches": 0, "applied": 0, "not_found": 0,
               "duplicate_key_matches": 0, "unsafe_identity_skipped": 0}
     applied_any = False
-    lock = contextlib.nullcontext() if args.dry_run else board_lock(REPO, owner="sync_vm_patch_exports")
+    lock = contextlib.nullcontext() if args.dry_run else \
+        board_lock(REPO, owner="sync_vm_patch_exports", wait=args.wait)
     items: list[tuple[str, dict]] = []
     for path in pulled:
         try:
