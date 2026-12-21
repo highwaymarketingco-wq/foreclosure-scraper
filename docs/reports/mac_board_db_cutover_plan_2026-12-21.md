@@ -355,6 +355,53 @@ marker-mechanism proof -- this is confirming the *other three* loops too, post-r
   queueing made longer by one long-held lock. Will confirm the remaining three once they clear
   the queue rather than hold this report for it.
 
+## board_lock() shared/exclusive split: ordinary writers stop queuing (2026-12-21 night)
+
+The "SC divorce hang" section above diagnosed a correctly-bounded wait, not a bug -- but the
+underlying cost was real: once routed, `patch_existing_rows()`/`append_new_rows()` are each one
+short SQLite transaction, already serialized by the database itself, yet every one of them still
+queued behind the single external `board_lock()` mutex. One slow holder (the `merge_vm1_tax_lien_
+ledger` job cited above, or a `full_rewrite()` call) stopped all four standalone loops at once.
+
+Fix: `board_lock()` is no longer a single mutex on a routed board. It is a shared/exclusive split
+(not pass-through, which would reopen a lost-update hole against `full_rewrite()`'s load-mutate-
+write span):
+- Ordinary callers (default, no code change at ~310 call sites) take a fast SHARED hold, capped at
+  `BOARD_DB_SHARED_WRITERS_MAX` (4) concurrent holders.
+- `board_lock(..., exclusive=True)` -- the 11 real `load_board()`->`write_artifact()` callers, plus
+  setup/import -- takes the real mutex, blocks new SHARED registrations immediately, and drains
+  live SHARED holders before proceeding, so a patch concurrent with a full rewrite is never lost.
+- New `files_lock()` (`board_db.py`) covers the one race SQLite's own transactions don't: the
+  file-write step of `export_to_docs()` vs. another export or a `full_rewrite()`.
+- New `git_commit_lock()` gives the 5 git-only call sites (checkpoint commit, verification ledger
+  publish/merge, `sos_agent_refresh`'s commit+rebase) their own mutex, since `board_lock()` no
+  longer gives real exclusion once it is shared-by-default.
+An unrouted `docs/` is untouched -- `exclusive` is ignored and every call takes the same real
+mutex it always has.
+
+Tests: 616 passed covering board_lock/files_lock/git_commit_lock directly (two concurrent shared
+patches land without the mutex; a shared patch waits behind a live exclusive and is not lost; an
+exclusive drains a live shared holder before proceeding; the shared cap is enforced; an unrouted
+docs/ behaves exactly as before) plus the full board-writer/backfill/reconcile regression set.
+Two pre-existing hangs were found and confirmed NOT caused by this change (reproduced identically
+with these changes `git stash`-ed back to HEAD): `tests/test_board_dedupe_stream.py::
+test_score_raw_keys_whitelist_is_sufficient` and `tests/test_payload_split.py::
+test_part_i_written_manifest_not_updated_is_a_BoardIntegrityError_everywhere`; one pre-existing,
+unrelated failure (`test_reconcile_board.py::test_every_tail_step_is_classified`, an unclassified
+`enrichment_currituck_multiyear_tax` tail step from other sessions' work) -- neither touched here.
+
+Live on the Mac only, per instruction (VM1 and VM3 have the identical bottleneck once routed, not
+touched in this change). Validated live post-deploy: `write_seq` advanced 254->257 across three
+rounds with no stall, and `logs/.board.lock.shared/` showed a live SHARED entry from a running
+loop's PID with no exclusive lock held -- ordinary writers are taking the new fast path.
+
+Deliberately deferred: the shell-side port (`scripts/board_lock.sh` / `with_board_lock.sh`, used
+by `vm2_loop` and `board_db_publish.sh`'s shell-level lock usage). A POSIX port of the same
+shared/exclusive scheme is real work, not done here given the risk of a hand-rolled port (the
+file's own docstring documents a real `/usr/bin/shlock` staleness bug that motivated writing this
+mutex from scratch) -- those two callers keep today's full-exclusion behavior for now (safe, just
+without the new benefit). Committed `d1e6d6f17`, pushed.
+
 ## Rollback
 
 Nothing destructive has happened to the file board -- `board_db.py setup` only read `docs/`.
