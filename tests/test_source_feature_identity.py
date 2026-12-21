@@ -94,6 +94,17 @@ def test_rows_of_other_sources_carrying_the_block_get_no_sig():
         assert dedupe.source_feature_sig(BUN, raw) is None
 
 
+def test_a_nan_or_infinite_id_is_no_identity_and_does_not_abort_the_pass(tmp_path):
+    for bad in (float("nan"), float("inf"), float("-inf")):
+        assert dedupe.source_feature_sig(BUN, _bun(bad).raw) is None
+    docs = tmp_path / "docs"
+    docs.mkdir()
+    wa.write_artifact([_bun(4411)], {"notes": "seed"}, docs_dir=docs)
+    st = wa.append_new_rows([_bun(float("nan"), addr="12 Oak St"), _bun(4411)], {"notes": "p"},
+                            docs_dir=docs)
+    assert st["added"] == 1 and st["already_on_board"] == 1
+
+
 def test_identity_is_not_a_fold_signature():
     """Full runs fold rows on _strong_sigs (dedupe) and on _append_row_sigs/_append_dict_sigs
     (board_persist's prior-board merge). The feature identity must be in none of them."""

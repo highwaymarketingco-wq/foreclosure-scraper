@@ -472,7 +472,7 @@ def _iter_on(conn, chunk: int, strip: tuple) -> Iterator[dict]:
 def append_new_rows(new_listings: list, summary: dict, *, sig_fn=None,
                     sig_fields: tuple[str, ...] | None = None) -> dict:
     """web_artifact.append_new_rows() against the database. Same dedupe (a candidate matching
-    an existing row by any _append_row_sigs() signature is skipped), same return dict.
+    an existing row by any _append_skip_row_sigs() signature is skipped), same return dict.
 
     sig_fn / sig_fields: the caller's own signature function, as on files. The stored
     signature index only holds the default signatures, so a custom sig_fn is checked by

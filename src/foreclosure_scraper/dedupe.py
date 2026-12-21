@@ -1,6 +1,7 @@
 """Listing deduplication. Same property from multiple sources merges into one row."""
 from __future__ import annotations
 
+import math
 import re
 from bisect import bisect_right
 from collections import Counter
@@ -56,7 +57,7 @@ def own_source_parcel_value(raw, source) -> Optional[str]:
 
 
 # Source feature identity (2026-12-21). Append-skip evidence ONLY: read by the two "is this
-# candidate already on the board" checks (web_artifact._append_row_sigs/_append_dict_sigs and
+# candidate already on the board" checks (web_artifact._append_skip_row_sigs/_append_skip_dict_sigs and
 # scripts/run_scoped_scrapers._sigs_of). It is deliberately NOT a _strong_sigs() signature, so a
 # full run never union-merges two existing rows because of it.
 #
@@ -84,8 +85,11 @@ def _feature_id_text(v) -> str:
     their plain forms; None/blank is ''."""
     if v is None or isinstance(v, bool):
         return ""
-    if isinstance(v, float) and v == int(v):
-        v = int(v)
+    if isinstance(v, float):
+        if not math.isfinite(v):
+            return ""
+        if v == int(v):
+            v = int(v)
     s = " ".join(str(v).split()).lower()
     return s[:-2] if re.fullmatch(r"\d+\.0", s) else s
 
