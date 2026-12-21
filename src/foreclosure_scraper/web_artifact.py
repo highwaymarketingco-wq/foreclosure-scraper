@@ -4686,7 +4686,40 @@ def _backup_listings_board(listings_path: Path, backup_dir: Path, ts: str) -> Pa
     return dest_dir
 
 
-def _count_guard_and_backup(docs: Path, listings_path: Path, new_count: int, summary: dict) -> int:
+def _disk_guard(listings_path: Path) -> None:
+    """DISK GUARD: raise unless free disk covers this write. Writers that stage new files
+    before the count guard can run call it first, before any byte moves."""
+    # --- disk guard (preflight) ---
+    # 2026-12-16: a VM hit 100%/244MB free from a single write, alone, with zero queue
+    # contention -- the OLD listings_path (not yet replaced), the BACKUP copy made just
+    # below (when BOARD_BACKUP_KEEP>0), and the NEW tmp file this call's caller is about
+    # to grow to full size before os.replace() all coexist on disk at once. need = 2x
+    # (old lingering + new tmp growing) plus 1x more when a backup copy will also be
+    # made, plus the same 1GiB headroom checkpoint.py:234 uses for its own, narrower
+    # one-extra-copy case. Converts a silent mid-write disk exhaustion (real corruption
+    # risk: a half-written tmp file, or a backup copy that itself fails partway) into a
+    # clean refusal before any bytes move.
+    try:
+        _board_size = listings_path.stat().st_size
+        _free = shutil.disk_usage(listings_path.parent).free
+    except OSError:
+        _board_size = _free = None
+    if _board_size is not None and _free is not None:
+        _disk_multiplier = 3 if _BACKUP_KEEP > 0 else 2
+        _disk_need = _board_size * _disk_multiplier + (1 << 30)
+        if _free < _disk_need:
+            raise RuntimeError(
+                f"DISK GUARD: refusing to write -- {_free >> 20:,}MB free, need "
+                f"~{_disk_need >> 20:,}MB ({_disk_multiplier}x the current "
+                f"{_board_size >> 20:,}MB board + 1GiB headroom) to survive the "
+                f"old-file/backup/new-tmp overlap during this write. Free disk space, "
+                f"or set BOARD_BACKUP_KEEP=0 to drop the backup copy's share of that "
+                f"overlap."
+            )
+
+
+def _count_guard_and_backup(docs: Path, listings_path: Path, new_count: int, summary: dict,
+                            *, disk_checked: bool = False) -> int:
     """BACKUP-BEFORE-OVERWRITE + COUNT GUARD, extracted from write_artifact (2026-09-29) so
     append_new_rows() can share this exact, incident-hardened logic instead of re-implementing
     it against a different row-count source and risking a subtly different bug. Pure extraction:
@@ -4720,33 +4753,8 @@ def _count_guard_and_backup(docs: Path, listings_path: Path, new_count: int, sum
     # (no board file yet) the guard block never executes.
     _accepted_intentional = 0
     if _board_file_present(listings_path):
-        # --- disk guard (preflight) ---
-        # 2026-12-16: a VM hit 100%/244MB free from a single write, alone, with zero queue
-        # contention -- the OLD listings_path (not yet replaced), the BACKUP copy made just
-        # below (when BOARD_BACKUP_KEEP>0), and the NEW tmp file this call's caller is about
-        # to grow to full size before os.replace() all coexist on disk at once. need = 2x
-        # (old lingering + new tmp growing) plus 1x more when a backup copy will also be
-        # made, plus the same 1GiB headroom checkpoint.py:234 uses for its own, narrower
-        # one-extra-copy case. Converts a silent mid-write disk exhaustion (real corruption
-        # risk: a half-written tmp file, or a backup copy that itself fails partway) into a
-        # clean refusal before any bytes move.
-        try:
-            _board_size = listings_path.stat().st_size
-            _free = shutil.disk_usage(listings_path.parent).free
-        except OSError:
-            _board_size = _free = None
-        if _board_size is not None and _free is not None:
-            _disk_multiplier = 3 if _BACKUP_KEEP > 0 else 2
-            _disk_need = _board_size * _disk_multiplier + (1 << 30)
-            if _free < _disk_need:
-                raise RuntimeError(
-                    f"DISK GUARD: refusing to write -- {_free >> 20:,}MB free, need "
-                    f"~{_disk_need >> 20:,}MB ({_disk_multiplier}x the current "
-                    f"{_board_size >> 20:,}MB board + 1GiB headroom) to survive the "
-                    f"old-file/backup/new-tmp overlap during this write. Free disk space, "
-                    f"or set BOARD_BACKUP_KEEP=0 to drop the backup copy's share of that "
-                    f"overlap."
-                )
+        if not disk_checked:
+            _disk_guard(listings_path)
         # --- count guard (high-water mark) ---
         # Bug fix: the old guard compared against the current on-disk board.
         # Once a bad 22K run published, the guard's baseline became 22K — so
@@ -5926,6 +5934,10 @@ def append_new_rows(new_listings: list[Listing], summary: dict,
 # See BOARD_PATCH_MAX_SOURCE_MB's comment for the measurements this is based on.
 # ===========================================================================
 
+class _NothingToCommit(Exception):
+    """Raised at the end of a patch's row stream so write_parts() discards its staged parts."""
+
+
 class BoardPatchCountMismatch(RuntimeError):
     """patch_existing_rows() refused: the number of rows streamed off the existing board did
     not match the board manifest's last-sealed record count for listings.json.
@@ -6233,10 +6245,11 @@ def patch_existing_rows(patches: dict[str, dict], summary: dict,
     # Below, nothing ever holds more than one row's parsed dict AND one row's encoded bytes
     # at a time; memory cost is bounded by write_parts()'s own per-part chunk, not board size.
     #
-    # write_parts() still gets its DEFAULT (immediate-commit) writer here, deliberately NOT
-    # staged -- same timing as before this fix: each part lands on disk, durably, as soon as
-    # write_parts() produces it, independent of whatever happens to listings.json/
-    # listings_detail.json afterward. That preserves the 2026-10-30/31 bop_federal ENOSPC fix
+    # write_parts() gets its DEFAULT writer, which stages every part and commits them only once
+    # this generator is exhausted. So EVERY refusal is raised at the end of the generator, never
+    # after write_parts() returns: a refusal after the commit leaves new parts behind the old
+    # manifest (a torn board, which broke VM1 twice). The commit still happens before
+    # listings.json/listings_detail.json are finished, which preserves the 2026-10-30/31 bop_federal ENOSPC fix
     # (test_a_crash_writing_the_throwaway_plain_fallback_still_banks_the_patch_in_the_parts_gate):
     # losing the regenerable display twins to a later disk-full write must never cost an
     # already-computed patch that already made it into the parts-gate.
@@ -6246,9 +6259,32 @@ def patch_existing_rows(patches: dict[str, dict], summary: dict,
     existing_total = 0
     applied = 0
 
+    _disk_guard(listings_path)     # before the first staged byte
     plain_w = _ArrayFileWriter(listings_path)
     detail_path = docs / "listings_detail.json"
     detail_w = _ArrayFileWriter(detail_path)
+
+    def _refuse_before_commit() -> None:
+        if applied == 0:
+            raise _NothingToCommit
+        if plain_w.rows != existing_total:
+            raise RuntimeError(
+                f"patch_existing_rows: streamed {plain_w.rows} rows into listings.json but "
+                f"{existing_total} rows off the board -- should never differ.")
+        # --- STRICT count guard (this function's OWN, tighter than the shared 10% one) ---
+        _manifest_now = load_manifest(docs)
+        if _manifest_now:
+            _expected = ((_manifest_now.get("files") or {}).get("listings.json") or {}).get("records")
+            if isinstance(_expected, int) and existing_total != _expected:
+                raise BoardPatchCountMismatch(
+                    f"patch_existing_rows refused: streamed {existing_total:,} rows off "
+                    f"{listings_path}, but {docs / MANIFEST_NAME} records {_expected:,} for it. "
+                    f"A patch pass must never see a different row count than the board's own "
+                    f"manifest -- they already disagree, which this must not make worse. Verify "
+                    f"with `scripts/board_manifest.py --verify` before retrying."
+                )
+        # --- shared backup-before-overwrite (count is unchanged, so the shrink check is a no-op) ---
+        _count_guard_and_backup(docs, listings_path, existing_total, summary, disk_checked=True)
 
     def _rows_for_parts():
         nonlocal existing_total, applied
@@ -6288,17 +6324,17 @@ def patch_existing_rows(patches: dict[str, dict], summary: dict,
             blob = row_enc.encode(rec).encode("utf-8")
             plain_w.add(blob)
             yield blob
+        _refuse_before_commit()
 
     try:
         _prior_parts = _bp.manifest_parts_block(_bp.read_manifest(docs)) or {}
-        _parts = _bp.write_parts(docs, _rows_for_parts(),
-                                 hint_rows=_prior_parts.get("rows_per_part"))
-        if plain_w.rows != existing_total:
-            raise RuntimeError(
-                f"patch_existing_rows: streamed {plain_w.rows} rows into listings.json but "
-                f"{existing_total} rows off the board -- should never differ.")
-        _plain_ent = plain_w.finish()
-        _detail_ent = detail_w.finish()
+        try:
+            _parts = _bp.write_parts(docs, _rows_for_parts(),
+                                     hint_rows=_prior_parts.get("rows_per_part"))
+            _plain_ent = plain_w.finish()
+            _detail_ent = detail_w.finish()
+        except _NothingToCommit:
+            pass
     except BaseException:
         plain_w.abort()
         detail_w.abort()
@@ -6312,32 +6348,10 @@ def patch_existing_rows(patches: dict[str, dict], summary: dict,
         "unsafe_identity_skipped": unsafe_identity_skipped,
     }
     if applied == 0:
-        # The parts-gate was already (harmlessly) rewritten with identical content above --
-        # nothing patched, so write_parts() reproduces the same bytes. Only the display twins
-        # still need discarding so listings.json/listings_detail.json stay untouched, matching
-        # this function's documented "applied == 0 touches nothing" contract for the files a
-        # caller can actually observe changing.
+        # Nothing patched: the staged parts were discarded, and so are the display twins.
         plain_w.abort()
         detail_w.abort()
         return stats
-
-    # --- STRICT count guard (this function's OWN, tighter than the shared 10% one below) ---
-    _manifest_now = load_manifest(docs)
-    if _manifest_now:
-        _expected = ((_manifest_now.get("files") or {}).get("listings.json") or {}).get("records")
-        if isinstance(_expected, int) and existing_total != _expected:
-            plain_w.abort()
-            detail_w.abort()
-            raise BoardPatchCountMismatch(
-                f"patch_existing_rows refused: streamed {existing_total:,} rows off "
-                f"{listings_path}, but {docs / MANIFEST_NAME} records {_expected:,} for it. "
-                f"A patch pass must never see a different row count than the board's own "
-                f"manifest -- they already disagree, which this must not make worse. Verify "
-                f"with `scripts/board_manifest.py --verify` before retrying."
-            )
-
-    # --- shared backup-before-overwrite (count is unchanged, so the shrink check is a no-op) ---
-    _count_guard_and_backup(docs, listings_path, existing_total, summary)
 
     total = existing_total
     _parts_block = _bp.make_block(_parts["entries"], rows_per_part=_parts["rows_per_part"],
@@ -6458,13 +6472,16 @@ def write_board_stream(docs: Path | str, rows: Iterator[dict], summary: dict, *,
     guard and the backup BEFORE anything is written. That order matters on a parts-only docs/
     (a fresh clone, no plain listings.json): backing up after the new parts are on disk reads
     parts that no longer match the old manifest and fails with BoardIntegrityError, after the
-    whole rewrite has already been paid for. patch_existing_rows() has that order today."""
+    whole rewrite has already been paid for. Without `count`, the guard runs after the last row
+    but before any part is committed."""
     docs = Path(docs)
     docs.mkdir(parents=True, exist_ok=True)
     listings_path = docs / "listings.json"
     require_board_lock(docs)
     if count is not None:
         _count_guard_and_backup(docs, listings_path, count, summary)
+    else:
+        _disk_guard(listings_path)
 
     row_enc = json.JSONEncoder(ensure_ascii=False, default=str)
     by_state: collections.Counter = collections.Counter()
@@ -6490,6 +6507,11 @@ def write_board_stream(docs: Path | str, rows: Iterator[dict], summary: dict, *,
             blob = row_enc.encode(rec).encode("utf-8")
             plain_w.add(blob)
             yield blob
+        # Refuse HERE, while write_parts() still holds every part in staging.
+        if count is None:
+            _count_guard_and_backup(docs, listings_path, n, summary, disk_checked=True)
+        elif n != count:
+            raise RuntimeError(f"write_board_stream: expected {count:,} rows, streamed {n:,}")
 
     try:
         _prior_parts = _bp.manifest_parts_block(_bp.read_manifest(docs)) or {}
@@ -6497,10 +6519,6 @@ def write_board_stream(docs: Path | str, rows: Iterator[dict], summary: dict, *,
                                  hint_rows=_prior_parts.get("rows_per_part"))
         _plain_ent = plain_w.finish()
         _detail_ent = detail_w.finish()
-        if count is None:
-            _count_guard_and_backup(docs, listings_path, n, summary)
-        elif n != count:
-            raise RuntimeError(f"write_board_stream: expected {count:,} rows, streamed {n:,}")
     except BaseException:
         plain_w.abort()
         detail_w.abort()
