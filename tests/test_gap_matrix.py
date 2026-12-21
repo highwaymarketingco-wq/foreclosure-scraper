@@ -1256,12 +1256,20 @@ def test_rod_enrich_lien_priority_credit_reads_vendors_not_text():
 
     2026-12-16: VENDORS grew a 5th source, scrapers/counties_nc/nc_ccs_name_search.py's
     GATES_NAME_SEARCH_COUNTIES -- Gates NC only (no Cloudflare wall there, plain httpx; the
-    module already had a working reader, it was just never in this dispatch table), 11 -> 12."""
+    module already had a working reader, it was just never in this dispatch table), 11 -> 12.
+
+    2026-12-21: VENDORS grew 2 more sources, same "built reader, never wired" pattern a second
+    and third time -- rod/acclaim_names.py's ACCLAIM_NAME_COUNTIES (SC Pickens + Horry) and
+    rod/sc_lookup.py's SC_LOOKUP_COUNTIES (SC Spartanburg), both built for
+    enrichment_generic_rod.py's rod_chain output but never in this dispatch table either; see
+    docs/reports/source_hunt_2026-12-21.md. 12 -> 15."""
     assert gm.counties_named_in([gm.PKG / "rod/enrich.py"]) == set()
     credit = gm._rod_enrich_lien_priority_credit()
     assert ("NC", "Buncombe") in credit and ("SC", "Oconee") in credit
     assert ("NC", "Gates") in credit
-    assert len(credit) == 12
+    assert ("SC", "Pickens") in credit and ("SC", "Horry") in credit
+    assert ("SC", "Spartanburg") in credit
+    assert len(credit) == 15
 
 
 def test_built_in_code_adds_lien_priority_credit():
