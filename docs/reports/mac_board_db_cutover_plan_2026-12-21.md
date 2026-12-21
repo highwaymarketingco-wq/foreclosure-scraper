@@ -69,13 +69,25 @@ lock (`scripts/with_board_lock.sh pre_board_db_backup`) so nothing could mutate 
 -- the lesson from the VM3 cutover's torn-snapshot incident (a raw rsync of a live board without
 holding the lock produced mismatched part sizes vs. the manifest).
 
-**Status**: in progress, not yet verified. First attempt (19:19-19:49 UTC) timed out after the
-full 30-minute wait: `sync_vm1_patch_exports_manual` (pid 88773, another session's manual VM1
-sync, genuinely active -- fresh heartbeat, not stale) held the board lock continuously the
-entire window; it also starved a cron `fill_gaston_rod_batch` run and an `unattended_vm2`
-apply during the same period, consistent with the fleet audit's point about lock contention
-being the Mac's real throughput ceiling. Retried with a 1-hour wait; this section will be
-updated with the backup path and verified row count once it lands.
+**Status: done, verified.** `sync_vm1_patch_exports_manual` (pid 88773, another session's
+manual VM1 catch-up sync) held the board lock continuously for about 2 hours straight (fresh
+heartbeat throughout, 88+ minutes of real CPU time on its python child -- genuinely active, not
+stuck; consistent with the fleet audit's note on VM1's ~1.2M-patch-record backlog), starving
+two attempts (30 min, then 1 hour) plus a cron `fill_gaston_rod_batch` run and an
+`unattended_vm2` apply along the way. Third attempt, with a 3-hour wait, landed clean once
+88773 released the lock.
+
+Path: `pre_boarddb_backup_20261221/` at the repo root (note: `cp -R -c docs/ dest/` with `dest/`
+already existing copies `docs/`'s *contents* into `dest/` directly -- so the board files are at
+`pre_boarddb_backup_20261221/listings.json.gz`, `.../board.manifest.json`, etc., not nested
+under an extra `docs/` level).
+
+Verified two independent ways: the backup's own `board.manifest.json` says `count: 1008840`
+with a sha256 per file; a fresh `board_stream.iter_board_rows()` pass over the backup counted
+**1,008,840** rows, matching exactly. `board_highwater.json` in the backup reads `count: 1008840,
+updated_at: 2026-12-21T19:00:42Z` -- the same figure the owner already confirmed for the live
+board at 19:00 UTC, so the backup reflects that exact state, not a stale or a since-advanced
+one.
 
 **Important for stage 4**: this backup was taken on its own, separate lock acquisition, not the
 same locked window as the eventual import. Per the owner's instruction ("take the backup and
