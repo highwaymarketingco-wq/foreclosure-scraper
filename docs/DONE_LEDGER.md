@@ -17,6 +17,12 @@ entries block and regenerates the rest.
 | 2026-12-21 | source-built | SC | Pickens | lien_priority | built, not landed | commit 3c280965a, HANDOFF item 144, docs/reports/source_hunt_2026-12-21.md | wired rod/acclaim_names.py into rod/enrich.py VENDORS, live-verified real docs; landing blocked on main.py's ROD_ENRICH_ON=1 gate, an owner decision |
 | 2026-12-21 | source-built | SC | Horry | lien_priority | built, not landed | commit 3c280965a, HANDOFF item 144, docs/reports/source_hunt_2026-12-21.md | same wiring as Pickens (same module, same commit); Horry is outside the 18-county core footprint, picked up at zero marginal cost |
 | 2026-12-21 | source-built | SC | Spartanburg | lien_priority | built, not landed | commit 017856262, HANDOFF item 145, docs/reports/source_hunt_2026-12-21.md | wired rod/sc_lookup.py into rod/enrich.py VENDORS, live-verified real docs; same main.py ROD_ENRICH_ON=1 gate blocks it as Pickens/Horry |
+| 2026-12-21 | investigation | NC | McDowell | lien_priority | checked, not built | docs/reports/source_hunt_2026-12-21.md | configured in rod/logan.py's LOGAN_COUNTIES but that module has no search_by_name(), only discover_recent_nods(); a real adapter build, not a wiring fix like Pickens/Spartanburg |
+| 2026-12-21 | investigation | NC | Transylvania | lien_priority | checked, not built | docs/reports/source_hunt_2026-12-21.md | same as McDowell: configured in rod/logan.py's LOGAN_COUNTIES, no search_by_name() there |
+| 2026-12-21 | investigation | NC | Mitchell | lien_priority | checked, not built | docs/reports/source_hunt_2026-12-21.md | same as McDowell: configured in rod/logan.py's LOGAN_COUNTIES, no search_by_name() there |
+| 2026-12-21 | investigation | SC | Laurens | lien_priority | checked, not built | docs/reports/source_hunt_2026-12-21.md | "Online Record System" (older Logan, NameSearch.php/NamePick.php), no existing adapter found |
+| 2026-12-21 | investigation | SC | Union | lien_priority | checked, not built | docs/reports/source_hunt_2026-12-21.md | Cott Systems RecordRoom, a different flavor from the already-wired rod/cott.py COTT_COUNTIES; no existing adapter found |
+| 2026-12-21 | investigation | SC | Anderson | lien_priority | checked, not started | docs/reports/source_hunt_2026-12-21.md | ACPASS; test_rod_anderson_acpass.py exists for a different purpose, worth a closer look next time, not checked in depth this session |
 <!-- manual:end -->
 
 ## Permanent exclusions, dead ends and declined cells (do not redo) (917)

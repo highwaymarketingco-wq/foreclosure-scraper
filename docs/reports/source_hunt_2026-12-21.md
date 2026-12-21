@@ -192,9 +192,36 @@ test bodies). Full set of tests importing the touched modules (31 total) passes;
 default-off switch, for the same reason -- not touched this session, flagged to the owner
 alongside the Pickens decision.
 
+## Remaining ranked items (85 + 22 rows): checked, not built -- real builds, not wiring fixes
+
+Checked what each remaining `lien_priority` item actually needs before starting any of them,
+per the "nothing gets redone" rule:
+
+- **NC McDowell (48) / Transylvania (25) / Mitchell (12), 85 rows.** All three are configured in
+  `rod/logan.py`'s `LOGAN_COUNTIES` -- but that module only has `discover_recent_nods()` and
+  image-fetch helpers for its own NOD-sweep purpose, no `search_by_name()`. This is NOT the same
+  "built reader, never wired" bug as Pickens/Spartanburg/Gates: a name-search adapter for these
+  three would be a real build from scratch, not a one-line VENDORS registration.
+- **SC Laurens (10).** "Online Record System" (NameSearch.php/NamePick.php, the repo's own
+  `rod/logan.py` comment calls this "older Logan" -- a different, older platform from "The
+  Lookup"). No existing adapter found.
+- **SC Union (7).** Cott Systems RecordRoom -- a different flavor from the already-wired
+  `rod/cott.py` (`COTT_COUNTIES`, which covers a different Cott product). No existing adapter
+  found for RecordRoom specifically.
+- **SC Anderson (5).** ACPASS (county-built CGI), to 2026-02-20 (HANDOFF item mentions ACPASS
+  elsewhere for a different purpose, `tests/test_rod_anderson_acpass.py` exists) -- worth a closer
+  look next, since infrastructure may already partly exist, but not checked in depth this session.
+
+All six also share the identical `main.py` `ROD_ENRICH_ON` landing block as Pickens/Spartanburg
+either way, so none of them produce board rows without that decision regardless of whether a
+reader gets built.
+
 ## Next
 
-Waiting on the owner's call on the `main.py` ROD_ENRICH_ON gate before continuing; it affects
-every remaining `lien_priority` item on the ranked list (NC McDowell/Transylvania/Mitchell, SC
-Laurens/Union/Anderson), since building more vendor wiring without that decision just adds more
-correctly-built code that still produces nothing on the live board.
+Stopping here for this session. Three real, verified, tested fixes landed today: the Union SC
+`vacant_lot`/`lt_elderly_disabled` parcel-layer bug (fixed outright), and two "built reader, never
+wired" lien_priority gaps (Pickens/Horry, Spartanburg). Waiting on the owner's call on `main.py`'s
+`ROD_ENRICH_ON` gate before either of the wired fixes can produce real board rows, and before it
+makes sense to build genuinely new readers for the smaller remaining items (McDowell/
+Transylvania/Mitchell/Laurens/Union/Anderson) -- building more now would just be more correctly-
+built code sitting behind the same closed gate.
