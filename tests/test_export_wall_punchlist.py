@@ -137,3 +137,57 @@ def test_sweep_chains_export(tmp_path, monkeypatch):
     monkeypatch.setenv("VERIFY_PUNCHLIST_EXPORT", "0")
     calls.clear()
     assert vs.export_punchlist(tmp_path / "x", tmp_path) == 0 and not calls
+
+
+def test_spartanburg_very_poor_tier_is_self_attested_not_uncovered():
+    """counties_sc.spartanburg_condemned's "very poor" tier (raw['distressed']=True, no
+    raw['condemned']) is the county assessor's own CAMA condition code -- there is no separate
+    third-party record to check it against, so it should never show as "uncovered"."""
+    very_poor = {"state": "SC", "county": "Spartanburg", "source": "counties_sc.spartanburg_condemned",
+                 "source_url": "https://maps.spartanburgcounty.org/server/rest/services/GIS/CAMA_Parcels/FeatureServer/0",
+                 "raw": {"distressed": True}}
+    assert ewp._skip_from_punchlist(very_poor) is True
+
+
+def test_spartanburg_condemned_tier_is_not_self_attested():
+    """The condemned tier (raw['condemned']=True) IS independently re-checked by
+    code_enforcement_spartanburg.py, so it must stay eligible for the punchlist."""
+    condemned = {"state": "SC", "county": "Spartanburg", "source": "counties_sc.spartanburg_condemned",
+                 "source_url": "https://maps.spartanburgcounty.org/server/rest/services/GIS/CAMA_Parcels/FeatureServer/0",
+                 "raw": {"distressed": True, "condemned": True}}
+    assert ewp._skip_from_punchlist(condemned) is False
+
+
+def test_stale_walled_stub_for_an_unwalled_source_is_dropped():
+    """A synthetic walled://<source> stub row, written while spartanburg_condemned was walled,
+    reflects a past state now that the source is confirmed not walled -- drop it from the
+    punchlist view (the board row itself is untouched; this function never edits the board)."""
+    stub = {"state": "SC", "county": "", "source": "counties_sc.spartanburg_condemned",
+            "source_url": "walled://counties_sc.spartanburg_condemned", "raw": {}}
+    assert ewp._skip_from_punchlist(stub) is True
+
+
+def test_a_walled_stub_for_a_still_walled_source_is_not_dropped():
+    """The stale-stub drop is scoped to sources confirmed un-walled -- a source still on the
+    walled list must keep its stub rows visible."""
+    stub = {"state": "SC", "county": "", "source": "counties_sc.sc_dew_lien_registry",
+            "source_url": "walled://counties_sc.sc_dew_lien_registry", "raw": {}}
+    assert ewp._skip_from_punchlist(stub) is False
+
+
+def test_export_drops_both_cases_end_to_end(tmp_path):
+    board, ldir, verifiers = _setup(tmp_path)
+    rows = list(ROWS.values()) + [
+        {"state": "SC", "county": "Spartanburg", "parcel_id": "7155328760", "listing_type": "unknown",
+         "source": "counties_sc.spartanburg_condemned",
+         "source_url": "https://maps.spartanburgcounty.org/server/rest/services/GIS/CAMA_Parcels/FeatureServer/0",
+         "raw": {"distressed": True}},
+        {"state": "SC", "county": "", "listing_type": "unknown",
+         "source": "counties_sc.spartanburg_condemned",
+         "source_url": "walled://counties_sc.spartanburg_condemned", "raw": {}},
+    ]
+    with gzip.open(board, "wt", encoding="utf-8") as f:
+        json.dump(rows, f)
+    s, items, out = _run(tmp_path, board, ldir, verifiers)
+    assert not any(it.get("source") == "counties_sc.spartanburg_condemned" for it in items)
+    assert s["board_rows"] == len(rows)

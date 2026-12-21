@@ -160,6 +160,42 @@ def classify(row: dict, verifiers: list, ledgers: dict) -> tuple[list[dict], boo
     return items, bool(done)
 
 
+#: Rows whose own producer already IS the authority for the claim -- a verifier here would be
+#: re-checking the source against itself, not an independent third party. Narrowly scoped
+#: (source, predicate) pairs; a True predicate means this row needs no punchlist entry at all
+#: for the signal it would otherwise show "uncovered" for.
+_SELF_ATTESTED_NO_VERIFIER_NEEDED: tuple = (
+    # Spartanburg's "very poor condition" tier (counties_sc.spartanburg_condemned): the county
+    # assessor's own CAMA condition code (ConditionFactor, read live from
+    # maps.spartanburgcounty.org) IS the claim -- there is no separate third-party record to
+    # independently confirm it against. Unlike the "condemned" tier (raw["condemned"]=True /
+    # raw["code_enforcement"]=True), which code_enforcement_spartanburg.py already re-reads the
+    # SAME roll for drift (confirmed/stale/refuted), a "very poor" row has nothing else to check
+    # it against -- it is source-attested, not an unbuilt verifier. 2026-12-21 wall-audit fix.
+    ("counties_sc.spartanburg_condemned",
+     lambda row: bool((row.get("raw") or {}).get("distressed"))
+                 and not (row.get("raw") or {}).get("condemned")),
+)
+
+#: Stub rows with no real parcel identity, written by wire_walled_to_board.py's synthetic
+#: "walled://<source>" source_url while a source was walled, for sources since confirmed NOT
+#: walled -- the stub reflects a past state, not today's. Dropped from the punchlist VIEW only;
+#: the board rows themselves are untouched (an actual board edit/purge is the owner's call, not
+#: this export's). 2026-12-21 wall-audit fix.
+_STALE_WALLED_STUB_SOURCES: frozenset = frozenset({
+    "counties_sc.spartanburg_condemned",  # un-walled -- see arcgis_distress_layers.py comment
+})
+
+
+def _skip_from_punchlist(row: dict) -> bool:
+    """True if this row needs no punchlist entry at all (self-attested, or a stale walled://
+    stub for a source confirmed not walled) -- see the two tables above."""
+    src = str(row.get("source") or "")
+    if src in _STALE_WALLED_STUB_SOURCES and str(row.get("source_url") or "").startswith("walled://"):
+        return True
+    return any(src == s and pred(row) for s, pred in _SELF_ATTESTED_NO_VERIFIER_NEEDED)
+
+
 def _uncovered_item(row: dict) -> dict:
     keys = row_keys(row)
     return {"category": "uncovered", "signal": "", "wall_state": "", "wall_path": "",
@@ -210,6 +246,8 @@ def export(board: Path, ledger_directory: Path, out_dir: Path, summary_path: Opt
         for row in _rows(board, verifiers):
             board_rows += 1
             if exclude_sources and str((row.get("source") if isinstance(row, dict) else getattr(row, "source", "")) or "") in exclude_sources:
+                continue
+            if _skip_from_punchlist(row):
                 continue
             items, covered = classify(row, verifiers, ledgers)
             if not covered and include_uncovered:
