@@ -11,6 +11,17 @@ the board's street_address, the enrichment_bt_parcel_info.py precedent) before t
 actually stamp anything. Do not run this as-is expecting real output; it will correctly
 report zero patches every time until the join is rewritten.
 
+UPDATE 2026-12-21: do not rewrite the join to use parcel_cache.py's old Union entry.
+Live-verified it is actually Union County NORTH CAROLINA's ArcGIS layer, not SC's
+(CURR_STATE="NC", real NC towns like Marshville/Wingate on every sampled row) -- removed
+from SC_DUAL_LAYERS; `parcel_cache.lookup("Union", pid, "SC")` now correctly finds nothing
+for every pid, same as this script's existing "zero matches" result but for the right
+reason. This script's own living_sqft/vacant LOGIC is still sound; it just has no real SC
+Union data source to run against. See docs/HANDOFF.md item 144 and
+docs/reports/source_hunt_2026-12-21.md for the full finding, and parcel_cache.py's own
+comment at the old "Union" spot for what was already tried and declined (unionsc.wthgis.com:
+real SC data, but no owner/value fields on its detail page).
+
 Stamp raw['vacant_lot'] for Union County SC board rows using the parcel_cache's living_sqft
 field (0 or missing = no structure recorded = vacant), once parcel_cache.py's Union entry
 (SC_DUAL_LAYERS, moved there 2026-12-14 -- see that dict's own comment) has a live cache

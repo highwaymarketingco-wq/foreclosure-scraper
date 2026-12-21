@@ -1,58 +1,47 @@
 """Union SC's parcel_cache entry (added 2026-11-29; moved from PARCEL_LAYERS into
-SC_DUAL_LAYERS 2026-12-14 -- see that dict's own header comment) had NO structural test
-coverage at all --
-test_parcel_cache_breadth_2026_09_21.py's generic "well formed" check is parametrized over a
-fixed, older NEW_COUNTIES tuple that predates Union's entry. This closes that gap (vacant_lot
-gap-matrix follow-up, 2026-12-02 -- see parcel_cache.py's own "RE-CHECKED 2026-12-02" comment
-on the Union entry for why the gap_matrix cell this was supposed to fix was already stale).
+SC_DUAL_LAYERS 2026-12-14; REMOVED 2026-12-21) pointed resolve_layer_cfg("Union", "SC") at
+https://services8.arcgis.com/7YUdLQ8pDBKU1XYI/arcgis/rest/services/Parcels/FeatureServer/4,
+which live-verification on 2026-12-21 (chasing gap_matrix's "sourced-not-built" vacant_lot
+lead for SC Union, specifically the prior session's own suggested address-based-join next
+step) found is NOT Union County SC's parcel layer at all -- it is Union County, NORTH
+CAROLINA's: every sampled CURR_CITY is a real NC town (Marshville, Oakboro, Concord,
+Cornelius, Indian Trail, Matthews -- all near Charlotte), CURR_STATE="NC" on every sampled
+row, and the layer's own spatial reference is wkid 102719 (NC State Plane). The 2026-11-29
+session that added this entry never checked CURR_STATE/CURR_CITY before trusting a URL it
+reached by guessing a services8.arcgis.com org rather than from the county's own site. This
+file used to pin that (wrong) layer's field mapping so an "obvious" fix wouldn't silently
+mislabel real parcels (e.g. mapping LAND_TYPE as land_use, or FMV_IMPRV as
+improvement_value); those traps were real findings about this layer's SCHEMA, but the
+layer itself is the wrong county's, so pinning its shape further would only help someone
+build on top of North Carolina data believing it was South Carolina's. Replaced with tests
+pinning the current, correct, safe state instead: no Union SC parcel_cache config exists,
+so every public lookup path correctly returns nothing rather than guessing.
 
-Nothing here touches the network. Union's URL, field names, and the two live-confirmed traps
-(LAND_TYPE is a valuation-method code, not land use; FMV_IMPRV/FMV_LAND are uniformly 0 on
-every parcel) were verified live against services8.arcgis.com on 2026-11-29 and re-verified
-live again on 2026-12-02 (same counts: 118,059 total, 27,696 SQFT=0-or-NULL); these tests pin
-the resulting mapping so a later "obvious" fix -- e.g. mapping LAND_TYPE as land_use, or
-FMV_IMPRV as improvement_value -- fails here instead of silently mislabeling real parcels.
+Nothing here touches the network.
 """
 from __future__ import annotations
 
 from foreclosure_scraper import parcel_cache as pc
 
 
-def test_union_entry_is_well_formed():
-    cfg = pc.SC_DUAL_LAYERS["Union"]
-    assert cfg["state"] == "SC"
-    assert cfg["url"].startswith("https://") and cfg["url"].endswith("/query")
-    assert cfg["id_fields"], "no join key"
-    assert set(cfg["map"]) <= set(pc._COLS), "map names a column the cache table does not have"
+def test_union_sc_has_no_parcel_cache_entry():
+    """The removed entry must not come back under this key without a live CURR_STATE/
+    CURR_CITY check first -- see parcel_cache.py's own comment at this spot for the full
+    finding and why URL plausibility alone is not enough to trust a county's GIS layer."""
+    assert "Union" not in pc.SC_DUAL_LAYERS
 
 
-def test_union_vacant_signal_is_living_sqft_not_improvement_value():
-    """The whole reason this county needed a bespoke backfill script instead of
-    enrichment_vacant_landuse.py's shared improvement_value fallback: FMV_IMPRV/FMV_LAND are
-    uniformly 0 on every one of the 118,059 parcels (a data-population gap, not a real "no
-    improvements" signal), so mapping improvement_value to either would flag every parcel as
-    vacant. living_sqft -> SQFT is the only field this layer carries that actually varies with
-    whether a structure exists."""
-    m = pc.SC_DUAL_LAYERS["Union"]["map"]
-    assert m.get("living_sqft") == "SQFT"
-    assert "improvement_value" not in m
+def test_resolve_layer_cfg_union_sc_returns_none():
+    """resolve_layer_cfg("Union", "SC") must stay None (the pre-2026-11-29 behavior) until a
+    layer that is actually Union County SC's own is found and live-verified, not guessed."""
+    assert pc.resolve_layer_cfg("Union", "SC") is None
 
 
-def test_union_land_type_field_is_never_mapped_as_land_use():
-    """LAND_TYPE looks like a land-use field by name but is a CAMA valuation-method classifier
-    (ACREAGE / CITY LOT - Per Acre / ...) -- every parcel gets some value, so mapping it as
-    land_use would be a silent false-positive trap for _is_vacant_land_use(), which only
-    screens TEXT land_use values for a VACANT/VAC wordlist match with no way to know this
-    field's codes mean something else entirely."""
-    assert "land_use" not in pc.SC_DUAL_LAYERS["Union"]["map"]
-
-
-def test_union_id_fields_do_not_match_the_boards_dashed_tms_shape():
-    """Documented, unresolved join gap (not this test's job to fix): this layer's own
-    PID/ACCTNO ("01006001") is a short alphanumeric scheme, not the board's dashed TMS
-    ("027-00-00-008 000"). Pinning the shape here so a future normalizer change that silently
-    "fixes" this id_fields list without actually solving the join is caught, rather than
-    quietly re-introducing the zero-match state scripts/backfill_union_vacant_lot.py already
-    found and documented."""
-    for f in pc.SC_DUAL_LAYERS["Union"]["id_fields"]:
-        assert "-" not in f
+def test_resolve_layer_cfg_union_no_state_still_returns_nc_onemap():
+    """Confirms the ORIGINAL 2026-12-14 fix (de6569963, "Union SC parcel layer was silently
+    hijacking the NC OneMap default") is unaffected by removing the wrong-county SC entry:
+    the bare-name lookup must still resolve to the NC OneMap config, not None and not the
+    (now-removed) SC one."""
+    cfg = pc.resolve_layer_cfg("Union")
+    assert cfg is not None
+    assert cfg.get("state") != "SC"

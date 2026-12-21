@@ -6644,14 +6644,6 @@
   },
   {
    "state": "SC",
-   "county": "Union",
-   "column": "lt_elderly_disabled",
-   "reason": "PARCEL_LAYERS['Union'] (a real, live layer registered earlier the same day for vacant_lot) has a 70-field schema checked live for this column: DESC1_DESC is the only field with any 'EXEMPT' value ('EXEMPT- COMMERCIAL' 96 rows, 'CEMETERY EXEMPT' 80, 'EXEMPT- RESIDENTIAL' 47, 'PARTIAL EXEMPTION' 33, alongside RESIDENTIAL/FARM/COMMERCIAL/GOVT-SCHOOL-CHURCH/INDUSTRIAL land-class codes) -- an institutional/use-class exemption, the same trap as Lancaster's EXN/EXG, not an age/disability personal homestead flag. LUV_YES_NO is the present-use (ag/forest) deferral flag, not this signal (4,816 'Y' rows track almost exactly with DESC1_DESC='FARM''s 4,818 rows).",
-   "confirmed_date": "2026-12-02",
-   "confidence": "high"
-  },
-  {
-   "state": "SC",
    "county": "Lee",
    "column": "lt_elderly_disabled",
    "reason": "No dedicated parcel_cache.py layer exists, and a targeted ArcGIS Online title search ('Lee County' AND 'South Carolina' AND parcel) returned zero results. SC DNR's own live parcel-viewer directory (arcweb.dnr.sc.gov/.../SC_County_Parcel_Viewers) confirms the county's only public property system is qpublic.schneidercorp.com (AppID=913) -- live-checked today, returns an active Cloudflare Turnstile challenge ('Just a moment...', challenges.cloudflare.com referenced in the CSP header), a bot-detection gate this project does not bypass. (leeco.us, a plausible county-GIS-department guess, 301-redirects to leecountyal.gov -- Lee County, Alabama, a name collision, not this county.)",

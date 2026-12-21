@@ -37,6 +37,18 @@ declined for 6 other SC counties (Dillon/Marlboro/Chesterfield/Marion/Williamsbu
 its one AGOL-indexed parcel item ("Parcels - SC - McCormick County") is hosted on SCDOT's own
 smpesri.scdot.org server, which returns HTTP 499 "Token Required" -- the same token-wall class
 already declined for Jasper SC.
+
+CORRECTION 2026-12-21: the "Union... DESC1_DESC" finding above, and the declined_registry
+entry it produced, were based on SC_DUAL_LAYERS["Union"] -- live-verified 2026-12-21 (chasing
+gap_matrix's vacant_lot lead for the same county) to actually be Union County NORTH CAROLINA's
+parcel layer, not SC's (CURR_CITY/CURR_STATE and spatial reference all confirm NC; see
+parcel_cache.py's own comment at that spot). The entry has been removed from
+declined_registry.json and the field-pinning test that went with it
+(test_union_exemption_candidate_field_is_institutional_not_personal) removed from this file --
+Union's real lt_elderly_disabled question is reopened, genuinely unresearched (no known free SC
+Union parcel layer carries owner/value/exemption fields as of this writing; see
+parcel_cache.py's "Union" comment for what was tried). Chester, Calhoun, Lee, Allendale,
+McCormick, Fairfield are unaffected -- none of their findings touched this layer.
 """
 from __future__ import annotations
 
@@ -70,16 +82,3 @@ def test_no_sc_county_without_a_live_personal_exemption_field_is_wired_into_reli
             f"{county} was added to _RELIEF_LAYERS without a live-verified exemption field "
             "-- see declined_registry.json SC/{county}/lt_elderly_disabled before adding this"
         )
-
-
-def test_union_exemption_candidate_field_is_institutional_not_personal():
-    """DESC1_DESC is Union's only field with 'EXEMPT' in any of its values, and parcel_cache.py
-    does not map it (there is no personal-exemption field to map) -- pin that it stays unmapped
-    on this county's map dict, the same discipline test_parcel_cache_union_vacant_lot_2026_12_02
-    already applies to LAND_TYPE/FMV_IMPRV for the sibling vacant_lot column."""
-    # Union SC RELOCATED 2026-12-15 (commit a6c0b17b): PARCEL_LAYERS["Union"] was hijacking
-    # the NC OneMap default; moved to SC_DUAL_LAYERS["Union"]. That commit updated the sibling
-    # test (named in this docstring) but missed this one.
-    m = pc.SC_DUAL_LAYERS["Union"]["map"]
-    assert "DESC1_DESC" not in m.values()
-    assert "DESC1_CODE" not in m.values()
