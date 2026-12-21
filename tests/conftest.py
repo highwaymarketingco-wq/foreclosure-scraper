@@ -1,3 +1,7 @@
+import os as _os
+
+# The checkout-root .board_db_path marker must never route a test at the real board database.
+_os.environ.setdefault("BOARD_DB_NO_MARKER", "1")
 """Shared pytest fixtures.
 
 The ArcGIS circuit-breaker (enrichment_arcgis) keeps process-wide state in

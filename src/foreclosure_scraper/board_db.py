@@ -84,7 +84,26 @@ _ENC = json.JSONEncoder(ensure_ascii=False, default=str, separators=(",", ":"))
 
 def db_path() -> Path | None:
     v = os.environ.get(ENV, "").strip()
+    if not v:
+        v = _marker_path()
     return Path(v).expanduser() if v else None
+
+
+# A machine whose board lives in the database writes the database path into this untracked file
+# at the checkout root. Every process started from that checkout is then routed, whether or not
+# its launcher exported BOARD_DB. Without it, one job started without the variable (a cron line,
+# a loop, another agent's shell) keeps writing docs/ after the import and the two copies diverge.
+MARKER_NAME = ".board_db_path"
+
+
+def _marker_path() -> str:
+    if os.environ.get("BOARD_DB_NO_MARKER"):  # tests, and any job that must see the file board
+        return ""
+    try:
+        m = Path(__file__).resolve().parents[2] / MARKER_NAME
+        return m.read_text(encoding="utf-8").strip() if m.is_file() else ""
+    except OSError:
+        return ""
 
 
 def enabled() -> bool:
