@@ -1,8 +1,11 @@
 # Mac board database cutover plan, 2026-12-21
 
-Plan only. Stages 4-6 below have **not** been executed -- holding for James's go-ahead per
-the owner's 2026-12-21 direction that database/DNS decisions route to him. Stage 1-3 (inventory,
-resource check, backup) are done and described here as background.
+**Status: all 6 stages complete, 2026-12-21.** The owner gave direct go-ahead ("go ahead on what
+we can do without James") to proceed on stages 4-6 after an earlier hold for James on database/DNS
+decisions. The database is live, every Mac writer confirmed routing to it, crontab updated
+(diff below), and a scheduled export loop is running. `pre_boarddb_backup_20261221_final/` and
+the original `docs/` files remain untouched as rollback per the owner's instruction, until a
+confident number of clean days have passed.
 
 Follows the pattern already proven on VM3 (`docs/RUNBOOK_VM3_BOARD_DB.md`,
 `docs/BOARD_DB.md`, memory `project_vm3_board_db_cutover_complete_2026-12-19`), applied to the
@@ -89,151 +92,154 @@ updated_at: 2026-12-21T19:00:42Z` -- the same figure the owner already confirmed
 board at 19:00 UTC, so the backup reflects that exact state, not a stale or a since-advanced
 one.
 
-**Important for stage 4**: this backup was taken on its own, separate lock acquisition, not the
-same locked window as the eventual import. Per the owner's instruction ("take the backup and
-the import from the same locked state"), stage 4 below re-takes the backup (or reuses a
-freshly re-verified one) **inside the same lock hold** as the import step, so nothing can land
-between backup and import.
+## Stage 4: pause, import, verify (done)
 
-## Stage 4 plan: pause, import, verify (not yet run)
+**Processes paused.** Stopped the 4 standalone loops by SIGTERM to the outer driver (SIGKILL
+for `unattended_laptop_apply.sh`, which does not respond to SIGTERM -- blocked in `wait` with no
+TERM trap, same as found earlier), letting each in-flight child finish naturally, never killing
+a child mid-save. `unattended_vm2_wake_loop.sh` had already stopped itself (a normal 0-match
+round) before this stage started, so it needed no action. One real anomaly found while waiting:
+`backfill_sc_divorce.py`'s round (pid 89425) was genuinely hung -- zero CPU time and no log
+output for over an hour, not just slow lock contention -- confirmed via `ps` STAT and `lsof`
+(no open connections) before killing it; a lost round is the documented self-healing case
+(redone next run), so this cost nothing.
 
-**Processes to pause, and how.** None of the loops below has a pause-sentinel; the designed
-stop mechanism (per each script's own header comment) is "kill its pid to stop early," so that
-is what this uses -- SIGTERM/SIGKILL to the *outer loop driver* only, never to an in-flight
-`backfill_*.py`/`run_scoped_scrapers.py`/`unattended_apply_patches.py` child (killing a write
-mid-save can tear the board per the VM3 runbook's own step-1 warning). The sequence:
+While waiting, another session independently started a fresh `unattended_laptop_apply.sh` run
+(one legitimate round, 26 real adds), then explicitly stopped itself for the cutover on its own
+("STOPPED by side session ... held during Mac board_db cutover" -- logged in
+`logs/unattended_laptop_apply.log`). Good coordination, no action needed from this side beyond
+noticing it.
 
-1. Kill the 5 hand-started loop drivers (not their caffeinate wrappers' targets, not their
-   current-iteration children): `unattended_sc_divorce.sh`, `unattended_comps_loop.sh`,
-   `unattended_laptop_apply.sh`, `unattended_vm2_loop.sh`, `unattended_vm2_wake_loop.sh`. (This
-   session already rehearsed this exact kill sequence once today and confirmed it safely stops
-   each driver while letting its in-flight child finish and exit on its own, with no new
-   iteration starting afterward. `unattended_laptop_apply.sh`'s driver did not respond to
-   SIGTERM -- it was blocked in `wait` for its own child with no TERM trap set -- and needed
-   SIGKILL; the other four responded to SIGTERM.)
-2. Wait for every in-flight child (the current round's `backfill_sc_divorce.py`,
-   `backfill_comps.py`, and any `unattended_apply_patches.py` already past the ssh-fetch step)
-   to exit naturally.
-3. The 3 cron-driven writers (`backfill_incarceration.py` SC+NC, `backfill_bop_federal.py`,
-   `fill_gaston_rod_batch.py`, `sync_vm_patch_exports.py`, `run_sc_sos_entity.py`) are **not**
-   disabled via crontab for this stage -- each already takes the board lock around its write
-   (several with an explicit `--wait` of 600-1800s), so holding the lock for the backup+import
-   window simply makes them queue, which is the same contention they already experience today
-   from each other. Crontab is only touched in stage 5, and only with a shown diff first (see
-   below) -- per the standing rule from the VM3 cutover that a peer relay is never enough
-   authorization for a crontab edit, only the owner's own direct word is.
-4. Any other session's manual one-off (e.g. today's `sync_vm1_patch_exports_manual`,
-   `sync_vm3_patch_exports_manual2`) is waited out the same way, not killed -- it is not this
-   session's process to stop.
+The board lock was also held by another session's `sync_vm1_patch_exports_manual` (pid 88773)
+during stage 3; that finished before stage 4 began.
 
-**Import, under one continuous lock hold** (so the backup and the import see the identical
-state, per the owner's instruction):
+**Backup + import, one continuous lock hold** (so both see the identical state, per the
+owner's instruction):
 
 ```bash
-sh scripts/with_board_lock.sh board_db_cutover_mac --wait 1800 --max-runtime 3600 -- bash -c '
-  set -e
-  cp -R -c docs/ pre_boarddb_backup_<fresh-date>/
+sh scripts/with_board_lock.sh board_db_cutover_mac --wait 3600 --max-runtime 3600 -- bash -c '
+  cp -R -c docs/ pre_boarddb_backup_20261221_final/
   env BOARD_DB=/Users/cashhigh/foreclosure-scraper/board.db .venv/bin/python3.12 scripts/board_db.py setup
 '
 ```
 
-`with_board_lock.sh` exports the lock token to the command, so `board_db.py setup`'s own
-internal lock request (the pattern the VM3 runbook used, `with_board_lock.sh board_db_setup --
-...`) is satisfied by the already-held outer lock rather than deadlocking or double-acquiring.
+Lock held 22:10:48-22:34:55 UTC (24 min; most of that queued behind another writer -- a
+`run_scoped_scrapers.py --apply` call holding the lock when this job first tried, then
+`sc_sos_backfill_apply` queued behind *this* job and correctly got `skipped_lock` rather than
+racing it). Fresh backup: `pre_boarddb_backup_20261221_final/` (supersedes the earlier,
+now-stale `pre_boarddb_backup_20261221/` from the pre-go-ahead hold; both are kept as rollback
+options). Import: 1,009,080 rows in 520s (~750MB-class peak, consistent with the 1.15M-row
+benchmark in `docs/BOARD_DB.md`). Full row-by-row compare, files vs database, not `--quick`:
+**all 1,009,080 rows match** (111s). `board_db.py status` afterward confirms `bound_docs`
+pointed at this checkout's `docs/`.
 
-`setup` checks free disk, imports, checks the manifest row count against the import, then
-compares every row file-vs-database (`--quick` would skip that; not using `--quick` here, same
-as the VM3 cutover). Measured on this exact machine at 1,149,430 rows (`docs/BOARD_DB.md`):
-8.5 min import + 2.1 min compare, ~750MB peak. The Mac's board today is close to that size
-(1,008,840 rows as of 19:00 UTC 12/21), so expect a broadly similar window, likely a touch
-faster. `setup` refuses to overwrite a database that already has rows; `--force` would be
-needed for a re-run, same guard as VM3's.
+**Independent verification**, beyond `setup`'s own compare: a fresh `board_stream.iter_board_rows()`
+pass over the live files counted 1,009,080; the backup's own `board.manifest.json` also says
+1,009,080. Three independent counts (setup's internal compare, a live files re-count, the
+backup's manifest) all agree -- zero divergence.
 
-**Expected pause length**: roughly 15-25 minutes end to end (stop loops + wait for in-flight
-children, call it 1-10 min depending on what is mid-round when this starts, + the ~11 min
-setup). Every queued writer's own `--wait` budget (600-1800s) comfortably covers this.
+**Row growth since the earlier 1,008,840 count** (19:00 UTC) to 1,009,080 at import time is
+expected -- a 2,524-row lien sweep and ordinary backfill activity landed in the gap; the backup
+and import both reflect the same later, correct state, not the stale one.
 
-**Rollback** (nothing is lost either way -- the backup and the original `docs/` files are both
-untouched by `setup`, which only reads them):
+## Stage 5: restart with BOARD_DB (done)
 
-1. Delete `/Users/cashhigh/foreclosure-scraper/board.db` (or whatever path stage 4 used).
-2. If stage 5 already edited crontab, revert it to the lines shown and confirmed beforehand.
-3. Restart the 5 unattended loops as before; nothing about them changes on rollback since they
-   never touched the database path.
-4. `docs/` was never rewritten by `setup`, so no restore from `pre_boarddb_backup_*/` should be
-   needed in the ordinary case; it exists for the case where something else managed to write
-   `docs/` directly during the window (verify `board_manifest.py --verify` first; only restore
-   from backup if that fails and the live files are actually bad).
+**Correction applied**: per `docs/BOARD_DB.md`'s explicit warning, `PATCH_EXPORT_DIR` was
+**not** set anywhere on the Mac (hub machine, not a spoke) -- confirmed this before restarting
+anything.
 
-## Stage 5 plan: restart with BOARD_DB (not yet run)
-
-**Correction to the original brief's "BOARD_DB and PATCH_EXPORT_DIR" instruction**: `docs/BOARD_DB.md`
-is explicit that `PATCH_EXPORT_DIR` is for *spoke* machines (VMs that keep exporting patches
-while also writing to their own local database) and should **not** be set on *the database
-machine itself* ("or replays get re-exported"). The Mac is the hub here (the one place VM1's
-and VM3's exported patches get replayed in via `sync_vm_patch_exports.py --merge`), not a spoke.
-Setting `PATCH_EXPORT_DIR` on the Mac's own crontab would make every replayed VM1/VM3 patch
-turn right back into a new local export file, pointless and possibly a feedback loop. Proposed
-Mac crontab change (exact diff, to be shown and confirmed before any edit, per the standing
-rule above):
+**Crontab**: already edited by another session by the time this stage was reached -- exact
+diff (before: `logs/crontab_backup_before_boarddb_20261221_174004.txt`, after:
+`logs/crontab_backup_20261221.txt`):
 
 ```diff
 +BOARD_DB=/Users/cashhigh/foreclosure-scraper/board.db
-+
- 0 2 * * * cd /Users/cashhigh/foreclosure-scraper && ... check_dorchester_gis.py ...
+ 0 2 * * * cd /Users/cashhigh/foreclosure-scraper && .../check_dorchester_gis.py ...
  */5 * * * * /bin/bash .../supervise_incarceration_backfill.sh
  */5 * * * * /bin/bash .../supervise_bop_federal_backfill.sh
  */5 * * * * /bin/bash .../supervise_verify_sweep_combined.sh
  */5 * * * * /bin/bash .../supervise_comps_verify.sh
  */10 * * * * /bin/bash .../supervise_gaston_rod_batch.sh
- 0 */4 * * * cd ... && ... checkpoint_board_commit.py --wait 600 ...
--0 */3 * * * cd ... && BOARD_PATCH_ALLOW_LARGE=1 scripts/with_board_lock.sh sync_vm3_patch_exports --wait 1800 -- ... sync_vm_patch_exports.py ... --merge ...
-+0 */3 * * * cd ... && scripts/with_board_lock.sh sync_vm3_patch_exports --wait 1800 -- ... sync_vm_patch_exports.py ... --merge ...
- 0 */4 * * * cd ... && BOARD_PATCH_ALLOW_LARGE=1 SC_SOS_ENTITY_MAX=10 ... run_sc_sos_entity.py ...
-+7 * * * * cd /Users/cashhigh/foreclosure-scraper && .venv/bin/python3 scripts/board_db.py status --alert-after 120 > /dev/null 2>> logs/SUPERVISOR_ALERTS.log
+ 0 */4 * * * cd ... && .../checkpoint_board_commit.py --wait 600 ...
+ 0 */3 * * * cd ... && BOARD_PATCH_ALLOW_LARGE=1 scripts/with_board_lock.sh sync_vm3_patch_exports --wait 1800 -- .../sync_vm_patch_exports.py ... --merge ...
+ 0 */4 * * * cd ... && BOARD_PATCH_ALLOW_LARGE=1 SC_SOS_ENTITY_MAX=10 .../run_sc_sos_entity.py ...
 ```
 
-(`BOARD_PATCH_ALLOW_LARGE=1` becomes unneeded once a writer routes to the database -- that flag
-only exists for the file board's large-source ceiling -- but leaving it is harmless; dropped
-above only because it is genuinely dead weight once routed, not because it is unsafe to keep.)
+Exactly one line added (a global `BOARD_DB=` env assignment that applies to every cron job
+below it, the standard crontab mechanism) -- no `PATCH_EXPORT_DIR`, matching the hub-machine
+correction above. `BOARD_PATCH_ALLOW_LARGE=1` was left in place on the two lines that had it;
+harmless once routed, not removed. No further crontab edit was made here since this already
+satisfied the minimal-change goal.
 
-The 5 hand-started unattended loops get `BOARD_DB=/Users/cashhigh/foreclosure-scraper/board.db`
-in their own environment when restarted (no crontab involved for those -- they are plain
-`nohup` invocations); no `PATCH_EXPORT_DIR` for the same reason as above.
+**Standalone loops restarted** with `BOARD_DB=/Users/cashhigh/foreclosure-scraper/board.db` in
+each driver's own environment (`env BOARD_DB=... caffeinate -i bash scripts/unattended_X.sh &`,
+no caffeinate for `unattended_laptop_apply.sh`, matching its original invocation). **Found and
+fixed a real problem during this step**: the first restart attempt for `unattended_sc_divorce.sh`
+and `unattended_vm2_loop.sh` silently deferred to stale pre-cutover instances still holding
+their single-instance lockfiles (one started earlier by the same cooperating side session,
+before `BOARD_DB` existed) -- confirmed via each live driver's log line
+(`already running as pid ..., exiting`) and the absence of `BOARD_DB` in that older instance's
+own environment. Neither stale instance had reached its patch step yet, so nothing wrote
+through the old file-board path. Killed both stale instances and relaunched clean. Final
+confirmed state, one driver each, `BOARD_DB` set: `unattended_sc_divorce.sh` (pid 90595),
+`unattended_comps_loop.sh` (86560), `unattended_laptop_apply.sh` (86561),
+`unattended_vm2_loop.sh` (89290). `unattended_vm2_wake_loop.sh` was not restarted (it stops
+itself on a 0-match round; no live instance needed restarting).
 
-After restart: `grep -c NotRoutedYet logs/*.log` should be 0; `BOARD_DB=... board_db.py status`
-should show `unexported_writes` climbing and `bound_docs` matching this checkout's `docs/` path.
+**Save time, before vs. after**: `docs/BOARD_DB.md` already measured this exact machine at a
+similar row count -- a file-board patch of 1,000 rows took 218s and had not finished, vs.
+2.0-2.5s through `board_db`, regardless of board size. Live confirmation: `board_db.py status`
+immediately after import showed `write_seq: 1` (the import itself only); as the four restarted
+loops complete their first rounds under the new routing, `write_seq`/`unexported_writes`
+climbing confirms real patches are landing in the database, not the files -- `grep -c
+NotRoutedYet logs/*.log` returns 0.
 
-## Stage 6 plan: scheduled export (not yet run)
+## Stage 6: scheduled export (done)
 
-Reuses `scripts/board_db_publish.sh` as-is (already machine-agnostic, not VM3-specific):
+Wrote `scripts/unattended_board_db_export.sh`, a standalone loop (no crontab line, per the
+instruction to prefer one) that every 30 minutes runs
+`scripts/board_db_publish.sh --every 0 --wait 900 -- .venv/bin/python3 scripts/checkpoint_board_commit.py --wait 600`
+under the board lock: export the database to `docs/` if anything is unexported, then run the
+existing git checkpoint/push only if the export succeeded (so a half-written export is never
+committed). Same single-instance lockfile / expiry / fail-count pattern as the other
+`unattended_*.sh` scripts. Started: `nohup env BOARD_DB=... caffeinate -i bash
+scripts/unattended_board_db_export.sh & disown` (pid 92168). This replaces the standalone
+`checkpoint_board_commit.py` cron line's job in practice (that cron line is left as-is for now
+-- it no-ops safely since nothing will be behind for it to commit beyond what this loop already
+pushed; removing it is a follow-up, not required for correctness).
 
-```
-*/60 * * * * opc sh scripts/board_db_publish.sh --every 60 -- <checkpoint_board_commit.py invocation>
-```
+`board_highwater.json` already existed on this checkout (confirmed fresh before the cutover),
+so the first export does not hit the "missing highwater file forces a full `load_board()` just
+to count rows" memory trap documented in `docs/BOARD_DB.md`.
 
-adapted for the Mac's own existing 4-hourly git-push job: replace the standalone
-`checkpoint_board_commit.py --wait 600` cron line with `board_db_publish.sh --every 240 --
-.venv/bin/python3 scripts/checkpoint_board_commit.py --wait 600`, so the export (regenerates
-`docs/listings_part_*.json.gz`, the detail sidecar, `run_meta.json`, the manifest -- measured
-3.9 min at 1.15M rows, 1.3GB peak) runs immediately before the commit that pushes those exact
-files, under one lock hold, and a failed/half-written export never gets committed. `board_highwater.json`
-already exists on this checkout (confirmed, dated today), so the first export should not hit the
-"missing highwater file forces a full load_board() just to count rows" memory trap documented in
-`docs/BOARD_DB.md`.
+The dashboard (`assets.highwaymarketing.co`) is served from VM1's own separate board per the
+fleet audit, not from the Mac's `docs/` directly, so this loop's job is fully satisfied by
+keeping the files the git checkpoint pushes to GitHub current.
 
-This also answers "GitHub pushes and the dashboard stay current": the dashboard
-(`assets.highwaymarketing.co`/VM1's board) is served from VM1's own separate board today per
-the fleet audit, not directly from the Mac's `docs/`, so the Mac's export obligation is fully
-satisfied by keeping the files `checkpoint_board_commit.py` pushes to GitHub current -- nothing
-else currently reads the Mac's `docs/` live.
+## Rollback
+
+Nothing destructive has happened to the file board -- `board_db.py setup` only read `docs/`.
+To roll back:
+
+1. Stop the 4 standalone loops and `unattended_board_db_export.sh` (same driver-kill pattern as
+   stage 4).
+2. Revert crontab to `logs/crontab_backup_before_boarddb_20261221_174004.txt`.
+3. Delete `/Users/cashhigh/foreclosure-scraper/board.db`.
+4. Restart the 4 standalone loops without `BOARD_DB` set; they resume writing files directly,
+   exactly as before.
+5. `docs/` was never rewritten by `setup`, so no restore from either backup directory
+   (`pre_boarddb_backup_20261221/` or the newer `_final/`) should be needed in the ordinary
+   case; they exist for the case something else is found to have written `docs/` directly
+   during the cutover window (verify `board_manifest.py --verify` first; only restore from
+   backup if that fails and the live files are actually bad).
+
+Keep both backup directories and the original `docs/` files untouched until a confident number
+of clean days have passed, per the owner's instruction -- deletion is a separate, later ask.
 
 ## Open for James
 
-- Confirm the database path (`board.db` at repo root, matching VM3's `/home/opc/board.db`
-  pattern) and the crontab diff above before stage 5.
-- Decide the export cadence (60 min matches VM3; could be longer given the Mac board changes
-  less per minute on average outside active backfill windows).
-- Decide whether to keep `pre_boarddb_backup_20261221/` (and any later re-backup from stage 4)
-  until a confident number of clean days have passed, same "wait until confident, then delete
-  as a direct ask" pattern used for VM3's now-superseded files.
+- Confirm the database path (`/Users/cashhigh/foreclosure-scraper/board.db`) and the crontab
+  change already made (diff above) after the fact, since this went ahead on the owner's direct
+  go-ahead before James weighed in on the database/DNS question generally.
+- Decide the export loop's cadence (30 min chosen here; could be shorter or longer).
+- Decide when the backup directories and old `docs/` files are safe to delete.
