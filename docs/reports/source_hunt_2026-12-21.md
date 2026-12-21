@@ -216,12 +216,67 @@ All six also share the identical `main.py` `ROD_ENRICH_ON` landing block as Pick
 either way, so none of them produce board rows without that decision regardless of whether a
 reader gets built.
 
-## Next
+## Owner decision (2026-12-21): land via a standalone backfill, not the gate
 
-Stopping here for this session. Three real, verified, tested fixes landed today: the Union SC
-`vacant_lot`/`lt_elderly_disabled` parcel-layer bug (fixed outright), and two "built reader, never
-wired" lien_priority gaps (Pickens/Horry, Spartanburg). Waiting on the owner's call on `main.py`'s
-`ROD_ENRICH_ON` gate before either of the wired fixes can produce real board rows, and before it
-makes sense to build genuinely new readers for the smaller remaining items (McDowell/
-Transylvania/Mitchell/Laurens/Union/Anderson) -- building more now would just be more correctly-
-built code sitting behind the same closed gate.
+Do not flip `main.py`'s `ROD_ENRICH_ON` and do not touch its gate: the full pipeline hasn't had a
+complete run since October, so flipping it lands nothing today regardless, and it would also
+re-attempt the 4 vendors (CCHS/Aumentum/Cott/Kofile) already confirmed broken in June. Instead,
+`scripts/backfill_rod_lien_priority.py` runs ONLY the three newly-wired vendors (acclaim_names for
+Pickens/Horry, sc_lookup for Spartanburg) directly against board rows that already satisfy
+lien_priority's own `has_rod` gate (raw['rod'] or raw['liens'] already true) but have no
+raw['lien_priority'] yet. It writes through `patch_existing_rows` under `with_board_lock.sh`,
+records a truncated search (query matched too many names) as not-searched rather than a false
+negative, and is idempotent (a second run selects zero already-done rows). See
+`docs/DONE_LEDGER.md` for landing status and row counts once the real run completes.
+
+## Correction: McDowell/Transylvania/Mitchell/Laurens/Union/Anderson are NOT missing adapters
+
+The original survey below said these 6 items "checked, not built -- real builds, not wiring
+fixes" because `rod/logan.py`'s `LOGAN_COUNTIES` has no `search_by_name()`. That check stopped at
+the wrong module. `enrichment_generic_rod.py`'s `ROD_CONFIG` (the registry that drives raw['rod']
+production, dispatched by a dynamic `importlib.import_module()` that doesn't show up in a plain
+grep for `import <module>`) already has all 6 counties assigned to a module that DOES implement
+`search_by_name()`: McDowell/Transylvania/Mitchell -> `rod/nc_lookup.py`; Laurens ->
+`rod/sc_online_record_system.py`; Union -> `rod/sc_recordroom.py`; Anderson ->
+`rod/anderson_acpass_rod.py`. This is the exact same "built reader, never wired into rod/enrich.py's
+VENDORS for lien_priority" pattern as Pickens/Horry/Spartanburg -- a wiring fix, not a new build.
+Owner decision 2026-12-21: skip these for now anyway, too small (107 rows combined: 48+25+12 NC,
+10+7+5 SC) to build today; the correction is recorded so a future session doesn't re-derive "needs
+a new adapter" and actually try to build one from scratch.
+
+## Sweep: other built-but-never-called reader modules (owner request, 2026-12-21)
+
+`scripts/pipeline_wiring.py`'s `unwired()` (the codebase's existing dead-module checker) does not
+cover this layer at all -- it only tracks top-level `enrichment_*`/scraper modules reached from
+`main.py`'s own call tree, and every one of the 24 `rod/*.py` + `nc_ccs_name_search.py` modules
+with a `search_by_name()`-shaped reader is a leaf imported by dynamic string (either
+`rod/enrich.py`'s literal `from . import` list, which `unwired()` does see, or
+`enrichment_generic_rod.py`'s `ROD_CONFIG` dynamic `importlib.import_module()` dispatch, which it
+does not). Manually swept all 24: beyond the 3 fixed today (acclaim_names, sc_lookup; Gates
+NC/nc_ccs_name_search was the 2026-12-16 precedent) and the 4 wiring-not-build gaps above, every
+other module is already registered somewhere -- `ROD_CONFIG` covers 17 of them directly. Three
+(`nc_harris`, `nc_logan_remote`, `nc_logan_blazor`) are registered in `ROD_CONFIG` but deliberately
+disabled by default (a 3rd tuple element `"0"`), covering non-core NC counties (Mecklenburg,
+Carteret, Moore, Davie, Yadkin, Vance, Martin, Cherokee-NC, Bladen, Ashe, Northampton, Warren,
+Swain, Catawba, Cumberland, Union-NC, Cabarrus, Chatham, Sampson, Wilkes) -- gated off on purpose,
+not forgotten, and outside the 18-county core footprint this source hunt targets. `rod/logan_render.py`
+looked orphaned by the same grep (no `from . import logan_render` or dotted-call match) but is
+actually imported directly by `enrichment_spartanburg_rod.py` -- a slower, separate headless-
+browser path for Spartanburg that `rod/sc_lookup.py`'s own module docstring says it was built to
+replace (`sc_lookup.py`: "~25s and one Chromium per owner... the browser is not needed"). No
+genuinely-orphaned ROD reader modules remain beyond what was already fixed today.
+
+## Next: re-ranking toward tens-of-thousands-of-rows sources
+
+Per the owner's follow-up (2026-12-21): after lien_priority's 3 counties land, rank by size using
+`docs/reports/fleet_audit_2026-12-21.md`'s column table rather than continuing county-by-county.
+Columns with NO running loop anywhere, board-wide (not core-footprint-limited): `atty_rod_lien_
+checked` 797,980 cells, `liens` 796,868, `repeat_tax_loss` 669,721, `vacant_lot` 643,418, `atty_
+deed_ref` 563,762, `atty_legal_description` 479,077, `marriage_license` 385,823, `email` 357,580,
+`code_enforcement` 357,493. GIS-attribute-fed columns (beds_baths/sqft/lot_size/assessed_value)
+sit at 1,656,390 cells moving 1k-3k rows/day. `liens`/`atty_rod_lien_checked` look like they may be
+the SAME underlying `raw['rod']`/`raw['liens']` field `enrichment_generic_rod.py` already produces,
+just not running board-wide (ROD_CONFIG only covers ~40 counties with per-county lookup caps) --
+worth checking whether that's a scale-up of existing machinery rather than a new source, before
+assuming a brand-new statewide portal is needed. Not yet investigated past reading the audit table;
+picking this up next once the backfill lands.
