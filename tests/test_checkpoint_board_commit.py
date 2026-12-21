@@ -73,13 +73,17 @@ def test_a_busy_board_lock_is_skipped_cleanly_not_an_error(tmp_path):
     before = origin_head(root)
     (root / "docs" / "run_meta.json").write_text('{"total": 7, "run_time": "t3"}')
 
-    # A real, currently-alive process claiming the lock -- board_lock() checks liveness via
-    # os.kill(pid, 0) (web_artifact.py's _bl_alive), so a fake/dead pid would just be treated
-    # as stale and broken, which would NOT exercise the busy path this test is about.
+    # checkpoint_board_commit.py is a git-only operation; 2026-12-21 it moved off the real
+    # board lock onto its own dedicated git_commit_lock() (board_lock() on a routed docs/
+    # no longer excludes an ordinary writer, so reusing it here would stop giving this real
+    # exclusion against another git_commit_lock holder). A real, currently-alive process
+    # claiming that lock -- git_commit_lock() checks liveness via os.kill(pid, 0), so a fake/
+    # dead pid would just be treated as stale and broken, which would NOT exercise the busy
+    # path this test is about.
     holder = subprocess.Popen(["sleep", "30"])
     try:
         now = int(time.time())
-        lock_dir = root / "logs" / ".board.lock"
+        lock_dir = root / "logs" / ".git_commit.lock"
         lock_dir.mkdir(parents=True)
         (lock_dir / "pid").write_text(f"{holder.pid}\nother_owner\n{now}\n{now}\n21600\nfeed\n")
 

@@ -31,7 +31,7 @@ def main() -> int:
     from foreclosure_scraper.models import PropertyKind
     from foreclosure_scraper.valuation import calc as vcalc, grading as vgrade
 
-    with board_lock(REPO):
+    with board_lock(REPO, exclusive=True):
         board = load_board(DOCS)
         before = [li for li in board
                   if li.property_kind == PropertyKind.LAND

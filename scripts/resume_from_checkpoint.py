@@ -364,7 +364,7 @@ def main() -> int:
     from foreclosure_scraper.web_artifact import BoardLockBusy, BoardMemoryPressure, board_lock
     want = args.phase or ("pre_publish" if args.publish_only else "dot_ocr")
     try:
-        with board_lock(owner="resume_from_checkpoint",
+        with board_lock(owner="resume_from_checkpoint", exclusive=True,
                         max_runtime=int(os.environ.get("FULLRUN_LOCK_MAX_RUNTIME", "259200"))):
             _mark("start", mode="publish-only" if args.publish_only else
                   "enrich-only" if args.enrich_only else "run", phase=m.get("phase"))

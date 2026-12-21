@@ -43,7 +43,7 @@ def main() -> int:
     ap.add_argument("--dry-run", action="store_true")
     args = ap.parse_args()
 
-    lock = contextlib.nullcontext() if args.dry_run else board_lock(REPO, owner="backfill_gis_attrs_full")
+    lock = contextlib.nullcontext() if args.dry_run else board_lock(REPO, owner="backfill_gis_attrs_full", exclusive=True)
     with lock:
         rows = load_board(REPO / "docs")
         print(f"board rows: {len(rows):,}")

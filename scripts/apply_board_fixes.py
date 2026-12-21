@@ -105,7 +105,7 @@ def main() -> int:
 
     from foreclosure_scraper.web_artifact import board_lock, load_board, write_artifact
 
-    lock = board_lock(REPO, owner="apply_board_fixes") if args.apply else contextlib.nullcontext()
+    lock = board_lock(REPO, owner="apply_board_fixes", exclusive=True) if args.apply else contextlib.nullcontext()
     with lock:
         rows = load_board(REPO / "docs")
         n = len(rows)

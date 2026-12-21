@@ -154,7 +154,7 @@ def main() -> int:
         )
         print(f"wrote {slim_parts_block['count']} slim part(s) and {meta_path}")
 
-    with board_lock(REPO, owner="republish_slim_only", wait=args.wait_seconds):
+    with board_lock(REPO, owner="republish_slim_only", wait=args.wait_seconds, exclusive=True):
         _write()
     return 0
 

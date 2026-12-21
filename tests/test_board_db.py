@@ -8,7 +8,11 @@ compare the full row streams.
 from __future__ import annotations
 
 import json
+import os
 import shutil
+import threading
+import time
+from contextlib import contextmanager
 from pathlib import Path
 
 import pytest
@@ -458,3 +462,207 @@ def test_status_alerts_once_the_files_have_been_behind_too_long(boards, capsys):
     assert cli.main(["status", "--alert-after", "30"]) == 1
     err = capsys.readouterr().err
     assert "ALERT" in err and "1 database write(s) behind" in err
+
+
+# --- board_lock() shared/exclusive split on a routed docs/ (2026-12-21) ----------------------
+# Once routed, patch_existing_rows()/append_new_rows() are each one short SQLite transaction
+# and don't need the external lock at all for correctness -- but write_artifact()'s full
+# rewrite (load_board() -> mutate -> write_artifact()) still does, because it is a read-then-
+# replace over a span, not one transaction. So board_lock() on a routed docs/ is not a pass-
+# through: ordinary calls (exclusive=False, the default) take a fast SHARED hold; exclusive=True
+# (full_rewrite/setup/import callers) takes a real EXCLUSIVE hold that blocks new SHARED
+# registrations and drains the live ones before proceeding.
+
+def test_two_shared_board_locks_land_without_the_real_mutex(boards):
+    _, db_docs = boards
+    root = db_docs.parent
+    with wa.board_lock(root, owner="a"), wa.board_lock(root, owner="b"):
+        # neither ordinary (shared) acquisition touched the real mkdir mutex
+        assert not wa.board_lock_dir(root).is_dir()
+        wa.patch_existing_rows({_key(_lead(1)): {"living_sqft": 111}}, {}, docs_dir=db_docs)
+        wa.patch_existing_rows({_key(_lead(2)): {"living_sqft": 222}}, {}, docs_dir=db_docs)
+    rows = {r["source_url"]: r for r in board_db.iter_records()}
+    assert rows[_lead(1).source_url]["living_sqft"] == 111
+    assert rows[_lead(2).source_url]["living_sqft"] == 222
+
+
+@contextmanager
+def _as_unrelated_process():
+    """Simulate a real second OS process for the span of a `with` block: a real one would
+    never see this process's inherited-lock env vars, so hide them for this attempt rather
+    than let the "ancestor already holds it" fast path (meant for a legitimate child of an
+    EXCLUSIVE holder) swallow an unrelated writer. Saves/restores by hand, inside the test's
+    own scope, rather than via monkeypatch: monkeypatch's fixture-teardown restore would run
+    AFTER the outer board_lock() has already done its own legitimate restore-on-exit, and
+    "restoring" a value captured mid-hold would leak a stale env var into later tests."""
+    saved = {k: os.environ.pop(k, None) for k in (wa.BOARD_LOCK_ENV, wa.BOARD_LOCK_TOKEN_ENV)}
+    try:
+        yield
+    finally:
+        for k, v in saved.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+
+
+def test_shared_patch_waits_behind_a_live_exclusive_and_is_not_lost(boards):
+    _, db_docs = boards
+    root = db_docs.parent
+    with wa.board_lock(root, owner="full_rescrape", exclusive=True):
+        with _as_unrelated_process(), pytest.raises(wa.BoardLockBusy):
+            with wa.board_lock(root, owner="patcher", wait=0.0):
+                pass   # a live exclusive must refuse a new shared registration outright
+    # once the exclusive releases, the same patch attempt succeeds and is not lost
+    with wa.board_lock(root, owner="patcher", wait=0.0):
+        wa.patch_existing_rows({_key(_lead(3)): {"living_sqft": 333}}, {}, docs_dir=db_docs)
+    row = next(r for r in board_db.iter_records() if r["source_url"] == _lead(3).source_url)
+    assert row["living_sqft"] == 333
+
+
+def test_exclusive_drains_a_live_shared_holder_before_proceeding(boards):
+    _, db_docs = boards
+    root = db_docs.parent
+    shared_released_at = []
+    exclusive_acquired_at = []
+    shared_entered = threading.Event()
+    release_shared = threading.Event()
+
+    def hold_shared():
+        with wa.board_lock(root, owner="patcher"):
+            shared_entered.set()
+            release_shared.wait(timeout=5)
+            shared_released_at.append(time.monotonic())
+
+    t = threading.Thread(target=hold_shared)
+    t.start()
+    assert shared_entered.wait(timeout=5)
+    exclusive_done = threading.Event()
+
+    def take_exclusive():
+        with wa.board_lock(root, owner="full_rescrape", wait=5.0, exclusive=True):
+            exclusive_acquired_at.append(time.monotonic())
+        exclusive_done.set()
+
+    t2 = threading.Thread(target=take_exclusive)
+    t2.start()
+    time.sleep(0.3)
+    assert not exclusive_done.is_set(), "exclusive must not proceed while a shared holder is live"
+    release_shared.set()
+    t.join(timeout=5)
+    assert exclusive_done.wait(timeout=5)
+    t2.join(timeout=5)
+    assert exclusive_acquired_at[0] >= shared_released_at[0]
+
+
+def test_shared_concurrency_cap_is_enforced(boards, monkeypatch):
+    _, db_docs = boards
+    root = db_docs.parent
+    monkeypatch.setattr(wa, "BOARD_SHARED_WRITERS_MAX", 2)
+    from contextlib import ExitStack
+    with ExitStack() as stack:
+        stack.enter_context(wa.board_lock(root, owner="a"))
+        stack.enter_context(wa.board_lock(root, owner="b"))
+        with pytest.raises(wa.BoardLockBusy):
+            with wa.board_lock(root, owner="c", wait=0.0):
+                pass
+    # cap released along with "a"/"b" on ExitStack exit -- a new shared acquisition now fits
+    with wa.board_lock(root, owner="d", wait=0.0):
+        pass
+
+
+def test_exclusive_on_a_routed_docs_still_behaves_like_the_old_single_lock_for_setup(boards):
+    """setup/import-class callers ask for exclusive=True; confirm it is still the SAME mkdir
+    mutex (second exclusive attempt is refused, not silently shared) so board_lock_describe /
+    stale-break / heartbeat all keep working exactly as before this split."""
+    _, db_docs = boards
+    root = db_docs.parent
+    with wa.board_lock(root, owner="setup", exclusive=True):
+        with _as_unrelated_process(), pytest.raises(wa.BoardLockBusy):
+            with wa.board_lock(root, owner="setup2", wait=0.0, exclusive=True):
+                pass
+
+
+# --- files_lock(): the one race SQLite's own transactions don't cover (export's deferred
+# read doesn't block, or get blocked by, a concurrent writer under WAL) ----------------------
+
+def test_files_lock_serialises_two_concurrent_holders(boards):
+    _, db_docs = boards
+    released_at = []
+    acquired_at = []
+    entered = threading.Event()
+    release = threading.Event()
+
+    def hold():
+        with board_db.files_lock(db_docs):
+            entered.set()
+            release.wait(timeout=5)
+            released_at.append(time.monotonic())
+
+    t = threading.Thread(target=hold)
+    t.start()
+    assert entered.wait(timeout=5)
+    done = threading.Event()
+
+    def take():
+        with board_db.files_lock(db_docs, wait=5.0):
+            acquired_at.append(time.monotonic())
+        done.set()
+
+    t2 = threading.Thread(target=take)
+    t2.start()
+    time.sleep(0.3)
+    assert not done.is_set(), "a second file-writer must wait behind a live one"
+    release.set()
+    t.join(timeout=5)
+    assert done.wait(timeout=5)
+    t2.join(timeout=5)
+    assert acquired_at[0] >= released_at[0]
+
+
+def test_files_lock_times_out_instead_of_hanging_forever(boards):
+    _, db_docs = boards
+    with board_db.files_lock(db_docs):
+        with pytest.raises(TimeoutError):
+            with board_db.files_lock(db_docs, wait=0.05):
+                pass
+
+
+def test_export_concurrent_with_another_export_does_not_interleave_writes(boards):
+    """Two export_to_docs() calls racing on the same docs/ must serialise their actual file
+    writes via files_lock(), not interleave them into a torn board."""
+    _, db_docs = boards
+    real = wa.write_board_stream
+    entered_first = threading.Event()
+    let_first_finish = threading.Event()
+
+    def spy(docs, rows, summary, **kw):
+        entered_first.set()
+        let_first_finish.wait(timeout=5)
+        return real(docs, rows, summary, **kw)
+
+    def run_first():
+        wa.write_board_stream = spy
+        try:
+            board_db.export_to_docs(db_docs)
+        finally:
+            wa.write_board_stream = real
+
+    t = threading.Thread(target=run_first)
+    t.start()
+    assert entered_first.wait(timeout=5)
+    second_done = threading.Event()
+
+    def run_second():
+        board_db.export_to_docs(db_docs)
+        second_done.set()
+
+    t2 = threading.Thread(target=run_second)
+    t2.start()
+    time.sleep(0.3)
+    assert not second_done.is_set(), "the second export must wait behind the first's file write"
+    let_first_finish.set()
+    t.join(timeout=5)
+    t2.join(timeout=5)
+    assert second_done.is_set()
+    assert _rows(db_docs) == list(board_db.iter_records())

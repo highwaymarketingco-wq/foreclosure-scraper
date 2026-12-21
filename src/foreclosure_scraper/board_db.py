@@ -227,6 +227,68 @@ def files_writer():
         _FILE_WRITERS -= 1
 
 
+_FILES_LOCK_DIRNAME = ".board.lock.files"
+_FILES_LOCK_POLL_S = 0.2
+
+
+@contextmanager
+def files_lock(docs: Path | str, wait: float = 120.0):
+    """Cross-process mutex around the one race board_lock()'s new shared/exclusive split does
+    NOT cover: export_to_docs()'s file-write step reads under a DEFERRED (not BEGIN IMMEDIATE)
+    transaction so it never blocks, or is blocked by, concurrent SQLite writers -- correct for
+    letting ordinary routed patches proceed, but it means two file-writers (export vs. export,
+    export vs. full_rewrite's own file-write step) could interleave their actual writes to
+    docs/ and corrupt them. Both call sites take this, narrowly, around just that step; nothing
+    else needs it, since SQLite's own write_txn already serialises everything that touches only
+    the database. Stale-safe (a dead holder's lock is broken), no heartbeat -- both holders'
+    writes are one bounded streamed pass, never a multi-hour job."""
+    d = Path(docs).parent / "logs" / _FILES_LOCK_DIRNAME
+    d.parent.mkdir(parents=True, exist_ok=True)
+    deadline = time.monotonic() + max(0.0, wait)
+    pid_file = d / "pid"
+    while True:
+        try:
+            d.mkdir()
+            pid_file.write_text(f"{os.getpid()}\n{time.time()}\n")
+            break
+        except FileExistsError:
+            pass
+        holder_pid = None
+        try:
+            lines = pid_file.read_text().splitlines()
+            holder_pid = int(lines[0]) if lines else None
+        except (OSError, ValueError, IndexError):
+            pass
+        alive = True
+        if holder_pid is not None:
+            try:
+                os.kill(holder_pid, 0)
+            except ProcessLookupError:
+                alive = False
+            except PermissionError:
+                alive = True
+            except OSError:
+                alive = True
+        if not alive:
+            victim = d.with_name(f"{d.name}.stale.{os.getpid()}")
+            try:
+                os.rename(d, victim)
+            except OSError:
+                pass
+            else:
+                import shutil as _shutil
+                _shutil.rmtree(victim, ignore_errors=True)
+            continue
+        if time.monotonic() >= deadline:
+            raise TimeoutError(f"files_lock {d} held by pid {holder_pid}; timed out after {wait}s")
+        time.sleep(_FILES_LOCK_POLL_S)
+    try:
+        yield
+    finally:
+        import shutil as _shutil
+        _shutil.rmtree(d, ignore_errors=True)
+
+
 def guard_file_write(docs: Path | str, what: str) -> None:
     if _FILE_WRITERS == 0 and routes(docs):
         raise NotRoutedYet(what)
@@ -435,7 +497,7 @@ def full_rewrite(docs: Path | str):
                     f"write_artifact refused: the board database changed since this process "
                     f"read it (write_seq {seen} -> {now}). Writing now would silently revert "
                     f"those writes. Re-run from a fresh load.")
-            with files_writer():
+            with files_writer(), files_lock(docs):
                 yield
             _replace_from_docs(conn, Path(docs))
             _SEEN_SEQ[str(db_path())] = _seq(conn)
@@ -705,7 +767,7 @@ def export_to_docs(docs: Path | str, summary: dict | None = None, *,
         try:
             snap_seq = _seq(conn)  # first read: the snapshot the export streams from
             n = count(conn)
-            with files_writer():
+            with files_writer(), files_lock(docs):
                 stats = wa.write_board_stream(docs, iter_records(conn=conn),
                                               summary or {"notes": "board_db export"},
                                               count=n, event="board_db.exported")

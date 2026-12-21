@@ -130,6 +130,26 @@ BOARD_LOCK_STALE_GRACE = 30 * 60
 BOARD_LOCK_DEFAULT_MAX_RUNTIME = 6 * 3600
 BOARD_LOCK_HEARTBEAT_SECONDS = 60.0
 
+# Shared/exclusive split, 2026-12-21 (the "sc_divorce hang" + lock-decoupling work):
+# once a docs/ is BOARD_DB-routed, patch_existing_rows()/append_new_rows() already don't
+# need mutual exclusion -- SQLite's own write_txn (BEGIN IMMEDIATE + busy_timeout) serialises
+# them in milliseconds. The one real remaining need is full_rewrite()'s lost-update hole: it
+# reads the whole board, computes, then replaces rows, so a patch landing between its read and
+# its write would be silently erased unless ordinary writers are excluded for that whole span.
+# So this is NOT a pass-through: ordinary routed board_lock() calls take a SHARED hold (many at
+# once, near-instant, capped); board_lock(..., exclusive=True) -- used only by the handful of
+# full-rescrape (load_board()+write_artifact()) call sites and by setup/import -- takes a true
+# EXCLUSIVE hold that drains existing shared holders and blocks new ones from registering while
+# it waits and while it runs. Both directories are SIBLINGS of the exclusive lock dir itself
+# (which only exists while actually held), so they persist across exclusive acquire/release.
+# Unrouted docs: exclusive is ignored and behavior is byte-identical to before this change --
+# there is no SQLite transaction backing an unrouted write, so real mutual exclusion is still
+# required for every writer, exactly as always.
+BOARD_LOCK_SHARED_DIRNAME = ".board.lock.shared"
+BOARD_LOCK_PENDING_DIRNAME = ".board.lock.pending"
+BOARD_SHARED_WRITERS_MAX = int(os.environ.get("BOARD_DB_SHARED_WRITERS_MAX", "4"))
+BOARD_SHARED_POLL_S = float(os.environ.get("BOARD_DB_SHARED_POLL_S", "0.2"))
+
 # --- the memory gate (audit O9) --------------------------------------------
 # "Refuse or wait when swap used > 3 GB or free + inactive < 1 GB." Mode:
 #   BOARD_MEM_GATE = warn     (DEFAULT) log the pressure as a job event and proceed
@@ -759,6 +779,110 @@ def _bl_unregister_child(d: Path) -> None:
         pass
 
 
+def board_lock_shared_dir(root: Path | str | None = None) -> Path:
+    return board_lock_dir(root).with_name(BOARD_LOCK_SHARED_DIRNAME)
+
+
+def board_lock_pending_dir(root: Path | str | None = None) -> Path:
+    return board_lock_dir(root).with_name(BOARD_LOCK_PENDING_DIRNAME)
+
+
+def _bl_live_entries(d: Path) -> list[str]:
+    """Names of files in `d` whose pid (text before the first '.') is alive. A dead-pid
+    entry is removed as a side effect -- same staleness convention as _bl_children(), for
+    a directory that can hold several live entries at once (the shared/pending registries)
+    instead of _bl_children()'s single lock-dir-scoped one."""
+    out: list[str] = []
+    try:
+        entries = list(d.iterdir())
+    except OSError:
+        return out
+    for e in entries:
+        pid = _bl_int(e.name.split(".", 1)[0])
+        if pid is not None and _bl_alive(pid):
+            out.append(e.name)
+        else:
+            try:
+                e.unlink()
+            except OSError:
+                pass
+    return out
+
+
+def _bl_shared_blocked(d: Path, root: Path | str | None) -> str:
+    """Why a NEW shared acquisition must wait right now, or "" if it may proceed.
+    A stale (dead-owner/expired) exclusive lock does not block -- only a live one does;
+    breaking a stale lock is the exclusive side's job, and a shared acquirer that waited
+    on an abandoned lock forever would defeat the whole point of this split."""
+    if d.is_dir() and _bl_stale_reason(d) is None:
+        pid, holder = _bl_owner(d)
+        return f"exclusive held by {holder or 'unknown'} (pid {pid})"
+    if _bl_live_entries(board_lock_pending_dir(root)):
+        return "exclusive pending"
+    return ""
+
+
+def _bl_acquire_shared(root: Path | str | None, owner: str, wait: float) -> str:
+    """Register as a shared (ordinary routed writer) holder. Near-instant in the common
+    case: one directory listing, one file write, no sleep. Raises BoardLockBusy, same as
+    the exclusive path, once `wait` elapses with no opening."""
+    d = board_lock_dir(root)
+    shared_dir = board_lock_shared_dir(root)
+    shared_dir.mkdir(parents=True, exist_ok=True)
+    token = f"{os.getpid()}.{uuid.uuid4().hex[:8]}"
+    deadline = time.monotonic() + max(0.0, wait)
+    while True:
+        reason = _bl_shared_blocked(d, root)
+        if not reason:
+            live = _bl_live_entries(shared_dir)
+            if len(live) < BOARD_SHARED_WRITERS_MAX:
+                (shared_dir / token).write_text(str(os.getpid()))
+                return token
+            reason = f"shared cap reached ({len(live)}/{BOARD_SHARED_WRITERS_MAX})"
+        if time.monotonic() >= deadline:
+            _bl_event("shared_skip", root=root, owner=owner, reason=reason)
+            raise BoardLockBusy(d, None, reason, detail=reason)
+        time.sleep(BOARD_SHARED_POLL_S)
+
+
+def _bl_release_shared(root: Path | str | None, token: str) -> None:
+    try:
+        (board_lock_shared_dir(root) / token).unlink()
+    except OSError:
+        pass
+
+
+def _bl_mark_pending(root: Path | str | None, token: str) -> None:
+    pd = board_lock_pending_dir(root)
+    pd.mkdir(parents=True, exist_ok=True)
+    (pd / token).write_text(str(os.getpid()))
+
+
+def _bl_unmark_pending(root: Path | str | None, token: str) -> None:
+    try:
+        (board_lock_pending_dir(root) / token).unlink()
+    except OSError:
+        pass
+
+
+def _bl_drain_shared(root: Path | str | None, deadline: float, owner: str) -> None:
+    """Block a (now-acquired) exclusive holder until every live shared holder has
+    released, or `deadline` passes. Called only after the real mutex is already ours, so
+    no NEW exclusive can race in here; _bl_mark_pending() (called before we even tried the
+    mutex) already stopped new shared registrations from starting."""
+    shared_dir = board_lock_shared_dir(root)
+    while True:
+        live = _bl_live_entries(shared_dir)
+        if not live:
+            return
+        if time.monotonic() >= deadline:
+            _bl_event("exclusive_drain_timeout", root=root, owner=owner, live=len(live))
+            raise BoardLockBusy(board_lock_dir(root), None,
+                                f"{len(live)} shared holder(s) did not drain",
+                                detail=f"{len(live)} shared holder(s) still active")
+        time.sleep(BOARD_SHARED_POLL_S)
+
+
 def _bl_stale_reason(d: Path, now: float | None = None) -> str | None:
     """None when the lock is healthy, else why it should be broken:
 
@@ -959,7 +1083,7 @@ def board_memory_gate(owner: str = "", mode: str | None = None,
 @contextmanager
 def board_lock(root: Path | str | None = None, owner: str = "",
                wait: float = 0.0, poll: float = 5.0,
-               max_runtime: float | None = None):
+               max_runtime: float | None = None, exclusive: bool = False):
     """Hold the board-writer lock for the WHOLE load -> mutate -> write span.
 
         with board_lock(owner="patch_vision_gemini"):
@@ -977,6 +1101,20 @@ def board_lock(root: Path | str | None = None, owner: str = "",
     the break is logged: the hung holder is then fenced out of write_artifact by
     the lock token. Pass a larger `max_runtime` for a job that legitimately runs
     longer.
+
+    `exclusive`: when the bound docs/ is BOARD_DB-routed, an ordinary call (the
+    default, `exclusive=False`) takes a cheap SHARED hold instead of this real
+    mutex -- correct because a routed patch/append is already a single short
+    SQLite transaction, serialised by the database itself. Pass `exclusive=True`
+    only for a load-the-whole-board -> mutate -> write_artifact() span, or for
+    setup/import: those read-then-replace a consistent snapshot, so a routed
+    patch landing in the middle would be silently erased unless ordinary writers
+    are excluded for the whole span, exactly as `exclusive=True` does (drains
+    live shared holders before proceeding, and blocks new ones from registering
+    until this call releases). On an UNROUTED docs/, `exclusive` is ignored --
+    there is no database transaction backing an unrouted write, so every call
+    takes the same real mutex it always has, byte-identical to before this
+    parameter existed.
     """
     d = board_lock_dir(root)
     if os.environ.get(BOARD_LOCK_ENV) == str(d):
@@ -998,10 +1136,118 @@ def board_lock(root: Path | str | None = None, owner: str = "",
     d.parent.mkdir(parents=True, exist_ok=True)
     _root = d.parent.parent
     board_memory_gate(owner, root=_root)
+    routed = _board_db.routes(_root / "docs")
+
+    if routed and not exclusive:
+        # SHARED: fast, capped, no real mutex touched at all.
+        token = _bl_acquire_shared(_root, owner, wait)
+        try:
+            yield d
+        finally:
+            _bl_release_shared(_root, token)
+        return
+
+    # EXCLUSIVE path (always, for an unrouted docs/; on request, for a routed one).
     deadline = time.monotonic() + max(0.0, wait)
     token = uuid.uuid4().hex
     maxrt = int(max_runtime or os.environ.get("BOARD_LOCK_MAX_RUNTIME")
                 or BOARD_LOCK_DEFAULT_MAX_RUNTIME)
+    pending_token = f"{os.getpid()}.{uuid.uuid4().hex[:8]}" if routed else None
+    if pending_token is not None:
+        # Mark pending BEFORE even trying the mutex: a continuous stream of new shared
+        # registrations must stop as soon as an exclusive is waiting, not only once it
+        # has actually won the mutex, or a busy board could starve it indefinitely.
+        _bl_mark_pending(_root, pending_token)
+    try:
+        while True:
+            if _bl_try_mkdir(d, owner, maxrt, token):
+                break
+            info = _bl_info(d)
+            if info["pid"] is None:
+                time.sleep(BOARD_LOCK_PID_GRACE)
+                info = _bl_info(d)
+            pid, holder = info["pid"], info["owner"]
+            reason = _bl_stale_reason(d)
+            if reason:
+                log.warning("board_lock.stale_break", path=str(d), reason=reason,
+                            dead_pid=pid, prior_owner=holder)
+                _bl_event("lock_break", root=_root, owner=owner, prior_owner=holder,
+                          prior_pid=pid, reason=reason, detail=board_lock_describe(d))
+                if _bl_break(d, pid, force=(reason == "expired")):
+                    continue
+            if time.monotonic() >= deadline:
+                _bl_event("lock_skip", root=_root, owner=owner, holder=holder, holder_pid=pid,
+                          detail=board_lock_describe(d))
+                raise BoardLockBusy(d, pid, holder, board_lock_describe(d))
+            time.sleep(max(0.1, poll))
+        if routed:
+            _bl_drain_shared(_root, deadline, owner)
+        prior = os.environ.get(BOARD_LOCK_ENV)
+        prior_tok = os.environ.get(BOARD_LOCK_TOKEN_ENV)
+        os.environ[BOARD_LOCK_ENV] = str(d)
+        os.environ[BOARD_LOCK_TOKEN_ENV] = token
+        hb = _Heartbeat(d, owner, int(time.time()), maxrt, token,
+                        float(os.environ.get("BOARD_LOCK_HEARTBEAT_S", BOARD_LOCK_HEARTBEAT_SECONDS)))
+        hb.start()
+        try:
+            yield d
+        finally:
+            hb.stop()
+            for env, was in ((BOARD_LOCK_ENV, prior), (BOARD_LOCK_TOKEN_ENV, prior_tok)):
+                if was is None:
+                    os.environ.pop(env, None)
+                else:
+                    os.environ[env] = was
+            # Only remove the lock if it is still OURS: an expired lock that another
+            # job broke and re-took must not be deleted out from under it.
+            if _bl_info(d)["token"] == token:
+                shutil.rmtree(d, ignore_errors=True)
+    finally:
+        if pending_token is not None:
+            _bl_unmark_pending(_root, pending_token)
+
+
+GIT_COMMIT_LOCK_DIRNAME = ".git_commit.lock"
+GIT_COMMIT_LOCK_ENV = "FORECLOSURE_GIT_COMMIT_LOCK_HELD"
+GIT_COMMIT_LOCK_TOKEN_ENV = "FORECLOSURE_GIT_COMMIT_LOCK_TOKEN"
+
+
+def git_commit_lock_dir(root: Path | str | None = None) -> Path:
+    return board_lock_dir(root).with_name(GIT_COMMIT_LOCK_DIRNAME)
+
+
+@contextmanager
+def git_commit_lock(root: Path | str | None = None, owner: str = "",
+                    wait: float = 0.0, poll: float = 5.0, max_runtime: float | None = None):
+    """A dedicated mutex for git working-tree operations (a commit, a rebase) that are not
+    themselves board writes -- checkpoint_board_commit.py, verification_ledger's publish/
+    merge, sos_agent_refresh's commit/rebase -- but have historically taken board_lock() to
+    avoid colliding with each other and with a board writer rewriting the working tree mid-
+    commit. 2026-12-21: board_lock() on a routed docs/ no longer excludes an ordinary writer
+    (see its own docstring) -- reusing it here would stop giving these operations the real
+    exclusion they still need against EACH OTHER, so they get this separate lock instead,
+    decoupled entirely from board/file-writer concerns. Same on-disk mechanics as
+    board_lock()'s always-exclusive mode (same pid-file format, the same stale-break and
+    heartbeat machinery), just a different, independent directory -- so this lock and the
+    board lock never contend with, or get confused for, each other."""
+    d = git_commit_lock_dir(root)
+    if os.environ.get(GIT_COMMIT_LOCK_ENV) == str(d):
+        tok = os.environ.get(GIT_COMMIT_LOCK_TOKEN_ENV)
+        if tok and _bl_info(d)["token"] != tok:
+            raise BoardLockLost(
+                f"the git commit lock {d} this process inherited was broken as stale "
+                f"and is now held by someone else; refusing to proceed")
+        _bl_register_child(d, owner)
+        try:
+            yield d
+        finally:
+            _bl_unregister_child(d)
+        return
+    owner = owner or Path(sys.argv[0] or "python").name or "python"
+    d.parent.mkdir(parents=True, exist_ok=True)
+    deadline = time.monotonic() + max(0.0, wait)
+    token = uuid.uuid4().hex
+    maxrt = int(max_runtime or BOARD_LOCK_DEFAULT_MAX_RUNTIME)
     while True:
         if _bl_try_mkdir(d, owner, maxrt, token):
             break
@@ -1012,21 +1258,21 @@ def board_lock(root: Path | str | None = None, owner: str = "",
         pid, holder = info["pid"], info["owner"]
         reason = _bl_stale_reason(d)
         if reason:
-            log.warning("board_lock.stale_break", path=str(d), reason=reason,
+            log.warning("git_commit_lock.stale_break", path=str(d), reason=reason,
                         dead_pid=pid, prior_owner=holder)
-            _bl_event("lock_break", root=_root, owner=owner, prior_owner=holder, prior_pid=pid,
-                      reason=reason, detail=board_lock_describe(d))
+            _bl_event("git_lock_break", root=root, owner=owner, prior_owner=holder,
+                      prior_pid=pid, reason=reason, detail=board_lock_describe(d))
             if _bl_break(d, pid, force=(reason == "expired")):
                 continue
         if time.monotonic() >= deadline:
-            _bl_event("lock_skip", root=_root, owner=owner, holder=holder, holder_pid=pid,
+            _bl_event("git_lock_skip", root=root, owner=owner, holder=holder, holder_pid=pid,
                       detail=board_lock_describe(d))
             raise BoardLockBusy(d, pid, holder, board_lock_describe(d))
         time.sleep(max(0.1, poll))
-    prior = os.environ.get(BOARD_LOCK_ENV)
-    prior_tok = os.environ.get(BOARD_LOCK_TOKEN_ENV)
-    os.environ[BOARD_LOCK_ENV] = str(d)
-    os.environ[BOARD_LOCK_TOKEN_ENV] = token
+    prior = os.environ.get(GIT_COMMIT_LOCK_ENV)
+    prior_tok = os.environ.get(GIT_COMMIT_LOCK_TOKEN_ENV)
+    os.environ[GIT_COMMIT_LOCK_ENV] = str(d)
+    os.environ[GIT_COMMIT_LOCK_TOKEN_ENV] = token
     hb = _Heartbeat(d, owner, int(time.time()), maxrt, token,
                     float(os.environ.get("BOARD_LOCK_HEARTBEAT_S", BOARD_LOCK_HEARTBEAT_SECONDS)))
     hb.start()
@@ -1034,13 +1280,11 @@ def board_lock(root: Path | str | None = None, owner: str = "",
         yield d
     finally:
         hb.stop()
-        for env, was in ((BOARD_LOCK_ENV, prior), (BOARD_LOCK_TOKEN_ENV, prior_tok)):
+        for env, was in ((GIT_COMMIT_LOCK_ENV, prior), (GIT_COMMIT_LOCK_TOKEN_ENV, prior_tok)):
             if was is None:
                 os.environ.pop(env, None)
             else:
                 os.environ[env] = was
-        # Only remove the lock if it is still OURS: an expired lock that another
-        # job broke and re-took must not be deleted out from under it.
         if _bl_info(d)["token"] == token:
             shutil.rmtree(d, ignore_errors=True)
 

@@ -701,18 +701,21 @@ def test_board_writers_do_not_read_past_the_sidecar():
 
 def test_the_scheduled_board_writers_all_take_the_lock():
     """Every entry point that can hold a board while another job wants it."""
-    # sos_agent_refresh.sh/.py are not board writers since 2026-10-05 (Mac -> VM hand-off);
-    # the .py still takes the lock, briefly, around its git commit + rebase.
     for rel in ("scripts/run_local.sh", "scripts/run_daily_vision.sh",
                 "scripts/lrcpwa_refresh.sh", "scripts/ingest_saved.sh"):
         src = (REPO / rel).read_text()
         assert "board_lock_acquire" in src, f"{rel} does not take the board lock"
         assert "board_lock_release" in src, f"{rel} never releases the board lock"
     for rel in ("scripts/patch_vision_gemini.py", "scripts/recompute_valuation.py",
-                "scripts/lrcpwa_refresh.py", "scripts/sos_agent_refresh.py",
+                "scripts/lrcpwa_refresh.py",
                 "scripts/patch_court_detail.py", "scripts/patch_owner_mailing.py",
                 "scripts/patch_distress_score.py", "scripts/patch_listings.py",
                 "scripts/patch_run_scrapers.py", "scripts/retry_vision.py"):
         assert "board_lock(" in (REPO / rel).read_text(), (
             f"{rel} writes the board without taking the lock"
         )
+    # sos_agent_refresh.sh/.py are not board writers since 2026-10-05 (Mac -> VM hand-off).
+    # The .py briefly excludes concurrent git commit + rebase, but 2026-12-21 that moved off
+    # the real board lock onto its own dedicated git_commit_lock() (board_lock() on a routed
+    # docs/ no longer excludes an ordinary writer, so this op needs its own real exclusion).
+    assert "git_commit_lock(" in (REPO / "scripts/sos_agent_refresh.py").read_text()

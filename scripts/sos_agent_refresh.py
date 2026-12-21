@@ -181,13 +181,13 @@ def publish(message: str) -> tuple[str, str]:
     The commit and the rebase run under the board lock (they rewrite the working tree, the
     same reason scripts/publish_helper.sh re-takes it for its rebase); the fetch and the push
     run outside it."""
-    from foreclosure_scraper.web_artifact import BoardLockBusy, board_lock
+    from foreclosure_scraper.web_artifact import BoardLockBusy, git_commit_lock
 
     rel = str(HANDOFF.relative_to(REPO))
     wait = float(os.environ.get("SOS_GIT_LOCK_WAIT", "600"))
     committed = False
     try:
-        with board_lock(REPO, owner="sos_agent_refresh.git", wait=wait, max_runtime=900):
+        with git_commit_lock(REPO, owner="sos_agent_refresh.git", wait=wait, max_runtime=900):
             _git("add", "--", rel)
             rc, _ = _git("diff", "--cached", "--quiet", "--", rel)
             if rc != 0:
@@ -206,7 +206,7 @@ def publish(message: str) -> tuple[str, str]:
     last = ""
     for attempt in range(3):
         try:
-            with board_lock(REPO, owner="sos_agent_refresh.rebase", wait=wait, max_runtime=900):
+            with git_commit_lock(REPO, owner="sos_agent_refresh.rebase", wait=wait, max_runtime=900):
                 # Added 2026-11-29: this is the ORIGINAL confirmed incident (this exact call,
                 # 2026-11-28 ~19:29) -- see verification.ledger._board_payload_dirty's own
                 # docstring for the full mechanism. Skip the rebase this attempt rather than

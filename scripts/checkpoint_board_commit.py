@@ -67,13 +67,13 @@ def run_checkpoint(root: str, wait: float = 0.0) -> int:
     """The whole checkpoint: stage the board, commit if anything staged, push unless deferred.
     Takes `root` explicitly (rather than reading the module-level REPO) so tests can point it
     at a throwaway repo -- the same shape tests/test_publish_py.py already uses for push_with_retries."""
-    from foreclosure_scraper.web_artifact import board_lock, BoardLockBusy
+    from foreclosure_scraper.web_artifact import git_commit_lock, BoardLockBusy
     from foreclosure_scraper.publish import (
         manifest_pathspec, parts_pathspec, push_deferred, push_with_retries,
     )
 
     try:
-        with board_lock(root, owner="checkpoint_board_commit", wait=wait):
+        with git_commit_lock(root, owner="checkpoint_board_commit", wait=wait):
             # Mirrors daily_api_refresh.py's own publish step exactly (same conditional
             # exists-or-tracked gating -- a pathspec matching nothing makes `git add` exit
             # 128 and stage NOTHING AT ALL, so each optional path is checked before it is

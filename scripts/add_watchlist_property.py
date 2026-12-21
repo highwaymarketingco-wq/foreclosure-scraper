@@ -147,7 +147,7 @@ def main() -> int:
         print("DRY RUN — not writing.")
         return 0
 
-    with board_lock(owner="add_watchlist_property"):
+    with board_lock(owner="add_watchlist_property", exclusive=True):
         existing = load_board(DOCS)
         print(f"existing dashboard: {len(existing)}")
         _pre = len(existing) + len(fresh)

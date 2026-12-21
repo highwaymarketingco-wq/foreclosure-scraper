@@ -81,7 +81,7 @@ def main() -> int:
     side = merge.load_sidecar()
     print(f"sidecar entries: {len(side):,}")
 
-    lock = contextlib.nullcontext() if args.dry_run else board_lock(REPO, owner="apply_pending_board_fills")
+    lock = contextlib.nullcontext() if args.dry_run else board_lock(REPO, owner="apply_pending_board_fills", exclusive=True)
     with lock:
         listings = load_board(REPO / "docs")
         before = len(listings)
