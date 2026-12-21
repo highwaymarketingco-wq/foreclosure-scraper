@@ -8,12 +8,12 @@
   "unconfirmed": 299,
   "wall": 0
  },
- "generated_at": "2026-12-21T15:24:03Z",
+ "generated_at": "2026-12-21T16:46:59Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-21T15:24:03Z",
+  "at": "2026-12-21T16:46:59Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
@@ -22,10 +22,10 @@
    "errors": {},
    "requests": {
     "devsvcs.gastonianc.gov": 232,
-    "gis.buncombecounty.org": 10,
+    "gis.buncombecounty.org": 11,
     "gis.rutherfordcountync.gov": 40,
     "gisweb.hendersoncountync.gov": 1,
-    "portal-nc.tylertech.cloud": 41,
+    "portal-nc.tylertech.cloud": 34,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
     "roster:cherokee-so-sc.zuercherportal.com": 1,
@@ -37,7 +37,7 @@
     "roster:pickens-so-sc.zuercherportal.com": 1,
     "roster:rowancountync.policetocitizen.com": 1,
     "roster:union-so-sc.zuercherportal.com": 1,
-    "services.nconemap.gov": 51,
+    "services.nconemap.gov": 49,
     "services1.arcgis.com": 45,
     "tax.buncombenc.gov": 2,
     "vt.ncsbe.gov": 9,
@@ -46,17 +46,17 @@
   },
   "result": {
    "checked": 50,
-   "confirmed": 1,
-   "stale": 3,
+   "confirmed": 3,
+   "stale": 1,
    "unconfirmed": 46
   },
-  "seconds": 1858,
+  "seconds": 1733,
   "selection": {
    "applies": 974,
    "due_retry": 184,
-   "due_ttl": 324,
+   "due_ttl": 316,
    "not_due_retry": 20,
-   "not_due_ttl": 446,
+   "not_due_ttl": 454,
    "same_property_queued": 2
   },
   "source": null,
@@ -68,10 +68,10 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 2073579,
+   "bytes": 2073575,
    "file": "000.json",
    "rows": 1264,
-   "sha256": "5d81fd16f67c62186e60b2694dc87383b16222f8743df4454a2e1df973be5666"
+   "sha256": "1db9210d9b17598f7b88d48ff6987756294947f2281032554e4000c460334fb7"
   }
  ],
  "signal": "jail_booking",
