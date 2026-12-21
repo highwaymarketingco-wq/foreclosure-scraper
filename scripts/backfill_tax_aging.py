@@ -56,9 +56,11 @@ Two-pass design:
   county's light Listings, run the REAL enrich_tax_owed() unmodified (same
   "don't re-derive the production function" discipline backfill_tax_aging_
   surfaced.py already established), diff before/after 'tax_owed', stage
-  patches keyed by dedupe_key with the SAME collision guard as before (now
-  computed per-county, which is equivalent to global since dedupe_key()
-  includes county -- two rows in different counties can never collide).
+  patches keyed by dedupe_key with a collision guard counted over the WHOLE
+  board in Pass A (board_key_counts): a key carried by more than one board row
+  is never patched. It was counted per county until 2026-12-21, on the wrong
+  assumption that every key includes the county (addr:, url: and case: keys
+  do not).
   Patches accumulate in one dict across all counties (patches are tiny --
   one dedupe_key + one tax_owed sub-dict -- nothing like holding full rows)
   and are written at the end via patch_existing_rows() in CHECKPOINT_EVERY
@@ -106,6 +108,17 @@ _LIGHT_FIELDS = ("state", "county", "parcel_id", "street_address", "zip_code",
                   "case_number", "source_url", "listing_type", "source", "raw")
 
 CHECKPOINT_EVERY = 20_000  # rows between patch_existing_rows() writes
+
+
+def _row_key(rec: dict) -> str | None:
+    """dedupe_key() of a board row dict, or None when it is too malformed to key (such a row
+    is simply unpatchable). The one place both the board-wide count and the patch key come
+    from, so they cannot disagree."""
+    from foreclosure_scraper.models import Listing
+    try:
+        return Listing.model_construct(**{k: rec.get(k) for k in _LIGHT_FIELDS}).dedupe_key()
+    except Exception:  # noqa: BLE001
+        return None
 
 
 def _year_of(li) -> int | None:
@@ -198,9 +211,20 @@ def main() -> int:
             # county file; the cost is disk, not memory, and disk is not the scarce resource here
             # (135GB+ free on this VM vs. the 18GB+ single-process RSS that forced an emergency
             # kill under the whole-board-in-RAM approach).
+            # How many board rows carry each dedupe_key(), counted over the WHOLE board. The
+            # collision guard below used to count per county, on the stated assumption that a
+            # key always includes the county. addr:<street>|<zip>, url:<page> and case: keys do
+            # not: two rows in different county buckets can share one. patch_existing_rows()
+            # then either refused the patch every pass (url: keys, unsafe identity) or wrote one
+            # row's tax_owed onto both rows, and the next pass wrote the other row's back
+            # (VM3 2026-12-21: the same 4 patches staged on 187 passes in a row).
+            board_key_counts: collections.Counter = collections.Counter()
             try:
                 for rec in iter_board_rows(DOCS / "listings.json.gz"):
                     total_rows += 1
+                    key = _row_key(rec)
+                    if key is not None:
+                        board_key_counts[key] += 1
                     raw = rec.get("raw")
                     if not isinstance(raw, dict):
                         continue
@@ -252,13 +276,9 @@ def main() -> int:
                 for rec in recs:
                     li = Listing.model_construct(**{k: rec.get(k) for k in _LIGHT_FIELDS})
                     board.append(li)
-                    try:
-                        keys.append(li.dedupe_key())
-                    except Exception:  # noqa: BLE001 - too malformed to key, simply unpatchable
-                        keys.append(None)
+                    keys.append(_row_key(rec))
                     to = li.raw.get("tax_owed") if isinstance(li.raw, dict) else None
                     before_tax_owed.append(dict(to) if isinstance(to, dict) else None)
-                key_counts = collections.Counter(k for k in keys if k is not None)
 
                 # BEFORE stats, including footprint -- must run before enrich_tax_owed() mutates
                 # li.raw['tax_owed'] in place, since this is the only point li's own _year_of()
@@ -280,7 +300,7 @@ def main() -> int:
                             continue
                         if key is None:
                             continue
-                        if key_counts[key] > 1:
+                        if board_key_counts[key] > 1:
                             collisions += 1
                             continue
                         patches[key] = {"raw": {"tax_owed": new_to}}

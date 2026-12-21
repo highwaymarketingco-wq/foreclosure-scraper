@@ -844,3 +844,45 @@ def test_plist_templates_are_valid_and_reorder_the_day():
     assert len(sched["weekly"]) == 2
     installed = list((REPO / "deploy" / "mac" / "installed-2026-09-21").glob("*.plist"))
     assert len(installed) == 5, "the five installed plists must be recorded verbatim in the repo"
+
+
+# ===========================================================================
+# board_db_publish.sh: queues for the board lock instead of looking once
+# ===========================================================================
+
+def _publish_env(root, tmp_path):
+    marker = tmp_path / "published"
+    env = make_env(root, {"BOARD_DB": str(tmp_path / "board.db"), "BOARD_DB_PYTHON": "/usr/bin/true"})
+    return env, marker
+
+
+def test_board_db_publish_waits_out_a_lock_holder_by_default(tmp_path):
+    """VM3 2026-12-21: with a wait of 0 this job lost the lock to backfills that restart every
+    few seconds (84 skipped runs in a row; docs/ 6+ hours behind the database)."""
+    root = make_repo(tmp_path)
+    env, marker = _publish_env(root, tmp_path)
+    holder = subprocess.Popen(["/bin/sh", "-c", f'. "{root}/scripts/board_lock.sh"; '
+                               f'board_lock_acquire "{root}" backfill 0 120 && echo HOLDING && sleep 6; '
+                               f'board_lock_release'], stdout=subprocess.PIPE, text=True, env=env)
+    assert holder.stdout.readline().strip() == "HOLDING"
+    out = subprocess.run(["sh", str(root / "scripts" / "board_db_publish.sh"), "--", "touch", str(marker)],
+                         capture_output=True, text=True, env=env, timeout=60)
+    holder.wait()
+    assert out.returncode == 0, out.stderr
+    assert marker.exists()
+    assert not (root / "logs" / ".board.lock").exists()
+
+
+def test_board_db_publish_wait_zero_still_skips_with_75(tmp_path):
+    root = make_repo(tmp_path)
+    env, marker = _publish_env(root, tmp_path)
+    d = root / "logs" / ".board.lock"
+    d.mkdir(parents=True)
+    now = int(time.time())
+    (d / "pid").write_text(f"{os.getpid()}\nother\n{now}\n{now}\n3600\nT\n")
+    for extra_args, extra_env in ((["--wait", "0"], {}), ([], {"BOARD_DB_PUBLISH_WAIT": "0"})):
+        out = subprocess.run(["sh", str(root / "scripts" / "board_db_publish.sh"), *extra_args,
+                              "--", "touch", str(marker)],
+                             capture_output=True, text=True, env={**env, **extra_env}, timeout=30)
+        assert out.returncode == 75 and "board-writer active" in out.stderr
+        assert not marker.exists()
