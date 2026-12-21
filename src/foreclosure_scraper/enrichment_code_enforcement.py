@@ -208,6 +208,65 @@ def _street_keywords(s: str) -> str:
     return stripped.strip().replace("'", "")
 
 
+#: ArcGIS rows asked for per query. A reply this long may be cut off, so "no match among them"
+#: is not "no case here".
+_RESULT_CAP = 10
+
+#: Why the most recent enrich_with_code_enforcement() call left a listing unanswered, by
+#: id(listing). Read by backfill scripts so they can record the row instead of re-asking it.
+UNANSWERED_REASONS: dict[int, str] = {}
+
+_DIR_TYPE_WORDS = frozenset(
+    "N S E W NE NW SE SW NORTH SOUTH EAST WEST ST STREET RD ROAD AVE AV AVENUE DR DRIVE LN LANE "
+    "CT COURT BLVD BV BOULEVARD HWY HIGHWAY PL PLACE WAY TRL TRAIL PKWY PARKWAY CIR CR CIRCLE "
+    "TER TERRACE".split())
+_UNIT_WORDS = frozenset("APT UNIT STE SUITE LOT BLDG".split())
+
+
+def _house_number(addr: Any) -> str:
+    m = re.match(r"\s*(\d+)", str(addr or ""))
+    return m.group(1) if m else ""
+
+
+def _addr_words(addr: Any) -> list[str]:
+    """Upper-case words of an address after its house number, punctuation removed
+    ("BROWNE'S" -> "BROWNES"), cut at the first comma and at a unit marker."""
+    body = re.sub(r"^\s*\d+\s*", "", str(addr or "")).split(",")[0]
+    out: list[str] = []
+    for w in body.upper().split():
+        w = re.sub(r"[^A-Z0-9]", "", w)
+        if not w:
+            continue
+        if w in _UNIT_WORDS:
+            break
+        out.append(w)
+    return out
+
+
+def _street_name_words(addr: Any) -> list[str]:
+    """The words that NAME the street: directions, street types and numbers dropped. A street
+    named for a direction or type ("South Blvd") keeps its first word."""
+    words = _addr_words(addr)
+    name = [w for w in words if w not in _DIR_TYPE_WORDS and not w.isdigit()]
+    return name or words[:1]
+
+
+def _address_match(li: Listing, feat: dict, cfg: dict) -> bool:
+    """True only when the city's record is for THIS address: same house number and every word
+    of the street's name present. A tag must never rest on the search keyword alone: the
+    keyword for "626 QUEEN CHARLOTTE'S CT" is "CHARLOTTE", which every Charlotte address
+    contains (2026-12-21)."""
+    num = _house_number(li.street_address)
+    name = _street_name_words(li.street_address)
+    if not num or not name:
+        return False
+    rec = _pick(feat.get("attributes", {}) or {}, cfg["addr_fields"])
+    if not rec or _house_number(rec) != num:
+        return False
+    rec_words = _addr_words(rec)
+    return all(w in rec_words for w in name)
+
+
 #: A city's own compound status text (e.g. Wake County's "Closed - VIO Resolved",
 #: "Closed – Inconclusive ", "Void") is still closed-equivalent even though it is not
 #: byte-identical to the bare "closed"/"resolved" this module originally checked for -- an
@@ -342,12 +401,19 @@ async def enrich_with_code_enforcement(listings: list[Listing]) -> None:
         log.info("code_enf.no_targets")
         return
 
+    UNANSWERED_REASONS.clear()
     sem = asyncio.Semaphore(4)
     counts = {"queried": 0, "tagged": 0, "violations_found": 0,
               "severe_queried": 0, "severe_tagged": 0}
 
     async def one(li: Listing, cfg: dict) -> None:
         async with sem:
+            if not _house_number(li.street_address):
+                # no house number: no record can be tied to this row, and a street-wide
+                # answer says nothing about it
+                UNANSWERED_REASONS[id(li)] = ("no house number" if li.street_address
+                                              else "no street_address")
+                return
             feats = await _fetch_violations_for_listing(c, li, cfg)
             counts["queried"] += 1
             if feats is None:
@@ -355,8 +421,13 @@ async def enrich_with_code_enforcement(listings: list[Listing]) -> None:
             if not feats:
                 _clear_stale_block(li, counts)
                 return
-            real_hits = _proximity_filter(li, feats)
+            real_hits = [f for f in feats if _address_match(li, f, cfg)]
             if not real_hits:
+                if len(feats) >= _RESULT_CAP:
+                    # the reply was cut off at the cap and none of it is this address: the
+                    # city may still hold a case here, so neither tag nor clear
+                    UNANSWERED_REASONS[id(li)] = "too many results for keyword"
+                    return
                 _clear_stale_block(li, counts)
                 return
 
@@ -416,11 +487,13 @@ async def enrich_with_code_enforcement(listings: list[Listing]) -> None:
         row (from a different producer, or if charlotte_open_data.py's own scrape ever lags)
         that this generic, recurring enrichment pass (scripts/enrich_board.py) checks."""
         async with sem:
+            if not _house_number(li.street_address):
+                return
             feats = await _fetch_violations_for_listing(c, li, cfg)
             counts["severe_queried"] += 1
             if not feats:
                 return
-            real_hits = _proximity_filter(li, feats)
+            real_hits = [f for f in feats if _address_match(li, f, cfg)]
             if not real_hits:
                 return
             if not isinstance(li.raw, dict):

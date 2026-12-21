@@ -99,12 +99,16 @@ def _dedupe_key(rec: dict) -> Optional[str]:
 UNANSWERED = REPO / "data" / "backfill_meck_code_enforcement_unanswered.jsonl"
 #: days before a recorded row is tried again, by reason. A row with no usable address will not
 #: grow one soon; a failed query may be a short outage.
-RETRY_DAYS = {"no street_address": 30, "address gives no search keyword": 30, "query failed": 1}
+RETRY_DAYS = {"no street_address": 30, "address gives no search keyword": 30,
+              "no house number": 30, "too many results for keyword": 30, "query failed": 1}
 
 
 def unanswered_reason(li: Listing) -> str:
     """Why enrich_with_code_enforcement() left this row with no answer."""
-    from foreclosure_scraper.enrichment_code_enforcement import _street_keywords
+    from foreclosure_scraper.enrichment_code_enforcement import (
+        UNANSWERED_REASONS, _street_keywords)
+    if id(li) in UNANSWERED_REASONS:
+        return UNANSWERED_REASONS[id(li)]
     if not li.street_address:
         return "no street_address"
     if not _street_keywords(li.street_address):
