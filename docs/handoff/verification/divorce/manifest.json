@@ -3,17 +3,17 @@
  "counts": {
   "confirmed": 0,
   "refuted": 0,
-  "rows": 16297,
+  "rows": 16347,
   "stale": 0,
   "unconfirmed": 0,
-  "wall": 16297
+  "wall": 16347
  },
- "generated_at": "2026-12-21T13:02:19Z",
+ "generated_at": "2026-12-21T13:44:45Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-21T13:02:18Z",
+  "at": "2026-12-21T13:44:45Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
@@ -22,10 +22,10 @@
    "errors": {},
    "requests": {
     "devsvcs.gastonianc.gov": 232,
+    "gis.berkeleycountysc.gov": 74,
     "gis.buncombecounty.org": 10,
-    "gis.rutherfordcountync.gov": 39,
     "gisweb.hendersoncountync.gov": 1,
-    "portal-nc.tylertech.cloud": 40,
+    "portal-nc.tylertech.cloud": 37,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
     "roster:cherokee-so-sc.zuercherportal.com": 1,
@@ -48,32 +48,32 @@
    "checked": 50,
    "wall": 50
   },
-  "seconds": 1487,
+  "seconds": 1620,
   "selection": {
-   "applies": 28210,
-   "due_new": 12839,
-   "not_due_ttl": 15371
+   "applies": 28471,
+   "due_new": 13050,
+   "not_due_ttl": 15421
   },
   "source": null,
   "tier": null
  },
- "rows": 16297,
+ "rows": 16347,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 6950807,
+   "bytes": 6969904,
    "file": "000.json",
-   "rows": 7978,
-   "sha256": "e560dc293f7085644d42a1a658c63bc1f2f0413d19f8a2d5040aed6e270a882f"
+   "rows": 7999,
+   "sha256": "800d0d060bac5ea0602b847a0c5e36e0bb6c46f669fd9ec6eef045d20c4f2932"
   },
   {
    "bucket": 1,
-   "bytes": 7243115,
+   "bytes": 7269858,
    "file": "001.json",
-   "rows": 8319,
-   "sha256": "de9ac8b6a71870153317459e3c0e0ecff2dd4f32ffb8cd82588c1e54fdf57635"
+   "rows": 8348,
+   "sha256": "ae5c933fd0236159fa9026958b6cfac2a5808bca6f160d09af732df28c581433"
   }
  ],
  "signal": "divorce",

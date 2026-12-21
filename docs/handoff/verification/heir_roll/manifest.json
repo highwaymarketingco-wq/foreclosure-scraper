@@ -1,19 +1,19 @@
 {
  "buckets": 8,
  "counts": {
-  "confirmed": 43236,
+  "confirmed": 43276,
   "refuted": 17,
-  "rows": 44697,
+  "rows": 44737,
   "stale": 259,
   "unconfirmed": 1185,
   "wall": 0
  },
- "generated_at": "2026-12-21T13:02:24Z",
+ "generated_at": "2026-12-21T13:44:49Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-21T13:02:22Z",
+  "at": "2026-12-21T13:44:47Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
@@ -22,10 +22,10 @@
    "errors": {},
    "requests": {
     "devsvcs.gastonianc.gov": 232,
+    "gis.berkeleycountysc.gov": 74,
     "gis.buncombecounty.org": 10,
-    "gis.rutherfordcountync.gov": 39,
     "gisweb.hendersoncountync.gov": 1,
-    "portal-nc.tylertech.cloud": 40,
+    "portal-nc.tylertech.cloud": 37,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
     "roster:cherokee-so-sc.zuercherportal.com": 1,
@@ -46,82 +46,82 @@
   },
   "result": {
    "checked": 50,
-   "confirmed": 41,
-   "unconfirmed": 9
+   "confirmed": 40,
+   "unconfirmed": 10
   },
-  "seconds": 1487,
+  "seconds": 1620,
   "selection": {
    "applies": 52165,
-   "due_new": 7561,
-   "due_retry": 176,
+   "due_new": 7520,
+   "due_retry": 177,
    "due_retry_transient": 235,
    "due_ttl": 11552,
-   "not_due_retry": 770,
-   "not_due_ttl": 31871,
+   "not_due_retry": 769,
+   "not_due_ttl": 31912,
    "same_property_queued": 3
   },
   "source": null,
   "tier": null
  },
- "rows": 44697,
+ "rows": 44737,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 5400567,
+   "bytes": 5406327,
    "file": "000.json",
-   "rows": 5638,
-   "sha256": "f4ee0ac9204e137161f16424b968ee1298225fdf1c465b24c9561bfaf70fca3d"
+   "rows": 5644,
+   "sha256": "e83972a51516585123f49257ad5d1c0d0cfd9a3e396fc1099fee6c66fa532cf7"
   },
   {
    "bucket": 1,
-   "bytes": 5326718,
+   "bytes": 5328648,
    "file": "001.json",
-   "rows": 5548,
-   "sha256": "2bf9e698ed0207f6e42c5f92bbd46cb19c4345c349c388e5619dda7b9bddcaea"
+   "rows": 5550,
+   "sha256": "ea401a17c9ed955367c070e590ffa412894f457a39dd91b17a89fef7e66b3348"
   },
   {
    "bucket": 2,
-   "bytes": 5405249,
+   "bytes": 5409109,
    "file": "002.json",
-   "rows": 5646,
-   "sha256": "34ba33b52821be7a342e40264016b6d22472248abbc7ba4446c84522144fa7cc"
+   "rows": 5650,
+   "sha256": "85d2dc715e169ee37d9a9c58d7563cbe744a613ec1a6eda0a7d85534c4bee2c6"
   },
   {
    "bucket": 3,
-   "bytes": 5288852,
+   "bytes": 5294596,
    "file": "003.json",
-   "rows": 5517,
-   "sha256": "c4156d05003fed65d83a7b7ba925ccc714d7a8ee54a6943db495455920a94f2b"
+   "rows": 5523,
+   "sha256": "67d4bf83e72bbb26206f24bf3312a570b7be553eb564797910ce2c1c4dc50f48"
   },
   {
    "bucket": 4,
-   "bytes": 5436493,
+   "bytes": 5442336,
    "file": "004.json",
-   "rows": 5678,
-   "sha256": "3e42ed78b94959c2e998dda35ee91e600bd3554ca38cc5e624de0b0d0ddc85e8"
+   "rows": 5684,
+   "sha256": "d12507654e1f63a5f46518f5769acffc561cb0fcab593c3303122144646aba77"
   },
   {
    "bucket": 5,
-   "bytes": 5346984,
+   "bytes": 5354625,
    "file": "005.json",
-   "rows": 5573,
-   "sha256": "7a0d587a401eb7b46c9c66454f2afa9e34c856a97b472f57745820e1b86c6266"
+   "rows": 5581,
+   "sha256": "fc4e9209f2d71abc5cc6e2877d2dccd1164f08678746426444d5c918c7190c3e"
   },
   {
    "bucket": 6,
-   "bytes": 5319601,
+   "bytes": 5323419,
    "file": "006.json",
-   "rows": 5550,
-   "sha256": "5e25825d4e1bbdcb14655fda056ed73676917f01bc49e16a7a5b15299d2c91b7"
+   "rows": 5554,
+   "sha256": "7904fa66c1237bd389034e9a8f4feda8892a387492cdca5e28336e733a768390"
   },
   {
    "bucket": 7,
-   "bytes": 5312482,
+   "bytes": 5316314,
    "file": "007.json",
-   "rows": 5547,
-   "sha256": "2850bb1ed368bb2ac82fa7cd1b4e52accf45b507c943eb743c70aeaa082d8766"
+   "rows": 5551,
+   "sha256": "a07b2981544af30a2c9220707e38e48be6331efe369a3b1e95597ec16e8c2932"
   }
  ],
  "signal": "heir_roll",
