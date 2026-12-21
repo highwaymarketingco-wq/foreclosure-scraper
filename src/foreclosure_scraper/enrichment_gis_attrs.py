@@ -623,6 +623,13 @@ async def enrich_gis_attrs(listings: list[Listing], concurrency: int = 8) -> dic
     """Backfill GIS attributes for every lead with lat/lng (or parcel_id) in a
     supported SC/NC county. Returns a stats dict for the orchestrator log."""
     _force = bool(os.environ.get("FORECLOSURE_GIS_FORCE"))
+    # A cleared key is stored as an explicit null (merge-only board patches cannot delete), and
+    # rows can carry raw=None; every raw.setdefault("gis", {})[...] below needs real dicts.
+    for li in listings:
+        if not isinstance(li.raw, dict):
+            li.raw = {}
+        elif "gis" in li.raw and li.raw["gis"] is None:
+            del li.raw["gis"]
     try:
         shared_pts = _bb.shared_points(listings)
     except Exception:  # noqa: BLE001 - no shared points is the lenient side

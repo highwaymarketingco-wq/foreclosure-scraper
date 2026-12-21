@@ -503,8 +503,12 @@ async def _amain(args) -> int:
     if not usable:
         print("\nno roster returned any rows; nothing to apply.")
         return 1
+    from foreclosure_scraper import board_db
     from foreclosure_scraper.models import Listing
-    from foreclosure_scraper.web_artifact import board_lock, reseal_board
+    from foreclosure_scraper.web_artifact import board_lock, patch_existing_rows, reseal_board
+    # BOARD_DB owns docs/: writing its part files directly would be erased by the next export
+    # (and reseal_board refuses), so the patches go to the database instead.
+    routed = board_db.routes(REPO / "docs")
     # Scoped, streamed load: only the counties actually being matched this run are ever
     # validated into Listing objects -- never the whole board. load_board()+write_artifact()
     # used to sit here; on this board's current size that took 10+ minutes just to load (empirically
@@ -576,22 +580,28 @@ async def _amain(args) -> int:
             # by test_apply_writes_when_only_an_existing_conflict_was_cleared, which this fixes.
             # backfill_jail_bookings_owner_match.py already solved this the same way: carry a
             # cleared key forward as an explicit None rather than letting it go missing.
+            # Only the keys this run changed: both writers merge, and sending the whole raw as
+            # loaded would revert what another writer put there since.
             def _raw_patch(li, _before=before):
-                raw = dict(li.raw or {})
-                for k in _before.get(id(li)) or {}:
-                    if k not in raw:
-                        raw[k] = None
+                old, new = _before.get(id(li)) or {}, li.raw or {}
+                raw = {k: v for k, v in new.items() if k not in old or old[k] != v}
+                raw.update({k: None for k in old if k not in new})
                 return raw
             # A refreshed last_confirmed_on_roster date alone is not worth a board write.
             patches = {li.dedupe_key(): {"raw": _raw_patch(li)}
                        for li in scoped if li.raw != before.get(id(li))}
             if not patches:
                 continue
-            result = _patch_parts_in_place(REPO / "docs", patches, dry_run=False)
+            if routed:
+                result = patch_existing_rows(
+                    patches, {"backfill_jail_rosters": len(patches)}, docs_dir=REPO / "docs")
+                totals["not_found"] += result["not_found"]       # a count, not the keys
+            else:
+                result = _patch_parts_in_place(REPO / "docs", patches, dry_run=False)
+                touched_parts.update(result["touched_parts"])
+                not_found.update(result["not_found"])
             totals["applied"] += result["applied"]
             totals["duplicate_key_matches"] += result["duplicate_key_matches"]
-            touched_parts.update(result["touched_parts"])
-            not_found.update(result["not_found"])
             unsafe_identity_skipped.extend(result["unsafe_identity_skipped"])
             print(f"  checkpoint: counties {start + 1}-{start + len(batch_keys)}/"
                   f"{len(county_keys)}: patched {result['applied']:,} row(s)")
@@ -603,12 +613,13 @@ async def _amain(args) -> int:
               f"cleared {totals['cleared']:,}, marked left the roster {totals['ended']:,}, "
               f"kept after a long stay {totals['kept']:,}, "
               f"restored after a long stay {totals['restored']:,}")
-        if not touched_parts:
+        if not (totals["applied"] if routed else touched_parts):
             print("nothing matched or changed; board not rewritten.")
             return 0
+        where = "the board database" if routed else f"{len(touched_parts):,} part file(s)"
         print(f"patched board: {totals['applied']:,} rows updated across "
-              f"{len(touched_parts):,} part file(s) "
-              f"({len(not_found)}: not found, "
+              f"{where} "
+              f"({totals['not_found'] if routed else len(not_found)}: not found, "
               f"{totals['duplicate_key_matches']:,} duplicate-key matches)")
         if unsafe_identity_skipped:
             print(f"  REFUSED {len(unsafe_identity_skipped)} match(es) with no stronger "
@@ -616,8 +627,9 @@ async def _amain(args) -> int:
                   f"sharing that URL) -- not applied: {unsafe_identity_skipped}")
         for name, n in sorted(touched_parts):
             print(f"  rewrote {name} ({n:,} rows, same as before)")
-        reseal_board(REPO / "docs", resplit=False)
-        print("manifest resealed")
+        if not routed:                       # the database export writes its own manifest
+            reseal_board(REPO / "docs", resplit=False)
+            print("manifest resealed")
     return 0
 
 

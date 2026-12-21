@@ -602,3 +602,54 @@ def test_apply_writes_when_only_an_existing_conflict_was_cleared(monkeypatch, tm
     assert not (rows_after[0].get("raw") or {}).get("jail_booking")
     assert not (rows_after[0].get("raw") or {}).get("incarceration")
     assert "TESTCASE" not in out.upper() and "ALPHA" not in out.upper()
+
+
+# --------------------------------------------------------------------------- #
+# --apply on a BOARD_DB-routed docs/                                           #
+# --------------------------------------------------------------------------- #
+def test_apply_on_the_board_database_patches_it_and_clears_keys(monkeypatch, tmp_path, capsys):
+    """2026-12-21 (VM3): with BOARD_DB set the script rewrote docs/ parts itself and then died
+    in reseal_board() with NotRoutedYet. It must write through the database, and a cleared
+    stamp must still be cleared there (explicit None)."""
+    from foreclosure_scraper import board_db
+    from foreclosure_scraper import web_artifact as wa
+
+    def lead(i, owner, **raw):
+        return Listing(source="test", source_url=f"http://x/{i}", state="SC", county="Laurens",
+                       street_address=f"{100 + i} Main St",
+                       raw={"owner_mailing": {"owner": owner}, **raw})
+
+    stamp = {"county": "Laurens", "state": "SC", "matched_name": "ALPHA TESTCASE",
+             "confidence": "name_only_low", "release_status": "in_custody"}
+    monkeypatch.delenv(board_db.ENV, raising=False)
+    board_db._BOUND_CACHE.clear()
+    board_db._SEEN_SEQ.clear()
+    wa._LOAD_STAMPS.clear()
+    docs = tmp_path / "docs"
+    docs.mkdir()
+    wa.write_artifact([lead(0, "TESTCASE ALPHA"),
+                       lead(1, "TESTCASE ALPHA Q", jail_booking=stamp,
+                            incarceration={"source": "Laurens County jail roster"})],
+                      {"notes": "seed"}, docs_dir=docs)
+    db = tmp_path / "board.db"
+    monkeypatch.setenv(board_db.ENV, str(db))
+    board_db.import_from_docs(docs, db)
+    monkeypatch.setattr(bjr, "REPO", tmp_path)
+    _fake_zuercher(monkeypatch, {"laurens-911-sc.zuercherportal.com":
+                                 (200, [_rec("Testcase, Alpha Beta")])})
+    files = {p.name: p.read_bytes() for p in docs.iterdir() if p.is_file()}
+    try:
+        rc = bjr.main(["--counties", "Laurens", "--interval", "0",
+                       "--board", str(docs / "listings.json.gz"), "--apply"])
+        rows = list(board_db.iter_records())
+    finally:
+        board_db._BOUND_CACHE.clear()
+        board_db._SEEN_SEQ.clear()
+
+    assert rc == 0
+    assert rows[0]["raw"]["jail_booking"]["confidence"] == "name_only_low"
+    assert rows[1]["raw"]["jail_booking"] is None and rows[1]["raw"]["incarceration"] is None
+    assert rows[1]["raw"]["owner_mailing"] == {"owner": "TESTCASE ALPHA Q"}
+    # docs/ is the export's to write: untouched
+    assert {p.name: p.read_bytes() for p in docs.iterdir() if p.is_file()} == files
+    assert "rows updated across the board database" in capsys.readouterr().out
