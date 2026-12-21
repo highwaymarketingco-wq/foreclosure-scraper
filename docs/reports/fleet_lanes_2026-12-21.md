@@ -335,6 +335,56 @@ liens/atty_rod_lien_checked column beyond these 14 counties, and the exact
 shape of the remaining 634K vacant_lot naive-count gap, still have room for
 a deeper look if someone wants to spend more time there.
 
+## Third pass: CCHS lien sweep landed, wall machine-retest, VM2 lane
+
+### CCHS lien sweep (item 1) — landed, 13 of 14 counties
+
+Ran `backfill_cchs_lien_sweep.py` on the Mac once the board lock cleared:
+**2,524 patches applied** (found=6, possible=9, none_found=3000,
+unmatchable=650), `board_manifest.py --verify` clean (`checked=1075,
+count=1008840`). Cleveland excluded — a consistent
+`RuntimeError: search reply HTTP 599 without a record count` reproduced 3x
+over ~3 minutes (not a wall: `walled=None`, no 4xx/block signature). Logged
+in `docs/DONE_LEDGER.md` as done-13/14 plus a separate open investigation
+entry for Cleveland's parse bug.
+
+### Wall machine-retest (item 2) — two tested, most of the list not yet swept
+
+No structured "which machine tested this wall" field exists anywhere (not
+in `wall_punchlist.json`, not in the ledger) — this is free-text across 181
+ledger `wall` entries and 48 distinct `by_scraper_source` wall buckets in
+`docs/handoff/wall_punchlist_summary.json`. Grepped the ledger for entries
+that explicitly name a single tested machine and tested the two strongest
+hits found this pass:
+
+| Wall | Rows affected | Mac result | VM result | Verdict |
+|---|---|---|---|---|
+| Rutherford/Avalon CloudFront (`d1ebsyxxbc7tep.cloudfront.net`) | ~8,533 | **HTTP 403** (real POST against the production endpoint+payload, tested live this pass) | HTTP 403 (per existing 10/13 and 12/08 notes) | **Confirmed wall on both** — not machine-specific, no action |
+| Charleston SC ROD reCAPTCHA (`docviewer.charlestoncounty.gov`) | ~27,200 | **Inconclusive** — page now shows a Login form (username/password + reCAPTCHA), not the anonymous search a prior note (11/30) described reaching results through | Fails identically on VM automation (nodriver, patchright) per the same note | **Needs a fresh look** — either the site added a login gate since 11/30, or the right entry path wasn't found this pass; no login attempted |
+
+**Scope note:** this is 2 of ~48+ wall buckets. A full sweep is real
+investigation time on its own — flagging as a candidate for a dedicated pass
+rather than claiming this is exhaustive.
+
+### VM2 lane (item 3) — found, not yet shaped for VM2 specifically
+
+`scripts/backfill_fl_co_deed_ref.py` (Florence + Colleton SC, `atty_deed_ref`,
+live SC ROD name search) — real, working, never run against the backlog.
+Live-measured real eligible pool: **8,443 rows**. Dry-run sample (200
+candidates): eligible=170, looked_up=31, filled=4, 35 patches staged,
+no-redo-safe (every screened row gets stamped whether it matched or not).
+
+Not yet deployed to VM2: the lane is rate-limited by the SC ROD server
+itself (30 lookups/county/run, 60/run), not by local compute, so VM2's
+compute advantage doesn't apply here the way it does for comps-matching —
+and VM2 has no local board file, so running it there needs a new
+extract-candidates-on-Mac / lookup-on-VM2 / apply-on-Mac split script (same
+shape as the Greenville comps pipeline) that doesn't exist yet for this
+lane. Self-looping it directly on the Mac gets the same real throughput
+with far less engineering. Everything larger (gis_fill, the CCHS lien
+sweep, vacant_lot) is already claimed or done — this was the next real,
+verified lane available in the time spent searching.
+
 ### VM3: gis_fill board-wide (NC statewide + 16 SC counties) — launched
 
 New script `scripts/backfill_gis_fill_boardwide.py` (streams the board, filters
