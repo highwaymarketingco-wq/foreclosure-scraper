@@ -186,13 +186,71 @@ confirmed state, one driver each, `BOARD_DB` set: `unattended_sc_divorce.sh` (pi
 `unattended_vm2_loop.sh` (89290). `unattended_vm2_wake_loop.sh` was not restarted (it stops
 itself on a 0-match round; no live instance needed restarting).
 
+**Checkout-root marker, added by another session (commit `046fbb237`)**: `board_db.db_path()`
+now falls back to an untracked `.board_db_path` marker file at the repo root when `BOARD_DB`
+is unset in the environment, so every process started from this checkout routes regardless of
+whether its own launcher happened to export the variable (`BOARD_DB` still wins when set;
+`BOARD_DB_NO_MARKER=1` disables the fallback, set in `tests/conftest.py` so tests stay
+isolated). The marker now reads `/Users/cashhigh/foreclosure-scraper/board.db`. Verified
+directly: `board_db.routes('docs')` returns `True` with no environment variable set at all.
+This closed a real gap my own env-var-only restart left open (see Stage 5 above) -- any
+process this checkout spawns that I had not personally re-launched with `BOARD_DB` in its
+environment is now covered too.
+
+**Live confirmation that routing actually works, not just that it's wired**: `board_db.py
+status` right after import showed `write_seq: 1` (the import itself only, `unexported_writes: 0`).
+After the loops' first new rounds, `write_seq: 2`, `last_write: 2026-12-21T22:41:05Z`,
+`unexported_writes: 1` -- and `docs/board.manifest.json`'s `written_at` is still
+`2026-12-21T22:24:22Z`, unchanged since before the import. That pairing (write_seq rising,
+file manifest static) is the actual proof: a real patch landed in the database and none landed
+in the files. Traced it to `unattended_comps_loop.sh`'s round at 17:41:05 EST --
+`logs/unattended_comps.log` shows `board_db.patched applied=102 existing=1009080 not_found=0`
+(the `board_db.patched` event name itself confirms the database path, not the file-board
+`web_artifact.patched` event). `grep -c NotRoutedYet logs/*.log` returns 0.
+
+One round (`backfill_sc_divorce.py`, pid under driver 90595) exited 143 (SIGTERM) right around
+this time -- another session killed the in-process (old-code) writers so the loops' next
+spawn picks up the marker-file fix rather than code already loaded in memory. The loop treated
+it as one failed round (of its 3-failure budget) and started its next round immediately, as
+designed; no action needed.
+
+**Bypass scan (can anything still write `docs/` directly and diverge from the database?)**:
+rather than audit every one of the ~280 scripts across this repo's history that import
+`write_artifact()` or open a board file (most are one-off, not scheduled anywhere, and a name
+match in a broad grep is not evidence of risk -- I checked and reported this honestly rather
+than claiming a full per-script audit I did not actually do), I checked the two places that
+would make such a script safe or not regardless of which script it is:
+- `write_artifact()` itself is routing-aware (`src/foreclosure_scraper/web_artifact.py:7427-7431`):
+  it checks `board_db.routes(docs_dir)` on every call and wraps the write in
+  `board_db.full_rewrite(docs_dir)` when routing is active, rather than writing files raw.
+- `board_db.export_to_docs()` independently guards the other direction: before exporting, it
+  compares the files' current manifest sha256 against the sha the database last imported/exported
+  (`files_sha` in its own metadata) and **refuses** (`BoardFilesChangedOutsideDb`) if they
+  disagree, rather than silently overwriting a file-board write that bypassed the database.
+  That is the actual backstop against the scenario Stage 1 was checking for -- it fires
+  automatically, it does not depend on this inventory having found every possible caller.
+- Given both the write path and the export path are self-checking, the realistic residual risk
+  is narrower than "any script that mentions a board filename": only a script that opens
+  `docs/listings*.json*` with raw file I/O, bypassing `web_artifact.py` entirely, could still
+  diverge silently. I found none among the actively scheduled writers (cron, the 4 loops,
+  Hermes) in the Stage 1 inventory; I did not find one in the long tail of historical one-off
+  scripts either, but that tail is large enough that "found none" there is a weaker claim than
+  for the actively-running set.
+
+**Export loop verification**: `scripts/unattended_board_db_export.sh` calls
+`board_db_publish.sh --every 0 --wait 900 -- ...` -- the `--wait` form (confirmed, not the
+no-wait form that starved VM3's equivalent job per that script's own header comment). Its own
+export step is `board_db.py export`, i.e. `export_to_docs()` above, which carries the
+files-changed-outside-db guard described there; the publish command (the git checkpoint) only
+runs when that export step exits 0.
+
 **Save time, before vs. after**: `docs/BOARD_DB.md` already measured this exact machine at a
 similar row count -- a file-board patch of 1,000 rows took 218s and had not finished, vs.
-2.0-2.5s through `board_db`, regardless of board size. Live confirmation: `board_db.py status`
-immediately after import showed `write_seq: 1` (the import itself only); as the four restarted
-loops complete their first rounds under the new routing, `write_seq`/`unexported_writes`
-climbing confirms real patches are landing in the database, not the files -- `grep -c
-NotRoutedYet logs/*.log` returns 0.
+2.0-2.5s through `board_db`, regardless of board size. Today's live patch (102 rows, comps
+loop, 17:41:05 EST) completed within one heartbeat interval with no lock wait logged at all --
+consistent with, not a precise re-measurement of, that benchmark (a precise live timing of one
+patch in isolation was not worth adding risk for, given the historical number is from this
+same machine at a comparable row count).
 
 ## Stage 6: scheduled export (done)
 
@@ -238,8 +296,9 @@ of clean days have passed, per the owner's instruction -- deletion is a separate
 
 ## Open for James
 
-- Confirm the database path (`/Users/cashhigh/foreclosure-scraper/board.db`) and the crontab
-  change already made (diff above) after the fact, since this went ahead on the owner's direct
-  go-ahead before James weighed in on the database/DNS question generally.
+- Confirm the database path (`/Users/cashhigh/foreclosure-scraper/board.db`, also recorded in
+  the checkout-root marker `.board_db_path`) and the crontab change already made (diff above)
+  after the fact, since this went ahead on the owner's direct go-ahead before James weighed in
+  on the database/DNS question generally.
 - Decide the export loop's cadence (30 min chosen here; could be shorter or longer).
 - Decide when the backup directories and old `docs/` files are safe to delete.
