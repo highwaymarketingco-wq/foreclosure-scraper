@@ -95,30 +95,52 @@ def test_applies_rejects_closed_other_source_and_unknown_city():
 # verdicts, real captured per-address queries                                 #
 # --------------------------------------------------------------------------- #
 
+# 2026-12-21: these four used rows whose "match" was a different address in the captured reply
+# ("601 S SUMMIT AV" confirmed by the case at 621 S SUMMIT AV, "17 William Pine Place" by
+# 1928 E WILLIAMS ST, "3108 Highland Lawns Lane" by BRAEMAR HIGHLAND DR). That was the bug:
+# a row without coordinates matched every keyword hit. They now use the addresses the
+# captured cases are really at, and the old rows are asserted NOT confirmed below.
+
 def test_charlotte_confirmed_open_case():
-    res = _check(_row("601 S SUMMIT AV", "Charlotte"))
+    res = _check(_row("621 S SUMMIT AV", "Charlotte"))
     assert res.verdict == "confirmed" and res.evidence["cases_matched"] >= 1
     assert res.evidence["endpoints_checked"] == ["regular", "severe"]
     assert any(c["open"] for c in res.evidence["cases"])
 
 
 def test_wake_area_city_confirmed_via_the_shared_wake_endpoint():
-    res = _check(_row("320 Old Rock Path", "Wendell", county="Wake"))
+    res = _check(_row("1928 E WILLIAMS ST", "Wendell", county="Wake"))
     assert res.verdict == "confirmed" and res.evidence["cases_matched"] >= 1
     assert res.evidence["endpoints_checked"] == ["regular"]           # Wendell has no SEVERE_ENDPOINTS entry
 
 
 def test_stray_county_resolution_still_verifies_by_city_not_county():
-    """17 William Pine Place resolved to Johnston county, not Wake -- the producer keys off
-    `city`, and so does this verifier; the county mismatch changes nothing."""
-    res = _check(_row("17 William Pine Place", "Zebulon", county="Johnston"))
+    """A row resolved to Johnston county, not Wake -- the producer keys off `city`, and so
+    does this verifier; the county mismatch changes nothing."""
+    res = _check(_row("1928 E WILLIAMS ST", "Zebulon", county="Johnston"))
     assert res.verdict == "confirmed"
 
 
 def test_stale_when_every_claimed_case_has_since_closed():
-    res = _check(_row("3108 Highland Lawns Lane", "Apex", county="Wake"))
+    res = _check(_row("1218 BRAEMAR HIGHLAND DR", "Apex", county="Wake"))
     assert res.verdict == "stale" and res.evidence["reason"] == "all_cases_closed"
     assert res.evidence["cases"] and all(not c["open"] for c in res.evidence["cases"])
+
+
+@pytest.mark.parametrize("addr,city,county", [
+    ("601 S SUMMIT AV", "Charlotte", "Mecklenburg"),          # the case is at 621
+    ("17 William Pine Place", "Zebulon", "Johnston"),         # the case is on E WILLIAMS ST
+    ("3108 Highland Lawns Lane", "Apex", "Wake"),             # the cases are on BRAEMAR HIGHLAND DR
+])
+def test_a_case_at_another_address_never_confirms(addr, city, county):
+    res = _check(_row(addr, city, county=county))
+    assert res.verdict in ("refuted", "unconfirmed")
+    assert "cases" not in res.evidence
+
+
+def test_row_without_a_house_number_is_unconfirmed():
+    res = _check(_row("S SUMMIT AV", "Charlotte"))
+    assert res.verdict == "unconfirmed" and res.evidence["reason"] == "no_house_number"
 
 
 def test_refuted_when_the_city_no_longer_shows_any_case_here():
@@ -167,11 +189,11 @@ def test_query_mirrors_the_producers_own_shape():
     assert matched, "the captured fixture must hold the producer's own exact query shape"
 
 
-def test_reuses_proximity_filter_and_is_closed_status_unedited():
+def test_reuses_the_producers_own_match_and_status_functions_unedited():
     import inspect
-    assert inspect.getsource(cod._fetch).count("m._proximity_filter") == 0   # called in verify(), not _fetch
+    assert "_proximity_filter" not in inspect.getsource(cod.verify)   # proximity never decides a match
     # the functions used are literally the enrichment module's own, never re-implemented
-    assert cod._enf()._proximity_filter is enf._proximity_filter
+    assert cod._enf()._address_match is enf._address_match
     assert cod._enf()._is_closed_status is enf._is_closed_status
     assert cod._enf()._pick is enf._pick
     assert cod._enf()._street_keywords is enf._street_keywords

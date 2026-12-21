@@ -33,7 +33,9 @@ left alone -- `verify()`'s own "no_endpoint_for_city" unconfirmed, never refuted
 MATCHING mirrors the producer's OWN `_fetch_violations_for_listing()` exactly -- the identical
 `_street_keywords()` keyword, the identical per-`addr_fields` LIKE query, the identical
 "`None` = could not be asked, `[]` = asked and empty" meaning -- and reuses its
-`_proximity_filter()` (the same 250ft haversine gate), `_pick()` and `_is_closed_status()`
+`_address_match()` (same house number + every street-name word; since 2026-12-21, replacing
+the 250ft proximity gate, which passed every keyword hit for a row without coordinates),
+`_pick()` and `_is_closed_status()`
 verbatim (pure functions, imported straight from the module, no I/O of their own). Only the
 HTTP transport differs: the enricher's own call is a raw httpx-style `c.get(url, params=...)`
 against the production pipeline's `http_client.client()`, which the verification sweep's
@@ -65,7 +67,7 @@ from urllib.parse import urlencode
 from ..core import VerificationResult, result
 
 SIGNAL = "code_enforcement"
-VERSION = "v1"
+VERSION = "v2"   # v2 2026-12-21: address match replaces the proximity gate; re-check every v1 answer
 TTL_DAYS = 14
 RETRY_DAYS = 3
 CE_SOURCE = "city_open_data"
@@ -129,7 +131,8 @@ async def _query_one(client, cfg: dict, addr_field: str, keyword: str) -> Option
     resultRecordCount=10), fetched with the sweep's `client.get_json()` instead of that
     function's own raw-httpx call (see the module docstring's MATCHING section). `None` means
     unreachable/malformed, mirroring that function's own per-attempt meaning exactly."""
-    params = {"where": f"UPPER({addr_field}) LIKE '%{keyword.upper()}%'", "outFields": "*",
+    kw = keyword.upper().replace("'", "''")   # a quote would end the SQL string
+    params = {"where": f"UPPER({addr_field}) LIKE '%{kw}%'", "outFields": "*",
              "returnGeometry": "true", "outSR": "4326", "resultRecordCount": "10", "f": "json"}
     url = cfg["url"].rstrip("/") + "/query?" + urlencode(params)
     try:
@@ -180,20 +183,36 @@ async def verify(row: dict, client, *, today: Optional[date] = None) -> Verifica
         ev["reason"] = "no_identity"
         return _res("unconfirmed", ev)
 
+    if not m._house_number(row.get("street_address")):
+        # no record can be tied to a row without a house number (the producer's own rule)
+        ev["reason"] = "no_house_number"
+        return _res("unconfirmed", ev)
+
     li = _Row(row)
     ev["endpoints_checked"] = [kind for kind, _ in cfgs]
     answered_any = False
+    capped = False
     found: list[tuple[dict, dict]] = []     # (feature, its own cfg -- field names may differ)
     for _kind, cfg in cfgs:
         feats = await _fetch(client, li, cfg)
         if feats is None:
             continue
         answered_any = True
-        for f in (m._proximity_filter(li, feats) if feats else []):
+        # THE MATCH (2026-12-21): the city's record must be for this address -- same house
+        # number, every street-name word -- exactly as the producer now requires. The 250ft
+        # proximity gate used before passed every keyword hit through for a row without
+        # coordinates, so this verifier CONFIRMED tags taken from another street's case.
+        hits = [f for f in feats if m._address_match(li, f, cfg)]
+        if not hits and len(feats) >= m._RESULT_CAP:
+            capped = True                   # reply cut off: "none of these" is not "none"
+        for f in hits:
             found.append((f, cfg))
 
     if not answered_any:
         ev["reason"] = "endpoint_unreachable"
+        return _res("unconfirmed", ev)
+    if not found and capped:
+        ev["reason"] = "too_many_results_for_keyword"
         return _res("unconfirmed", ev)
     if not found:
         ev["reason"] = "no_case_at_address"
