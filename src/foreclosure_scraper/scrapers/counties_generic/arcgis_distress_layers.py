@@ -233,6 +233,26 @@ class Layer(NamedTuple):
     keep_object_id: bool = False
 
 
+def _greenville_unpaid_tax_where(today: Optional["date"] = None) -> str:
+    """The corrected `where=` clause for greenville_unpaid_tax_parcels (DISABLED below, see its
+    2026-12-06/2026-12-21 comments) -- kept here, ready for whoever re-enables the layer, rather
+    than only described in prose. `today` is injectable for tests; defaults to the real date.
+
+    ACCTNO's leading 4 digits are the billing year. SC property tax bills go out in October and
+    are due January 15; from October through January 15 the current cycle's balance is "not yet
+    due", not delinquent, so it must be excluded. From January 16 through September there is no
+    not-yet-due cycle to exclude (the last one already came due), so the plain filter is correct
+    on its own.
+    """
+    from datetime import date as _date
+    d = today or _date.today()
+    base = "TOTTAX > 0 AND PAIDDATE IS NULL"
+    if d.month < 10 and not (d.month == 1 and d.day <= 15):
+        return base
+    not_yet_due_cycle = d.year if d.month >= 10 else d.year - 1
+    return f"{base} AND ACCTNO NOT LIKE '{not_yet_due_cycle}%'"
+
+
 LAYERS: tuple[Layer, ...] = (
     # Buncombe's delinquent roll on the board today comes from the county's
     # ADVERTISEMENT PDF. This layer is the live unpaid-bill file behind it and
@@ -653,6 +673,24 @@ LAYERS: tuple[Layer, ...] = (
     # user separately, a bulk reclassify/purge of already-landed rows needs their own
     # decision, not a unilateral one here.
     #
+    # FOLLOW-UP 2026-12-21 (wall-classification audit): ACCTNO's leading 4 digits ARE the
+    # billing year (e.g. "202600028975077001" = 2026 cycle, live-confirmed on a sample). A real
+    # prior-year-only predicate is possible and verified live: `_greenville_unpaid_tax_where()`
+    # below adds `AND ACCTNO NOT LIKE '<not-yet-due cycle>%'`, where the not-yet-due cycle only
+    # exists Oct 1 through Jan 15 (bills go out in October, due Jan 15; from Jan 16 through
+    # September there is no not-yet-due cycle to exclude, since the last one has already come
+    # due). Tested live 2026-12-21 (Dec 21, inside the Oct-Jan 15 window): baseline (broken
+    # filter) 195,380 rows; with `ACCTNO NOT LIKE '2026%'` added, **2 rows** (both genuine small
+    # leftover 2025 balances, $22.80/$27.00). The fix is correct, but the real pool this layer
+    # would newly contribute is ~0, not the 19,817 rows the wall-classification audit's
+    # punchlist implied (that number was filter leakage, not a real backlog) -- recorded in
+    # docs/DONE_LEDGER.md as filter leakage, not a win. NOT re-enabled: a layer whose correct
+    # query yields ~2 rows isn't worth the live ArcGIS traffic; Greenville's real delinquent-tax
+    # signal already comes from the separate, working, non-walled `greenville_delinquent_tax`
+    # scraper (the actual annual Tax Sale roster, 367 board rows). The corrected `where=`
+    # predicate is `_greenville_unpaid_tax_where()`, defined above LAYERS, ready for whoever
+    # re-enables this layer.
+    #
     # Original 2026-09-21 note, preserved for context: the layer is the county's
     # replacement for the GreenvilleJS/Map_Layers_JS service (removed between
     # 2026-08-03 and 2026-09-21: "Service ... not found"). Fields requested were
@@ -669,7 +707,7 @@ LAYERS: tuple[Layer, ...] = (
     #     url=("https://www.gcgis.org/arcgis3/rest/services/GreenvilleNJ/"
     #          "QueryLayers/MapServer/0"),
     #     listing_type=ListingType.TAX_LIEN,
-    #     where="TOTTAX > 0 AND PAIDDATE IS NULL",
+    #     where=_greenville_unpaid_tax_where(),  # was "TOTTAX > 0 AND PAIDDATE IS NULL" -- see fix above
     #     fields=("PIN", "OWNAM1", "OWNAM2", "STRNUM", "STRPRE", "LOCATE", "STRTYP",
     #             "STRSUF", "TAXMKTVAL", "TOTTAX", "ACCTNO", "PROPTYPE",
     #             "SLPRICE", "DEEDDATE", "CUBOOK", "CUPAGE", "FAIRMKTVAL", "LANDVAL",

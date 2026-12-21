@@ -1,18 +1,30 @@
-"""divorce, South Carolina: labelled `wall`, never queried.
+"""divorce_notice, South Carolina: labelled `wall`, never queried. A confirmed divorce CLAIM
+(raw['divorce'] with case_count/cases) is a different thing and is NOT in scope here -- see
+below.
 
-The source that could check an SC divorce claim is the SC Public Index
-(publicindex.sccourts.org). Its terms restrict bulk and automated querying, so no code here
-queries it, ever: this verifier makes no network call and answers `wall` for every SC row that
-carries a divorce claim, so the claim reads honestly as "not independently verifiable" rather
-than as checked (VERIFICATION_PIPELINE_SPEC.md section 1). A wall verdict changes no score.
+FIXED 2026-12-21 (gap_matrix classification audit, follow-up to the lt_lis_pendens/Charleston
+and gap_matrix.py "divorce" Spec fixes): this verifier used to also answer `wall` for every SC
+row carrying a positive raw['divorce'] claim, on the premise that "no code here queries [SC
+Public Index], ever." That premise was already wrong and already fixed once, for gap_matrix.py's
+sibling "divorce" Spec, on 2026-12-02 (see that Spec's own comment in scripts/gap_matrix.py):
+enrichment_sc_divorce.py queries FCCMS PublicPersonSearch live, default-on, for all 46 SC
+counties, free/no-CAPTCHA/login/paywall -- the exact source whose absence this verifier's old
+docstring assumed. A row with a positive raw['divorce'] claim did not fail verification and was
+not left unqueried: it IS the live FCCMS search result. Wall-labelling it on top of that was
+backwards -- it overrode an already-confirmed hit with "not independently verifiable." This
+verifier no longer applies to those rows at all; FINDINGS.md #7's true-positive-rate concern
+(0.0% of n=58/5,052 sampled) is the scorer's job (distress_score._divorce_signal already
+requires a positive middle-name agreement), not a reason to wall a verified search result.
+
+What remains genuinely walled: bulk NEW-lead discovery straight from SC Public Index
+(publicindex.sccourts.org, listing_type == divorce_notice) -- a separate, still-real technical
+wall (an F5/Shape JS "Client Challenge" bot detector, not a ToS restriction), per the same
+gap_matrix.py comment. FCCMS's PublicPersonSearch only looks up a party name already on hand;
+it is not a bulk/date-indexed feed and cannot surface this kind of lead.
 
 The template for any walled source: WALL = True, GOVERNS = (), verify() returns
 result(..., "wall", {"reason": ...}) without touching `client`. A per-lead human check of a
 specific case is the human lane's job (verification_human_lane.py covers NC eCourts / NC SOS).
-
-FINDINGS.md #7 found 0.0% of sampled SC divorce flags real (n=58/5,052); the scorer already
-requires a positive middle-name agreement (distress_score._divorce_signal), which is the
-code-side fix. This file only labels what is left.
 """
 from __future__ import annotations
 
@@ -21,7 +33,7 @@ from typing import Optional
 from ..core import VerificationResult, result
 
 SIGNAL = "divorce"
-VERSION = "v1"
+VERSION = "v2"
 TTL_DAYS = 365         # nothing changes until the wall does; re-labelled yearly
 SOURCE = "publicindex.sccourts.org"
 GOVERNS: tuple[str, ...] = ()
@@ -43,13 +55,12 @@ def _divorce(row: dict) -> Optional[dict]:
 
 
 def applies(row: dict) -> bool:
-    """SC rows that carry a divorce claim: a real-positive raw['divorce'] (case_count, or a
-    non-empty cases list: the corrected check, not bare presence) or a divorce_notice row."""
+    """SC divorce_notice rows only -- the bulk NEW-lead-discovery feed from SC Public Index,
+    still genuinely walled. A row with a positive raw['divorce'] claim is NOT in scope: that
+    claim is itself the result of enrichment_sc_divorce.py's live FCCMS search, already
+    verified by the source that produced it (see module docstring)."""
     if str(row.get("state") or "").strip().upper() != "SC":
         return False
-    dv = _divorce(row)
-    if dv is not None and (dv.get("case_count") or dv.get("cases")):
-        return True
     return row.get("listing_type") == "divorce_notice"
 
 
