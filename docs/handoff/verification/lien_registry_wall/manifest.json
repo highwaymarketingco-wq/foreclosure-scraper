@@ -3,17 +3,17 @@
  "counts": {
   "confirmed": 0,
   "refuted": 0,
-  "rows": 34710,
+  "rows": 34760,
   "stale": 0,
   "unconfirmed": 0,
-  "wall": 34710
+  "wall": 34760
  },
- "generated_at": "2026-12-21T06:30:10Z",
+ "generated_at": "2026-12-21T07:00:27Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-21T06:30:09Z",
+  "at": "2026-12-21T07:00:25Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
@@ -23,9 +23,9 @@
    "requests": {
     "devsvcs.gastonianc.gov": 232,
     "gis.buncombecounty.org": 10,
-    "gis.rutherfordcountync.gov": 39,
+    "gis.rutherfordcountync.gov": 46,
     "gisweb.hendersoncountync.gov": 1,
-    "portal-nc.tylertech.cloud": 25,
+    "portal-nc.tylertech.cloud": 26,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
     "roster:cherokee-so-sc.zuercherportal.com": 1,
@@ -48,47 +48,46 @@
    "checked": 50,
    "wall": 50
   },
-  "seconds": 1336,
+  "seconds": 1366,
   "selection": {
    "applies": 66624,
-   "due_new": 31288,
-   "not_due_ttl": 35336,
-   "same_property_queued": 14
+   "due_new": 31224,
+   "not_due_ttl": 35400
   },
   "source": null,
   "tier": null
  },
- "rows": 34710,
+ "rows": 34760,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 7890856,
+   "bytes": 7900617,
    "file": "000.json",
-   "rows": 8809,
-   "sha256": "6862e3c435f705fa12c38e6ff4eda4e9d1a649c46a68f0039652ffe5de22fde1"
+   "rows": 8820,
+   "sha256": "3dd01e83ffc9022c6c03293ae9db951673630f760730b5aa2d62556e4ba2ac1d"
   },
   {
    "bucket": 1,
-   "bytes": 7858664,
+   "bytes": 7872986,
    "file": "001.json",
-   "rows": 8777,
-   "sha256": "c1c59e5294cddb94f08a14974e9ab520bc7b0f4c17793d4d02e141a16c60d7a1"
+   "rows": 8793,
+   "sha256": "b648815c325c32ab33f509f5d81bea6b8da874c3bcb05f998c6d4dc90917bf1c"
   },
   {
    "bucket": 2,
-   "bytes": 7560574,
+   "bytes": 7569476,
    "file": "002.json",
-   "rows": 8441,
-   "sha256": "08798473b9ad6c15a45c388fa7351f97af79c56d1a1fe4838f47818d1d0f797a"
+   "rows": 8451,
+   "sha256": "7028dbbcac4e984fc1a82ec08f136ff9d455084a3c082e05d9cb4942b42c8bec"
   },
   {
    "bucket": 3,
-   "bytes": 7778991,
+   "bytes": 7790653,
    "file": "003.json",
-   "rows": 8683,
-   "sha256": "198bc070587e034239144c27be89daf6b10f19fd1de84649675c9eccaf542be9"
+   "rows": 8696,
+   "sha256": "cd6b6f7050f08c151e8a7e5ea37cc9da8e49882b7641a4edff70bc3f77aa0b95"
   }
  ],
  "signal": "lien_registry_wall",
