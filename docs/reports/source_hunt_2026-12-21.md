@@ -107,6 +107,59 @@ owner/value fields — and its name-search endpoint returns an empty ASP.NET Web
 revisited this round given time already spent. SC Union `vacant_lot` and the reopened
 `lt_elderly_disabled` question both stay unbuilt pending a real source.
 
+## #2 SC Pickens `lien_priority` (607 rows) — built and verified, NOT yet landed (blocked on a pipeline decision)
+
+Checked first per the new "nothing gets redone" rule: `git log` on `rod/enrich.py` and the
+acclaim modules, `docs/HANDOFF.md`, `declined_registry.json`. Nothing declines this column for
+Pickens; HANDOFF item 692 documents Harris AcclaimWeb already wired for Pickens/Horry via a
+*different* module (`enrichment_generic_rod.py`, producing `raw['rod_chain']`) — not the same
+thing gap_matrix is asking for here, which is specifically `raw['lien_priority']`, produced only
+by `rod/enrich.py`.
+
+`rod/enrich.py`'s `VENDORS` dict dispatches by `(state, county)` to one of 4 register-vendor
+modules (CCHS, Aumentum, Cott, Kofile) plus, since a prior session's fix (`5702d857f`), a 5th
+for Gates NC (`nc_ccs_name_search.py` — a working reader that existed but was never registered).
+Found the exact same bug class a second time: `rod/acclaim_names.py` already implements the
+required `search_by_name(state, county, name, max_docs)` interface for Horry and Pickens SC
+(built for `enrichment_generic_rod.py`'s use, fully `RodDoc`-compatible) but was **never
+registered in VENDORS either**.
+
+**Live-verified 2026-12-21** (not just read the code): walked the real AcclaimWeb session flow
+by hand (disclaimer, form, name-tree, grid) and confirmed the site structure is unchanged since
+the module's 2026-10-07 docstring claim. Along the way found a second real bug:
+`check_search_reply()` only recognized two error shapes (`"No names found"` and a wrapped
+`ShowError('...')` call) — but Pickens' real "too broad" response is a bare plain-text sentence
+("The number of results exceeded the maximum limit, please change your search criteria."),
+which fell through as `None` (looks like a name list), got parsed as zero names, and was
+reported as a clean "searched, found nothing" — a silent false negative on every common surname
+or institutional name (confirmed with "Pickens County" and bare "Smith"), not just an edge case.
+Fixed with a 2-line pattern addition; the caller's own `too many|exceed|narrow` truncation check
+already existed and now actually fires.
+
+With that fixed, ran a real narrow-window query (`SMITH AARON`, since `owner_query()` needs a
+real first+last pair to match the register's per-person tree nodes) and got back 5 real,
+correctly-parsed instruments (a DEED, a MORTGAGE, two POAs, book/page/instrument numbers, a real
+parcel ID `4163-00-49-8266`) recorded December 2024 through September 2026. `compute_priority()`
+on these produced a sensible `LienPosition` ("1st-position foreclosure, clean title — junior
+liens get wiped out"). Wired `acclaim_names` into `VENDORS` for `("SC","Pickens")` and
+`("SC","Horry")` (built from `ACCLAIM_NAME_COUNTIES` itself, not a hand-copied list, so a county
+added there later is picked up automatically). Added `tests/test_rod_enrich_vendors.py` (no
+existing test coverage for `VENDORS` at all) and a case in `tests/test_rod_acclaim_names.py` for
+the `check_search_reply` fix. Full affected suite (35 tests) passes.
+
+**NOT landed — blocked on a decision, not a bug.** `main.py` gates the entire `rod.enrich`
+pipeline behind `ROD_ENRICH_ON=1`, OFF by default since 2026-06-16, with its own comment: "the
+CCHS/Aumentum/Cott/Kofile vendor portals migrated to iframe apps and currently match 0 (27 min
+for 0 hits)... gated off by default so it doesn't burn wall-clock." I did not flip this flag or
+touch `main.py`: doing so would also re-enable 4 vendors I have not re-verified today (that
+comment is 6 months stale), adding real wall-clock cost to every future `main.py` run on a
+decision that is the owner's to make, not mine to make unilaterally on a shared pipeline file
+multiple other sessions are concurrently touching. The acclaim_names path itself is fast (a few
+seconds per name, confirmed above) and independent of the other 4 vendors' iframe problem, so
+splitting the gate (run acclaim_names unconditionally, keep the other 4 behind `ROD_ENRICH_ON`)
+would be the natural next step once someone signs off on touching `main.py`'s enrichment gating.
+
 ## Next
 
-Continuing down the ranked list: #2 SC Pickens `lien_priority` (607, Harris AcclaimWeb) next.
+Flagged the `main.py` gating decision to the parent. Continuing down the ranked list once that's
+resolved: #3 SC Spartanburg `lien_priority` (559, Logan Systems "The Lookup" newer deployment).

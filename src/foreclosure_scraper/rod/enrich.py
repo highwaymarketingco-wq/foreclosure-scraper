@@ -10,7 +10,7 @@ import structlog
 
 from ..models import Listing
 from ..scrapers.counties_nc import nc_ccs_name_search
-from . import aumentum, cchs, cott, kofile
+from . import acclaim_names, aumentum, cchs, cott, kofile
 from .models import LienPosition, RodDoc
 from .priority import compute_priority
 
@@ -30,6 +30,15 @@ VENDORS = {
     # GATES_NAME_SEARCH_COUNTIES's own comment for why Caldwell/Franklin/
     # Hertford are excluded.
     **{k: nc_ccs_name_search for k in nc_ccs_name_search.GATES_NAME_SEARCH_COUNTIES},
+    # Harris AcclaimWeb, SC Pickens/Horry (2026-12-21): rod/acclaim_names.py already
+    # implements search_by_name() against both counties' live register (built for
+    # enrichment_generic_rod.py's rod_chain output) but was never registered here --
+    # the same plumbing gap as the Gates NC fix just above (a working reader sitting
+    # unused). Live-verified 2026-12-21: real deeds/mortgages/POAs parse correctly and
+    # compute_priority() produces a sensible LienPosition. Found while chasing
+    # gap_matrix's SC Pickens lien_priority gap (607 rows); see
+    # docs/reports/source_hunt_2026-12-21.md.
+    **{("SC", c.title()): acclaim_names for c in acclaim_names.ACCLAIM_NAME_COUNTIES},
 }
 
 
