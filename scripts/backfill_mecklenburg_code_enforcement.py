@@ -62,6 +62,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import json
 import sys
 import time
 from collections import Counter
@@ -90,6 +91,54 @@ def _dedupe_key(rec: dict) -> Optional[str]:
         return light.dedupe_key()
     except Exception:  # noqa: BLE001 - a row too malformed to key is simply skipped
         return None
+
+
+# Rows the city could not be asked about are recorded here and left out of the next runs.
+# Without this the same unanswerable rows sit at the head of the candidate list forever: on
+# VM1 (2026-12-21) 275-277 of every 300-row batch were the same rows, every run.
+UNANSWERED = REPO / "data" / "backfill_meck_code_enforcement_unanswered.jsonl"
+#: days before a recorded row is tried again, by reason. A row with no usable address will not
+#: grow one soon; a failed query may be a short outage.
+RETRY_DAYS = {"no street_address": 30, "address gives no search keyword": 30, "query failed": 1}
+
+
+def unanswered_reason(li: Listing) -> str:
+    """Why enrich_with_code_enforcement() left this row with no answer."""
+    from foreclosure_scraper.enrichment_code_enforcement import _street_keywords
+    if not li.street_address:
+        return "no street_address"
+    if not _street_keywords(li.street_address):
+        return "address gives no search keyword"
+    return "query failed"
+
+
+def load_unanswered(path: Path = None, now: float = None) -> dict[str, str]:
+    """dedupe key -> reason, for rows recorded as unanswerable and not yet due a retry."""
+    path = path or UNANSWERED
+    now = time.time() if now is None else now
+    out: dict[str, str] = {}
+    if not path.exists():
+        return out
+    for line in path.read_text().splitlines():
+        try:
+            d = json.loads(line)
+            key, reason, at = d["key"], d["reason"], float(d["at"])
+        except (ValueError, KeyError, TypeError):
+            continue
+        if now - at < RETRY_DAYS.get(reason, 1) * 86400:
+            out[key] = reason
+        else:
+            out.pop(key, None)   # a later line for the same key wins; an expired one frees it
+    return out
+
+
+def record_unanswered(rows: dict[str, str], path: Path = None, now: float = None) -> None:
+    path = path or UNANSWERED
+    now = time.time() if now is None else now
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("a") as f:
+        for key, reason in rows.items():
+            f.write(json.dumps({"key": key, "reason": reason, "at": now}) + "\n")
 
 
 def main() -> int:
@@ -146,11 +195,18 @@ def main() -> int:
     for k in collision_keys:
         del candidates[k]
 
+    parked = load_unanswered()
+    parked_now = Counter(parked[k] for k in candidates if k in parked)
+    for k in [k for k in candidates if k in parked]:
+        del candidates[k]
+
     print(f"scanned {scanned:,} board rows")
     print(f"Mecklenburg rows: {meck_total:,} | city==Charlotte: {meck_charlotte:,}")
     print(f"  already screened (raw.code_enforcement present): {already_checked:,}")
     print(f"  dropped as dedupe_key collisions: {len(collision_keys):,} "
           f"(no dedupe key at all: {skipped_no_key:,})")
+    print(f"  set aside as unanswerable on an earlier run (retried after "
+          f"{RETRY_DAYS}): {sum(parked_now.values()):,} {dict(parked_now)}")
     print(f"NEVER-SCREENED Charlotte candidates this script can act on: {len(candidates):,}")
 
     n_batches = (len(candidates) + args.batch_size - 1) // args.batch_size if candidates else 0
@@ -199,11 +255,13 @@ def main() -> int:
 
         patches: dict[str, dict] = {}
         new_pos = new_neg = unresolved = 0
+        why: dict[str, str] = {}
         for k, li in batch.items():
             after = li.raw.get("code_enforcement") if isinstance(li.raw, dict) else None
             if after == before[k]:
                 if after is None:
                     unresolved += 1
+                    why[k] = unanswered_reason(li)
                 continue
             patches[k] = {"raw": {"code_enforcement": after}}
             if isinstance(after, dict) and after.get("has_open"):
@@ -226,6 +284,8 @@ def main() -> int:
                 return 1
         else:
             stats = {"applied": 0, "not_found": 0, "duplicate_key_matches": 0, "existing": None}
+        if why:
+            record_unanswered(why)
         total_patched += stats["applied"]
         total_new_positive += new_pos
         total_new_negative += new_neg
@@ -233,7 +293,7 @@ def main() -> int:
         batches_run += 1
         print(f"  [batch {batches_run - 1}] {elapsed:.0f}s | new open-violation tags: "
               f"{new_pos} | newly cleared (checked, nothing found): {new_neg} | "
-              f"could not be asked (outage/no address): {unresolved} | "
+              f"could not be asked: {unresolved} {dict(Counter(why.values()))} | "
               f"patched: {stats['applied']}/{len(patches)} "
               f"(not_found: {stats['not_found']}, "
               f"duplicate_key_matches: {stats['duplicate_key_matches']})", flush=True)

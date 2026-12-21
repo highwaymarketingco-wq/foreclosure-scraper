@@ -175,18 +175,37 @@ def _haversine_miles(lat1: float, lon1: float, lat2: float, lon2: float) -> floa
 
 
 def _street_keywords(s: str) -> str:
+    """The one word of a street address to search a city's address field for.
+
+    The house number, directions and street types are dropped and the longest remaining
+    word is used. Two cases need care (both found 2026-12-21 on the Charlotte backfill,
+    where they made 245 rows unaskable on every run):
+      * a possessive ("BROWNE'S FERRY RD"): the S after the apostrophe is not a direction,
+        and the word is cut at the apostrophe ("BROWNE"), which matches the city's spelling
+        with or without it and cannot break the SQL string;
+      * a street NAMED for a direction or type ("6700 South Blvd", "7836 East Lane Dr"):
+        nothing is left, so the house number plus the first word of the name is used
+        ("6700 South"), which is how cities write it ("6700 SOUTH BV").
+    """
     if not s:
         return ""
-    s = re.sub(r"^\d+\s*", "", s)
-    s = re.sub(
-        r"\b(N|S|E|W|NE|NW|SE|SW|North|South|East|West|"
+    full = s.strip()
+    s = re.sub(r"^\d+\s*", "", full)
+    stripped = re.sub(
+        r"(?<!')\b(N|S|E|W|NE|NW|SE|SW|North|South|East|West|"
         r"St|Street|Rd|Road|Ave|Avenue|Dr|Drive|Ln|Lane|"
         r"Ct|Court|Blvd|Boulevard|Hwy|Highway|Pl|Place|Way|Trl|Trail|"
         r"Pkwy|Parkway|Cir|Circle)\b\.?",
         "", s, flags=re.I,
     )
-    tokens = [t.strip(".,#") for t in s.split() if len(t) > 2]
-    return max(tokens, key=len, default=s.strip())
+    tokens = [t.strip(".,#").split("'")[0] for t in stripped.split()]
+    tokens = [t for t in tokens if len(t) > 2]
+    if tokens:
+        return max(tokens, key=len)
+    m = re.match(r"^(\d+)\s+([A-Za-z]{3,})", full)
+    if m:
+        return f"{m.group(1)} {m.group(2)}"
+    return stripped.strip().replace("'", "")
 
 
 #: A city's own compound status text (e.g. Wake County's "Closed - VIO Resolved",
@@ -231,7 +250,9 @@ async def _fetch_violations_for_listing(
     for addr_field in cfg["addr_fields"]:
         try:
             params = {
-                "where": f"UPPER({addr_field}) LIKE '%{keyword.upper()}%'",
+                # a quote inside the keyword would end the SQL string ("Invalid SQL statement")
+                "where": (f"UPPER({addr_field}) LIKE "
+                          f"'%{keyword.upper().replace(chr(39), chr(39) * 2)}%'"),
                 "outFields": "*",
                 "returnGeometry": "true",
                 "outSR": "4326",

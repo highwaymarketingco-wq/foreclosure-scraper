@@ -30,6 +30,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import collections
 import contextlib
 import json
 import re
@@ -102,27 +103,41 @@ def build_blocks(years: list[int], parcel_id: str, today: Optional[date] = None)
     return two, multi
 
 
-async def query(client: httpx.AsyncClient, tms: str) -> Optional[list[dict]]:
-    """Records for one TMS, or None on a transport/shape failure (never a silent empty)."""
+class QueryFailed(Exception):
+    """One TMS lookup failed; str() is the short reason shown in the run's failure summary."""
+
+
+async def query(client: httpx.AsyncClient, tms: str) -> list[dict]:
+    """Records for one TMS. Raises QueryFailed with the reason on a transport/shape failure
+    (never a silent empty)."""
     data = {"command": "SEARCH_TAX_RECORDS", "searchQuery": tms, "page": "1", "pageSize": "100",
             "sortColumn": "year", "sortDirection": "desc", "yearFilter": "All",
             "typeFilter": "All", "statusFilter": "All"}
-    r = await client.post(URL, data=data)
+    try:
+        r = await client.post(URL, data=data)
+    except httpx.HTTPError as exc:
+        raise QueryFailed(f"transport {type(exc).__name__}") from exc
     if r.status_code != 200:
-        return None
+        raise QueryFailed(f"HTTP {r.status_code}")
     try:
         j = r.json()
     except ValueError:
-        return None
+        raise QueryFailed("response is not JSON") from None
     if not isinstance(j, dict) or "records" not in j or "totalRecords" not in j:
-        return None
+        raise QueryFailed("JSON without records/totalRecords")
     if j["totalRecords"] > len(j["records"]):  # paged past pageSize: refuse a truncated history
-        return None
+        raise QueryFailed("more records than one page")
     return j["records"]
 
 
-async def run(targets: list[tuple[str, str]], conc: int, pace: float) -> dict[str, dict]:
+BREAKER = 15  # consecutive failed lookups that stop a run
+
+
+async def run(targets: list[tuple[str, str]], conc: int, pace: float
+              ) -> tuple[dict[str, dict], collections.Counter, bool]:
+    """(answers by key, failure reasons with counts, whether the circuit breaker stopped the run)."""
     done: dict[str, dict] = {}
+    reasons: collections.Counter = collections.Counter()
     q: asyncio.Queue = asyncio.Queue()
     for t in targets:
         q.put_nowait(t)
@@ -130,11 +145,15 @@ async def run(targets: list[tuple[str, str]], conc: int, pace: float) -> dict[st
 
     async def worker(client):
         nonlocal fails
-        while not q.empty() and fails < 15:
+        while not q.empty() and fails < BREAKER:
             key, pid = q.get_nowait()
             try:
                 recs = await query(client, _digits(pid))
-            except Exception:  # noqa: BLE001
+            except QueryFailed as exc:
+                reasons[str(exc)] += 1
+                recs = None
+            except Exception as exc:  # noqa: BLE001 - counted and reported, never silent
+                reasons[f"unexpected {type(exc).__name__}: {exc}"[:120]] += 1
                 recs = None
             if recs is None:
                 fails += 1
@@ -148,9 +167,7 @@ async def run(targets: list[tuple[str, str]], conc: int, pace: float) -> dict[st
 
     async with httpx.AsyncClient(timeout=30, headers={"User-Agent": "Mozilla/5.0"}) as c:
         await asyncio.gather(*(worker(c) for _ in range(conc)))
-    if fails >= 15:
-        print("circuit breaker tripped (15 consecutive failures)")
-    return done
+    return done, reasons, fails >= BREAKER
 
 
 def main() -> int:
@@ -191,8 +208,14 @@ def main() -> int:
     print(f"York/SC eligible: {len(rows):,}; checkpointed: {len(prior):,}; querying now: {len(todo):,}")
 
     t0 = time.time()
-    done = asyncio.run(run(todo, args.concurrency, args.pace)) if todo else {}
+    done, reasons, tripped = (asyncio.run(run(todo, args.concurrency, args.pace)) if todo
+                              else ({}, collections.Counter(), False))
     print(f"queried {len(done):,} in {time.time() - t0:.0f}s")
+    if reasons:
+        print("failed lookups: " + "; ".join(f"{r} x{n}" for r, n in reasons.most_common()))
+    if tripped:
+        print(f"SOURCE FAILING: circuit breaker tripped ({BREAKER} consecutive failures) at {URL}; "
+              f"this run exits 2 after saving what it did fetch", file=sys.stderr)
     prior.update(done)
 
     patches: dict[str, dict] = {}
@@ -210,7 +233,7 @@ def main() -> int:
           f"multi_year qualifying: {nmulti:,}; two_year_plus: "
           f"{sum(p['raw'][TWO_YEAR_KEY]['is_two_year_plus'] for p in patches.values()):,})")
     if args.dry_run or not patches:
-        return 0
+        return 2 if tripped else 0
     try:
         with board_lock(REPO, owner="backfill_york_tax", wait=3600, poll=10):
             print("patch_existing_rows:", patch_existing_rows(
@@ -218,7 +241,7 @@ def main() -> int:
     except BoardLockBusy as exc:
         print(f"{exc} -- refusing to write")
         return 1
-    return 0
+    return 2 if tripped else 0
 
 
 if __name__ == "__main__":
