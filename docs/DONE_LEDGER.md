@@ -13,6 +13,9 @@ entries block and regenerates the rest.
 <!-- manual:start -->
 | date | kind | state | county | subject | status | evidence | note |
 |---|---|---|---|---|---|---|---|
+| 2026-12-21 | bug-fix | SC | Union | vacant_lot, lt_elderly_disabled | done | commit 3e470d7b4, HANDOFF item 144 (superseded: see DONE_LEDGER rebuild) | `SC_DUAL_LAYERS["Union"]` was Union County NC's ArcGIS layer; removed, no working free SC Union parcel source known |
+| 2026-12-21 | source-built | SC | Pickens | lien_priority | built, not landed | commit 3c280965a, HANDOFF item 144, docs/reports/source_hunt_2026-12-21.md | wired rod/acclaim_names.py into rod/enrich.py VENDORS, live-verified real docs; landing blocked on main.py's ROD_ENRICH_ON=1 gate, an owner decision |
+| 2026-12-21 | source-built | SC | Horry | lien_priority | built, not landed | commit 3c280965a, HANDOFF item 144, docs/reports/source_hunt_2026-12-21.md | same wiring as Pickens (same module, same commit); Horry is outside the 18-county core footprint, picked up at zero marginal cost |
 <!-- manual:end -->
 
 ## Permanent exclusions, dead ends and declined cells (do not redo) (917)
