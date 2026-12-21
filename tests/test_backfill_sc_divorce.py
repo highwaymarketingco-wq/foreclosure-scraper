@@ -33,8 +33,11 @@ from __future__ import annotations
 
 import copy
 import sys
+import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+
+import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
@@ -435,3 +438,92 @@ def test_second_round_does_not_reselect_a_row_the_first_round_just_refreshed(tmp
     # fetched (0 days ago) and no longer stale, so the backfill stops with
     # nothing left rather than re-searching them.
     assert rounds_seen == [["P1", "P2"]]
+
+
+# --------------------------------------------------------------------------- #
+# patch_with_lock_progress(): bounded board-lock wait with visible progress.
+#
+# Found 2026-12-21: board_lock(wait=3600, poll=10) retried silently for up to
+# an hour on a busy lock -- zero output, zero CPU -- indistinguishable from a
+# real hang (confirmed live twice: ps showed no CPU movement and lsof showed
+# no open connections for the whole wait). The lock call itself was always
+# bounded (BoardLockBusy does fire), so the fix is proportion + visibility,
+# not a new timeout: shorter overall budget, retried in short sub-waits with
+# a progress line printed between them.
+# --------------------------------------------------------------------------- #
+
+def test_patch_with_lock_progress_gives_up_within_budget_and_prints_progress(
+        tmp_path, monkeypatch, capsys):
+    # Tiny budget/interval so the test runs in well under a second, not 900s.
+    monkeypatch.setattr(B, "_LOCK_TOTAL_WAIT_S", 0.3)
+    monkeypatch.setattr(B, "_LOCK_PROGRESS_EVERY_S", 0.1)
+
+    calls = []
+
+    def _always_busy(*a, **kw):
+        # A real board_lock(wait=W) blocks internally (polling) for up to W
+        # seconds before raising -- mirror that pacing here, or this fake
+        # returns instantly and the retry loop spins far more than a real
+        # bounded wait ever would.
+        calls.append(kw.get("wait"))
+        time.sleep(kw.get("wait") or 0)
+        raise B.BoardLockBusy(tmp_path / "docs", 999, "some_other_writer")
+
+    monkeypatch.setattr(B, "board_lock", _always_busy)
+    monkeypatch.setattr(B, "patch_existing_rows", lambda *a, **kw: pytest.fail(
+        "must never patch -- the lock was never actually acquired"))
+
+    B.patch_with_lock_progress(tmp_path, round_n=1, patches={"k1": {}}, collisions=0)
+
+    # Retried more than once (progress is only visible if there's more than
+    # one attempt) but a bounded, small number of times -- not spun forever.
+    assert 1 < len(calls) < 20
+    out = capsys.readouterr().out
+    assert "still waiting on the board lock" in out  # at least one progress line
+    assert "patches lost" in out and "redone next run" in out  # final give-up message
+    assert "1 patches lost" in out  # len(patches) made it into the message
+
+
+def test_patch_with_lock_progress_patches_once_lock_is_free(tmp_path, monkeypatch):
+    monkeypatch.setattr(B, "board_lock", lambda *a, **kw: _NullCtx())
+    calls = []
+    monkeypatch.setattr(B, "patch_existing_rows",
+                         lambda patches, summary, docs_dir: calls.append(patches) or
+                         {"applied": len(patches)})
+
+    B.patch_with_lock_progress(tmp_path, round_n=1, patches={"k1": {}, "k2": {}}, collisions=0)
+
+    assert len(calls) == 1
+    assert calls[0] == {"k1": {}, "k2": {}}
+
+
+def test_main_does_not_hang_or_crash_when_lock_stays_busy_all_run(tmp_path, monkeypatch):
+    """The BoardLockBusy-catch path main() depends on, exercised through main()
+    itself (not mocked away with _NullCtx like the other main() tests) -- the
+    gap that let the opaque 3600s wait ship unnoticed in the first place."""
+    monkeypatch.setattr(B, "_LOCK_TOTAL_WAIT_S", 0.2)
+    monkeypatch.setattr(B, "_LOCK_PROGRESS_EVERY_S", 0.1)
+
+    rows = [_sc_row(1, fetched_days_ago=40)]
+    monkeypatch.setattr(B, "iter_board_rows", lambda path: iter(rows))
+    monkeypatch.setattr(sys, "argv", ["backfill_sc_divorce.py", "--max-rounds", "1"])
+    monkeypatch.setattr(B, "REPO", tmp_path)
+    (tmp_path / "docs").mkdir(exist_ok=True)
+
+    async def _fake_enrich(candidates, max_lookups=None):
+        now = datetime.now(timezone.utc)
+        for li in candidates:
+            li.raw["divorce"] = {"fetched_at": now.isoformat(), "case_count": 0}
+        return {"pending": len(candidates), "targets": len(candidates),
+                "searched": len(candidates), "with_divorce": 0, "cases_found": 0, "errors": 0}
+
+    monkeypatch.setattr(B, "enrich_sc_divorce", _fake_enrich)
+
+    def _always_busy(*a, **kw):
+        time.sleep(kw.get("wait") or 0)
+        raise B.BoardLockBusy(tmp_path / "docs", 999, "some_other_writer")
+
+    monkeypatch.setattr(B, "board_lock", _always_busy)
+
+    rc = B.main()  # must return, not hang, even though every lock attempt fails
+    assert rc == 0

@@ -109,6 +109,7 @@ import argparse
 import asyncio
 import copy
 import sys
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import NamedTuple, Optional
@@ -393,6 +394,54 @@ def stop_decision(stats: dict, low_rounds: int) -> tuple[bool, str, int]:
     return False, "", low_rounds
 
 
+# Found 2026-12-21: with board_lock(..., wait=3600, poll=10) silently retries for up to
+# an hour with zero output and zero CPU whenever the lock is busy -- indistinguishable
+# from a hung process (confirmed twice live: ps showed near-zero CPU time and lsof showed
+# no open connections for the whole wait, which looked exactly like a real hang until the
+# code was read). The 3600s budget itself was never unbounded -- BoardLockBusy does fire
+# once it elapses -- the actual problem was the silence, plus a budget longer than any
+# contention this fleet has needed losing a round over (observed worst case: ~2h once, but
+# losing a round here is cheap and automatic -- the same leads are re-selected next run).
+# This wraps the same board_lock() in short sub-waits so progress prints every
+# _LOCK_PROGRESS_EVERY_S, and lowers the overall budget to _LOCK_TOTAL_WAIT_S.
+_LOCK_TOTAL_WAIT_S = 900
+_LOCK_PROGRESS_EVERY_S = 60
+
+
+def patch_with_lock_progress(repo: Path, round_n: int, patches: dict, collisions: int) -> None:
+    """Take the board lock and patch, printing progress instead of hanging silently.
+
+    Raises nothing: on a BoardLockBusy that persists past _LOCK_TOTAL_WAIT_S it prints the
+    same "patches lost, redone next run" message main() always has and returns -- losing
+    the round is the designed, safe outcome, not a failure to propagate.
+    """
+    deadline = time.monotonic() + _LOCK_TOTAL_WAIT_S
+    while True:
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            print(f"board lock still busy after {_LOCK_TOTAL_WAIT_S}s -- round {round_n}'s "
+                  f"{len(patches):,} patches lost; the same leads will be re-selected "
+                  "(still stale) and redone next run.", flush=True)
+            return
+        this_wait = min(_LOCK_PROGRESS_EVERY_S, remaining)
+        try:
+            with board_lock(repo, owner="backfill_sc_divorce", wait=this_wait, poll=10):
+                result = patch_existing_rows(
+                    patches,
+                    {"backfill_sc_divorce_checkpoint": f"round={round_n}, n={len(patches)}"},
+                    docs_dir=repo / "docs")
+            print(f"  [checkpoint] patched {result.get('applied', 0):,} rows after round "
+                  f"{round_n} (collisions dropped: {collisions})", flush=True)
+            return
+        except BoardLockBusy as exc:
+            if time.monotonic() >= deadline:
+                print(f"{exc} -- round {round_n}'s {len(patches):,} patches lost; the same "
+                      "leads will be re-selected (still stale) and redone next run.", flush=True)
+                return
+            print(f"[lock] still waiting on the board lock ({exc}); "
+                  f"{deadline - time.monotonic():.0f}s left of this round's budget", flush=True)
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--dry-run", action="store_true")
@@ -436,17 +485,7 @@ def main() -> int:
 
         patches, collisions = build_patches(candidates, keys, before)
         if patches:
-            try:
-                with board_lock(REPO, owner="backfill_sc_divorce", wait=3600, poll=10):
-                    result = patch_existing_rows(
-                        patches,
-                        {"backfill_sc_divorce_checkpoint": f"round={round_n}, n={len(patches)}"},
-                        docs_dir=docs)
-                print(f"  [checkpoint] patched {result.get('applied', 0):,} rows after round "
-                      f"{round_n} (collisions dropped: {collisions})", flush=True)
-            except BoardLockBusy as exc:
-                print(f"{exc} -- round {round_n}'s {len(patches):,} patches lost; the same "
-                      f"leads will be re-selected (still stale) and redone next run.")
+            patch_with_lock_progress(REPO, round_n, patches, collisions)
         else:
             print(f"  [checkpoint] nothing to patch after round {round_n} "
                   f"(collisions dropped: {collisions})", flush=True)
