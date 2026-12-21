@@ -8,26 +8,24 @@
   "unconfirmed": 38,
   "wall": 0
  },
- "generated_at": "2026-12-21T05:01:56Z",
+ "generated_at": "2026-12-21T05:43:58Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-21T05:01:56Z",
+  "at": "2026-12-21T05:43:58Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
   "recheck_only": false,
   "requests": {
-   "errors": {
-    "services.nconemap.gov": 1
-   },
+   "errors": {},
    "requests": {
     "devsvcs.gastonianc.gov": 232,
-    "gis.buncombecounty.org": 12,
-    "gis.rutherfordcountync.gov": 38,
+    "gis.buncombecounty.org": 10,
+    "gis.rutherfordcountync.gov": 35,
     "gisweb.hendersoncountync.gov": 1,
-    "portal-nc.tylertech.cloud": 27,
+    "portal-nc.tylertech.cloud": 31,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
     "roster:cherokee-so-sc.zuercherportal.com": 1,
@@ -39,7 +37,7 @@
     "roster:pickens-so-sc.zuercherportal.com": 1,
     "roster:rowancountync.policetocitizen.com": 1,
     "roster:union-so-sc.zuercherportal.com": 1,
-    "services.nconemap.gov": 51,
+    "services.nconemap.gov": 49,
     "services1.arcgis.com": 45,
     "tax.buncombenc.gov": 2,
     "vt.ncsbe.gov": 9,
@@ -50,7 +48,7 @@
    "checked": 50,
    "unconfirmed": 50
   },
-  "seconds": 2072,
+  "seconds": 1575,
   "selection": {
    "applies": 12106,
    "due_new": 27,
@@ -71,14 +69,14 @@
    "bytes": 6630048,
    "file": "000.json",
    "rows": 5836,
-   "sha256": "bd14d4efba5a1bc47dab02ef1f1e1369ab5fddef4c338faa79fb749b6c796c23"
+   "sha256": "da17f4a018ab65b28f6845b863a3551485af61a054c9740aa12daa6a480e0b28"
   },
   {
    "bucket": 1,
    "bytes": 6939305,
    "file": "001.json",
    "rows": 6091,
-   "sha256": "c079ff306c99b9fdf9be60150c7bb5a1b3e31871ca3c4b3f1a27e185664ba702"
+   "sha256": "6650487dddfbde2f19404f3ae5111ce6dbcc655c743eb1232d9668ff229f17a8"
   }
  ],
  "signal": "code_enforcement",

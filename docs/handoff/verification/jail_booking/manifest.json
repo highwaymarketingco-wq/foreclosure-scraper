@@ -8,26 +8,24 @@
   "unconfirmed": 299,
   "wall": 0
  },
- "generated_at": "2026-12-21T05:02:05Z",
+ "generated_at": "2026-12-21T05:44:07Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-21T05:02:05Z",
+  "at": "2026-12-21T05:44:06Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
   "recheck_only": false,
   "requests": {
-   "errors": {
-    "services.nconemap.gov": 1
-   },
+   "errors": {},
    "requests": {
     "devsvcs.gastonianc.gov": 232,
-    "gis.buncombecounty.org": 12,
-    "gis.rutherfordcountync.gov": 38,
+    "gis.buncombecounty.org": 10,
+    "gis.rutherfordcountync.gov": 35,
     "gisweb.hendersoncountync.gov": 1,
-    "portal-nc.tylertech.cloud": 27,
+    "portal-nc.tylertech.cloud": 31,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
     "roster:cherokee-so-sc.zuercherportal.com": 1,
@@ -39,7 +37,7 @@
     "roster:pickens-so-sc.zuercherportal.com": 1,
     "roster:rowancountync.policetocitizen.com": 1,
     "roster:union-so-sc.zuercherportal.com": 1,
-    "services.nconemap.gov": 51,
+    "services.nconemap.gov": 49,
     "services1.arcgis.com": 45,
     "tax.buncombenc.gov": 2,
     "vt.ncsbe.gov": 9,
@@ -48,16 +46,17 @@
   },
   "result": {
    "checked": 50,
-   "confirmed": 4,
+   "confirmed": 3,
+   "stale": 1,
    "unconfirmed": 46
   },
-  "seconds": 2072,
+  "seconds": 1575,
   "selection": {
    "applies": 974,
    "due_retry": 184,
-   "due_ttl": 336,
+   "due_ttl": 344,
    "not_due_retry": 20,
-   "not_due_ttl": 434,
+   "not_due_ttl": 426,
    "same_property_queued": 2
   },
   "source": null,
@@ -69,10 +68,10 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 2073701,
+   "bytes": 2073689,
    "file": "000.json",
    "rows": 1264,
-   "sha256": "3dd20176f77299e780a0567cd7e020b6677d23e71038829fc83afe5ddfc32d37"
+   "sha256": "e21b4766156e1c33a3ebe9a0ad26a358f004bc27f98ca8c6701c94a099e5e1f6"
   }
  ],
  "signal": "jail_booking",
