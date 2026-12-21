@@ -252,19 +252,50 @@ consistent with, not a precise re-measurement of, that benchmark (a precise live
 patch in isolation was not worth adding risk for, given the historical number is from this
 same machine at a comparable row count).
 
-## Stage 6: scheduled export (done)
+## Stage 6: scheduled export (done, revised 2026-12-21 evening)
 
 Wrote `scripts/unattended_board_db_export.sh`, a standalone loop (no crontab line, per the
-instruction to prefer one) that every 30 minutes runs
-`scripts/board_db_publish.sh --every 0 --wait 900 -- .venv/bin/python3 scripts/checkpoint_board_commit.py --wait 600`
-under the board lock: export the database to `docs/` if anything is unexported, then run the
-existing git checkpoint/push only if the export succeeded (so a half-written export is never
-committed). Same single-instance lockfile / expiry / fail-count pattern as the other
-`unattended_*.sh` scripts. Started: `nohup env BOARD_DB=... caffeinate -i bash
-scripts/unattended_board_db_export.sh & disown` (pid 92168). This replaces the standalone
-`checkpoint_board_commit.py` cron line's job in practice (that cron line is left as-is for now
--- it no-ops safely since nothing will be behind for it to commit beyond what this loop already
-pushed; removing it is a follow-up, not required for correctness).
+instruction to prefer one) that runs `scripts/board_db_publish.sh --every 0 --wait 900` (export
+only, no trailing command -- see "export vs. commit ownership" below) under the board lock.
+Same single-instance lockfile / expiry / fail-count pattern as the other `unattended_*.sh`
+scripts.
+
+**Revised after review**: the first cut ran every 30 minutes and also ran
+`checkpoint_board_commit.py` itself after each export. Changed to:
+
+- **Interval: 2 hours, not 30 minutes.** An export rewrites the full file set and holds the
+  board lock for the duration -- frequent exports give back a real share of what moving off the
+  file board was supposed to buy. `board_db.py export --if-stale N` (the `--if-stale 0` passed
+  here) already checks `unexported_writes == 0` internally and returns almost instantly, lock
+  barely touched, when there's nothing new -- so the 2-hour interval only controls how often the
+  loop *asks*, not a separate "is there anything to do" check layered on top.
+- **Measured lock-hold time**: the loop now times each `board_db_publish.sh` call itself
+  (wall-clock around the call, not just the export step's own internal `seconds` field) and logs
+  it. First real cycle after the restart below: the lock was busy almost the whole 900s wait
+  (`merge_vm1_tax_lien_ledger`, a different session's job, held it for the better part of an
+  hour) -- so the measured number for that cycle is "waited ~900s, lock busy the whole time," not
+  an export duration; a cycle that actually exports will show the true hold time next.
+
+**Export vs. commit ownership (cron collision)**: the first cut's loop called
+`checkpoint_board_commit.py` itself after every export, which would double the commit frequency
+against the existing `0 */4` cron line running the same script. Resolved by removing the
+checkpoint call from the loop entirely -- **the cron job is now the sole committer**, not the
+loop. Reasoning: `checkpoint_board_commit.py` never mutates anything and skips cleanly with
+nothing staged, so running it twice would never corrupt state, but `checkpoint_board_commit.py`'s
+own docstring already treats commit frequency as a deliberate repo-size tradeoff (each
+`docs/*.json.gz` commit is a full new blob, not a diffable delta -- GitHub issue #131 /
+OPERATIONS.md section 8) and picked 4h for it; adding a second committer on a 2h loop cadence
+would unilaterally override that choice rather than respect it. One owner, one cadence: this
+loop keeps `docs/` itself current; the existing cron commits+pushes it, unchanged, on its own
+schedule.
+
+Restarted under the revised script: killed the original driver pair (pid 92168/92170) and found
+one orphaned child (pid 92177, `board_db_publish.sh ... -- checkpoint_board_commit.py`, started
+by the *old* loop before it was killed, still running independently afterward -- the same
+"driver dies, child survives" pattern seen earlier with the standalone loops) still queued on
+the board lock with the stale checkpoint-including command; killed it too before relaunching, so
+nothing from the old command shape is still in flight. New driver: pid 1182/1184, started
+17:49:35 EST.
 
 `board_highwater.json` already existed on this checkout (confirmed fresh before the cutover),
 so the first export does not hit the "missing highwater file forces a full `load_board()` just
@@ -273,6 +304,56 @@ to count rows" memory trap documented in `docs/BOARD_DB.md`.
 The dashboard (`assets.highwaymarketing.co`) is served from VM1's own separate board per the
 fleet audit, not from the Mac's `docs/` directly, so this loop's job is fully satisfied by
 keeping the files the git checkpoint pushes to GitHub current.
+
+## "SC divorce hang" diagnosed: not a hang (2026-12-21 evening)
+
+Reported twice today: `backfill_sc_divorce.py` showing zero CPU movement and zero open
+connections (`lsof`) for over an hour, indistinguishable from a stuck process. Traced it in
+`scripts/backfill_sc_divorce.py`'s `main()`: after a round's `enrich_sc_divorce()` call returns
+(confirmed by the `sc_divorce.enrich.done` log line that was in fact present both times, right
+before the silence started), the next thing it does is
+`with board_lock(REPO, owner="backfill_sc_divorce", wait=3600, poll=10):` to write that round's
+patches. `board_lock()`'s wait loop (`web_artifact.py`) is a plain `while True: try the lock;
+else time.sleep(poll)` -- no network I/O, no CPU work, nothing printed on each poll. A lock busy
+for most of an hour (this fleet has seen worse: `sync_vm1_patch_exports_manual` held it ~2h once
+today) makes that loop produce exactly the reported symptom. So: this was never an unbounded
+wait -- `BoardLockBusy` was always going to fire once `wait=3600` elapsed, and the script's own
+`except BoardLockBusy` branch already handles that by losing the round's patches (re-selected,
+still stale, redone next run) -- the actual problem was that a *correctly bounded* wait of up to
+an hour is silent the whole time, so it looks exactly like a real hang from the outside, which is
+how it got reported as one twice.
+
+Fix (`scripts/backfill_sc_divorce.py`, new `patch_with_lock_progress()`, used in place of the
+inline `with board_lock(...)` block): same `board_lock()` call, but in short sub-waits
+(`_LOCK_PROGRESS_EVERY_S = 60`) up to a smaller overall budget (`_LOCK_TOTAL_WAIT_S = 900`, down
+from 3600), printing a progress line between attempts. A lock contention that would have taken
+the full hour now gives up after 15 minutes and loses the round sooner (cheap, by design -- the
+same leads are re-selected next run) rather than sitting silent for 4x as long. Added
+`tests/test_backfill_sc_divorce.py` coverage for exactly the gap that let this ship unnoticed:
+the existing tests all mocked `board_lock` with a no-op, so the `BoardLockBusy`-catch path itself
+was never exercised. New tests: `patch_with_lock_progress` gives up within its budget and prints
+both progress lines and the final "patches lost" message; it patches normally once the lock is
+free; and `main()` itself (not mocked away) returns cleanly rather than hanging when every lock
+attempt fails for the whole run. 17/17 pass in `test_backfill_sc_divorce.py`; 61/61 pass across
+the full sc_divorce test set. Committed `b7b8b74d7` (also includes the export-loop interval/
+ownership changes above), pushed.
+
+## Per-loop live routing proof
+
+Checked each of the 4 standalone loops' logs for its first `board_db.patched` event since the
+17:36-17:40 EST restart (not the earlier 22:41/17:41 comps event already cited above as the
+marker-mechanism proof -- this is confirming the *other three* loops too, post-restart):
+
+- **comps_loop**: confirmed -- 17:41:05 EST, 102 rows applied (the same event already cited for
+  the marker-file proof).
+- **sc_divorce, laptop_apply, vm2_loop**: not yet confirmed as of this writing. sc_divorce lost
+  its round-1 patches to the in-process-writer kill (exit 143, see earlier section) and was on
+  round 2; vm2_loop was mid-patch (`applying via with_board_lock.sh`); laptop_apply had not
+  reached a patch step. All three were queued behind `merge_vm1_tax_lien_ledger`, a different
+  session's job that held the board lock for the better part of an hour (live and progressing,
+  not stuck -- confirmed via its own heartbeat) -- not a BOARD_DB-routing problem, just ordinary
+  queueing made longer by one long-held lock. Will confirm the remaining three once they clear
+  the queue rather than hold this report for it.
 
 ## Rollback
 
@@ -300,5 +381,6 @@ of clean days have passed, per the owner's instruction -- deletion is a separate
   the checkout-root marker `.board_db_path`) and the crontab change already made (diff above)
   after the fact, since this went ahead on the owner's direct go-ahead before James weighed in
   on the database/DNS question generally.
-- Decide the export loop's cadence (30 min chosen here; could be shorter or longer).
+- Decide the export loop's cadence (2h chosen here, revised down from an initial 30 min after
+  review flagged the lock-hold cost; could still be shorter or longer).
 - Decide when the backup directories and old `docs/` files are safe to delete.
