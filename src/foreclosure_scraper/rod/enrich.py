@@ -10,7 +10,7 @@ import structlog
 
 from ..models import Listing
 from ..scrapers.counties_nc import nc_ccs_name_search
-from . import acclaim_names, aumentum, cchs, cott, kofile
+from . import acclaim_names, aumentum, cchs, cott, kofile, sc_lookup
 from .models import LienPosition, RodDoc
 from .priority import compute_priority
 
@@ -39,6 +39,13 @@ VENDORS = {
     # gap_matrix's SC Pickens lien_priority gap (607 rows); see
     # docs/reports/source_hunt_2026-12-21.md.
     **{("SC", c.title()): acclaim_names for c in acclaim_names.ACCLAIM_NAME_COUNTIES},
+    # SC Spartanburg "The Lookup" (2026-12-21): rod/sc_lookup.py already implements
+    # search_by_name() (built for enrichment_generic_rod.py's rod_chain output) but was
+    # never registered here either -- the same plumbing gap a third time. Live-verified
+    # 2026-12-21: real deeds/mortgages parse correctly (slower than AcclaimWeb for a
+    # common name, ~35s for an unbounded default-range query, but bounded and correct,
+    # not hanging). See docs/reports/source_hunt_2026-12-21.md.
+    **{("SC", c.title()): sc_lookup for c in sc_lookup.SC_LOOKUP_COUNTIES},
 }
 
 

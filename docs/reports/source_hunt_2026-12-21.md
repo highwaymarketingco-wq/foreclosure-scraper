@@ -159,7 +159,42 @@ seconds per name, confirmed above) and independent of the other 4 vendors' ifram
 splitting the gate (run acclaim_names unconditionally, keep the other 4 behind `ROD_ENRICH_ON`)
 would be the natural next step once someone signs off on touching `main.py`'s enrichment gating.
 
+Flagged the `main.py` gating decision to the parent.
+
+## #3 SC Spartanburg `lien_priority` (559 rows) — built and verified, same gating block
+
+Checked first per the "nothing gets redone" rule: git log on `rod/sc_lookup.py` and `rod/
+enrich.py`, HANDOFF.md (item 693 already documents a Spartanburg chain reader, but that is
+`enrichment_generic_rod.py`'s `rod_chain` output, a different `raw` key -- not this column),
+`declined_registry.json` (nothing declines it).
+
+The exact same bug a third time: `rod/sc_lookup.py` ("The Lookup", Logan Systems' newer
+DataTables build, built for `enrichment_generic_rod.py`'s `rod_chain` output) already implements
+`search_by_name(state, county, name, max_docs)`, the interface `rod/enrich.py`'s `VENDORS` needs,
+but was never registered there either.
+
+**Live-verified 2026-12-21.** A narrow-window query (`SMITH JOHN`, date-bounded to mid-2024
+onward) returned 19 real instruments, truncated (more exist outside the window) -- deeds,
+mortgages, a cancellation, real book/page/instrument numbers, dates through December 2026. A
+second check against the real production call shape (`search_by_name` with no date bound at
+all, the way `rod/enrich.py`'s dispatch actually calls it) took about 35 seconds for this common
+name but returned 10 correctly-parsed real documents -- slower than AcclaimWeb (Pickens' lookup
+answers in a couple of seconds), since this platform pulls the full pick list across the site's
+entire historical range when no date is given, but bounded and correct, not hanging.
+
+Wired `sc_lookup` into `VENDORS` for `("SC","Spartanburg")`, built from `SC_LOOKUP_COUNTIES`
+itself. Extended `tests/test_rod_enrich_vendors.py` to cover both this and the Pickens/Horry
+wiring generically (one loop over each module's own county constant, not two near-duplicate
+test bodies). Full set of tests importing the touched modules (31 total) passes; whole-repo
+`pytest --collect-only` (16,986 tests) shows no import breakage.
+
+**Same landing block as Pickens:** this is also gated off by `main.py`'s `ROD_ENRICH_ON=1`
+default-off switch, for the same reason -- not touched this session, flagged to the owner
+alongside the Pickens decision.
+
 ## Next
 
-Flagged the `main.py` gating decision to the parent. Continuing down the ranked list once that's
-resolved: #3 SC Spartanburg `lien_priority` (559, Logan Systems "The Lookup" newer deployment).
+Waiting on the owner's call on the `main.py` ROD_ENRICH_ON gate before continuing; it affects
+every remaining `lien_priority` item on the ranked list (NC McDowell/Transylvania/Mitchell, SC
+Laurens/Union/Anderson), since building more vendor wiring without that decision just adds more
+correctly-built code that still produces nothing on the live board.
