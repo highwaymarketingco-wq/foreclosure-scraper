@@ -12,7 +12,7 @@ cd /Users/cashhigh/foreclosure-scraper || exit 1
 LOCKDIR=/tmp/unattended_comps_loop.lockdir
 LOGFILE=logs/unattended_comps.log
 DONE_FILE=logs/unattended_comps_done_counties.txt
-EXPIRE_EPOCH=$(date -j -f "%Y-%m-%d %H:%M:%S" "2026-12-21 12:00:00" "+%s")
+EXPIRE_EPOCH=$(date -j -f "%Y-%m-%d %H:%M:%S" "2026-12-28 10:00:00" "+%s")
 MAX_FAILS=3
 MIN_FREE_DISK_GB=5
 MAX_SWAP_MB=20000
@@ -32,7 +32,7 @@ fail_count=0
 while true; do
   now=$(date +%s)
   if [ "$now" -ge "$EXPIRE_EPOCH" ]; then
-    log "expired (reached 2026-12-21 12:00), stopping"
+    log "expired (reached 2026-12-28 10:00), stopping"
     break
   fi
 
@@ -84,7 +84,7 @@ while true; do
     fi
     fail_count=0
 
-    candidates=$(echo "$out" | grep -oE 'candidates \(no raw\.comps yet, within --max-rows [0-9,]+\): [0-9]+' | grep -oE '[0-9]+$')
+    candidates=$(echo "$out" | grep -oE 'candidates \(no raw\.comps yet, within --max-rows [0-9,]+\): [0-9,]+' | grep -oE '[0-9,]+$' | tr -d ',')
     missing_now=$(.venv/bin/python3 scripts/_unattended_county_missing.py "$county" "$state" 2>>"$LOGFILE")
 
     log "$next_county missing_now=${missing_now:-?} candidates=${candidates:-?}"
