@@ -72,3 +72,42 @@ No further cron, dashboard or checkout changes will be made until James decides.
 - VM3's publish was about 6 hours behind when checked (57 unexported writes, last export 12:45).
 - The stock dashboard job had been failing on a torn board before the cutover (`_TornPartsError` in `reindex.log`).
 - VM1 has no `sqlite3` command; use Python.
+
+---
+
+## Update, 21:30 UTC
+
+Owner approved the operational pieces. Retiring the old checkout and its `.git` still waits for James.
+
+- The retired 12GB dashboard snapshot was deleted by the coordinating session with owner approval.
+- Docs export ran at 21:03: 990,233 rows, full manifest verify passed, old checkout untouched.
+- A standalone loop now handles the export: `scripts/vm1_export_loop.sh` (no cron entry, pid in `logs/vm1_export_loop.pid`, log `logs/vm1_export_loop.log`, stop with `touch logs/STOP_vm1_export_loop`, expires 2026-12-28). Every 4 hours it exports with the lock-wait form, verifies the manifest, then prunes consumed patch exports. It skips a cycle that would leave under 5GB free.
+- An export needs about 9GB spare for ten minutes because it writes the new 7.7GB `listings.json` beside the old one. When that would leave under 5GB, the loop first removes its own stale plain `listings.json` and `listings_detail.json` under the board lock, so the dip is about 1.5GB.
+- Prune ran once: 286 consumed export files, 220MB, removed from `patch_export/synced/`.
+- The low-disk pause in the supervisor is at 4GB.
+
+### The three writers that had not saved
+| Writer | Verdict | Evidence |
+|---|---|---|
+| meck_code_enforcement | Saves. | `board_db.patched applied=23` at 21:18; 18 patch lines since 19:42. Each 300-row batch reports 277 rows "could not be asked (outage/no address)", so 92% of every batch does nothing. |
+| tax_lien sweep | Works as designed; it writes a ledger, not board rows. | Ledger shards in `docs/handoff/verification/tax_lien/` written at 21:19; run summary: 2,000 checked, 29 confirmed, 1 stale, 1,970 unconfirmed in 4,180s; ledger 111,384 rows. Git push is skipped (`HANDOFF_PUSH=0`), and the ledger now lives only in the new checkout (the old copy stopped at 18:31), so check how it reaches the Mac. |
+| york_tax | Broken. The source refuses VM1. | `https://www.secured-server.biz/YorkCounty/HP/` returns HTTP 403 from VM1. Every run trips the 15-failure circuit breaker in 2 seconds; the old log shows 849 runs and one success ever. The script swallows the error, so the log never says 403. It loops every 15 seconds and saves nothing. |
+
+### Proposal: getting the central board onto the site (not built)
+
+Today the site index is built from VM1's own board (990,233 rows). The central board on the Mac has 1,008,840 and VM1 never receives the difference.
+
+Simplest design: **VM1 builds the site index from a copy of the central board's files, not from its own database.**
+1. Whichever host holds the central board exports its board parts (compressed, about 0.6GB) as it already does.
+2. A job on that host copies the parts and manifest to a staging folder on VM1, checks the manifest there, then renames the folder into place (`/home/opc/central_board/docs`). The copy is taken under the board lock so the set is never half one export and half the next.
+3. VM1's hourly dashboard job points at `/home/opc/central_board` with `BOARD_DB` unset. No other change to the dashboard or DNS.
+
+What it needs:
+- about 1.2GB on VM1 (two copies during the swap);
+- a push from the central host about hourly (0.6GB each time);
+- the central host to be on. The Mac is a laptop; if the central board moves to a VM tonight, that VM should be the sender;
+- a freshness line on the site, or an alert when the copy is more than a few hours old, so a sleeping sender is visible.
+
+Why not the alternatives:
+- Syncing the Mac's extra rows into VM1's database needs a reverse patch-and-append job and still never guarantees the two boards match.
+- Serving the site from the central host means moving the dashboard and DNS, which is James's call.
