@@ -223,6 +223,14 @@ class Layer(NamedTuple):
     #: specifically BECAUSE hasAttachments:true proved an unreliable signal of a real photo
     #: on this very file: two of the four True layers found live were icons/PDFs, not photos.
     has_attachments: bool = False
+    #: Keep the layer's own OBJECTID in raw["arcgis_distress"] (as "OBJECTID", whatever case
+    #: the server answers in). For a layer that publishes no other per-feature id and whose
+    #: features cannot all be told apart by address: dedupe.source_feature_sig() reads it so an
+    #: apply pass can tell "this feature is already on the board" once the publish step has
+    #: nulled an unmailable address. Opt-in per layer: an OBJECTID is only a usable identity
+    #: on a layer the publisher edits in place, and every other layer here either has a real
+    #: id column or a parcel/address that already identifies the row.
+    keep_object_id: bool = False
 
 
 LAYERS: tuple[Layer, ...] = (
@@ -532,6 +540,9 @@ LAYERS: tuple[Layer, ...] = (
         situs="Match_addr", city="IN_City", zip_="IN_Postal",
         process="storm_damage",
         source_page="https://www.spartanburgcounty.org/",
+        # No id column but OBJECTID (2,000/2,000 unique live 2026-12-21; the layer's data was
+        # last edited 2024-11), and 48 Match_addr values each cover 2-3 separate requests.
+        keep_object_id=True,
     ),
     # ------------------------------------------------------------------
     # 2026-09-21 COUNTY-BREADTH ADDITIONS (docs/county_breadth_research_2026-09-21.md).
@@ -1433,7 +1444,8 @@ async def _fetch_layer(c, lay: Layer) -> list[Listing]:
     # keeps the layer's OWN declared case (confirmed live: Transylvania's is "objectid",
     # Burke's "OBJECTID") -- requesting the lowercase form works for either and the
     # case-insensitive lookups below handle whichever case comes back.
-    out_fields = ",".join(lay.fields) + (",objectid" if lay.has_attachments else "")
+    out_fields = ",".join(lay.fields) + (
+        ",objectid" if lay.has_attachments or lay.keep_object_id else "")
     while True:
         r = await c.get(lay.url + "/query", params={
             "where": lay.where,
@@ -1476,6 +1488,15 @@ async def _fetch_layer(c, lay: Layer) -> list[Listing]:
                 if k.lower() == "objectid":
                     oid = a.pop(k)
                     break
+        if lay.keep_object_id:
+            # One spelling in the raw block whatever case the server used, so the same feature
+            # signs the same from every scrape (dedupe.source_feature_sig).
+            for k in list(a.keys()):
+                if k.lower() == "objectid":
+                    oid = a.pop(k)
+                    break
+            if oid is not None:
+                a["OBJECTID"] = oid
         li = _to_listing(a, lay, photos=photos_by_oid.get(oid) if oid is not None else None)
         if li:
             out.append(li)

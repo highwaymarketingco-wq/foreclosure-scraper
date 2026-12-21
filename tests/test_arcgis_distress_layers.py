@@ -741,3 +741,29 @@ def test_attachments_failure_on_both_flagged_layers_does_not_sink_the_whole_batc
     assert "images" not in by_slug["transylvania_damage_assessment"].raw
     assert by_slug["burke_storm_damage"].street_address == "101 Woodsway Ln"
     assert "images" not in by_slug["burke_storm_damage"].raw
+
+
+def test_spartanburg_cleanup_keeps_objectid_in_raw_under_one_spelling():
+    """keep_object_id: the layer has no id column but OBJECTID, and dedupe.source_feature_sig
+    needs it to tell a re-scraped feature from a new one. Whatever case the server answers
+    in, the raw block carries it as "OBJECTID"."""
+    lay = _layer("spartanburg_property_cleanup")
+    assert lay.keep_object_id and not lay.has_attachments
+    for key in ("OBJECTID", "objectid", "ObjectId"):
+        async def get(url, _key=key, **kw):
+            assert not url.endswith("/queryAttachments")
+            assert "objectid" in kw["params"]["outFields"].split(",")
+            return _resp(200, {"features": [{"attributes": {
+                "Match_addr": "x=1723207.6, y=1128664.9", "IN_City": "Spartanburg",
+                "IN_Postal": "29306", _key: 17}}]})
+
+        listings = asyncio.run(M._fetch_layer(_stub_client(get), lay))
+        assert len(listings) == 1
+        blk = listings[0].raw["arcgis_distress"]
+        assert blk["OBJECTID"] == 17
+        assert [k for k in blk if k.lower() == "objectid"] == ["OBJECTID"]
+        assert "images" not in listings[0].raw
+
+
+def test_only_spartanburg_cleanup_opts_in_to_keep_object_id():
+    assert [lay.slug for lay in M.LAYERS if lay.keep_object_id] == ["spartanburg_property_cleanup"]

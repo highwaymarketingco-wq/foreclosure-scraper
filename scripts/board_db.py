@@ -204,6 +204,16 @@ def cmd_status(a) -> int:
     return 0
 
 
+def cmd_feature_sigs(a) -> int:
+    """Index the source feature identity of rows stored before it existed (index only)."""
+    _need_db()
+    r = board_db.backfill_feature_sigs(apply=a.apply)
+    for src, st in r["by_source"].items():
+        print(f"{src}: rows={st['rows']} with_id={st['with_id']} missing_from_index={st['missing']}")
+    print(f"inserted={r['inserted']}" if a.apply else "dry run: pass --apply to insert")
+    return 0
+
+
 def _iso(t) -> str | None:
     return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(t)) if t else None
 
@@ -212,9 +222,11 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
     for name, fn in (("setup", cmd_setup), ("import", cmd_import), ("export", cmd_export),
-                     ("status", cmd_status)):
+                     ("status", cmd_status), ("feature-sigs", cmd_feature_sigs)):
         s = sub.add_parser(name)
-        if name != "status":
+        if name == "feature-sigs":
+            s.add_argument("--apply", action="store_true")
+        if name not in ("status", "feature-sigs"):
             s.add_argument("--docs", default=str(ROOT / "docs"))
         if name == "export":
             s.add_argument("--force", action="store_true",

@@ -55,6 +55,59 @@ def own_source_parcel_value(raw, source) -> Optional[str]:
     return str(v).strip() or None if v else None
 
 
+# Source feature identity (2026-12-21). Append-skip evidence ONLY: read by the two "is this
+# candidate already on the board" checks (web_artifact._append_row_sigs/_append_dict_sigs and
+# scripts/run_scoped_scrapers._sigs_of). It is deliberately NOT a _strong_sigs() signature, so a
+# full run never union-merges two existing rows because of it.
+#
+# Why: these layers publish features with no parcel id and an unmailable "address"
+# ('99999 BREVARD RD', '0   WESTFIELD ST', 'x=1723207.6, y=1128664.9'). The board publish step
+# nulls such an address, the published row keeps only the layer's shared page URL, and a fresh
+# scrape of the same feature never matched it: 67 rows re-added on every apply pass.
+#
+# Each entry is the layer's own per-feature id, checked unique on the live layer 2026-12-21
+# (415/415 location_id, 339/339 PERMIT_NUM, 2000/2000 OBJECTID). Spartanburg publishes no id
+# but OBJECTID, and 48 of its geocoded addresses stand for 2-3 separate cleanup requests, so the
+# address alone is not an identity; the address is added to the OBJECTID so that if the county
+# ever republishes the layer and renumbers it, a renumbered feature reads as new (one extra
+# row) instead of matching a different request.
+_SOURCE_PREFIX = "counties_generic.arcgis_distress."
+_FEATURE_ID_FIELDS: dict[str, tuple[str, ...]] = {
+    "buncombe_landslide_damage": ("location_id",),
+    "greenville_city_demolition_permits": ("PERMIT_NUM",),
+    "spartanburg_property_cleanup": ("OBJECTID", "Match_addr"),
+}
+
+
+def _feature_id_text(v) -> str:
+    """One id value as text: 9723675597.0 and 9723675597 and ' 2400002691 ' compare equal to
+    their plain forms; None/blank is ''."""
+    if v is None or isinstance(v, bool):
+        return ""
+    if isinstance(v, float) and v == int(v):
+        v = int(v)
+    s = " ".join(str(v).split()).lower()
+    return s[:-2] if re.fullmatch(r"\d+\.0", s) else s
+
+
+def source_feature_sig(source, raw) -> Optional[tuple]:
+    """('fid', layer, value, ...) naming the one source feature this row was scraped from, or
+    None. None unless ALL hold: the row's own `source` is one of the layers above (a row of
+    another source that merely carries the raw block gets nothing), the block's own `layer`
+    names that same layer, and every id field is present (a Spartanburg row published before
+    OBJECTID was kept has none, so it is never matched on its address string)."""
+    src = str(source or "")
+    if not src.startswith(_SOURCE_PREFIX):
+        return None
+    layer = src[len(_SOURCE_PREFIX):]
+    fields = _FEATURE_ID_FIELDS.get(layer)
+    blk = raw.get("arcgis_distress") if fields and isinstance(raw, dict) else None
+    if not isinstance(blk, dict) or blk.get("layer") != layer:
+        return None
+    vals = tuple(_feature_id_text(blk.get(f)) for f in fields)
+    return ("fid", layer) + vals if all(vals) else None
+
+
 def _strong_sigs(li: Listing) -> set:
     """Strong same-property signatures for union-merge. Excludes placeholder /
     bankruptcy 'addresses' so name-only rows never collapse together."""

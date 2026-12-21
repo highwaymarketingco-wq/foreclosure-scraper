@@ -5621,6 +5621,33 @@ def _append_dict_sigs(row: dict) -> set:
     return _append_row_sigs(light)
 
 
+def _append_skip_row_sigs(li: Listing) -> set:
+    """_append_row_sigs() plus the source feature identity (dedupe.source_feature_sig) of
+    three ArcGIS layers whose unmailable addresses the publish step nulls, so a re-scraped
+    feature matches its published row. Used ONLY to decide "is this candidate already on the
+    board" in append_new_rows() (files and board_db). Deliberately NOT part of
+    _append_row_sigs(): board_persist's prior-board merge folds rows on those signatures, and
+    this identity must never fold existing rows."""
+    from .dedupe import source_feature_sig
+    out = _append_row_sigs(li)
+    fid = source_feature_sig(getattr(li, "source", None), getattr(li, "raw", None))
+    if fid:
+        out.add(fid)
+    return out
+
+
+def _append_skip_dict_sigs(row: dict) -> set:
+    """_append_skip_row_sigs() for a raw board row dict (see _append_dict_sigs). `raw` is not
+    an _APPEND_SIG_FIELDS field, so the feature identity is read from the dict itself.
+    board_db stores these per row (board_db._row_sig_hashes)."""
+    from .dedupe import source_feature_sig
+    out = _append_dict_sigs(row)
+    fid = source_feature_sig(row.get("source"), row.get("raw"))
+    if fid:
+        out.add(fid)
+    return out
+
+
 def append_new_rows(new_listings: list[Listing], summary: dict,
                     docs_dir: Path | str = "docs", *,
                     sig_fn: Callable[[Listing], set] | None = None,
@@ -5748,7 +5775,7 @@ def append_new_rows(new_listings: list[Listing], summary: dict,
     # exists to avoid.
     _report_slim_drops(new_listings)
 
-    _sig_of = sig_fn or _append_row_sigs
+    _sig_of = sig_fn or _append_skip_row_sigs
     _sig_fields = sig_fields or _APPEND_SIG_FIELDS
     cand_sigs: dict = collections.defaultdict(list)
     for i, li in enumerate(new_listings):
@@ -5773,7 +5800,7 @@ def append_new_rows(new_listings: list[Listing], summary: dict,
         if cand_sigs and isinstance(rec, dict):
             src = str(rec.get("source") or "?")
             if sig_fn is None:
-                row_sigs = _append_dict_sigs(rec)
+                row_sigs = _append_skip_dict_sigs(rec)
             else:
                 light = Listing.model_construct(**{k: rec.get(k) for k in _sig_fields})
                 row_sigs = _sig_of(light)

@@ -259,6 +259,16 @@ def _sigs_of(li) -> set:
                          str(blk.get("USTNum") or "").strip().lower()))
     except Exception:  # noqa: BLE001
         pass
+    # Source feature identity for three ArcGIS layers (dedupe.source_feature_sig, 2026-12-21):
+    # same problem as state_contamination above, same append-skip-only answer. _KEY_FIELDS
+    # carries "source" and "raw", so a board dict row and a candidate sign alike.
+    try:
+        from foreclosure_scraper.dedupe import source_feature_sig
+        fid = source_feature_sig(getattr(li, "source", None), getattr(li, "raw", None))
+        if fid:
+            out.add(fid)
+    except Exception:  # noqa: BLE001
+        pass
     return out
 
 

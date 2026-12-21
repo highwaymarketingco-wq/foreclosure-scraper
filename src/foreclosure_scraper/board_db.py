@@ -285,9 +285,9 @@ def _light_key(rec: dict) -> str | None:
 
 
 def _row_sig_hashes(rec: dict) -> set[int]:
-    from .web_artifact import _append_dict_sigs
+    from .web_artifact import _append_skip_dict_sigs
     try:
-        return {_sig_hash(s) for s in _append_dict_sigs(rec)}
+        return {_sig_hash(s) for s in _append_skip_dict_sigs(rec)}
     except Exception:  # noqa: BLE001
         return set()
 
@@ -477,14 +477,14 @@ def append_new_rows(new_listings: list, summary: dict, *, sig_fn=None,
     sig_fn / sig_fields: the caller's own signature function, as on files. The stored
     signature index only holds the default signatures, so a custom sig_fn is checked by
     scanning every row (a minute or two on the full board, and no write lock held for it)."""
-    from .web_artifact import _APPEND_SIG_FIELDS, _append_row_sigs, _to_dict
+    from .web_artifact import _APPEND_SIG_FIELDS, _append_skip_row_sigs, _to_dict
     if not new_listings:
         return {"existing": None, "candidates": 0, "added": 0, "already_on_board": 0,
                 "added_by_source": {}, "skipped_by_source": {}, "written": False,
                 "total_after": None}
     if sig_fn is not None:
         return _append_custom_sigs(new_listings, sig_fn, sig_fields or _APPEND_SIG_FIELDS)
-    cand = [(li, {_sig_hash(s) for s in _append_row_sigs(li)}) for li in new_listings]
+    cand = [(li, {_sig_hash(s) for s in _append_skip_row_sigs(li)}) for li in new_listings]
     added_by_source: collections.Counter = collections.Counter()
     skipped_by_source: collections.Counter = collections.Counter()
     conn = connect()
@@ -515,6 +515,42 @@ def append_new_rows(new_listings: list, summary: dict, *, sig_fn=None,
              "skipped_by_source": dict(skipped_by_source), "total_after": total}
     log.info("board_db.appended", existing=existing, added=len(fresh), total=total)
     return stats
+
+
+def backfill_feature_sigs(*, apply: bool = False) -> dict:
+    """Add the missing source feature signatures (dedupe.source_feature_sig) to the signature
+    index for rows stored before that identity existed. Only ever INSERTs index entries for
+    rows of the registered sources: no listing row is changed, merged or removed. apply=False
+    (the default) only counts. Returns per-source {rows, with_id, missing} and `inserted`."""
+    from .dedupe import _FEATURE_ID_FIELDS, _SOURCE_PREFIX, source_feature_sig
+    out: dict = {"by_source": {}, "inserted": 0, "applied": bool(apply)}
+    conn = connect()
+    with closing(conn):
+        todo: list[tuple[int, int]] = []
+        for layer in sorted(_FEATURE_ID_FIELDS):
+            src = _SOURCE_PREFIX + layer
+            st = {"rows": 0, "with_id": 0, "missing": 0}
+            for lid, doc in conn.execute("SELECT id, doc FROM listings WHERE source=?", (src,)):
+                st["rows"] += 1
+                try:
+                    rec = json.loads(doc)
+                    fid = source_feature_sig(rec.get("source"), rec.get("raw"))
+                except Exception:  # noqa: BLE001
+                    fid = None
+                if not fid:
+                    continue
+                st["with_id"] += 1
+                h = _sig_hash(fid)
+                if not conn.execute("SELECT 1 FROM sigs WHERE sig=? AND listing_id=?",
+                                    (h, lid)).fetchone():
+                    st["missing"] += 1
+                    todo.append((h, lid))
+            out["by_source"][src] = st
+        if apply and todo:
+            with write_txn(conn):
+                conn.executemany("INSERT OR IGNORE INTO sigs(sig,listing_id) VALUES (?,?)", todo)
+            out["inserted"] = len(todo)
+    return out
 
 
 def _append_custom_sigs(new_listings: list, sig_fn, sig_fields: tuple[str, ...]) -> dict:
