@@ -22,6 +22,12 @@
 # supervisors. Ledger-only (docs/handoff/verification/<signal>), never touches board_lock
 # or docs/listings* -- safe alongside every other lane.
 #
+# vacant_lot FOLDED IN 2026-12-21 (wall-audit verifier build): a brand-new signal
+# (vacant_lot_parcel_layers.py, transylvania/spartanburg/gaston vacant parcels) with no
+# existing schedule anywhere -- the exact "built-but-unwired" failure mode this file's own
+# header warns about. Confirmed live via a direct sweep run before adding it here: applies=
+# 37,364, 20/20 checked rows all confirmed, zero errors.
+#
 # comps FOLDED IN 2026-12-15 (schedule-health audit, HANDOFF item 92): comps used to run as
 # its own standalone supervisor (supervise_comps_verify.sh) on the same */5 cron cadence,
 # competing with this combined process for the single global git push lock in
@@ -46,7 +52,7 @@ SIGNALS=(
   --signal court_wall --signal divorce --signal elderly_disabled
   --signal foreclosure_rod --signal foreclosure_sale_list --signal heir_roll
   --signal jail_booking --signal lien_registry_wall --signal nc_ecourts_case
-  --signal probate_heir --signal comps
+  --signal probate_heir --signal comps --signal vacant_lot
 )
 
 alive() {
