@@ -196,6 +196,52 @@ def _skip_from_punchlist(row: dict) -> bool:
     return any(src == s and pred(row) for s, pred in _SELF_ATTESTED_NO_VERIFIER_NEEDED)
 
 
+#: Whole sources that are source-attested by the 2026-12-21 wall-audit rule: the producer IS a
+#: government record (or, for the arcgis_distress trio, a prior municipal classification/call-in
+#: already on record) and the per-row claim is a point-in-time fact that cannot become untrue --
+#: a dam/tank/facility was registered, an estate case was filed, a permit was issued, a resident
+#: called in -- never "still delinquent/vacant/in custody", the kind of claim a verifier exists
+#: to re-check. Confirmed by reading each source's own code (not assumed from its name):
+#:   nc_ust_incidents/sc_ust_registry      a UST incident/registration record (CurrStatus is
+#:                                        supplementary color, never filtered on at emission)
+#:   nc_dam_safety                         dam inventory + enforcement-date HISTORY record
+#:   nc_inactive_hazardous                 site inventory listing (no delisted/removed flag)
+#:   epa_frs.sems / epa_frs.acres          EPA FRS facility registration (Superfund/brownfield)
+#:   nc_ecourts_estates / horry_probate    the court's own filing -- status is captured as
+#:                                        supplementary color (nc_ecourts_estates) or not read
+#:                                        at all (horry_probate), never filtered on at emission
+#:   nc_metro_demolition_permits           a permit was issued, ever; the scraper's own status
+#:                                        filter drops only Void/Withdrawn (never truly issued),
+#:                                        not "still pending vs already demolished"
+#:   charleston_energov_history            "ENERGOV HISTORY POINTS" -- a history-of-cases/
+#:                                        permits layer by the county's own naming, same shape
+#:   arcgis_distress.new_hanover_demolition_permits   same demolition-permit reasoning
+#:   arcgis_distress.spartanburg_infill_eligible      "the city has already judged these
+#:                                                    parcels problematic" (own module comment)
+#:   arcgis_distress.spartanburg_property_cleanup     a resident's storm-damage call-in record;
+#:                                                    the layer's own data is frozen (last
+#:                                                    edited 2024-11, per its own module comment)
+_SOURCE_ATTESTED_SOURCES: frozenset = frozenset({
+    "counties_generic.state_contamination.nc_ust_incidents",
+    "counties_sc.sc_ust_registry",
+    "counties_generic.state_contamination.nc_dam_safety",
+    "counties_generic.state_contamination.nc_inactive_hazardous",
+    "counties_generic.epa_frs.sems",
+    "counties_generic.epa_frs.acres",
+    "counties_nc.nc_ecourts_estates",
+    "counties_sc.horry_probate",
+    "counties_nc.nc_metro_demolition_permits",
+    "counties_sc.charleston_energov_history",
+    "counties_generic.arcgis_distress.new_hanover_demolition_permits",
+    "counties_generic.arcgis_distress.spartanburg_infill_eligible",
+    "counties_generic.arcgis_distress.spartanburg_property_cleanup",
+})
+
+
+def _is_source_attested(row: dict) -> bool:
+    return str(row.get("source") or "") in _SOURCE_ATTESTED_SOURCES
+
+
 def _uncovered_item(row: dict) -> dict:
     keys = row_keys(row)
     return {"category": "uncovered", "signal": "", "wall_state": "", "wall_path": "",
@@ -251,6 +297,8 @@ def export(board: Path, ledger_directory: Path, out_dir: Path, summary_path: Opt
                 continue
             items, covered = classify(row, verifiers, ledgers)
             if not covered and include_uncovered:
+                if _is_source_attested(row):
+                    continue
                 items = [_uncovered_item(row)]
             for it in items:
                 k = (it["category"] + ":" + it["signal"], it["ledger_key"])

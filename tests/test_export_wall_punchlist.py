@@ -191,3 +191,37 @@ def test_export_drops_both_cases_end_to_end(tmp_path):
     s, items, out = _run(tmp_path, board, ldir, verifiers)
     assert not any(it.get("source") == "counties_sc.spartanburg_condemned" for it in items)
     assert s["board_rows"] == len(rows)
+
+
+def test_source_attested_sources_recognized():
+    """2026-12-21 wall-audit rule: the producer is the government's own record and the claim
+    is a point-in-time fact that cannot become untrue -- confirmed by reading each source's own
+    code (see the `_SOURCE_ATTESTED_SOURCES` table's own comment for the per-source reasoning)."""
+    for src in ewp._SOURCE_ATTESTED_SOURCES:
+        assert ewp._is_source_attested({"source": src}) is True
+    assert ewp._is_source_attested({"source": "counties_generic.state_contamination.nc_dam_safety"})
+    assert not ewp._is_source_attested({"source": "counties_nc.transylvania_vacant"})  # a status claim
+    assert not ewp._is_source_attested({"source": ""})
+
+
+def test_source_attested_row_dropped_from_uncovered_but_not_from_a_real_signal_item(tmp_path):
+    """A source-attested row with NO verifier applying is dropped entirely (needs no re-check).
+    One that a real verifier DOES cover must still get that real item -- the skip only
+    swallows the synthetic 'uncovered' placeholder, never a genuine classify() finding."""
+    board, ldir, verifiers = _setup(tmp_path)
+    dam_wall = _mod("fake_dam_wall", "env_wall",
+                    lambda r: r.get("source") == "counties_generic.state_contamination.nc_dam_safety",
+                    wall=True)
+    attested_uncovered = {"state": "NC", "county": "Transylvania", "parcel_id": "T1",
+                          "listing_type": "unknown", "source": "counties_nc.nc_ecourts_estates",
+                          "source_url": "https://example.test/estates/T1", "raw": {}}
+    attested_and_walled = {"state": "NC", "county": "Testco", "parcel_id": "9999999999",
+                           "listing_type": "unknown", "source": "counties_generic.state_contamination.nc_dam_safety",
+                           "source_url": "https://example.test/dam/1", "raw": {}}
+    rows = list(ROWS.values()) + [attested_uncovered, attested_and_walled]
+    with gzip.open(board, "wt", encoding="utf-8") as f:
+        json.dump(rows, f)
+    s, items, out = _run(tmp_path, board, ldir, verifiers + [dam_wall])
+    assert not any(it.get("source") == "counties_nc.nc_ecourts_estates" for it in items)
+    assert any(it.get("source") == "counties_generic.state_contamination.nc_dam_safety" for it in items)
+    assert s["board_rows"] == len(rows)
