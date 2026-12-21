@@ -3,17 +3,17 @@
  "counts": {
   "confirmed": 0,
   "refuted": 0,
-  "rows": 16197,
+  "rows": 16297,
   "stale": 0,
   "unconfirmed": 0,
-  "wall": 16197
+  "wall": 16297
  },
- "generated_at": "2026-12-21T11:39:31Z",
+ "generated_at": "2026-12-21T13:02:19Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-21T11:39:30Z",
+  "at": "2026-12-21T13:02:18Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
@@ -23,9 +23,9 @@
    "requests": {
     "devsvcs.gastonianc.gov": 232,
     "gis.buncombecounty.org": 10,
-    "gis.rutherfordcountync.gov": 42,
+    "gis.rutherfordcountync.gov": 39,
     "gisweb.hendersoncountync.gov": 1,
-    "portal-nc.tylertech.cloud": 34,
+    "portal-nc.tylertech.cloud": 40,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
     "roster:cherokee-so-sc.zuercherportal.com": 1,
@@ -48,32 +48,32 @@
    "checked": 50,
    "wall": 50
   },
-  "seconds": 1499,
+  "seconds": 1487,
   "selection": {
-   "applies": 27706,
-   "due_new": 12435,
-   "not_due_ttl": 15271
+   "applies": 28210,
+   "due_new": 12839,
+   "not_due_ttl": 15371
   },
   "source": null,
   "tier": null
  },
- "rows": 16197,
+ "rows": 16297,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 6903638,
+   "bytes": 6950807,
    "file": "000.json",
-   "rows": 7926,
-   "sha256": "38456709d30b0b96ec988f1f36d3d68232396820d802203c44bdef0c76465978"
+   "rows": 7978,
+   "sha256": "e560dc293f7085644d42a1a658c63bc1f2f0413d19f8a2d5040aed6e270a882f"
   },
   {
    "bucket": 1,
-   "bytes": 7199503,
+   "bytes": 7243115,
    "file": "001.json",
-   "rows": 8271,
-   "sha256": "8c94859ca34e4a96995dd5a510475c4ee7f91ad55fc18672c029d5f2963f00cb"
+   "rows": 8319,
+   "sha256": "de9ac8b6a71870153317459e3c0e0ecff2dd4f32ffb8cd82588c1e54fdf57635"
   }
  ],
  "signal": "divorce",
