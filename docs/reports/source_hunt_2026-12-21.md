@@ -107,6 +107,176 @@ owner/value fields — and its name-search endpoint returns an empty ASP.NET Web
 revisited this round given time already spent. SC Union `vacant_lot` and the reopened
 `lt_elderly_disabled` question both stay unbuilt pending a real source.
 
-## Next
+## #2 SC Pickens `lien_priority` (607 rows) — built and verified, NOT yet landed (blocked on a pipeline decision)
 
-Continuing down the ranked list: #2 SC Pickens `lien_priority` (607, Harris AcclaimWeb) next.
+Checked first per the new "nothing gets redone" rule: `git log` on `rod/enrich.py` and the
+acclaim modules, `docs/HANDOFF.md`, `declined_registry.json`. Nothing declines this column for
+Pickens; HANDOFF item 692 documents Harris AcclaimWeb already wired for Pickens/Horry via a
+*different* module (`enrichment_generic_rod.py`, producing `raw['rod_chain']`) — not the same
+thing gap_matrix is asking for here, which is specifically `raw['lien_priority']`, produced only
+by `rod/enrich.py`.
+
+`rod/enrich.py`'s `VENDORS` dict dispatches by `(state, county)` to one of 4 register-vendor
+modules (CCHS, Aumentum, Cott, Kofile) plus, since a prior session's fix (`5702d857f`), a 5th
+for Gates NC (`nc_ccs_name_search.py` — a working reader that existed but was never registered).
+Found the exact same bug class a second time: `rod/acclaim_names.py` already implements the
+required `search_by_name(state, county, name, max_docs)` interface for Horry and Pickens SC
+(built for `enrichment_generic_rod.py`'s use, fully `RodDoc`-compatible) but was **never
+registered in VENDORS either**.
+
+**Live-verified 2026-12-21** (not just read the code): walked the real AcclaimWeb session flow
+by hand (disclaimer, form, name-tree, grid) and confirmed the site structure is unchanged since
+the module's 2026-10-07 docstring claim. Along the way found a second real bug:
+`check_search_reply()` only recognized two error shapes (`"No names found"` and a wrapped
+`ShowError('...')` call) — but Pickens' real "too broad" response is a bare plain-text sentence
+("The number of results exceeded the maximum limit, please change your search criteria."),
+which fell through as `None` (looks like a name list), got parsed as zero names, and was
+reported as a clean "searched, found nothing" — a silent false negative on every common surname
+or institutional name (confirmed with "Pickens County" and bare "Smith"), not just an edge case.
+Fixed with a 2-line pattern addition; the caller's own `too many|exceed|narrow` truncation check
+already existed and now actually fires.
+
+With that fixed, ran a real narrow-window query (`SMITH AARON`, since `owner_query()` needs a
+real first+last pair to match the register's per-person tree nodes) and got back 5 real,
+correctly-parsed instruments (a DEED, a MORTGAGE, two POAs, book/page/instrument numbers, a real
+parcel ID `4163-00-49-8266`) recorded December 2024 through September 2026. `compute_priority()`
+on these produced a sensible `LienPosition` ("1st-position foreclosure, clean title — junior
+liens get wiped out"). Wired `acclaim_names` into `VENDORS` for `("SC","Pickens")` and
+`("SC","Horry")` (built from `ACCLAIM_NAME_COUNTIES` itself, not a hand-copied list, so a county
+added there later is picked up automatically). Added `tests/test_rod_enrich_vendors.py` (no
+existing test coverage for `VENDORS` at all) and a case in `tests/test_rod_acclaim_names.py` for
+the `check_search_reply` fix. Full affected suite (35 tests) passes.
+
+**NOT landed — blocked on a decision, not a bug.** `main.py` gates the entire `rod.enrich`
+pipeline behind `ROD_ENRICH_ON=1`, OFF by default since 2026-06-16, with its own comment: "the
+CCHS/Aumentum/Cott/Kofile vendor portals migrated to iframe apps and currently match 0 (27 min
+for 0 hits)... gated off by default so it doesn't burn wall-clock." I did not flip this flag or
+touch `main.py`: doing so would also re-enable 4 vendors I have not re-verified today (that
+comment is 6 months stale), adding real wall-clock cost to every future `main.py` run on a
+decision that is the owner's to make, not mine to make unilaterally on a shared pipeline file
+multiple other sessions are concurrently touching. The acclaim_names path itself is fast (a few
+seconds per name, confirmed above) and independent of the other 4 vendors' iframe problem, so
+splitting the gate (run acclaim_names unconditionally, keep the other 4 behind `ROD_ENRICH_ON`)
+would be the natural next step once someone signs off on touching `main.py`'s enrichment gating.
+
+Flagged the `main.py` gating decision to the parent.
+
+## #3 SC Spartanburg `lien_priority` (559 rows) — built and verified, same gating block
+
+Checked first per the "nothing gets redone" rule: git log on `rod/sc_lookup.py` and `rod/
+enrich.py`, HANDOFF.md (item 693 already documents a Spartanburg chain reader, but that is
+`enrichment_generic_rod.py`'s `rod_chain` output, a different `raw` key -- not this column),
+`declined_registry.json` (nothing declines it).
+
+The exact same bug a third time: `rod/sc_lookup.py` ("The Lookup", Logan Systems' newer
+DataTables build, built for `enrichment_generic_rod.py`'s `rod_chain` output) already implements
+`search_by_name(state, county, name, max_docs)`, the interface `rod/enrich.py`'s `VENDORS` needs,
+but was never registered there either.
+
+**Live-verified 2026-12-21.** A narrow-window query (`SMITH JOHN`, date-bounded to mid-2024
+onward) returned 19 real instruments, truncated (more exist outside the window) -- deeds,
+mortgages, a cancellation, real book/page/instrument numbers, dates through December 2026. A
+second check against the real production call shape (`search_by_name` with no date bound at
+all, the way `rod/enrich.py`'s dispatch actually calls it) took about 35 seconds for this common
+name but returned 10 correctly-parsed real documents -- slower than AcclaimWeb (Pickens' lookup
+answers in a couple of seconds), since this platform pulls the full pick list across the site's
+entire historical range when no date is given, but bounded and correct, not hanging.
+
+Wired `sc_lookup` into `VENDORS` for `("SC","Spartanburg")`, built from `SC_LOOKUP_COUNTIES`
+itself. Extended `tests/test_rod_enrich_vendors.py` to cover both this and the Pickens/Horry
+wiring generically (one loop over each module's own county constant, not two near-duplicate
+test bodies). Full set of tests importing the touched modules (31 total) passes; whole-repo
+`pytest --collect-only` (16,986 tests) shows no import breakage.
+
+**Same landing block as Pickens:** this is also gated off by `main.py`'s `ROD_ENRICH_ON=1`
+default-off switch, for the same reason -- not touched this session, flagged to the owner
+alongside the Pickens decision.
+
+## Remaining ranked items (85 + 22 rows): checked, not built -- real builds, not wiring fixes
+
+Checked what each remaining `lien_priority` item actually needs before starting any of them,
+per the "nothing gets redone" rule:
+
+- **NC McDowell (48) / Transylvania (25) / Mitchell (12), 85 rows.** All three are configured in
+  `rod/logan.py`'s `LOGAN_COUNTIES` -- but that module only has `discover_recent_nods()` and
+  image-fetch helpers for its own NOD-sweep purpose, no `search_by_name()`. This is NOT the same
+  "built reader, never wired" bug as Pickens/Spartanburg/Gates: a name-search adapter for these
+  three would be a real build from scratch, not a one-line VENDORS registration.
+- **SC Laurens (10).** "Online Record System" (NameSearch.php/NamePick.php, the repo's own
+  `rod/logan.py` comment calls this "older Logan" -- a different, older platform from "The
+  Lookup"). No existing adapter found.
+- **SC Union (7).** Cott Systems RecordRoom -- a different flavor from the already-wired
+  `rod/cott.py` (`COTT_COUNTIES`, which covers a different Cott product). No existing adapter
+  found for RecordRoom specifically.
+- **SC Anderson (5).** ACPASS (county-built CGI), to 2026-02-20 (HANDOFF item mentions ACPASS
+  elsewhere for a different purpose, `tests/test_rod_anderson_acpass.py` exists) -- worth a closer
+  look next, since infrastructure may already partly exist, but not checked in depth this session.
+
+All six also share the identical `main.py` `ROD_ENRICH_ON` landing block as Pickens/Spartanburg
+either way, so none of them produce board rows without that decision regardless of whether a
+reader gets built.
+
+## Owner decision (2026-12-21): land via a standalone backfill, not the gate
+
+Do not flip `main.py`'s `ROD_ENRICH_ON` and do not touch its gate: the full pipeline hasn't had a
+complete run since October, so flipping it lands nothing today regardless, and it would also
+re-attempt the 4 vendors (CCHS/Aumentum/Cott/Kofile) already confirmed broken in June. Instead,
+`scripts/backfill_rod_lien_priority.py` runs ONLY the three newly-wired vendors (acclaim_names for
+Pickens/Horry, sc_lookup for Spartanburg) directly against board rows that already satisfy
+lien_priority's own `has_rod` gate (raw['rod'] or raw['liens'] already true) but have no
+raw['lien_priority'] yet. It writes through `patch_existing_rows` under `with_board_lock.sh`,
+records a truncated search (query matched too many names) as not-searched rather than a false
+negative, and is idempotent (a second run selects zero already-done rows). See
+`docs/DONE_LEDGER.md` for landing status and row counts once the real run completes.
+
+## Correction: McDowell/Transylvania/Mitchell/Laurens/Union/Anderson are NOT missing adapters
+
+The original survey below said these 6 items "checked, not built -- real builds, not wiring
+fixes" because `rod/logan.py`'s `LOGAN_COUNTIES` has no `search_by_name()`. That check stopped at
+the wrong module. `enrichment_generic_rod.py`'s `ROD_CONFIG` (the registry that drives raw['rod']
+production, dispatched by a dynamic `importlib.import_module()` that doesn't show up in a plain
+grep for `import <module>`) already has all 6 counties assigned to a module that DOES implement
+`search_by_name()`: McDowell/Transylvania/Mitchell -> `rod/nc_lookup.py`; Laurens ->
+`rod/sc_online_record_system.py`; Union -> `rod/sc_recordroom.py`; Anderson ->
+`rod/anderson_acpass_rod.py`. This is the exact same "built reader, never wired into rod/enrich.py's
+VENDORS for lien_priority" pattern as Pickens/Horry/Spartanburg -- a wiring fix, not a new build.
+Owner decision 2026-12-21: skip these for now anyway, too small (107 rows combined: 48+25+12 NC,
+10+7+5 SC) to build today; the correction is recorded so a future session doesn't re-derive "needs
+a new adapter" and actually try to build one from scratch.
+
+## Sweep: other built-but-never-called reader modules (owner request, 2026-12-21)
+
+`scripts/pipeline_wiring.py`'s `unwired()` (the codebase's existing dead-module checker) does not
+cover this layer at all -- it only tracks top-level `enrichment_*`/scraper modules reached from
+`main.py`'s own call tree, and every one of the 24 `rod/*.py` + `nc_ccs_name_search.py` modules
+with a `search_by_name()`-shaped reader is a leaf imported by dynamic string (either
+`rod/enrich.py`'s literal `from . import` list, which `unwired()` does see, or
+`enrichment_generic_rod.py`'s `ROD_CONFIG` dynamic `importlib.import_module()` dispatch, which it
+does not). Manually swept all 24: beyond the 3 fixed today (acclaim_names, sc_lookup; Gates
+NC/nc_ccs_name_search was the 2026-12-16 precedent) and the 4 wiring-not-build gaps above, every
+other module is already registered somewhere -- `ROD_CONFIG` covers 17 of them directly. Three
+(`nc_harris`, `nc_logan_remote`, `nc_logan_blazor`) are registered in `ROD_CONFIG` but deliberately
+disabled by default (a 3rd tuple element `"0"`), covering non-core NC counties (Mecklenburg,
+Carteret, Moore, Davie, Yadkin, Vance, Martin, Cherokee-NC, Bladen, Ashe, Northampton, Warren,
+Swain, Catawba, Cumberland, Union-NC, Cabarrus, Chatham, Sampson, Wilkes) -- gated off on purpose,
+not forgotten, and outside the 18-county core footprint this source hunt targets. `rod/logan_render.py`
+looked orphaned by the same grep (no `from . import logan_render` or dotted-call match) but is
+actually imported directly by `enrichment_spartanburg_rod.py` -- a slower, separate headless-
+browser path for Spartanburg that `rod/sc_lookup.py`'s own module docstring says it was built to
+replace (`sc_lookup.py`: "~25s and one Chromium per owner... the browser is not needed"). No
+genuinely-orphaned ROD reader modules remain beyond what was already fixed today.
+
+## Next: re-ranking toward tens-of-thousands-of-rows sources
+
+Per the owner's follow-up (2026-12-21): after lien_priority's 3 counties land, rank by size using
+`docs/reports/fleet_audit_2026-12-21.md`'s column table rather than continuing county-by-county.
+Columns with NO running loop anywhere, board-wide (not core-footprint-limited): `atty_rod_lien_
+checked` 797,980 cells, `liens` 796,868, `repeat_tax_loss` 669,721, `vacant_lot` 643,418, `atty_
+deed_ref` 563,762, `atty_legal_description` 479,077, `marriage_license` 385,823, `email` 357,580,
+`code_enforcement` 357,493. GIS-attribute-fed columns (beds_baths/sqft/lot_size/assessed_value)
+sit at 1,656,390 cells moving 1k-3k rows/day. `liens`/`atty_rod_lien_checked` look like they may be
+the SAME underlying `raw['rod']`/`raw['liens']` field `enrichment_generic_rod.py` already produces,
+just not running board-wide (ROD_CONFIG only covers ~40 counties with per-county lookup caps) --
+worth checking whether that's a scale-up of existing machinery rather than a new source, before
+assuming a brand-new statewide portal is needed. Not yet investigated past reading the audit table;
+picking this up next once the backfill lands.

@@ -170,6 +170,20 @@ def test_check_search_reply():
     assert an.check_search_reply(ttree([OWNER])) is None
 
 
+def test_check_search_reply_recognizes_the_bare_too_many_results_sentence():
+    """Pickens live-confirmed 2026-12-21: a too-broad query (a bare surname, or an
+    institutional name like "Pickens County") answers with a plain sentence, not a
+    wrapped ShowError(...) call. Before this was recognized the caller's own
+    'too many|exceed|narrow' check in make_searcher's search() never fired, and
+    every such query was silently read as "searched, found nothing" instead of
+    truncated -- a real false negative on any common name, not a parsing edge case."""
+    text = "The number of results exceeded the maximum limit, please change your search criteria. "
+    verdict = an.check_search_reply(text)
+    assert verdict is not None and verdict != "none"
+    import re
+    assert re.search(r"too many|exceed|narrow", verdict, re.I)
+
+
 def test_chain_end_to_end():
     http = FakeHttp()
     out = an.chain("Pickens", OWNER, session=PoliteSession(session=http))

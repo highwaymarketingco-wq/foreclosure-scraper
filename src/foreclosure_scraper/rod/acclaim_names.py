@@ -180,12 +180,25 @@ def parse_rows(rows: list[dict], county: str, doc_words: Optional[dict[str, str]
 
 
 def check_search_reply(text: str) -> Optional[str]:
-    """None when the reply is a name list; 'none' for no names; else the register's error text."""
+    """None when the reply is a name list; 'none' for no names; else the register's error text.
+
+    Pickens live-confirmed 2026-12-21: a too-broad query (e.g. a bare surname, or "Pickens
+    County") answers with a bare plain-text sentence, not a wrapped ShowError(...) call --
+    "The number of results exceeded the maximum limit, please change your search criteria."
+    Before this was recognized, check_search_reply returned None (looks like a name list),
+    parse_names() found no <tree> markup in the plain sentence and returned [], and every
+    caller read that as a genuine "searched, found nothing" -- a silent false negative on
+    every common name, not a narrowing problem. The caller's own `re.search(r"too many|
+    exceed|narrow", verdict, re.I)` check (in make_searcher's search()) already exists to
+    catch exactly this shape once it is actually returned here.
+    """
     if re.search(r"No names found", text or "", re.I):
         return "none"
     m = re.search(r"ShowError\(\s*'([^']*)'", text or "")
     if m:
         return m.group(1)
+    if re.search(r"exceeded the maximum limit|too many|narrow your", text or "", re.I):
+        return (text or "").strip()
     return None
 
 
