@@ -85,13 +85,44 @@ def _normalize_row(row: dict) -> dict:
     return out
 
 
-def fresh_listings(rows: list[dict]) -> list[Listing]:
-    out = []
+def fresh_listings(rows: list[dict]) -> tuple[list[Listing], list[dict]]:
+    """Returns (listings, tax_office_pairs). A parcel can appear twice in the SAME grid fetch --
+    once under the county tax office, once under a town/city office (the Guilford-92526 pattern,
+    confirmed live in data/zacchaeus_grid_2026-12-22.json: "Scotland County Tax Office" and "City
+    of Laurinburg" sharing parcel 010013 29007, same sale, same amounts). zacchaeus._clean_county()
+    resolves "<County> County" office strings but returns None for a city/town name, so the
+    muni-side Listing would otherwise get county=None and plan_corrections() would misread it as a
+    brand-new, county-less row instead of the SAME live update already captured from the county
+    side. Backfilled here from a sibling fresh row sharing the same normalized parcel, and the pair
+    is reported (never silently dropped) so the duplicate-identity pattern stays visible."""
+    parsed: list[tuple[Listing, dict]] = []
     for row in rows:
         li = _row_to_listing(_normalize_row(row), SLUG)
         if li is not None:
-            out.append(li)
-    return out
+            parsed.append((li, row))
+
+    county_by_parcel: dict[str, str] = {}
+    for li, _row in parsed:
+        if li.county:
+            county_by_parcel.setdefault(_normalize_parcel(li.parcel_id), li.county)
+
+    pairs: list[dict] = []
+    seen_parcels: dict[str, str] = {}
+    out: list[Listing] = []
+    for li, row in parsed:
+        key = _normalize_parcel(li.parcel_id)
+        if not li.county:
+            backfilled = county_by_parcel.get(key)
+            if backfilled:
+                office = row.get("tax_office") or row.get("office")
+                county_office = seen_parcels.get(key)
+                pairs.append({"parcel_id": li.parcel_id, "resolved_county": backfilled,
+                             "county_office": county_office, "muni_office": office})
+                li.county = backfilled
+        else:
+            seen_parcels[key] = row.get("tax_office") or row.get("office")
+        out.append(li)
+    return out, pairs
 
 
 def _iso(v) -> str | None:
@@ -163,8 +194,13 @@ def main() -> None:
         ap.error("--apply requires --undo-file")
 
     rows = load_grid_rows(args.input)
-    fresh = fresh_listings(rows)
+    fresh, tax_office_pairs = fresh_listings(rows)
     print(f"grid rows: {len(rows)}  parsed into live listings: {len(fresh)}")
+    print(f"county+town-office pairs for one parcel (county backfilled, never dropped): "
+          f"{len(tax_office_pairs)}")
+    for p in tax_office_pairs:
+        print(f"  PAIR parcel={p['parcel_id']} county={p['resolved_county']} "
+              f"county_office={p['county_office']!r} muni_office={p['muni_office']!r}")
 
     conn = sqlite3.connect(f"file:{args.db}?mode=ro", uri=True)
     conn.execute("PRAGMA query_only=1")

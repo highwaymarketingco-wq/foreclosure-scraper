@@ -131,7 +131,31 @@ def test_hermes_file_key_names_are_normalized_to_what_row_to_listing_reads():
                   "status": "Upset Bidding in Progress", "sale_date": "10/7/2026",
                   "upset_deadline": "12/29/2026", "opening_bid": "$50,000",
                   "current_bid": "$55,125", "address": "107 DUFFY AVE, GREENSBORO, NC 27403"}
-    [li] = C.fresh_listings([hermes_row])
+    [li], pairs = C.fresh_listings([hermes_row])
+    assert pairs == []
     assert li.county == "Guilford" and li.parcel_id == "92526"
     assert li.street_address and "DUFFY" in li.street_address
     assert li.opening_bid == 50000.0
+
+
+def test_a_county_and_town_office_sharing_one_parcel_gets_the_county_backfilled_not_dropped():
+    # the real pattern confirmed live in data/zacchaeus_grid_2026-12-22.json: "Scotland County
+    # Tax Office" and "City of Laurinburg" share parcel 010013 29007, same sale, same amounts.
+    county_row = {"tax_office": "Scotland County Tax Office", "parcel": "010013 29007",
+                  "status": "Upset Bidding in Progress", "sale_date": "12/9/2026",
+                  "upset_deadline": "12/21/2026", "opening_bid": "n/a",
+                  "current_bid": "$3,377.65", "address": ""}
+    muni_row = dict(county_row, tax_office="City of Laurinburg")
+    fresh, pairs = C.fresh_listings([county_row, muni_row])
+    assert [li.county for li in fresh] == ["Scotland", "Scotland"]
+    assert len(pairs) == 1
+    assert pairs[0]["parcel_id"] == "010013 29007" and pairs[0]["resolved_county"] == "Scotland"
+    assert pairs[0]["county_office"] == "Scotland County Tax Office"
+    assert pairs[0]["muni_office"] == "City of Laurinburg"
+    # both rows now key-match the SAME existing board row, not a new county-less duplicate
+    con = _conn([_board_row(county="Scotland", parcel_id="010013 29007")])
+    plan = C.plan_corrections(fresh, con)
+    con.close()
+    assert plan["new_rows"] == []
+    assert plan["duplicate_groups"] == []  # one existing row, not several -- no group to report
+    assert {u["id"] for u in plan["updates"]} == {1}  # both fresh readings patch the same row
