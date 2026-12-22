@@ -169,6 +169,34 @@ _NON_OWNER_PARTY = re.compile(
     re.IGNORECASE,
 )
 
+# 2026-12-22 case-type mislabel fix: Common Pleas subtypes that are actually a
+# foreclosure or a judgment/lien signal worth keeping as a real lead (the rest
+# of Common Pleas -- debt collection, accident, personal injury, etc. -- is
+# real court activity but not a lis pendens or foreclosure-lane entry).
+_FORECLOSURE_RELEVANT_SUBTYPES = {
+    "foreclosure 420", "partition 440", "possession 450", "real prop/other 499",
+    "conf judgment 770", "foreign judgment 710", "transcript judg 740",
+    "magistrate judg 720", "judgment/gs judgment", "judgment/lien",
+}
+_FORECLOSURE_SUBTYPE = "foreclosure 420"
+_MINOR_SETTLEMENT_SUBTYPE = "minor settlement"
+_COMMON_PLEAS = "common pleas"
+
+# The SC courts' own anonymization token for a minor party is a single
+# redacted initial followed by the literal word "Minor" (e.g. "A Minor, Tg",
+# "H Minor, C") -- never a real surname that happens to contain "Minor" (a
+# defendant named "John Lankford Minor Jr" must NOT match; the letter before
+# "Minor" there is part of "Lankford", not a lone initial on its own).
+_MINOR_TOKEN_RE = re.compile(r"\b[A-Z]\s+Minor\b")
+_UNDER_EIGHTEEN_RE = re.compile(r"under eighteen", re.IGNORECASE)
+
+
+def _names_a_minor(*names: str | None) -> bool:
+    for n in names:
+        if n and (_MINOR_TOKEN_RE.search(n) or _UNDER_EIGHTEEN_RE.search(n)):
+            return True
+    return False
+
 
 def _county_url(county: str) -> str:
     return f"https://publicindex.sccourts.org/{county}/PublicIndex/"
@@ -487,18 +515,38 @@ def _parse_results(
         agency_txt = cell(agency_i)
         co_defendants = defendants_by_case.get(case_number) or []
 
+        # 2026-12-22 case-type mislabel fix: a criminal matter (court_system is
+        # anything but Common Pleas, e.g. Criminal-Clerk) has no property-listing
+        # semantics at all -- never write it as a board row. Same for a case
+        # naming a minor party (subtype or the court's own name-redaction token):
+        # not a lead, whatever the case type.
+        if court_system.strip().lower() != _COMMON_PLEAS:
+            continue
+        if (subtype_txt or "").strip().lower().startswith(_MINOR_SETTLEMENT_SUBTYPE) or \
+                _names_a_minor(plaintiff, defendant, owner_name):
+            continue
+
         # Authoritative county: for CP the case-number county code wins (SC
         # §15-11-10 ties venue to property situs); criminal stays as queried.
         cp_county = _county_from_cp_case(case_number)
         listing_county = cp_county or queried_county
 
-        # Best-fit listing type. Common Pleas civil filings are the lis-pendens /
-        # judgment / partition class of distress; criminal is a generic distress
-        # signal with no property-listing semantics -> UNKNOWN.
-        if court_system == "Common Pleas":
+        # Best-fit listing type, driven by subtype (2026-12-22): only a subtype in
+        # _FORECLOSURE_RELEVANT_SUBTYPES is the lis-pendens / foreclosure class of
+        # distress; every other Common Pleas civil subtype (debt collection,
+        # accident, personal injury, breach of contract...) is real court activity
+        # and a judgment against the owner is lien evidence for the title step, but
+        # it is not a lis pendens and not a foreclosure-lane entry -> lien_claim,
+        # the existing lower-weight signal for exactly that case (never completes a
+        # HOT stack alone, never feeds the lis_pendens lane).
+        subtype_key = (subtype_txt or "").strip().lower()
+        foreclosure_stage = None
+        if subtype_key in _FORECLOSURE_RELEVANT_SUBTYPES:
             listing_type = ListingType.LIS_PENDENS
+            if subtype_key == _FORECLOSURE_SUBTYPE:
+                foreclosure_stage = "suit filed"
         else:
-            listing_type = ListingType.UNKNOWN
+            listing_type = ListingType.LIEN_CLAIM
 
         now = datetime.utcnow()
         out.append(
@@ -547,6 +595,7 @@ def _parse_results(
                         "court_system": court_system,
                         "status": status_txt,
                         "queried_county": queried_county,
+                        **({"foreclosure_stage": foreclosure_stage} if foreclosure_stage else {}),
                     }
                 },
             )

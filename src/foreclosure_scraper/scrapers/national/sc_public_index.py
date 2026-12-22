@@ -224,6 +224,23 @@ LAST_CHARLESTON_STATS: dict = {}
 _CHARLESTON_SKIP_RE = re.compile(
     r"minor|sealed|protection order|restraining|domestic|juvenile|adoption", re.I)
 
+# 2026-12-22 case-type mislabel fix: the 44-county nodriver lane (_parse_search_results)
+# has no Subtype/Type column at all, so charleston_skip's subtype-text check can't run
+# there -- the only signal is the party NAME. The SC courts' own anonymization token for
+# a minor party is a single redacted initial followed by the literal word "Minor" (e.g.
+# "A Minor, Tg", "H Minor, C") -- never a real surname that happens to contain "Minor"
+# (a defendant named "John Lankford Minor Jr" must NOT match; the letter before "Minor"
+# there is part of "Lankford", not a lone initial on its own).
+_MINOR_TOKEN_RE = re.compile(r"\b[A-Z]\s+Minor\b")
+_UNDER_EIGHTEEN_RE = re.compile(r"under eighteen", re.IGNORECASE)
+
+
+def _names_a_minor(*names: str | None) -> bool:
+    for n in names:
+        if n and (_MINOR_TOKEN_RE.search(n) or _UNDER_EIGHTEEN_RE.search(n)):
+            return True
+    return False
+
 
 def charleston_lane(subtype: str, case_type: str = "") -> str | None:
     """The lane of one Common Pleas case from its Subtype (and Type) text, or None
@@ -1262,6 +1279,13 @@ class SCPublicIndexScraper(BaseScraper):
             role = case.get("role", "")
             date_filed = case.get("date_filed", "")
             status = case.get("status", "")
+
+            # 2026-12-22 case-type mislabel fix: a case naming a minor party is not a
+            # lead, whatever its lane. Charleston already drops these via subtype
+            # (charleston_skip); the 44-county lane has no subtype at all, so the
+            # party name is the only signal available here.
+            if _names_a_minor(name, case.get("plaintiff"), case.get("defendant")):
+                continue
             # FOUND 2026-10-04 (HERMES extraction-completeness audit, batch
             # 18): _parse_search_results() already parses a 6th column,
             # date_disposed, off every result row (it's right there in the
