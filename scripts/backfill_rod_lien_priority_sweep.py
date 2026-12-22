@@ -85,7 +85,14 @@ STATE_PATH = REPO / "var" / "rod_lien_priority_sweep_state.json"
 #: already landed by scripts/backfill_rod_lien_priority.py, 2026-12-21.
 _ALREADY_DONE = {("SC", "Pickens"), ("SC", "Horry"), ("SC", "Spartanburg")}
 #: owner directive 2026-12-21: Hermes lane or login-gated, skip regardless of ROD_CONFIG.
-_EXCLUDED = {("NC", "Wake"), ("NC", "Brunswick"), ("SC", "Charleston")}
+#: NC Stanly added 2026-12-22: Hermes's probe (docs/reports/2026-12-22_nc_cchs_classic_probe.md)
+#: found it moved off the self-hosted 72.15.246.186 this reader still points at -- every
+#: lookup there is now a ~77s ConnectTimeout (confirmed live: 17 straight timeouts, zero
+#: progress, before this was caught), not a wall this sweep's own cooldown logic would ever
+#: see in time to help. It needs the browser-minted-token loop Hermes is building; the
+#: raw['rod'] backfill (backfill_rod_generic_boardwide.py) made the same call via
+#: RESTRICTED_COUNTIES, restricting nc_cchs_classic to Surry only.
+_EXCLUDED = {("NC", "Wake"), ("NC", "Brunswick"), ("SC", "Charleston"), ("NC", "Stanly")}
 #: no search_by_name_status_sync/ADAPTER/PLATFORM+make_searcher -- needs bespoke wiring, deferred.
 _NO_STATUS_FN = {"publicsearch", "anderson_acpass_rod", "greenwood_docsearch", "sc_recordroom"}
 #: ROD_CONFIG names an older wrapper module with no ADAPTER/make_searcher of its own; the
