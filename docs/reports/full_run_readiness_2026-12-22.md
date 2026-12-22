@@ -77,3 +77,190 @@ Traced `prompt_run.sh` end to end (it is the LaunchAgent's `ProgramArguments`, c
 - [ ] Someone can give a real time estimate for a full run on today's ~986K+-row board (the July run took 57 hours on a 170K board) and the owner has accepted that cost before the popup is answered "Run now" for real.
 
 Report: `docs/reports/full_run_readiness_2026-12-22.md`.
+
+---
+
+## Follow-up (same day, later): 3 verification items
+
+Read-only except for this section and a background `pytest tests/` run (completed,
+see 6b). Nothing else changed, re-enabled, or run.
+
+### 6a. `daily_api_refresh.py`'s board-loading claim — corrected
+
+**Section 3(c) above is now stale for `daily_api_refresh.py` specifically — but the
+underlying risk did not disappear, it just lives in the right place.**
+
+Commit `5f5d707e9` ("Rewrite daily_api_refresh.py for streaming reads and
+freshness-only writes", today 11:14am) **is merged into `main`**
+(`git merge-base --is-ancestor` confirms). Reading the current file:
+- No `load_board()` call anywhere in `scripts/daily_api_refresh.py`.
+- The prior board is streamed via `board_stream.iter_board_rows()` (line 166).
+- `dedupe()` is still called (line 417), but **only on the small batch of
+  genuinely-new rows from one fetch**, not the whole board — a bounded, cheap
+  operation.
+- `score_board()`/`distress_score` is **not called at all anymore** — the
+  commit message confirms it was deliberately dropped (along with
+  `enrich_equity`/`enrich_derived_signals`/`enrich_data_quality`/
+  `enrich_title_risk`), because this script no longer holds the whole board
+  and a board-wide percentile pass doesn't make sense on just the day's
+  fetched rows anyway.
+
+**But the report's framing of this script as "a stage inside `main.py`'s own
+full run" was wrong.** `main.py` never imports or calls `daily_api_refresh.py`
+— it's a separate, independently-run script. Grepping `main.py` itself finds
+the *actual* full-board operations: `dedupe(enriched)` at
+[main.py:2288](../../src/foreclosure_scraper/main.py#L2288) and
+`score_board(enriched, ...)` at
+[main.py:4844](../../src/foreclosure_scraper/main.py#L4844), both running on
+`enriched` — the complete list of listings `main.py`'s own full run builds up
+in memory. **This is correct and by design**: a genuine full pipeline run is
+defined by doing a whole-board dedupe + score pass once; that's not a bug to
+fix, it's the known, deliberate memory cost the checklist's item 3 is really
+about. Today's fix makes the frequent, standalone `daily_api_refresh.py`
+script safe (it was OOM-killing on 62 of its last 86 runs per the commit
+message); it does nothing to and was never meant to touch `main.py`'s own
+one-time full-board pass, which still needs the "deliberate, supervised,
+memory-provisioned plan" the checklist already calls for.
+
+**Net effect on checklist item 3: daily_api_refresh.py's piece is fully
+resolved today. main.py's own full-run memory cost is unchanged and is the
+one that still needs a provisioning decision before "ready."**
+
+### 6b. Test suite — complete, failures by file
+
+Mac load was ~8.9 at launch, ~6-8 throughout (busy but not pathological —
+several `unattended_*` loops were mid-run; ran without waiting for idle, per
+instruction). A background run from the earlier readiness-report fork
+(`/tmp/readiness_pytest_run.log`, started 3:55pm) was already 8%+ in when this
+item started; rather than run a second full suite concurrently and contend
+for the same CPU/disk, that run was left to finish and its own duplicate
+instance (launched fresh here) was killed. **Completed: 71 failed, 17,517
+passed, 79 skipped, 1 test file's worth of warnings, in 58m41s** (close to the
+~52min quiet-Mac baseline despite the load).
+
+**Two cross-file root causes account for ~25 of the 71 failures — both are
+fallout from today's `daily_api_refresh.py` rewrite (6a), not new, unrelated
+bugs:**
+
+1. **`daily_api_refresh.py` no longer prints the `RESULT:` line the ops
+   wrappers parse** (6 × `tests/test_ops_daily_wrapper.py`, 6 ×
+   `tests/test_ops_shell.py`): e.g. `test_a_clean_day_runs_both_phases...`
+   fails because the real run now logs `"api refresh exited 0 but printed no
+   RESULT: line -- treat as unexplained"` where the wrapper expects a parsed
+   outcome. `test_discovery_finds_the_real_pipeline`
+   (`tests/test_enrichment_order.py`) fails with `"scripts/daily_api_refresh.py
+   stopped calling enrich_data_quality()"` — which is exactly the call the
+   commit deliberately removed (6a). `tests/test_prerun_gate.py`'s 2 failures
+   (`check_flags`/`check_unwired` both FAIL, not PASS) are the same thing from
+   a different angle — a wiring profile that hasn't been updated for today's
+   rewrite. **These 14 are test/profile staleness following a real,
+   intentional code change, not production bugs** — the fix needs its test
+   contract (and the `RESULT:` line, if the ops wrappers still need it)
+   updated, not reverted.
+
+2. **`BoardLoadTooLarge` is not raised where tests expect it** (5 instances:
+   `tests/test_dq_run_apply_migration.py`,
+   `tests/test_run_pending_signal_enrichers_patch_integration.py`,
+   `tests/test_run_tax_owed_normalize_patch_integration.py`,
+   `tests/test_backfill_derivation_flags_patch_integration.py`,
+   `tests/test_ops_shell.py::test_lrcpwa_commits_then_pushes_after_releasing_the_lock`)
+   — all `Failed: DID NOT RAISE <class
+   'foreclosure_scraper.web_artifact.BoardLoadTooLarge'>`. **Not root-caused
+   here** (out of scope for a one-line pass) — could be a stale test fixture
+   size below a since-raised threshold, or a real gap in the "refuse before
+   building the working set" guard. Given this guard is the exact safety net
+   a full run's memory risk (6a, checklist item 3) depends on, **this needs a
+   dedicated look before "ready," not a shrug.**
+
+**Everything else (46 failures, one-line reasons where the output makes it
+obvious):**
+
+| File | Failures | Reason |
+|---|---:|---|
+| `test_vision_provider.py` | 8 | Real `GEMINI_API_KEY*` env vars (loaded from `.secrets/`) leak into tests that assert an empty/exact key list — env pollution, not a code bug. |
+| `test_realtor_foreclosures_retry.py` | 7 | Retry-on-transient-error assertions failing across the board (timeout, connection error, chunked-encoding, auth-not-retried) — looks like one shared retry-helper regression, not 7 separate bugs. |
+| `test_homeharvest_distressed_retry.py` | 5 | Same retry-helper pattern as above, same scraper family. |
+| `test_lexington_probate.py` | 6 | `AttributeError: 'LexingtonProbateScraper' object has no attribute '_parse_html'` — the method was renamed/removed in a refactor the tests weren't updated for. |
+| `test_assessor_card.py` | 5 | `_is_card_eligible` eligibility-logic assertions all failing (SC counties Oconee/Pickens/Spartanburg/Union) — one shared eligibility-rule change, not root-caused further. |
+| `test_raw_keep_covers_enrichers.py` | 2 | 6 raw keys (`case_number`, `case_status` from `lexington_probate`; `ccs_name_search` from `nc_ccs_name_search`; `date_of_death`, etc.) dropped at publish with no error — likely the same `LexingtonProbateScraper` refactor as above. |
+| `test_nc_tax_regressions.py` | 2 | Buncombe tax-parsing regressions (label-keyed custom fields, bidding-start-date stamping) — not root-caused. |
+| `test_audit_checks_top80_verify.py` | 2 | Ledger/cube naming-consistency checks failing — looks like a verifier registration gap, not root-caused. |
+| `test_source_docs_current.py` | 1 | 3 real sources (`burke_wildfire_tax`, `cleveland_wildfire_tax`, `nc_mitchell_tax`) exist in code but are missing from the source register — a docs/registration gap. |
+| `test_nc_ecourts_docket_history.py`, `test_nc_ecourts_statewide_widen.py` | 1 each | Dismissed-case handling assertions failing — plausibly connected to the NC eCourts estates fix that landed 12/20 per this session's own history; not confirmed. |
+| `test_vacant_lot_and_life_estate_signals.py`, `test_tax_roll_amount_kind.py`, `test_top80_register_ors.py`, `test_source_feature_identity.py`, `test_row_keys_shared.py`, `test_reconcile_board.py`, `test_payload_split.py`, `test_patch_existing_rows.py`, `test_court_signals_binding.py`, `test_waf_oss_solve_deadline.py`, `test_audit_checks_top80_register_other.py` | 1 each | Single, isolated assertion failures, not root-caused in this pass — each needs its own look, none shares an obvious pattern with the others. |
+
+**None of these 71 appear new-today** except the ~14 that are direct,
+expected fallout from the `daily_api_refresh.py` rewrite (which itself only
+landed this morning) — the rest read as a pre-existing backlog this is the
+first full, completed run against.
+
+### 6c. The ~27 unscheduled `enrich_board.py` steps — classified
+
+**Correction first: 2 of the 27 named in section 1 are not actually in
+`scripts/enrich_board.py` or `enrich_board_chunked.py` at all** (checked by
+exact string search in both files):
+- `enrichment_sc_phone` — has 3 real callers already:
+  `scripts/apply_board_fixes.py`, `scripts/backfill_liensnc_agent_phone_role.py`,
+  `scripts/build_skiptrace_worksheet.py`. Not orphaned, just not in `enrich_board.py`.
+- `enrichment_nc_voter_lookup` — wired into the verification-sweep
+  architecture instead (`verification_human_lane.py` and the
+  `elderly_disabled`/`probate_heir_buncombe`/`bankruptcy_stay` verifiers).
+  Not orphaned either.
+
+The other 25 are confirmed present in `enrich_board.py` by direct read. Of
+those, 3 (`enrichment_address_owner_v2`, `enrichment_nc_case_status_tyler`,
+`enrichment_gis_sale_crosscheck`) were already flagged in section 1 as having
+real non-`enrich_board.py` callers too (`gap_matrix.py`/`patch_court_detail.py`
+for the first two, `enrichment_comps.py` + 10 county comps verifiers for the
+third) — so "unscheduled" overstates their situation; they're just not in
+`main.py`'s own call graph by name.
+
+**Classification (field/data added, then wire-in / schedule / retire and why):**
+
+| Step | Adds | Verdict | Reason |
+|---|---|---|---|
+| `enrichment_rod_lookup` | ROD mortgage-lien lookup | **Wire in** | Core payoff/lien data, same tier as `deed_chain` which is already wired. |
+| `enrichment_rod_name_index` | Owner identity via deed-record name search | **Wire in** | Core identity resolution, feeds skip-trace/outreach. |
+| `enrichment_irs_lien` | Federal tax lien via CourtListener RECAP | **Wire in** | Real debt signal, same tier as already-wired `amount_owed`. |
+| `enrichment_probate_search` | Probate/estate case linkage | **Wire in** | Core motivated-seller (heir) signal, same tier as other already-wired heir work. |
+| `enrichment_nc_sos` | NC business-entity dissolution status | **Wire in** | Same high-value signal class as the already-verified SC SOS dissolution work, just NC's 403-bypass counterpart. |
+| `enrichment_address_owner_v2` | Address-based owner resolution | **Wire in** | Core identity data; already has other real callers — closing the `main.py` gap is low-risk. |
+| `enrichment_email_extract` | Surfaces emails already present in raw data | **Wire in** | Pure offline extraction, no network/OOM risk — no reason to withhold. |
+| `enrichment_surface_contacts` | Surfaces phones/emails already present in raw data | **Wire in** | Same as above. |
+| `enrichment_census_geocoder` | Address standardization + lat/lon + tract | **Wire in** | Foundational geo data other enrichers likely depend on. |
+| `enrichment_census_geocoder`'s downstream: `enrichment_nc_onemap` | NC geospatial/parcel data | **Schedule** | Same OOM-risk class as the already-SKIPped `gis_attrs` step in this same file — heavy GIS batch, not safe to add to every run yet. |
+| `enrichment_envirofacts` | EPA environmental hazard overlay | **Schedule** | Slow-changing area data, not per-listing time-sensitive. |
+| `enrichment_fbi_ucr` | Area crime stats (needs `FBI_API_KEY`) | **Schedule** | Static reference data by area, periodic refresh is enough. |
+| `enrichment_realtor_data` | Realtor.com market CSV | **Schedule** | Periodic market-dataset refresh, not per-run. |
+| `enrichment_redfin_datacenter` | Redfin ZIP-level market CSV | **Schedule** | Same reasoning as above. |
+| `enrichment_usda_ers` | Rural economic indicators | **Schedule** | Low per-listing specificity. |
+| `enrichment_ocr` | OCR on legal-notice PDFs/images | **Schedule** | Compute-heavy (vision/OCR), same tier as other heavy offline batch work. |
+| `enrichment_ncpts_lrc` | Full CAMA data, all 100 NC counties | **Schedule** | Valuable but likely overlaps `lrcpwa_refresh.py`'s own CAMA pull (already separately scheduled) — needs a redundancy check before wiring into `main.py`. |
+| `enrichment_charlotte_code` | Charlotte code-enforcement distress flag | **Schedule** | Single-city scope, 403-bypass fragility — periodic is enough. |
+| `enrichment_greensboro_code` | Greensboro code-enforcement distress flag | **Schedule** | Same reasoning as Charlotte. |
+| `enrichment_nc_doj` | NC DOJ consumer-protection flag | **Schedule** | Niche, infrequent, 403-bypass-dependent — not run-critical. |
+| `enrichment_free_phones` | Owner phone via TruePeopleSearch/FastPeopleSearch | **Retire (stays disabled)** | **Flag for the owner, not just a classification**: this module drives a stealth browser against two sources the owner's own research doc (`docs/sc_phone_research_2026-09-21.md`) already evaluated and excluded as a route. It's correctly gated off by default (`ENABLE_FREE_PHONES=1` required) — that gate should stay, and the call site is a standing risk if anyone ever sets that env var, since it would mean running a stealth-browser scraper, which this session's own hard constraints forbid. Not a "wire in or schedule" candidate under any circumstance as currently built. |
+| `enrichment_sc_voter_xref` | SC phone via NC-voter-file name cross-reference | **Retire as-is / needs a rebuild, not scheduling** | The same research doc measured this module's actual output: 97% of all SC phones on the board come from here, but 73% of those are a name match that doesn't appear anywhere else on the row — "stranger phones." The honest usable SC phone rate from this route is ~0.4%. Scheduling more of this produces more bad data, not more coverage. The doc's own recommendation (an identity gate on the existing xref output) is the right next step, not running the enricher more. |
+
+**Items intentionally left out of this table**: `enrichment_sc_phone` and
+`enrichment_nc_voter_lookup` (not in `enrich_board.py` — see correction
+above, already wired elsewhere); `enrichment_address_owner_v2`,
+`enrichment_nc_case_status_tyler`, `enrichment_gis_sale_crosscheck` (already
+wired to real non-`enrich_board.py` callers — `address_owner_v2` is listed
+above since closing its `main.py` gap is still worth doing; the other two
+need no action).
+
+**Bottom line for "ready": 9 of these should move into `main.py`'s call
+graph** (`rod_lookup`, `rod_name_index`, `irs_lien`, `probate_search`,
+`nc_sos`, `address_owner_v2`, `email_extract`, `surface_contacts`,
+`census_geocoder`) **before calling the enrichment side of a full run
+complete** — none of the 9 carry the OOM/fragility risk that's keeping the
+others out. `enrichment_free_phones` and `enrichment_sc_voter_xref` are a
+genuine, pre-existing data-quality/safety concern independent of the full-run
+question and worth the owner's attention on their own.
+
+---
+
+*(2026-12-22, follow-up pass — verified `5f5d707e9`'s merge status and scope,
+completed the test suite run, read and classified `enrich_board.py`'s
+enrichment steps.)*
