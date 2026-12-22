@@ -33,22 +33,29 @@ BK_TTL_DAYS_OTHER = 1095
 
 
 def to_date(v: Any) -> Optional[date]:
-    """A date out of whatever the sources write: datetime, date, ISO string, or the US
-    MM/DD/YYYY form the NC and SC court sites use. None when it cannot be read."""
+    """A date out of whatever the sources write: datetime, date, ISO string, the US
+    MM/DD/YYYY form the NC and SC court sites use, or the "Month D, YYYY" prose form SC
+    probate notices publish (DPA audit 2026-12-22: 200/1,247 sc_probate_notice dates of
+    death were this shape and silently came back None). None when it cannot be read."""
     if isinstance(v, datetime):
         return v.date()
     if isinstance(v, date):
         return v
     s = str(v or "").strip()
-    if len(s) < 8:
+    if len(s) < 6:
         return None
     try:
         return date.fromisoformat(s[:10])
     except ValueError:
         pass
-    for fmt in ("%m/%d/%Y", "%m-%d-%Y"):
+    for fmt in ("%m/%d/%Y", "%m-%d-%Y", "%m/%d/%y"):
         try:
             return datetime.strptime(s[:10].rstrip(" T,"), fmt).date()
+        except ValueError:
+            continue
+    for fmt in ("%B %d, %Y", "%B %d,%Y", "%B %d %Y"):
+        try:
+            return datetime.strptime(s, fmt).date()
         except ValueError:
             continue
     return None
