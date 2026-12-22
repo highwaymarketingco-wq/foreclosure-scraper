@@ -387,8 +387,18 @@ def obituary_present(raw: dict) -> bool:
 def obituary_matched(raw: dict) -> bool:
     """atty_obituary_match: an obituary block. life_event == 'death' alone is not one: the SC probate
     notice readers stamp it too (sc_probate_notices, publicnoticesc_estates), so a probate notice
-    counted as an obituary match (audit 2026-10-09)."""
-    return isinstance(raw.get("obituary"), dict) and bool(raw.get("obituary"))
+    counted as an obituary match (audit 2026-10-09).
+
+    2026-12-22: ALSO credit raw['obituary_match'] (backfill_obituary_match_boardwide.py /
+    enrichment_obituary_match.match_rows()) when attached -- a DIFFERENT mechanism than
+    raw['obituary'] (the lead's OWN row being an obituary-sourced row at harvest time):
+    this one cross-references an ordinary foreclosure lead against the separate ObituaryStore.
+    Without this, the boardwide backfill's credited rows would be "built but unwired" the same
+    way lien_stack_screened was before its own companion gap_matrix change."""
+    if isinstance(raw.get("obituary"), dict) and bool(raw.get("obituary")):
+        return True
+    om = raw.get("obituary_match")
+    return isinstance(om, dict) and om.get("status") == "attached"
 
 
 def rod_checked(raw: dict) -> bool:

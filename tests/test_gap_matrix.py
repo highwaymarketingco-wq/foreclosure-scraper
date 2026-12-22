@@ -270,6 +270,29 @@ def test_lien_stack_screened_credit_is_scoped_to_rows_the_index_could_match():
     assert "liens" in gm.checked_columns(gis_owner_used_when_present, set(), {})  # GIS owner (3 toks) wins over the 2-token defendant
 
 
+def test_obituary_matched_also_credits_the_store_cross_reference_match():
+    """2026-12-22: scripts/backfill_obituary_match_boardwide.py cross-references an ordinary
+    foreclosure lead against the separate ObituaryStore (enrichment_obituary_match.
+    match_rows()) and stamps raw['obituary_match'] on a hit -- a DIFFERENT mechanism from
+    raw['obituary'] (the lead's OWN row being an obituary-sourced row at harvest time).
+    obituary_matched() must credit both, independently."""
+    own_obituary_row = row(raw={"obituary": {"decedent": "Jane Doe"}})
+    assert gm.obituary_matched(own_obituary_row["raw"]) is True
+
+    store_matched = row(raw={"obituary_match": {"status": "attached", "url": "u1"}})
+    assert gm.obituary_matched(store_matched["raw"]) is True
+
+    store_ambiguous = row(raw={"obituary_match": {"status": "ambiguous"}})
+    assert gm.obituary_matched(store_ambiguous["raw"]) is False  # recorded, not credited
+
+    screened_no_fit = row(raw={"obituary_screened": {"checked_at": "2026-12-22T00:00:00",
+                                                       "matched": False, "version": 1}})
+    assert gm.obituary_matched(screened_no_fit["raw"]) is False
+
+    neither = row(raw={})
+    assert gm.obituary_matched(neither["raw"]) is False
+
+
 def test_jail_booking_screen_counts_as_checked_but_never_as_a_positive_hit():
     """Found 2026-10-16 (gap-sweep wave 3): match_rosters()'s bulk-roster lane wrote
     nothing at all when a healthy roster matched nobody, so a county-scope "ran" check
