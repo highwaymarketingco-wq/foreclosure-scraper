@@ -1,38 +1,41 @@
 {
  "buckets": 1,
  "counts": {
-  "confirmed": 441,
+  "confirmed": 491,
   "refuted": 13,
-  "rows": 500,
+  "rows": 550,
   "stale": 46,
   "unconfirmed": 0,
   "wall": 0
  },
- "generated_at": "2026-12-22T05:24:06Z",
+ "generated_at": "2026-12-22T06:10:01Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-22T05:24:06Z",
+  "at": "2026-12-22T06:10:01Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
   "recheck_only": false,
   "requests": {
    "errors": {
-    "roster:legacyweb.randolphcountync.gov": 1
+    "roster:apps.pittcountync.gov": 1,
+    "roster:legacyweb.randolphcountync.gov": 1,
+    "roster:lexingtonsheriffsc.policetocitizen.com": 1
    },
    "requests": {
     "devsvcs.gastonianc.gov": 232,
     "gis.buncombecounty.org": 10,
-    "gis.gastoncountync.gov": 37,
-    "gis.rutherfordcountync.gov": 42,
-    "gis.transylvaniacounty.org": 13,
+    "gis.gastoncountync.gov": 50,
+    "gis.rutherfordcountync.gov": 36,
     "gisweb.hendersoncountync.gov": 1,
-    "portal-nc.tylertech.cloud": 36,
+    "portal-nc.tylertech.cloud": 28,
     "roster:anderson-so-sc.zuercherportal.com": 1,
+    "roster:apps.pittcountync.gov": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
     "roster:cherokee-so-sc.zuercherportal.com": 1,
+    "roster:hoke-so-nc.zuercherportal.com": 1,
     "roster:laurens-911-sc.zuercherportal.com": 1,
     "roster:legacyweb.randolphcountync.gov": 1,
     "roster:lexingtonsheriffsc.policetocitizen.com": 1,
@@ -42,7 +45,7 @@
     "roster:pickens-so-sc.zuercherportal.com": 1,
     "roster:rowancountync.policetocitizen.com": 1,
     "roster:union-so-sc.zuercherportal.com": 1,
-    "services.nconemap.gov": 49,
+    "services.nconemap.gov": 50,
     "services1.arcgis.com": 45,
     "tax.buncombenc.gov": 2,
     "vt.ncsbe.gov": 9,
@@ -51,30 +54,27 @@
   },
   "result": {
    "checked": 50,
-   "confirmed": 20,
-   "refuted": 6,
-   "stale": 24
+   "confirmed": 50
   },
-  "seconds": 1162,
+  "seconds": 1291,
   "selection": {
    "applies": 37364,
-   "due_new": 36913,
-   "not_due_ttl": 451,
-   "same_property_queued": 4
+   "due_new": 36859,
+   "not_due_ttl": 505
   },
   "source": null,
   "tier": null
  },
- "rows": 500,
+ "rows": 550,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 434429,
+   "bytes": 474542,
    "file": "000.json",
-   "rows": 500,
-   "sha256": "308be5eefdf149de57406128a1b1ca6c69b0700887743a39780acdd723569c8f"
+   "rows": 550,
+   "sha256": "8d186692f50d93628d5c0cd3a1ec38fe6798f71ab93eae47f9b01deb39edf526"
   }
  ],
  "signal": "vacant_lot",
