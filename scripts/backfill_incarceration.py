@@ -27,7 +27,8 @@ sys.path.insert(0, str(REPO / "src"))
 
 from foreclosure_scraper.board_stream import iter_board_rows  # noqa: E402
 from foreclosure_scraper.enrichment_incarceration import enrich_incarceration  # noqa: E402
-from foreclosure_scraper.models import Listing  # noqa: E402
+from foreclosure_scraper.models import Listing  # noqa: E402,F401
+from foreclosure_scraper.patch_identity import mark_idle, resting, select_patchable  # noqa: E402
 from foreclosure_scraper.web_artifact import (  # noqa: E402
     _APPEND_SIG_FIELDS, board_lock, board_patch_size_state, patch_existing_rows,
 )
@@ -49,6 +50,9 @@ def main() -> int:
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--allow-large", action="store_true")
     ap.add_argument("--max-queries", type=int, default=20000)
+    ap.add_argument("--rest-hours", type=float, default=6.0,
+                    help="after a pass that found nothing left to look up, later runs exit "
+                         "at once for this many hours (0 = never rest)")
     ap.add_argument("--per-county-cap", type=int, default=0, help="0 = no cap")
     ap.add_argument("--state", choices=["NC", "SC"], default=None,
                      help="scope this run to one state only (default: both, unchanged from "
@@ -62,6 +66,11 @@ def main() -> int:
                           "this way (2026-11-12).")
     args = ap.parse_args()
 
+    idle_marker = REPO / "logs" / f"backfill_incarceration_{args.state or 'ALL'}.idle"
+    if not args.dry_run and args.rest_hours > 0 and resting(idle_marker, args.rest_hours):
+        print(f"resting: the last pass found nothing left to look up ({idle_marker.name})")
+        return 0
+
     docs_dir = REPO / "docs"
     if not args.dry_run:
         size_state = board_patch_size_state(docs_dir)
@@ -73,20 +82,13 @@ def main() -> int:
 
     wanted_states = (args.state,) if args.state else ("NC", "SC")
     print(f"streaming board for {'/'.join(wanted_states)} rows...")
-    keyed: dict[str, Listing] = {}
-    before: dict[str, dict] = {}
-    for rec in iter_board_rows(docs_dir / "listings.json.gz"):
-        if rec.get("state") not in wanted_states:
-            continue
-        full_raw = rec.get("raw") if isinstance(rec.get("raw"), dict) else {}
-        li = Listing.model_construct(**{k: rec.get(k) for k in _LIGHT_FIELDS})
-        li.raw = {k: full_raw[k] for k in _NEEDED_RAW_KEYS if k in full_raw}
-        try:
-            key = li.dedupe_key()
-        except Exception:  # noqa: BLE001
-            continue
-        keyed[key] = li
-        before[key] = {k: li.raw.get(k) for k in _WATCH_KEYS}
+    # Rows whose key is weak and shared are left out before any lookup: their save is
+    # always refused, so looking them up repeats on every pass.
+    keyed, before, dropped = select_patchable(
+        iter_board_rows(docs_dir / "listings.json.gz"), wanted_states,
+        _NEEDED_RAW_KEYS, _WATCH_KEYS)
+    if dropped:
+        print(f"left out {dropped:,} rows whose key is shared (their save would be refused)")
 
     print(f"NC/SC rows: {len(keyed):,}")
     print(f"running enrich_incarceration(max_queries={args.max_queries}, "
@@ -100,6 +102,8 @@ def main() -> int:
 
     stats = asyncio.run(run())
     print(f"enrich stats: {stats}")
+    if not args.dry_run:
+        mark_idle(idle_marker, idle=not stats.get("selected"))
 
     patches: dict[str, dict] = {}
     for key, li in keyed.items():

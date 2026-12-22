@@ -1,0 +1,134 @@
+"""Keep a backfill from repeating work: rows whose result can never be saved, passes with
+nothing left to do, and rows another machine's copy of the same lane is working.
+
+patch_existing_rows() refuses a patch whose key is weak (url:, a weak addr: or a weak
+case: key) and names more than one board row. A backfill that selects such a row pays for
+the lookup, has the save refused, and selects the same row again on its next pass. The
+helpers here let a backfill drop those rows before any lookup, and let a supervised loop
+rest once a pass finds nothing left to look up.
+"""
+from __future__ import annotations
+
+import os
+import time
+import zlib
+from collections import Counter
+from pathlib import Path
+from typing import Iterable
+
+from .models import Listing
+from .web_artifact import _APPEND_SIG_FIELDS, _is_weak_identity_key
+
+
+def unpatchable_keys(key_counts: Counter | dict) -> set[str]:
+    """Keys patch_existing_rows() would refuse: weak and held by more than one row."""
+    return {k for k, n in key_counts.items() if n > 1 and _is_weak_identity_key(k)}
+
+
+def select_patchable(records: Iterable[dict], wanted_states: tuple[str, ...],
+                     needed_raw_keys: tuple[str, ...], watch_keys: tuple[str, ...],
+                     ) -> tuple[dict[str, Listing], dict[str, dict], int]:
+    """Build the light rows a state-scoped backfill enriches, without the rows it could
+    never save.
+
+    Keys are counted over every board row, not only the wanted states, because the save
+    step counts matches over the whole board. Returns (keyed, before, dropped): `keyed`
+    maps dedupe key to a light Listing carrying only `needed_raw_keys`, `before` holds
+    each row's `watch_keys` values as they were, `dropped` is the number of keys left out.
+    """
+    keyed: dict[str, Listing] = {}
+    before: dict[str, dict] = {}
+    counts: Counter = Counter()
+    for rec in records:
+        if not isinstance(rec, dict):
+            continue
+        li = Listing.model_construct(**{k: rec.get(k) for k in _APPEND_SIG_FIELDS})
+        try:
+            key = li.dedupe_key()
+        except Exception:  # noqa: BLE001 - a row too malformed to key cannot be patched
+            continue
+        counts[key] += 1
+        if rec.get("state") not in wanted_states:
+            continue
+        full_raw = rec.get("raw") if isinstance(rec.get("raw"), dict) else {}
+        li.raw = {k: full_raw[k] for k in needed_raw_keys if k in full_raw}
+        keyed[key] = li
+        before[key] = {k: li.raw.get(k) for k in watch_keys}
+    dropped = 0
+    for key in unpatchable_keys(counts):
+        if keyed.pop(key, None) is not None:
+            before.pop(key, None)
+            dropped += 1
+    return keyed, before, dropped
+
+
+def mark_idle(marker: Path, idle: bool) -> None:
+    """Record (or clear) that a pass found nothing left to look up."""
+    marker = Path(marker)
+    if idle:
+        marker.parent.mkdir(parents=True, exist_ok=True)
+        marker.write_text(time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()) + "\n")
+    else:
+        marker.unlink(missing_ok=True)
+
+
+def resting(marker: Path, rest_hours: float, now: float | None = None) -> bool:
+    """True while an idle marker is younger than `rest_hours`."""
+    try:
+        age = (time.time() if now is None else now) - Path(marker).stat().st_mtime
+    except OSError:
+        return False
+    return age < rest_hours * 3600
+
+
+# ---- one lane on several machines ---------------------------------------------------------
+# Each machine keeps its own board and never sees the other machines' saves, so two copies of
+# a lane that both walk the board in order look up the same rows. A shard gives each machine
+# a fixed, disjoint part of the rows: "i/n" keeps the rows whose key hashes to i modulo n.
+
+def parse_shard(text: str | None) -> tuple[int, int] | None:
+    """'1/2' -> (1, 2). Empty or None -> None (no shard: every row). Anything else raises."""
+    if text is None or not str(text).strip():
+        return None
+    try:
+        i, n = (int(part) for part in str(text).strip().split("/"))
+    except ValueError as exc:
+        raise ValueError(f"shard must look like '0/2', got {text!r}") from exc
+    if n < 1 or not 0 <= i < n:
+        raise ValueError(f"shard {text!r}: need 0 <= index < count")
+    return i, n
+
+
+def machine_shard(repo: Path, cli_value: str | None = None) -> tuple[int, int] | None:
+    """This machine's shard: the command line, else $BOARD_SHARD, else the one-line file
+    <repo>/var/board_shard. The file is per machine and not in git, so every way a lane is
+    launched on that machine (cron, a supervisor, by hand) gets the same part."""
+    if cli_value:
+        return parse_shard(cli_value)
+    env = os.environ.get("BOARD_SHARD")
+    if env:
+        return parse_shard(env)
+    f = Path(repo) / "var" / "board_shard"
+    if f.is_file():
+        return parse_shard(f.read_text().splitlines()[0] if f.read_text().strip() else "")
+    return None
+
+
+def in_shard(key: str, shard: tuple[int, int] | None) -> bool:
+    """True when `key` belongs to `shard` (always True with no shard). The hash is CRC32 of
+    the key text, so it is the same on every machine and every run."""
+    if shard is None:
+        return True
+    i, n = shard
+    return zlib.crc32(key.encode("utf-8")) % n == i
+
+
+def load_key_file(path: Path | str | None) -> set[str]:
+    """Keys, one per line, that another machine has already finished; a missing file is empty."""
+    if not path:
+        return set()
+    p = Path(path)
+    if not p.is_file():
+        return set()
+    with p.open(encoding="utf-8") as fh:
+        return {line.rstrip("\n") for line in fh if line.strip()}

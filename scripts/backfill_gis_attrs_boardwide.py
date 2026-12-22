@@ -51,6 +51,7 @@ from foreclosure_scraper.block_binding import FALLBACK_POINT_MIN_ROWS, imprecise
 from foreclosure_scraper.board_stream import iter_board_rows  # noqa: E402
 from foreclosure_scraper.enrichment_gis_attrs import enrich_gis_attrs  # noqa: E402
 from foreclosure_scraper.models import Listing  # noqa: E402
+from foreclosure_scraper.patch_identity import in_shard, load_key_file, machine_shard  # noqa: E402
 from foreclosure_scraper.web_artifact import (  # noqa: E402
     _APPEND_SIG_FIELDS, BoardLockBusy, board_lock, board_patch_size_state, patch_existing_rows,
 )
@@ -93,6 +94,12 @@ _NEEDED_RAW_KEYS = ("gis", "gis_attrs", "gis_attrs_full", "owner_name_as_of",
                     "parcel_id_alias")
 
 
+def takes_row(key: str, shard, done_elsewhere) -> bool:
+    """True when this machine should query the row: it is in this machine's shard and no
+    other machine has queried it already."""
+    return in_shard(key, shard) and key not in done_elsewhere
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--dry-run", action="store_true")
@@ -101,7 +108,20 @@ def main() -> int:
                     help="process at most this many never-queried rows this run "
                          "(0 = all); chunks a long run into safe, independently-"
                          "patched batches")
+    ap.add_argument("--shard", default=None,
+                    help="'i/n': work only the rows whose key hashes to i modulo n, so copies "
+                         "of this lane on other machines (each with its own board) never look "
+                         "up the same row. Default: $BOARD_SHARD, else the file var/board_shard, "
+                         "else every row.")
+    ap.add_argument("--done-elsewhere", default=str(REPO / "var" / "gis_attrs_done_elsewhere.txt"),
+                    help="file of dedupe keys, one per line, that another machine has already "
+                         "queried; they are skipped here. Missing file = none.")
     args = ap.parse_args()
+
+    shard = machine_shard(REPO, args.shard)
+    done_elsewhere = load_key_file(args.done_elsewhere)
+    print(f"shard: {'%d/%d' % shard if shard else 'none (every row)'}; "
+          f"rows another machine already queried: {len(done_elsewhere):,}")
 
     docs_dir = REPO / "docs"
     if not args.dry_run:
@@ -134,6 +154,7 @@ def main() -> int:
     never_queried_count = 0
     already_queried_skipped = 0
     structurally_unresolvable = 0
+    other_machine = 0
     for rec in iter_board_rows(docs_dir / "listings.json.gz"):
         full_raw = rec.get("raw") if isinstance(rec.get("raw"), dict) else {}
         never_queried = not (full_raw.get("gis") or {}).get("queried")
@@ -181,16 +202,22 @@ def main() -> int:
                 # re-deriving a narrower approximation of it, is what keeps the two in sync.
                 structurally_unresolvable += 1
                 continue
-            if never_queried_count >= args.max_rows:
-                already_queried_skipped += 1
-                continue
-            never_queried_count += 1
         li = Listing.model_construct(**{k: rec.get(k) for k in _LIGHT_FIELDS})
         li.raw = {k: full_raw[k] for k in _NEEDED_RAW_KEYS if k in full_raw}
         try:
             key = li.dedupe_key()
         except Exception:  # noqa: BLE001
             continue
+        if args.max_rows:
+            if not takes_row(key, shard, done_elsewhere):
+                # Another machine's copy of this lane owns this row, or has already queried
+                # it. Left out before the cap, so the batch fills with this machine's rows.
+                other_machine += 1
+                continue
+            if never_queried_count >= args.max_rows:
+                already_queried_skipped += 1
+                continue
+            never_queried_count += 1
         keyed[key] = li
         # deepcopy the raw-dict values: enrich_gis_attrs() MUTATES raw['gis'] in
         # place (li.raw.setdefault("gis", {})["queried"] = True) when it already
@@ -207,7 +234,8 @@ def main() -> int:
     print(f"rows loaded this run: {len(keyed):,}"
           + (f" (capped at {args.max_rows} resolvable never-queried, {already_queried_skipped} "
              f"more left for a future batch, {structurally_unresolvable:,} skipped -- no "
-             f"parcel_id and no lat/lng, this function can never act on them)"
+             f"parcel_id and no lat/lng, this function can never act on them; "
+             f"{other_machine:,} left to another machine)"
              if args.max_rows else ""))
 
     async def run():

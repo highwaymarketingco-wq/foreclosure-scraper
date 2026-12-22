@@ -224,33 +224,26 @@ def _parse_counties(spec: str) -> set[tuple[str, str]]:
     return out
 
 
-def main() -> int:
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--dry-run", action="store_true")
-    ap.add_argument("--counties", default="",
-                     help="comma list of 'County:ST' to scope this batch to (e.g. "
-                          "'Mecklenburg:NC,Wake:NC'). Omit to sweep in board order "
-                          "across every county, bounded by --max-rows.")
-    ap.add_argument("--max-rows", type=int, default=2000,
-                     help="cap on candidate rows (no raw.comps yet) loaded into memory "
-                          "this invocation. Keep small for a first trial; re-invoke "
-                          "(or loop) to keep grinding a county's backlog.")
-    args = ap.parse_args()
+def select_candidates(records, want_counties, max_rows: int):
+    """Rows still missing raw.comps that this run can both look up and save, up to
+    `max_rows`.
 
-    docs = REPO / "docs"
-    want_counties = _parse_counties(args.counties) if args.counties else None
+    Two candidate rows that share a dedupe key can never be saved one by one (the staging
+    step below drops them as collisions), so they are left out here, before the live
+    lookup, and they do not count toward `max_rows`. Before 2026-12-21 they were looked up
+    on every pass, dropped at staging, and selected again on the next pass; in a county
+    whose remaining rows were mostly such pairs they filled the whole batch (Spartanburg
+    on VM3: 1,417 of 1,500 per pass; Mecklenburg, Wake and York: every candidate).
 
-    # BOARD I/O (streamed, read-only) happens ONLY here, before any lock is needed --
-    # discarded rows never become Listing objects. "comps" is the one lazy-detail key
-    # we need merged in, to know which rows are genuinely missing it.
-    candidates: list[Listing] = []
-    keys: list[Optional[str]] = []
-    before: list[dict] = []
-    scanned = 0
-    skipped_generic_url = 0
-    for rec in iter_board_rows_with_detail(docs / "listings.json.gz", keys=("comps",)):
+    Returns (candidates, keys, before, scanned, skipped_generic_url, skipped_shared)."""
+    slots: list[Optional[tuple]] = []      # (listing, key, snapshot), None once left out
+    slot_of: dict[str, int] = {}
+    shared: set[str] = set()
+    live = 0
+    scanned = skipped_generic_url = skipped_shared = 0
+    for rec in records:
         scanned += 1
-        if len(candidates) >= args.max_rows:
+        if live >= max_rows:
             break
         if want_counties is not None:
             pair = ((rec.get("state") or "").strip().upper(), (rec.get("county") or "").strip())
@@ -275,13 +268,51 @@ def main() -> int:
             # takes a --max-rows slot a genuinely processable candidate could have used.
             skipped_generic_url += 1
             continue
-        candidates.append(li)
-        keys.append(key)
+        if key is not None:
+            if key in shared:
+                skipped_shared += 1
+                continue
+            first = slot_of.get(key)
+            if first is not None:
+                shared.add(key)
+                slots[first] = None
+                live -= 1
+                skipped_shared += 2
+                continue
+            slot_of[key] = len(slots)
         raw = li.raw if isinstance(li.raw, dict) else {}
         snap = {k: raw.get(k) for k in _RAW_WATCH_KEYS}
         for f in _SCALAR_WATCH_FIELDS:
             snap[f] = getattr(li, f, None)
-        before.append(copy.deepcopy(snap))
+        slots.append((li, key, copy.deepcopy(snap)))
+        live += 1
+    kept = [s for s in slots if s is not None]
+    return ([s[0] for s in kept], [s[1] for s in kept], [s[2] for s in kept],
+            scanned, skipped_generic_url, skipped_shared)
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--counties", default="",
+                     help="comma list of 'County:ST' to scope this batch to (e.g. "
+                          "'Mecklenburg:NC,Wake:NC'). Omit to sweep in board order "
+                          "across every county, bounded by --max-rows.")
+    ap.add_argument("--max-rows", type=int, default=2000,
+                     help="cap on candidate rows (no raw.comps yet) loaded into memory "
+                          "this invocation. Keep small for a first trial; re-invoke "
+                          "(or loop) to keep grinding a county's backlog.")
+    args = ap.parse_args()
+
+    docs = REPO / "docs"
+    want_counties = _parse_counties(args.counties) if args.counties else None
+
+    # BOARD I/O (streamed, read-only) happens ONLY here, before any lock is needed --
+    # discarded rows never become Listing objects. "comps" is the one lazy-detail key
+    # we need merged in, to know which rows are genuinely missing it.
+    (candidates, keys, before, scanned, skipped_generic_url, skipped_shared) = select_candidates(
+        iter_board_rows_with_detail(docs / "listings.json.gz", keys=("comps",)),
+        want_counties, args.max_rows)
 
     key_counts: dict[str, int] = {}
     for k in keys:
@@ -292,7 +323,8 @@ def main() -> int:
           + (f" (filtered to {sorted(want_counties)})" if want_counties else " (no county filter)"))
     print(f"candidates (no raw.comps yet, within --max-rows {args.max_rows:,}): {len(candidates):,}"
           f" (skipped as a structurally-generic url: identity, no live fetch spent: "
-          f"{skipped_generic_url:,})")
+          f"{skipped_generic_url:,}; left out because another candidate shares the key: "
+          f"{skipped_shared:,})")
     if not candidates:
         print("nothing to do.")
         return 0
