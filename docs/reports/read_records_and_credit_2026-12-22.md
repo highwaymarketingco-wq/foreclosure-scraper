@@ -1105,34 +1105,40 @@ match among their signals; none lists a divorce.
 |---|---|---|---|---|---|
 | VM3 | done, all holds applied | 193,456* → 261,454 | 453,159* → 641,432 | 76,905* → 82,211 | 125 → 147 |
 | VM1 (the dashboard's board) | done, all holds in the pass | 439,358 → 262,769 | 473,369 → 646,485 | 77,381 → 80,845 | 125 → 134 |
-| Mac (central) | about 80% written, stopped | 455,128 → 321,744 | 476,464 → 606,404 | 77,380 → 80,822 | 128 → 130 |
+| Mac (central) | done, all holds in the pass | 455,128 → 262,690 | 476,464 → 662,400 | 77,380 → 83,885 | 128 → 125 |
 
 Whole-board counts. On each board about 260,700 of the unscored rows are the two held tax
 sources, left out on purpose. *VM3's "before" figures cover only the 723,645 rows in scope
 (from the section above). To compare with its whole-board "after", add the left-out parcels:
 about 261,000 unscored rows, 400 COLD and 500 WARM.
 
-### The Mac is stopped, and its export failed once
+The "after" figures are counted from each board. The "before" figures and the move tables
+are rebuilt from the undo files, which also list rows whose write was refused, so they can be
+off by a few hundred rows (up to 521 on VM1, 1,303 on the Mac).
 
-The Mac run was started twice when memory was at or above 60% free and no export was running.
-A watchdog stopped it both times when free memory touched 47% and 49%. It has written 598,551
-rows; about 61,000 in-scope rows are still unscored.
+### The Mac: done in five pieces, and one export failed on disk space
+
+The Mac run was only started with memory at 60% free or more and no export running, and a
+watchdog stopped it whenever free memory went under 50%. That happened three times (47%, 49%,
+45%); other jobs on the Mac move free memory between 45% and 71%. A `--resume` option (skip
+parcels whose rows all carry today's scored-on date) let each restart read only what was left.
+It finished at 14:10 UTC: 714,102 rows written.
+
+Held on the Mac: 616 expired paid verdicts (1,264 before the re-checks began to land), 1,126
+name-only, 89 price-cut, 60 HOT promotions. Left alone: 26,729 rows sharing a key, 1,303 weak
+keys. 16 rows became HOT on 15 Rutherford parcels, 14 of which already had a HOT row; all 15
+parcels stand on the stored evidence. 19 rows left HOT.
 
 At 08:35 local the two-hourly export refused to run: its disk guard wants 27.2 GB free and
-found 25.0 GB. Free space was 59 GB ninety minutes earlier. I could not find 34 GB of new
-files (the only large files written in that time are the board database and its log), so I
-cannot say the pass caused all of it, but the pass's writes are the only large disk activity I
-found and the database's write log had reached 1.6 GB. That log has since emptied; I compressed
-my undo files. Free space is 27.5 GB now, 0.3 GB over the guard. The export loop stops after
-three failed tries in a row (one so far; next try 10:35 local).
-
-I have not resumed the Mac run. It would add to the database while the guard is this close.
-To finish it: `scripts/score_board_streaming.py --whole-board --apply --resume` with the two
-`--exclude-source` flags reads only the parcels not yet scored today, about 7 minutes.
+found 25.0 GB. Free space had been 59 GB ninety minutes earlier and was 37.6 GB half an hour
+later, with no large new files on the disk, so most of that swing is not the pass. The pass's
+share is the database's write log, which reached 1.6 GB while it wrote; I compressed my undo
+files. Free space is 36 GB now. The export loop stops after three failed tries in a row (one
+so far; next try 10:35 local), so it is worth a look after that try.
 
 ### 1. Expired paid verdicts: re-check queue
 
-Each board holds the same class: VM3 1,606 rows, VM1 1,612, the Mac 1,264 so far. They are
+Each board holds the same class: VM3 1,606 rows, VM1 1,612, the Mac 1,264. They are
 mostly the same parcels: 1,628 distinct ledger keys in all, none from the two held sources.
 
 The keys are in a queue on VM3 (`var/tax_recheck_keys.txt`), worked by the tax verification
@@ -1150,7 +1156,7 @@ sweep a priority value whose last element was not a tier). Fixed, with a test.
 
 The pass scores the parcel again without the name-only match. If the tier is lower without
 it, the row keeps its stored score and is counted. VM3: 1,003 rows put back from the undo
-file, all WARM back to COLD, none HOT. VM1: 1,126 held in the pass. Mac: 1,102 so far.
+file, all WARM back to COLD, none HOT. VM1: 1,126 held in the pass. Mac: 1,126.
 
 ### 3. The 81 newly HOT rows on VM3, read one by one
 
@@ -1315,7 +1321,7 @@ parcel was already showing HOT through its other row.
 |---|---|
 | VM3 | 50 (21 on a parcel already HOT); another 100 were put back because their scored rows shared one stored score |
 | VM1 | 11 (all on a parcel already HOT) |
-| Mac | none found so far; the per-parcel hold was in place for most of its run |
+| Mac | none found: on all 15 parcels with a newly HOT row, no row carries a doubt |
 
 ### Coverage lanes on VM3 today
 
@@ -1327,7 +1333,7 @@ parcel was already showing HOT through its other row.
 
 ## Not done yet
 
-- The Mac: finish the last fifth once disk has room (see the top of this section).
+- The Mac's export loop: one failed try on disk space; check the 10:35 local try.
 - Stored HOT rows were not re-read. The same doubts (tiny tax balance, closed upset window)
   sit on rows that were HOT before the pass; the fourth hold only stops new promotions.
 - The three owner decisions are unchanged and still dry-run.
