@@ -1,19 +1,19 @@
 {
  "buckets": 1,
  "counts": {
-  "confirmed": 347,
+  "confirmed": 397,
   "refuted": 2,
-  "rows": 350,
+  "rows": 400,
   "stale": 1,
   "unconfirmed": 0,
   "wall": 0
  },
- "generated_at": "2026-12-22T03:56:12Z",
+ "generated_at": "2026-12-22T04:25:49Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-22T03:56:12Z",
+  "at": "2026-12-22T04:25:49Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
@@ -24,14 +24,15 @@
    },
    "requests": {
     "devsvcs.gastonianc.gov": 232,
-    "gis.buncombecounty.org": 15,
-    "gis.nhcgov.com": 77,
-    "gis.transylvaniacounty.org": 33,
-    "gisweb.hendersoncountync.gov": 1,
-    "portal-nc.tylertech.cloud": 43,
-    "registerofdeeds.buncombenc.gov": 23,
+    "gis.buncombecounty.org": 13,
+    "gis.nhcgov.com": 30,
+    "gis.rutherfordcountync.gov": 22,
+    "gisweb.hendersoncountync.gov": 15,
+    "portal-nc.tylertech.cloud": 22,
+    "registerofdeeds.buncombenc.gov": 6,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
+    "roster:cc.southernsoftware.com": 1,
     "roster:cherokee-so-sc.zuercherportal.com": 1,
     "roster:forsythsheriffnc.policetocitizen.com": 1,
     "roster:laurens-911-sc.zuercherportal.com": 1,
@@ -40,7 +41,6 @@
     "roster:morgantonpdnc.policetocitizen.com": 1,
     "roster:oconee-so-sc.zuercherportal.com": 1,
     "roster:onlineservices.cabarruscounty.us": 1,
-    "roster:pasquotank-911-nc.zuercherportal.com": 1,
     "roster:pickens-so-sc.zuercherportal.com": 1,
     "roster:rowancountync.policetocitizen.com": 1,
     "roster:union-so-sc.zuercherportal.com": 1,
@@ -56,26 +56,26 @@
    "checked": 50,
    "confirmed": 50
   },
-  "seconds": 1372,
+  "seconds": 1056,
   "selection": {
    "applies": 37364,
-   "due_new": 37064,
-   "not_due_ttl": 300,
+   "due_new": 37014,
+   "not_due_ttl": 350,
    "same_property_queued": 4
   },
   "source": null,
   "tier": null
  },
- "rows": 350,
+ "rows": 400,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 295801,
+   "bytes": 346850,
    "file": "000.json",
-   "rows": 350,
-   "sha256": "7e0ea9d0003a9e597a0282c077f43fd6f4465355bc71b885b53923d432352af9"
+   "rows": 400,
+   "sha256": "dd5ff7bb206f41df81ec041f70c3c59ac6f9902ca5eb37d4e753a273b7fbcf8a"
   }
  ],
  "signal": "vacant_lot",
