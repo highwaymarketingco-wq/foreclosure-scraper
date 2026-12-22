@@ -51,9 +51,18 @@ while true; do
     echo "$a" >> "$LOG"
   fi
   [ -f "$STOP" ] && { echo "$(date -u +%FT%TZ) stop file present, exiting" >> "$LOG"; exit 0; }
-  echo "$(date -u +%FT%TZ) round start: Greenwood (max $GW_ROWS)" >> "$LOG"
-  b="$(sweep counties_sc.greenwood_corebtpay_delinquent_tax "$GW_ROWS" 3000)"
-  echo "$b" >> "$LOG"
+  # GREENWOOD HELD UNTIL 2027-01-16 TOO (2026-12-22). Same failure: 39,862 of its 40,756 rows
+  # are 2026 bills the scraper itself counts as zero completed delinquent years. A uniform
+  # random 100 verified live: 2 confirmed, 98 stale (69 not yet delinquent, 26 paid since the
+  # snapshot, 3 not found).
+  b=""
+  if [ "$(date -u +%F)" \< "${TAX_VERIFY_GREENWOOD_NOT_BEFORE:-2027-01-16}" ]; then
+    echo "$(date -u +%FT%TZ) Greenwood held until ${TAX_VERIFY_GREENWOOD_NOT_BEFORE:-2027-01-16}" >> "$LOG"
+  else
+    echo "$(date -u +%FT%TZ) round start: Greenwood (max $GW_ROWS)" >> "$LOG"
+    b="$(sweep counties_sc.greenwood_corebtpay_delinquent_tax "$GW_ROWS" 3000)"
+    echo "$b" >> "$LOG"
+  fi
   # nothing checked in either county twice in a row: the pool is done (or a source is down); rest 6 hours
   if printf '%s\n%s\n' "$a" "$b" | grep -q "'checked': [1-9]"; then empty=0; else empty=$((empty + 1)); fi
   if [ "$empty" -ge 2 ]; then

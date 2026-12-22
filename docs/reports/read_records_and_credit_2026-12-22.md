@@ -1,5 +1,50 @@
 # Credit that rests on proof of a read, 2026-12-22
 
+## Decision for the owner: the Greenville unpaid-tax rows (06:30 UTC)
+
+220,842 board rows (22% of the board) came from one county layer that listed parcels which had
+not yet paid a bill. Nothing has been changed or removed. Counts are exact, from the central
+board.
+
+| | Rows |
+|---|---|
+| All rows from the layer | 220,842 |
+| 2026-cycle bill only (account number starts 2026; not due until January 15, 2027) | 220,016 |
+| 2025-cycle account (a prior year still owing) | 770 |
+| No account number recorded | 56 |
+| Any prior-year amount (2025 account, or a tax-history signal on the row) | 778 |
+| Another signal on the same row | 43,963 |
+| Only descriptors besides the tax claim (trust, et al, life estate) | 5,143 |
+| Tax claim and nothing else | 171,736 |
+| **2026 bill only, no prior year, no other signal** | **176,202** |
+
+What the 43,963 "other signals" are: a deed-chain flag on 37,744, a state-prison name match on
+5,852, a federal-prison name match on 2,045, a divorce match on 1,823, an estate or heirs name on
+5. None is a foreclosure, lis pendens, code case or probate filing; those arrive as rows of
+their own from other sources and are not touched by this decision. The prison and divorce
+matches are name matches and have not been checked here.
+
+A random 400 verified live on the county's site: 0 confirmed delinquent (95% range 0 to 0.9%),
+349 refuted, 38 stale, 13 undecided.
+
+| Line | Board rows | Property rows filled |
+|---|---|---|
+| Headline (board of 06:18) | 1,009,099 | 74.43% |
+| Including jail monitoring credit started 2026-12-22 | 1,009,099 | 75.15% |
+| **Excluding the Greenville unpaid-tax rows** | **788,257** | **70.25%** (70.59% with jail monitoring) |
+
+The figure drops without them because these rows are well filled (the layer carries value,
+size, bedrooms and deed reference), so they lift the average.
+
+Greenwood has the same problem (40,756 rows, section "The same failure elsewhere" below).
+Together the two are 261,598 rows, 26% of the board.
+
+Choices: (1) remove or retype the 2026-only rows now; (2) keep them hidden from lead counts
+until January 16 and re-check then, when an unpaid 2026 bill is truly late; (3) leave as is.
+Verification of both counties is held until January 16 either way.
+
+---
+
 Scope: the four items from the "work happening but not counted" assignment. All times UTC.
 Nothing was reclassified by hand. Where a number moved because a class stopped applying, it is
 called out.
@@ -254,3 +299,65 @@ My label was wrong, and the cause is not the trailing-zero matcher.
   GIS fill lane on VM3 is already working through.
 
 Nothing was changed or re-run for this item: there was no matcher bug to fix.
+
+
+---
+
+# The same failure elsewhere (06:30 UTC)
+
+The board's own tax detail already says how many completed late years each row has (the tax
+calendar knows each state's due date). A row with zero completed late years is a current bill
+that is not late yet. Exact counts, every tax source on the board:
+
+| Source | Rows | Current-cycle bill only |
+|---|---|---|
+| Greenville unpaid-tax layer | 220,842 | 220,016 by account year (160,928 marked zero late years, 59,734 with no year recorded) |
+| **Greenwood delinquent roll (corebtpay)** | 40,756 | **39,862** |
+| Mitchell NC tax | 470 | 419 |
+| Florence SC delinquent tax | 1,828 | 184 (1,640 more have no year recorded) |
+| Greenville tax distress | 1,090 | 82 with a 2026 bill and no late-year count |
+| qPayBill roll (19 SC counties) | 39,046 | 32 |
+| LiensNC | 57,810 | 52 (57,598 have no year: these are filed liens, not bills) |
+| NC county tax (ptscloud) | 29,753 | 16 |
+
+Every other tax source has none: their rows are 2025 or older bills, which were already late
+when read (North Carolina bills are late after January 5, South Carolina after January 15).
+
+**Greenwood, random 100 verified live:** 2 confirmed (95% range 0.6 to 7%), 98 stale: 69 not
+yet delinquent, 26 paid since the snapshot, 3 no longer found. Same failure as Greenville, on
+rows first seen this month. The Greenwood half of the verification lane is now held until
+2027-01-16 as well, so that lane is resting. Before the hold it had checked about 2,000
+Greenwood rows in sweep order.
+
+A second Greenwood defect, not fixed here: the stored balance repeats the same bill many times
+(one sampled row lists one 2026 bill eleven times and sums it), so Greenwood balances are
+overstated.
+
+I used the exact counts above instead of a live random 100 for the other sources: the count is
+complete where a sample would be an estimate. The one thing it cannot see is a row with no year
+recorded (Florence 1,640, Greenville 59,734); Greenville's are settled by the account number,
+Florence's are not settled.
+
+# assessed_value for the North Carolina rows never asked (06:50 UTC)
+
+DONE_LEDGER had no entry. The lane for this already exists and was running on VM3: the
+statewide parcel-layer fill (`scripts/backfill_gis_fill_boardwide.py`). It was stalled.
+
+- On VM3's board, 26,549 North Carolina rows are in this group; 25,100 are eligible for the
+  fill and had never been stamped by it.
+- The loop took 1,500 rows a round with a 240-second budget. The rows left are the ones the
+  statewide layer does not match on the exact parcel id, so they need the slower second pass
+  (12 parcels a request, about 6 seconds each). The budget ran out before that pass, nothing was
+  stamped, and the next round took the same 1,500 rows. The last 20 iterations saved nothing;
+  the lane had screened 11,027 rows in total before stalling.
+- Sample of 200 from the head of the queue, nothing written, with time for the second pass:
+  all 200 settled in 425 seconds. 191 are not in the statewide layer, 9 were found by the second
+  pass, 1 got a value, 5 a deed reference.
+- Fix: the loop on VM3 now takes 150 rows a round with a 420-second budget (one line; the old
+  script is saved in `~/bak_1222b/`). That loop was started by another session and its script
+  exists only on VM3, so this is a change to someone else's lane: it was producing only load.
+
+Expectation, stated plainly: the head of the queue is mostly parcels the statewide layer does
+not hold, so the first hours will stamp "not found" far more often than they fill a value. The
+yield on the rest of the 25,100 is not known yet. At about 1,700 rows an hour the group takes
+roughly 15 hours.

@@ -4235,7 +4235,10 @@ def board_rows(board: Path):
     yield from iter_board_rows_with_detail(p, keys=("comps",))
 
 
-def run(board: Path, limit: Optional[int], use_verifiers: bool, today: date) -> Cube:
+def run(board: Path, limit: Optional[int], use_verifiers: bool, today: date,
+        exclude_source: str = "") -> Cube:
+    """`exclude_source`: leave out rows whose source contains this text (a what-if run, e.g. the
+    Greenville unpaid-tax layer). Write a what-if run to its own --out-dir."""
     idx, _ = load_ledger_index()
     vers = []
     if use_verifiers:
@@ -4244,6 +4247,8 @@ def run(board: Path, limit: Optional[int], use_verifiers: bool, today: date) -> 
     cube = Cube(today=today, ledger_idx=idx, verifiers=vers)
     t0 = time.time()
     for rec in board_rows(board):
+        if exclude_source and exclude_source in str(rec.get("source") or ""):
+            continue
         cube.add(rec)
         if cube.n % 50000 == 0:
             print(f"  ...{cube.n:,} rows ({time.time() - t0:.0f}s)", file=sys.stderr)
@@ -4273,6 +4278,8 @@ def main(argv: Optional[list[str]] = None) -> int:
     ap.add_argument("--no-verifiers", action="store_true")
     ap.add_argument("--read-records", default=str(REPO / "docs" / "read_records"),
                     help="folder of read records (*.jsonl) written by standing lanes ('' = none)")
+    ap.add_argument("--exclude-source", default="",
+                    help="what-if: leave out rows whose source contains this text (use with --out-dir)")
     ap.add_argument("--as-of", default="",
                     help="the UTC time the board is from, YYYY-MM-DDTHH:MM:SSZ (default: now). Set it "
                          "when measuring an old board snapshot, so the closing rate uses the right dates")
@@ -4284,7 +4291,7 @@ def main(argv: Optional[list[str]] = None) -> int:
     today = date.fromisoformat(stamp)
     out = Path(a.out_dir)
     out.mkdir(parents=True, exist_ok=True)
-    cube = run(Path(a.board), a.limit or None, not a.no_verifiers, today)
+    cube = run(Path(a.board), a.limit or None, not a.no_verifiers, today, a.exclude_source)
     matrix = load_matrix(Path(a.matrix))
     code = built_in_code()
     from foreclosure_scraper import screen_ledger as SL
