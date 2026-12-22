@@ -37,6 +37,7 @@ entries block and regenerates the rest.
 | 2026-12-21 | investigation | NC | Wake | rollback_exposure loop | closed: one full-county pass only, never a loop | docs/reports/fleet_lanes_2026-12-21.md | Matches come from a fixed list of about 2,940 parcels; two rounds matched 0 of 1,500. A non-match is not stamped, so a loop re-checks the same rows. |
 | 2026-12-22 | bug-fix | NC | Mecklenburg | gis_attrs lane re-saving 22,298 rows every pass | done | commit 3da7c1413, tests/test_owner_word_order_and_meck_gis_no_redo.py | The same owner in a different word order is no longer a different owner; the freshness stamp is saved; a capped run loads only never-queried rows and rests when none are left. Every Mecklenburg row has been queried. |
 | 2026-12-22 | bug-fix |  |  | deed_chain backfill saving unchanged values | done | commit ec05d91b1, tests/test_deed_chain_v2_saves_only_changes.py, docs/reports/rework_fixes_and_growth_split_2026-12-22.md | 93% of its VM1 patches (4.48M of 4.82M in 3.6 hours) wrote back the value already on the row. It now saves only a changed value. |
+| 2026-12-22 | change |  |  | gap matrix second headline (cells by kind of row) | done | commit 14edbdc0a, tests/test_gap_matrix.py, docs/reports/property_headline_and_court_filings_2026-12-22.md | summary.row_kinds and summary.property_closing_rate in gap_matrix_<date>.json; the first headline is unchanged. Use --as-of when measuring an old board snapshot. |
 <!-- manual:end -->
 
 ## Permanent exclusions, dead ends and declined cells (do not redo) (917)

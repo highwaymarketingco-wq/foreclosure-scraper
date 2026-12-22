@@ -2942,6 +2942,16 @@ def test_property_closing_rate():
     assert gm.property_closing_rate(now, summ("2026-12-22T11:30:00Z", 12_000_100, 46_300_000))["per_day"] is None
 
 
+def test_closing_rate_uses_the_board_time_when_an_old_snapshot_is_measured_later():
+    def summ(gen, as_of, remaining):
+        return {"generated_at": gen, "board_as_of": as_of,
+                "row_kinds": {"property": {"remaining": remaining, "achievable": 1}}}
+    now = summ("2026-12-22T02:40:00Z", "2026-12-22T02:40:00Z", 12_000_000)
+    prev = summ("2026-12-22T02:37:00Z", "2026-12-21T02:40:00Z", 12_500_000)     # run 3 minutes earlier, board a day older
+    got = gm.property_closing_rate(now, prev)
+    assert got["per_day"] == 500_000 and got["days_between"] == 1.0
+
+
 def test_previous_matrix_is_the_newest_older_one(tmp_path):
     for d in ("2026-12-17", "2026-12-21", "2026-12-22", "2026-12-23"):
         (tmp_path / f"gap_matrix_{d}.json").write_text("{}")

@@ -4087,19 +4087,21 @@ def property_closing_rate(now: dict, prev: Optional[dict]) -> dict:
     """Cells per day by which the remaining count on PROPERTY rows fell between two matrices.
     now / prev are the summary blocks of two gap_matrix_*.json files. None when the earlier
     matrix has no row-kind split (any matrix written before 2026-12-22) or the two were
-    generated less than an hour apart."""
+    less than an hour apart (by board_as_of, else generated_at)."""
     cur = ((now.get("row_kinds") or {}).get("property") or {})
     old = (((prev or {}).get("row_kinds") or {}).get("property") or {})
     if not cur or not old:
         return dict(per_day=None, note="no earlier matrix with a row-kind split to compare against")
     fmt = "%Y-%m-%dT%H:%M:%SZ"
-    days = (datetime.strptime(now["generated_at"], fmt)
-            - datetime.strptime(prev["generated_at"], fmt)).total_seconds() / 86400
+    # board_as_of: the time the measured board is from. It differs from generated_at when an
+    # old board snapshot is measured later (--as-of).
+    t_now, t_prev = (x.get("board_as_of") or x["generated_at"] for x in (now, prev))
+    days = (datetime.strptime(t_now, fmt) - datetime.strptime(t_prev, fmt)).total_seconds() / 86400
     if days < 1 / 24:
-        return dict(per_day=None, note="the two matrices were generated less than an hour apart")
+        return dict(per_day=None, note="the two boards are less than an hour apart")
     fell = old["remaining"] - cur["remaining"]
     per_day = fell / days
-    return dict(per_day=round(per_day), days_between=round(days, 2), previous_generated_at=prev["generated_at"],
+    return dict(per_day=round(per_day), days_between=round(days, 2), previous_generated_at=t_prev,
                 previous_remaining=old["remaining"], remaining=cur["remaining"],
                 achievable_added=cur["achievable"] - old["achievable"],
                 days_to_zero=round(cur["remaining"] / per_day, 1) if per_day > 0 else None,
@@ -4239,6 +4241,9 @@ def main(argv: Optional[list[str]] = None) -> int:
                          "ignored when older than screen_ledger.MAX_AGE_DAYS")
     ap.add_argument("--limit", type=int, default=0)
     ap.add_argument("--no-verifiers", action="store_true")
+    ap.add_argument("--as-of", default="",
+                    help="the UTC time the board is from, YYYY-MM-DDTHH:MM:SSZ (default: now). Set it "
+                         "when measuring an old board snapshot, so the closing rate uses the right dates")
     ap.add_argument("--previous", default="",
                     help="an earlier gap_matrix_<date>.json to measure the property-row closing rate "
                          "against (default: the newest one in --out-dir dated before --date)")
@@ -4272,6 +4277,7 @@ def main(argv: Optional[list[str]] = None) -> int:
     _, ledger_counts = load_ledger_index()
     samples = json.loads(Path(a.samples).read_text()) if a.samples and Path(a.samples).exists() else None
     summary = summarize(cube, roll, baseline, ledger_counts, samples)
+    summary["board_as_of"] = a.as_of or summary["generated_at"]
     prev_path = Path(a.previous) if a.previous else previous_matrix(out, stamp)
     prev_summary = None
     if prev_path and prev_path.exists():
@@ -4379,7 +4385,7 @@ def render_readme(doc: dict, roll: dict, cube: Cube) -> str:
         L.append(_tbl(["kind of row", "rows", "achievable cells", "filled", "filled %", "remaining"], rows))
         cr = s.get("property_closing_rate") or {}
         if cr.get("per_day") is not None:
-            L.append(f"\nProperty rows, against the matrix of {cr['previous_generated_at']} ({cr['days_between']} days "
+            L.append(f"\nProperty rows, against the board of {cr['previous_generated_at']} ({cr['days_between']} days "
                      f"earlier): remaining went from {cr['previous_remaining']:,} to {cr['remaining']:,}, "
                      f"**{cr['per_day']:,} cells a day**" + (
                          f", {cr['days_to_zero']:,} days to zero at that rate" if cr.get("days_to_zero") else "")
