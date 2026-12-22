@@ -20,7 +20,7 @@ echo "$(date) loop start pid $$" >> $LOG
 while :; do
   [ -e "$STOP" ] && { echo "$(date) stop file" >> $LOG; break; }
   [ "$(date +%s)" -ge "$EXPIRY" ] && { echo "$(date) expired" >> $LOG; break; }
-  $PY $CLI >> $LOG 2>&1
+  $PY $CLI --allow-large >> $LOG 2>&1
   rc=$?
   [ $rc -eq 3 ] && { echo "$(date) nothing left to do" >> $LOG; break; }
   [ $rc -ne 0 ] && { echo "$(date) exit $rc, pausing" >> $LOG; sleep 120; }
