@@ -1,0 +1,123 @@
+"""scripts/zacchaeus_grid_corrector.py's plan_corrections() -- item 1 (DPA audit 2026-12-22).
+Pure, read-only logic against a hand-built sqlite3 db (the real listings schema, no board_db
+module calls at all -- board_db.connect()/append_new_rows() route through a repo-root marker
+file to whatever this checkout's REAL board.db is, ignoring any path argument, so a test must
+never call them directly). Every parcel/address here is fictional."""
+from __future__ import annotations
+
+import json
+import sqlite3
+import sys
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(REPO / "scripts"))
+sys.path.insert(0, str(REPO / "src"))
+
+import zacchaeus_grid_corrector as C  # noqa: E402
+from foreclosure_scraper.scrapers.law_firms.zacchaeus import _row_to_listing  # noqa: E402
+
+SCHEMA = """CREATE TABLE listings (
+    id INTEGER PRIMARY KEY, dedupe_key TEXT, state TEXT, county TEXT, source TEXT,
+    parcel_id TEXT, shared_refs TEXT, doc TEXT NOT NULL, updated_at REAL)"""
+
+
+def _conn(rows: list[dict]) -> sqlite3.Connection:
+    con = sqlite3.connect(":memory:")
+    con.execute(SCHEMA)
+    for d in rows:
+        con.execute(
+            "INSERT INTO listings (dedupe_key, state, county, source, parcel_id, doc, updated_at)"
+            " VALUES (?,?,?,?,?,?,0)",
+            (f"parcel:NC:{d['county'].lower()}:{d['parcel_id']}", "NC", d["county"],
+             d["source"], d["parcel_id"], json.dumps(d)))
+    con.commit()
+    return con
+
+
+def _board_row(**over) -> dict:
+    base = {
+        "source": "law_firms.zacchaeus", "source_url": "https://www.zls-nc.com/listings",
+        "listing_type": "tax_sale", "property_kind": "unknown", "state": "NC",
+        "county": "Guilford", "parcel_id": "92526",
+        "sale_date": "2026-10-19T00:00:00", "upset_bid_deadline": "2026-11-20T00:00:00",
+        "auction_status": "Upset Bidding in Progress", "owner_name": None, "defendant": None,
+        "first_seen": "2026-09-15T00:00:00", "last_seen": "2026-12-16T00:00:00",
+        "raw": {"zls": {"status": "Upset Bidding in Progress"}},
+    }
+    base.update(over)
+    return base
+
+
+GUILFORD_LIVE_GRID = {"office": "Guilford County", "parcel": "92526",
+                       "status": "Upset Bidding in Progress", "sale": "10/7/2026",
+                       "upset": "12/29/2026", "opening_bid": "$50,000",
+                       "current_bid": "$55,125", "addr": "107 DUFFY AVE, GREENSBORO, NC 27403"}
+
+
+def test_a_stale_existing_row_is_planned_as_an_update_not_a_new_row():
+    con = _conn([_board_row()])
+    fresh = [_row_to_listing(GUILFORD_LIVE_GRID, "law_firms.zacchaeus")]
+    plan = C.plan_corrections(fresh, con)
+    con.close()
+    assert len(plan["new_rows"]) == 0
+    assert len(plan["updates"]) == 1
+    u = plan["updates"][0]
+    assert u["fields"]["upset_bid_deadline"].isoformat().startswith("2026-12-29")
+    assert u["fields"]["opening_bid"] == 50000.0
+    assert "zls" in u["raw"] and "upset_bid" in u["raw"]
+
+
+def test_a_parcel_not_on_the_board_at_all_is_planned_as_a_new_row():
+    con = _conn([_board_row()])  # only Guilford 92526 exists
+    new_grid = {"office": "Rowan County", "parcel": "999999",
+                "status": "Upset Bidding in Progress", "sale": "10/1/2026",
+                "upset": "1/5/2027", "opening_bid": "$1,000", "current_bid": "$1,500",
+                "addr": "1 NEW ST, SALISBURY, NC 28144"}
+    fresh = [_row_to_listing(new_grid, "law_firms.zacchaeus")]
+    plan = C.plan_corrections(fresh, con)
+    con.close()
+    assert len(plan["updates"]) == 0
+    assert [li.parcel_id for li in plan["new_rows"]] == ["999999"]
+
+
+def test_a_parcel_matching_two_existing_rows_is_reported_as_a_duplicate_group():
+    # the real Guilford 92526 pattern: one row per taxing unit (county + town) sharing a
+    # parcel -- plan_corrections() must report the group, never silently pick one.
+    con = _conn([
+        _board_row(county="Scotland", parcel_id="010204", source="law_firms.zacchaeus"),
+        _board_row(county="Scotland", parcel_id="010204", source="law_firms.zacchaeus",
+                   raw={"zls": {"status": "City of Laurinburg"}}),
+    ])
+    dup_grid = {"office": "Scotland County", "parcel": "010204",
+                "status": "Upset Bidding in Progress", "sale": "9/1/2026",
+                "upset": "12/29/2026", "opening_bid": "$2,000", "current_bid": "$2,500",
+                "addr": "2 DUP ST, LAURINBURG, NC 28352"}
+    fresh = [_row_to_listing(dup_grid, "law_firms.zacchaeus")]
+    plan = C.plan_corrections(fresh, con)
+    con.close()
+    assert len(plan["duplicate_groups"]) == 1
+    g = plan["duplicate_groups"][0]
+    assert g["county"] == "Scotland" and g["parcel_id"] == "010204"
+    assert len(g["board_ids"]) == 2
+    # both rows in the group still get patched -- a duplicate decision is a human's to make,
+    # not a reason to withhold the live data from either row.
+    assert len(plan["updates"]) == 2
+
+
+def test_an_unchanged_listing_field_is_not_planned_as_a_field_update():
+    # sale_date on the board is the DEADLINE here (12/29), not the true courthouse-sale date
+    # (10/7) -- _row_to_listing()'s own "actionable-date keying" surfaces whichever is later
+    # as Listing.sale_date so the board's active-window filter doesn't strand the row; the
+    # true sale date lives in raw.zls.sale_date instead. See zacchaeus.py's own comment.
+    # raw.upset_bid.days_remaining is computed from "now", so raw itself is allowed to still
+    # show up in the plan on a re-run (refreshing that counter is correct, desired behavior,
+    # not something to suppress) -- only the four Listing-level _PATCH_FIELDS are asserted.
+    con = _conn([_board_row(
+        sale_date="2026-12-29T00:00:00", upset_bid_deadline="2026-12-29T00:00:00",
+        opening_bid=50000.0, raw={"zls": {"status": "Upset Bidding in Progress"}})])
+    fresh = [_row_to_listing(GUILFORD_LIVE_GRID, "law_firms.zacchaeus")]
+    plan = C.plan_corrections(fresh, con)
+    con.close()
+    assert len(plan["updates"]) == 1
+    assert plan["updates"][0]["fields"] == {}
