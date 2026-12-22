@@ -27,7 +27,14 @@ rows=$("$PY" -c 'import sqlite3,sys; print(sqlite3.connect("file:"+sys.argv[1]+"
 mv -f "$RAM.new" "$RAM"
 ln -sfn "$RAM" "$DASH/.dashboard_board.link" && mv -Tf "$DASH/.dashboard_board.link" "$LIVE" || { echo "$(ts) FAIL: link swap"; exit 1; }
 need_kb=$(( $(stat -c %s "$RAM") / 1024 + 1500000 ))
-free_kb=$(df -k --output=avail "$DASH" | tail -1)
+# XFS gives the replaced index's space back a few seconds after the rename, not at once. On
+# 2026-12-21 22:05 the check ran too early, saw 9GB free and left the index in RAM for an hour.
+sync
+for _i in 1 2 3 4 5 6 7 8 9 10 11 12; do
+  free_kb=$(df -k --output=avail "$DASH" | tail -1)
+  [ "$free_kb" -ge "$need_kb" ] && break
+  sleep 5
+done
 if [ "$free_kb" -lt "$need_kb" ]; then echo "$(ts) WARN: disk too full to copy back ($((free_kb/1024))MB free); dashboard stays served from RAM"; exit 1; fi
 cp "$RAM" "$DASH/dashboard_board.disk.db" && mv -Tf "$DASH/dashboard_board.disk.db" "$LIVE" && rm -f "$RAM" || { echo "$(ts) FAIL: copy back; dashboard stays served from RAM"; exit 1; }
 echo "$(ts) OK board_rows=$read_rows index_rows=$rows free_after=$(df -h --output=avail "$DASH" | tail -1)"
