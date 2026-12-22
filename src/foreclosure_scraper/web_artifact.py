@@ -6338,6 +6338,23 @@ def patch_existing_rows(patches: dict[str, dict], summary: dict,
     docs.mkdir(parents=True, exist_ok=True)
     listings_path = docs / "listings.json"
 
+    # UNKNOWN-TOP-LEVEL-KEY GUARD (2026-12-22, found live on VM3: backfill_lien_stack_
+    # boardwide.py passed {"lien_stack_screened": stamp} with no "raw" wrapper for 43,362
+    # real rows). Below, any patch key other than "raw" is set as a TOP-LEVEL record field
+    # (rec[field] = value) -- correct for a caller that really means to update a schema
+    # field like parcel_id, but silent and wrong for a caller that meant to update `raw` and
+    # forgot the wrapper: the value lands as a stray top-level JSON key, invisible to every
+    # raw.get(...) check (including the caller's own idempotency check and gap_matrix's
+    # credit logic), and exported to PATCH_EXPORT_DIR before anyone notices. Refuse before
+    # any I/O (export included) rather than silently landing bad data.
+    _unknown_fields = {k for upd in patches.values() if isinstance(upd, dict)
+                        for k in upd if k != "raw" and k not in Listing.model_fields}
+    if _unknown_fields:
+        raise ValueError(
+            f"patch_existing_rows: unknown top-level field(s) {sorted(_unknown_fields)} -- "
+            f"not a Listing field and not \"raw\". If you meant to update `raw`, wrap it: "
+            f"{{\"raw\": {{...}}}} instead of putting the key directly in the patch.")
+
     # CROSS-MACHINE PATCH EXPORT (2026-11-19, VM<->origin sync gap). A patch is already
     # identity-keyed (dedupe_key() -> field updates), not tied to any specific board file
     # state -- exactly the shape that CAN be replayed against a different (e.g. newer, on a

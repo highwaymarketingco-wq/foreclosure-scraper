@@ -31,6 +31,12 @@ Covers, in order:
      machine can later replay it via this same function against its own board, without ever
      git-merging the binary board files themselves. Off by default; never blocks the real patch
      even if the export write itself fails.
+  7. unknown-top-level-key guard (2026-12-22, found live on VM3: backfill_lien_stack_
+     boardwide.py passed {"lien_stack_screened": stamp} with no "raw" wrapper, landing it as a
+     bogus top-level field on 43,362 real rows -- invisible to every raw.get(...) check ever
+     after). A patch key other than "raw" is only ever correct when it names a real Listing
+     field (the resolver's own "parcel_id": ... case); anything else is refused before any
+     I/O, export included, rather than silently landing bad data.
 """
 from __future__ import annotations
 
@@ -677,6 +683,60 @@ def test_all_patches_unmatched_writes_nothing(tmp_path):
     assert stats["written"] is False
     assert not (docs.parent / "backups").exists() or not list(
         (docs.parent / "backups").glob("listings_*.json"))
+
+
+# ===========================================================================
+# 6b. unknown-top-level-key guard
+# ===========================================================================
+
+def test_a_raw_payload_without_the_raw_wrapper_is_refused_not_silently_misfiled(tmp_path):
+    docs = tmp_path / "docs"
+    seed = _seed(docs, n=3)
+    # Exactly the real bug: a caller meant to update raw, forgot the "raw" wrapper.
+    bad = {seed[0].dedupe_key(): {"lien_stack_screened": {"checked_at": "x", "matched": False}}}
+    with pytest.raises(ValueError, match="lien_stack_screened"):
+        wa.patch_existing_rows(bad, {"notes": "t"}, docs_dir=docs)
+    # Refused before any write and before the board-lock/count-guard machinery even runs.
+    rows = wa.load_board(docs)
+    assert all(not (li.raw or {}).get("lien_stack_screened") for li in rows)
+
+
+def test_a_real_top_level_listing_field_is_still_allowed(tmp_path):
+    docs = tmp_path / "docs"
+    seed = _seed(docs, n=3)
+    stats = wa.patch_existing_rows({seed[0].dedupe_key(): {"parcel_id": "P1"}},
+                                   {"notes": "t"}, docs_dir=docs)
+    assert stats["applied"] == 1
+
+
+def test_guard_checks_every_patch_in_the_dict_not_just_the_first(tmp_path):
+    docs = tmp_path / "docs"
+    seed = _seed(docs, n=3)
+    bad = {seed[0].dedupe_key(): {"parcel_id": "P1"},
+           seed[1].dedupe_key(): {"not_a_real_field": "x"}}
+    with pytest.raises(ValueError, match="not_a_real_field"):
+        wa.patch_existing_rows(bad, {"notes": "t"}, docs_dir=docs)
+
+
+def test_guard_applies_on_the_board_db_route_too(tmp_path, monkeypatch):
+    from foreclosure_scraper import board_db
+
+    monkeypatch.delenv(board_db.ENV, raising=False)
+    board_db._BOUND_CACHE.clear()
+    board_db._SEEN_SEQ.clear()
+    docs = tmp_path / "docs"
+    seed = _seed(docs, n=2)
+    db = tmp_path / "board.db"
+    monkeypatch.setenv(board_db.ENV, str(db))
+    board_db.import_from_docs(docs, db)
+    try:
+        with pytest.raises(ValueError, match="lien_stack_screened"):
+            wa.patch_existing_rows(
+                {seed[0].dedupe_key(): {"lien_stack_screened": {"matched": False}}},
+                {"notes": "t"}, docs_dir=docs)
+    finally:
+        board_db._BOUND_CACHE.clear()
+        board_db._SEEN_SEQ.clear()
 
 
 # ===========================================================================
