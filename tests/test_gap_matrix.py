@@ -216,23 +216,58 @@ def test_lien_stack_screened_is_a_liens_check_separate_from_rod_lien_sweep():
     (SCDOR state-tax-lien join, enrichment_lien_stack.py) on every row it considers, hit or
     not -- a DIFFERENT mechanism from raw['rod_lien_sweep'] (a real register-of-deeds sweep,
     enrichment_register_lien_sweep.py). Both must independently count as a 'liens' check; a
-    row with only one of the two stamps is still checked, and a row with neither is not."""
-    screened_no_match = row(raw={"lien_stack_screened": {"checked_at": "2026-12-21T00:00:00",
+    row with only one of the two stamps is still checked, and a row with neither is not.
+
+    2026-12-22: credit requires the row to have actually been ELIGIBLE for the SCDOR join
+    (SC + a usable 3+-token non-business owner name) -- see
+    test_lien_stack_screened_credit_is_scoped_to_rows_the_index_could_match below for the
+    negative cases this was missed on the first pass."""
+    screened_no_match = row(state="SC", defendant="JOHN ADAM SMITH",
+                             raw={"lien_stack_screened": {"checked_at": "2026-12-21T00:00:00",
                                                            "matched": False, "version": 1}})
     assert "liens" in gm.checked_columns(screened_no_match, set(), {})
 
-    screened_match = row(raw={"lien_stack_screened": {"checked_at": "2026-12-21T00:00:00",
+    screened_match = row(state="SC", defendant="JOHN ADAM SMITH",
+                          raw={"lien_stack_screened": {"checked_at": "2026-12-21T00:00:00",
                                                         "matched": True, "version": 1},
                                "liens": [{"type": "state_tax_lien", "amount": 1000.0,
                                           "source": "sc_state_tax_lien"}]})
     assert "liens" in gm.checked_columns(screened_match, set(), {})
 
-    unscreened = row(raw={})
+    unscreened = row(state="SC", defendant="JOHN ADAM SMITH", raw={})
     assert "liens" not in gm.checked_columns(unscreened, set(), {})
 
     rod_swept_only = row(raw={"rod_lien_sweep": {"status": "none_found",
                                                   "checked_at": "2026-12-20T00:00:00"}})
-    assert "liens" in gm.checked_columns(rod_swept_only, set(), {})  # the pre-existing path, untouched
+    assert "liens" in gm.checked_columns(rod_swept_only, set(), {})  # the pre-existing path, untouched, NC default and all
+
+
+def test_lien_stack_screened_credit_is_scoped_to_rows_the_index_could_match():
+    """2026-12-22 (owner-caught correction before trusting the headline count): enrich_lien_stack()
+    only ever builds its index from raw['sc_state_tax_lien'] (SCDOR -- South Carolina), and its own
+    matching loop skips any subject whose owner name is under 3 tokens or reads as a business. The
+    backfill script stamps every row it considers regardless (the raw stamp is just "this row went
+    through the pass"), but a row outside that scope was never really checked against anything, so
+    it must not credit 'liens' even though the stamp is present."""
+    stamp = {"checked_at": "2026-12-21T00:00:00", "matched": False, "version": 1}
+
+    nc_row = row(state="NC", defendant="JOHN ADAM SMITH", raw={"lien_stack_screened": stamp})
+    assert "liens" not in gm.checked_columns(nc_row, set(), {})
+
+    two_token_owner = row(state="SC", defendant="JOHN SMITH", raw={"lien_stack_screened": stamp})
+    assert "liens" not in gm.checked_columns(two_token_owner, set(), {})
+
+    business_owner = row(state="SC", defendant="ACME PROPERTIES LLC",
+                          raw={"lien_stack_screened": stamp})
+    assert "liens" not in gm.checked_columns(business_owner, set(), {})
+
+    no_owner_at_all = row(state="SC", defendant=None, raw={"lien_stack_screened": stamp})
+    assert "liens" not in gm.checked_columns(no_owner_at_all, set(), {})
+
+    gis_owner_used_when_present = row(state="SC", defendant="JOHN SMITH",
+                                       raw={"lien_stack_screened": stamp,
+                                            "gis": {"owner": "JOHN ADAM SMITH"}})
+    assert "liens" in gm.checked_columns(gis_owner_used_when_present, set(), {})  # GIS owner (3 toks) wins over the 2-token defendant
 
 
 def test_jail_booking_screen_counts_as_checked_but_never_as_a_positive_hit():

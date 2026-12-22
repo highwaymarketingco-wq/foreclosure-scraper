@@ -2240,7 +2240,28 @@ def checked_columns(rec: dict, pos: set[str], verdicts: dict[str, Optional[str]]
         # scripts/backfill_lien_stack_boardwide.py (2026-12-21): the SCDOR state-tax-lien join
         # (enrichment_lien_stack.py), a DIFFERENT mechanism from rod_lien_sweep's register-of-
         # deeds sweep above -- its own stamp, 'screened, none found' is a check here too.
-        out.add("liens")
+        #
+        # 2026-12-22 correction (owner caught this before trusting the credit count):
+        # enrich_lien_stack()'s lien_index is built ONLY from raw['sc_state_tax_lien'] rows --
+        # SCDOR, South Carolina only -- and its own matching loop skips any subject whose owner
+        # name resolves to under 3 tokens or reads as a business (mirrors the index's own 3-token
+        # minimum). A row outside SC, or one with no usable owner name, was never eligible to be
+        # checked against that index in the first place, so a stamp on it is not a real "screened,
+        # none found" -- crediting it would inflate 'liens' coverage with a check that never
+        # applied. The backfill script itself still stamps every row it considers (simpler, and
+        # the raw stamp is a true "this row went through the pass" record); this is deliberately
+        # the ONLY place that gates on eligibility, so a re-scoped backfill later doesn't also
+        # need a matching gap_matrix change.
+        if (rec.get("state") or "").strip().upper() == "SC":
+            from foreclosure_scraper.enrichment_lien_stack import _is_business, _name_tokens
+            gis = raw.get("gis") or {}
+            toks: frozenset = frozenset()
+            for cand in (gis.get("owner"), rec.get("defendant")):
+                toks = _name_tokens(cand)
+                if toks:
+                    break
+            if len(toks) >= 3 and not _is_business(toks):
+                out.add("liens")
     # lien_priority and child_support are DERIVED signals a step further downstream than their
     # own applies= gate (has_rod / court_case): rod/enrich.py only ever computes lien_priority
     # when its OWN narrow vendor coverage (cchs/aumentum/cott/kofile counties, a subset of every
