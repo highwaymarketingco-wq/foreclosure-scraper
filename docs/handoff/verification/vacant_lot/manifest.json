@@ -1,19 +1,19 @@
 {
  "buckets": 1,
  "counts": {
-  "confirmed": 788,
-  "refuted": 14,
-  "rows": 850,
+  "confirmed": 836,
+  "refuted": 16,
+  "rows": 900,
   "stale": 48,
   "unconfirmed": 0,
   "wall": 0
  },
- "generated_at": "2026-12-22T09:47:25Z",
+ "generated_at": "2026-12-22T10:21:48Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-22T09:47:25Z",
+  "at": "2026-12-22T10:21:48Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
@@ -26,14 +26,14 @@
    "requests": {
     "devsvcs.gastonianc.gov": 232,
     "gis.berkeleycountysc.gov": 9,
-    "gis.buncombecounty.org": 19,
+    "gis.buncombecounty.org": 16,
     "gis.gastoncountync.gov": 50,
     "gis.rutherfordcountync.gov": 2,
-    "gis.sumter-sc.com": 3,
+    "gis.sumter-sc.com": 19,
     "gisweb.hendersoncountync.gov": 1,
     "laurenscountygis.org": 1,
-    "meckgis.mecklenburgcountync.gov": 69,
-    "portal-nc.tylertech.cloud": 33,
+    "meckgis.mecklenburgcountync.gov": 87,
+    "portal-nc.tylertech.cloud": 32,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
     "roster:cherokee-so-sc.zuercherportal.com": 1,
@@ -47,8 +47,7 @@
     "roster:rowancountync.policetocitizen.com": 1,
     "roster:union-so-sc.zuercherportal.com": 1,
     "services.nconemap.gov": 8,
-    "services1.arcgis.com": 88,
-    "services5.arcgis.com": 38,
+    "services1.arcgis.com": 80,
     "tax.buncombenc.gov": 2,
     "vt.ncsbe.gov": 9,
     "www.courtlistener.com": 2
@@ -56,28 +55,28 @@
   },
   "result": {
    "checked": 50,
-   "confirmed": 49,
-   "stale": 1
+   "confirmed": 48,
+   "refuted": 2
   },
-  "seconds": 1433,
+  "seconds": 1398,
   "selection": {
    "applies": 37364,
-   "due_new": 36559,
-   "not_due_ttl": 805
+   "due_new": 36509,
+   "not_due_ttl": 855
   },
   "source": null,
   "tier": null
  },
- "rows": 850,
+ "rows": 900,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 716794,
+   "bytes": 757129,
    "file": "000.json",
-   "rows": 850,
-   "sha256": "9d94d7f3c168226bba418a7ab708a80b499fe136179ae2f9ac5061dd96c50752"
+   "rows": 900,
+   "sha256": "b009effd9f9bb8462b009640e34618c21b5211fe202276cfad6895a2afc6ee21"
   }
  ],
  "signal": "vacant_lot",
