@@ -568,17 +568,33 @@ def append_new_rows(new_listings: list, summary: dict, *, sig_fn=None,
 
     sig_fn / sig_fields: the caller's own signature function, as on files. The stored
     signature index only holds the default signatures, so a custom sig_fn is checked by
-    scanning every row (a minute or two on the full board, and no write lock held for it)."""
+    scanning every row (a minute or two on the full board, and no write lock held for it).
+
+    DEAD ON ARRIVAL (DPA audit 2026-12-22, generalizing the zacchaeus_grid_corrector.py
+    one-off fix to every caller of this function). A candidate that matches NO existing row
+    is, by definition, a parcel this function has never closed before -- it has no board row
+    to patch, so if its own auction_status already reads as terminal (models.
+    TERMINAL_AUCTION_STATUSES), it was already dead the first time anything here ever saw it:
+    not a new lead, a stale read of a case that is over. Counted and reported
+    (`skipped_dead_on_arrival[_by_source]`), never inserted. This is the one place a general
+    fix belongs: any scraper whose per-row parser now tags a terminal status instead of
+    dropping the row (zacchaeus.py, buncombe_tax.py, nc_ecourts_lis_pendens.py, and any
+    scraper fixed the same way later) gets this guard for free, without each one needing its
+    own board-aware check -- a bare parsing function has no board state to check against
+    (see zacchaeus_grid_corrector.py's own module docstring on exactly that gap)."""
+    from .models import TERMINAL_AUCTION_STATUSES
     from .web_artifact import _APPEND_SIG_FIELDS, _append_skip_row_sigs, _to_dict
     if not new_listings:
         return {"existing": None, "candidates": 0, "added": 0, "already_on_board": 0,
                 "added_by_source": {}, "skipped_by_source": {}, "written": False,
-                "total_after": None}
+                "total_after": None, "skipped_dead_on_arrival": 0,
+                "skipped_dead_on_arrival_by_source": {}}
     if sig_fn is not None:
         return _append_custom_sigs(new_listings, sig_fn, sig_fields or _APPEND_SIG_FIELDS)
     cand = [(li, {_sig_hash(s) for s in _append_skip_row_sigs(li)}) for li in new_listings]
     added_by_source: collections.Counter = collections.Counter()
     skipped_by_source: collections.Counter = collections.Counter()
+    dead_on_arrival_by_source: collections.Counter = collections.Counter()
     conn = connect()
     with closing(conn):
         shared = _Shared(conn)
@@ -591,9 +607,14 @@ def append_new_rows(new_listings: list, summary: dict, *, sig_fn=None,
                     if conn.execute("SELECT 1 FROM sigs WHERE sig=? LIMIT 1", (s,)).fetchone():
                         hit = True
                         break
-                (skipped_by_source if hit else added_by_source)[li.source] += 1
-                if not hit:
-                    fresh.append(li)
+                if hit:
+                    skipped_by_source[li.source] += 1
+                    continue
+                if (li.auction_status or "").lower() in TERMINAL_AUCTION_STATUSES:
+                    dead_on_arrival_by_source[li.source] += 1
+                    continue
+                added_by_source[li.source] += 1
+                fresh.append(li)
             # Insert AFTER checking every candidate: like the file version, candidates are
             # checked against the existing board only, never against each other.
             for li in fresh:
@@ -601,11 +622,16 @@ def append_new_rows(new_listings: list, summary: dict, *, sig_fn=None,
             total = existing + len(fresh)
             if fresh:
                 _bump(conn)
+    dead_on_arrival = sum(dead_on_arrival_by_source.values())
     stats = {"existing": existing, "candidates": len(new_listings), "added": len(fresh),
-             "already_on_board": len(new_listings) - len(fresh), "written": bool(fresh),
+             "already_on_board": len(new_listings) - len(fresh) - dead_on_arrival,
+             "written": bool(fresh),
+             "skipped_dead_on_arrival": dead_on_arrival,
+             "skipped_dead_on_arrival_by_source": dict(dead_on_arrival_by_source),
              "added_by_source": dict(added_by_source),
              "skipped_by_source": dict(skipped_by_source), "total_after": total}
-    log.info("board_db.appended", existing=existing, added=len(fresh), total=total)
+    log.info("board_db.appended", existing=existing, added=len(fresh), total=total,
+              skipped_dead_on_arrival=dead_on_arrival)
     return stats
 
 

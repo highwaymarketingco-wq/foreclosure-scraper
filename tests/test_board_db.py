@@ -203,7 +203,10 @@ def test_append_matches_file_board_exactly(boards):
              _lead(52, street_address="99 Pine Ave", zip_code="28054")]
     f = wa.append_new_rows(cands, {"notes": "a"}, docs_dir=file_docs)
     d = wa.append_new_rows(cands, {"notes": "a"}, docs_dir=db_docs)
-    assert f == d
+    # the db route has two extra keys the file route doesn't (skipped_dead_on_arrival[_by_
+    # source], DPA audit 2026-12-22) -- every key the file route DOES have must still match.
+    assert {k: d[k] for k in f} == f
+    assert d["skipped_dead_on_arrival"] == 0
     assert d["added"] == 2 and d["already_on_board"] == 2
     assert list(board_db.iter_records()) == _rows(file_docs)
 
@@ -231,6 +234,25 @@ def test_append_nothing_new_writes_nothing(boards):
     before = board_db.count()
     d = wa.append_new_rows([_lead(0)], {}, docs_dir=db_docs)
     assert d["written"] is False and board_db.count() == before
+
+
+def test_append_skips_a_brand_new_row_that_arrives_already_dead(boards):
+    """DPA audit 2026-12-22: a candidate matching NO existing row, but whose OWN
+    auction_status already reads as terminal, was never a lead to begin with (zacchaeus.py /
+    buncombe_tax.py / nc_ecourts_lis_pendens.py all used to just drop such a row at parse
+    time; the general fix belongs here, once, for every caller). It is counted, not inserted,
+    and not confused with `already_on_board` (a real existing-row match)."""
+    _, db_docs = boards
+    before = board_db.count()
+    dead = _lead(60, parcel_id="9999-DEAD-0060", auction_status="redeemed")
+    live = _lead(61, parcel_id="9999-LIVE-0061", auction_status="Upset Bidding in Progress")
+    d = wa.append_new_rows([dead, live], {"notes": "a"}, docs_dir=db_docs)
+    assert d["added"] == 1 and d["already_on_board"] == 0
+    assert d["skipped_dead_on_arrival"] == 1
+    assert d["skipped_dead_on_arrival_by_source"] == {dead.source: 1}
+    assert board_db.count() == before + 1
+    kept = [r for r in board_db.iter_records() if r.get("parcel_id") == "9999-DEAD-0060"]
+    assert kept == []
 
 
 # --- publish ---------------------------------------------------------------------------------
