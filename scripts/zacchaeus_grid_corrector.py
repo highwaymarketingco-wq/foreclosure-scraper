@@ -176,6 +176,7 @@ def plan_corrections(fresh: list[Listing], conn: sqlite3.Connection) -> dict:
     never guessed onto a county it did not itself name."""
     updates = []
     new_rows = []
+    new_rows_by_key: dict[tuple, "Listing"] = {}
     duplicate_groups = []
     unresolved = []
     skipped_dead_on_arrival = []
@@ -216,6 +217,25 @@ def plan_corrections(fresh: list[Listing], conn: sqlite3.Connection) -> dict:
                     "auction_status": li.auction_status,
                 })
                 continue
+            key2 = ((li.county or "").strip().casefold(), _normalize_parcel(li.parcel_id))
+            existing = new_rows_by_key.get(key2)
+            if existing is not None:
+                # Same parcel, same county, seen twice in THIS fetch with no board row yet --
+                # the grid lists one taxing authority's reading and the municipal office's
+                # reading of the SAME sale as two rows (the Robeson/Lumberton, Richmond/Ellerbe
+                # pattern that produced VM3's two duplicate-identity new-row pairs 2026-12-22,
+                # the new-row counterpart to the existing-row "Guilford 92526 pattern" this
+                # module's docstring already names). One board row, carrying both taxing units,
+                # not two identical rows -- merge here instead of letting append_new_rows()
+                # insert both in the same batch (it only dedupes against rows already ON the
+                # board, never against siblings in its own call).
+                offices = existing.raw.setdefault("zls", {}).setdefault(
+                    "tax_offices", [existing.raw["zls"].get("tax_office")])
+                new_office = (li.raw.get("zls") or {}).get("tax_office")
+                if new_office and new_office not in offices:
+                    offices.append(new_office)
+                continue
+            new_rows_by_key[key2] = li
             new_rows.append(li)
             continue
         if len(cands) > 1:

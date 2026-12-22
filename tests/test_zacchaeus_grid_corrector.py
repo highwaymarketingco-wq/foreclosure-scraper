@@ -249,3 +249,29 @@ def test_a_parcel_never_on_the_board_with_a_live_status_is_still_added():
     con.close()
     assert plan["skipped_dead_on_arrival"] == []
     assert len(plan["new_rows"]) == 1 and plan["new_rows"][0].parcel_id == "88888"
+
+
+def test_a_never_before_seen_parcel_with_a_county_and_muni_reading_becomes_one_new_row():
+    # the real VM3 2026-12-22 pattern (Robeson/Lumberton, Richmond/Ellerbe): a parcel NEVER
+    # before on the board appears twice in one fetch, once under the county tax office and
+    # once under the town's -- fresh_listings()'s own pair-backfill gives both the SAME
+    # county, so plan_corrections() used to append() them as two separate new_rows (append_
+    # new_rows only dedupes against the board, never against its own batch). One board row,
+    # carrying both taxing units, not a duplicate pair.
+    county_row = {"office": "Robeson County Tax Office", "parcel": "322004018",
+                  "status": "Pending Confirmation", "sale": "8/27/2026", "upset": "n/a",
+                  "opening_bid": "n/a", "current_bid": "$3,860.60", "addr": ""}
+    muni_row = {"office": "City of Lumberton", "parcel": "322004018",
+                "status": "Pending Confirmation", "sale": "8/27/2026", "upset": "n/a",
+                "opening_bid": "n/a", "current_bid": "$3,860.60", "addr": ""}
+    fresh, pairs = C.fresh_listings([county_row, muni_row])
+    assert len(pairs) == 1  # the pair-backfill fired, confirming both share a county
+    con = _conn([_board_row(parcel_id="92526")])  # unrelated existing row
+    plan = C.plan_corrections(fresh, con)
+    con.close()
+    assert plan["duplicate_groups"] == []
+    assert len(plan["new_rows"]) == 1
+    merged = plan["new_rows"][0]
+    assert merged.parcel_id == "322004018"
+    assert set(merged.raw["zls"]["tax_offices"]) == {
+        "Robeson County Tax Office", "City of Lumberton"}
