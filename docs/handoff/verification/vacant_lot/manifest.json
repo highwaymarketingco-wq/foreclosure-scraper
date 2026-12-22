@@ -1,19 +1,19 @@
 {
  "buckets": 1,
  "counts": {
-  "confirmed": 1280,
-  "refuted": 22,
-  "rows": 1350,
+  "confirmed": 1329,
+  "refuted": 23,
+  "rows": 1400,
   "stale": 48,
   "unconfirmed": 0,
   "wall": 0
  },
- "generated_at": "2026-12-22T14:58:49Z",
+ "generated_at": "2026-12-22T15:29:44Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-22T14:58:49Z",
+  "at": "2026-12-22T15:29:44Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
@@ -23,60 +23,55 @@
     "roster:legacyweb.randolphcountync.gov": 1
    },
    "requests": {
-    "chesterfieldsc.wthgis.com": 4,
-    "devsvcs.gastonianc.gov": 127,
-    "dillonsc.wthgis.com": 15,
-    "gis.charlottenc.gov": 54,
-    "gis.gastoncountync.gov": 84,
+    "devsvcs.gastonianc.gov": 224,
+    "gis.gastoncountync.gov": 80,
     "gis.lincolncountync.gov": 1,
-    "maps.lex-co.com": 15,
-    "marlborosc.wthgis.com": 50,
-    "mccormicksc.wthgis.com": 39,
-    "portal-nc.tylertech.cloud": 27,
+    "marlborosc.wthgis.com": 100,
+    "portal-nc.tylertech.cloud": 33,
     "roster:anderson-so-sc.zuercherportal.com": 1,
+    "roster:brunswick-so-nc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
-    "roster:cc.southernsoftware.com": 3,
-    "roster:cumberlandsheriffnc.gov": 1,
-    "roster:forsythsheriffnc.policetocitizen.com": 1,
-    "roster:injail.catawbacountync.gov": 1,
+    "roster:cc.southernsoftware.com": 1,
+    "roster:cherokee-so-sc.zuercherportal.com": 1,
+    "roster:inmatesinjail.yorkcountygov.com": 1,
+    "roster:jail.richlandcountysc.gov": 1,
     "roster:legacyweb.randolphcountync.gov": 1,
     "roster:lexingtonsheriffsc.policetocitizen.com": 1,
     "roster:mecksheriffweb.mecklenburgcountync.gov": 1,
     "roster:oconee-so-sc.zuercherportal.com": 1,
-    "roster:pasquotank-911-nc.zuercherportal.com": 2,
-    "roster:pender-so-nc.zuercherportal.com": 1,
+    "roster:onlineservices.cabarruscounty.us": 1,
     "roster:pickens-so-sc.zuercherportal.com": 1,
+    "roster:rowancountync.policetocitizen.com": 1,
+    "roster:union-so-sc.zuercherportal.com": 1,
     "roster:wakeso.policetocitizen.com": 1,
-    "roster:www.johnstonnc.com": 1,
-    "roster:www.stanlysheriff.us": 1,
-    "roster:www2.dconc.gov": 1,
-    "services1.arcgis.com": 35,
+    "services1.arcgis.com": 50,
     "www.courtlistener.com": 2
    }
   },
   "result": {
    "checked": 50,
-   "confirmed": 50
+   "confirmed": 49,
+   "refuted": 1
   },
-  "seconds": 1204,
+  "seconds": 1225,
   "selection": {
    "applies": 37364,
-   "due_new": 36059,
-   "not_due_ttl": 1305
+   "due_new": 36009,
+   "not_due_ttl": 1355
   },
   "source": null,
   "tier": null
  },
- "rows": 1350,
+ "rows": 1400,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 1120830,
+   "bytes": 1160777,
    "file": "000.json",
-   "rows": 1350,
-   "sha256": "ff5505a202b6f21f97c5f9af9252f7cbfb5c929a552d38eda6ba9616e214735e"
+   "rows": 1400,
+   "sha256": "75f4586c2b28e32dd4e3e03f3fc2a218efe9c5893d8dd5b39cbfba4c70155812"
   }
  ],
  "signal": "vacant_lot",

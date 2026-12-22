@@ -8,12 +8,12 @@
   "unconfirmed": 42,
   "wall": 0
  },
- "generated_at": "2026-12-22T14:58:29Z",
+ "generated_at": "2026-12-22T15:29:20Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-22T14:58:28Z",
+  "at": "2026-12-22T15:29:19Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
@@ -23,50 +23,44 @@
     "roster:legacyweb.randolphcountync.gov": 1
    },
    "requests": {
-    "chesterfieldsc.wthgis.com": 4,
-    "devsvcs.gastonianc.gov": 127,
-    "dillonsc.wthgis.com": 15,
-    "gis.charlottenc.gov": 54,
-    "gis.gastoncountync.gov": 84,
+    "devsvcs.gastonianc.gov": 224,
+    "gis.gastoncountync.gov": 80,
     "gis.lincolncountync.gov": 1,
-    "maps.lex-co.com": 15,
-    "marlborosc.wthgis.com": 50,
-    "mccormicksc.wthgis.com": 39,
-    "portal-nc.tylertech.cloud": 27,
+    "marlborosc.wthgis.com": 100,
+    "portal-nc.tylertech.cloud": 33,
     "roster:anderson-so-sc.zuercherportal.com": 1,
+    "roster:brunswick-so-nc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
-    "roster:cc.southernsoftware.com": 3,
-    "roster:cumberlandsheriffnc.gov": 1,
-    "roster:forsythsheriffnc.policetocitizen.com": 1,
-    "roster:injail.catawbacountync.gov": 1,
+    "roster:cc.southernsoftware.com": 1,
+    "roster:cherokee-so-sc.zuercherportal.com": 1,
+    "roster:inmatesinjail.yorkcountygov.com": 1,
+    "roster:jail.richlandcountysc.gov": 1,
     "roster:legacyweb.randolphcountync.gov": 1,
     "roster:lexingtonsheriffsc.policetocitizen.com": 1,
     "roster:mecksheriffweb.mecklenburgcountync.gov": 1,
     "roster:oconee-so-sc.zuercherportal.com": 1,
-    "roster:pasquotank-911-nc.zuercherportal.com": 2,
-    "roster:pender-so-nc.zuercherportal.com": 1,
+    "roster:onlineservices.cabarruscounty.us": 1,
     "roster:pickens-so-sc.zuercherportal.com": 1,
+    "roster:rowancountync.policetocitizen.com": 1,
+    "roster:union-so-sc.zuercherportal.com": 1,
     "roster:wakeso.policetocitizen.com": 1,
-    "roster:www.johnstonnc.com": 1,
-    "roster:www.stanlysheriff.us": 1,
-    "roster:www2.dconc.gov": 1,
-    "services1.arcgis.com": 35,
+    "services1.arcgis.com": 50,
     "www.courtlistener.com": 2
    }
   },
   "result": {
    "checked": 50,
-   "confirmed": 23,
-   "unconfirmed": 27
+   "unconfirmed": 50
   },
-  "seconds": 1204,
+  "seconds": 1225,
   "selection": {
    "applies": 5652,
-   "due_new": 65,
+   "due_new": 38,
    "due_retry": 44,
    "due_ttl": 1525,
    "due_version": 629,
-   "not_due_ttl": 3389,
+   "not_due_retry": 4,
+   "not_due_ttl": 3412,
    "same_property_queued": 3
   },
   "source": null,
@@ -78,17 +72,17 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 6664541,
+   "bytes": 6664543,
    "file": "000.json",
    "rows": 5870,
-   "sha256": "d00095e65412254f6d59de72f367d38815c742eaaabdea2af298f93eccb2d66c"
+   "sha256": "3715abe7642ff4c94e52f96b4046f2b7216ea5f75665aa70e035c741b701503f"
   },
   {
    "bucket": 1,
    "bytes": 6965487,
    "file": "001.json",
    "rows": 6117,
-   "sha256": "205e980bc52992733667a127c618e0a453c3786f122ca35e25c7160e78deda5e"
+   "sha256": "2aea32ab0332eb0b48a4a912e044ce0242ed521bb628aa290014a30dc4a1c836"
   }
  ],
  "signal": "code_enforcement",
