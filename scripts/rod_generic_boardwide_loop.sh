@@ -6,9 +6,10 @@
 # var/rod_generic_boardwide_loop.stop (or kill $(cat var/rod_generic_boardwide_loop.pid)).
 # Expires 2026-12-28.
 #
-# nc_lookup removed from FAMILIES 2026-12-22: it moved to VM3 after its own 500-lookup
-# hand-check passed on the Mac (see rod_generic_boardwide_loop_nclookup_vm3.sh, run there
-# instead). Keeping it in this list too would hit its host from two machines at once.
+# nc_lookup's VM3 move (rod_generic_boardwide_loop_nclookup_vm3.sh) was tried and rolled
+# back 2026-12-22: a dry-run there hung indefinitely 3 times running, while a plain curl from
+# VM3 to the same host answered instantly -- the host is reachable, the hang is VM3/driver-
+# specific. nc_lookup stays in FAMILIES here, on the Mac, until that is understood.
 #
 # Runs every family IN SEQUENCE on this one machine -- not the owner's original 3-machine/
 # 3-stream ask, by deliberate, explained deviation: VM1 was at 95% disk with 22 other
@@ -30,7 +31,7 @@ CLI=scripts/backfill_rod_generic_boardwide.py
 LOG=logs/rod_generic_boardwide/loop.log
 STOP=var/rod_generic_boardwide_loop.stop
 EXPIRY=1798502400   # 2026-12-28 00:00 EST approx, same as the lien_priority sweep loop
-FAMILIES="nc_cott_v4 nc_tyler nc_cchs_classic"
+FAMILIES="nc_cott_v4 nc_lookup nc_tyler nc_cchs_classic"
 mkdir -p var "$(dirname "$LOG")"
 echo $$ > var/rod_generic_boardwide_loop.pid
 trap 'rm -f var/rod_generic_boardwide_loop.pid' EXIT

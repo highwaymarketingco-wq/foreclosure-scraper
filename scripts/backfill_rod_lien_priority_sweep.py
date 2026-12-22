@@ -109,11 +109,12 @@ _MODULE_OVERRIDE = {("NC", "Polk"): "nc_cott_v4"}
 #: its host at the same time the generic_boardwide driver's own Mac loop does (both must drop
 #: a migrated family in the same step: see docs/HANDOFF.md item 146 / the raw['rod']-on-VM3
 #: plan). Empty by default; a county-specific problem still belongs in _EXCLUDED above.
-#: nc_lookup moved to VM3 2026-12-22 after its 500-lookup hand-check passed on the Mac --
-#: its 11 counties (Avery, Bertie, Clay, Columbus, Haywood, Macon, McDowell, Mitchell,
-#: Robeson, Transylvania, Yancey) now run there instead; this sweep must not also hit that
-#: host from the Mac. See rod_generic_boardwide_loop_nclookup_vm3.sh.
-_EXCLUDED_MODULES: set[str] = {"nc_lookup"}
+#: nc_lookup's planned move to VM3 was tried and rolled back 2026-12-22: a dry-run there hung
+#: indefinitely 3 times running (asyncio parked in epoll_wait, zero progress, no exception --
+#: not the 3-consecutive-error pattern below, which needs one to fire), while a plain curl
+#: from VM3 to the same host answered instantly, so the host itself is reachable and this is
+#: VM3/driver-specific, not a reason to leave nc_lookup off the Mac. It stays here.
+_EXCLUDED_MODULES: set[str] = set()
 
 MAX_DOCS = 30
 
