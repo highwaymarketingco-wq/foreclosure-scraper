@@ -896,6 +896,32 @@ def suspicious_owner_name(name: Any, *, source: Optional[str] = None) -> Optiona
     return None
 
 
+# A party-validity check -- "is this string shaped like SOME party a court case or tax roll
+# could name" -- needs a different scope than suspicious_owner_name()'s "is this ONE addressable
+# living person" (outreach.py's own use, which estate wording correctly fails: a letter can't be
+# mailed to a collective "heirs of X"). DPA audit 2026-12-22: sizing suspicious_owner_name()
+# against li.defendant board-wide found it flags not only liensnc's contractor-handle garbage
+# (handle_like) but 16,346 rows of genuine heir/estate wording ("HARRISON, SARAH ELIZABETH
+# HEIRS") from nc_heir_estate_parcels/sc_heir_estate_parcel_cache/sc_wthgis_heir_estate -- exactly
+# the signal this project's estate/death-bound work exists to find, not garbage to drop. Owner
+# decision 2026-12-22: drop a defendant value only for handle_like, job_title or government;
+# never for estate.
+_PARTY_INVALID_REASONS = frozenset({"handle_like", "job_title", "government"})
+
+
+def defendant_not_a_party(name: Any, *, source: Optional[str] = None) -> Optional[dict]:
+    """suspicious_owner_name(), scoped to reasons that mean `name` cannot be any party at all
+    (handle_like, job_title, government) rather than reasons that mean it names one living
+    PERSON (estate, entity_from_lien_filing -- an LLC/Trust naming is still a valid party; the
+    *_from_lien_filing caveat is about the parse's own reliability, a separate question this
+    function does not answer). Every reader of li.defendant that treats it as case-party data
+    (identity matching, the item-4 estate-case matcher, a report) should call this instead of
+    suspicious_owner_name() directly -- that one is for outreach.py's "pick one addressable
+    person" question, a different question with a different right answer on estate wording."""
+    hit = suspicious_owner_name(name, source=source)
+    return hit if hit and hit["reason"] in _PARTY_INVALID_REASONS else None
+
+
 def owner_identity_uncertain(row: Any) -> Optional[dict]:
     """suspicious_owner_name() applied to THIS row's own li.owner_name, using
     raw['owner_mailing']['source'] as the provenance tag. A convenience for callers that only

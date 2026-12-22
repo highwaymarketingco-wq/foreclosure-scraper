@@ -458,6 +458,37 @@ def test_suspicious_owner_name_does_not_flag_a_life_estate_or_an_ordinary_trust(
     assert idn.suspicious_owner_name("SMITH FAMILY TRUST", source="county_gis") is None
 
 
+# ---------------------------------------------------------------------------
+# defendant_not_a_party(): the party-validity scope (DPA audit 2026-12-22). A defendant reader
+# wants "is this shaped like any party a case could name", not outreach.py's "is this ONE
+# addressable living person" -- heir/estate wording answers those two questions oppositely.
+# ---------------------------------------------------------------------------
+
+def test_defendant_not_a_party_flags_handle_like_job_title_and_government():
+    assert idn.defendant_not_a_party("chcenturycom")["reason"] == "handle_like"
+    assert idn.defendant_not_a_party("Tax Collector")["reason"] == "job_title"
+    assert idn.defendant_not_a_party("CLEVELAND COUNTY")["reason"] == "government"
+
+
+def test_defendant_not_a_party_does_not_flag_heir_or_estate_wording():
+    # the exact live-board shape this fix exists for: a real, wanted heir/estate defendant.
+    assert idn.defendant_not_a_party("HARRISON, SARAH ELIZABETH HEIRS") is None
+    assert idn.defendant_not_a_party("ESTATE OF HERSHEL MOORE") is None
+    assert idn.defendant_not_a_party("SMITH JOHN HEIRS") is None
+
+
+def test_defendant_not_a_party_does_not_flag_entity_from_lien_filing():
+    # a different question (parse reliability) from party-validity -- an LLC/Trust is still a
+    # valid party even when its own source is an unvalidated lien-filing parse.
+    assert idn.defendant_not_a_party("ACME HOLDINGS LLC", source="liensnc_filing") is None
+
+
+def test_defendant_not_a_party_does_not_flag_an_ordinary_person():
+    assert idn.defendant_not_a_party("SMITH JOHN") is None
+    assert idn.defendant_not_a_party(None) is None
+    assert idn.defendant_not_a_party("") is None
+
+
 def test_suspicious_owner_name_flags_a_handle_like_bare_lowercase_token():
     # 2026-11-20 find: li.defendant sometimes carries a squashed contractor handle or email
     # local-part instead of a court party name -- a shape no real producer here writes a name
