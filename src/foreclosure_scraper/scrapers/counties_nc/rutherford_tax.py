@@ -356,8 +356,11 @@ def _parse_listings(data: bytes, slug: str, source_url: str) -> list[Listing]:
             city=city,
             zip_code=zipc,
             legal_description=legal,
+            # defendant is a court-party field; a delinquent-tax roll has no party concept at
+            # all, only a taxpayer-of-record -- the defendant=taxpayer copy here (DPA audit
+            # 2026-12-22) was pure duplication, since outreach.py's own candidate order already
+            # tries owner_name before ever falling back to defendant.
             owner_name=taxpayer,
-            defendant=taxpayer,
             # Amount owed as a first-class field (same convention as
             # counties_sc.horry_flc). NOT opening_bid — nothing is for sale yet,
             # and a bogus opening_bid would feed _flip_candidate.

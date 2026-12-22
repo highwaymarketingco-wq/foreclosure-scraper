@@ -160,8 +160,10 @@ def test_the_owner_and_address_reach_the_listing_fields():
                                          owner="ABNER EUGENE JR HEIRS OF",
                                          addr="1951 DAVIS BRIDGE RD")])
     li = out[0]
+    # DPA audit 2026-12-22: defendant used to just repeat owner_name (pure duplication -- a
+    # delinquent-tax roll has no court-party concept) and is now left unset.
     assert li.owner_name == "ABNER EUGENE JR HEIRS OF"
-    assert li.defendant == "ABNER EUGENE JR HEIRS OF"
+    assert li.defendant is None
     assert li.street_address == "1951 DAVIS BRIDGE RD"
     assert li.state == "SC" and li.county == "Barnwell"
 

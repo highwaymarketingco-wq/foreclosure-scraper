@@ -156,9 +156,11 @@ def test_zero_house_number_is_flagged_not_dropped():
 
 
 def test_owner_padding_is_stripped():
+    # DPA audit 2026-12-22: defendant used to just repeat owner_name (pure duplication -- a
+    # delinquent-tax roll has no court-party concept) and is now left unset.
     by = {li.parcel_id: li for li in _parsed()}
     assert by["1640084"].owner_name == "PATEL, VICK"
-    assert by["1640084"].defendant == "PATEL, VICK"
+    assert by["1640084"].defendant is None
 
 
 def test_parcel_dedupe_keys_are_unique():

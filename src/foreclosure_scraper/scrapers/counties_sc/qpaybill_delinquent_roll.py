@@ -1478,7 +1478,10 @@ def _to_listings(county: str, rows: list[dict]) -> list[Listing]:
             state="SC",
             county=county,
             parcel_id=None if account_only else ident,
-            defendant=owner,
+            # defendant is a court-party field; a delinquent-tax roll has no party concept at
+            # all, only a taxpayer-of-record -- the defendant=owner copy here (DPA audit
+            # 2026-12-22) was pure duplication, since outreach.py's own candidate order already
+            # tries owner_name before ever falling back to defendant.
             owner_name=owner,
             street_address=address,
             description=(f"Delinquent property tax: ${total:,.2f} owed"
