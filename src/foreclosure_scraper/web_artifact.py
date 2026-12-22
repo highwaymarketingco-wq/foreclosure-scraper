@@ -6744,6 +6744,35 @@ def patch_existing_rows(patches: dict[str, dict], summary: dict,
     return stats
 
 
+def patch_rows_by_id(patches: dict[int, dict], summary: dict,
+                     docs_dir: Path | str = "docs") -> dict:
+    """patch_existing_rows(), keyed by database row id instead of dedupe_key -- for the ~3% of
+    rows a score/backfill pass reads one at a time but cannot safely write back through
+    patch_existing_rows(), because their dedupe_key() also matches rows on OTHER parcels (a
+    shared web address, a county-wide mailing address, an over-shared parcel id or case
+    number). See _board_db.patch_rows_by_id()'s docstring for the full shape: `patches` maps a
+    row's database id to its field updates plus a required "_expect_key" (the dedupe_key the
+    caller read alongside that row, guarding against a since-renumbered id), identity fields
+    are refused outright rather than re-keyed, and a raw sub-field can be deleted by setting
+    it to _board_db.DELETE_RAW_FIELD.
+
+    Row ids exist only in the database -- there is no file-board fallback -- so this refuses
+    (_board_db.IdsNotRouted) unless `docs_dir` is database-routed, rather than silently
+    diverging the way a file-board writer would once the next export ran. The caller holds
+    the same board_lock() a patch_existing_rows() call does (a cheap SHARED hold here, since
+    this is already one short, serialised SQLite transaction); this function does not take or
+    require it itself.
+    """
+    docs = Path(docs_dir)
+    if not _board_db.routes(docs):
+        raise _board_db.IdsNotRouted("patch_rows_by_id")
+    # The unknown-top-level-field and identity-field guards live in _board_db.patch_rows_by_id
+    # itself (unlike patch_existing_rows(), which splits them: check here, mutate there) -- this
+    # function has no file-board counterpart to split against, so one place is simpler and
+    # keeps a direct board_db.patch_rows_by_id() call (e.g. from a test) just as guarded.
+    return _board_db.patch_rows_by_id(patches, summary)
+
+
 # ===========================================================================
 # merge_duplicate_rows: fold a SMALL, KNOWN set of duplicate-row GROUPS into one
 # surviving row each and drop the rest -- without materializing the board (follow-up to

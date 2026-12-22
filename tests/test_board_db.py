@@ -666,3 +666,146 @@ def test_export_concurrent_with_another_export_does_not_interleave_writes(boards
     t2.join(timeout=5)
     assert second_done.is_set()
     assert _rows(db_docs) == list(board_db.iter_records())
+
+
+# --- patch_rows_by_id() (2026-12-22) ---------------------------------------------------------
+# The database-only counterpart to patch_existing_rows(), for rows whose dedupe_key() also
+# matches rows on other parcels -- patch_existing_rows() refuses those (unsafe_identity_skipped)
+# because it cannot tell which same-keyed row the caller meant. A caller that already has one
+# specific row's own database id (it read that row directly) can name it precisely.
+
+def _id_of(docs: Path, key: str) -> int:
+    with board_db.closing(board_db.connect()) as c:
+        row = c.execute("SELECT id FROM listings WHERE dedupe_key=?", (key,)).fetchone()
+    assert row is not None, f"no row for key {key!r}"
+    return row[0]
+
+
+def test_two_rows_sharing_a_key_receive_different_values_by_id(tmp_path, monkeypatch):
+    """The exact case patch_existing_rows() cannot handle: two rows share one dedupe_key (a
+    bare portal-root URL, Guilford-2026-11-06-shaped), so it refuses the whole patch as
+    unsafe_identity_skipped. patch_rows_by_id() targets each row's own id instead and gives
+    each its own value."""
+    monkeypatch.delenv(board_db.ENV, raising=False)
+    board_db._BOUND_CACHE.clear()
+    fields = dict(street_address=None, source_url="https://bcpwa.ncptscloud.com/")
+    seed = [_lead(0, **fields), _lead(1, **fields)]
+    docs = tmp_path / "docs"
+    docs.mkdir(parents=True)
+    wa.write_artifact(seed, {"notes": "seed"}, docs_dir=docs)
+    db = tmp_path / "board.db"
+    monkeypatch.setenv(board_db.ENV, str(db))
+    board_db.import_from_docs(docs)
+    key = _key(seed[0])
+    assert key == _key(seed[1])
+
+    # patch_existing_rows() refuses outright -- the baseline this function improves on.
+    refused = wa.patch_existing_rows({key: {"living_sqft": 9}}, {}, docs_dir=docs)
+    assert refused["unsafe_identity_skipped"] == [key] and refused["applied"] == 0
+
+    with board_db.closing(board_db.connect()) as c:
+        ids = [r[0] for r in c.execute(
+            "SELECT id FROM listings WHERE dedupe_key=? ORDER BY id", (key,)).fetchall()]
+    assert len(ids) == 2 and ids[0] != ids[1]
+
+    d = wa.patch_rows_by_id(
+        {ids[0]: {"living_sqft": 1111, "_expect_key": key},
+         ids[1]: {"living_sqft": 2222, "_expect_key": key}}, {}, docs_dir=docs)
+    assert d["applied"] == 2 and d["stale"] == 0 and d["not_found"] == 0 and d["written"]
+
+    with board_db.closing(board_db.connect()) as c:
+        got = dict(c.execute("SELECT id, doc FROM listings WHERE dedupe_key=?", (key,)).fetchall())
+    import json as _json
+    assert _json.loads(got[ids[0]])["living_sqft"] == 1111
+    assert _json.loads(got[ids[1]])["living_sqft"] == 2222
+    board_db._BOUND_CACHE.clear()
+
+
+def test_patch_rows_by_id_updates_the_named_row(boards):
+    _, db_docs = boards
+    key = _key(_lead(1))
+    lid = _id_of(db_docs, key)
+    d = wa.patch_rows_by_id({lid: {"living_sqft": 1450, "_expect_key": key}}, {}, docs_dir=db_docs)
+    assert d == {"patches": 1, "applied": 1, "stale": 0, "not_found": 0, "written": True}
+    row = next(r for r in board_db.iter_records() if r["source_url"] == _lead(1).source_url)
+    assert row["living_sqft"] == 1450
+
+
+def test_patch_rows_by_id_merges_raw_and_supports_delete(boards):
+    _, db_docs = boards
+    key = _key(_lead(2))
+    lid = _id_of(db_docs, key)
+    wa.patch_rows_by_id({lid: {"_expect_key": key, "raw": {"gis_fill": {"ok": 1}}}}, {},
+                        docs_dir=db_docs)
+    row = next(r for r in board_db.iter_records() if r["source_url"] == _lead(2).source_url)
+    assert row["raw"]["gis_fill"] == {"ok": 1}
+    assert row["raw"]["grade"] == {"overall": "B"}  # merged, not replaced
+
+    wa.patch_rows_by_id(
+        {lid: {"_expect_key": key, "raw": {"gis_fill": board_db.DELETE_RAW_FIELD}}}, {},
+        docs_dir=db_docs)
+    row = next(r for r in board_db.iter_records() if r["source_url"] == _lead(2).source_url)
+    assert "gis_fill" not in row["raw"]
+    assert row["raw"]["grade"] == {"overall": "B"}  # untouched by the delete
+
+
+def test_patch_rows_by_id_skips_a_stale_expect_key(boards):
+    _, db_docs = boards
+    key = _key(_lead(3))
+    lid = _id_of(db_docs, key)
+    d = wa.patch_rows_by_id({lid: {"living_sqft": 1, "_expect_key": "addr:wrong|00000"}}, {},
+                            docs_dir=db_docs)
+    assert d == {"patches": 1, "applied": 0, "stale": 1, "not_found": 0, "written": False}
+    row = next(r for r in board_db.iter_records() if r["source_url"] == _lead(3).source_url)
+    assert "living_sqft" not in row or row["living_sqft"] is None
+
+
+def test_patch_rows_by_id_counts_an_unknown_id_as_not_found(boards):
+    _, db_docs = boards
+    d = wa.patch_rows_by_id({999999: {"living_sqft": 1, "_expect_key": "whatever"}}, {},
+                            docs_dir=db_docs)
+    assert d == {"patches": 1, "applied": 0, "stale": 0, "not_found": 1, "written": False}
+
+
+def test_patch_rows_by_id_refuses_an_identity_field_change(boards):
+    _, db_docs = boards
+    key = _key(_lead(1))
+    lid = _id_of(db_docs, key)
+    with pytest.raises(ValueError, match="identity field"):
+        wa.patch_rows_by_id({lid: {"_expect_key": key, "parcel_id": "9999-99-9999"}}, {},
+                            docs_dir=db_docs)
+    # refused before any write -- the row is untouched
+    row = next(r for r in board_db.iter_records() if r["source_url"] == _lead(1).source_url)
+    assert row["parcel_id"] is None
+
+
+def test_patch_rows_by_id_refuses_an_unknown_top_level_field(boards):
+    _, db_docs = boards
+    key = _key(_lead(1))
+    lid = _id_of(db_docs, key)
+    with pytest.raises(ValueError, match="unknown top-level field"):
+        wa.patch_rows_by_id({lid: {"_expect_key": key, "not_a_real_field": 1}}, {},
+                            docs_dir=db_docs)
+
+
+def test_patch_rows_by_id_refuses_when_not_routed(boards):
+    file_docs, _ = boards
+    with pytest.raises(board_db.IdsNotRouted):
+        wa.patch_rows_by_id({1: {"_expect_key": "whatever"}}, {}, docs_dir=file_docs)
+
+
+def test_patch_rows_by_id_empty_is_a_noop(boards):
+    _, db_docs = boards
+    d = wa.patch_rows_by_id({}, {}, docs_dir=db_docs)
+    assert d == {"patches": 0, "applied": 0, "stale": 0, "not_found": 0, "written": False}
+
+
+def test_patch_rows_by_id_bumps_the_sequence_counter_so_exports_see_it(boards):
+    _, db_docs = boards
+    assert board_db.files_lag()["unexported_writes"] == 0
+    key = _key(_lead(1))
+    lid = _id_of(db_docs, key)
+    wa.patch_rows_by_id({lid: {"living_sqft": 5, "_expect_key": key}}, {}, docs_dir=db_docs)
+    assert board_db.files_lag()["unexported_writes"] == 1
+    board_db.export_to_docs(db_docs)
+    assert board_db.files_lag()["unexported_writes"] == 0

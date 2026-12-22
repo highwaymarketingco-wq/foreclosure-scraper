@@ -194,6 +194,17 @@ class BoardDbChangedSinceLoad(RuntimeError):
     pass
 
 
+class IdsNotRouted(RuntimeError):
+    """patch_rows_by_id() was called against a docs/ that is not database-routed. Row ids only
+    exist in the database -- there is no file-board equivalent to fall back to."""
+
+    def __init__(self, fn: str):
+        what = fn if " " in fn else f"{fn}()"
+        super().__init__(
+            f"{what} needs a database-routed board (row ids are a database-only concept): "
+            f"BOARD_DB is not set, or this docs/ is not bound to it.")
+
+
 class NotRoutedYet(RuntimeError):
     """A file-board writer that has no database version yet was aimed at the routed docs/.
     Running it on the files would be silently overwritten by the next export."""
@@ -734,6 +745,129 @@ def patch_existing_rows(patches: dict[str, dict], summary: dict) -> dict:
              "total_after": existing, "unsafe_identity_skipped": unsafe}
     log.info("board_db.patched", existing=existing, applied=applied,
              not_found=stats["not_found"])
+    return stats
+
+
+# Identity fields feeding Listing.dedupe_key() (models.py): a by-id patch refuses to change
+# any of these (see patch_rows_by_id's docstring for why).
+IDENTITY_FIELDS = frozenset({
+    "state", "county", "parcel_id", "street_address", "zip_code", "case_number", "source_url",
+})
+
+# Sentinel: in a patch_rows_by_id() "raw" update, a value equal to this means "remove this
+# key from raw" rather than "set it to this value" -- raw has no JSON null-means-delete
+# convention (a patch's raw update is dict.update()'d, not replaced), so the one way to
+# express "clear a key" needs its own marker. Identity (`is`), not equality: never equal to
+# any real patch value.
+DELETE_RAW_FIELD = object()
+
+
+def patch_rows_by_id(patches: dict[int, dict], summary: dict) -> dict:
+    """patch_existing_rows(), keyed by database row id instead of dedupe_key.
+
+    WHY. patch_existing_rows() refuses a weak-identity key (url:, county-wide addr:, digits-
+    only case:) that matches more than one row (unsafe_identity_skipped) -- correct, since it
+    cannot tell which of several same-keyed rows the caller meant. About 3% of
+    scripts/score_board_streaming.py's rows share a key with rows on OTHER parcels for exactly
+    that reason (see docs/ or the shared notes file followup_write_by_row_id_2026-12-22.md),
+    and are left unscored every pass. A caller that already has one specific row in hand --
+    it read this row's own id directly off the board, not just its key -- can name that row
+    precisely by id, where patch_existing_rows() cannot.
+
+    `patches` maps a row's database id to its field updates, same shape as
+    patch_existing_rows()'s per-key update dict (raw merged via dict.update, a raw value of
+    DELETE_RAW_FIELD removes that raw key instead, other fields set directly), PLUS one
+    required key: "_expect_key", the dedupe_key the caller read alongside this row. Ids are
+    board order and survive ordinary patches, but a full rewrite or re-import renumbers them;
+    comparing the row's CURRENT dedupe_key against what the caller expected catches a stale id
+    before anything is written (counted in `stale`, never applied).
+
+    Unlike patch_existing_rows(), identity fields (IDENTITY_FIELDS -- the fields feeding
+    Listing.dedupe_key()) are refused outright, not re-keyed: the caller found this id BY its
+    current key, specifically because that key is unsafe to patch by; changing the key out
+    from under a by-id caller would make every later _expect_key check for that id meaningless
+    (ValueError before any row is touched, exactly like the unknown-field guard below).
+
+    No file-board equivalent -- ids are a database-only concept -- so this refuses
+    (IdsNotRouted) when docs/ is not database-routed, rather than silently diverging. The
+    caller is responsible for the same board_lock() a patch_existing_rows() call takes (a
+    cheap SHARED hold when routed, since this is already one short SQLite transaction,
+    serialised by the database itself -- see board_lock()'s own docstring); this function does
+    not take or require it itself, same as patch_existing_rows()'s database route.
+
+    Returns {patches, applied, stale, not_found, written}. `stale` is the _expect_key
+    mismatches; `not_found` is an id with no row at all (already deleted, or never existed).
+    """
+    empty = {"patches": 0, "applied": 0, "stale": 0, "not_found": 0, "written": False}
+    if not patches:
+        return empty
+
+    from .models import Listing  # lazy: avoid a hard import-time cycle, same as patch_existing_rows
+
+    _unknown_fields = {k for upd in patches.values() if isinstance(upd, dict)
+                        for k in upd if k not in ("raw", "_expect_key")
+                        and k not in Listing.model_fields}
+    if _unknown_fields:
+        raise ValueError(
+            f"patch_rows_by_id: unknown top-level field(s) {sorted(_unknown_fields)} -- "
+            f"not a Listing field and not \"raw\" or \"_expect_key\". If you meant to update "
+            f"`raw`, wrap it: {{\"raw\": {{...}}}} instead of putting the key directly in the "
+            f"patch.")
+    _identity_fields = {k for upd in patches.values() if isinstance(upd, dict)
+                         for k in upd if k in IDENTITY_FIELDS}
+    if _identity_fields:
+        raise ValueError(
+            f"patch_rows_by_id: refuses to change identity field(s) {sorted(_identity_fields)} "
+            f"-- a by-id patch never re-keys a row (see this function's docstring). Use "
+            f"patch_existing_rows() if the row's identity itself needs to change.")
+
+    conn = connect()
+    with closing(conn):
+        shared = _Shared(conn)
+        with write_txn(conn):
+            applied = stale = not_found = 0
+            for lid, update in patches.items():
+                expect_key = update.get("_expect_key")
+                row = conn.execute(
+                    "SELECT dedupe_key, doc, shared_refs FROM listings WHERE id=?",
+                    (lid,)).fetchone()
+                if row is None:
+                    not_found += 1
+                    continue
+                cur_key, doc, refs = row
+                if cur_key != expect_key:
+                    stale += 1
+                    continue
+                rec = shared.inflate(json.loads(doc), refs)
+                raw_update = update.get("raw")
+                if isinstance(raw_update, dict):
+                    raw = rec.get("raw")
+                    if not isinstance(raw, dict):
+                        raw = {}
+                        rec["raw"] = raw
+                    for field, value in raw_update.items():
+                        if value is DELETE_RAW_FIELD:
+                            raw.pop(field, None)
+                        else:
+                            raw[field] = value
+                for field, value in update.items():
+                    if field not in ("raw", "_expect_key"):
+                        rec[field] = value
+                rec = json.loads(_ENC.encode(rec))  # same JSON round-trip as the files
+                sigs = _row_sig_hashes(rec)
+                vals = _row_values(rec, shared)
+                conn.execute("UPDATE listings SET dedupe_key=?, state=?, county=?, source=?,"
+                             " parcel_id=?, shared_refs=?, doc=?, updated_at=? WHERE id=?",
+                             (*vals, lid))
+                conn.execute("DELETE FROM sigs WHERE listing_id=?", (lid,))
+                conn.executemany("INSERT OR IGNORE INTO sigs(sig,listing_id) VALUES (?,?)",
+                                 [(s, lid) for s in sigs])
+                applied += 1
+            if applied:
+                _bump(conn)
+    stats = {"patches": len(patches), "applied": applied, "stale": stale,
+             "not_found": not_found, "written": applied > 0}
+    log.info("board_db.patched_by_id", **stats)
     return stats
 
 
