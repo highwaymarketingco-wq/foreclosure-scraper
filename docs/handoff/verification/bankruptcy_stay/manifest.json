@@ -1,73 +1,84 @@
 {
  "buckets": 1,
  "counts": {
-  "confirmed": 117,
-  "refuted": 249,
-  "rows": 586,
-  "stale": 20,
-  "unconfirmed": 198,
+  "confirmed": 120,
+  "refuted": 245,
+  "rows": 600,
+  "stale": 21,
+  "unconfirmed": 212,
   "wall": 0
  },
- "generated_at": "2026-12-22T20:09:54Z",
+ "generated_at": "2026-12-22T21:25:15Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-22T20:09:54Z",
+  "at": "2026-12-22T21:25:15Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
   "recheck_only": false,
   "requests": {
    "errors": {
-    "registerofdeeds.buncombenc.gov": 6,
     "roster:legacyweb.randolphcountync.gov": 1,
-    "www.courtlistener.com": 25
+    "www.courtlistener.com": 9
    },
    "requests": {
     "devsvcs.gastonianc.gov": 224,
-    "gis.buncombecounty.org": 5,
-    "gis.gastoncountync.gov": 28,
+    "gis.buncombecounty.org": 6,
+    "gis.gastoncountync.gov": 78,
     "gis.lincolncountync.gov": 1,
-    "gisweb.hendersoncountync.gov": 1,
-    "registerofdeeds.buncombenc.gov": 6,
+    "portal-nc.tylertech.cloud": 31,
+    "registerofdeeds.buncombenc.gov": 106,
     "roster:": 1,
+    "roster:buncombecountyso.policetocitizen.com": 1,
+    "roster:cc.southernsoftware.com": 2,
+    "roster:cherokee-so-sc.zuercherportal.com": 1,
+    "roster:forsythsheriffnc.policetocitizen.com": 1,
+    "roster:guilfordcountysheriff.policetocitizen.com": 1,
+    "roster:inmatesinjail.yorkcountygov.com": 1,
     "roster:legacyweb.randolphcountync.gov": 1,
+    "roster:lexingtonsheriffsc.policetocitizen.com": 1,
+    "roster:pasquotank-911-nc.zuercherportal.com": 1,
     "roster:pickens-so-sc.zuercherportal.com": 1,
+    "roster:www.fcso.org": 1,
+    "roster:www.stanlysheriff.us": 1,
     "services.nconemap.gov": 50,
-    "services1.arcgis.com": 53,
-    "www.courtlistener.com": 72
+    "services1.arcgis.com": 50,
+    "vt.ncsbe.gov": 27,
+    "www.courtlistener.com": 48
    }
   },
   "result": {
-   "checked": 29,
-   "deferred": 21,
-   "rechecked_after_deferral": 21,
-   "unconfirmed": 29
+   "checked": 21,
+   "confirmed": 3,
+   "deferred": 7,
+   "rechecked_after_deferral": 7,
+   "stale": 1,
+   "unconfirmed": 17
   },
-  "seconds": 5412,
+  "seconds": 3699,
   "selection": {
    "applies": 468,
-   "due_new": 1,
-   "due_retry": 21,
+   "due_new": 14,
    "due_ttl": 7,
-   "not_due_retry": 119,
-   "not_due_retry_transient": 10,
+   "not_due_retry": 124,
+   "not_due_retry_transient": 13,
    "not_due_ttl": 310
   },
   "source": null,
   "tier": null
  },
- "rows": 586,
+ "rows": 600,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 715546,
+   "bytes": 728565,
    "file": "000.json",
-   "rows": 586,
-   "sha256": "5053ea97ab298f35a09f987fb1f11dad4d91e0a2bc552a766692560f8de42996"
+   "rows": 600,
+   "sha256": "5a060b4c4cde7161e5f882b1ef5aaf18656cfc8f768c62b7cd5b09eb6a1630af"
   }
  ],
  "signal": "bankruptcy_stay",

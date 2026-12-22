@@ -1,42 +1,52 @@
 {
  "buckets": 1,
  "counts": {
-  "confirmed": 398,
+  "confirmed": 414,
   "refuted": 0,
-  "rows": 500,
+  "rows": 516,
   "stale": 23,
   "unconfirmed": 79,
   "wall": 0
  },
- "generated_at": "2026-12-22T20:10:06Z",
+ "generated_at": "2026-12-22T21:25:27Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-22T20:10:06Z",
+  "at": "2026-12-22T21:25:27Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
   "recheck_only": false,
   "requests": {
    "errors": {
-    "registerofdeeds.buncombenc.gov": 6,
     "roster:legacyweb.randolphcountync.gov": 1,
-    "www.courtlistener.com": 25
+    "www.courtlistener.com": 9
    },
    "requests": {
     "devsvcs.gastonianc.gov": 224,
-    "gis.buncombecounty.org": 5,
-    "gis.gastoncountync.gov": 28,
+    "gis.buncombecounty.org": 6,
+    "gis.gastoncountync.gov": 78,
     "gis.lincolncountync.gov": 1,
-    "gisweb.hendersoncountync.gov": 1,
-    "registerofdeeds.buncombenc.gov": 6,
+    "portal-nc.tylertech.cloud": 31,
+    "registerofdeeds.buncombenc.gov": 106,
     "roster:": 1,
+    "roster:buncombecountyso.policetocitizen.com": 1,
+    "roster:cc.southernsoftware.com": 2,
+    "roster:cherokee-so-sc.zuercherportal.com": 1,
+    "roster:forsythsheriffnc.policetocitizen.com": 1,
+    "roster:guilfordcountysheriff.policetocitizen.com": 1,
+    "roster:inmatesinjail.yorkcountygov.com": 1,
     "roster:legacyweb.randolphcountync.gov": 1,
+    "roster:lexingtonsheriffsc.policetocitizen.com": 1,
+    "roster:pasquotank-911-nc.zuercherportal.com": 1,
     "roster:pickens-so-sc.zuercherportal.com": 1,
+    "roster:www.fcso.org": 1,
+    "roster:www.stanlysheriff.us": 1,
     "services.nconemap.gov": 50,
-    "services1.arcgis.com": 53,
-    "www.courtlistener.com": 72
+    "services1.arcgis.com": 50,
+    "vt.ncsbe.gov": 27,
+    "www.courtlistener.com": 48
    }
   },
   "result": {
@@ -44,29 +54,29 @@
    "confirmed": 16,
    "unconfirmed": 34
   },
-  "seconds": 5412,
+  "seconds": 3699,
   "selection": {
    "applies": 575,
-   "due_new": 93,
+   "due_new": 77,
    "due_retry": 67,
    "due_ttl": 244,
    "not_due_retry": 13,
-   "not_due_ttl": 158,
+   "not_due_ttl": 174,
    "same_property_queued": 1
   },
   "source": null,
   "tier": null
  },
- "rows": 500,
+ "rows": 516,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 635105,
+   "bytes": 651394,
    "file": "000.json",
-   "rows": 500,
-   "sha256": "e3c7cc4f53707cd6fd63f87015001a5d552f00e0b599ed3aad1e59c3abc752ff"
+   "rows": 516,
+   "sha256": "240e80fd7e2ad3eac65bc991e9841eb83e4c17b164a18205af1ac3d637454a6e"
   }
  ],
  "signal": "foreclosure_sale_list",

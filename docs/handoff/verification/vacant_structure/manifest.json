@@ -8,47 +8,56 @@
   "unconfirmed": 19,
   "wall": 0
  },
- "generated_at": "2026-12-22T20:10:01Z",
+ "generated_at": "2026-12-22T21:25:22Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-22T20:10:00Z",
+  "at": "2026-12-22T21:25:22Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
   "recheck_only": false,
   "requests": {
    "errors": {
-    "registerofdeeds.buncombenc.gov": 6,
     "roster:legacyweb.randolphcountync.gov": 1,
-    "www.courtlistener.com": 25
+    "www.courtlistener.com": 9
    },
    "requests": {
     "devsvcs.gastonianc.gov": 224,
-    "gis.buncombecounty.org": 5,
-    "gis.gastoncountync.gov": 28,
+    "gis.buncombecounty.org": 6,
+    "gis.gastoncountync.gov": 78,
     "gis.lincolncountync.gov": 1,
-    "gisweb.hendersoncountync.gov": 1,
-    "registerofdeeds.buncombenc.gov": 6,
+    "portal-nc.tylertech.cloud": 31,
+    "registerofdeeds.buncombenc.gov": 106,
     "roster:": 1,
+    "roster:buncombecountyso.policetocitizen.com": 1,
+    "roster:cc.southernsoftware.com": 2,
+    "roster:cherokee-so-sc.zuercherportal.com": 1,
+    "roster:forsythsheriffnc.policetocitizen.com": 1,
+    "roster:guilfordcountysheriff.policetocitizen.com": 1,
+    "roster:inmatesinjail.yorkcountygov.com": 1,
     "roster:legacyweb.randolphcountync.gov": 1,
+    "roster:lexingtonsheriffsc.policetocitizen.com": 1,
+    "roster:pasquotank-911-nc.zuercherportal.com": 1,
     "roster:pickens-so-sc.zuercherportal.com": 1,
+    "roster:www.fcso.org": 1,
+    "roster:www.stanlysheriff.us": 1,
     "services.nconemap.gov": 50,
-    "services1.arcgis.com": 53,
-    "www.courtlistener.com": 72
+    "services1.arcgis.com": 50,
+    "vt.ncsbe.gov": 27,
+    "www.courtlistener.com": 48
    }
   },
   "result": {
-   "checked": 28,
-   "unconfirmed": 28
+   "checked": 10,
+   "unconfirmed": 10
   },
-  "seconds": 5412,
+  "seconds": 3699,
   "selection": {
    "applies": 1745,
-   "due_retry": 18,
    "due_ttl": 10,
-   "not_due_retry": 1,
+   "not_due_retry": 19,
    "not_due_ttl": 1716
   },
   "source": null,
@@ -63,7 +72,7 @@
    "bytes": 1572224,
    "file": "000.json",
    "rows": 1745,
-   "sha256": "9e914dd4f5fed848907acd293be4136c1f1988f1bb057f14f7701c8a31f83c5d"
+   "sha256": "e4e756cb2698637d95f299653e142c24359c14edf40a14723b5b32fae22a7374"
   }
  ],
  "signal": "vacant_structure",

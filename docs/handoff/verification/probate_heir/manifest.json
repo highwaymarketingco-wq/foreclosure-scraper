@@ -3,66 +3,77 @@
  "counts": {
   "confirmed": 1128,
   "refuted": 3,
-  "rows": 2603,
+  "rows": 2647,
   "stale": 300,
-  "unconfirmed": 1172,
+  "unconfirmed": 1216,
   "wall": 0
  },
- "generated_at": "2026-12-22T20:10:17Z",
+ "generated_at": "2026-12-22T21:25:36Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-22T20:10:17Z",
+  "at": "2026-12-22T21:25:36Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
   "recheck_only": false,
   "requests": {
    "errors": {
-    "registerofdeeds.buncombenc.gov": 6,
     "roster:legacyweb.randolphcountync.gov": 1,
-    "www.courtlistener.com": 25
+    "www.courtlistener.com": 9
    },
    "requests": {
     "devsvcs.gastonianc.gov": 224,
-    "gis.buncombecounty.org": 5,
-    "gis.gastoncountync.gov": 28,
+    "gis.buncombecounty.org": 6,
+    "gis.gastoncountync.gov": 78,
     "gis.lincolncountync.gov": 1,
-    "gisweb.hendersoncountync.gov": 1,
-    "registerofdeeds.buncombenc.gov": 6,
+    "portal-nc.tylertech.cloud": 31,
+    "registerofdeeds.buncombenc.gov": 106,
     "roster:": 1,
+    "roster:buncombecountyso.policetocitizen.com": 1,
+    "roster:cc.southernsoftware.com": 2,
+    "roster:cherokee-so-sc.zuercherportal.com": 1,
+    "roster:forsythsheriffnc.policetocitizen.com": 1,
+    "roster:guilfordcountysheriff.policetocitizen.com": 1,
+    "roster:inmatesinjail.yorkcountygov.com": 1,
     "roster:legacyweb.randolphcountync.gov": 1,
+    "roster:lexingtonsheriffsc.policetocitizen.com": 1,
+    "roster:pasquotank-911-nc.zuercherportal.com": 1,
     "roster:pickens-so-sc.zuercherportal.com": 1,
+    "roster:www.fcso.org": 1,
+    "roster:www.stanlysheriff.us": 1,
     "services.nconemap.gov": 50,
-    "services1.arcgis.com": 53,
-    "www.courtlistener.com": 72
+    "services1.arcgis.com": 50,
+    "vt.ncsbe.gov": 27,
+    "www.courtlistener.com": 48
    }
   },
   "result": {
-   "budget_stop": 1
+   "checked": 50,
+   "unconfirmed": 50
   },
-  "seconds": 5412,
+  "seconds": 3699,
   "selection": {
    "applies": 2592,
-   "due_retry": 150,
-   "not_due_retry": 1013,
-   "not_due_ttl": 1429,
-   "same_property_queued": 1
+   "due_new": 224,
+   "due_retry": 88,
+   "not_due_retry": 851,
+   "not_due_ttl": 1429
   },
   "source": null,
   "tier": null
  },
- "rows": 2603,
+ "rows": 2647,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 3287634,
+   "bytes": 3356693,
    "file": "000.json",
-   "rows": 2603,
-   "sha256": "ab997c04304f6d2e03b2b5700044b2d9b389ffcb4781f50405d294518017185b"
+   "rows": 2647,
+   "sha256": "d581b72ba0399140f4148871ec33acfe958da4e1209265070e8ac80aff059c76"
   }
  ],
  "signal": "probate_heir",
