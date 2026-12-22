@@ -610,8 +610,13 @@ def test_pages_check_is_wired_into_the_publish_paths():
     # publish_commit (scripts/publish_helper.sh runs it before every commit)
     assert "board_payload_check" in (REPO / "scripts/publish_helper.sh").read_text()
     # (scripts/sos_agent_refresh.sh left this list 2026-10-05: it no longer publishes the
-    # board, only its hand-off file -- see tests/test_sos_agent_handoff.py)
-    for rel in ("scripts/run_local.sh", "scripts/lrcpwa_refresh.sh"):
+    # board, only its hand-off file -- see tests/test_sos_agent_handoff.py. lrcpwa_refresh.sh
+    # left it 2026-12-22, same reason: commit 62bccd653 moved its publish() into
+    # lrcpwa_refresh.py itself, committing only docs/parcel_photos -- not board content,
+    # board.db is gitignored -- serialized with git_commit_lock, mirroring
+    # sos_agent_refresh.py's own publish(). The shell wrapper no longer calls
+    # publish_commit/board_payload_check at all.)
+    for rel in ("scripts/run_local.sh",):
         text = (REPO / rel).read_text()
         assert "board_payload_check" in text or "publish_commit" in text, rel
 
@@ -796,12 +801,29 @@ def test_board_writers_do_not_read_past_the_sidecar():
 
 
 def test_the_scheduled_board_writers_all_take_the_lock():
-    """Every entry point that can hold a board while another job wants it."""
-    for rel in ("scripts/run_local.sh", "scripts/run_daily_vision.sh",
-                "scripts/lrcpwa_refresh.sh", "scripts/ingest_saved.sh"):
+    """Every entry point that can hold a board while another job wants it.
+
+    scripts/run_daily_vision.sh and scripts/lrcpwa_refresh.sh both left this list 2026-12-22:
+    each used to board_lock_acquire() the whole job up front, but now every phase they run
+    (daily_api_refresh.py's own streaming rewrite, patch_vision_gemini.py, lrcpwa_refresh.py's
+    own publish()) takes its OWN short board_lock()/git_commit_lock() around just its final
+    write, so no phase ever holds the board (or the git commit) for the other's whole run --
+    see each script's own docstring/commit message. Checked below instead: run_daily_vision.sh
+    still sources board_lock.sh (a future phase can reach for the lock without re-deriving the
+    path; lrcpwa_refresh.sh dropped the source line entirely, its lock is fully inside the
+    Python now) and neither reverts to wrapping the whole job in board_lock_acquire."""
+    for rel in ("scripts/run_local.sh", "scripts/ingest_saved.sh"):
         src = (REPO / rel).read_text()
         assert "board_lock_acquire" in src, f"{rel} does not take the board lock"
         assert "board_lock_release" in src, f"{rel} never releases the board lock"
+    vision_src = (REPO / "scripts/run_daily_vision.sh").read_text()
+    assert "board_lock.sh" in vision_src
+    for rel in ("scripts/run_daily_vision.sh", "scripts/lrcpwa_refresh.sh"):
+        live_lines = [l for l in (REPO / rel).read_text().splitlines()
+                      if not l.strip().startswith("#")]
+        assert not any("board_lock_acquire" in l for l in live_lines), (
+            f"{rel} should not wrap the whole job in one lock again -- each phase takes its "
+            f"own short lock instead (2026-12-22)")
     for rel in ("scripts/patch_vision_gemini.py", "scripts/recompute_valuation.py",
                 "scripts/lrcpwa_refresh.py",
                 "scripts/patch_court_detail.py", "scripts/patch_owner_mailing.py",

@@ -184,8 +184,17 @@ def cmd_status(a) -> int:
         rows = board_db.count(c)
         last = meta.get("last_write")
         lag = board_db.files_lag(c)
+        wal_path = p.with_name(p.name + "-wal")
         print(json.dumps({
             "db": str(p), "bytes": p.stat().st_size, "rows": rows,
+            # 2026-12-22: nothing in the fleet check could see the WAL growing at all -- it
+            # reached 4.0GB on the Mac two hours after a manual checkpoint had zeroed it, with
+            # no signal anywhere until someone happened to look. Weekly-only checkpointing
+            # (board_db_maintenance.py's own cron cadence) is far too rare for this write rate;
+            # a light checkpoint is now piggybacked on each export cycle (see
+            # unattended_board_db_export.sh / vm1_export_loop.sh), but this field is what makes
+            # a stuck or growing WAL visible in between, on any host, without sshing in to stat it.
+            "wal_bytes": wal_path.stat().st_size if wal_path.exists() else 0,
             "bound_docs": meta.get("docs_dir"), "imported_at": meta.get("imported_at"),
             "write_seq": int(meta.get("write_seq") or 0),
             "last_write": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(float(last)))

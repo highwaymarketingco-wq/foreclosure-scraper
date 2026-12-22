@@ -47,6 +47,11 @@ cycle() {
   if echo "$v" | grep -q '"ok": true'; then log "OK export (lean=$lean) verify: $v free=$(( $(free_kb)/1024 ))MB"
   else log "FAIL verify: $v"; echo "$(date -u +%FT%TZ) vm1_export_loop: manifest verify failed after export: $v" >> "$ALERTS"; return 1; fi
   log "prune $(bash scripts/vm1_prune_synced_exports.sh --apply 2>&1 | tail -1)"
+  # Light WAL checkpoint piggybacked on this cycle (2026-12-22, same fix as the Mac's
+  # unattended_board_db_export.sh) -- VM1 is the tightest on disk of the three hosts (7.9GB
+  # free measured), so weekly-only checkpointing is the worst fit here of anywhere in the
+  # fleet. --skip-vacuum, short wait, exits 0 either way.
+  "$PY" scripts/board_db_maintenance.py --apply --skip-vacuum --wait 60 >> "$LOG" 2>&1
 }
 
 while :; do

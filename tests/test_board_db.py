@@ -464,6 +464,31 @@ def test_status_alerts_once_the_files_have_been_behind_too_long(boards, capsys):
     assert "ALERT" in err and "1 database write(s) behind" in err
 
 
+def _last_json(out: str) -> dict:
+    """status prints pretty JSON (indent=2) after any structlog lines from the call itself;
+    take from the last top-level '{' line to end, where the JSON print always lands."""
+    lines = out.splitlines()
+    start = max(i for i, l in enumerate(lines) if l == "{")
+    return json.loads("\n".join(lines[start:]))
+
+
+def test_status_reports_wal_bytes(boards, capsys):
+    """2026-12-22: the WAL grew silently between weekly checkpoints until someone happened
+    to look. status must surface its size so a fleet check can see it on its own."""
+    _, db_docs = boards
+    cli = _load_cli()
+    capsys.readouterr()  # drain the fixture's own setup/import log lines first
+    assert cli.main(["status"]) == 0
+    out = _last_json(capsys.readouterr().out)
+    assert out["wal_bytes"] == 0          # nothing written since import's own checkpoint
+
+    wa.patch_existing_rows({_key(_lead(1)): {"living_sqft": 9}}, {}, docs_dir=db_docs)
+    assert cli.main(["status"]) == 0
+    out = _last_json(capsys.readouterr().out)
+    wal_path = board_db.db_path().with_name(board_db.db_path().name + "-wal")
+    assert out["wal_bytes"] == (wal_path.stat().st_size if wal_path.exists() else 0)
+
+
 # --- board_lock() shared/exclusive split on a routed docs/ (2026-12-21) ----------------------
 # Once routed, patch_existing_rows()/append_new_rows() are each one short SQLite transaction
 # and don't need the external lock at all for correctness -- but write_artifact()'s full

@@ -23,6 +23,17 @@ set -u
 cd /Users/cashhigh/foreclosure-scraper
 
 : "${BOARD_DB:?BOARD_DB must be set}"
+# 2026-12-22: a scoring-only pass grew board.db 9GB -> 11.2GB (+1.6GB WAL) while this loop's
+# last backup_saved (BOARD_BACKUP_KEEP's then-default of 1) still held a full prior
+# listings.json + listings_detail.json pair (11GB) in backups/, and the next export's disk
+# guard refused outright. board.db is the source of truth post-cutover and docs/ here is
+# always re-derivable from it on demand, so this loop's own export has no need for that
+# backup copy -- same resolution VM1's export loop (scripts/vm1_export_loop.sh) already
+# uses. BOARD_BACKUP_KEEP=0 also makes write_artifact's existing prune step delete every
+# backup file/dir already on disk the next time this loop writes (no hand deletion needed).
+export BOARD_BACKUP_KEEP=0
+PY="${BOARD_DB_PYTHON:-/Users/cashhigh/foreclosure-scraper/.venv/bin/python3.12}"
+[ -x "$PY" ] || PY="/Users/cashhigh/foreclosure-scraper/.venv/bin/python"
 LOCKFILE=/tmp/unattended_board_db_export.lock
 LOGFILE=logs/unattended_board_db_export.log
 INTERVAL_S="${BOARD_DB_EXPORT_INTERVAL_S:-7200}"
@@ -59,6 +70,13 @@ while true; do
     if [ "$rc" -eq 0 ]; then
         fail_count=0
         echo "$(date) export ok, lock held ${held_s}s (near-instant if it only skipped; see the JSON line above for which)" >> "$LOGFILE"
+        # Light WAL checkpoint, same script as the weekly VACUUM pass but --skip-vacuum and a
+        # short wait, piggybacked on this cycle (2026-12-22). Weekly alone let board.db-wal
+        # reach 4.0GB two hours after a manual checkpoint zeroed it, at today's write rate --
+        # weekly is far too rare for this Mac. --apply --skip-vacuum is cheap (0.4s lock hold,
+        # measured) and exits 0 either way (its own {"skipped": "lock busy"} on contention, never
+        # queuing), so it is safe to run every cycle without its own retry logic here.
+        "$PY" scripts/board_db_maintenance.py --apply --skip-vacuum --wait 60 >> "$LOGFILE" 2>&1
     elif [ "$rc" -eq 75 ]; then
         echo "$(date) export skipped, board lock busy the whole wait (${held_s}s waited; not counted as a failure)" >> "$LOGFILE"
     else
