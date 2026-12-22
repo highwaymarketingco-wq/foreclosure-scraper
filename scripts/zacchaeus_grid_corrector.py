@@ -46,7 +46,7 @@ REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "src"))
 
 from foreclosure_scraper.scrapers.law_firms.zacchaeus import _row_to_listing  # noqa: E402
-from foreclosure_scraper.models import Listing  # noqa: E402
+from foreclosure_scraper.models import Listing, TERMINAL_AUCTION_STATUSES  # noqa: E402
 
 SLUG = "law_firms.zacchaeus"
 
@@ -178,6 +178,7 @@ def plan_corrections(fresh: list[Listing], conn: sqlite3.Connection) -> dict:
     new_rows = []
     duplicate_groups = []
     unresolved = []
+    skipped_dead_on_arrival = []
 
     cur = conn.execute(
         "SELECT id, county, parcel_id, doc FROM listings WHERE source=?", (SLUG,))
@@ -203,6 +204,18 @@ def plan_corrections(fresh: list[Listing], conn: sqlite3.Connection) -> dict:
             key = ((li.county or "").strip().casefold(), _normalize_parcel(li.parcel_id))
             cands = by_key.get(key, [])
         if not cands:
+            # A parcel never before on the board, read as already terminal (redeemed/
+            # completed): this is not a new lead, it is a case that was already dead the
+            # first time this script ever saw it. Report it, never add it as a board row
+            # (owner directive 2026-12-22, on top of zacchaeus.py's own dropped-dead-rows
+            # fix -- that fix only stops an EXISTING row from being orphaned; it cannot by
+            # itself know whether a parcel is new, since a bare scraper has no board state).
+            if (li.auction_status or "").lower() in TERMINAL_AUCTION_STATUSES:
+                skipped_dead_on_arrival.append({
+                    "county": li.county, "parcel_id": li.parcel_id,
+                    "auction_status": li.auction_status,
+                })
+                continue
             new_rows.append(li)
             continue
         if len(cands) > 1:
@@ -235,7 +248,7 @@ def plan_corrections(fresh: list[Listing], conn: sqlite3.Connection) -> dict:
                 })
 
     return {"updates": updates, "new_rows": new_rows, "duplicate_groups": duplicate_groups,
-            "unresolved": unresolved}
+            "unresolved": unresolved, "skipped_dead_on_arrival": skipped_dead_on_arrival}
 
 
 def main() -> None:
@@ -270,6 +283,11 @@ def main() -> None:
           f"{len(plan['unresolved'])}")
     for u in plan["unresolved"]:
         print(f"  UNRESOLVED parcel={u['parcel_id']} existing_board_matches={u['existing_matches']}")
+    print(f"skipped (already dead, never on the board -- not added as a new lead): "
+          f"{len(plan['skipped_dead_on_arrival'])}")
+    for s in plan["skipped_dead_on_arrival"]:
+        print(f"  SKIPPED county={s['county']} parcel={s['parcel_id']} "
+              f"status={s['auction_status']}")
     for g in plan["duplicate_groups"]:
         print(f"  DUPLICATE: county={g['county']} parcel={g['parcel_id']} board_ids={g['board_ids']}")
 

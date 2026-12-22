@@ -223,3 +223,29 @@ def test_a_town_that_spans_two_counties_is_left_unresolved_not_guessed():
     plan = C.plan_corrections(fresh, con)
     con.close()
     assert plan["unresolved"] == [{"parcel_id": "11040102201", "existing_matches": 0}]
+
+
+def test_a_parcel_never_on_the_board_that_is_already_dead_is_skipped_not_added():
+    # 2026-12-22: zacchaeus.py's own dropped-dead-rows fix means _row_to_listing() no
+    # longer returns None for a dead status, so a parcel this corrector has NEVER seen
+    # before, already redeemed/completed, now parses to a real Listing -- it must be
+    # reported, never added as a brand-new "lead" that was already dead on arrival.
+    dead_grid = {"office": "Guilford County", "parcel": "99999",
+                 "status": "Redeemed", "sale": "10/7/2026", "upset": "n/a",
+                 "opening_bid": "$1,000", "current_bid": "$1,000", "addr": ""}
+    fresh = [_row_to_listing(dead_grid, "law_firms.zacchaeus")]
+    con = _conn([_board_row(parcel_id="92526")])  # unrelated existing row
+    plan = C.plan_corrections(fresh, con)
+    con.close()
+    assert plan["new_rows"] == []
+    assert plan["skipped_dead_on_arrival"] == [
+        {"county": "Guilford", "parcel_id": "99999", "auction_status": "redeemed"}]
+
+
+def test_a_parcel_never_on_the_board_with_a_live_status_is_still_added():
+    con = _conn([_board_row(parcel_id="92526")])  # unrelated existing row
+    fresh = [_row_to_listing(GUILFORD_LIVE_GRID | {"parcel": "88888"}, "law_firms.zacchaeus")]
+    plan = C.plan_corrections(fresh, con)
+    con.close()
+    assert plan["skipped_dead_on_arrival"] == []
+    assert len(plan["new_rows"]) == 1 and plan["new_rows"][0].parcel_id == "88888"
