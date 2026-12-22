@@ -474,9 +474,15 @@ def tax_year_status(raw: dict, state: Optional[str], county: Optional[str],
         out = {"basis": "year_list", "unpaid_bill_years": len(years), "years_delinquent": len(done),
                "delinquent_years": done, "not_yet_late_years": [y for y in years if not late(y)]}
     else:
-        # the newest year: a PTS Cloud roll's own levy year beats its TAX_YEAR label on tax_owed
+        # the newest year: a PTS Cloud roll's own levy year beats its TAX_YEAR label on tax_owed.
+        # Polk's own delinquent-tax search (polk_tax.py) names a tax_year per record the same way
+        # but never reaches tax_owed at all when the detail-page balance fetch is skipped or fails
+        # (enrich_tax_owed only creates tax_owed from a positive balance) -- read it here directly,
+        # same special-case shape as PTS Cloud, so the year survives without needing a balance.
         pts_year = ptscloud_levy_year(raw.get(_PTS))
-        top_year = pts_year or _cal.levy_year(to.get("year"))
+        polk = raw.get("polk_tax_search")
+        polk_year = _cal.levy_year(polk.get("tax_year")) if isinstance(polk, dict) else None
+        top_year = pts_year or polk_year or _cal.levy_year(to.get("year"))
         stamped = to.get("years_basis") in ("year_list", "stated_count")
         # the raw count: this module's own stamp, or a count an older run promoted as stated
         n = to.get("unpaid_bill_years") if stamped else to.get("years_delinquent")
@@ -502,7 +508,7 @@ def tax_year_status(raw: dict, state: Optional[str], county: Optional[str],
                        "not_yet_late_years": [y]}
             # whether a live roll names the year, or only tax_owed / a list does (a year an older
             # run carried forward from a block that is gone, a sale's or an ad's year)
-            out["year_from_roll"] = bool(pts_year) or _roll_names_year(raw, y)
+            out["year_from_roll"] = bool(pts_year) or bool(polk_year) or _roll_names_year(raw, y)
     pending = out["not_yet_late_years"]
     if pending:
         bal = _money(to.get("balance"))

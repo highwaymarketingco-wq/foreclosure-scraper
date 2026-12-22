@@ -109,7 +109,8 @@ def enrich_tax_aging(listings: Iterable[Listing], today: Optional[date] = None) 
     source already states it. Returns run stats; never raises."""
     today = today or date.today()
     stats = {"surfaced": 0, "high_2yr_plus": 0, "not_yet_late": 0, "not_yet_late_only": 0, "big_old": 0,
-             "by_source": {"nc_ptscloud": 0, "tax_owed": 0, "multi_year_delinquent_tax": 0}}
+             "by_source": {"nc_ptscloud": 0, "tax_owed": 0, "multi_year_delinquent_tax": 0,
+                           "polk_tax_search": 0}}
 
     for li in listings:
         raw = li.raw if isinstance(li.raw, dict) else None
@@ -134,9 +135,11 @@ def enrich_tax_aging(listings: Iterable[Listing], today: Optional[date] = None) 
         pts = raw.get("nc_ptscloud_delinquent_tax")
         to = raw.get("tax_owed")
         mydt = raw.get("multi_year_delinquent_tax")
+        polk = raw.get("polk_tax_search")
         pts_year = _year(pts.get("tax_year")) if isinstance(pts, dict) else None
         to_year = _year(to.get("year")) if isinstance(to, dict) else None
         mydt_year = _year(mydt.get("year")) if isinstance(mydt, dict) else None
+        polk_year = _year(polk.get("tax_year")) if isinstance(polk, dict) else None
         if pts_year is not None:
             source, tax_year = "nc_ptscloud", pts_year
         elif isinstance(to, dict) and (to_year is not None or isinstance(to.get("years_delinquent"), (int, float))):
@@ -162,6 +165,12 @@ def enrich_tax_aging(listings: Iterable[Listing], today: Optional[date] = None) 
             # existing anywhere, with zero new per-county code: tax_year_status(raw, ...) below
             # already handles it the same way it handles every other tax-ish block.
             source, tax_year = "multi_year_delinquent_tax", mydt_year
+        elif polk_year is not None:
+            # Polk's own delinquent-tax search (polk_tax.py) names a tax_year per record but has
+            # no balance/years-list shape of its own -- tax_year_status() reads it the same special
+            # way it reads nc_ptscloud's scalar tax_year (enrichment_tax_owed.py), so it is safe to
+            # trigger on here too, lowest priority since a single named year is its only signal.
+            source, tax_year = "polk_tax_search", polk_year
         else:
             continue  # no real measurement this run -- leave whatever's there alone
 

@@ -2,12 +2,16 @@
 + absentee flags + county building PHOTOS that were deferred when the
 lrcpwa.ncptscloud.com API rate-limited during heavy same-day testing, then
 recomputes the strategy + buyer-match tags (board-wide) and calc/grade (board-
-wide, same as the original). Runs on the committed board (no re-scrape); the
-shell wrapper commits + pushes.
+wide, same as the original). Runs on the committed board (no re-scrape); this
+script commits + pushes its own docs/parcel_photos changes itself now
+(2026-12-22, see publish() below) -- the shell wrapper no longer does.
 
-Board-writer — the wrapper guards against running while the weekly/merge is
-active. Safe + idempotent: lrcpwa skips leads that already have an address,
-photos skip files already on disk.
+Board-writer — the final patch_existing_rows() write takes its own short lock
+(2026-12-22), so it still queues behind a genuinely exclusive-mode operation
+(the full weekly crawl, a load_board/write_artifact-era job) at the moment it
+writes, without holding anything during the lookups above it. Safe +
+idempotent: lrcpwa skips leads that already have an address, photos skip
+files already on disk.
 
 BOARD I/O REWRITE (2026-10-01, same pattern as sos_agent_refresh.py's/
 patch_vision_gemini.py's 2026-09-30 rewrites and _dq_common.run_apply()'s
@@ -124,6 +128,10 @@ from __future__ import annotations
 
 import asyncio
 import copy
+import fcntl
+import os
+import subprocess
+import time
 from pathlib import Path
 
 from foreclosure_scraper.models import Listing
@@ -232,22 +240,116 @@ def _diff_row(li: Listing, before_scalars: dict, before_raw: dict | None) -> dic
     return update or None
 
 
+def _git(*args: str, timeout: float = 120) -> tuple[int, str]:
+    try:
+        p = subprocess.run(["git", "-C", str(REPO), *args], capture_output=True, text=True,
+                           timeout=timeout)
+        return p.returncode, (p.stdout + p.stderr).strip()
+    except subprocess.TimeoutExpired:
+        return 124, f"git {args[0]} timed out after {int(timeout)}s"
+
+
+def _abort_stuck_rebase() -> None:
+    gitdir = REPO / ".git"
+    if (gitdir / "rebase-merge").exists() or (gitdir / "rebase-apply").exists():
+        _git("rebase", "--abort")
+
+
+def publish(message: str) -> tuple[str, str]:
+    """Commit and push docs/parcel_photos -- the one git-tracked artifact this script still
+    produces (2026-12-22) now that its board write goes straight to board.db, which is
+    gitignored. Same split as sos_agent_refresh.py's publish(): the commit and the rebase
+    rewrite the working tree and run under git_commit_lock; the fetch and push do not need it.
+    """
+    from foreclosure_scraper.verification.ledger import _board_payload_dirty
+    from foreclosure_scraper.web_artifact import BoardLockBusy, git_commit_lock
+
+    wait = float(os.environ.get("LRCPWA_GIT_LOCK_WAIT", "600"))
+    committed = False
+    try:
+        with git_commit_lock(REPO, owner="lrcpwa_refresh.git", wait=wait, max_runtime=900):
+            _git("add", "--", "docs/parcel_photos")
+            rc, _ = _git("diff", "--cached", "--quiet", "--", "docs/parcel_photos")
+            if rc != 0:
+                rc, out = _git("commit", "-q", "-m", message, "--", "docs/parcel_photos")
+                if rc != 0:
+                    return "commit_failed", out[-400:]
+                committed = True
+    except BoardLockBusy as exc:
+        return "push_failed", f"git step skipped, board lock busy: {str(exc)[:300]}"
+
+    _git("fetch", "-q", "origin", "main", timeout=float(os.environ.get("LRCPWA_GIT_FETCH_TIMEOUT", "600")))
+    rc, ahead = _git("rev-list", "--count", "origin/main..HEAD")
+    if not committed and rc == 0 and ahead.strip() == "0":
+        return "unchanged", "no new photos and nothing unpushed"
+
+    last = ""
+    for attempt in range(3):
+        try:
+            with git_commit_lock(REPO, owner="lrcpwa_refresh.rebase", wait=wait, max_runtime=900):
+                if _board_payload_dirty(REPO):
+                    last = "skipped rebase: board payload has other uncommitted changes right now"
+                else:
+                    rc, out = _git("pull", "--rebase", "--autostash", "-q", "origin", "main",
+                                   timeout=float(os.environ.get("LRCPWA_GIT_FETCH_TIMEOUT", "600")))
+                    if rc != 0:
+                        last = f"pull --rebase failed: {out[-300:]}"
+                    _abort_stuck_rebase()
+        except BoardLockBusy as exc:
+            last = f"board lock busy for the rebase: {str(exc)[:200]}"
+        rc, out = _git("push", "origin", "main",
+                       timeout=float(os.environ.get("LRCPWA_GIT_PUSH_TIMEOUT", "300")))
+        if rc == 0:
+            _, sha = _git("rev-parse", "--short", "HEAD")
+            return "pushed", sha
+        last = out[-300:]
+        print(f"push attempt {attempt + 1} failed: {last[:160]}", flush=True)
+        time.sleep(float(os.environ.get("LRCPWA_GIT_RETRY_SLEEP", "20")) * (attempt + 1))
+    return "push_failed", last
+
+
 def main() -> int:
-    # THE LOCK, held across the streaming read -> lrcpwa enrichment -> recompute -> patch.
-    #
-    # Reentrant: scripts/lrcpwa_refresh.sh already holds it when it invokes this
-    # script and passes it down through FORECLOSURE_BOARD_LOCK_HELD, so this
-    # acquire is a no-op there. It matters when the pass is run by hand.
+    # NO BOARD LOCK HERE (2026-12-22; used to be held across the whole streaming read ->
+    # lrcpwa network lookups -> recompute -> patch span, the same bug this session
+    # just fixed in patch_vision_gemini.py -- see that script's own 2026-12-22 note.
+    # The lookups below (enrich_lrcpwa_parcel/enrich_lrcpwa_photo, rate-limited
+    # external API calls) need no board lock at all; only _run()'s own final
+    # patch_existing_rows() call takes one now, scoped to just that write.
     #
     # This is the job that got reverted on 2026-08-10: 1,064 parcels resolved,
     # 343 county values, 410 absentee tags, published — and then overwritten by
-    # the 09:30 vision job writing back the board it had loaded at 09:33.
+    # the 09:30 vision job writing back the board it had loaded at 09:33. That
+    # incident predates the board_db cutover: it was a load_board() ->
+    # write_artifact() race, which patch_existing_rows()'s indexed UPDATE (once
+    # board.db routes it) is not exposed to the same way.
+    #
+    # RUN_LOCK below is a SEPARATE, narrower guard than the board lock above: it only
+    # stops two lrcpwa_refresh runs from overlapping each other (a ~55min pass could
+    # still be going when the next scheduled run fires). scripts/lrcpwa_refresh.sh used
+    # to get this for free as a side effect of board_lock_acquire() wrapping the whole
+    # run -- now that the board lock is gone from here, this replaces that side effect
+    # directly, the same way sos_agent_refresh.py's own RUN_LOCK does (flock(1) the
+    # shell command doesn't exist on macOS, but Python's fcntl.flock() does).
+    # Computed from REPO at call time, not a module-level constant, so a test that
+    # points REPO at a scratch repo (see tests/test_lrcpwa_refresh_patch_integration.py)
+    # never touches this real repo's own logs/ directory.
+    run_lock = REPO / "logs" / ".lrcpwa_refresh.lock"
+    run_lock.parent.mkdir(parents=True, exist_ok=True)
+    fh = open(run_lock, "a+")
     try:
-        with board_lock(REPO, owner="lrcpwa_refresh.py"):
-            return _run()
-    except BoardLockBusy as exc:
-        print(f"{exc} — skipping this pass.", flush=True)
+        fcntl.flock(fh.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        print("another lrcpwa_refresh run holds logs/.lrcpwa_refresh.lock, skipping",
+              flush=True)
         return 0
+    try:
+        fh.seek(0)
+        fh.truncate()
+        fh.write(f"{os.getpid()}\n")
+        fh.flush()
+        return _run()
+    finally:
+        fcntl.flock(fh.fileno(), fcntl.LOCK_UN)
 
 
 def _run() -> int:
@@ -346,10 +448,28 @@ def _run() -> int:
               flush=True)
         return 0
 
-    stats = patch_existing_rows(patches, {"notes": "scheduled land-records refresh"}, docs_dir=DOCS)
-    print(f"wrote board | patched {stats['applied']}/{len(patches)} rows "
-          f"(existing board: {stats['existing']:,}) | addr={a_addr}(+{a_addr - b_addr}) "
-          f"real_photos={photos_after}", flush=True)
+    # Scoped to just this call (2026-12-22) -- not the read/lookup phase above. See
+    # main()'s note and patch_vision_gemini.py's identical 2026-12-22 restructuring.
+    try:
+        with board_lock(REPO, owner="lrcpwa_refresh.py"):
+            stats = patch_existing_rows(patches, {"notes": "scheduled land-records refresh"},
+                                        docs_dir=DOCS)
+        print(f"wrote board | patched {stats['applied']}/{len(patches)} rows "
+              f"(existing board: {stats['existing']:,}) | addr={a_addr}(+{a_addr - b_addr}) "
+              f"real_photos={photos_after}", flush=True)
+    except BoardLockBusy as exc:
+        # The board write lost a short race against an exclusive-mode operation. The lrcpwa
+        # lookups already ran and any photos are already on disk (publish() below still
+        # commits+pushes those); the un-landed address/value/tag patches are not cached --
+        # the same rows are still targets (missing street_address) next run.
+        print(f"{exc} — {len(patches)} computed patch(es) not applied this run "
+              f"(photos already fetched are not lost; the metadata patches are, the targeted "
+              f"rows stay targets next run) | addr={a_addr}(+{a_addr - b_addr}) "
+              f"real_photos={photos_after}", flush=True)
+
+    result, detail = publish(
+        f"Scheduled land-records refresh: lrcpwa addresses/values/photos + tags")
+    print(f"git: {result} {detail}", flush=True)
     return 0
 
 

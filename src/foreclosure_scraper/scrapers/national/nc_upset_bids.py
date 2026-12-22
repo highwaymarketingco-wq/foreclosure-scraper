@@ -128,6 +128,19 @@ COUNTY_UPSET_PAGES: tuple[tuple[str, str, str], ...] = (
         _RUTHERFORD_BASE
         + "outside_law_(kania_law_firm)_current_and_upcoming_foreclosure_sale_dates.php",
     ),
+    # Added 2026-12-22 (WNC footprint zero-coverage follow-up). Live-confirmed plain
+    # HTTP, no login: Gaston has a real current listing as of this date; McDowell and
+    # Henderson are real, correctly-shaped CivicPlus pages that are currently empty
+    # ("no sales scheduled" / "next sale date: to be determined") -- kept anyway since
+    # the parser only has to be listed once and will pick up real rows the moment either
+    # county posts one.
+    ("Gaston", "NC", "https://www.gastongov.com/669/Tax-Foreclosure-Sales"),
+    (
+        "McDowell", "NC",
+        "https://mcdowellnc.gov/departments/tax-collections/"
+        "tax-foreclosures/upcoming-tax-foreclosure-sales",
+    ),
+    ("Henderson", "NC", "https://www.hendersoncountync.gov/2621/Tax-Foreclosure-Sales"),
 )
 
 # --- shared text helpers ---------------------------------------------------

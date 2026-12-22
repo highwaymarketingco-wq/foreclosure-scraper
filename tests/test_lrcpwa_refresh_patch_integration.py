@@ -222,3 +222,59 @@ def test_nothing_to_patch_on_a_board_lrcpwa_and_recompute_both_leave_alone(scrat
     before = (docs / "listings.json").read_bytes()
     assert lr.main() == 0
     assert (docs / "listings.json").read_bytes() == before
+
+
+def test_main_holds_no_lock_during_the_network_lookup_phase(scratch_repo, monkeypatch):
+    """2026-12-22: main() used to hold the board lock across the whole streaming read ->
+    lrcpwa network lookups -> recompute -> patch span (the same bug this session fixed in
+    patch_vision_gemini.py). Assert directly, from inside the fake lookups, that nothing is
+    holding the lock while they run -- only the final write should take it."""
+    docs = scratch_repo / "docs"
+    _seed_board(docs)
+    monkeypatch.setattr(sys, "argv", ["lrcpwa_refresh.py"])
+    lock_dir = wa.board_lock_dir(scratch_repo)
+    seen = {"checked": False}
+
+    async def _checking_fake_parcel(listings):
+        seen["checked"] = True
+        assert not lock_dir.exists(), "board lock is held during the lrcpwa lookup phase"
+        return await _fake_enrich_lrcpwa_parcel(listings)
+
+    async def _checking_fake_photo(listings):
+        assert not lock_dir.exists(), "board lock is held during the lrcpwa lookup phase"
+        return await _fake_enrich_lrcpwa_photo(listings)
+
+    monkeypatch.setattr(lr, "enrich_lrcpwa_parcel", _checking_fake_parcel)
+    monkeypatch.setattr(lr, "enrich_lrcpwa_photo", _checking_fake_photo)
+
+    assert lr.main() == 0
+    assert seen["checked"], "the fake lookup was never actually exercised by this test"
+
+
+def test_write_skips_cleanly_when_the_lock_is_busy_and_nothing_is_lost_to_a_crash(
+        scratch_repo, monkeypatch, capsys):
+    """Another process holding the lock at write time must not crash main() -- it should print
+    a clear message and return 0, leaving the same rows as targets for the next run (nothing
+    patched, nothing corrupted). board_lock() is reentrant within one process (keyed by PID, for
+    the shell-wrapper hand-off case), so a same-process nested acquire can't stand in for "a
+    different process holds it" -- stub the call at its actual use site instead."""
+    docs = scratch_repo / "docs"
+    _seed_board(docs)
+    monkeypatch.setattr(sys, "argv", ["lrcpwa_refresh.py"])
+
+    import contextlib
+
+    @contextlib.contextmanager
+    def _always_busy(*a, **kw):
+        raise wa.BoardLockBusy(Path("fake-lock"), 999999, "other_writer")
+        yield  # pragma: no cover - unreachable, satisfies the generator protocol
+
+    monkeypatch.setattr(lr, "board_lock", _always_busy)
+
+    before = (docs / "listings.json").read_bytes()
+    rc = lr.main()
+    assert rc == 0
+    out = capsys.readouterr().out
+    assert "is held by pid" in out and "not applied this run" in out
+    # the write never landed: the board on disk is byte-identical to before this run
+    assert (docs / "listings.json").read_bytes() == before
