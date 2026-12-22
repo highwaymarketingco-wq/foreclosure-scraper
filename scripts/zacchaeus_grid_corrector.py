@@ -36,6 +36,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sqlite3
 import sys
 from datetime import datetime
@@ -52,6 +53,32 @@ SLUG = "law_firms.zacchaeus"
 # Only these fields are ever patched on an existing row -- the volatile set this source's
 # own live grid genuinely re-reports every run; never an identity field.
 _PATCH_FIELDS = ("sale_date", "upset_bid_deadline", "opening_bid", "auction_status")
+
+# A town's county is a fixed geographic fact, so a muni-office reading with no county-office
+# sibling in a given fetch can still be resolved without guessing -- confirmed against every
+# "Town of X" / "City of X" tax_office string in data/zacchaeus_grid_2026-12-22.json. Left out
+# deliberately: Maxton, which lies mostly in Robeson County but partly in Scotland County --
+# for a town that spans counties this map must never guess; leave it to fresh_listings()'s
+# sibling-backfill (if a county-office row for the same parcel appears in the same fetch) or
+# to `unresolved` otherwise.
+_MUNICIPALITY_COUNTY = {
+    "laurinburg": "Scotland",
+    "lumberton": "Robeson",
+    "columbia": "Tyrrell",
+    "dobbins heights": "Richmond",
+    "ellerbe": "Richmond",
+    "roper": "Washington",
+    "williamston": "Martin",
+}
+
+
+def _muni_county(office: str | None) -> str | None:
+    """'City of Laurinburg' / 'Town of Williamston' -> its county, or None (not in the map,
+    or deliberately excluded because the town spans more than one county)."""
+    m = re.match(r"^\s*(?:city|town)\s+of\s+(.+?)\s*$", str(office or ""), re.I)
+    if not m:
+        return None
+    return _MUNICIPALITY_COUNTY.get(m.group(1).strip().casefold())
 
 
 def _normalize_parcel(p: str | None) -> str:
@@ -111,16 +138,26 @@ def fresh_listings(rows: list[dict]) -> tuple[list[Listing], list[dict]]:
     out: list[Listing] = []
     for li, row in parsed:
         key = _normalize_parcel(li.parcel_id)
+        office = row.get("tax_office") or row.get("office")
         if not li.county:
             backfilled = county_by_parcel.get(key)
             if backfilled:
-                office = row.get("tax_office") or row.get("office")
                 county_office = seen_parcels.get(key)
                 pairs.append({"parcel_id": li.parcel_id, "resolved_county": backfilled,
                              "county_office": county_office, "muni_office": office})
                 li.county = backfilled
+            else:
+                # no sibling in THIS fetch -- a town's county is still a fixed geographic
+                # fact for every town this firm lists except one that spans counties
+                # (_MUNICIPALITY_COUNTY's own docstring), so try the static map before
+                # giving up and reporting it unresolved.
+                by_map = _muni_county(office)
+                if by_map:
+                    pairs.append({"parcel_id": li.parcel_id, "resolved_county": by_map,
+                                 "county_office": None, "muni_office": office})
+                    li.county = by_map
         else:
-            seen_parcels[key] = row.get("tax_office") or row.get("office")
+            seen_parcels[key] = office
         out.append(li)
     return out, pairs
 
