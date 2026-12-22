@@ -15,7 +15,8 @@ SCRAPERS_TO_RUN = [
     "national.zillow_bulk",
     "national.zillow_foreclosures",
     "national.fannie_homepath",
-    "national.hud_homestore",
+    # national.hud_homestore permanently excluded by the owner (2026-12-22, unregistered/
+    # unscheduled -- see docs/handoff/standing_ingest_design_2026-12-22.md).
     "national.freddie_homesteps",
     "national.hubzu",
     "national.xome",

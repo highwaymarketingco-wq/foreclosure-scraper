@@ -166,7 +166,8 @@ TIER2_LOCAL = (
     "city_websites.search",
     "national.fannie_homepath",
     "national.freddie_homesteps",
-    "national.hud_homestore",
+    # national.hud_homestore permanently excluded by the owner (2026-12-22, unregistered/
+    # unscheduled -- see docs/handoff/standing_ingest_design_2026-12-22.md).
     # Long-shot probes (mostly 0, no cost to retry)
     "national.zillow_foreclosures",
     "national.zillow_bulk",
