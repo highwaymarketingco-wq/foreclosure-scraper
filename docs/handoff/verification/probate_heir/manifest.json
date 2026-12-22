@@ -3,76 +3,78 @@
  "counts": {
   "confirmed": 1128,
   "refuted": 3,
-  "rows": 2438,
+  "rows": 2488,
   "stale": 300,
-  "unconfirmed": 1007,
+  "unconfirmed": 1057,
   "wall": 0
  },
- "generated_at": "2026-12-22T00:37:34Z",
+ "generated_at": "2026-12-22T01:40:36Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-22T00:37:34Z",
+  "at": "2026-12-22T01:40:36Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
   "recheck_only": false,
   "requests": {
-   "errors": {},
+   "errors": {
+    "www.courtlistener.com": 5
+   },
    "requests": {
     "devsvcs.gastonianc.gov": 232,
-    "gis.buncombecounty.org": 10,
+    "gis.buncombecounty.org": 20,
     "gis.gastoncountync.gov": 50,
-    "gis.rutherfordcountync.gov": 39,
+    "gis.rutherfordcountync.gov": 43,
     "gisweb.hendersoncountync.gov": 1,
-    "maps.wake.gov": 1,
-    "portal-nc.tylertech.cloud": 35,
-    "registerofdeeds.buncombenc.gov": 98,
-    "roster:74.218.167.200": 1,
+    "meckgis.mecklenburgcountync.gov": 5,
+    "portal-nc.tylertech.cloud": 28,
+    "registerofdeeds.buncombenc.gov": 100,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
     "roster:cherokee-so-sc.zuercherportal.com": 1,
+    "roster:guilfordcountysheriff.policetocitizen.com": 1,
     "roster:laurens-911-sc.zuercherportal.com": 1,
     "roster:lexingtonsheriffsc.policetocitizen.com": 1,
     "roster:morgantonpdnc.policetocitizen.com": 1,
     "roster:oconee-so-sc.zuercherportal.com": 1,
     "roster:onlineservices.cabarruscounty.us": 1,
+    "roster:p2c.lincolnsheriff.org": 1,
     "roster:pickens-so-sc.zuercherportal.com": 1,
     "roster:rowancountync.policetocitizen.com": 1,
-    "roster:tepsweb.cityofgastonia.com": 1,
     "roster:union-so-sc.zuercherportal.com": 1,
     "services.nconemap.gov": 49,
     "services1.arcgis.com": 45,
     "tax.buncombenc.gov": 2,
     "vt.ncsbe.gov": 9,
-    "www.courtlistener.com": 2
+    "www.courtlistener.com": 41
    }
   },
   "result": {
    "checked": 50,
    "unconfirmed": 50
   },
-  "seconds": 1469,
+  "seconds": 3128,
   "selection": {
    "applies": 2596,
-   "due_new": 215,
-   "not_due_retry": 952,
+   "due_new": 165,
+   "not_due_retry": 1002,
    "not_due_ttl": 1429
   },
   "source": null,
   "tier": null
  },
- "rows": 2438,
+ "rows": 2488,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 3009176,
+   "bytes": 3088200,
    "file": "000.json",
-   "rows": 2438,
-   "sha256": "274c7107e4ed6b53c55a1dda042143e75ee6c84b26ab3e348fd552d958bdf9a8"
+   "rows": 2488,
+   "sha256": "d45836dbec4763bd7ad95858dec78b557807b3ef8e3691e043fdf6bd99f12022"
   }
  ],
  "signal": "probate_heir",

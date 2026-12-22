@@ -1,77 +1,81 @@
 {
  "buckets": 1,
  "counts": {
-  "confirmed": 100,
-  "refuted": 0,
-  "rows": 100,
-  "stale": 0,
+  "confirmed": 148,
+  "refuted": 1,
+  "rows": 150,
+  "stale": 1,
   "unconfirmed": 0,
   "wall": 0
  },
- "generated_at": "2026-12-22T00:37:34Z",
+ "generated_at": "2026-12-22T01:40:36Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-22T00:37:34Z",
+  "at": "2026-12-22T01:40:36Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
   "recheck_only": false,
   "requests": {
-   "errors": {},
+   "errors": {
+    "www.courtlistener.com": 5
+   },
    "requests": {
     "devsvcs.gastonianc.gov": 232,
-    "gis.buncombecounty.org": 10,
+    "gis.buncombecounty.org": 20,
     "gis.gastoncountync.gov": 50,
-    "gis.rutherfordcountync.gov": 39,
+    "gis.rutherfordcountync.gov": 43,
     "gisweb.hendersoncountync.gov": 1,
-    "maps.wake.gov": 1,
-    "portal-nc.tylertech.cloud": 35,
-    "registerofdeeds.buncombenc.gov": 98,
-    "roster:74.218.167.200": 1,
+    "meckgis.mecklenburgcountync.gov": 5,
+    "portal-nc.tylertech.cloud": 28,
+    "registerofdeeds.buncombenc.gov": 100,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
     "roster:cherokee-so-sc.zuercherportal.com": 1,
+    "roster:guilfordcountysheriff.policetocitizen.com": 1,
     "roster:laurens-911-sc.zuercherportal.com": 1,
     "roster:lexingtonsheriffsc.policetocitizen.com": 1,
     "roster:morgantonpdnc.policetocitizen.com": 1,
     "roster:oconee-so-sc.zuercherportal.com": 1,
     "roster:onlineservices.cabarruscounty.us": 1,
+    "roster:p2c.lincolnsheriff.org": 1,
     "roster:pickens-so-sc.zuercherportal.com": 1,
     "roster:rowancountync.policetocitizen.com": 1,
-    "roster:tepsweb.cityofgastonia.com": 1,
     "roster:union-so-sc.zuercherportal.com": 1,
     "services.nconemap.gov": 49,
     "services1.arcgis.com": 45,
     "tax.buncombenc.gov": 2,
     "vt.ncsbe.gov": 9,
-    "www.courtlistener.com": 2
+    "www.courtlistener.com": 41
    }
   },
   "result": {
    "checked": 50,
-   "confirmed": 50
+   "confirmed": 48,
+   "refuted": 1,
+   "stale": 1
   },
-  "seconds": 1469,
+  "seconds": 3128,
   "selection": {
    "applies": 37364,
-   "due_new": 37314,
-   "not_due_ttl": 50
+   "due_new": 37264,
+   "not_due_ttl": 100
   },
   "source": null,
   "tier": null
  },
- "rows": 100,
+ "rows": 150,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 83880,
+   "bytes": 126714,
    "file": "000.json",
-   "rows": 100,
-   "sha256": "7d1acd0e94a59e472d05f59cfe28342b4e9c8d5e35624612954563e5422fdcb1"
+   "rows": 150,
+   "sha256": "19cb60d6148d3b998201961ae6b0bf9809b2066b585cb431e0dbd738bcc24752"
   }
  ],
  "signal": "vacant_lot",
