@@ -8,32 +8,31 @@
   "unconfirmed": 79,
   "wall": 0
  },
- "generated_at": "2026-12-22T10:53:06Z",
+ "generated_at": "2026-12-22T11:28:30Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-22T10:53:06Z",
+  "at": "2026-12-22T11:28:30Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
   "recheck_only": false,
   "requests": {
    "errors": {
+    "gis.buncombecounty.org": 8,
     "roster:legacyweb.randolphcountync.gov": 1
    },
    "requests": {
     "devsvcs.gastonianc.gov": 232,
-    "gis.berkeleycountysc.gov": 5,
-    "gis.buncombecounty.org": 14,
+    "gis.buncombecounty.org": 18,
     "gis.gastoncountync.gov": 50,
     "gis.rutherfordcountync.gov": 2,
-    "gis.sumter-sc.com": 36,
+    "gis.sumter-sc.com": 40,
     "gisweb.hendersoncountync.gov": 1,
     "laurenscountygis.org": 1,
-    "maps.wake.gov": 3,
-    "meckgis.mecklenburgcountync.gov": 95,
-    "portal-nc.tylertech.cloud": 29,
+    "meckgis.mecklenburgcountync.gov": 102,
+    "portal-nc.tylertech.cloud": 22,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
     "roster:cherokee-so-sc.zuercherportal.com": 1,
@@ -48,8 +47,8 @@
     "roster:union-so-sc.zuercherportal.com": 1,
     "services.nconemap.gov": 8,
     "services1.arcgis.com": 45,
-    "tax.buncombenc.gov": 2,
-    "vt.ncsbe.gov": 9,
+    "tax.buncombenc.gov": 1,
+    "vt.ncsbe.gov": 6,
     "www.courtlistener.com": 2
    }
   },
@@ -57,7 +56,7 @@
    "checked": 50,
    "unconfirmed": 50
   },
-  "seconds": 1176,
+  "seconds": 1490,
   "selection": {
    "applies": 575,
    "due_new": 125,
@@ -78,7 +77,7 @@
    "bytes": 570175,
    "file": "000.json",
    "rows": 452,
-   "sha256": "16632a368ddb53c1044561155ea91625dd9927ff935255eefc05f2748a7264cb"
+   "sha256": "68a2561d79104c9ab35fd639002fc1c62c3244875bf03959c9b58d2740857608"
   }
  ],
  "signal": "foreclosure_sale_list",
