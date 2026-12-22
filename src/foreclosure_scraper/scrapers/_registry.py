@@ -13,6 +13,28 @@ from ..base_scraper import BaseScraper
 
 log = structlog.get_logger()
 
+# Permanently excluded by the owner (2026-12-22; see docs/DPA_LEAD_RULES.md section 0.4
+# "Permanently excluded sources" and CLAUDE.md) -- not a gap, never scheduled, never counted
+# as remaining work. The files stay on disk (so the history and the HUD-shaped board rows
+# already scored stay inspectable) but discover()/_iter_modules() must never import or return
+# a class from them: that is what actually stops them running, since all_scrapers() has no
+# other allowlist/denylist and would otherwise auto-discover every file under scrapers/.
+OWNER_EXCLUDED_MODULES = frozenset({
+    "foreclosure_scraper.scrapers.national.hud_homestore",
+    "foreclosure_scraper.scrapers.national.hud_reac_inspection",
+    "foreclosure_scraper.scrapers.national.hud_section8_contracts",
+})
+
+_logged_exclusions: set[str] = set()
+
+
+def _log_excluded_once(mod_name: str) -> None:
+    if mod_name in _logged_exclusions:
+        return
+    _logged_exclusions.add(mod_name)
+    log.info("registry.owner_excluded_source_skipped", module=mod_name)
+
+
 _PACKAGES = (
     "foreclosure_scraper.scrapers.national",
     "foreclosure_scraper.scrapers.public_notices",
@@ -39,7 +61,11 @@ def _module_names(pkg_name: str):
     for _, name, ispkg in pkgutil.iter_modules(pkg.__path__):
         if ispkg or name.startswith("_"):
             continue
-        yield f"{pkg_name}.{name}"
+        mod_name = f"{pkg_name}.{name}"
+        if mod_name in OWNER_EXCLUDED_MODULES:
+            _log_excluded_once(mod_name)
+            continue
+        yield mod_name
 
 
 def _iter_modules(pkg_name: str):

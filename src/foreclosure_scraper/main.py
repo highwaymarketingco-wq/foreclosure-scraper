@@ -663,7 +663,9 @@ DATELESS_OK_SOURCES = {
     "counties_nc.transylvania_vacant",
     "counties_nc.transylvania_delinquent_tax",
     "counties_nc.mcdowell_probate",
-    "national.hud_homestore",
+    # national.hud_homestore removed: HUD permanently excluded by the owner
+    # (2026-12-22, docs/DPA_LEAD_RULES.md 0.4) -- the registry now refuses to
+    # discover/import the module at all, so this allowlist entry was dead weight.
     "national.fannie_homepath",
     "national.homepath_json",                    # newer Fannie HomePath JSON API (alt to fannie_homepath above); no sale date
     "national.freddie_homesteps",
@@ -1078,8 +1080,8 @@ DATELESS_OK_SOURCES = {
     "counties_sc.darlington_delinquent_tax",      # Darlington delinquent-tax sale list (dateless)
     "national.gsa_realproperty",                  # GSA real-property disposal (no auction date until scheduled)
     "national.servicelink_auction",               # ServiceLink auction inventory (pre-schedule, dateless)
-    "national.hud_reac_inspection",               # HUD REAC failing-inspection multifamily (no sale date)
-    "national.hud_section8_contracts",            # HUD Section-8 contract-expiry multifamily (no sale date)
+    # national.hud_reac_inspection / national.hud_section8_contracts removed: HUD
+    # permanently excluded by the owner (2026-12-22, docs/DPA_LEAD_RULES.md 0.4).
     "counties_nc.rutherford_tax",                 # NC tax-foreclosure (dateless in-rem/upset rows) — leak fix
     "counties_nc.rutherford_foreclosure",         # Rutherford in-office + Kania tax-foreclosure docket (soft/upset dates)
     "counties_nc.nc_county_tax_foreclosure",      # NC Gaston/McDowell/Rutherford tax-foreclosure + upset-bid

@@ -58,7 +58,6 @@ from foreclosure_scraper.enrichment_property_kind import enrich_property_kind  #
 from foreclosure_scraper.enrichment_fhfa_value import enrich_fhfa_value  # noqa: E402
 from foreclosure_scraper.enrichment_title_risk import enrich_title_risk  # noqa: E402
 from foreclosure_scraper.enrichment_dew_liens import enrich_dew_liens  # noqa: E402
-from foreclosure_scraper.enrichment_hud_reac_address import enrich_hud_reac_address  # noqa: E402
 from foreclosure_scraper.enrichment_resolve_name_to_property import enrich_resolve_name_to_property  # noqa: E402
 from foreclosure_scraper.enrichment_tax_owed import enrich_tax_owed  # noqa: E402
 from foreclosure_scraper.enrichment_court_owner_verify import enrich_court_owner_verify  # noqa: E402
@@ -84,8 +83,10 @@ NEW_SOURCES = {
     # net-new + recovered sources (2026-06-25 pm): fixed CourtListener lift-stay,
     # HUD multifamily (REAC + Section8), Charleston MIE, + dormant-but-healthy
     # county sources that scrape fine but were never surfaced + DATELESS leak fixes.
-    "national.courtlistener_adversary", "national.hud_reac_inspection",
-    "national.hud_section8_contracts", "counties_sc.charleston_mie",
+    "national.courtlistener_adversary",
+    # national.hud_reac_inspection / national.hud_section8_contracts removed:
+    # HUD permanently excluded by the owner (2026-12-22, docs/DPA_LEAD_RULES.md 0.4).
+    "counties_sc.charleston_mie",
     "counties_sc.sc_rod_acclaim", "counties_nc.cleveland_tax",
     "counties_sc.sc_state_tax_lien",
     # net-new coastal NC + newspapers (2026-06-25 eve)
@@ -216,11 +217,10 @@ async def _resolve(existing: list[Listing], cfg) -> list[Listing]:
             print(f"  {name}: {r if isinstance(r, dict) else 'ok'}")
         except Exception as e:  # noqa: BLE001
             print(f"  {name}: ERROR {str(e)[:80]}")
-    # HUD REAC complex name -> real street + lat/lng (before geocode/parcel so the
-    # filled geo unlocks the GIS chain), then the standard address chain.
+    # hud_reac_address step removed: HUD permanently excluded by the owner (2026-12-22,
+    # docs/DPA_LEAD_RULES.md 0.4) -- no HUD rows reach this merge any more to address-resolve.
     import os as _os0
     _FAST = _os0.environ.get("MERGE_FAST") == "1"
-    await _step("hud_reac_address", enrich_hud_reac_address(merged))  # ONE bulk query, safe
     # NC PTS Cloud land-records: parcel# -> situs address + assessed value for the
     # Henderson/Rutherford/Burke delinquent-tax leads (they land with no address).
     # Reliable Azure-hosted JSON API (not the flaky county GIS), so it runs even in

@@ -113,10 +113,23 @@ applies today:
 - **Subtype → listing_type mapping** (SC Public Index, (B) above): re-derive `listing_type`
   from `raw['sc_public_index']['subtype']` when present, rather than trusting whatever the
   shard's row already carries — the same `charleston_lane()`-based 3-way split (B) added.
-- **HUD exclusion**: any row whose source is `national.hud_homestore` is dropped outright and
-  logged with reason `"excluded source (HUD)"`, matching the live `daily_api_refresh.py`
-  exclusion — belt-and-suspenders in case a stale shard ever carries one (today's does not;
-  HUD is unregistered everywhere, confirmed this session).
+- **HUD exclusion, corrected**: an earlier version of this bullet said HUD was "unregistered
+  everywhere" — wrong, found later the same day. There are THREE HUD sources, not one
+  (`national.hud_homestore`, `national.hud_reac_inspection`, `national.hud_section8_contracts`),
+  and 978 rows from them were already on the board (excluding `hud_homestore` from two
+  on-demand scripts earlier today did not stop the full engine from scraping any of the
+  three — `scrapers/_registry.py:discover()` auto-discovers every file under `scrapers/` with
+  no allowlist). The real fix landed in the registry itself, not just here:
+  `scrapers/_registry.py` now has `OWNER_EXCLUDED_MODULES` (the three HUD module names, with a
+  comment citing `docs/DPA_LEAD_RULES.md` 0.4), and `discover()`/`_iter_modules()` skip them
+  and log once — the scraper files stay on disk but are never imported or run. **HUD records
+  must never become board rows via this ingest path either**: any shard row whose source
+  starts with `national.hud_` is dropped outright and logged with reason `"excluded source
+  (HUD, owner-permanent)"`, independent of and in addition to the registry fix — a hand-off
+  shard is read from a stored file, not live-discovered, so it needs its own check rather than
+  relying on the registry to ever see it. The existing 978 already-landed rows were held
+  (`not_a_lead_reason="HUD source, excluded by owner"`, scored out of both lanes) rather than
+  deleted; whether to delete them is still the owner's call.
 - **list_price / retail sources** (the opening_bid-is-really-a-list-price fix, and the newer
   `board_category="bank_owned"` convention): for a shard source in the known retail/REO set
   (`RETAIL_PRICE_SOURCES`, plus `reo.vrm_va_reo`/`national.fannie_homepath`/`homepath_json`/
