@@ -18,7 +18,9 @@ from backfill_lien_stack_boardwide import (  # noqa: E402
     _already_screened, process_chunk, screen_listings,
 )
 from foreclosure_scraper.models import Listing, ListingType  # noqa: E402
-from foreclosure_scraper.web_artifact import BoardLockBusy  # noqa: E402
+from foreclosure_scraper.web_artifact import (  # noqa: E402
+    BoardLockBusy, patch_existing_rows, write_artifact,
+)
 
 
 def _lien_row(name, county="Gaston", amt=25000.0, raw_extra=None):
@@ -48,8 +50,14 @@ def test_match_gets_stamped_matched_true_and_liens_patch():
     assert stats["matched"] == 1
     assert stats["stamped"] == 2  # both rows considered, both get the screening stamp
     patch = patches[keys[id(subj)]]
-    assert patch["lien_stack_screened"]["matched"] is True
-    assert any(x["source"] == "sc_state_tax_lien" for x in patch["liens"])
+    # 2026-12-22: must be nested under "raw" -- patch_existing_rows() (both the file and
+    # board_db implementations) merges a patch's "raw" sub-key into the row's raw dict and
+    # sets any OTHER key as a bogus TOP-LEVEL record field instead. A bare
+    # {"lien_stack_screened": ...} landed exactly that way on VM3's real board (43,362 rows)
+    # before this was caught: never visible to raw.get("lien_stack_screened") on reread.
+    assert set(patch) == {"raw"}
+    assert patch["raw"]["lien_stack_screened"]["matched"] is True
+    assert any(x["source"] == "sc_state_tax_lien" for x in patch["raw"]["liens"])
 
 
 def test_no_tax_lien_rows_still_stamps_screened_none_found():
@@ -60,8 +68,9 @@ def test_no_tax_lien_rows_still_stamps_screened_none_found():
     assert stats["matched"] == 0
     assert stats["stamped"] == 1
     key = next(iter(patches))
-    assert patches[key]["lien_stack_screened"]["matched"] is False
-    assert "liens" not in patches[key]  # nothing to carry when there's no real match
+    assert set(patches[key]) == {"raw"}
+    assert patches[key]["raw"]["lien_stack_screened"]["matched"] is False
+    assert "liens" not in patches[key]["raw"]  # nothing to carry when there's no real match
 
 
 def test_already_screened_rows_excluded_from_patches():
@@ -104,6 +113,49 @@ def test_liens_from_other_enrichers_does_not_count_as_screened():
 def test_already_screened_detection_uses_only_its_own_stamp():
     assert _already_screened({"lien_stack_screened": {"matched": False}}) is True
     assert _already_screened({}) is False
+
+
+def test_screen_listings_patch_actually_lands_in_raw_on_a_real_board_db(monkeypatch, tmp_path):
+    """2026-12-22 regression: screen_listings()'s own output dict shape passed every unit test
+    above even while bona fide BROKEN, because those tests only inspect screen_listings()'s
+    return value, never feed it through a real patch_existing_rows(). This round-trips a real
+    match through the actual BOARD_DB-routed merge (board_db.patch_existing_rows(), the one
+    VM3 runs) the way process_chunk() really calls it, and would have caught the missing
+    "raw" wrapper that landed lien_stack_screened/liens as bogus top-level fields on 43,362
+    real VM3 rows before this was caught."""
+    from foreclosure_scraper import board_db
+
+    monkeypatch.delenv(board_db.ENV, raising=False)
+    board_db._BOUND_CACHE.clear()
+    board_db._SEEN_SEQ.clear()
+    # Distinct source_url: neither row has a parcel_id/street_address/case_number, so without
+    # this both would fall back to the SAME "url:..." dedupe_key() and collapse into one row.
+    lien = _lien_row("JOHN ADAM SMITH")
+    lien.source_url = "u-lien"
+    subj = _subject("JOHN ADAM SMITH")
+    subj.source_url = "u-subj"
+    docs = tmp_path / "docs"
+    docs.mkdir()
+    write_artifact([lien, subj], {"notes": "seed"}, docs_dir=docs)
+
+    db = tmp_path / "board.db"
+    monkeypatch.setenv(board_db.ENV, str(db))
+    board_db.import_from_docs(docs, db)
+
+    listings = [lien, subj]
+    keys = {id(lien): lien.dedupe_key(), id(subj): subj.dedupe_key()}
+    patches, _ = screen_listings(listings, keys)
+    try:
+        patch_existing_rows(patches, {"job": "test"}, docs_dir=docs)
+        rows = {r["source"]: r for r in board_db.iter_records()}  # lien vs subj: same defendant
+    finally:
+        board_db._BOUND_CACHE.clear()
+        board_db._SEEN_SEQ.clear()
+
+    subj_row = rows["x"]
+    assert "lien_stack_screened" not in subj_row            # never a top-level field
+    assert subj_row["raw"]["lien_stack_screened"]["matched"] is True
+    assert any(x["source"] == "sc_state_tax_lien" for x in subj_row["raw"]["liens"])
 
 
 def _install_single_row_board(monkeypatch, tmp_path, owner="JANE DOE"):

@@ -96,10 +96,18 @@ def screen_listings(listings: list[Listing], keys: dict[int, str]) -> tuple[dict
         if has_real_lien:
             matched += 1
         stamp = {"checked_at": now, "matched": has_real_lien, "version": 1}
-        patch: dict = {"lien_stack_screened": stamp}
+        # FIXED 2026-12-22: patch_existing_rows() (web_artifact.py and its board_db twin)
+        # merges a patch's "raw" sub-key into the row's raw dict; any OTHER key in the patch
+        # is set as a TOP-LEVEL record field instead. A bare {"lien_stack_screened": stamp}
+        # landed lien_stack_screened (and liens, for matched rows) as bogus top-level JSON
+        # keys sibling to "raw" -- never seen by raw.get("lien_stack_screened") on reread, so
+        # _already_screened() never recognized a row as done and gap_matrix's credit logic
+        # never saw the stamp either. Caught live on VM3 after chunk 1 (43,362 rows) landed
+        # this way -- those rows were cleaned up and will be re-screened correctly.
+        raw_patch: dict = {"lien_stack_screened": stamp}
         if has_real_lien:
-            patch["liens"] = raw.get("liens")
-        patches[keys[id(li)]] = patch
+            raw_patch["liens"] = raw.get("liens")
+        patches[keys[id(li)]] = {"raw": raw_patch}
     return patches, {"loaded": len(listings), "needing": len(needing),
                       "matched": matched, "stamped": len(patches)}
 
