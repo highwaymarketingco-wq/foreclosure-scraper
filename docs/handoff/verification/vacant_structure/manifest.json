@@ -8,12 +8,12 @@
   "unconfirmed": 19,
   "wall": 0
  },
- "generated_at": "2026-12-22T12:59:03Z",
+ "generated_at": "2026-12-22T13:29:17Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-22T12:59:03Z",
+  "at": "2026-12-22T13:29:16Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
@@ -24,28 +24,20 @@
    },
    "requests": {
     "devsvcs.gastonianc.gov": 232,
-    "gis.berkeleycountysc.gov": 2,
-    "gis.buncombecounty.org": 14,
+    "gis.buncombecounty.org": 15,
     "gis.gastoncountync.gov": 50,
-    "gis.lincolncountync.gov": 11,
-    "gis.nhcgov.com": 8,
     "gis.rutherfordcountync.gov": 2,
     "gis.sumter-sc.com": 3,
     "gisweb.hendersoncountync.gov": 1,
-    "laurenscountygis.org": 5,
-    "maps.wake.gov": 9,
-    "meckgis.mecklenburgcountync.gov": 74,
-    "portal-nc.tylertech.cloud": 31,
+    "laurenscountygis.org": 1,
+    "meckgis.mecklenburgcountync.gov": 92,
+    "portal-nc.tylertech.cloud": 38,
     "roster:anderson-so-sc.zuercherportal.com": 1,
-    "roster:kershaw-so-sc.zuercherportal.com": 1,
     "roster:legacyweb.randolphcountync.gov": 1,
     "roster:lexingtonsheriffsc.policetocitizen.com": 1,
-    "roster:mugshots.spartanburgsheriff.org": 1,
     "roster:pickens-so-sc.zuercherportal.com": 1,
-    "roster:union-so-sc.zuercherportal.com": 1,
-    "roster:www.horrycountysc.gov": 1,
-    "services.nconemap.gov": 8,
-    "services1.arcgis.com": 121,
+    "services.nconemap.gov": 34,
+    "services1.arcgis.com": 69,
     "tax.buncombenc.gov": 2,
     "vt.ncsbe.gov": 9,
     "www.courtlistener.com": 2
@@ -55,7 +47,7 @@
    "checked": 10,
    "unconfirmed": 10
   },
-  "seconds": 1237,
+  "seconds": 1245,
   "selection": {
    "applies": 1745,
    "due_ttl": 10,
@@ -74,7 +66,7 @@
    "bytes": 1569866,
    "file": "000.json",
    "rows": 1745,
-   "sha256": "fb0a3aa9cc35e2f2bbd920858a5e63c35bb5fce020f88c649d7c3b2281bb48d6"
+   "sha256": "482e2c39b20a775c7c7e2d9d422af2a6fa1fcac4a644a95e2146f4336c000628"
   }
  ],
  "signal": "vacant_structure",
