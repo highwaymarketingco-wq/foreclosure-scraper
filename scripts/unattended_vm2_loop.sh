@@ -1,6 +1,10 @@
 #!/bin/bash
-# Unattended Greenville SC comps backfill loop: extract -> ship to VM2 -> match -> apply.
-# Runs without Claude supervision until EXPIRY or a stop condition. Started by hand
+# Unattended SC comps backfill loop: extract -> ship to VM2 -> match -> apply.
+# Runs Greenville first; once its own pool is exhausted (extractor exit 3), moves
+# to York (comps_tight, 80,550 rows, 0.0% coverage per gap_matrix_2026-12-22.json)
+# and stays there (same plain-HTTP comps engine, same unattended_apply_patches.py,
+# just a different county filter -- no new matching/apply logic). Runs without
+# Claude supervision until EXPIRY or a stop condition. Started by hand
 # (nohup + caffeinate); not installed in crontab. Never bypasses the board lock --
 # 2026-12-21: unattended_apply_patches.py now takes board_lock() itself (ordinary,
 # since it only ever calls patch_existing_rows()), so it runs directly, no longer
@@ -18,8 +22,23 @@ MAX_FAILS=3
 MIN_DISK_GB=5
 
 mkdir -p "$STATE_DIR" "$ROOT/logs"
+COUNTY_STATE="$STATE_DIR/county.state"
 
 log() { printf '%s %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$*" >> "$LOG"; }
+
+county() { cat "$COUNTY_STATE" 2>/dev/null || echo "greenville"; }
+extractor_for() {
+  case "$1" in
+    greenville) echo "unattended_extract_greenville.py" ;;
+    york) echo "unattended_extract_york.py" ;;
+  esac
+}
+county_label_for() {
+  case "$1" in
+    greenville) echo "Greenville:SC" ;;
+    york) echo "York:SC" ;;
+  esac
+}
 
 if [ -f "$PIDFILE" ]; then
   OLDPID="$(cat "$PIDFILE" 2>/dev/null)"
@@ -51,22 +70,29 @@ while true; do
   RID="u$(date +%s)"
   CAND="$STATE_DIR/cand_$RID.json"
   PATCHES="$STATE_DIR/patches_$RID.json"
+  CTY="$(county)"
+  LABEL="$(county_label_for "$CTY")"
 
-  log "round $RID: extracting"
-  if ! "$ROOT/.venv/bin/python3.12" "$ROOT/scripts/unattended_extract_greenville.py" "$CAND" >> "$LOG" 2>&1; then
+  log "round $RID: county=$CTY extracting"
+  if ! "$ROOT/.venv/bin/python3.12" "$ROOT/scripts/$(extractor_for "$CTY")" "$CAND" >> "$LOG" 2>&1; then
     RC=$?
     if [ "$RC" -eq 3 ]; then
-      log "round $RID: Greenville exhausted, stopping (not a failure)"
+      if [ "$CTY" = "greenville" ]; then
+        log "round $RID: Greenville exhausted, switching to York"
+        echo "york" > "$COUNTY_STATE"
+        continue
+      fi
+      log "round $RID: York exhausted too, stopping (not a failure)"
       break
     fi
     FAIL_COUNT=$((FAIL_COUNT + 1))
-    log "round $RID: extract FAILED rc=$RC ($FAIL_COUNT/$MAX_FAILS)"
+    log "round $RID: county=$CTY extract FAILED rc=$RC ($FAIL_COUNT/$MAX_FAILS)"
     [ "$FAIL_COUNT" -ge "$MAX_FAILS" ] && { log "3 consecutive failures, stopping"; break; }
     sleep 60
     continue
   fi
 
-  log "round $RID: shipping to VM2"
+  log "round $RID: county=$CTY shipping to VM2"
   if ! scp -i "$SSH_KEY" -o ConnectTimeout=15 "$CAND" "$ROOT/scripts/vm2_comps_runner.py" "$VM2_HOST:/tmp/" >> "$LOG" 2>&1; then
     FAIL_COUNT=$((FAIL_COUNT + 1))
     log "round $RID: scp-out FAILED ($FAIL_COUNT/$MAX_FAILS)"
@@ -76,7 +102,7 @@ while true; do
     continue
   fi
 
-  log "round $RID: matching on VM2"
+  log "round $RID: county=$CTY matching on VM2"
   if ! ssh -i "$SSH_KEY" -o ConnectTimeout=15 "$VM2_HOST" \
       "cd ~/foreclosure-scraper && .venv/bin/python3 /tmp/vm2_comps_runner.py /tmp/cand_$RID.json /tmp/patches_$RID.json" >> "$LOG" 2>&1; then
     FAIL_COUNT=$((FAIL_COUNT + 1))
@@ -88,7 +114,7 @@ while true; do
     continue
   fi
 
-  log "round $RID: pulling patches"
+  log "round $RID: county=$CTY pulling patches"
   if ! scp -i "$SSH_KEY" -o ConnectTimeout=15 "$VM2_HOST:/tmp/patches_$RID.json" "$PATCHES" >> "$LOG" 2>&1; then
     FAIL_COUNT=$((FAIL_COUNT + 1))
     log "round $RID: scp-in FAILED ($FAIL_COUNT/$MAX_FAILS)"
@@ -101,14 +127,14 @@ while true; do
 
   ssh -i "$SSH_KEY" -o ConnectTimeout=15 "$VM2_HOST" "rm -f /tmp/cand_$RID.json /tmp/patches_$RID.json" >> "$LOG" 2>&1
 
-  log "round $RID: applying"
+  log "round $RID: county=$CTY applying"
   if BOARD_PATCH_ALLOW_LARGE=1 "$ROOT/.venv/bin/python3.12" "$ROOT/scripts/unattended_apply_patches.py" \
-      "$PATCHES" "unattended_vm2_$RID" >> "$LOG" 2>&1; then
-    log "round $RID: APPLIED"
+      "$PATCHES" "unattended_vm2_$RID" "$LABEL" >> "$LOG" 2>&1; then
+    log "round $RID: county=$CTY APPLIED"
     FAIL_COUNT=0
   else
     FAIL_COUNT=$((FAIL_COUNT + 1))
-    log "round $RID: apply FAILED ($FAIL_COUNT/$MAX_FAILS)"
+    log "round $RID: county=$CTY apply FAILED ($FAIL_COUNT/$MAX_FAILS)"
     [ "$FAIL_COUNT" -ge "$MAX_FAILS" ] && { log "3 consecutive failures, stopping"; break; }
   fi
 
