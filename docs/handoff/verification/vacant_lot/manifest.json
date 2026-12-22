@@ -1,19 +1,19 @@
 {
  "buckets": 1,
  "counts": {
-  "confirmed": 397,
-  "refuted": 2,
-  "rows": 400,
-  "stale": 1,
+  "confirmed": 421,
+  "refuted": 7,
+  "rows": 450,
+  "stale": 22,
   "unconfirmed": 0,
   "wall": 0
  },
- "generated_at": "2026-12-22T04:25:49Z",
+ "generated_at": "2026-12-22T04:52:31Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-22T04:25:49Z",
+  "at": "2026-12-22T04:52:31Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
@@ -24,17 +24,15 @@
    },
    "requests": {
     "devsvcs.gastonianc.gov": 232,
-    "gis.buncombecounty.org": 13,
-    "gis.nhcgov.com": 30,
-    "gis.rutherfordcountync.gov": 22,
-    "gisweb.hendersoncountync.gov": 15,
-    "portal-nc.tylertech.cloud": 22,
-    "registerofdeeds.buncombenc.gov": 6,
+    "gis.buncombecounty.org": 10,
+    "gis.gastoncountync.gov": 29,
+    "gis.rutherfordcountync.gov": 46,
+    "gisweb.hendersoncountync.gov": 1,
+    "portal-nc.tylertech.cloud": 41,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
     "roster:cc.southernsoftware.com": 1,
     "roster:cherokee-so-sc.zuercherportal.com": 1,
-    "roster:forsythsheriffnc.policetocitizen.com": 1,
     "roster:laurens-911-sc.zuercherportal.com": 1,
     "roster:legacyweb.randolphcountync.gov": 1,
     "roster:lexingtonsheriffsc.policetocitizen.com": 1,
@@ -54,28 +52,30 @@
   },
   "result": {
    "checked": 50,
-   "confirmed": 50
+   "confirmed": 24,
+   "refuted": 5,
+   "stale": 21
   },
-  "seconds": 1056,
+  "seconds": 1167,
   "selection": {
    "applies": 37364,
-   "due_new": 37014,
-   "not_due_ttl": 350,
+   "due_new": 36964,
+   "not_due_ttl": 400,
    "same_property_queued": 4
   },
   "source": null,
   "tier": null
  },
- "rows": 400,
+ "rows": 450,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 346850,
+   "bytes": 392730,
    "file": "000.json",
-   "rows": 400,
-   "sha256": "dd5ff7bb206f41df81ec041f70c3c59ac6f9902ca5eb37d4e753a273b7fbcf8a"
+   "rows": 450,
+   "sha256": "39f5463b17b4c4fcbbdc76437421a6fe2dfda9c022f64cb1a9e1c2c85a2a0818"
   }
  ],
  "signal": "vacant_lot",

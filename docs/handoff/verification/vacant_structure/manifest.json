@@ -8,12 +8,12 @@
   "unconfirmed": 19,
   "wall": 0
  },
- "generated_at": "2026-12-22T04:25:35Z",
+ "generated_at": "2026-12-22T04:52:17Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-22T04:25:35Z",
+  "at": "2026-12-22T04:52:17Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
@@ -24,17 +24,15 @@
    },
    "requests": {
     "devsvcs.gastonianc.gov": 232,
-    "gis.buncombecounty.org": 13,
-    "gis.nhcgov.com": 30,
-    "gis.rutherfordcountync.gov": 22,
-    "gisweb.hendersoncountync.gov": 15,
-    "portal-nc.tylertech.cloud": 22,
-    "registerofdeeds.buncombenc.gov": 6,
+    "gis.buncombecounty.org": 10,
+    "gis.gastoncountync.gov": 29,
+    "gis.rutherfordcountync.gov": 46,
+    "gisweb.hendersoncountync.gov": 1,
+    "portal-nc.tylertech.cloud": 41,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
     "roster:cc.southernsoftware.com": 1,
     "roster:cherokee-so-sc.zuercherportal.com": 1,
-    "roster:forsythsheriffnc.policetocitizen.com": 1,
     "roster:laurens-911-sc.zuercherportal.com": 1,
     "roster:legacyweb.randolphcountync.gov": 1,
     "roster:lexingtonsheriffsc.policetocitizen.com": 1,
@@ -56,7 +54,7 @@
    "checked": 10,
    "unconfirmed": 10
   },
-  "seconds": 1056,
+  "seconds": 1167,
   "selection": {
    "applies": 1745,
    "due_ttl": 10,
@@ -75,7 +73,7 @@
    "bytes": 1569866,
    "file": "000.json",
    "rows": 1745,
-   "sha256": "d4222470b88a302b5c72e922e4da276456a876d376e6dbb20610ce30d5dd6b3b"
+   "sha256": "f349a76c81ed5b043df8339247c2e3fd63078175cbf85bc604a9e11f477ed467"
   }
  ],
  "signal": "vacant_structure",

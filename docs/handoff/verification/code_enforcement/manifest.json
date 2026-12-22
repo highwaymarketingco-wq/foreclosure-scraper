@@ -8,12 +8,12 @@
   "unconfirmed": 38,
   "wall": 0
  },
- "generated_at": "2026-12-22T04:25:30Z",
+ "generated_at": "2026-12-22T04:52:11Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-22T04:25:29Z",
+  "at": "2026-12-22T04:52:11Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
@@ -24,17 +24,15 @@
    },
    "requests": {
     "devsvcs.gastonianc.gov": 232,
-    "gis.buncombecounty.org": 13,
-    "gis.nhcgov.com": 30,
-    "gis.rutherfordcountync.gov": 22,
-    "gisweb.hendersoncountync.gov": 15,
-    "portal-nc.tylertech.cloud": 22,
-    "registerofdeeds.buncombenc.gov": 6,
+    "gis.buncombecounty.org": 10,
+    "gis.gastoncountync.gov": 29,
+    "gis.rutherfordcountync.gov": 46,
+    "gisweb.hendersoncountync.gov": 1,
+    "portal-nc.tylertech.cloud": 41,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
     "roster:cc.southernsoftware.com": 1,
     "roster:cherokee-so-sc.zuercherportal.com": 1,
-    "roster:forsythsheriffnc.policetocitizen.com": 1,
     "roster:laurens-911-sc.zuercherportal.com": 1,
     "roster:legacyweb.randolphcountync.gov": 1,
     "roster:lexingtonsheriffsc.policetocitizen.com": 1,
@@ -56,10 +54,10 @@
    "checked": 50,
    "unconfirmed": 50
   },
-  "seconds": 1056,
+  "seconds": 1167,
   "selection": {
-   "applies": 5642,
-   "due_new": 88,
+   "applies": 5648,
+   "due_new": 94,
    "due_retry": 44,
    "due_ttl": 1157,
    "due_version": 629,
@@ -78,14 +76,14 @@
    "bytes": 6630048,
    "file": "000.json",
    "rows": 5836,
-   "sha256": "b8070bde48c1e8ad251dcee60b10404149a8d28467bbd7ee4350ebb0457f0433"
+   "sha256": "9a987dad8d9673347efe8664f3306c43fd94eafe09feeb58baf449e0462aff6a"
   },
   {
    "bucket": 1,
    "bytes": 6939305,
    "file": "001.json",
    "rows": 6091,
-   "sha256": "fcf71aae89d8d1359e0cb0c69d17dcf72fd143d5600e189e34ea9d818fc4286f"
+   "sha256": "b796747e3fbb5520810a60ef1396705425c6b5e8c94c039286085f290a7dca97"
   }
  ],
  "signal": "code_enforcement",
