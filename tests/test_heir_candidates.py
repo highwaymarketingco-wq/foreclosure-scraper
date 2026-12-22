@@ -80,12 +80,14 @@ def test_full_fit_attaches_with_survivors():
     assert [s["name"] for s in m["survivors"]][:2] == ["Lunetta Brask Tandry", "Corwin Tandry"]
 
 
-def test_no_middle_name_attaches_only_with_another_death_sign():
+def test_no_middle_name_is_always_ambiguous_even_with_a_death_sign():
+    """2026-12-22: only a full (given+middle+surname) fit ever attaches, a death sign (HEIRS) on
+    the roll no longer promotes a given_surname fit to attached -- too weak to act on alone."""
     dead = _lead("TANDRY ORVEL HEIRS")
     alive = _lead("TANDRY ORVEL")
     match_rows([dead, alive], [_obit()])
-    assert dead["raw"]["obituary_match"]["status"] == "attached"
-    assert dead["raw"]["obituary_match"]["name_fit"]["level"] == "given_surname"
+    assert dead["raw"]["obituary_match"]["status"] == "ambiguous"
+    assert "survivors" not in dead["raw"]["obituary_match"]
     assert alive["raw"]["obituary_match"]["status"] == "ambiguous"
     assert "survivors" not in alive["raw"]["obituary_match"]
 
@@ -98,10 +100,53 @@ def test_middle_name_conflict_and_other_county_do_not_match():
     assert "obituary_match" not in b["raw"]
 
 
+def test_gis_owner_is_a_prior_deed_owner_never_overrides_the_defendant():
+    """Regression, 2026-12-22 sanity check (real board row, names changed): a lead for defendant
+    'Victoria Skye Wingate' matched a dead 'Randi Rae Baker' -- Baker only ever appeared as a 2021
+    prior sale's seller in raw.gis.owner, not today's owner. gis.owner disagreeing with the
+    defendant must be dropped as a candidate, not matched and second-guessed."""
+    row = _lead("VICTORIA SKYE WINGATE", gis={"owner": "BAKER RANDI RAE",
+                                               "last_sale": {"date": "2021-01-01"}})
+    row["defendant"] = "Victoria Skye Wingate"
+    match_rows([row], [_obit(decedent="Randi Rae Baker")])
+    assert "obituary_match" not in row["raw"]
+
+
+def test_owner_name_disagreeing_with_the_rows_own_probate_decedent_never_overrides_it():
+    """Regression, 2026-12-22 sanity check (real board row, names changed): a probate notice whose
+    own text named 'Donald Eugene Reel' as decedent (stored in defendant) matched instead on a
+    stale owner_name 'Donald Eugene Lytle' -- a third, unrelated name. owner_name disagreeing with
+    the row's own defendant must be dropped as a candidate."""
+    row = _lead("LYTLE DONALD EUGENE")
+    row["defendant"] = "Donald Eugene Reel"
+    match_rows([row], [_obit(decedent="Donald Eugene Lytle")])
+    assert "obituary_match" not in row["raw"]
+
+
 def test_funeral_home_county_stands_in_when_no_residence():
     lead = _lead("TANDRY ORVEL QUIMBY HEIRS")
     match_rows([lead], [_obit(residence_city=None)])
     assert "funeral home or paper" in lead["raw"]["obituary_match"]["county_fit"]
+
+
+def test_cemetery_only_county_fit_is_ambiguous_not_attached():
+    """2026-12-22: a FindaGrave-style burial-location county fit with no corroborating,
+    stated-residence source is too thin to attach alone."""
+    lead = _lead("TANDRY ORVEL QUIMBY HEIRS")
+    match_rows([lead], [_obit(residence_city=None, county_basis="the cemetery where the memorial "
+                                                                  "places the burial")])
+    m = lead["raw"]["obituary_match"]
+    assert m["status"] == "ambiguous"
+    assert "cemetery" in m["why_ambiguous"]
+
+
+def test_death_well_after_the_leads_first_seen_does_not_match():
+    """2026-12-22: an obituary dated long after the lead first surfaced is someone else's death,
+    not the lead's own owner."""
+    lead = _lead("TANDRY ORVEL QUIMBY HEIRS")
+    lead["first_seen"] = "2020-01-01"
+    match_rows([lead], [_obit(death_date="2026-09-28")])
+    assert "obituary_match" not in lead["raw"]
 
 
 def test_two_different_deaths_are_ambiguous_and_not_attached():
@@ -308,8 +353,8 @@ def test_minors_are_flagged_by_the_survivor_parser():
                         "Ivy Pike (15).")
     flags = {p["name"]: p.get("minor") for p in r["survivors"]}
     assert flags == {"Opal Pike": None, "Rafe Pike": True, "Ivy Pike": True}
-    lead = _lead("PIKE ANSEL HEIRS")
-    match_rows([lead], [_obit(decedent="Ansel Pike", survivors=r["survivors"])])
+    lead = _lead("PIKE ANSEL EUGENE HEIRS")
+    match_rows([lead], [_obit(decedent="Ansel Eugene Pike", survivors=r["survivors"])])
     enrich_heir_candidates([lead], private_out=False)
     assert [h["name"] for h in lead["raw"]["heir_candidates"]] == ["Opal Pike"]
 

@@ -22,18 +22,37 @@ county rolls use both; a Title Case name is read FIRST ... LAST.
 COUNTY. The decedent's residence city (from the obituary text or the feed's own city field) must
 lie in the lead's county (three city->county tables, split towns listed both ways). When the
 obituary prints no residence, the county of the funeral home or paper that published it stands in,
-and the reason says so.
+and the reason says so. A county fit resting only on a FindaGrave-style cemetery/burial location
+(no stated residence at all) is weaker than a stated residence: it can never attach on its own,
+only read as ambiguous (2026-12-22).
+
+WHOSE NAME IS CHECKED (2026-12-22, after two false attaches traced to this). The row's own
+defendant (or, absent one, owner_name) is the primary identity -- the authoritative name already
+on the record (a probate notice's own text names its decedent in defendant, for example).
+owner_name and raw.gis.owner -- the GIS/parcel-cache owner, which can be a PRIOR deed owner from a
+past sale, not today's distressed owner -- may corroborate the primary name but never override it
+and never stand alone: a candidate name whose surname disagrees with the primary's is dropped
+before matching, not matched and then second-guessed. Two real cases this caught: a probate
+notice whose own text named "Reel" as decedent matched instead on a stale owner_name "Lytle"; a
+lead for "Wingate" matched a dead "Baker" who only ever appeared as a 2021 prior sale's seller in
+raw.gis.
 
 DATES. Checked when the record allows it: an owner birth year on the lead (a jail roster DOB) must
 agree with the obituary's birth year (+-1); an elderly exemption on the roll rules out a death
 before 62; a recorded sale INTO the owner after the obituary's death date, on a roll that does not
-already say heirs/estate, rules the match out. What could not be checked is listed.
+already say heirs/estate, rules the match out; the obituary's death date must fall before, or
+within about 90 days after, the lead's own first_seen (a death reported well after the lead
+surfaced is someone else's, 2026-12-22). What could not be checked is listed.
 
-ATTACH OR NOT. Exactly one distinct death must fit. Two different obituaries fitting one lead is
-ambiguous; one obituary fitting owners whose names disagree with each other is ambiguous for all of
-them; and a given_surname fit on a lead with no other sign of death (the roll does not say heirs or
-estate, no probate) is recorded as ambiguous, because a common name without a middle name cannot
-tell two people apart. Ambiguous matches are recorded and NOT attached: no survivors are copied.
+ATTACH OR NOT. Exactly one distinct death must fit, at the full level (given + middle + surname
+agree word for word -- middle_initial and given_surname never attach, only ever ambiguous,
+2026-12-22: a name fit short of the full three-part name is too weak to act on by itself). Two
+different obituaries fitting one lead is ambiguous; one obituary fitting owners whose names
+disagree with each other is ambiguous for all of them; a given_surname fit on a lead with no other
+sign of death (the roll does not say heirs or estate, no probate) is recorded as ambiguous, because
+a common name without a middle name cannot tell two people apart; and a fit whose only county basis
+is a cemetery/burial location is ambiguous regardless of name level. Ambiguous matches are recorded
+and NOT attached: no survivors are copied.
 
 PRIVACY. raw['obituary_match'] carries private people's names (survivors) and is NOT in RAW_KEEP:
 it never reaches the published board. enrichment_heir_candidates publishes counts and flags only and
@@ -44,7 +63,7 @@ No network. Pure function of the rows and the private obituary store.
 from __future__ import annotations
 
 import re
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any, Iterable, Optional
 
 import structlog
@@ -327,23 +346,27 @@ def is_obituary_row(row: Any) -> bool:
     return any(src.startswith(s) for s in OBITUARY_SOURCES)
 
 
-def county_fit(rec: dict, lead_county: str, lead_state: str) -> tuple[bool, str]:
+def county_fit(rec: dict, lead_county: str, lead_state: str) -> tuple[bool, str, bool]:
+    """(ok, why, weak). weak=True means the fit rests only on a cemetery/burial-location proxy
+    (no stated residence at all) -- too thin to attach on alone (2026-12-22)."""
     lc = _norm_county(lead_county)
     if not lc or (rec.get("state") or "").upper() != (lead_state or "").upper():
-        return False, "state differs or the lead has no county"
+        return False, "state differs or the lead has no county", False
     city = rec.get("residence_city")
     if city:
         cs = counties_for_city(city, rec.get("state"))
         if cs:
             if lc in {_norm_county(c) for c in cs}:
-                return True, f"the obituary's residence ({city}) lies in {lead_county} County"
-            return False, f"the obituary's residence ({city}) lies in {', '.join(sorted(cs))} County, not {lead_county}"
+                return True, f"the obituary's residence ({city}) lies in {lead_county} County", False
+            return (False,
+                    f"the obituary's residence ({city}) lies in {', '.join(sorted(cs))} County, not {lead_county}",
+                    False)
     if _norm_county(rec.get("county")) == lc:
         basis = rec.get("county_basis") or "the funeral home or paper that published it"
         why = (f"the obituary prints no residence the city tables know; the county is that of {basis}" if city
                else f"the record prints no residence; the county is that of {basis}")
-        return True, why
-    return False, f"the obituary's county ({rec.get('county')}) is not {lead_county}"
+        return True, why, "cemetery" in basis.lower()
+    return False, f"the obituary's county ({rec.get('county')}) is not {lead_county}", False
 
 
 def _lead_birth_year(raw: dict) -> Optional[int]:
@@ -409,6 +432,14 @@ def date_checks(row: Any, rec: dict) -> tuple[bool, list[str]]:
             notes.append("the owner's recorded purchase is before the obituary's death date")
     elif not dd:
         notes.append("death date not checked against the record: the obituary gives none")
+    filed = parse_date(_get(row, "first_seen"))
+    if dd and filed:
+        if dd.date() > (filed + timedelta(days=90)).date():
+            conflict = True
+            notes.append(f"the obituary's death date ({dd:%Y-%m-%d}) is well after the lead's own "
+                         f"first_seen ({filed:%Y-%m-%d}): someone else's death")
+        else:
+            notes.append("the obituary's death date is before or near the lead's first_seen")
     return conflict, notes
 
 
@@ -485,6 +516,25 @@ def _lead_owner_strings(row: Any) -> list[str]:
     return out
 
 
+def _lead_primary_name(row: Any) -> Optional[str]:
+    """The row's own authoritative identity, when one is already on the record: defendant (a
+    foreclosure case's or probate notice's own named party) before owner_name. Everything else
+    _lead_owner_strings() returns -- owner_name when defendant is present, raw.gis.owner, heir/
+    probate names -- may corroborate this but must never override it (2026-12-22)."""
+    d = _get(row, "defendant")
+    if d and str(d).strip():
+        return str(d)
+    o = _get(row, "owner_name")
+    return str(o) if o and str(o).strip() else None
+
+
+def _primary_surnames(row: Any) -> set[str]:
+    primary = _lead_primary_name(row)
+    if not primary:
+        return set()
+    return {p.last for p, _how in owner_readings(primary)}
+
+
 # --------------------------------------------------------------------------- the match
 
 
@@ -506,8 +556,14 @@ class ObituaryIndex:
         county = _get(row, "county") or ""
         if not state or not county:
             return []
+        primary_name = _lead_primary_name(row)
+        primary_surnames = _primary_surnames(row)
         out: list[dict] = []
         for owner_s in _lead_owner_strings(row):
+            if primary_surnames and owner_s != primary_name:
+                readings_here = owner_readings(owner_s)
+                if readings_here and not any(p.last in primary_surnames for p, _ in readings_here):
+                    continue  # disagrees with the row's own primary name: not used, not corroborating
             for reading, how in owner_readings(owner_s):
                 for rec, dp in self.by_last.get(reading.last, []):
                     if rec.get("state") != state:
@@ -515,7 +571,7 @@ class ObituaryIndex:
                     level, reasons = name_level(reading, dp)
                     if not level:
                         continue
-                    ok, cwhy = county_fit(rec, county, state)
+                    ok, cwhy, weak = county_fit(rec, county, state)
                     if not ok:
                         continue
                     conflict, dnotes = date_checks(row, rec)
@@ -523,7 +579,8 @@ class ObituaryIndex:
                         continue
                     out.append({"rec": rec, "level": level, "reasons": reasons,
                                 "owner_reading": f"{_show(reading)} (read as {how})",
-                                "decedent_reading": _show(dp), "county_fit": cwhy, "date_checks": dnotes,
+                                "decedent_reading": _show(dp), "county_fit": cwhy, "weak_county_fit": weak,
+                                "date_checks": dnotes,
                                 "owner_key": (reading.last, tuple(reading.given), reading.suffix)})
         # best level per obituary url
         best: dict[str, dict] = {}
@@ -630,10 +687,21 @@ def match_rows(rows: list[Any], records: Iterable[dict]) -> dict:
                                                      "disagree with each other (different middle names)")
             stats["ambiguous"] += 1
             continue
-        if best["level"] == "given_surname" and not death_signal_on_roll(row):
+        if best["level"] != "full":
+            why = ("given name and surname fit without a middle name, and nothing else on the record "
+                   "says the owner died" if best["level"] == "given_surname" and not death_signal_on_roll(row)
+                   else f"only a {best['level']} name fit, not the full given+middle+surname match")
+            raw["obituary_match"] = _ambiguous(fits, why)
+            stats["ambiguous"] += 1
+            continue
+        if all(f.get("weak_county_fit") for f in fits):
+            # every fit for this death rests only on a cemetery/burial-location proxy -- too thin
+            # to attach alone. A fit that is ALSO corroborated by a stated-residence source
+            # (another record of the same death) is not held to this: the group as a whole is
+            # better evidenced than any one weak source, even if `best` itself happens to be the
+            # weak one (2026-12-22).
             raw["obituary_match"] = _ambiguous(
-                fits, "given name and surname fit without a middle name, and nothing else on the record says "
-                      "the owner died")
+                fits, "the only county fit is a cemetery/burial-location proxy, not a stated residence")
             stats["ambiguous"] += 1
             continue
         raw["obituary_match"] = _attached(best, fits)
