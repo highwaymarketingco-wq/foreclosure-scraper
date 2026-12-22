@@ -24,45 +24,65 @@ from foreclosure_scraper.board_stream import iter_board_rows_with_detail  # noqa
 
 _STALE_DONE_MIN_MISSING = 1000
 _STALE_DONE_FRESH_FRACTION = 0.5
-_today = time.strftime("%Y-%m-%d")
 
-done_path = sys.argv[1]
-done = set()
-with open(done_path) as f:
-    for line in f:
-        line = line.strip()
-        if not line:
+
+def is_stale_done(missing_count: int, missing_today_count: int) -> bool:
+    """True if a done county's current backlog looks like a fresh reimport
+    (large, and mostly dated today) rather than its normal, permanent floor
+    (always old, since a collision floor can't ever be re-resolved by rerunning)."""
+    if missing_count < _STALE_DONE_MIN_MISSING:
+        return False
+    return (missing_today_count / missing_count) > _STALE_DONE_FRESH_FRACTION
+
+
+def read_done(done_path):
+    done = set()
+    with open(done_path) as f:
+        for line in f:
+            line = line.strip()
+            if not line:
+                continue
+            state, county = line.split(",", 1)
+            done.add((state.strip().upper(), county.strip()))
+    return done
+
+
+def pick_next_county(done_path, board_path="docs/listings.json.gz", today=None):
+    """Returns ("County:STATE", stale_done_keys) for the biggest eligible
+    backlog, or (None, stale_done_keys) if nothing is eligible."""
+    today = today or time.strftime("%Y-%m-%d")
+    done = read_done(done_path)
+
+    missing = defaultdict(int)
+    missing_today = defaultdict(int)
+    for rec in iter_board_rows_with_detail(board_path, keys=("comps",)):
+        state = (rec.get("state") or "").strip().upper()
+        county = (rec.get("county") or "").strip()
+        if not state or not county:
             continue
-        state, county = line.split(",", 1)
-        done.add((state.strip().upper(), county.strip()))
+        key = (state, county)
+        raw = rec.get("raw") if isinstance(rec.get("raw"), dict) else {}
+        if "comps" not in raw:
+            missing[key] += 1
+            if (rec.get("first_seen") or "")[:10] == today:
+                missing_today[key] += 1
 
-totals = defaultdict(int)
-missing = defaultdict(int)
-missing_today = defaultdict(int)
-for rec in iter_board_rows_with_detail("docs/listings.json.gz", keys=("comps",)):
-    state = (rec.get("state") or "").strip().upper()
-    county = (rec.get("county") or "").strip()
-    if not state or not county:
-        continue
-    key = (state, county)
-    totals[key] += 1
-    raw = rec.get("raw") if isinstance(rec.get("raw"), dict) else {}
-    if "comps" not in raw:
-        missing[key] += 1
-        if (rec.get("first_seen") or "")[:10] == _today:
-            missing_today[key] += 1
+    stale_done = {
+        key for key in done if is_stale_done(missing.get(key, 0), missing_today.get(key, 0))
+    }
 
-stale_done = {
-    key
-    for key in done
-    if missing.get(key, 0) >= _STALE_DONE_MIN_MISSING
-    and missing_today.get(key, 0) / missing[key] > _STALE_DONE_FRESH_FRACTION
-}
-for key in stale_done:
-    print(f"stale-done reclaimed: {key[1]}:{key[0]} missing={missing[key]}", file=sys.stderr)
+    eligible = {k: v for k, v in missing.items() if k not in done or k in stale_done}
+    ranked = sorted(eligible.items(), key=lambda kv: -kv[1])
+    if ranked and ranked[0][1] > 0:
+        (state, county), _m = ranked[0]
+        return f"{county}:{state}", stale_done
+    return None, stale_done
 
-eligible = {k: v for k, v in missing.items() if k not in done or k in stale_done}
-ranked = sorted(eligible.items(), key=lambda kv: -kv[1])
-if ranked and ranked[0][1] > 0:
-    (state, county), _m = ranked[0]
-    print(f"{county}:{state}")
+
+if __name__ == "__main__":
+    next_county, stale_done = pick_next_county(sys.argv[1])
+    missing_counts = {}  # for the stderr line below; recomputed cheaply is not worth it here
+    for key in stale_done:
+        print(f"stale-done reclaimed: {key[1]}:{key[0]}", file=sys.stderr)
+    if next_county:
+        print(next_county)
