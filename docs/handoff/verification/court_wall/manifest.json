@@ -8,12 +8,12 @@
   "unconfirmed": 0,
   "wall": 12265
  },
- "generated_at": "2026-12-22T13:29:17Z",
+ "generated_at": "2026-12-22T13:58:02Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-22T13:29:17Z",
+  "at": "2026-12-22T13:58:02Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
@@ -23,28 +23,29 @@
     "roster:legacyweb.randolphcountync.gov": 1
    },
    "requests": {
-    "devsvcs.gastonianc.gov": 232,
-    "gis.buncombecounty.org": 15,
-    "gis.gastoncountync.gov": 50,
-    "gis.rutherfordcountync.gov": 2,
-    "gis.sumter-sc.com": 3,
+    "devsvcs.gastonianc.gov": 59,
+    "gis.charlottenc.gov": 66,
+    "gis.gastoncountync.gov": 69,
     "gisweb.hendersoncountync.gov": 1,
-    "laurenscountygis.org": 1,
-    "meckgis.mecklenburgcountync.gov": 92,
-    "portal-nc.tylertech.cloud": 38,
+    "maps.lex-co.com": 1,
+    "maps.spartanburgcounty.org": 15,
+    "meckgis.mecklenburgcountync.gov": 32,
+    "portal-nc.tylertech.cloud": 32,
     "roster:anderson-so-sc.zuercherportal.com": 1,
+    "roster:inmatesinjail.yorkcountygov.com": 1,
+    "roster:kershaw-so-sc.zuercherportal.com": 1,
     "roster:legacyweb.randolphcountync.gov": 1,
     "roster:lexingtonsheriffsc.policetocitizen.com": 1,
+    "roster:mecksheriffweb.mecklenburgcountync.gov": 1,
     "roster:pickens-so-sc.zuercherportal.com": 1,
-    "services.nconemap.gov": 34,
-    "services1.arcgis.com": 69,
-    "tax.buncombenc.gov": 2,
-    "vt.ncsbe.gov": 9,
-    "www.courtlistener.com": 2
+    "roster:www.johnstonnc.com": 1,
+    "services1.arcgis.com": 92,
+    "www.courtlistener.com": 2,
+    "www.horrycountysc.gov": 58
    }
   },
   "result": {},
-  "seconds": 1245,
+  "seconds": 1176,
   "selection": {
    "applies": 12894,
    "not_due_ttl": 12894
