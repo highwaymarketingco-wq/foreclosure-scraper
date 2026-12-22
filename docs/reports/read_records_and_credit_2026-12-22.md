@@ -497,3 +497,144 @@ are what a first-and-last-name search returns on 220,000 ordinary homeowners. Th
 matches often find the right person but an old event; a date rule (filed within the last two
 or three years, and after the owner acquired the property) would remove most of them. I have
 not changed how either is scored.
+
+---
+
+# Follow-up (09:10 UTC): VM balances, name-only matches board-wide, relabel examples
+
+## Greenwood balances on VM1 and VM3
+
+Same script, copied by scp with the fixed reader, dry run first on each machine. Each dry run
+matched the central board exactly (39,856 rows to correct, $470,606,125.98 overstated). Applied
+through the routed patch path on both: 39,856 rows corrected on VM3 and 39,856 on VM1, the board
+the live dashboard reads. Each VM keeps its own undo file in `data/undo/`.
+
+## Name-only prison and jail matches, whole board
+
+`scripts/name_match_rule_dry_run.py` (read only; it changes no row and no scoring code).
+
+How the scorer treats them today: a state or federal prison match adds 8 points for as long as
+the block is on the row, whatever its confidence label. A county-jail match counts while the
+booking is in custody. A federal match shown as released does not score.
+
+| Match resting on first and last name only | Rows | Of those, no other signal |
+|---|---|---|
+| State prison (NC 16,963 and SC 11,485 blocks; scoring today) | 27,809 | 4,126 |
+| Federal prison, in custody (scoring today) | 7,358 | 1,011 |
+| County jail, name only (scoring today) | 131 | 64 |
+| Federal, released (not scoring today) | 64,460 | 6,091 |
+
+For comparison, matches with a second agreeing field: county jail with middle name agreeing
+495; prison matches where a jail booking on the same row agrees on middle name 100; rows that
+are themselves jail booking records 395. No state or federal prison match on the board has a
+second field of its own.
+
+**Proposed rule P1 (dry run):** a prison or jail match scores only with a second agreeing
+field of its own. A row whose prison match is name-only keeps the signal only while a jail
+booking that agrees on middle name, or the row's own booking record, is still in custody.
+
+| Under P1 | Rows |
+|---|---|
+| Lose the prison/jail signal | 35,341 |
+| of those, left with no signal at all | 5,232 |
+| Keep it | 947 |
+
+What could not be counted: the second fields you listed other than middle name. The state and
+federal blocks store no age, birth year or county of conviction, the state blocks store no
+release date, and rows hold no owner birth year to compare with. Counting those variants
+needs the prison lookups re-run with those fields kept. So today the only usable second field
+is the middle name, and no prison match has it.
+
+**Released cut-off (federal only, where a release date exists):** of 64,460 released matches,
+42,092 were released more than 10 years ago, 5,637 between 5 and 10, and 16,731 within 5
+years; 21,784 were released before the present owner acquired the property. None of these
+score today, so a cut-off changes what is displayed, not the score.
+
+## Divorce, whole board
+
+33,424 rows carry a divorce case (stored label: middle name agrees 10,405, conflicts 8,774,
+cannot tell 14,245). 2,370 score today, 10 of them with no other signal; the rest are already
+screened out by the middle-name rule or by the 7-year window.
+
+A defect found while counting: the scorer asks whether any case on the row agrees on middle
+name, then takes the newest filing date of any case on the row. An owner with a common name
+can have a dozen other people's cases attached, so someone else's recent divorce can supply
+the date.
+
+| Rule (each adds to the one above) | Keep | Lose |
+|---|---|---|
+| Today | 2,370 | |
+| D0: date taken from the agreeing case only (7-year window as now) | 2,000 | 370 |
+| D1: and filed after the owner acquired the property | 1,113 (plus 241 with no acquisition date, kept) | 1,016 |
+| D2: and within 5 years | 990 | 1,380 |
+| D2: and within 3 years | 687 | 1,683 |
+| D2: and within 2 years | 520 | 1,850 |
+
+## Twenty rows that would keep a signal, read by hand
+
+**Prison and jail (10 kept under P1):**
+
+- 6 are county-jail matches where first, middle and last name all agree, the arrest was
+  between August and December 2026, the booking is still in custody and the jail is in the
+  property's own county. Sound: 6 of 6.
+- 3 are rows that are themselves jail booking records. Custody is real by construction. They
+  name no property owner, so they are not property leads on their own.
+- 1 is a name-only state prison match on a row whose jail booking agrees on middle name. The
+  jail booking is real; the prison claim on top of it is still uncorroborated.
+
+All 10 rest on a real jail booking. None depends on the name-only prison match.
+
+**Divorce (10 kept under D0, D1 and a 3-year window):**
+
+- 9 are the right person on the evidence: the full middle name agrees on 5, both co-owners
+  are the two parties to the case on 3, and an initial agrees on an uncommon surname on 1.
+  All 9 were filed in 2024 to 2026 and after the owner acquired the property. One of the 9 has
+  a "Jr" on the owner and none on the case, so it could be father and son.
+- 1 looks wrong: a very common name where the middle initial agrees with three different
+  people's cases.
+
+Reading: P1 removes what the earlier hand check found to be noise (0 of 14 usable) and what it
+keeps holds up. The divorce rules keep mostly real, recent events. The remaining weak spot is
+initial-only agreement on a common name; requiring the full middle name, or both co-owners as
+parties, when a row's cases name more than one person would close it. I have not changed any
+scoring code: these are proposals with counts.
+
+## Relabel tool: even examples, and what the new type needs
+
+The example picker now shows five rows from each county. Counts are unchanged apart from
+movement on the live board since the first run (Greenville WARM to COLD 89,431).
+
+| County | Parcel | Before | After |
+|---|---|---|---|
+| Greenville | 0505010201004 | COLD 20: recorded_debt, tax_lien | COLD 0: none |
+| Greenville | 0521010103201 | WARM 28: recorded_debt, tax_lien | COLD 8: none |
+| Greenville | 0568020100507 | COLD 20: recorded_debt, tax_lien | COLD 0: none |
+| Greenville | 0580020100401 | WARM 28: recorded_debt, tax_lien | COLD 8: none |
+| Greenville | 0573010100510 | WARM 28: recorded_debt, tax_lien | COLD 8: none |
+| Greenwood | 6867519299000 | COLD 0: none | COLD 0: none |
+| Greenwood | 6855178503000 | COLD 0: none | COLD 0: none |
+| Greenwood | 6879882078000 | COLD 0: none | COLD 0: none |
+| Greenwood | 6844684680000 | COLD 0: none | COLD 0: none |
+| Greenwood | 6856121724000 | COLD 8: incarceration | COLD 8: incarceration |
+
+All ten would change type from tax lien to "tax_bill_not_due". Greenville rows are grade C and
+Greenwood rows grade D, before and after.
+
+What the "tax_bill_not_due" type needs so it does not appear under tax liens (none of it done):
+
+1. **Type list** (`models.ListingType`): a new member. This must ship to every machine before
+   any row is retyped, because every reader that validates rows would reject an unknown type.
+2. **Dashboard filter** (`docs/index.html`, the type drop-down): its own option, "Tax bill not
+   yet due". The filter is an exact match in both the dashboard and the API, so a retyped row
+   drops out of "Tax lien" by itself; without the new option it would be reachable only under
+   "All types".
+3. **Scoring** (`distress_score`, and the dashboard's own signal table): the new type must not
+   be listed as a signal. A row's type is itself scored, and tax lien counts as a financial
+   signal.
+4. **January re-check** (the tax verifiers' row test and the ingest guard's type list): both
+   must still accept the marked rows, or the check that the promote mode depends on would skip
+   them.
+5. **Display**: a colour for the type pill; the label is derived from the value.
+
+The row's identity key does not include the type, so a retype can go through the normal patch
+path. Still no apply step in the tool.

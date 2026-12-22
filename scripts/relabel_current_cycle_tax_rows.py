@@ -26,6 +26,21 @@ lists which marked rows have a CONFIRMED verdict checked on or after the row's f
 (restore these to tax_lien: the bill is now truly late and still unpaid) and which do not
 (leave marked, or remove). Also dry.
 
+WHAT THE NEW TYPE WOULD NEED (none of it done here):
+  * models.ListingType: a TAX_BILL_NOT_DUE member. Without it every reader that validates rows
+    (Listing.model_validate) rejects a retyped row, so this comes first and ships to every
+    machine before any row is retyped.
+  * dashboard (docs/index.html #filter-type): its own option, "Tax bill not yet due". The type
+    filter is an exact match (dashboard.js `l.listing_type !== ty`, api_server `type=`), so a
+    retyped row already drops out of "Tax lien" by itself and would be reachable only under
+    "All types" until the option is added.
+  * dashboard.js SIGNAL_CATEGORY and distress_score: the new type must NOT be listed as a
+    signal (a row's type is itself scored as a signal; tax_lien is FINANCIAL).
+  * the tax verifiers' row test (verification/verifiers/_tax_common.py reads listing_type) and
+    tax_ingest_guard.TAX_TYPES: must still accept the marked rows, or the January re-check
+    that the promote mode depends on would skip them.
+  * the type pill's colour (CSS class type-<value>); the label is derived from the value.
+
     python scripts/relabel_current_cycle_tax_rows.py
     python scripts/relabel_current_cycle_tax_rows.py --plan-out data/undo/relabel_plan.jsonl
     python scripts/relabel_current_cycle_tax_rows.py --mode promote --plan data/undo/relabel_plan.jsonl
@@ -98,6 +113,7 @@ def relabel(args) -> int:
     lost: Counter = Counter()
     kept_sig: Counter = Counter()
     examples: list[dict] = []
+    per_county: Counter = Counter()       # the examples are split evenly between the two counties
     out = open(args.plan_out, "w") if args.plan_out else None
     if out:
         Path(args.plan_out).parent.mkdir(parents=True, exist_ok=True)
@@ -124,7 +140,8 @@ def relabel(args) -> int:
             kept_sig[x] += 1
         c[f"{name}: keeps another signal"] += bool(a)
         c[f"{name}: stored tier differs from recomputed"] += _t(s["stored"]) != _t(s["before"])
-        if len(examples) < args.examples and (len(examples) % 2 == 0 or a):
+        if per_county[name] < (args.examples + 1) // 2 and len(examples) < args.examples:
+            per_county[name] += 1
             examples.append({"county": name, "parcel": rec.get("parcel_id"), "type": f"tax_lien -> {NEW_TYPE}",
                              "bill_years": s["mark"]["bill_years"], "first_late_day": s["mark"]["first_late_day"],
                              "before": {k: s["before"].get(k) for k in ("tier", "score", "stack", "signals")},
