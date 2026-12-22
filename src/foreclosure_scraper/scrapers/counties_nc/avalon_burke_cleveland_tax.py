@@ -240,15 +240,32 @@ def _payment_entries(rec: dict) -> list[dict]:
 # records -> listings (per county)
 # --------------------------------------------------------------------------- #
 
+def _is_real_estate(rec: dict) -> bool:
+    """True for a record this county's own data marks real estate, OR (confirmed live
+    2026-12-22, Cleveland) one this deployment names no AbstractType for AT ALL -- every one
+    of 985 sampled Cleveland records had AbstractType=None, 208/800 (26%) of them still real
+    parcels with a real ParcelNumber and a real street SitusAddress (personal property, by
+    contrast, has no ParcelNumber and a tag/schedule-shaped SitusAddress like "1999 OAKWOOD
+    / 00028 00070"). Burke, which DOES set AbstractType, is unaffected: a record with
+    AbstractType populated to anything other than REI is excluded here regardless of its
+    ParcelNumber, exactly as before. Without this, every single Cleveland record was silently
+    dropped (0 parcels from a real, non-empty, HTTP-200 sweep) despite genuine real-estate
+    bills being present -- the caller's own ParcelNumber-non-empty check still does the real
+    gating when AbstractType can't."""
+    at = (rec.get("AbstractType") or "").strip().upper()
+    return at == "REI" or not at
+
+
 def _records_to_listings(records: Iterable[dict], county: str, source_url: str, slug: str) -> list[Listing]:
     """Fold raw Wildfire records into one Listing per parcel. Same REI-only / AmountDue-only
-    gate as rutherford_wildfire_tax._records_to_listings, parametrized by county name."""
+    gate as rutherford_wildfire_tax._records_to_listings, parametrized by county name, plus
+    the AbstractType-absent fallback _is_real_estate() above."""
     agg: dict[str, dict[str, Any]] = {}
     seen_bills: set[str] = set()
     for rec in records:
         if not isinstance(rec, dict):
             continue
-        if (rec.get("AbstractType") or "").strip().upper() != "REI":
+        if not _is_real_estate(rec):
             continue
         parcel = _clean(rec.get("ParcelNumber"))
         if not parcel:
@@ -509,7 +526,7 @@ async def _sweep_year(c, url: str, county: str, year: int, st: dict, on_page, bu
             if key:
                 seen.add(key)
             ys["fetched"] = int(ys.get("fetched") or 0) + 1
-            if (rec.get("AbstractType") or "").strip().upper() == "REI":
+            if _is_real_estate(rec) and _clean(rec.get("ParcelNumber")):
                 keep.append(rec)
         _append_bills(county, keep)
         skip += PAGE_SIZE

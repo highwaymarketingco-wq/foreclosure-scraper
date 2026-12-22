@@ -63,6 +63,35 @@ def test_amount_owed_reaches_tax_owed_via_the_generic_pass():
     assert "amount_owed" in _GENERIC_KEYS
 
 
+def test_abstracttype_rei_is_real_estate():
+    assert m._is_real_estate(_rec(AbstractType="REI")) is True
+
+
+def test_abstracttype_bus_is_excluded_even_with_a_parcel_number():
+    assert m._is_real_estate(_rec(AbstractType="BUS", ParcelNumber="12345")) is False
+
+
+def test_abstracttype_absent_falls_back_to_real_estate_confirmed_live_cleveland_2026_12_22():
+    """Cleveland's own deployment never sets AbstractType at all (confirmed live: 985 of 985
+    sampled records had AbstractType=None), yet 26% of its sampled records carried a real
+    ParcelNumber and a real street SitusAddress ("6009 DEEP GREEN DR") -- a plain AbstractType
+    -ignorant REI-only filter dropped every single one, so a real, non-empty, HTTP-200 sweep
+    produced 0 parcels. _is_real_estate() must treat a missing AbstractType as "don't know,"
+    not "not real estate" -- the caller's own ParcelNumber-non-empty check is what actually
+    separates this from personal property (empty ParcelNumber, a tag/schedule-shaped
+    SitusAddress like "1999 OAKWOOD / 00028 00070")."""
+    assert m._is_real_estate(_rec(AbstractType=None, ParcelNumber="62034")) is True
+    assert m._is_real_estate(_rec(AbstractType="", ParcelNumber="")) is True  # caller still gates on parcel
+
+
+def test_cleveland_style_records_with_no_abstracttype_still_become_listings():
+    recs = [_rec(AbstractType=None, ParcelNumber="62034", BillYear=2024),
+            _rec(AbstractType=None, ParcelNumber="", BillYear=2024, IDHash="PERSONAL-PROP")]
+    out = m._records_to_listings(recs, "Cleveland", "u", "counties_nc.cleveland_wildfire_tax")
+    assert len(out) == 1
+    assert out[0].parcel_id == "62034"
+
+
 def test_cleveland_caveat_needs_no_special_case_two_bills_one_year():
     """Cleveland can carry two bills in one year (Hermes's own finding) -- the aggregator
     must sum both, not overwrite."""
