@@ -63,7 +63,9 @@ def test_an_older_unpaid_year_keeps_the_credit():
     assert li.raw["tax_owed"]["years_delinquent"] == 2
     assert li.raw["tax_owed"]["not_yet_late_years"] == [2026]
     one = _row([2025, 2026])
-    assert not ds.tax_not_yet_late(one, TODAY) and "tax_lien" not in _names(one)
+    # South Carolina is outside the year rule (stages, not years: afternoon of 2026-12-22), so
+    # one late SC year keeps its credit
+    assert not ds.tax_not_yet_late(one, TODAY) and "tax_lien" in _names(one)
 
 
 def test_the_rule_ends_on_the_delinquent_date():

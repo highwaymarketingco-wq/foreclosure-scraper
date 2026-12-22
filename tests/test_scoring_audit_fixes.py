@@ -543,18 +543,21 @@ def test_f6_a_name_only_match_adds_score_but_cannot_complete_a_stack():
     """BEFORE: foreclosure sale + a jail-roster name collision = HOT stack 2, score 46."""
     li = L(sale=_dt(60), parcel="P600001", raw=_hot_base(incarceration=dict(_JAIL)))
     ds = ds_of(li)
-    assert ds["stack"] == 1 and ds["uncounted_categories"] == ["LEGAL"]
-    assert ds["score"] >= 30 + 8                                          # the 8 still counts toward the score
-    assert ds["tier"] != "HOT"
-    assert ds["evidence"]["incarceration"] == "name_only"
-    assert "foreclosure_sale" not in ds["evidence"]                       # record is the default and is not listed
+    # Since the afternoon of 2026-12-22 a prison or jail match is a locating fact and scores
+    # nothing in either lane: it is not in the signals at all, only in held_signals.
+    assert ds["stack"] == 1 and "uncounted_categories" not in ds
+    assert "incarceration" not in ds["signals"] and ds["tier"] != "HOT"
+    assert any(h.startswith("incarceration:") for h in ds["held_signals"])
+    assert "incarceration" not in ds.get("evidence", {})
+    assert "foreclosure_sale" not in ds.get("evidence", {})                       # record is the default and is not listed
 
 
 def test_f6_name_based_categories_do_count_once_two_record_categories_exist():
     li = L(LT.TAX_LIEN, parcel="P600002", raw=_hot_base(code_enforcement={"has_open": True},
                                                         incarceration=dict(_JAIL)))
     ds = ds_of(li)
-    assert ds["stack"] == 3 and "uncounted_categories" not in ds
+    assert ds["stack"] == 2 and "uncounted_categories" not in ds        # prison no longer a category
+    assert "incarceration" not in ds["signals"]
 
 
 def test_f6_bankruptcy_and_court_divorce_are_name_only_and_a_resolved_parcel_is_name_joined():
@@ -610,10 +613,11 @@ def test_f6_nc_divorce_dates_in_the_us_format_are_read():
 def test_f6_incarceration_stops_counting_when_the_booking_says_released():
     jb = {"release_status": "released", "scheduled_release": None}
     li = L(LT.TAX_LIEN, parcel="P600009", raw={"incarceration": dict(_JAIL), "jail_booking": jb})
-    assert "incarceration" not in [n for n, _c, _w in _signals_for(li, today=TODAY)]
+    assert not dsm.incarceration_locating(li, TODAY)
     held = L(LT.TAX_LIEN, parcel="P600010", raw={"incarceration": dict(_JAIL),
                                                  "jail_booking": {"release_status": "in_custody"}})
-    assert "incarceration" in [n for n, _c, _w in _signals_for(held, today=TODAY)]
+    assert dsm.incarceration_locating(held, TODAY)                        # a locating fact, never a score
+    assert "incarceration" not in [n for n, _c, _w in _signals_for(held, today=TODAY)]
 
 
 # ===========================================================================
@@ -940,7 +944,7 @@ def test_f13_the_chip_does_not_advertise_a_stack_the_badge_refused():
     a bankruptcy on a stayed foreclosure is not one either (F3)."""
     named = L(sale=_dt(60), parcel="P130004", raw=_hot_base(incarceration=dict(_JAIL)))
     chip = _chip(named)
-    assert chip["count"] == 1 and "incarceration" in chip["signals"]
+    assert chip["count"] == 1 and "incarceration" in chip["signals"]     # listed, never counted
     stayed = L(sale=_dt(60), parcel="P130005", raw=_hot_base(bankruptcy=dict(_BK), bankruptcy_stay=dict(_STAY)))
     chip = _chip(stayed)
     assert chip["count"] == 1 and "bankruptcy_stay" in chip["signals"]

@@ -713,6 +713,12 @@ def tax_years_standing(li: Listing, today: Optional[date] = None) -> Optional[tu
     return ("one_year_late", 1) if counted else ("years_unknown", None)
 
 
+def incarceration_locating(li: Listing, today: Optional[date] = None) -> bool:
+    """A live prison or jail match whose county agrees: shown as a way to locate the person.
+    Never a score (owner decision, afternoon of 2026-12-22)."""
+    return INCARCERATION_LOCATING_ONLY in _collect(li, None, today or date.today()).held
+
+
 def tax_one_year_late(li: Listing, today: Optional[date] = None) -> bool:
     st = tax_years_standing(li, today)
     return bool(st) and st[0] == "one_year_late"

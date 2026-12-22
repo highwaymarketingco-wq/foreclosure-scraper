@@ -97,7 +97,11 @@ def test_is_prison_sourced():
 
 
 def _scored(li):
-    return ("incarceration", "LEGAL", 8) in _signals_for(li, today=TODAY)
+    # prison and jail stopped scoring on 2026-12-22 (afternoon decision); these tests still check
+    # that the stamp is live and its county agrees, which is what makes it a locating fact
+    from foreclosure_scraper.distress_score import incarceration_locating
+    assert "incarceration" not in [n for n, _c, _w in _signals_for(li, today=TODAY)]
+    return incarceration_locating(li, TODAY)
 
 
 def test_scorer_keeps_a_prison_match_after_the_jail_stay_ends():

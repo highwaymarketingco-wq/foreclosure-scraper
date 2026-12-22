@@ -144,6 +144,8 @@ def _facet_signals(li: Listing, today: Optional[date] = None) -> set[str]:
     st = raw.get("bankruptcy_stay")
     if isinstance(st, dict) and st.get("status") == "stayed":
         out.add("bankruptcy_stay")   # foreclosure paused by an automatic stay; will likely resume
+    # A display tag only since the afternoon of 2026-12-22: prison and jail are a locating fact,
+    # scored in neither lane (distress_score). The tag still needs the county to agree.
     if _truthy(raw.get("incarceration")) and incarceration_active(
             raw.get("incarceration"), raw.get("jail_booking"), today,
             jail_verdict_suppresses="incarceration:jail" in drop) and not incarceration_held_reason(
@@ -258,6 +260,8 @@ def _signal_stack(li: Listing, today: Optional[date] = None) -> dict:
         excluded.add("LEGAL")
     cats: set[str] = {str(c) for c in (ds.get("categories") or []) if c and str(c) not in excluded}
     for n in signals:
+        if n == "incarceration":
+            continue        # a locating fact (owner, 2026-12-22): listed, never counted as a category
         c = _category_of(n)
         if c and c != _OWNERSHIP and c not in excluded:
             cats.add(c)

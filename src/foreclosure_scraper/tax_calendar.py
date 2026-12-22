@@ -84,6 +84,23 @@ _YEAR_MIN, _YEAR_MAX = 1990, 2100
 #: long NC and SC actually take from delinquency to enforcement is NOT confirmed with counsel
 #: (lead rules Part 6 items 1 and 13), so do not read this as a statement of either state's law.
 TAX_LEAD_MIN_COMPLETED_YEARS = 2
+#: The year rule is NORTH CAROLINA ONLY (owner decision, afternoon of 2026-12-22;
+#: docs/DPA_LEAD_RULES.md 1.0). South Carolina sells a parcel for one unpaid year that autumn
+#: (S.C. Code 12-45-180, 12-51-40), so SC tax rows are staged, never counted in years.
+YEAR_RULE_STATES = frozenset({"NC"})
+#: Board convention, a setting, NOT statute (docs/DPA_LEAD_RULES.md 5.1): an NC tax year Y is a
+#: COMPLETED delinquent year once it is still unpaid after this month and day of Y+1. The bill
+#: itself is late from 6 January of Y+1 (G.S. 105-360); counting from that day would call a
+#: bill one day late a completed year.
+NC_COMPLETED_YEAR_AFTER = (6, 30)
+
+
+def year_is_completed(year: int, state, today=None) -> bool:
+    """Whether levy year `year` counts as a completed delinquent year for the year rule."""
+    from datetime import date as _date
+    today = today or _date.today()
+    m, d = NC_COMPLETED_YEAR_AFTER
+    return today > _date(int(year) + 1, m, d)
 #: 5 or more completed years still qualifies but carries a caution and earns nothing extra.
 TAX_CAUTION_YEARS = 5
 

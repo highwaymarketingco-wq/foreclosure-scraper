@@ -129,12 +129,22 @@ def label_for(row: Any, today: Optional[date] = None) -> Optional[tuple[str, Opt
         return None
     else:
         was = cur
-    for r in raw.get("verification") or []:
-        if isinstance(r, dict) and r.get("signal") == "tax_lien" and r.get("verdict") in ("stale", "refuted"):
-            return None
+    paid = any(isinstance(r, dict) and r.get("signal") == "tax_lien" and r.get("verdict") in ("stale", "refuted")
+               for r in raw.get("verification") or [])
     standing = _ds.tax_years_standing(li, today)
     if not standing or standing[0] not in _ds.TAX_LABELS:
         return None
+    label = _ds.TAX_LABELS[standing[0]]
+    if standing[0] == "one_year_late":
+        # SCOPE GUARD (docs/DPA_LEAD_RULES.md 1.2): the year rule gates only a plain tax balance.
+        # A row whose owner field names a death or an estate is a title lead: never relabelled.
+        from .signal_freshness import owner_names_a_death
+        if owner_names_a_death(li.owner_name):
+            return None
+    if paid:
+        # found paid or not owed: not newly labelled (the row needs its verdict read), but a row
+        # already labelled is not flipped back by the verdict arriving
+        return (label, standing[1]) if cur == label else None
     col = _ds._collect(li, None, today or date.today())
     if any(n in ("tax_lien", "tax_sale", "tax_lien_chronic") for n, _c, _w, _e in col.signals):
         return None                      # the scorer still credits the claim (a sale ahead)
@@ -174,15 +184,26 @@ def enabled() -> bool:
 
 
 def withhold(rows: Iterable[Any], today: Optional[date] = None, where: str = "") -> tuple[list, dict]:
-    """(rows kept, {"withheld": {source: n}, "no_year": {source: n}, "one_year": {source: n}}).
+    """(rows kept, {"withheld": {source: n}, "no_year": {source: n}, "one_year": {source: n},
+    "unenumerated_sources": {source: n}}).
     Logs when anything is withheld. A row that cannot be judged (any error) is kept.
 
     A kept row with exactly one completed late year is retyped tax_one_year_late in place
-    (label_for): its record is added, as a watch-list row that does not score."""
+    (label_for): its record is added, as a watch-list row that does not score.
+
+    GUARD (2026-12-22, owner decision): a source that lists 2+ unpaid years on some row has
+    demonstrated it enumerates every year, the same evidence distress_score.YEAR_ENUMERATING_
+    SOURCES is hand-built from -- but until that source is actually added there, its OWN
+    one-year rows silently read as years_unknown instead of tax_one_year_late, with nothing in
+    the apply output to say so (found live this way for a brand-new source, 2026-12-22: no
+    tax_ingest_guard.one_year_late line at all, easy to mistake for "no one-year rows exist").
+    unenumerated_sources makes that visible every run, not just when someone happens to
+    hand-check a sample."""
     rows = list(rows)
     if not enabled():
         return rows, {"withheld": {}, "no_year": {}, "enabled": False}
-    kept, held, no_year, one_year = [], Counter(), Counter(), Counter()
+    from . import distress_score as _ds
+    kept, held, no_year, one_year, unenumerated = [], Counter(), Counter(), Counter(), Counter()
     for r in rows:
         try:
             v = verdict(r, today)
@@ -194,6 +215,12 @@ def withhold(rows: Iterable[Any], today: Optional[date] = None, where: str = "")
         if v == "no_year":
             no_year[str(_get(r, "source") or "")] += 1
         elif v == "late":
+            src = str(_get(r, "source") or "")
+            try:
+                if src and src not in _ds.YEAR_ENUMERATING_SOURCES and len(unpaid_years(r)) >= 2:
+                    unenumerated[src] += 1
+            except Exception:  # noqa: BLE001 - the guard below still runs on a row this errors on
+                pass
             try:
                 lab = label_for(r, today)
                 if lab and lab[0] == "tax_one_year_late":
@@ -210,4 +237,11 @@ def withhold(rows: Iterable[Any], today: Optional[date] = None, where: str = "")
         log.info("tax_ingest_guard.one_year_late", where=where, rows=sum(one_year.values()),
                  by_source=dict(one_year.most_common(20)),
                  note="one completed late year: added as a watch-list row, not a tax lead")
-    return kept, {"withheld": dict(held), "no_year": dict(no_year), "one_year": dict(one_year)}
+    if unenumerated:
+        log.warning("tax_ingest_guard.unenumerated_multiyear_source", where=where,
+                    rows=sum(unenumerated.values()), by_source=dict(unenumerated.most_common(20)),
+                    note="this source lists 2+ unpaid years on some row but is not in "
+                         "distress_score.YEAR_ENUMERATING_SOURCES -- its one-year rows read as "
+                         "years_unknown, not tax_one_year_late, until that is an owner decision")
+    return kept, {"withheld": dict(held), "no_year": dict(no_year), "one_year": dict(one_year),
+                  "unenumerated_sources": dict(unenumerated)}

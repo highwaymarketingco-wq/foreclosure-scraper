@@ -31,12 +31,13 @@ from foreclosure_scraper.signal_freshness import (
 )
 from foreclosure_scraper.tax_calendar import TAX_LEAD_MIN_COMPLETED_YEARS
 
-TODAY = date(2026, 12, 22)          # SC levy 2025 went late 2026-01-16; levy 2026 is not late yet
-ROLL = "counties_sc.qpaybill_delinquent_roll"      # a county roll: lists every unpaid year
+TODAY = date(2026, 12, 22)          # NC levy 2025 went late 2026-01-06 and completed 2026-06-30
+ROLL = "counties_nc.nc_its_public_tax"             # a county roll: lists every unpaid year (NC)
+SC_ROLL = "counties_sc.qpaybill_delinquent_roll"
 ADS = "counties_nc.nc_tax_lien_ads"                # a yearly newspaper list: one levy only
 
 
-def tax_row(years, source=ROLL, state="SC", county="Oconee", balance=2400.0, **raw):
+def tax_row(years, source=ROLL, state="NC", county="Onslow", balance=2400.0, **raw):
     # the same hand-made roll row tests/test_tax_not_yet_late.py uses, enriched the same way
     r = {"qpaybill_roll": {"identification_no": "000-00-00-001", "balance_owed": balance,
                            "years_unpaid": [str(y) for y in years], "all_unpaid_years": [str(y) for y in years]}}
@@ -155,6 +156,8 @@ def test_call_ready_wants_two_completed_years():
 
 
 # ---------------------------------------------------------------- prison / jail
+# Afternoon decision, 2026-12-22 (docs/DPA_LEAD_RULES.md 1.0 item 3): never a scoring signal, in
+# either lane. The county test only says whether the match is more than "name only".
 DAC = {"state": "NC", "source": "NC DAC offender search", "matched_name": "JOHN DOE",
        "facility_type": "prison", "confidence": "name_only_low"}
 
@@ -167,43 +170,29 @@ def inc_row(inc, county="Burke", mailing=None, **raw):
     return Listing(source="test", source_url="http://x", state="NC", county=county, owner_name="DOE JOHN", raw=r)
 
 
-def test_a_stored_match_with_no_county_is_held():
-    li = inc_row(dict(DAC))
+@pytest.mark.parametrize("inc", [dict(DAC), dict(DAC, county="Burke"), dict(DAC, county="Wake"),
+                                 dict(DAC, confidence="middle_corroborated")])
+def test_a_prison_or_jail_match_never_scores(inc):
+    li = inc_row(inc)
+    assert "incarceration" not in names(li)         # the display tag (_facet_signals) is not a score
+    ds = _score_group([li], {}, TODAY)
+    assert "incarceration" not in ds["signals"] and ds["score"] == 0
+    assert any(h.startswith("incarceration:") for h in ds["held_signals"])
+
+
+def test_the_county_test_still_says_how_good_the_match_is():
     assert incarceration_held_reason(DAC, None, "Burke", "NC", None) == INCARCERATION_HELD_NO_COUNTY
-    assert "incarceration" not in names(li) and "incarceration" not in _facet_signals(li, TODAY)
-    assert INCARCERATION_HELD_NO_COUNTY in _score_group([li], {}, TODAY)["held_signals"]
-
-
-def test_the_record_county_must_be_the_propertys_or_the_owners():
-    assert "incarceration" in names(inc_row(dict(DAC, county="BURKE")))            # property county
-    assert "incarceration" in names(inc_row(dict(DAC, county="Burke County")))
-    other = inc_row(dict(DAC, county="Wake"))
-    assert "incarceration" not in names(other)
-    assert INCARCERATION_HELD_OTHER_COUNTY in _score_group([other], {}, TODAY)["held_signals"]
-    # any of several conviction counties counts
-    assert "incarceration" in names(inc_row(dict(DAC, county="Wake", counties=["Wake", "Burke"])))
-
-
-def test_the_owners_mailing_county_counts_too():
-    # 28607 lies in Watauga (_zip_to_county); the property is in Burke
-    li = inc_row(dict(DAC, county="Watauga"), mailing="12 OAK ST BOONE NC 28607")
-    assert "incarceration" in names(li)
-    assert "incarceration" not in names(inc_row(dict(DAC, county="Watauga"), mailing="12 OAK ST BOONE NC"))
-
-
-def test_a_jail_roster_names_its_own_county_and_middle_name_agreement_still_counts():
-    jail = {"state": "NC", "source": "Burke County jail roster", "matched_name": "JOHN DOE", "confidence": "name_only_low"}
-    booking = {"county": "Burke", "release_status": "in_custody"}
-    assert "incarceration" in names(inc_row(jail, jail_booking=booking))                       # same county
-    assert "incarceration" not in names(inc_row(jail, county="Wake", jail_booking=booking))    # another county
-    agreed = dict(jail, confidence="middle_corroborated")
-    assert "incarceration" in names(inc_row(agreed, county="Wake", jail_booking=booking))      # as before
-
-
-def test_a_federal_match_has_no_county_and_is_held():
-    bop = {"source": "BOP inmate locator", "matched_name": "JOHN DOE", "state": "FEDERAL",
-           "facility_type": "federal_prison", "confidence": "name_only_low"}
-    assert "incarceration" not in names(inc_row(bop))
+    assert incarceration_held_reason(dict(DAC, county="BURKE"), None, "Burke", "NC", None) is None
+    assert incarceration_held_reason(dict(DAC, county="Wake"), None, "Burke", "NC", None) == INCARCERATION_HELD_OTHER_COUNTY
+    assert incarceration_held_reason(dict(DAC, county="Wake", counties=["Wake", "Burke"]), None, "Burke", "NC", None) is None
+    # 28607 lies in Watauga (_zip_to_county): the owner's mailing county counts too
+    om = {"mailing": "12 OAK ST BOONE NC 28607", "mail_state": "NC"}
+    assert incarceration_held_reason(dict(DAC, county="Watauga"), None, "Burke", "NC", om) is None
+    jail = {"state": "NC", "source": "Burke County jail roster", "confidence": "name_only_low"}
+    assert incarceration_held_reason(jail, {"county": "Burke"}, "Burke", "NC", None) is None
+    assert incarceration_held_reason(jail, {"county": "Burke"}, "Wake", "NC", None) == INCARCERATION_HELD_OTHER_COUNTY
+    bop = {"source": "BOP inmate locator", "state": "FEDERAL", "confidence": "name_only_low"}
+    assert incarceration_held_reason(bop, None, "Burke", "NC", None) == INCARCERATION_HELD_NO_COUNTY
 
 
 # ---------------------------------------------------------------- divorce
@@ -216,13 +205,13 @@ def dv_row(filed, acquired=None, tax_years=None, **raw):
     if acquired:
         r["county_deed_ref"] = {"date": acquired}
     if tax_years is not None:
-        r["qpaybill_roll"] = {"identification_no": "9-9", "balance_owed": 2400.0,
+        r["qpaybill_roll"] = {"identification_no": "000-00-00-001", "balance_owed": 2400.0,
                               "years_unpaid": [str(y) for y in tax_years],
                               "all_unpaid_years": [str(y) for y in tax_years]}
     r.update(raw)
     li = Listing(source=ROLL if tax_years is not None else "test", source_url="http://x",
                  listing_type=ListingType.TAX_LIEN if tax_years is not None else ListingType.DISTRESSED,
-                 state="SC", county="Oconee", parcel_id="9-9", owner_name=OWNER,
+                 state="NC", county="Onslow", parcel_id="000-00-00-001", owner_name=OWNER,
                  judgment_amount=2400.0 if tax_years is not None else None, raw=r)
     if tax_years is not None:
         enrich_tax_owed([li], today=TODAY)
@@ -281,3 +270,55 @@ def test_a_relabelled_not_due_row_gets_no_credit_for_its_tax_balance():
         assert names(li) & {"tax_lien", "recorded_debt"} == set(), lt
         assert "recorded_debt" not in _facet_signals(li, TODAY)
         assert _score_group([li], {}, TODAY)["tier"] == "COLD"
+
+
+# ---------------------------------------------------------------- afternoon decisions
+def test_south_carolina_is_outside_the_year_rule():
+    """SC sells a parcel for one unpaid year that autumn: stages, not years (rules 1.0 item 1)."""
+    li = tax_row([2025], source=SC_ROLL, state="SC", county="Oconee")
+    assert tax_years_standing(li, TODAY)[0] == "stage_rule_state"
+    assert "tax_lien" in names(li) and guard.label_for(li, TODAY) is None
+    assert "held_signals" not in _score_group([li], {}, TODAY)
+
+
+def test_an_sc_row_labelled_one_year_late_goes_back_to_its_own_type():
+    li = tax_row([2025], source=SC_ROLL, state="SC", county="Oconee")
+    li.raw["tax_label"] = guard.mark_block("tax_one_year_late", "tax_sale", 1, TODAY)
+    li.listing_type = ListingType.TAX_ONE_YEAR_LATE
+    assert guard.label_for(li, TODAY) is None          # tax_label_sync restores raw.tax_label.was_type
+
+
+def test_nc_counts_a_year_as_completed_only_after_30_june():
+    from foreclosure_scraper.tax_calendar import NC_COMPLETED_YEAR_AFTER, year_is_completed
+    assert NC_COMPLETED_YEAR_AFTER == (6, 30)
+    assert not year_is_completed(2025, "NC", date(2026, 6, 30)) and year_is_completed(2025, "NC", date(2026, 7, 1))
+    # in March 2027 the 2026 bill is late (since 6 January) but not a completed year: 2025+2026 is one
+    assert tax_years_standing(tax_row([2025, 2026]), date(2027, 3, 1))[0] in ("one_year_late", "years_unknown")
+    assert tax_years_standing(tax_row([2025, 2026]), date(2027, 7, 1))[0] == "2_to_4_years"
+
+
+def test_scope_guard_a_death_or_a_foreclosure_stage_keeps_the_one_year_tax_signal():
+    plain = _score_group([tax_row([2025])], {}, TODAY)
+    assert "tax_lien" not in plain["signals"] and TAX_HELD_ONE_YEAR in plain["held_signals"]
+    dead = tax_row([2025])
+    dead.owner_name = "DOE JOHN Q HEIRS"
+    d = _score_group([dead], {}, TODAY)
+    assert "tax_lien" in d["signals"] and TAX_HELD_ONE_YEAR not in d.get("held_signals", [])
+    suit = Listing(source="counties_nc.test", source_url="u", listing_type=ListingType.LIS_PENDENS,
+                   state="NC", county="Onslow", parcel_id="000-00-00-001", raw={})
+    both = _score_group([tax_row([2025]), suit], {}, TODAY)
+    assert {"tax_lien", "lis_pendens"} <= set(both["signals"])
+
+
+def test_the_gate_does_not_move_with_the_balance_and_six_years_ranks_as_before():
+    assert _score_group([tax_row([2025], balance=90000.0)], {}, TODAY)["signals"] == \
+        _score_group([tax_row([2025], balance=300.0)], {}, TODAY)["signals"]
+    six, three = tax_row([2020, 2021, 2022, 2023, 2024, 2025]), tax_row([2023, 2024, 2025])
+    assert _score_group([six], {}, TODAY)["score"] == _score_group([three], {}, TODAY)["score"]
+
+
+def test_a_one_year_row_naming_an_estate_is_never_relabelled():
+    li = tax_row([2025])
+    assert guard.label_for(li, TODAY) == ("tax_one_year_late", 1)
+    li.owner_name = "DOE JOHN Q HEIRS"
+    assert guard.label_for(li, TODAY) is None

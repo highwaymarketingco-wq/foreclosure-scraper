@@ -64,6 +64,7 @@ def main(argv=None) -> int:
     shared = board_db._Shared(conn)
     per_source = defaultdict(Counter)
     c, moves = Counter(), Counter()
+    by_src_moves = Counter()
     plan = []                                    # (id, key, new type, mark or None, old type, old mark)
     samples = defaultdict(list)
     rnd = random.Random(20261222)
@@ -98,10 +99,11 @@ def main(argv=None) -> int:
             c[f"would become {want}: not in this run (--only {args.only})"] += 1
             continue
         moves[(cur, want)] += 1
+        by_src_moves[(src, cur, want)] += 1
         mark = guard.mark_block(want, was, lab[1], today) if lab else None
         plan.append((lid, key, want, mark, cur, old_mark))
-        if args.sample and want in guard.LABEL_TYPES:
-            bucket = samples[want]
+        if args.sample:
+            bucket = samples[want if want in guard.LABEL_TYPES else f'restore:{li.state}']
             item = {"id": lid, "source": src, "state": li.state, "county": li.county, "parcel": li.parcel_id,
                     "from": cur, "to": want, "standing": standing,
                     "tax_owed": {k: (raw.get("tax_owed") or {}).get(k) for k in
@@ -133,6 +135,9 @@ def main(argv=None) -> int:
     print("type changes:")
     for (a, b), n in sorted(moves.items(), key=lambda x: -x[1]):
         print(f"  {a} -> {b}: {n:,}")
+    print("type changes by source:")
+    for (s_, a_, b_), n in sorted(by_src_moves.items(), key=lambda x: -x[1])[:40]:
+        print(f"  {s_}: {a_} -> {b_}: {n:,}")
     if args.per_source_out:
         Path(args.per_source_out).write_text(json.dumps({s_: dict(cc) for s_, cc in per_source.items()}, indent=1))
     if args.sample_out:

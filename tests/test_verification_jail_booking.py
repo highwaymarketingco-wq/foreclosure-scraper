@@ -579,7 +579,11 @@ def _listing(inc_source="Cherokee County jail roster", verification=None, jail=T
 
 
 def _scored(li):
-    return {n for n, _c, _w in ds._signals_for(li, today=TODAY)}
+    # prison and jail stopped scoring on 2026-12-22 (afternoon decision); these tests still check
+    # that the stamp is live and its county agrees, which is what makes it a locating fact
+    names = {n for n, _c, _w in ds._signals_for(li, today=TODAY)}
+    assert "incarceration" not in names
+    return names | ({"incarceration"} if ds.incarceration_locating(li, TODAY) else set())
 
 
 @pytest.mark.parametrize("verdict", ["refuted", "stale"])

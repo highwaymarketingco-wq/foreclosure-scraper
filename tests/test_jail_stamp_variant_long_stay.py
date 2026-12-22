@@ -92,7 +92,11 @@ def _run(li, idx, today=TODAY):
 
 
 def _scored(li):
-    return "incarceration" in [n for n, _c, _w in _signals_for(li, today=TODAY)]
+    # prison and jail stopped scoring on 2026-12-22 (afternoon decision); these tests still check
+    # that the stamp is live and its county agrees, which is what makes it a locating fact
+    from foreclosure_scraper.distress_score import incarceration_locating
+    assert "incarceration" not in [n for n, _c, _w in _signals_for(li, today=TODAY)]
+    return incarceration_locating(li, TODAY)
 
 
 # --------------------------------------------------------------------------- #

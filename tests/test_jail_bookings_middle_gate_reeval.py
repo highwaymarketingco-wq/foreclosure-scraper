@@ -277,7 +277,9 @@ def test_back_on_the_roster_after_being_marked_ended_is_restored():
     assert jbk["release_status"] == "in_custody"
     assert "left_roster_detected_at" not in jbk
     assert custody_ended(jbk, D1) is False
-    assert "incarceration" in [n for n, _c, _w in _signals_for(li, today=D1)]
+    from foreclosure_scraper.distress_score import incarceration_locating
+    assert incarceration_locating(li, D1)                  # a locating fact, no longer a score
+    assert "incarceration" not in [n for n, _c, _w in _signals_for(li, today=D1)]
 
 
 @pytest.mark.parametrize("roster", [
