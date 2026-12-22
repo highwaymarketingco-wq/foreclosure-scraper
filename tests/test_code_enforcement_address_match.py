@@ -106,3 +106,23 @@ def test_demolition_order_needs_the_same_address(monkeypatch):
     li = _li("626 QUEEN CHARLOTTE'S CT")
     _run(li, [], monkeypatch, severe_feats=[_feat("100 MAIN ST CHARLOTTE, NC")])
     assert not li.raw.get("condemned")
+
+
+def test_query_asks_for_the_house_number_not_the_whole_street():
+    """The street word alone returns the whole street; the right house can sit past the first
+    rows of a capped reply. 2026-12-21: 88 Charlotte addresses with a real open case were
+    answered "too many results"."""
+    seen = []
+
+    class _C:
+        async def get(self, url, params=None, timeout=None):
+            seen.append(params["where"])
+            return _Resp([])
+
+    asyncio.run(E._fetch_violations_for_listing(_C(), _li("621 S SUMMIT AV"),
+                                                E.CITY_ENDPOINTS["Charlotte"]))
+    assert seen == ["FullAddress LIKE '621%' AND UPPER(FullAddress) LIKE '%SUMMIT%'"]
+    seen.clear()
+    asyncio.run(E._fetch_violations_for_listing(_C(), _li("SUMMIT AV"),
+                                                E.CITY_ENDPOINTS["Charlotte"]))
+    assert seen == ["UPPER(FullAddress) LIKE '%SUMMIT%'"]

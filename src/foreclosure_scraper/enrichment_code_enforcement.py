@@ -305,13 +305,21 @@ async def _fetch_violations_for_listing(
         return None
 
     answered = False
+    # A match needs the same house number (_address_match), and cities write it first, so ask
+    # for it: the street word alone returns the whole street, and on a long street the right
+    # house is often past the first _RESULT_CAP rows (2026-12-21: 88 Charlotte addresses with a
+    # real open case came back "too many results").
+    num = _house_number(li.street_address)
     # Try each address-field name
     for addr_field in cfg["addr_fields"]:
         try:
+            # a quote inside the keyword would end the SQL string ("Invalid SQL statement")
+            where = (f"UPPER({addr_field}) LIKE "
+                     f"'%{keyword.upper().replace(chr(39), chr(39) * 2)}%'")
+            if num:
+                where = f"{addr_field} LIKE '{num}%' AND {where}"
             params = {
-                # a quote inside the keyword would end the SQL string ("Invalid SQL statement")
-                "where": (f"UPPER({addr_field}) LIKE "
-                          f"'%{keyword.upper().replace(chr(39), chr(39) * 2)}%'"),
+                "where": where,
                 "outFields": "*",
                 "returnGeometry": "true",
                 "outSR": "4326",
