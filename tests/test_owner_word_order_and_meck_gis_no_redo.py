@@ -69,3 +69,28 @@ def test_capped_run_with_every_row_queried_loads_nothing(tmp_path, monkeypatch, 
         AssertionError("a resting lane read the board")))
     assert mod.main() == 0
     assert "resting" in capsys.readouterr().out
+
+
+def test_pass_that_saves_nothing_rests(tmp_path, monkeypatch, capsys):
+    """Never-queried rows whose lookup finds no match stay unstamped; without a rest the
+    lane looks the same rows up again on every pass."""
+    mod = _meck()
+    rows = [{"state": "NC", "county": "Mecklenburg", "parcel_id": f"0{i}", "source": "s",
+             "source_url": f"https://x/{i}", "listing_type": "tax_lien",
+             "first_seen": "2026-12-01T00:00:00", "last_seen": "2026-12-01T00:00:00",
+             "raw": {}} for i in range(4)]
+    calls = []
+
+    async def no_match(listings):
+        calls.append(len(listings))
+        return {"queried": len(listings), "matched": 0}
+
+    monkeypatch.setattr(mod, "REPO", tmp_path)
+    monkeypatch.setattr(mod, "iter_board_rows", lambda _p: iter(rows))
+    monkeypatch.setattr(mod, "enrich_gis_attrs", no_match)
+    monkeypatch.setattr(mod, "board_patch_size_state", lambda _d: {"ok": True, "reason": ""})
+    monkeypatch.setattr("sys.argv", ["backfill_mecklenburg_gis_attrs.py", "--max-rows", "3000"])
+    assert mod.main() == 0
+    assert mod.main() == 0
+    assert calls == [4]                       # the second run rested: no lookups
+    assert "resting" in capsys.readouterr().out

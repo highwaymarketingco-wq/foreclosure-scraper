@@ -70,7 +70,7 @@ def main() -> int:
     from foreclosure_scraper.patch_identity import mark_idle, resting
     idle_marker = REPO / "logs" / "backfill_mecklenburg_gis_attrs.idle"
     if not args.dry_run and args.rest_hours > 0 and resting(idle_marker, args.rest_hours):
-        print(f"resting: the last pass found no never-queried row ({idle_marker.name})")
+        print(f"resting: the last pass saved nothing ({idle_marker.name})")
         return 0
 
     docs_dir = REPO / "docs"
@@ -194,6 +194,11 @@ def main() -> int:
                   "raw_keys_changed=", list(p.get("raw", {}).keys()))
         return 0
     if not patches:
+        # The rows loaded were looked up and none changed (a lookup with no match leaves a
+        # row unstamped, so the same rows would be looked up again on every pass: 2,908
+        # per pass on VM1, 2026-12-22). Rest instead.
+        if args.max_rows:
+            mark_idle(idle_marker, idle=True)
         print("nothing to patch.")
         return 0
 
@@ -212,6 +217,9 @@ def main() -> int:
               f"invocation's enrichment pass are lost; re-run to redo them and retry).")
         return 1
     print(f"patch_existing_rows: {pstats}")
+    if args.max_rows and not pstats.get("applied"):
+        # every patch was refused (rows that share a weak key): the next pass would redo it
+        mark_idle(idle_marker, idle=True)
     return 0
 
 
