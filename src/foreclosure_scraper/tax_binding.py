@@ -72,6 +72,7 @@ BLOCK_PARCEL_FIELDS: dict[str, tuple[str, ...]] = {
     "albemarle_observer_tax_list": ("parcel",),
     "rutherford_tax": ("parcel",),
     "rutherford_wildfire": ("parcel",),
+    "avalon_wildfire": ("parcel",),  # counties_nc.burke_wildfire_tax / cleveland_wildfire_tax
     "charleston_delinquent_tax": ("pin",),
     "multi_year_delinquent_tax": ("parcel_key",),
     # Added 2026-11-29: enrichment_ustaxdata_tax_search.py's own block (Robeson/Alexander/
@@ -137,8 +138,8 @@ BLOCK_COUNTY_FIELDS = ("county", "tenant")
 #: fields a block states the bill's property address in
 BLOCK_ADDRESS_FIELDS = ("situs", "situs_text", "property_address", "site_address", "property_location")
 #: county property-tax blocks whose name has no tax word (enrichment_tax_owed._SOURCES reads them)
-_EXTRA_TAX_BLOCKS = frozenset({"rutherford_wildfire", "georgetown_civicengage", "horry_delinquent_xlsx",
-                               "oconee_forfeited_land"})
+_EXTRA_TAX_BLOCKS = frozenset({"rutherford_wildfire", "avalon_wildfire", "georgetown_civicengage",
+                               "horry_delinquent_xlsx", "oconee_forfeited_land"})
 _TAXISH = ("tax", "flc", "forfeited", "delinquent", "lien")
 #: this pipeline's own outputs, never a source's record
 DERIVED_TAX_KEYS = frozenset({"tax_owed", "tax_aging_surfaced", "two_year_delinquent", "tax_aging_high",

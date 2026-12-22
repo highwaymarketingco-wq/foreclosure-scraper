@@ -1031,6 +1031,12 @@ DATELESS_OK_SOURCES = {
     # Rutherford Sturgis/Avalon delinquent bills. Currently inert behind a robots
     # wall (returns 0 either way), but required the moment the vendor relaxes it.
     "counties_nc.rutherford_wildfire_tax",
+    # Burke/Cleveland Sturgis/Avalon delinquent bills (same shape as Rutherford's above).
+    # Off by default everywhere (BURKE_CLEVELAND_WILDFIRE_TAX env var, see
+    # avalon_burke_cleveland_tax.py) so main.py's own Mac-driven run always sees 0 rows;
+    # listed here for the moment it is enabled from the VM that can actually reach it.
+    "counties_nc.burke_wildfire_tax",
+    "counties_nc.cleveland_wildfire_tax",
     # Buncombe tax-foreclosure calendar. Trumba's startDateTime is BIDDING-BEGINS,
     # not the sale, so past-dated rows are still live bids; the scraper withholds
     # sale_date in that case and keeps it in raw.buncombe_tax.bidding_begins_iso.

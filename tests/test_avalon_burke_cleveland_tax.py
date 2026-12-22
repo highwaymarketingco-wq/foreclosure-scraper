@@ -1,0 +1,155 @@
+"""Unit tests for the Burke/Cleveland Sturgis/Avalon Wildfire reader (counties_nc.
+avalon_burke_cleveland_tax). Same real fixture as the Rutherford sibling
+(tests/fixtures/rutherford_wildfire_records_page1.json, a genuine captured payload) --
+these tests exercise the parts that differ from Rutherford's own tests: two counties
+instead of one, and real payment-history extraction instead of a boolean.
+
+No network: ENABLED defaults False (BURKE_CLEVELAND_WILDFIRE_TAX unset), so fetch()
+itself is covered only for that off-by-default guard; the parse logic is exercised
+directly against fixture records, the same way the Rutherford tests do.
+"""
+import copy
+import json
+from pathlib import Path
+
+from foreclosure_scraper.scrapers.counties_nc import avalon_burke_cleveland_tax as m
+
+FIX = Path(__file__).parent / "fixtures"
+_RECORDS = json.loads((FIX / "rutherford_wildfire_records_page1.json").read_text())["Records"]
+
+
+def _rec(**overrides):
+    r = copy.deepcopy(_RECORDS[0])
+    r.update(overrides)
+    return r
+
+
+# --------------------------------------------------------------------------- #
+# off by default
+# --------------------------------------------------------------------------- #
+
+def test_disabled_by_default():
+    assert m.ENABLED is False
+
+
+# --------------------------------------------------------------------------- #
+# records -> listings: county is parametrized, not hardcoded
+# --------------------------------------------------------------------------- #
+
+def test_records_to_listings_tags_the_given_county():
+    out = m._records_to_listings(_RECORDS, "Burke", "u", "counties_nc.burke_wildfire_tax")
+    assert out
+    assert all(li.county == "Burke" for li in out)
+    assert all(li.state == "NC" for li in out)
+    assert out[0].raw["avalon_wildfire"]["county"] == "Burke"
+
+
+def test_same_records_different_county_label():
+    burke = m._records_to_listings(_RECORDS, "Burke", "u", "s")
+    cleveland = m._records_to_listings(_RECORDS, "Cleveland", "u", "s")
+    assert burke[0].county == "Burke"
+    assert cleveland[0].county == "Cleveland"
+    # same underlying bills, same parcel/amount shape either way
+    assert burke[0].parcel_id == cleveland[0].parcel_id
+    assert burke[0].judgment_amount == cleveland[0].judgment_amount
+
+
+def test_amount_owed_reaches_tax_owed_via_the_generic_pass():
+    """avalon_wildfire has no entry in enrichment_tax_owed._SOURCES on purpose (Pass B's
+    generic scan already covers it: the slug contains 'tax' and amount_owed is a
+    _GENERIC_KEYS member) -- this is the behavior that reliance is on, not a round-trip
+    through the real board pipeline."""
+    from foreclosure_scraper.enrichment_tax_owed import _GENERIC_KEYS
+    assert "amount_owed" in _GENERIC_KEYS
+
+
+def test_cleveland_caveat_needs_no_special_case_two_bills_one_year():
+    """Cleveland can carry two bills in one year (Hermes's own finding) -- the aggregator
+    must sum both, not overwrite."""
+    a = _rec(ParcelNumber="999999", BillYear=2024)
+    b = _rec(ParcelNumber="999999", BillYear=2024, IDHash="SECOND-BILL-SAME-YEAR",
+             Bill="0000099999-2024-2024-0000-00")
+    b["Values"] = dict(a["Values"], AmountDue=500.0)
+    out = m._records_to_listings([a, b], "Cleveland", "u", "s")
+    assert len(out) == 1
+    yd = out[0].raw["avalon_wildfire"]["years_detail"][0]
+    assert yd["year"] == 2024
+    assert yd["amount_due"] == round(a["Values"]["AmountDue"] + 500.0, 2)
+
+
+# --------------------------------------------------------------------------- #
+# payment history -- the actual new ask
+# --------------------------------------------------------------------------- #
+
+def test_no_payment_signal_on_a_fully_unpaid_bill():
+    """The one real fixture record is fully unpaid: Payment.Date/PayerName are null,
+    FilePaymentHistory and Payment.PaymentLog are both {} -- no entry should be fabricated."""
+    rec = _RECORDS[0]
+    assert rec["Payment"]["PayerName"] is None
+    assert m._payment_entries(rec) == []
+
+
+def test_direct_payment_field_is_read_when_populated():
+    """Payment.Date/PayerName/Amount sit directly on the bill record (confirmed real field
+    names, just null on the one fixture) -- a partial payment on an otherwise-unpaid bill
+    should surface here without needing FilePaymentHistory/PaymentLog populated at all."""
+    rec = _rec()
+    rec["Payment"] = dict(rec["Payment"], Date="2026-03-14", PayerName="JANE SMITH",
+                          Amount=250.0, Status="Unpaid")
+    entries = m._payment_entries(rec)
+    assert entries == [{"date": "2026-03-14", "payer": "JANE SMITH", "amount": 250.0}]
+
+
+def test_payment_log_as_a_bare_list_is_read():
+    rec = _rec()
+    rec["Payment"] = dict(rec["Payment"], PaymentLog=[
+        {"Date": "2025-01-10", "PayerName": "JOHN DOE", "Amount": 100.0},
+        {"Date": "2025-06-01", "PayerName": "JOHN DOE", "Amount": 100.0},
+    ])
+    entries = m._payment_entries(rec)
+    assert len(entries) == 2
+    assert {e["date"] for e in entries} == {"2025-01-10", "2025-06-01"}
+
+
+def test_payment_log_as_a_dict_with_a_nested_list_is_read():
+    rec = _rec()
+    rec["Payment"] = dict(rec["Payment"], PaymentLog={
+        "Payments": [{"PaymentDate": "2025-02-02", "Payer": "ESTATE OF SMITH", "Total": 75.0}],
+    })
+    entries = m._payment_entries(rec)
+    assert entries == [{"date": "2025-02-02", "payer": "ESTATE OF SMITH", "amount": 75.0}]
+
+
+def test_file_payment_history_as_a_single_dict_entry_is_read():
+    rec = _rec(FilePaymentHistory={"TransDate": "2025-05-05", "ReceivedFrom": "ACME TITLE CO"})
+    entries = m._payment_entries(rec)
+    assert entries == [{"date": "2025-05-05", "payer": "ACME TITLE CO", "amount": None}]
+
+
+def test_an_entry_with_neither_date_nor_payer_is_dropped_not_fabricated():
+    rec = _rec()
+    rec["Payment"] = dict(rec["Payment"], PaymentLog=[{"SomeUnknownField": "x"}])
+    assert m._payment_entries(rec) == []
+
+
+def test_exact_duplicate_between_direct_payment_and_log_is_not_double_counted():
+    rec = _rec()
+    rec["Payment"] = dict(rec["Payment"], Date="2026-01-01", PayerName="A B", Amount=10.0,
+                          PaymentLog=[{"Date": "2026-01-01", "PayerName": "A B", "Amount": 10.0}])
+    assert len(m._payment_entries(rec)) == 1
+
+
+def test_has_payment_history_and_payments_land_in_the_raw_block():
+    rec = _rec(ParcelNumber="555555")
+    rec["Payment"] = dict(rec["Payment"], Date="2026-03-14", PayerName="JANE SMITH", Amount=250.0)
+    out = m._records_to_listings([rec], "Burke", "u", "s")
+    blk = out[0].raw["avalon_wildfire"]
+    assert blk["has_payment_history"] is True
+    assert blk["payments"] == [{"date": "2026-03-14", "payer": "JANE SMITH", "amount": 250.0}]
+
+
+def test_has_payment_history_false_when_no_real_payment_named():
+    out = m._records_to_listings(_RECORDS, "Burke", "u", "s")
+    blk = out[0].raw["avalon_wildfire"]
+    assert blk["has_payment_history"] is False
+    assert blk["payments"] == []

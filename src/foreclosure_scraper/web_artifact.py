@@ -2272,6 +2272,10 @@ RAW_KEEP = {
     "guilford_tax_foreclosure": "*",    # county tax-foreclosure pipeline: flag_status, auction date, deed
     "buncombe_delinquent_tax": "*",     # delinquent tax roll: balance + tax_year (needed for tax_owed year extraction)
     "rutherford_wildfire": "*",         # delinquent tax roll: taxes_owed + tax_years (list)
+    "avalon_wildfire": "*",             # counties_nc.burke_wildfire_tax / cleveland_wildfire_tax --
+                                         # same vendor shape as rutherford_wildfire above, county-
+                                         # parametrized; also carries real payment-history entries
+                                         # (date/payer/amount) rutherford_wildfire never captured.
     "multi_year_delinquent_tax": "*",   # delinquent tax roll: total_due + year
     "ustaxdata_delinquent_tax": "*",    # Robeson NC per-parcel tax search: bills[] (year/status/
                                          # taxable_value) + years_unpaid + taxpayer_of_record
