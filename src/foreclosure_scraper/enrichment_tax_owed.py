@@ -478,11 +478,18 @@ def tax_year_status(raw: dict, state: Optional[str], county: Optional[str],
         # Polk's own delinquent-tax search (polk_tax.py) names a tax_year per record the same way
         # but never reaches tax_owed at all when the detail-page balance fetch is skipped or fails
         # (enrich_tax_owed only creates tax_owed from a positive balance) -- read it here directly,
-        # same special-case shape as PTS Cloud, so the year survives without needing a balance.
+        # same special-case shape as PTS Cloud, so the year survives without needing a balance. Only
+        # as a LAST resort, strictly weaker than an existing to.get("year"): the dedicated backfill
+        # (scripts/polk_tax_backfill.py, raw["polk_tax_screen"]) already re-fetched and matched each
+        # bill directly, so a row it has already looked at -- a real tax_owed/current_tax_bill, or an
+        # explicit "could not confirm" (paid_or_not_found/ambiguous_no_desc_match) -- must never be
+        # overridden by the stale search-result year this scalar carries.
         pts_year = ptscloud_levy_year(raw.get(_PTS))
         polk = raw.get("polk_tax_search")
-        polk_year = _cal.levy_year(polk.get("tax_year")) if isinstance(polk, dict) else None
-        top_year = pts_year or polk_year or _cal.levy_year(to.get("year"))
+        polk_year = (_cal.levy_year(polk.get("tax_year"))
+                     if isinstance(polk, dict) and not isinstance(raw.get("polk_tax_screen"), dict)
+                     else None)
+        top_year = pts_year or _cal.levy_year(to.get("year")) or polk_year
         stamped = to.get("years_basis") in ("year_list", "stated_count")
         # the raw count: this module's own stamp, or a count an older run promoted as stated
         n = to.get("unpaid_bill_years") if stamped else to.get("years_delinquent")

@@ -186,3 +186,42 @@ def test_qpaybill_january_grace_window():
     from foreclosure_scraper.scrapers.counties_sc.qpaybill_delinquent_roll import _delinquent_years
     assert _delinquent_years(["2025", "2026"], date(2027, 1, 10)) == ["2025"]
     assert _delinquent_years(["2025", "2026"], date(2027, 1, 16)) == ["2025", "2026"]
+
+
+def test_polk_tax_search_year_is_known_when_never_investigated():
+    """polk_tax.py names a tax_year per search result but has no balance/list shape of its own
+    (built-but-unwired, 2026-12-22): a row the dedicated backfill never touched (no polk_tax_screen)
+    should read as known, single_year, from that scalar alone."""
+    li = _li("counties_nc.polk_tax", {"polk_tax_search": {"detail_id": "99", "tax_year": "2022"}},
+             county="Polk")
+    st = tax_year_status(li.raw, "NC", "Polk", OCT_7)
+    assert st is not None
+    assert st["basis"] == "single_year"
+    assert st["years_delinquent"] >= 2
+    assert st["year_from_roll"] is True
+
+
+def test_polk_tax_screen_inconclusive_result_is_not_overridden():
+    """scripts/polk_tax_backfill.py already re-fetched and matched (or could not match) this row's
+    real bill (raw['polk_tax_screen']); the stale polk_tax_search.tax_year must not resurrect a
+    status the dedicated backfill explicitly found inconclusive."""
+    li = _li("counties_nc.polk_tax",
+             {"polk_tax_search": {"detail_id": "99", "tax_year": "2020"},
+              "polk_tax_screen": {"result": "paid_or_not_found", "source": "polk_tax_backfill"}},
+             county="Polk")
+    assert tax_year_status(li.raw, "NC", "Polk", OCT_7) is None
+
+
+def test_polk_tax_owed_year_outranks_stale_search_year():
+    """The backfill's own matured year (raw['tax_owed']['year'], scripts/polk_tax_backfill.py) must
+    win over polk_tax_search's older, unrelated search-result year, not the other way around."""
+    li = _li("counties_nc.polk_tax",
+             {"polk_tax_search": {"detail_id": "99", "tax_year": "2020"},
+              "polk_tax_screen": {"result": "delinquent", "source": "polk_tax_backfill"},
+              "tax_owed": {"balance": 500.0, "kind": "delinquent_tax", "source": "polk_tax_backfill",
+                          "year": 2025, "basis": "own_record"}},
+             county="Polk")
+    st = tax_year_status(li.raw, "NC", "Polk", OCT_7)
+    assert st is not None
+    assert st["basis"] == "single_year"
+    assert st["years_delinquent"] == 1          # since levy 2025, not the stale 2020

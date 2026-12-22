@@ -139,7 +139,12 @@ def enrich_tax_aging(listings: Iterable[Listing], today: Optional[date] = None) 
         pts_year = _year(pts.get("tax_year")) if isinstance(pts, dict) else None
         to_year = _year(to.get("year")) if isinstance(to, dict) else None
         mydt_year = _year(mydt.get("year")) if isinstance(mydt, dict) else None
-        polk_year = _year(polk.get("tax_year")) if isinstance(polk, dict) else None
+        # Never once scripts/polk_tax_backfill.py has already looked at this row (raw
+        # ["polk_tax_screen"], any result) -- it already re-fetched and matched the real bill, or
+        # found it could not confirm one; either way outranks this stale search-result year.
+        polk_year = (_year(polk.get("tax_year"))
+                     if isinstance(polk, dict) and not isinstance(raw.get("polk_tax_screen"), dict)
+                     else None)
         if pts_year is not None:
             source, tax_year = "nc_ptscloud", pts_year
         elif isinstance(to, dict) and (to_year is not None or isinstance(to.get("years_delinquent"), (int, float))):
