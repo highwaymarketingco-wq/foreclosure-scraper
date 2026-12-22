@@ -9,8 +9,11 @@
       Take the exclusive board lock (waits up to --wait seconds for any
       in-flight writer to drain), run PRAGMA wal_checkpoint(TRUNCATE), then run
       VACUUM only if free disk is still at least --vacuum-margin times the
-      database file's size afterward. Logs a disk snapshot before and after.
-      If the lock cannot be had within --wait, this skips cleanly (exit 0,
+      database file's size afterward -- and if VACUUM ran, checkpoint again
+      (VACUUM's own rewrite goes through the WAL, not the main file, so
+      without this the WAL it leaves behind can be nearly as large as the
+      database itself). Logs a disk snapshot before and after. If the lock
+      cannot be had within --wait, this skips cleanly (exit 0,
       {"skipped": "lock busy", ...}) rather than queueing behind whatever
       holds it -- the next scheduled run tries again.
 
@@ -116,6 +119,15 @@ def run(db_path: Path, root: Path, apply: bool, vacuum_margin: float, wait: floa
                     with board_db.closing(board_db.connect(db_path)) as conn:
                         conn.execute("VACUUM")
                     result["vacuum_seconds"] = round(time.time() - t0, 1)
+                    # VACUUM in WAL mode writes its whole rebuilt copy through the WAL, not
+                    # the main file directly -- measured on VM3 (8.6GB db): a 996s VACUUM
+                    # left an 8.3GB -wal file sitting on disk, un-truncated, because nothing
+                    # had re-checkpointed since. Without this, the run's own "after" disk
+                    # snapshot (and the freed space it was supposed to report) is wrong, and
+                    # that WAL sits there, exposed to a crash, until some LATER process
+                    # happens to checkpoint it.
+                    with board_db.closing(board_db.connect(db_path)) as conn:
+                        conn.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchone()
                 except sqlite3.OperationalError as e:
                     # A reader (e.g. a dashboard process) with its own open connection can
                     # make VACUUM's exclusive sqlite-level lock time out even though the
