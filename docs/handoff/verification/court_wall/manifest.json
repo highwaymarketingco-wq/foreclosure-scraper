@@ -3,17 +3,17 @@
  "counts": {
   "confirmed": 0,
   "refuted": 0,
-  "rows": 12468,
+  "rows": 12518,
   "stale": 0,
   "unconfirmed": 0,
-  "wall": 12468
+  "wall": 12518
  },
- "generated_at": "2026-12-22T23:14:43Z",
+ "generated_at": "2026-12-22T23:49:06Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-22T23:14:42Z",
+  "at": "2026-12-22T23:49:06Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
@@ -25,33 +25,39 @@
    },
    "requests": {
     "devsvcs.gastonianc.gov": 224,
-    "gis.gastoncountync.gov": 93,
+    "gis.gastoncountync.gov": 89,
     "gis.lincolncountync.gov": 1,
-    "portal-nc.tylertech.cloud": 34,
-    "registerofdeeds.buncombenc.gov": 92,
+    "gis.sumter-sc.com": 10,
+    "gisweb.hendersoncountync.gov": 1,
+    "portal-nc.tylertech.cloud": 28,
+    "registerofdeeds.buncombenc.gov": 88,
     "roster:74.218.167.200": 1,
     "roster:anderson-so-sc.zuercherportal.com": 1,
+    "roster:apps.pittcountync.gov": 1,
+    "roster:bookings.darlingtonsheriff.org": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
-    "roster:cc.southernsoftware.com": 2,
+    "roster:cc.southernsoftware.com": 1,
     "roster:cherokee-so-sc.zuercherportal.com": 1,
     "roster:cumberlandsheriffnc.gov": 1,
     "roster:guilfordcountysheriff.policetocitizen.com": 1,
     "roster:inmate.lancastercountysc.net": 1,
-    "roster:jail.richlandcountysc.gov": 1,
     "roster:laurens-911-sc.zuercherportal.com": 1,
     "roster:legacyweb.randolphcountync.gov": 1,
     "roster:lexingtonsheriffsc.policetocitizen.com": 1,
     "roster:mecksheriffweb.mecklenburgcountync.gov": 1,
     "roster:morgantonpdnc.policetocitizen.com": 1,
+    "roster:mugshots.spartanburgsheriff.org": 1,
     "roster:oconee-so-sc.zuercherportal.com": 1,
     "roster:onlineservices.cabarruscounty.us": 1,
-    "roster:p2c.iredellcountync.gov": 1,
     "roster:pickens-so-sc.zuercherportal.com": 1,
     "roster:rowancountync.policetocitizen.com": 1,
+    "roster:tepsweb.cityofgastonia.com": 1,
     "roster:union-so-sc.zuercherportal.com": 1,
     "roster:wakeso.policetocitizen.com": 1,
-    "services.nconemap.gov": 50,
-    "services1.arcgis.com": 50,
+    "roster:www.horrycountysc.gov": 1,
+    "services.nconemap.gov": 35,
+    "services1.arcgis.com": 63,
+    "vt.ncsbe.gov": 3,
     "www.courtlistener.com": 2
    }
   },
@@ -59,32 +65,32 @@
    "checked": 50,
    "wall": 50
   },
-  "seconds": 1572,
+  "seconds": 1530,
   "selection": {
    "applies": 9738,
-   "due_new": 3668,
-   "not_due_ttl": 6070
+   "due_new": 3618,
+   "not_due_ttl": 6120
   },
   "source": null,
   "tier": null
  },
- "rows": 12468,
+ "rows": 12518,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 4664208,
+   "bytes": 4681337,
    "file": "000.json",
-   "rows": 6161,
-   "sha256": "88180e9be8b6360dae5f65d353004bfa70866cb02ad9ffd5529f8dffae7975dd"
+   "rows": 6184,
+   "sha256": "c6e0720df673ceb651aec16a7d9157a4af703d55e574a076d9f8250e81f7b3d9"
   },
   {
    "bucket": 1,
-   "bytes": 4771755,
+   "bytes": 4791861,
    "file": "001.json",
-   "rows": 6307,
-   "sha256": "3ecf763e002e941d146d146ce70629eca23d6be90ef3f9cf315d2c6ee8323b9b"
+   "rows": 6334,
+   "sha256": "c651d3bfc088ed744a4f30ed928612c3b9b9648be3790e91a665cdf8ff01e56c"
   }
  ],
  "signal": "court_wall",
