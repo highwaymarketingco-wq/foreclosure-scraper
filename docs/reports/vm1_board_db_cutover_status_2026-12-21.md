@@ -111,3 +111,50 @@ What it needs:
 Why not the alternatives:
 - Syncing the Mac's extra rows into VM1's database needs a reverse patch-and-append job and still never guarantees the two boards match.
 - Serving the site from the central host means moving the dashboard and DNS, which is James's call.
+
+## Lock split deployed to VM1 (2026-12-22 02:18:44 UTC)
+
+VM1's live checkout (`/home/opc/foreclosure-scraper-db`) is not a git repository, so the deploy
+is recorded here instead of in a commit. Files were copied by scp from Mac commit `a02dfcfb8`
+and checked by sha256 on arrival. Each replaced file has a `*.pre_locksplit` copy beside it;
+restoring those is the rollback.
+
+Four core files (sha256):
+
+```
+7955d5305dd0234f17bcb44a8b294ba09198d565b79f49bfa9c581e25121b0e4  src/foreclosure_scraper/board_db.py
+6e1318f8e5ee153692830834f804c45e89ade2eccd1a92fd799ee06c010b1fe7  src/foreclosure_scraper/dedupe.py
+329153f0cab8ddf80e27130903ca949c6a00e2a8d1c13f2839b350c46cfe1488  src/foreclosure_scraper/web_artifact.py
+b198ede952c407246c19c97823a3e6e927551e3e51c7cba2efd72bd796cbbd7c  scripts/board_lock.sh
+```
+
+Fourteen scripts changed by d1e6d6f17 (all matched the pre-change baseline, all copied):
+
+```
+a1a13412c235acd926b7b01a5d67fc16a3844472f7eb936f825b33b1fe8ebbf7  scripts/add_watchlist_property.py
+d285bf955427ebdde6ab6b2bffa008c5b21c404dc7a9cb26567c4615f67b34c3  scripts/apply_board_fixes.py
+07d4964489ecdf7931ac3ad53ce7a5a0da54af840d86056c9d4e425b293bb80f  scripts/apply_pending_board_fills.py
+573862e4b3f0becb35ccd5b5083b6038d4d9b0847c9c58adac544a32307d1461  scripts/apply_property_kind_fix.py
+87405fed9f24cf19f512fe39459d0a45b93f013d3adf1792a4ca8fac1b9edbe1  scripts/backfill_deed_chain.py
+d08044fd465a2c349912d262b98d0f9d931c1e7b2a2bb5f2b01b72ea10eef60f  scripts/backfill_dew_owner_name.py
+5e17b1d4e513c84626300df324c40daa39fb42f4ca2e5f0d008cd0a5e90b892d  scripts/backfill_doc_ocr.py
+baadef58dea98a5f5c841582c270a46f68abd1b3a5a9327650cd4be7645a233e  scripts/backfill_flood_dashboard_field.py
+9e4874dae87da43a287d4c56dfe212343fccf2ccb69fbf73f52c4fe65496cd5e  scripts/backfill_flood_zone.py
+17e98a0b5984431879681f616d31b59b4dd29cd5fde52eafcc7849e289498138  scripts/backfill_gis_attrs_full.py
+d9010cc29bb1bcaa1fe6eee1e9489b3be84729658559802f1b71acda3a10dced  scripts/checkpoint_board_commit.py
+615a0be63ea9aee8c5d4c6c22cfb520aa462fff9efaf92e80b062835ea3ba258  scripts/republish_slim_only.py
+d3b36af45f91ac23287c664d6d8fe7b61186989f22543d38aa82788f439b0ef4  scripts/resume_from_checkpoint.py
+b3338f4e6fea2a362aadafb2898c9dd7bfa26a5c970a50a9451b48fc9c832c95  scripts/sos_agent_refresh.py
+```
+
+Checks on VM1: tests 130 passed, 1 skipped, 2 failed. One failure
+(`test_pages_check_is_wired_into_the_publish_paths`) also failed before the change. The other
+(`test_board_overlap_matches_published_features_only_for_their_own_source`) needs the newer
+`scripts/run_scoped_scrapers.py`, which was not part of this deploy.
+
+Writes per 15 minutes: 31 before (1114 to 1145), 37 after (1145 to 1182). Shared holders seen
+live: `backfill_deed_chain_v2.py` at 02:23:33 and `backfill_gis_attrs_boardwide.py` at 02:25:17,
+peak 2 at once. No `BoardLockBusy`, `BoardDbChangedSinceLoad`, `ImportError` or `NotRoutedYet`
+in any log written after the swap. Site returned 200.
+
+VM3 got the same three core files and 14 scripts (local commits `e8b05658`, `9656f50e`).
