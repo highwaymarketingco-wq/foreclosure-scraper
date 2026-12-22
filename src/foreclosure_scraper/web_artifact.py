@@ -2225,6 +2225,16 @@ RAW_KEEP = {
     # enrichment_equity.enrich_equity). Must survive publish for the lead-view filter to
     # see it downstream.
     "not_a_lead_reason": "*",
+    # 2026-12-22 bank_owned labelling pass: board_category marks a row as its own
+    # unscored category (e.g. "bank_owned") for dashboard filtering, same survive-publish
+    # need as not_a_lead_reason above. list_price is the retail asking price for sources
+    # whose opening_bid field actually holds a list price, not an auction bid
+    # (RETAIL_PRICE_SOURCES/SELLER_ASK_SOURCES in valuation/calc.py) -- found missing here
+    # the hard way: append_new_rows()/_to_dict() silently dropped both on every newly
+    # appended row (patch_existing_rows/patch_rows_by_id don't go through _slim_raw, so
+    # existing-row patches were unaffected; only new appends lost them).
+    "board_category": "*",
+    "list_price": "*",
     "outreach": "*",     # owner contact + letter/email/sms drafts + channels
     "crm": "*",          # lead status + notes (persisted across runs)
     "grade": "*",     # A-F per-dimension + overall
