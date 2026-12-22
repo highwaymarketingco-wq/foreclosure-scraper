@@ -94,14 +94,42 @@ def test_a_short_row_is_ignored():
     assert parse_grid("<table><tr><td>a</td><td>b</td></tr></table>") == []
 
 
+def test_blank_payment_date_on_an_unpaid_row_is_none():
+    rows = parse_grid(REAL_ROWS)
+    assert rows[0]["payment_date"] is None
+
+
+def test_a_real_payment_date_on_an_otherwise_unpaid_row_is_captured():
+    """A partial-payment-plan bill can be Unpaid overall with a real date on one
+    installment -- the column (index 7, right after Status) was never read before."""
+    html = REAL_ROWS.replace(
+        "<td>RealEstate</td><td>Unpaid</td><td></td><td>$130.55</td>",
+        "<td>RealEstate</td><td>Unpaid</td><td>01/02/2026</td><td>$130.55</td>", 1)
+    rows = parse_grid(html)
+    assert rows[0]["payment_date"] == "01/02/2026"
+
+
 # ---------------------------------------------------------------------------
 # Aggregation: one Listing per parcel, years rolled up
 # ---------------------------------------------------------------------------
 
-def _row(ident, year, amount, owner="SMITH JOHN", addr="1 MAIN ST"):
+def _row(ident, year, amount, owner="SMITH JOHN", addr="1 MAIN ST", payment_date=None):
     return {"notice_no": f"N{year}", "owner": owner, "address": addr, "year": year,
             "description": "PROP OF X", "ident": ident, "status": "Unpaid",
-            "amount": amount}
+            "payment_date": payment_date, "amount": amount}
+
+
+def test_payment_dates_roll_up_onto_the_raw_block():
+    out = _to_listings("Barnwell", [
+        _row("045-00-00-021.03", "2024", 100.0, payment_date="03/10/2025"),
+        _row("045-00-00-021.03", "2025", 100.0),
+    ])
+    assert out[0].raw["qpaybill_roll"]["payment_dates"] == ["03/10/2025"]
+
+
+def test_no_payment_dates_is_an_empty_list_not_missing():
+    out = _to_listings("Barnwell", [_row("045-00-00-021.03", "2025", 100.0)])
+    assert out[0].raw["qpaybill_roll"]["payment_dates"] == []
 
 
 def test_three_unpaid_years_become_one_lead_flagged_two_year_plus():

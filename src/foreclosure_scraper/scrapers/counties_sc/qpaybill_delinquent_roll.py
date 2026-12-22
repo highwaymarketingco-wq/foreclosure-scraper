@@ -559,6 +559,7 @@ def parse_grid(html: str) -> list[dict]:
         status = clean(tds[6])
         if status and not any(s in status.lower() for s in _OWED_STATUSES):
             continue
+        payment_date = clean(tds[7])
 
         parts = [p.strip() for p in name_addr.split("\n") if p.strip()]
         owner = parts[0] if parts else None
@@ -575,6 +576,7 @@ def parse_grid(html: str) -> list[dict]:
             "description": clean(tds[3]) or None,
             "ident": ident,
             "status": status or None,
+            "payment_date": payment_date or None,
             "amount": amount,
         })
     return out
@@ -1499,6 +1501,15 @@ def _to_listings(county: str, rows: list[dict]) -> list[Listing]:
                 "years_delinquent": len(years),
                 "is_two_year_plus": len(years) >= 2,
                 "statuses": sorted({g["status"] for g in group if g.get("status")}),
+                # The grid's own "Payment Date" column (index 7, verified-live docstring
+                # above). Almost always blank on an Unpaid-filtered row -- real only for a
+                # partial payment plan where one bill in the group was partly paid -- but the
+                # owner's lead rules treat "who paid last, and when" as a prime distress tell,
+                # and this column was being read (Status, index 6) without its very next
+                # column ever being kept. qPayBill has no distinct payer name of its own
+                # (only the current owner), so this is a date only, not a payer.
+                "payment_dates": sorted({g["payment_date"] for g in group
+                                        if g.get("payment_date")}),
                 "notice_numbers": [g["notice_no"] for g in group if g.get("notice_no")][:6],
                 "prior_owner_description": prior,
                 "rows": len(group),
