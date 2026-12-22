@@ -985,6 +985,13 @@ def _collect(li: Listing, prior_price: Optional[float], today: date) -> _Collect
     c = _Collected()
     sig = c.signals
     r = li.raw if isinstance(li.raw, dict) else {}
+    # 2026-12-22 case-type mislabel fix: a row explicitly marked not_a_lead_reason
+    # (criminal case, minor party -- SC Public Index relabel) contributes nothing to
+    # either score. Held, same as any other present-but-unscored signal.
+    not_a_lead_reason = r.get("not_a_lead_reason")
+    if not_a_lead_reason:
+        c.held.append(f"not_a_lead: {not_a_lead_reason}")
+        return c
     lt = _ltype(li)
     # court_signals 2026-10-09: an NC Judgment Search claim of lien or transcript of judgment still
     # typed lis_pendens (a row the tail's retype has not reached) scores as what it is

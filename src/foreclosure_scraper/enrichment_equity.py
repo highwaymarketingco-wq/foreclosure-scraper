@@ -593,6 +593,12 @@ def enrich_equity(listings: list[Listing]) -> dict:
     for li in listings:
         raw0 = li.raw if isinstance(li.raw, dict) else {}
         raw0.pop("_equity_amortization", None)  # never carry a stale detail block
+        # 2026-12-22 case-type mislabel fix: a row explicitly marked not_a_lead_reason
+        # (criminal case, minor party -- SC Public Index relabel) gets no equity figure
+        # at all, same as it gets no distress score (distress_score._collect).
+        if raw0.get("not_a_lead_reason"):
+            raw0.pop("equity", None)
+            continue
         # ARV TRUST GATE (see the block at the top of this module). Runs FIRST,
         # before `_arv` — on a withheld valuation `_arv` silently substitutes
         # market_value / tax_value x 1.25, so testing the trust level after the
