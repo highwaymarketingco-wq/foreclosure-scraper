@@ -31,7 +31,7 @@ LIMITS, counted in the output:
   * a stored score is also kept when the row would reach WARM or HOT only because of a
     name-only prison or jail match (scored again without it, it lands lower): the owner has
     not decided whether such a match may score.
-  * a row is not newly promoted to HOT when it has dropped from its source list, its sale or
+  * a row is not newly promoted to HOT when it, or another row on its parcel, has dropped from its source list, its sale or
     upset-bid window has passed, its tax was found paid, the tax owed is under $100, it is a
     state registry lien joined by name, or a name-only prison match is among its signals.
   * a parcel whose rows are all sold has its stack removed by the scorer; a patch cannot delete
@@ -347,6 +347,15 @@ def main(argv=None) -> int:
                 stored = [(before[id(x)][1] or {}).get("tier") if isinstance(before[id(x)][1], dict) else None for x in grp]
                 for pos in name_only_dependent(grp, stored, today, suspicious):
                     name_held.add(id(grp[pos]))
+        # HOT hold is judged per PARCEL: the doubt can sit on another row of the same parcel
+        # (the upset-bid row, the tiny tax bill), and the tier is the parcel's. Found on VM1
+        # 2026-12-22: 11 held rows had a sibling with no such field that was promoted anyway.
+        hot_block = {}
+        for grp in by_gid.values():
+            first = next((b[0] for b in (hot_block_reasons(x, x.raw.get("distress_stack"), today) for x in grp) if b), None)
+            if first:
+                for x in grp:
+                    hot_block[id(x)] = first
         t_score += time.time() - t1
 
         by_key = defaultdict(list)
@@ -371,10 +380,8 @@ def main(argv=None) -> int:
                 c["left alone: every row on the parcel is sold (the scorer removes the stack)"] += 1
                 continue
             why = held_reason(old_ds, new_ds, new_ver, today) or (NAME_ONLY_HOLD if id(li) in name_held else None)
-            if not why and nt == "HOT" and ot != "HOT":
-                blocks = hot_block_reasons(li, new_ds, today)
-                if blocks:
-                    why = HOT_HOLD + blocks[0]
+            if not why and nt == "HOT" and ot != "HOT" and id(li) in hot_block:
+                why = HOT_HOLD + hot_block[id(li)]
             if why:
                 c["held, stored score kept: " + why] += 1
                 if held_fh:

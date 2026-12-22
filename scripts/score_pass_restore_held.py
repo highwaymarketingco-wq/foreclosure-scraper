@@ -65,10 +65,12 @@ def main(argv=None) -> int:
                 if order.index(lid) in sbs.name_only_dependent(lis, stored, today, suspicious):
                     why = sbs.NAME_ONLY_HOLD
         if not why and isinstance(now, dict) and now.get("tier") == "HOT" and (old or {}).get("tier") != "HOT":
-            li = sbs.hydrate(recs[lid])
-            blocks = sbs.hot_block_reasons(li, now, today) if li is not None else []
-            if blocks:
-                why = sbs.HOT_HOLD + blocks[0]
+            for x in group_of[lid]:                    # judged per parcel, as in the pass
+                li = sbs.hydrate(recs[x])
+                blocks = sbs.hot_block_reasons(li, (recs[x].get("raw") or {}).get("distress_stack"), today) if li is not None else []
+                if blocks:
+                    why = sbs.HOT_HOLD + blocks[0]
+                    break
         return why, now
 
     for key, olds in by_key.items():
@@ -76,7 +78,12 @@ def main(argv=None) -> int:
         if not lids:
             continue
         if len(lids) > 1 and not (len(olds) == len(lids) and all(o == olds[0] for o in olds)):
-            c["skipped: rows sharing a key did not have one stored score between them"] += len(lids)
+            # these rows cannot each get their own stored score back through a write by key
+            n = sum(1 for o in olds if any(reason(lid, o)[0] for lid in lids))    # one stored score per row
+            if n:
+                c["CANNOT restore (rows share a key and had different stored scores): rows with a hold reason"] += n
+                c["  of those, on a key where one row was already HOT in the stored scores"] += n * any(
+                    isinstance(o, dict) and o.get("tier") == "HOT" for o in olds)
             continue
         got = [reason(lid, olds[0]) for lid in lids]
         if not all(w for w, _ in got):

@@ -38,7 +38,7 @@ sweep() {   # $1 source slug, $2 max rows, $3 budget seconds
 # takes the first RC_ROWS keys, re-checks exactly those entries (verification_recheck.py), and
 # drops them from the file, so a key is fetched once. The two held sources are not in it.
 QUEUE="$ROOT/var/tax_recheck_keys.txt"
-RC_ROWS="${TAX_RECHECK_ROWS:-400}"
+RC_ROWS="${TAX_RECHECK_ROWS:-200}"
 recheck() {
   [ -s "$QUEUE" ] || return 0
   head -n "$RC_ROWS" "$QUEUE" > "$QUEUE.batch"
@@ -50,7 +50,16 @@ recheck() {
     echo "$(date -u +%FT%TZ) re-check failed (exit $rc): keys kept, queue paused for 1 h" >> "$LOG"
     sleep 3600; return 0
   fi
+  # A batch can run out of its time budget (seen 2026-12-22: 199 of 397 answered). Keys the run
+  # did not answer get ONE more turn after the queue drains; a second miss goes to .unanswered.
+  grep -a "^  tax_lien " "$QUEUE.out" | awk '{print $3}' | sort -u > "$QUEUE.answered"
+  if [ -f "$QUEUE.second_pass" ]; then miss="$QUEUE.unanswered"; else miss="$QUEUE.retry"; fi
+  sort -u "$QUEUE.batch" | comm -23 - "$QUEUE.answered" >> "$miss"
   tail -n +"$((RC_ROWS + 1))" "$QUEUE" > "$QUEUE.rest" && mv "$QUEUE.rest" "$QUEUE"
+  if [ ! -s "$QUEUE" ] && [ -s "$QUEUE.retry" ] && [ ! -f "$QUEUE.second_pass" ]; then
+    mv "$QUEUE.retry" "$QUEUE"; touch "$QUEUE.second_pass"
+    echo "$(date -u +%FT%TZ) re-check: second pass over $(wc -l < "$QUEUE") unanswered keys" >> "$LOG"
+  fi
 }
 empty=0
 while true; do
