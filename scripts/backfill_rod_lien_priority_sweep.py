@@ -104,6 +104,12 @@ _NO_STATUS_FN = {"publicsearch", "anderson_acpass_rod", "greenwood_docsearch", "
 #: wrapper's own search_by_name_status() (rod/cott.py) just delegates to this module's ADAPTER
 #: for the same county, so call that ADAPTER directly instead of adding a 4th dispatch path.
 _MODULE_OVERRIDE = {("NC", "Polk"): "nc_cott_v4"}
+#: Whole-family exclusion, by vendor module name (cfg[0]/_MODULE_OVERRIDE), for when a family
+#: moves off this Mac's loops entirely -- e.g. nc_lookup to VM3, so this sweep stops hitting
+#: its host at the same time the generic_boardwide driver's own Mac loop does (both must drop
+#: a migrated family in the same step: see docs/HANDOFF.md item 146 / the raw['rod']-on-VM3
+#: plan). Empty by default; a county-specific problem still belongs in _EXCLUDED above.
+_EXCLUDED_MODULES: set[str] = set()
 
 MAX_DOCS = 30
 
@@ -144,7 +150,7 @@ def build_targets() -> dict[tuple[str, str], object]:
         if key in _ALREADY_DONE or key in _EXCLUDED:
             continue
         module_name = _MODULE_OVERRIDE.get(key, cfg[0])
-        if module_name in _NO_STATUS_FN:
+        if module_name in _NO_STATUS_FN or module_name in _EXCLUDED_MODULES:
             continue
         mod = _load_module(module_name)
         if _status_fn(mod, LookupBudget(cap=0)) is None:

@@ -232,6 +232,17 @@ def test_orange_is_hard_excluded_regardless_of_rod_config():
     assert ("NC", "Orange") not in targets
 
 
+def test_excluded_modules_drops_every_county_for_that_vendor(monkeypatch):
+    monkeypatch.setattr(mod, "_EXCLUDED_MODULES", {"nc_lookup"})
+    targets = mod.build_targets()
+    assert ("NC", "McDowell") not in targets  # a real nc_lookup county
+    assert not any(m.__name__.rsplit(".", 1)[-1] == "nc_lookup" for m in targets.values())
+
+
+def test_excluded_modules_is_empty_by_default():
+    assert mod._EXCLUDED_MODULES == set()
+
+
 def test_main_list_prints_table_without_writing(monkeypatch, capsys, tmp_path):
     target = ("NC", "Durham")
     cands = [_candidate_row("k1", "JANE DOE")]
