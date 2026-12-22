@@ -34,12 +34,22 @@ matched_at is only ever set after a COMPLETE, unbudgeted, unsampled pass over th
 (no --max-rows, not stopped early by --stop-file or --budget-s) -- marking a record "checked"
 after only a partial scan would silently drop a real match sitting in the unscanned remainder.
 
-    python scripts/match_new_obituaries_against_board.py --dry-run --max-rows 50000
-    python scripts/match_new_obituaries_against_board.py --allow-large
+SIDECAR WORKFLOW (owner directive, 2026-12-22, after the tightened matcher's first real run was
+caught before it wrote anything): a fresh matcher, even a tightened one, does not get to write to
+the board or touch matched_at on its first live run. --sidecar PATH runs the full match pass and
+saves every patch plus the list of store records it checked to a JSON file -- no board write, no
+matched_at update. Hand-check some of the sidecar's attached matches; only if most hold up, run
+--apply-sidecar PATH to write those patches for real and mark the checked records matched_at.
+Nothing is credited until that explicit apply step runs.
+
+    python scripts/match_new_obituaries_against_board.py --sidecar /tmp/obit_run.json
+    # hand-check attached matches in /tmp/obit_run.json, then:
+    python scripts/match_new_obituaries_against_board.py --apply-sidecar /tmp/obit_run.json --allow-large
 """
 from __future__ import annotations
 
 import argparse
+import json
 import sys
 import time
 from datetime import datetime, timezone
@@ -105,6 +115,27 @@ def write_patches(docs: Path, patches: dict[str, dict]) -> int:
     return result.get("applied", len(patches))
 
 
+def apply_sidecar(path: Path, docs: Path) -> int:
+    data = json.loads(path.read_text())
+    patches = data["patches"]
+    checked_urls = set(data["store_records_checked"])
+    print(f"[{time.strftime('%H:%M:%S')}] applying {len(patches)} patches from {path} "
+          f"({data.get('totals')})", flush=True)
+    applied = write_patches(docs, patches) if patches else 0
+    store = ObituaryStore().load()
+    now = _stamp_now()
+    marked = 0
+    for rec in store.values():
+        if rec.get("url") in checked_urls and not rec.get("matched_at"):
+            rec["matched_at"] = now
+            marked += 1
+    store.dirty = True
+    store.save()
+    print(f"[{time.strftime('%H:%M:%S')}] applied {applied} patches, marked {marked} store "
+          f"records matched_at={now}, store saved", flush=True)
+    return 0
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--dry-run", action="store_true")
@@ -114,10 +145,25 @@ def main() -> int:
                     help="cap rows scanned, for a bounded sample; disables matched_at marking")
     ap.add_argument("--budget-s", type=float, default=None)
     ap.add_argument("--stop-file", type=Path, default=STOP_FILE_DEFAULT)
+    ap.add_argument("--sidecar", type=Path, default=None,
+                    help="write patches + checked-record list here instead of the board; "
+                         "no board write, no matched_at update")
+    ap.add_argument("--apply-sidecar", type=Path, default=None,
+                    help="apply a --sidecar file's patches to the board for real and mark its "
+                         "checked records matched_at; ignores every other matching argument")
     args = ap.parse_args()
 
     docs = REPO / "docs"
-    if not args.dry_run:
+
+    if args.apply_sidecar:
+        if not args.allow_large:
+            size_state = board_patch_size_state(docs)
+            if not size_state["ok"]:
+                print(f"REFUSING: {size_state['reason']}. Re-run with --allow-large.")
+                return 1
+        return apply_sidecar(args.apply_sidecar, docs)
+
+    if not args.dry_run and not args.sidecar:
         size_state = board_patch_size_state(docs)
         if not size_state["ok"] and not args.allow_large:
             print(f"REFUSING: {size_state['reason']}. Re-run with --allow-large.")
@@ -135,6 +181,7 @@ def main() -> int:
     totals = {"scanned": 0, "attached": 0, "ambiguous": 0, "patched": 0}
     chunk: list[dict] = []
     stopped_early = False
+    sidecar_patches: dict[str, dict] = {}
 
     def flush(chunk: list[dict]) -> None:
         patches = match_batch(chunk, new_records)
@@ -142,7 +189,11 @@ def main() -> int:
                         if p["raw"]["obituary_match"]["status"] == "attached")
         ambiguous = sum(1 for p in patches.values()
                          if p["raw"]["obituary_match"]["status"] == "ambiguous")
-        patched = 0 if args.dry_run else write_patches(docs, patches)
+        if args.sidecar:
+            sidecar_patches.update(patches)
+            patched = 0
+        else:
+            patched = 0 if args.dry_run else write_patches(docs, patches)
         totals["scanned"] += len(chunk)
         totals["attached"] += attached
         totals["ambiguous"] += ambiguous
@@ -173,8 +224,21 @@ def main() -> int:
     print(f"[{time.strftime('%H:%M:%S')}] done: scanned {totals['scanned']:,} board rows "
           f"in {elapsed:.1f}s -- {totals}", flush=True)
 
-    full_pass = (not args.dry_run and not stopped_early and args.max_rows is None)
-    if full_pass:
+    full_pass = (not stopped_early and args.max_rows is None)
+    if args.sidecar:
+        args.sidecar.write_text(json.dumps({
+            "generated_at": _stamp_now(),
+            "full_pass": full_pass,
+            "totals": totals,
+            "store_records_checked": [r["url"] for r in new_records] if full_pass else [],
+            "patches": sidecar_patches,
+        }))
+        print(f"[{time.strftime('%H:%M:%S')}] wrote {len(sidecar_patches)} patches to "
+              f"{args.sidecar} -- no board write, no matched_at update. Hand-check, then "
+              f"--apply-sidecar {args.sidecar}", flush=True)
+        return 0
+
+    if full_pass and not args.dry_run:
         now = _stamp_now()
         for rec in new_records:
             rec["matched_at"] = now
