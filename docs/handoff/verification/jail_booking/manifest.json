@@ -8,46 +8,48 @@
   "unconfirmed": 393,
   "wall": 0
  },
- "generated_at": "2026-12-22T22:02:55Z",
+ "generated_at": "2026-12-22T22:39:35Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-22T22:02:53Z",
+  "at": "2026-12-22T22:39:35Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
   "recheck_only": false,
   "requests": {
    "errors": {
-    "roster:74.218.167.200": 1,
     "roster:legacyweb.randolphcountync.gov": 1
    },
    "requests": {
     "devsvcs.gastonianc.gov": 224,
-    "gis.gastoncountync.gov": 74,
+    "gis.gastoncountync.gov": 87,
     "gis.lincolncountync.gov": 1,
-    "portal-nc.tylertech.cloud": 32,
-    "registerofdeeds.buncombenc.gov": 105,
-    "roster:74.218.167.200": 1,
+    "portal-nc.tylertech.cloud": 31,
+    "registerofdeeds.buncombenc.gov": 99,
     "roster:anderson-so-sc.zuercherportal.com": 1,
-    "roster:brunswick-so-nc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
     "roster:cc.southernsoftware.com": 1,
     "roster:cherokee-so-sc.zuercherportal.com": 1,
-    "roster:dcn.leecountync.gov": 1,
+    "roster:cumberlandsheriffnc.gov": 1,
     "roster:forsythsheriffnc.policetocitizen.com": 1,
+    "roster:guilfordcountysheriff.policetocitizen.com": 1,
+    "roster:inmate.lancastercountysc.net": 1,
     "roster:laurens-911-sc.zuercherportal.com": 1,
     "roster:legacyweb.randolphcountync.gov": 1,
     "roster:lexingtonsheriffsc.policetocitizen.com": 1,
+    "roster:mecksheriffweb.mecklenburgcountync.gov": 1,
     "roster:morgantonpdnc.policetocitizen.com": 1,
     "roster:oconee-so-sc.zuercherportal.com": 1,
     "roster:onlineservices.cabarruscounty.us": 1,
+    "roster:p2c.lincolnsheriff.org": 1,
+    "roster:p2c.nhcgov.com": 1,
     "roster:pickens-so-sc.zuercherportal.com": 1,
     "roster:rowancountync.policetocitizen.com": 1,
-    "roster:tepsweb.cityofgastonia.com": 1,
     "roster:union-so-sc.zuercherportal.com": 1,
-    "roster:webapps.moorecountync.gov": 1,
+    "roster:www2.co.davidson.nc.us": 1,
+    "roster:www2.dconc.gov": 1,
     "services.nconemap.gov": 50,
     "services1.arcgis.com": 50,
     "www.courtlistener.com": 2
@@ -55,18 +57,16 @@
   },
   "result": {
    "checked": 50,
-   "confirmed": 12,
-   "unconfirmed": 38
+   "unconfirmed": 50
   },
-  "seconds": 1431,
+  "seconds": 1544,
   "selection": {
    "applies": 613,
-   "due_new": 4,
-   "due_retry": 200,
-   "due_ttl": 146,
-   "not_due_retry": 108,
-   "not_due_ttl": 155,
-   "same_property_queued": 3
+   "due_retry": 197,
+   "due_ttl": 136,
+   "not_due_retry": 115,
+   "not_due_ttl": 165,
+   "same_property_queued": 1
   },
   "source": null,
   "tier": null
@@ -77,10 +77,10 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 2422332,
+   "bytes": 2422956,
    "file": "000.json",
    "rows": 1559,
-   "sha256": "cb810ee86d38d45677f24aed5b5880b4ede57085ffd1d9bd0509a7501a1fcf41"
+   "sha256": "bb4617c91a759a2e1e874928d16532154c59873f8e3aa83dd87595eb8ef93861"
   }
  ],
  "signal": "jail_booking",
