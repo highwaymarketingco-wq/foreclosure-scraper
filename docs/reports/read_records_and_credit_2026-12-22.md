@@ -1,5 +1,7 @@
 # Credit that rests on proof of a read, 2026-12-22
 
+**Rules checked (2026-12-22):** `docs/DPA_LEAD_RULES.md` Parts 1 to 7 and `docs/DPA_OPERATING_PLAYBOOK.md` in full (tax: playbook lines 143, 311, 441; rules 2.1 and Part 3). The gap between those rules and the code is in `docs/reports/dpa_gap_table_2026-12-22.md`. Findings below written before that reading do not cite them.
+
 ## Three decisions for the owner (nothing below is applied)
 
 | Decision | Rows affected | Left with no signal at all | Recommended setting |
@@ -1448,6 +1450,19 @@ The database session reports `patch_rows_by_id` is live on all three machines. I
 it. With the correction above, the rows stuck HOT through a shared key are fewer than the
 13 and 11 I reported: the upset reason accounted for several. They should be recounted
 before anything is written.
+
+### Later the same day: guard on the VMs, rows put back by id
+
+- **Intake guard on VM1 and VM3.** It was Mac-only. Added the module and a six-line hunk inside
+  each VM's own `append_new_rows` (no file overwritten; copies of the old files in
+  `~/bak_1222_guard`). Before the patch a current-year tax row was added on both VMs in a
+  throwaway folder; after it, the row is withheld and a prior-years row still goes in. VM3: 86
+  related tests pass. VM1: 75 pass; 3 fail in `test_board_db_marker.py`, a feature VM1's
+  database file does not have, unrelated to this change.
+- **Rows stuck HOT through a shared key.** `scripts/score_pass_restore_by_id.py` puts back the
+  stored score of a row the pass promoted to HOT on a parcel that carries a hold reason, using
+  the new write by row id. Recounted with the corrected reasons: VM1 10 rows (9 back to WARM,
+  1 back to unscored), VM3 18 rows. HOT is now 124 on VM1 and 129 on VM3. The Mac had none.
 
 ## Not done yet
 
