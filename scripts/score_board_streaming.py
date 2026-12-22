@@ -16,7 +16,9 @@ HOW (board database only; the board is never loaded):
      scored by distress_score.score_board with the board-wide over-shared set, so every group
      gets exactly what a whole-board pass would give it;
   3. rows whose stack or verdict list changed are patched by key in that batch, under the board
-     lock, after their old values are appended to an undo file.
+     lock, after their old values are appended to an undo file. Every score written carries
+     one added field, distress_stack.scored_on (the day it was computed); a row whose score is
+     confirmed unchanged gets only that date, so the next staleness check can read it.
 
 LIMITS, counted in the output:
   * price_cut needs the previous run's snapshot, which a scoring-only pass does not have, so
@@ -38,6 +40,7 @@ import json
 import random
 import re
 import resource
+import shutil
 import sys
 import time
 from collections import Counter, defaultdict
@@ -55,6 +58,15 @@ from foreclosure_scraper.verification.apply import apply_verification  # noqa: E
 from foreclosure_scraper.web_artifact import BoardLockBusy, board_lock, patch_existing_rows  # noqa: E402
 
 UNDO_DIR = REPO / "data" / "undo"
+#: the one field this pass adds to a stored score: the day it was computed (YYYY-MM-DD)
+SCORED_ON = "scored_on"
+
+
+def core(stack):
+    """A stack without the scored-on date, for comparing one score with another."""
+    if not isinstance(stack, dict):
+        return stack
+    return {k: v for k, v in stack.items() if k != SCORED_ON}
 
 
 def rss_mb() -> float:
@@ -136,14 +148,17 @@ def main(argv=None) -> int:
     ap.add_argument("--seed", type=int, default=20261222)
     ap.add_argument("--as-of", default="")
     ap.add_argument("--no-verification", action="store_true")
+    ap.add_argument("--whole-board", action="store_true", help="allow --apply without a sample size")
+    ap.add_argument("--moves-out", default="", help="write every row whose tier changed, and every HOT row, here (JSON lines)")
+    ap.add_argument("--min-free-gb", type=float, default=0.0, help="stop before a batch if the database's disk has less free")
     ap.add_argument("--exclude-source", action="append", default=[], help="leave rows of this source out (repeatable)")
     args = ap.parse_args(argv)
     sys.stdout.reconfigure(line_buffering=True)
     if not board_db.enabled():
         print("REFUSED: this pass reads the board database (BOARD_DB); it is not routed here.")
         return 2
-    if args.apply and not args.sample_rows:
-        print("REFUSED: --apply without --sample-rows. A whole-board apply has not been approved.")
+    if args.apply and not (args.sample_rows or args.whole_board):
+        print("REFUSED: --apply needs --sample-rows N or an explicit --whole-board.")
         return 2
     today = date.fromisoformat(args.as_of) if args.as_of else date.today()
     t0 = time.time()
@@ -168,6 +183,7 @@ def main(argv=None) -> int:
     c: Counter = Counter()
     moves: Counter = Counter()
     undo_path = UNDO_DIR / f"score_board_streaming_{time.strftime('%Y%m%dT%H%M%S')}.jsonl"
+    moves_fh = open(args.moves_out, "w") if args.moves_out else None
     t_score = t_write = 0.0
     i = 0
     while i < len(groups):
@@ -175,6 +191,12 @@ def main(argv=None) -> int:
         while i < len(groups) and len(batch_ids) < args.batch_rows:
             batch_ids.extend(groups[i])
             i += 1
+        if args.min_free_gb:
+            free = shutil.disk_usage(str(board_db.db_path().parent)).free / 1e9
+            if free < args.min_free_gb:
+                print(f"STOPPED: {free:.1f} GB free on the database's disk, under the {args.min_free_gb} GB floor. "
+                      f"{c['rows read']:,} rows done; re-run to continue (finished rows are skipped as unchanged).")
+                break
         t1 = time.time()
         recs = read_batch(conn, shared, batch_ids)
         lis, before = [], {}
@@ -204,15 +226,33 @@ def main(argv=None) -> int:
             ot = (old_ds or {}).get("tier") if isinstance(old_ds, dict) else None
             nt = (new_ds or {}).get("tier") if isinstance(new_ds, dict) else None
             moves[(ot or "none", nt or "none")] += 1
-            if new_ds == old_ds and new_ver == old_ver:
-                c["unchanged"] += 1
-                continue
+            same_score = core(new_ds) == core(old_ds)
+            dated = isinstance(old_ds, dict) and bool(old_ds.get(SCORED_ON))
+            if moves_fh and (nt == "HOT" or ot == "HOT" or (ot and nt and ot != nt)):
+                moves_fh.write(json.dumps({
+                    "id": lid, "key": key_of[lid], "source": li.source, "state": li.state, "county": li.county,
+                    "parcel": li.parcel_id, "type": getattr(li.listing_type, "value", li.listing_type),
+                    "from": ot, "to": nt,
+                    "old": {k: (old_ds or {}).get(k) for k in ("score", "stack", "signals", "categories")},
+                    "new": {k: (new_ds or {}).get(k) for k in ("score", "stack", "signals", "categories", "tier_reason")},
+                    "verdicts": [(r.get("signal"), r.get("verdict")) for r in (new_ver or []) if isinstance(r, dict)]},
+                    default=str) + "\n")
             if new_ds is None and old_ds is not None:
                 c["left alone: every row on the parcel is sold (the scorer removes the stack)"] += 1
                 continue
-            c["changed"] += 1
-            c["changed: the stack"] += new_ds != old_ds
-            c["changed: the verdict list"] += new_ver != old_ver
+            if same_score and new_ver == old_ver and (dated or new_ds is None):
+                c["unchanged"] += 1
+                continue
+            if isinstance(new_ds, dict):
+                # additive: when this score was computed. Nothing reads it but staleness checks.
+                new_ds = dict(new_ds)
+                new_ds[SCORED_ON] = today.isoformat()
+            if same_score and new_ver == old_ver:
+                c["score confirmed: only the scored-on date added"] += 1
+            else:
+                c["changed"] += 1
+                c["changed: the stack"] += not same_score
+                c["changed: the verdict list"] += new_ver != old_ver
             upd = {"distress_stack": new_ds}
             if new_ver != old_ver:
                 upd["verification"] = new_ver
@@ -247,6 +287,8 @@ def main(argv=None) -> int:
             c["rows written"] += int(res.get("applied") or 0)
             c["refused by the patch path (weak key shared by several rows)"] += len(res.get("unsafe_identity_skipped") or [])
             t_write += time.time() - t2
+    if moves_fh:
+        moves_fh.close()
     n = c["rows read"]
     print(f"as of {today}. {'APPLIED' if args.apply else 'DRY RUN: nothing written'}.")
     for k in sorted(c):

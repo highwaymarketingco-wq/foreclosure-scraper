@@ -44,3 +44,26 @@ def test_plan_groups_by_parcel_ungroups_an_over_shared_key_and_leaves_out_a_sour
     groups, *_ = sbs.plan(_db(rows), exclude_sources=frozenset({"b"}))
     assert sorted(sorted(g) for g in groups) == [[3], [4], [5], [6], [7]]      # row 2 and its parcel-mate
     assert sbs.plan.excluded_rows == 2
+
+
+def test_the_scored_on_date_is_ignored_when_scores_are_compared():
+    a = {"tier": "WARM", "score": 28, "signals": ["tax_lien"]}
+    assert sbs.core({**a, sbs.SCORED_ON: "2026-12-22"}) == a == sbs.core(a)
+    assert sbs.core(None) is None
+
+
+def test_readers_ignore_the_added_scored_on_field():
+    """A stack carrying scored_on validates, survives publish slimming, and is read by the
+    verification and scoring code as before; the scorer's next run simply replaces it."""
+    from datetime import date
+    from foreclosure_scraper import web_artifact as wa
+    from foreclosure_scraper.distress_score import score_board
+    stack = {"tier": "WARM", "stack": 1, "categories": ["FINANCIAL"], "signals": ["tax_lien"], "score": 28,
+             sbs.SCORED_ON: "2026-12-22"}
+    li = Listing(source="t", source_url="https://x/1", state="NC", county="Wake", parcel_id="0123456789",
+                 listing_type="tax_lien", raw={"distress_stack": dict(stack)})
+    assert li.raw["distress_stack"][sbs.SCORED_ON] == "2026-12-22"
+    assert wa.RAW_KEEP["distress_stack"] == "*"                       # publish keeps every stack field
+    score_board([li], previous_path=Path("/nonexistent"), today=date(2026, 12, 22))
+    assert li.raw["distress_stack"]["tier"] in ("HOT", "WARM", "COLD")
+    assert sbs.SCORED_ON not in li.raw["distress_stack"]             # a re-score is a fresh stack
