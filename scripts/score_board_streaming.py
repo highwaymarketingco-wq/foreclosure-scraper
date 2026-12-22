@@ -31,8 +31,7 @@ LIMITS, counted in the output:
   * a stored score is also kept when the row would reach WARM or HOT only because of a
     name-only prison or jail match (scored again without it, it lands lower): the owner has
     not decided whether such a match may score.
-  * a row is not newly promoted to HOT when it, or another row on its parcel, has dropped from its source list, its sale or
-    upset-bid window has passed, its tax was found paid, the tax owed is under $100, it is a
+  * a row is not newly promoted to HOT when it, or another row on its parcel, has its tax found paid, the tax owed is under $100, it is a
     state registry lien joined by name, or a name-only prison match is among its signals.
   * a parcel whose rows are all sold has its stack removed by the scorer; a patch cannot delete
     a key, so those rows are left alone and counted.
@@ -60,6 +59,7 @@ sys.path.insert(0, str(REPO / "src"))
 
 from foreclosure_scraper import board_db  # noqa: E402
 from foreclosure_scraper.dedupe import _norm_addr  # noqa: E402
+from foreclosure_scraper.enrichment_board_quality import _stale_reason  # noqa: E402
 from foreclosure_scraper.distress_score import _PARCEL_JUNK, ScoreBoardError, _mls_fields, score_board  # noqa: E402
 from foreclosure_scraper.models import Listing, ListingType, PropertyKind  # noqa: E402
 from foreclosure_scraper.verification.apply import apply_verification  # noqa: E402
@@ -161,18 +161,15 @@ def hot_block_reasons(li, new_ds, today: date) -> list:
                if isinstance(r, dict) and r.get("signal") == "tax_lien"), None)
     if tax_sig and tv in ("stale", "refuted"):
         why.append("the county check found the tax paid or not owed")
-    if (raw.get("pulled_sale") or {}).get("presumed_withdrawn") or raw.get("stale_case"):
-        why.append("dropped from its source list")
     if "dew_lien" in str(li.source or ""):
         why.append("state registry lien joined to the parcel by name")
     if "incarceration" in sig and name_only_match(li):
         why.append("name-only prison or jail match among the signals")
-    ub = raw.get("upset_bid")
-    if isinstance(ub, dict) and ub.get("in_window") is False:
-        why.append("upset-bid window closed")
-    sd = str(li.sale_date or "")[:10]
-    if sd and sd < today.isoformat():
-        why.append("sale date has passed")
+    # NOT a reason (corrected 2026-12-22 after reading the rows): `upset_bid.in_window: False`
+    # with no deadline. The upset-bid scraper writes that when the county table lists the parcel
+    # with no dates at all, so it means "no sale date published", not "window closed". A window
+    # that really closed, and a sale date that really passed, are already taken out by the
+    # scorer (_upset_open, _sale_status), and a tax-lien or REO row's sale_date is not a sale.
     bal = (raw.get("tax_owed") or {}).get("balance") if isinstance(raw.get("tax_owed"), dict) else None
     if tax_sig and isinstance(bal, (int, float)) and bal < 100 and tv != "confirmed":
         why.append("tax owed is under $100")
@@ -354,6 +351,19 @@ def main(argv=None) -> int:
             score_board(lis, previous_path=Path("/nonexistent/previous.json"), today=today, suspicious_keys=suspicious)
         except ScoreBoardError as exc:
             c["parcel groups the scorer failed on (scored COLD)"] += len(getattr(exc, "failures", []) or [1])
+        # The pipeline never publishes a HOT lead its source stopped listing or whose sale is
+        # over: enrichment_board_quality downranks it to WARM after scoring. This pass skipped
+        # that step, which is where most "new HOT" rows of the first runs came from (stored
+        # WARM by that downrank, HOT again when re-scored). Same rule, same marker fields.
+        for li in lis:
+            ds = li.raw.get("distress_stack")
+            if isinstance(ds, dict) and ds.get("tier") == "HOT":
+                found = _stale_reason(li, li.raw, today)
+                if found:
+                    ds = copy.deepcopy(ds)
+                    ds.update(tier="WARM", downranked_stale=True, downranked_reason=found[0])
+                    li.raw["distress_stack"] = ds
+                    c["HOT downranked to WARM as the pipeline does (source stopped listing it, or sale passed)"] += 1
         # third hold: a tier that would not be reached without a name-only prison or jail match
         by_gid = defaultdict(list)
         for li in lis:

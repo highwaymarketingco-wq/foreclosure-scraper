@@ -1331,6 +1331,124 @@ parcel was already showing HOT through its other row.
 | Statewide fill | 15,382 rows written in 112 batches |
 | Jail | 1,133 row writes in 42 batches; I have not split matches from checked-date stamps |
 
+## Correction, and the HOT lists read in full (2026-12-22, afternoon)
+
+### Two of my doubt reasons were wrong
+
+I had marked rows doubtful or wrong for "upset-bid window closed" and "sale date has passed".
+Reading the rows again, neither holds:
+
+- **Upset-bid window closed.** Every such row has `upset_bid.in_window: false` with no deadline
+  and no sale date. The upset-bid scraper writes that when the county's table lists the parcel
+  with no dates. It means "in tax foreclosure, no sale date published", not "window closed".
+- **Sale date has passed.** The three rows are two tax-lien rows, whose date field is a list or
+  filing date, and one bank-owned row. None is a pending sale.
+
+The scorer already drops a sale whose date has passed and an upset window that has closed
+(`_sale_status`, `_upset_open`), with tests. I removed both reasons from the pass. Rows held
+under them were never changed, so nothing needs undoing: 5 on VM1 and 14 on the Mac keep
+their stored score and would be promoted by the next run.
+
+The 81 VM3 rows, re-read with the two reasons removed: **31 stand, 45 doubtful, 5 wrong**
+(was 27 / 49 / 5). The 5 wrong are all tax found paid or not owed after the verdict expired.
+
+### Every HOT row on VM1 and the Mac
+
+| Board | HOT rows | Parcels | Stand | Doubtful | Wrong |
+|---|---|---|---|---|---|
+| VM1 | 134 | 108 | 95 parcels (111 rows) | 13 parcels (23 rows) | 0 |
+| Mac | 125 | 108 | 101 parcels (116 rows) | 7 parcels (9 rows) | 0 |
+
+- **Doubt reasons, VM1:** tax owed under $100 with no confirming check on 11 rows; a name-only
+  prison match among the signals on 3. The rest of the 23 are the other row of those parcels.
+- **Difference between the boards:** 124 rows are HOT on both. VM1 has 10 more, all Rutherford
+  wildfire-tax second rows (9 on doubtful parcels), which the per-parcel hold kept out on the
+  Mac. The Mac has 1 more, a row its source stopped listing.
+- **No HOT row carries a tax signal with a paid or not-owed verdict.**
+- **What "stands" rests on.** Of the 73 VM1 HOT rows with a tax signal, 12 have a confirming
+  check, 36 were checked without an answer and 25 were never checked. 108 of the 134 rows were
+  last seen by their source in September or October, when the full pipeline last ran.
+- **Where they are:** 76 of the 134 are Rutherford (estate parcels, wildfire-area tax rows,
+  tax-foreclosure rows); 12 York tax-sale rows; 12 Buncombe estate parcels.
+
+### Why HOT rows looked wrong, and what was changed
+
+| Class | Cause | Action |
+|---|---|---|
+| Tax found paid or not owed | The verdict is consulted, but it lasts 30 days. When it runs out the tax signal returns with no re-check. | Fix written as a patch, not applied (below) |
+| Source stopped listing the row (39 of the 81) | The pipeline already handles it: a later step downranks such a HOT row to WARM. The scoring-only pass skipped that step, so stored WARM became HOT again. | The pass now applies the same rule. Not a hold any more. |
+| Sale date passed, upset window closed | My misreading; the scorer is right. | Reasons removed from the pass |
+
+**The patch** is `docs/reports/patches/expired_tax_verdict_grace_2026-12-22.patch` (scorer's
+verdict reader plus tests; applies cleanly). An expired paid or not-owed tax verdict keeps the
+tax signal out for 90 more days; other signals and other verdicts expire as before. Three old
+tests that pinned the old rule are updated in it; 2,057 related tests pass with it applied.
+
+**Dry run on VM1, nothing written** (corrected pass plus the patch, against stored scores):
+
+| Effect | Rows |
+|---|---|
+| WARM → COLD: tax signal removed where the paid or not-owed verdict had expired | about 4,800 (4,568 paid, 258 not owed) |
+| Expired-verdict holds | 1,612 → 20 (those 20 expired more than 90 days ago) |
+| HOT → anything | 0 |
+| New HOT | 6 (4 were held under the mistaken upset reason, 2 unscored rows) |
+| Fresh HOT downranked to WARM by the pipeline rule | 39, no change to their stored WARM |
+| Still held from HOT | 5 (3 tax under $100, 2 name-only match) |
+
+So about 4,800 WARM rows on the dashboard's board carry a tax signal that a county check had
+found paid or not owed. They are not new: the stored score already had the signal back.
+Another 1,944 COLD → WARM moves in that run are rows sharing a key, unchanged by this work.
+
+The 90 days is my choice. It needs a decision, because a paid parcel can become delinquent
+again in a new tax year and would stay out until re-checked or until the 90 days end.
+
+### Rows their source stopped listing: what exists, and a proposal
+
+What exists:
+
+- Each full pipeline run tags a row missing from its source (`pulled_sale`, with a count of
+  missed runs) and removes it from the board after 4 missed runs in a row.
+- A later step marks it `stale_case` and downranks HOT to WARM. The dashboard shows a
+  "dropped off its source roster" badge.
+- The scorer does not read the tag. A dropped row keeps its full score below HOT.
+- The rule counts runs, not days. The full pipeline has not run since mid-October, so the
+  counts are frozen: on VM1 118,600 rows carry the tag (about 100,300 COLD, 18,300 WARM),
+  most at 1 to 3 misses since September or October. None can reach 4 while no run happens.
+- Backfills and the scoring pass never update "last seen", so a row seen in October looks the
+  same whether its source still lists it or not.
+
+Proposal, not applied:
+
+1. Age by date as well as by runs: a tagged row whose first miss is more than 60 days old
+   scores COLD and shows the badge, whatever its miss count.
+2. Do not remove rows by date; only a real run that fails to find them should remove them.
+3. The largest tagged sources are parcel lists (two vacant-land lists, a tax roll, two state
+   registries: 80,000 of the rows). For those, "missing" more likely means the list was not
+   fetched that run. Confirm per source before the tag is trusted for scoring.
+
+### Disk the pass needs
+
+It writes no temporary files: the planning query has no sort or grouping, and nothing spills
+to the temp folder. Measured per whole-board run:
+
+| Item | Size |
+|---|---|
+| Undo file | 200 to 236 MB |
+| Tier-moves and held lists | 13 to 15 MB |
+| Database growth | under 0.5 GB (VM1 grew 0.47 GB over the three hours, other writers included) |
+| Write log (WAL) at peak | 1.6 GB on the Mac, when a long reader blocks checkpoints; 0.04 GB on VM1 |
+
+So about 2.5 GB at worst for a whole board, and about a third of that for the 262,000 held
+rows. The 34 GB swing on the Mac was not the pass: files changed in that window total 16 GB
+and 11 GB of that is the database itself, rewritten in place.
+
+### Write by row id
+
+The database session reports `patch_rows_by_id` is live on all three machines. I have not used
+it. With the correction above, the rows stuck HOT through a shared key are fewer than the
+13 and 11 I reported: the upset reason accounted for several. They should be recounted
+before anything is written.
+
 ## Not done yet
 
 - The Mac's export loop: one failed try on disk space; check the 10:35 local try.

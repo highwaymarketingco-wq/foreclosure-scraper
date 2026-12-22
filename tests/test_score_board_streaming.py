@@ -144,8 +144,12 @@ def test_reasons_a_row_is_not_newly_promoted_to_hot():
     today = date(2026, 12, 22)
     ds = {"tier": "HOT", "signals": ["recorded_debt", "tax_lien", "vacant_lot"]}
     assert sbs.hot_block_reasons(_tax_row(), ds, today) == []
-    assert sbs.hot_block_reasons(_tax_row(pulled_sale={"presumed_withdrawn": True}), ds, today) == ["dropped from its source list"]
-    assert sbs.hot_block_reasons(_tax_row(upset_bid={"in_window": False}), ds, today) == ["upset-bid window closed"]
+    # dropped from its source: not a hold any more, the pipeline's downrank handles it
+    assert sbs.hot_block_reasons(_tax_row(pulled_sale={"presumed_withdrawn": True}), ds, today) == []
+    assert sbs._stale_reason(_tax_row(pulled_sale={"presumed_withdrawn": True}), {"pulled_sale": {"presumed_withdrawn": True}}, today) == (
+        "pulled_sale_presumed_withdrawn", True)
+    # no deadline published is not a closed window, and a tax row's sale_date is not a sale
+    assert sbs.hot_block_reasons(_tax_row(upset_bid={"in_window": False, "deadline_iso": None}), ds, today) == []
     assert sbs.hot_block_reasons(_tax_row(tax_owed={"balance": 33.23}), ds, today) == ["tax owed is under $100"]
     paid = _tax_row(verification=[{"signal": "tax_lien", "verdict": "stale"}])
     assert sbs.hot_block_reasons(paid, ds, today) == ["the county check found the tax paid or not owed"]
@@ -153,7 +157,7 @@ def test_reasons_a_row_is_not_newly_promoted_to_hot():
     assert sbs.hot_block_reasons(confirmed, ds, today) == []
     past = _tax_row()
     past.sale_date = date(2026, 10, 1)
-    assert sbs.hot_block_reasons(past, ds, today) == ["sale date has passed"]
+    assert sbs.hot_block_reasons(past, ds, today) == []
     inc = _tax_row(incarceration={"confidence": "name_only_low"})
     assert sbs.hot_block_reasons(inc, {"tier": "HOT", "signals": ["incarceration", "tax_lien"]}, today) == [
         "name-only prison or jail match among the signals"]

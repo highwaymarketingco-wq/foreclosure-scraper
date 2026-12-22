@@ -1,0 +1,110 @@
+--- a/src/foreclosure_scraper/verification/core.py
++++ b/src/foreclosure_scraper/verification/core.py
+@@ -549,10 +549,26 @@
+     """The row's records that have not expired."""
+     t = now or utc_now()
+     return [r for r in records_of(raw) if not is_expired(r, t)]
++
++
++#: An expired `stale`/`refuted` verdict of these signals keeps its signals out of scoring for
++#: this many more days. Measured 2026-12-22: 1,628 tax rows had a paid or not-owed verdict that
++#: ran out after its 30 days; of the first 973 re-checked, 949 were still paid or not owed and
++#: 4 owed. Letting the verdict lapse silently put the tax signal back on all of them. The
++#: re-check is what should end a verdict; the cap only stops a forgotten row staying out of
++#: scoring for good (a new tax year can make a paid parcel delinquent again).
++EXPIRED_STILL_SUPPRESSES_DAYS = {"tax_lien": 90}
++
++
++def _expired_still_suppresses(record: dict, now: datetime) -> bool:
++    days = EXPIRED_STILL_SUPPRESSES_DAYS.get(str(record.get("signal")))
++    exp = parse_ts(record.get("expires_at"))
++    return bool(days) and exp is not None and now < exp + timedelta(days=days)
+ 
+ 
+ def suppressed_scorer_signals(raw: Any, today: Any = None) -> set[str]:
+-    """Scorer signal names a non-expired refuted/stale verdict takes out of scoring.
++    """Scorer signal names a refuted/stale verdict takes out of scoring: one that has not expired,
++    or a tax verdict expired for less than EXPIRED_STILL_SUPPRESSES_DAYS.
+ 
+     `today` may be a date (the scorer's reference day) or a datetime; a record expiring
+     during that day still counts for the whole day. Names follow each record's `governs`
+@@ -569,8 +585,10 @@
+         now = datetime(today.year, today.month, today.day, tzinfo=timezone.utc)
+     out: set[str] = set()
+     for r in recs:
+-        if r.get("verdict") not in SUPPRESSING or is_expired(r, now):
++        if r.get("verdict") not in SUPPRESSING:
+             continue
++        if is_expired(r, now) and not _expired_still_suppresses(r, now):
++            continue
+         gov = r.get("governs")
+         if isinstance(gov, (list, tuple)):
+             out.update(str(g) for g in gov if g)
+--- a/tests/test_verification_core.py
++++ b/tests/test_verification_core.py
+@@ -125,13 +125,14 @@
+ 
+ 
+ def test_an_expired_refutation_suppresses_nothing():
+-    raw = {"verification": [_rec(expires=NOW - timedelta(seconds=1))]}
++    # every signal but tax (tests/test_expired_tax_verdict_grace.py covers the tax grace)
++    raw = {"verification": [_rec(signal="bankruptcy_stay", expires=NOW - timedelta(seconds=1))]}
+     assert core.suppressed_scorer_signals(raw, NOW) == set()
+ 
+ 
+ def test_a_date_reference_counts_the_whole_day():
+     # expires mid-day on 2026-10-05: the scorer's date(2026, 10, 5) still honours it
+-    raw = {"verification": [_rec(expires=datetime(2026, 10, 5, 18, 0, tzinfo=timezone.utc))]}
++    raw = {"verification": [_rec(signal="bankruptcy_stay", expires=datetime(2026, 10, 5, 18, 0, tzinfo=timezone.utc))]}
+     assert core.suppressed_scorer_signals(raw, date(2026, 10, 5)) == {"tax_lien"}
+     assert core.suppressed_scorer_signals(raw, date(2026, 10, 6)) == set()
+ 
+--- a/tests/test_verification_scoring.py
++++ b/tests/test_verification_scoring.py
+@@ -71,8 +71,11 @@
+     assert _names(_lead([_vrec(verdict)])) == _names(_lead())
+ 
+ 
+-def test_an_expired_refutation_changes_nothing():
+-    assert _names(_lead([_vrec("refuted", expires_in_days=-1)])) == _names(_lead())
++def test_an_expired_tax_refutation_still_holds_inside_the_grace_and_not_after():
++    # core.EXPIRED_STILL_SUPPRESSES_DAYS: a paid or not-owed tax verdict that ran out keeps the
++    # tax signal out for 90 more days, so a missed re-check does not turn it back into a lead
++    assert "tax_lien" not in _names(_lead([_vrec("refuted", expires_in_days=-1)]))
++    assert _names(_lead([_vrec("refuted", expires_in_days=-91)])) == _names(_lead())
+ 
+ 
+ def test_only_governed_names_are_removed():
+--- /dev/null	2026-12-22 09:21:05
++++ b/tests/test_expired_tax_verdict_grace.py
+@@ -0,0 +1,30 @@
++"""An expired paid or not-owed tax verdict keeps the tax signal out for a bounded time."""
++from datetime import date
++
++from foreclosure_scraper.verification.core import EXPIRED_STILL_SUPPRESSES_DAYS, suppressed_scorer_signals
++
++
++def _raw(signal, verdict, expires):
++    return {"verification": [{"signal": signal, "verdict": verdict, "governs": ["tax_lien:property_tax", "tax_sale:property_tax"],
++                              "checked_at": "2026-10-01T00:00:00Z", "expires_at": expires}]}
++
++
++def test_a_live_paid_verdict_suppresses_as_before():
++    assert "tax_lien:property_tax" in suppressed_scorer_signals(_raw("tax_lien", "stale", "2026-12-31T23:59:00Z"), date(2026, 12, 22))
++
++
++def test_an_expired_paid_tax_verdict_still_suppresses_inside_the_grace():
++    raw = _raw("tax_lien", "stale", "2026-11-01T23:59:00Z")            # ran out 51 days ago
++    assert "tax_lien:property_tax" in suppressed_scorer_signals(raw, date(2026, 12, 22))
++    assert "tax_sale:property_tax" in suppressed_scorer_signals(_raw("tax_lien", "refuted", "2026-11-01T23:59:00Z"), date(2026, 12, 22))
++
++
++def test_it_stops_suppressing_after_the_grace():
++    assert EXPIRED_STILL_SUPPRESSES_DAYS["tax_lien"] == 90
++    assert suppressed_scorer_signals(_raw("tax_lien", "stale", "2026-09-01T23:59:00Z"), date(2026, 12, 22)) == set()
++
++
++def test_other_signals_and_other_verdicts_expire_as_before():
++    assert suppressed_scorer_signals(_raw("bankruptcy_stay", "stale", "2026-11-01T23:59:00Z"), date(2026, 12, 22)) == set()
++    assert suppressed_scorer_signals(_raw("tax_lien", "confirmed", "2026-11-01T23:59:00Z"), date(2026, 12, 22)) == set()
++    assert suppressed_scorer_signals(_raw("tax_lien", "unconfirmed", "2026-11-01T23:59:00Z"), date(2026, 12, 22)) == set()
