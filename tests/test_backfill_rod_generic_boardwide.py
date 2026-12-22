@@ -4,6 +4,7 @@ safety conditions -- county benching on a wall, family pause on 3 walls/24h, a 5
 lookup checkpoint. No real network: every test fakes the board and the state file."""
 from __future__ import annotations
 
+import asyncio
 import sys
 from pathlib import Path
 
@@ -108,6 +109,44 @@ def test_3_search_failed_lines_for_one_county_cross_the_host_unreachable_thresho
     st = ws.status(state_path, "nc_cchs_classic")
     assert st["benched_labels"]["Stanly"] == "host unreachable"
     assert "Durham" not in st["benched_counties"]
+
+
+def test_enrich_with_timeout_returns_timed_out_flag_when_the_call_hangs(monkeypatch):
+    async def _hangs_forever(listings):
+        await asyncio.sleep(10)
+        return {"searched": 999}  # never reached
+    monkeypatch.setattr(mod, "enrich_generic_rod", _hangs_forever)
+    monkeypatch.setattr(mod, "CHUNK_TIMEOUT_S", 0.05)
+    result = asyncio.run(mod._enrich_with_timeout([]))
+    assert result == {"timed_out": True}
+
+
+def test_enrich_with_timeout_passes_through_a_normal_result(monkeypatch):
+    async def _fast(listings):
+        return {"searched": 5}
+    monkeypatch.setattr(mod, "enrich_generic_rod", _fast)
+    monkeypatch.setattr(mod, "CHUNK_TIMEOUT_S", 5)
+    result = asyncio.run(mod._enrich_with_timeout([]))
+    assert result == {"searched": 5}
+
+
+def test_county_start_re_extracts_county_from_a_real_log_line():
+    line = "2026-12-22 08:12:34 [info     ] generic_rod.county_start       county=McDowell module=nc_lookup targets=33"
+    assert mod._COUNTY_START_RE.findall(line) == ["McDowell"]
+
+
+def test_a_chunk_timeout_benches_every_county_that_was_started_as_host_unreachable(tmp_path):
+    # Mirrors main()'s own handling: on stats["timed_out"], every county_start line in the
+    # chunk's captured buffer is benched, since a hung chunk gives no way to tell which
+    # specific county caused it (unlike 3 consecutive search_failed lines for ONE county).
+    buf = ("generic_rod.county_start county=McDowell module=nc_lookup targets=33\n"
+           "generic_rod.county_start county=Transylvania module=nc_lookup targets=27\n")
+    counties = sorted(set(mod._COUNTY_START_RE.findall(buf)))
+    assert counties == ["McDowell", "Transylvania"]
+    state_path = tmp_path / "state.json"
+    wr = ws.record_walls(state_path, "nc_lookup", counties, label="host unreachable")
+    st = ws.status(state_path, "nc_lookup")
+    assert st["benched_labels"] == {"McDowell": "host unreachable", "Transylvania": "host unreachable"}
 
 
 def test_orange_is_structurally_unreachable_via_restricted_counties():

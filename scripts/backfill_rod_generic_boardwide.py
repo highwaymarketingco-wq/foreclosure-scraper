@@ -150,6 +150,29 @@ _WALLED_RE = re.compile(r"nc_rod\.walled\b.*?\bcounty=(\S+)")
 _SEARCH_FAILED_RE = re.compile(r"nc_rod\.search_failed\b.*?\bcounty=(\S+)")
 HOST_UNREACHABLE_THRESHOLD = 3
 
+#: 2026-12-22: a VM3 dry-run of nc_lookup hung indefinitely -- asyncio event loop parked in
+#: epoll_wait, zero CPU progress, no exception ever raised (so nc_rod.search_failed never
+#: fired; the 3-consecutive-errors rule above cannot see a hang that throws nothing). A plain
+#: curl to the same host from the same machine answered in under a second, so this is not
+#: host unreachability -- something in the live call's own session/request flow can block
+#: forever with no timeout of its own. CHUNK_TIMEOUT_S bounds the whole chunk call so a repeat
+#: ends that chunk instead of hanging the process (and so the shell loop) forever. Generous:
+#: real chunks observed on the Mac run 150-460s; a county actually needing all of this is
+#: already in serious trouble and worth stopping regardless.
+_COUNTY_START_RE = re.compile(r"generic_rod\.county_start\b.*?\bcounty=(\S+)")
+CHUNK_TIMEOUT_S = 900
+
+
+async def _enrich_with_timeout(listings):
+    """asyncio.wait_for cancels the enrich_generic_rod() task past CHUNK_TIMEOUT_S instead of
+    blocking forever; whatever rows it finished before that stay stamped on their Listing
+    objects (each row's li.raw is set in one atomic assignment, never partially), so the
+    caller still writes real completed work -- only the stragglers are lost, not the chunk."""
+    try:
+        return await asyncio.wait_for(enrich_generic_rod(listings), timeout=CHUNK_TIMEOUT_S)
+    except asyncio.TimeoutError:
+        return {"timed_out": True}
+
 
 def family_counties(family: str) -> list[str]:
     counties = [c for (s, c), v in ROD_CONFIG.items() if s == "NC" and v[0] == family]
@@ -315,9 +338,22 @@ def main() -> int:
     t0 = time.time()
     with rod_host_lock(REPO, family, owner="rod_generic_boardwide"):
         with redirect_stdout(_Tee(sys.stdout, buf)), redirect_stderr(_Tee(sys.stderr, buf)):
-            stats = asyncio.run(enrich_generic_rod(listings))
+            stats = asyncio.run(_enrich_with_timeout(listings))
     elapsed = round(time.time() - t0, 1)
     print(f"{family}: chunk={len(listings)} stats={stats} elapsed={elapsed}s")
+
+    if stats.get("timed_out"):
+        timed_out_counties = sorted(set(_COUNTY_START_RE.findall(buf.getvalue())))
+        print(f"{family}: CHUNK TIMEOUT past {CHUNK_TIMEOUT_S}s -- "
+              f"counties in this chunk: {timed_out_counties}")
+        if timed_out_counties:
+            wr0 = wall_state.record_walls(STATE_PATH, family, timed_out_counties,
+                                          label="host unreachable")
+            print(f"{family}: benched as host unreachable: {timed_out_counties} "
+                  f"(24h strikes={wr0['strikes_24h']}, family_paused={wr0['family_paused']})")
+            if wr0["family_paused"]:
+                print(f"FAMILY PAUSED: {family} hit {wr0['strikes_24h']} walled/unreachable "
+                      f"counties in 24h.")
 
     walled_counties = sorted(set(_WALLED_RE.findall(buf.getvalue())))
     if walled_counties:
