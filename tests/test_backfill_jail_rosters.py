@@ -450,7 +450,9 @@ def test_apply_flags_matches_under_the_board_lock_and_writes_once(monkeypatch, b
     assert rc == 0
 
     kinds = [e[0] for e in w.events]
-    assert kinds == ["lock", "write", "unlock"]        # write happens inside the lock
+    # 2026-12-22: board_lock now wraps only the write, and reseal_board() (non-routed path)
+    # takes its own separate, short lock at the very end -- see the call site's comment.
+    assert kinds == ["lock", "write", "unlock", "lock", "unlock"]
     assert w.events[0][1] == "backfill_jail_rosters"
     _, n, docs = w.events[1]
     assert Path(docs).name == "docs"
@@ -502,8 +504,11 @@ def test_apply_checkpoints_per_batch_so_a_later_crash_keeps_the_earlier_write(mo
                   "--board", str(board), "--apply"])
 
     # Laurens' batch (first) fully committed its own write before Oconee's (second) crashed.
+    # 2026-12-22: board_lock now wraps only the write, not match+hydrate (see its own comment
+    # at the call site), so Laurens' lock is fully released before Oconee's hydrate even
+    # starts -- Oconee's crash happens with no lock held at all, hence no second lock event.
     assert len(calls) == 2
-    assert [e[0] for e in w.events] == ["lock", "write"]        # no second write, no unlock
+    assert [e[0] for e in w.events] == ["lock", "write", "unlock"]
     with gzip.open(board, "rt", encoding="utf-8") as f:
         rows = json.load(f)
     flagged = [r for r in rows if (r.get("raw") or {}).get("incarceration")]
@@ -527,7 +532,10 @@ def test_apply_with_zero_matches_does_not_rewrite_the_board(monkeypatch, board, 
     w = _Writer(board).install(monkeypatch)
     rc = bjr.main(["--counties", "Laurens", "--interval", "0", "--board", str(board), "--apply"])
     assert rc == 0
-    assert [e[0] for e in w.events] == ["lock", "unlock"]      # no write
+    # 2026-12-22: board_lock now wraps only the write (see its call site's comment), and this
+    # batch never produces a patch, so the lock is never acquired at all -- no point taking a
+    # shared write lock for a run that has nothing to write.
+    assert w.events == []
     assert "board not rewritten" in capsys.readouterr().out
 
 
@@ -542,7 +550,7 @@ def test_apply_a_second_time_flags_nothing_new(monkeypatch, board):
     with gzip.open(board, "rt", encoding="utf-8") as f:
         rows_after = json.load(f)
     assert rows_after == snapshot
-    assert [e[0] for e in w2.events] == ["lock", "unlock"]
+    assert w2.events == []  # nothing to patch the second time -- the lock is never taken
 
 
 # --------------------------------------------------------------------------- #
@@ -588,7 +596,8 @@ def test_apply_writes_when_only_an_existing_conflict_was_cleared(monkeypatch, tm
     w = _Writer(b).install(monkeypatch)
     rc = bjr.main(["--counties", "Laurens", "--interval", "0", "--board", str(b), "--apply"])
     assert rc == 0
-    assert [e[0] for e in w.events] == ["lock", "write", "unlock"]
+    # 2026-12-22: + reseal_board()'s own separate lock at the end (non-routed path).
+    assert [e[0] for e in w.events] == ["lock", "write", "unlock", "lock", "unlock"]
     out = capsys.readouterr().out
     assert "cleared 1" in out
     # the clear must actually land on disk: _raw_patch() (2026-12-10) carries each key

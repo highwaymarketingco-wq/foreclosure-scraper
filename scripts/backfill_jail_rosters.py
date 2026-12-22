@@ -39,8 +39,11 @@ prints, logs or saves a roster name, DOB or charge.
     python scripts/backfill_jail_rosters.py --apply           # writes the board
 
 The dry run streams docs/listings.json.gz (constant memory, ~7s) and writes
-nothing. --apply needs the board in memory (about 2.8GB), so run it as the ONLY
-board process; it holds board_lock for the whole load -> match -> write span.
+nothing. --apply scopes its board read to the counties being matched (see the
+2026-11-05 comment at its call site) and holds board_lock only around each
+checkpoint batch's own write, not the match+hydrate work before it (see the
+2026-12-22 fix at the same call site) -- it no longer needs to run as the
+ONLY board process, though a contended host still slows the write step down.
 """
 from __future__ import annotations
 
@@ -531,67 +534,77 @@ async def _amain(args) -> int:
     # fetch (a hydrate error, an OOM, a kill -9) can cost at most one batch's counties, not the
     # whole run's -- see _CHECKPOINT_BATCH's own comment for why this is batched rather than
     # literally per-county.
-    with board_lock(REPO, owner="backfill_jail_rosters", wait=1800, poll=10):
-        scoped_by_county: dict[tuple, list[Listing]] = {k: [] for k in usable}
-        scanned = 0
-        for rec in iter_board_rows(args.board):
-            scanned += 1
-            key = (rec.get("state"), (rec.get("county") or "").replace(" County", "").strip().title())
-            if key not in scoped_by_county:
-                continue
-            try:
-                scoped_by_county[key].append(Listing.model_validate(rec))
-            except Exception:
-                continue  # unparseable row -- not this script's job to fix, skip it
-        scoped_count = sum(len(v) for v in scoped_by_county.values())
+    #
+    # LOCK SCOPE FIX (2026-12-22): this used to hold board_lock around the WHOLE block below --
+    # the board scan, every batch's match_rosters() (CPU) AND _hydrate_tyler_hits() (network,
+    # one HTTP call per matched row, politely paced), not just the write. Caught live on VM3:
+    # a run held the lock 23 minutes while other writers (gis_fill, fl_co_deed_ref, lien_stack)
+    # sat in BoardLockBusy the whole time, same mistake a VM1 sync script made the same day.
+    # The scan is a pure read (iter_board_rows never needs the writer lock, same as every
+    # streaming backfill in this codebase); match+hydrate need no lock either. Only
+    # patch_existing_rows()/_patch_parts_in_place() -- the actual write -- needs board_lock,
+    # acquired and released PER BATCH so a slow hydrate never blocks another writer.
+    scoped_by_county: dict[tuple, list[Listing]] = {k: [] for k in usable}
+    scanned = 0
+    for rec in iter_board_rows(args.board):
+        scanned += 1
+        key = (rec.get("state"), (rec.get("county") or "").replace(" County", "").strip().title())
+        if key not in scoped_by_county:
+            continue
+        try:
+            scoped_by_county[key].append(Listing.model_validate(rec))
+        except Exception:
+            continue  # unparseable row -- not this script's job to fix, skip it
+    scoped_count = sum(len(v) for v in scoped_by_county.values())
 
-        county_keys = list(usable.keys())  # fetch_rosters' own ROSTERS order, preserved in `usable`
-        totals = Counter()
-        touched_parts: set[tuple[str, int]] = set()
-        not_found: set = set()
-        unsafe_identity_skipped: list[str] = []
+    county_keys = list(usable.keys())  # fetch_rosters' own ROSTERS order, preserved in `usable`
+    totals = Counter()
+    touched_parts: set[tuple[str, int]] = set()
+    not_found: set = set()
+    unsafe_identity_skipped: list[str] = []
 
-        for start in range(0, len(county_keys), _CHECKPOINT_BATCH):
-            batch_keys = county_keys[start:start + _CHECKPOINT_BATCH]
-            scoped = [li for k in batch_keys for li in scoped_by_county[k]]
-            if not scoped:
-                continue
-            before = {id(li): copy.deepcopy(li.raw) for li in scoped}
-            gate_stats: dict = {}
-            matched = match_rosters(scoped, {k: usable[k] for k in batch_keys}, stats=gate_stats)
-            # Gaston's grid has no booking date or charges; pull them for matched rows only.
-            with polite_curl_cffi(gate):
-                hydrated = await _hydrate_tyler_hits(matched)
-            totals["matched"] += len(matched)
-            totals["hydrated"] += hydrated
-            totals["rejected"] += gate_stats.get("middle_conflict_rejected", 0)
-            totals["rechecked"] += sum(v for k, v in gate_stats.items() if k.startswith("reeval_"))
-            totals["cleared"] += gate_stats.get("reeval_conflict_cleared", 0)
-            totals["ended"] += gate_stats.get("reeval_left_roster", 0)
-            totals["kept"] += gate_stats.get("reeval_long_stay_kept", 0)
-            totals["restored"] += gate_stats.get("reeval_long_stay_restored", 0)
-            # _patch_parts_in_place() (like web_artifact.patch_existing_rows(), see its own
-            # docstring) MERGES a raw update into the on-disk row rather than replacing it, so a
-            # key simply ABSENT from the patch is left exactly as it was -- it can never express
-            # "delete this key". match_rosters() clears a stale match via li.raw.pop("jail_booking",
-            # None) / .pop("incarceration", None) (a middle-name conflict, or falling off a roster
-            # the sidecar trusts): that key is then MISSING from li.raw, not merely falsy, so a bare
-            # {"raw": li.raw} patch silently fails to clear it on disk -- confirmed live 2026-12-10
-            # by test_apply_writes_when_only_an_existing_conflict_was_cleared, which this fixes.
-            # backfill_jail_bookings_owner_match.py already solved this the same way: carry a
-            # cleared key forward as an explicit None rather than letting it go missing.
-            # Only the keys this run changed: both writers merge, and sending the whole raw as
-            # loaded would revert what another writer put there since.
-            def _raw_patch(li, _before=before):
-                old, new = _before.get(id(li)) or {}, li.raw or {}
-                raw = {k: v for k, v in new.items() if k not in old or old[k] != v}
-                raw.update({k: None for k in old if k not in new})
-                return raw
-            # A refreshed last_confirmed_on_roster date alone is not worth a board write.
-            patches = {li.dedupe_key(): {"raw": _raw_patch(li)}
-                       for li in scoped if li.raw != before.get(id(li))}
-            if not patches:
-                continue
+    for start in range(0, len(county_keys), _CHECKPOINT_BATCH):
+        batch_keys = county_keys[start:start + _CHECKPOINT_BATCH]
+        scoped = [li for k in batch_keys for li in scoped_by_county[k]]
+        if not scoped:
+            continue
+        before = {id(li): copy.deepcopy(li.raw) for li in scoped}
+        gate_stats: dict = {}
+        matched = match_rosters(scoped, {k: usable[k] for k in batch_keys}, stats=gate_stats)
+        # Gaston's grid has no booking date or charges; pull them for matched rows only.
+        with polite_curl_cffi(gate):
+            hydrated = await _hydrate_tyler_hits(matched)
+        totals["matched"] += len(matched)
+        totals["hydrated"] += hydrated
+        totals["rejected"] += gate_stats.get("middle_conflict_rejected", 0)
+        totals["rechecked"] += sum(v for k, v in gate_stats.items() if k.startswith("reeval_"))
+        totals["cleared"] += gate_stats.get("reeval_conflict_cleared", 0)
+        totals["ended"] += gate_stats.get("reeval_left_roster", 0)
+        totals["kept"] += gate_stats.get("reeval_long_stay_kept", 0)
+        totals["restored"] += gate_stats.get("reeval_long_stay_restored", 0)
+        # _patch_parts_in_place() (like web_artifact.patch_existing_rows(), see its own
+        # docstring) MERGES a raw update into the on-disk row rather than replacing it, so a
+        # key simply ABSENT from the patch is left exactly as it was -- it can never express
+        # "delete this key". match_rosters() clears a stale match via li.raw.pop("jail_booking",
+        # None) / .pop("incarceration", None) (a middle-name conflict, or falling off a roster
+        # the sidecar trusts): that key is then MISSING from li.raw, not merely falsy, so a bare
+        # {"raw": li.raw} patch silently fails to clear it on disk -- confirmed live 2026-12-10
+        # by test_apply_writes_when_only_an_existing_conflict_was_cleared, which this fixes.
+        # backfill_jail_bookings_owner_match.py already solved this the same way: carry a
+        # cleared key forward as an explicit None rather than letting it go missing.
+        # Only the keys this run changed: both writers merge, and sending the whole raw as
+        # loaded would revert what another writer put there since.
+        def _raw_patch(li, _before=before):
+            old, new = _before.get(id(li)) or {}, li.raw or {}
+            raw = {k: v for k, v in new.items() if k not in old or old[k] != v}
+            raw.update({k: None for k in old if k not in new})
+            return raw
+        # A refreshed last_confirmed_on_roster date alone is not worth a board write.
+        patches = {li.dedupe_key(): {"raw": _raw_patch(li)}
+                   for li in scoped if li.raw != before.get(id(li))}
+        if not patches:
+            continue
+        with board_lock(REPO, owner="backfill_jail_rosters", wait=1800, poll=10):
             if routed:
                 result = patch_existing_rows(
                     patches, {"backfill_jail_rosters": len(patches)}, docs_dir=REPO / "docs")
@@ -600,36 +613,37 @@ async def _amain(args) -> int:
                 result = _patch_parts_in_place(REPO / "docs", patches, dry_run=False)
                 touched_parts.update(result["touched_parts"])
                 not_found.update(result["not_found"])
-            totals["applied"] += result["applied"]
-            totals["duplicate_key_matches"] += result["duplicate_key_matches"]
-            unsafe_identity_skipped.extend(result["unsafe_identity_skipped"])
-            print(f"  checkpoint: counties {start + 1}-{start + len(batch_keys)}/"
-                  f"{len(county_keys)}: patched {result['applied']:,} row(s)")
+        totals["applied"] += result["applied"]
+        totals["duplicate_key_matches"] += result["duplicate_key_matches"]
+        unsafe_identity_skipped.extend(result["unsafe_identity_skipped"])
+        print(f"  checkpoint: counties {start + 1}-{start + len(batch_keys)}/"
+              f"{len(county_keys)}: patched {result['applied']:,} row(s)")
 
-        print(f"\nscanned {scanned:,} board rows, {scoped_count:,} in the targeted counties; "
-              f"flagged {totals['matched']:,} leads; hydrated {totals['hydrated']}; "
-              f"refused {totals['rejected']:,} (middle-name conflict); "
-              f"re-checked {totals['rechecked']:,}: "
-              f"cleared {totals['cleared']:,}, marked left the roster {totals['ended']:,}, "
-              f"kept after a long stay {totals['kept']:,}, "
-              f"restored after a long stay {totals['restored']:,}")
-        if not (totals["applied"] if routed else touched_parts):
-            print("nothing matched or changed; board not rewritten.")
-            return 0
-        where = "the board database" if routed else f"{len(touched_parts):,} part file(s)"
-        print(f"patched board: {totals['applied']:,} rows updated across "
-              f"{where} "
-              f"({totals['not_found'] if routed else len(not_found)}: not found, "
-              f"{totals['duplicate_key_matches']:,} duplicate-key matches)")
-        if unsafe_identity_skipped:
-            print(f"  REFUSED {len(unsafe_identity_skipped)} match(es) with no stronger "
-                  f"identity than a shared source_url (would have bled across every other row "
-                  f"sharing that URL) -- not applied: {unsafe_identity_skipped}")
-        for name, n in sorted(touched_parts):
-            print(f"  rewrote {name} ({n:,} rows, same as before)")
-        if not routed:                       # the database export writes its own manifest
+    print(f"\nscanned {scanned:,} board rows, {scoped_count:,} in the targeted counties; "
+          f"flagged {totals['matched']:,} leads; hydrated {totals['hydrated']}; "
+          f"refused {totals['rejected']:,} (middle-name conflict); "
+          f"re-checked {totals['rechecked']:,}: "
+          f"cleared {totals['cleared']:,}, marked left the roster {totals['ended']:,}, "
+          f"kept after a long stay {totals['kept']:,}, "
+          f"restored after a long stay {totals['restored']:,}")
+    if not (totals["applied"] if routed else touched_parts):
+        print("nothing matched or changed; board not rewritten.")
+        return 0
+    where = "the board database" if routed else f"{len(touched_parts):,} part file(s)"
+    print(f"patched board: {totals['applied']:,} rows updated across "
+          f"{where} "
+          f"({totals['not_found'] if routed else len(not_found)}: not found, "
+          f"{totals['duplicate_key_matches']:,} duplicate-key matches)")
+    if unsafe_identity_skipped:
+        print(f"  REFUSED {len(unsafe_identity_skipped)} match(es) with no stronger "
+              f"identity than a shared source_url (would have bled across every other row "
+              f"sharing that URL) -- not applied: {unsafe_identity_skipped}")
+    for name, n in sorted(touched_parts):
+        print(f"  rewrote {name} ({n:,} rows, same as before)")
+    if not routed:                       # the database export writes its own manifest
+        with board_lock(REPO, owner="backfill_jail_rosters", wait=1800, poll=10):
             reseal_board(REPO / "docs", resplit=False)
-            print("manifest resealed")
+        print("manifest resealed")
     return 0
 
 
