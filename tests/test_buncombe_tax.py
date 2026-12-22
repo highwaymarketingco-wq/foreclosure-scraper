@@ -147,10 +147,12 @@ def test_fetch_leaves_lat_lng_none_when_location_has_no_maps_link():
     assert rows[0].latitude is None and rows[0].longitude is None
 
 
-def test_redeemed_rows_are_still_dropped_regardless_of_geo():
+def test_redeemed_rows_are_emitted_closed_not_dropped():
     rows = _run_fetch([GEO_EVENT, NO_GEO_EVENT, REDEEMED_EVENT])
-    assert len(rows) == 2
-    assert all(l.defendant != "SOMEONE ELSE" for l in rows)
+    assert len(rows) == 3
+    redeemed = [l for l in rows if l.defendant == "SOMEONE ELSE"]
+    assert len(redeemed) == 1 and redeemed[0].auction_status == "redeemed"
+    assert all(l.auction_status is None for l in rows if l.defendant != "SOMEONE ELSE")
 
 
 def test_registered_in_the_scraper_registry():

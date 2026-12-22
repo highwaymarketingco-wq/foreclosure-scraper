@@ -197,10 +197,16 @@ class BuncombeTax(BaseScraper):
             sale_date = bidding_begins if bidding_begins > datetime.utcnow() else None
 
             fields = _custom_fields(ev)
-            # The taxpayer redeemed — the parcel is off the market.
-            if (fields.get("redeemed") or "").strip().lower().startswith("y"):
+            # The taxpayer redeemed — the parcel is off the market. Used to `continue` here,
+            # dropping the row entirely: the same zacchaeus-style bug (DPA audit 2026-12-22,
+            # TERMINAL_AUCTION_STATUSES convention already used by gaston_tax_foreclosures.py
+            # etc.) -- an already-on-the-board row would then never get a fresh read that
+            # closes it (Listing.merge() can only close a row it still sees). Keep the row,
+            # tag it closed; the "never add an already-dead parcel as new" rule lives in the
+            # append path, not here (this function has no board access).
+            redeemed = (fields.get("redeemed") or "").strip().lower().startswith("y")
+            if redeemed:
                 redeemed_dropped += 1
-                continue
 
             title = ev.get("title", "")  # defendant name
             location = ev.get("location") or ""
@@ -236,6 +242,7 @@ class BuncombeTax(BaseScraper):
                     sale_date=sale_date,
                     case_number=case_num,
                     opening_bid=bid,
+                    auction_status="redeemed" if redeemed else None,
                     defendant=title.strip() or None,
                     description=_strip(ev.get("description"))[:400] or None,
                     first_seen=datetime.utcnow(),
