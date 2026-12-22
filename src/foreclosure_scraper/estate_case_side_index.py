@@ -31,8 +31,9 @@ from __future__ import annotations
 from datetime import date
 from typing import Any, Iterable, Optional
 
-from .block_binding import name_tokens, roll_owners
+from .block_binding import roll_owners
 from .call_ready import names_agree
+from .name_normalize import core_tokens, is_entity, person_orderings
 
 
 def build_side_index(staged_rows: Iterable[dict]) -> list[dict]:
@@ -112,29 +113,72 @@ def address_match(case: dict, board_row: Any) -> bool:
     return False
 
 
-def _surnames(names: Iterable[str]) -> frozenset[str]:
-    out = set()
-    for n in names:
-        toks = name_tokens(n)
-        if toks:
-            # name_tokens() has no defined ordering; take every token as a surname candidate
-            # rather than guessing a position -- a false surname-match still needs the SAME
-            # token to appear on the board's own co-owner side, so this cannot invent a hit.
-            out |= set(toks)
-    return frozenset(out)
+# Surnames common enough in the US that a bare surname-plus-one-given-token
+# agreement is weaker signal than usual -- these require a SECOND given token
+# (or the whole given name) to agree, not just the first, before counting.
+# Not exhaustive; a guard, not a full census list.
+_COMMON_SURNAMES = frozenset({
+    "SMITH", "JOHNSON", "WILLIAMS", "BROWN", "JONES", "GARCIA", "MILLER",
+    "DAVIS", "RODRIGUEZ", "MARTINEZ", "HERNANDEZ", "LOPEZ", "GONZALEZ",
+    "WILSON", "ANDERSON", "THOMAS", "TAYLOR", "MOORE", "JACKSON", "MARTIN",
+    "LEE", "PEREZ", "THOMPSON", "WHITE", "HARRIS", "SANCHEZ", "CLARK",
+    "RAMIREZ", "LEWIS", "ROBINSON", "WALKER", "YOUNG", "ALLEN", "KING",
+    "WRIGHT", "SCOTT", "TORRES", "NGUYEN", "HILL", "FLORES", "GREEN",
+    "ADAMS", "NELSON", "BAKER", "HALL", "RIVERA", "CAMPBELL", "MITCHELL",
+    "CARTER", "ROBERTS",
+})
+
+
+def _strict_surname_pair_match(a: str, b: str) -> bool:
+    """One pair comparison for surname_match(). An entity on either side forces exact
+    normalized token-set equality (an entity has no surname position to read, and this is
+    what rejects 'Thomas-James Construction LLC' ~ 'Thomas James Clark' and 'DAVIS REVOCABLE
+    TRUST' ~ 'Betty Ruth Foster Davis' -- TRUST/LLC make the entity side's core_tokens() too
+    narrow to equal a real person's full name). Otherwise requires a positional surname read
+    (name_normalize.person_orderings(), the same machinery match_owner() uses) AND at least
+    one agreeing given-name token -- surname alone is never enough (rejects 'BAKER J D' ~
+    'Howard A. Baker, Jr.': only the bare surname agrees, no given token does, since 'J'/'D'
+    are bare initials core_tokens() drops). A common surname (_COMMON_SURNAMES) additionally
+    requires TWO agreeing given tokens, not one, since a single shared first name is weak
+    signal on a surname this frequent."""
+    if is_entity(a) or is_entity(b):
+        ta, tb = set(core_tokens(a)), set(core_tokens(b))
+        return bool(ta) and ta == tb
+    for pa in person_orderings(a):
+        if not pa.given:
+            continue
+        for pb in person_orderings(b):
+            if pa.surname != pb.surname or not pb.given:
+                continue
+            shared_given = set(pa.given) & set(pb.given)
+            # A bare 'A B' name is ambiguous (person_orderings returns both readings), so the
+            # common-surname guard must look at every token this PAIRING puts in play, not
+            # just whichever slot this particular reading happened to call "surname" -- else
+            # 'SMITH JANE' ~ 'SMITH JOHN AND JANE' slips through need=1 via the reading where
+            # JANE (not SMITH) sits in the surname slot and SMITH sits in the given set.
+            need = 2 if (shared_given | {pa.surname, pb.surname}) & _COMMON_SURNAMES else 1
+            if len(shared_given) >= need:
+                return True
+    return False
 
 
 def surname_match(case: dict, board_row: Any) -> bool:
     """An executor or heir surname on the case matches a surname among the board row's own
     co-owners (block_binding.roll_owners() -- a county-roll block's listed owners, NOT the
-    case's own decedent/board owner, which name_county_agree already checked)."""
-    case_names = [case.get("executor")] + list(case.get("heirs") or [])
-    case_surnames = _surnames(n for n in case_names if n)
-    if not case_surnames:
+    case's own decedent/board owner, which name_county_agree already checked).
+
+    Rebuilt 2026-12-22 (owner directive): the original bag-of-tokens version (every token of
+    both names dumped into two sets and intersected, no position, no minimum count, no entity
+    exclusion) produced live false positives on a hand-read of real VM3 rows -- an entity
+    matching a person on a shared non-surname word, and a bare common-surname match with no
+    given-name agreement at all. See _strict_surname_pair_match's docstring for the rule and
+    the three concrete false positives it closes."""
+    case_names = [n for n in ([case.get("executor")] + list(case.get("heirs") or [])) if n]
+    co_owners = [n for n in roll_owners(board_row) if n]
+    if not case_names or not co_owners:
         return False
-    co_owners = roll_owners(board_row)
-    board_surnames = _surnames(co_owners)
-    return bool(case_surnames & board_surnames)
+    return any(_strict_surname_pair_match(cname, oname)
+               for cname in case_names for oname in co_owners)
 
 
 def match_strength(case: dict, board_row: Any) -> str:
