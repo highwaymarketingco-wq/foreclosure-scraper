@@ -239,8 +239,11 @@ def test_excluded_modules_drops_every_county_for_that_vendor(monkeypatch):
     assert not any(m.__name__.rsplit(".", 1)[-1] == "nc_lookup" for m in targets.values())
 
 
-def test_excluded_modules_is_empty_by_default():
-    assert mod._EXCLUDED_MODULES == set()
+def test_nc_lookup_is_excluded_after_its_vm3_migration():
+    # nc_lookup moved to VM3 2026-12-22; this sweep must not also hit it from the Mac.
+    assert "nc_lookup" in mod._EXCLUDED_MODULES
+    targets = mod.build_targets()
+    assert ("NC", "McDowell") not in targets
 
 
 def test_main_list_prints_table_without_writing(monkeypatch, capsys, tmp_path):
