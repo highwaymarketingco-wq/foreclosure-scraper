@@ -74,6 +74,7 @@ from foreclosure_scraper.rod.models import DOC_BUCKETS, normalize_doc_type  # no
 from foreclosure_scraper.rod.priority import compute_priority  # noqa: E402
 from foreclosure_scraper.rod.sc_chain import LookupBudget, run_search_status  # noqa: E402
 from foreclosure_scraper.rod.sc_polite import PoliteSession  # noqa: E402
+from rod_host_lock import rod_host_lock  # noqa: E402
 from foreclosure_scraper.web_artifact import (  # noqa: E402
     _APPEND_SIG_FIELDS, board_lock, board_patch_size_state, patch_existing_rows,
 )
@@ -292,7 +293,9 @@ def main() -> int:
 
     checked_at = datetime.now(timezone.utc).isoformat()
     t1 = time.time()
-    patches, c_totals = process_county(state, county, vendor_module, cands, checked_at)
+    module_key = vendor_module.__name__.rsplit(".", 1)[-1]
+    with rod_host_lock(REPO, module_key, owner="rod_lien_priority_sweep"):
+        patches, c_totals = process_county(state, county, vendor_module, cands, checked_at)
     print(f"{state} {county}: rows_eligible={len(cands)} {c_totals} elapsed={round(time.time() - t1, 1)}s")
     print(f"patches staged: {len(patches)}")
 
