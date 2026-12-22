@@ -96,6 +96,46 @@ def test_a_busy_board_lock_is_skipped_cleanly_not_an_error(tmp_path):
         holder.wait(timeout=5)
 
 
+def test_an_oversized_file_is_skipped_loudly_and_the_rest_still_commits(tmp_path, capsys):
+    """2026-12-22: docs/listings_detail.json.gz crossed GitHub's 100 MiB limit at the 00:00
+    checkpoint and blocked every push behind it. The guard this tests for: a single file over
+    the gate must never silently stop the whole checkpoint -- it is excluded, loudly, and
+    everything else still commits and reaches origin."""
+    root = make_repo(tmp_path, scripts=False)
+    before = origin_head(root)
+    (root / "docs" / "listings_slim.json.gz").write_bytes(b"x" * (ckpt.STAGE_GATE_BYTES + 1))
+    (root / "docs" / "run_meta.json").write_text('{"total": 9, "run_time": "t5"}')
+
+    rc = ckpt.run_checkpoint(str(root))
+
+    assert rc == 0
+    assert origin_head(root) != before  # the rest still committed and pushed
+    out = capsys.readouterr().out
+    assert "CHECKPOINT_SKIPPING_OVERSIZED_FILE" in out
+    assert "listings_slim.json.gz" in out
+    changed = _run(["git", "show", "--stat", "HEAD"], cwd=root).stdout
+    assert "listings_slim.json.gz" not in changed  # excluded, not committed
+    assert "run_meta.json" in changed  # everything else still went through
+
+
+def test_an_oversized_file_inside_a_staged_directory_is_excluded_not_its_siblings(tmp_path, capsys):
+    root = make_repo(tmp_path, scripts=False)
+    before = origin_head(root)
+    (root / "docs" / "detail_shards" / "00001.json.gz").write_bytes(b"x" * (ckpt.STAGE_GATE_BYTES + 1))
+    (root / "docs" / "detail_shards" / "00000.json.gz").write_bytes(b"shard0-v2")  # a normal change too
+
+    rc = ckpt.run_checkpoint(str(root))
+
+    assert rc == 0
+    assert origin_head(root) != before
+    out = capsys.readouterr().out
+    assert "CHECKPOINT_SKIPPING_OVERSIZED_FILE" in out
+    assert "detail_shards/00001.json.gz" in out
+    changed = _run(["git", "show", "--stat", "HEAD"], cwd=root).stdout
+    assert "00001.json.gz" not in changed
+    assert "00000.json.gz" in changed
+
+
 def test_push_deferred_commits_locally_but_does_not_push(tmp_path, monkeypatch):
     root = make_repo(tmp_path, scripts=False)
     before = origin_head(root)

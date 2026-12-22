@@ -43,6 +43,30 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "src"))
 
+# GitHub's hard per-blob push limit is 100 MiB (see scripts/check_payload_size.py's own
+# GATE_MIB). 95 MiB leaves headroom for a file that grows between this check and the
+# actual `git add`/`commit`. 2026-12-22: docs/listings_detail.json.gz crossed 100 MiB
+# (107,309,997 bytes) at the 00:00 checkpoint and blocked every push behind it -- this
+# constant and _oversized_under() exist so that failure mode can never recur silently,
+# for this file or any other single payload that grows past the limit unnoticed.
+STAGE_GATE_BYTES = 95 * 1024 * 1024
+
+
+def _oversized_under(root: str, rel: str) -> list[str]:
+    """Repo-relative paths of real files at or under `rel` that exceed STAGE_GATE_BYTES.
+    `rel` may be a single file or a directory (parts/shard dirs are walked); a path that
+    does not exist on disk returns [] -- git's own add handles a missing/glob path as
+    it always has, this is only about a file that is actually there and too big."""
+    p = Path(root) / rel
+    if p.is_file():
+        return [rel] if p.stat().st_size > STAGE_GATE_BYTES else []
+    if p.is_dir():
+        return [
+            str(f.relative_to(root)) for f in p.rglob("*")
+            if f.is_file() and f.stat().st_size > STAGE_GATE_BYTES
+        ]
+    return []
+
 
 def _tracked_or_present(root: str, rel: str, is_dir: bool) -> bool:
     p = Path(root) / rel
@@ -78,13 +102,38 @@ def run_checkpoint(root: str, wait: float = 0.0) -> int:
             # exists-or-tracked gating -- a pathspec matching nothing makes `git add` exit
             # 128 and stage NOTHING AT ALL, so each optional path is checked before it is
             # ever added to the list).
-            pub = [*parts_pathspec(root), "docs/listings_detail.json.gz", "docs/run_meta.json"]
+            #
+            # docs/listings_detail.json.gz is deliberately NOT in this list (2026-12-22): it is
+            # not staged here any more at all -- see the same date's commit untracking it. The
+            # live dashboard never reads the git-committed copy; desktop's ensureDetails() and
+            # mobile's shard path both fetch from assets.highwaymarketing.co (VM3's own locally
+            # generated copy, independent of this repo), and docs/_config.yml already excludes
+            # the file from the GitHub Pages build. docs/detail_shards/ is this file's additive,
+            # already-committed sharded replacement, so nothing is lost by dropping it here.
+            pub = [*parts_pathspec(root), "docs/run_meta.json"]
             for rel, is_dir in (("docs/listings_slim.json.gz", False), ("docs/detail_shards", True)):
                 if _tracked_or_present(root, rel, is_dir):
                     pub.append(rel)
             pub += manifest_pathspec(root)
 
-            subprocess.run(["git", "add", *pub], cwd=root, check=False)
+            oversized: list[str] = []
+            for rel in pub:
+                oversized.extend(_oversized_under(root, rel))
+            safe = [rel for rel in pub if rel not in oversized]
+            for f in oversized:
+                print(f"CHECKPOINT_SKIPPING_OVERSIZED_FILE: {f} is over "
+                      f"{STAGE_GATE_BYTES:,} bytes -- NOT staged this cycle, committing the "
+                      f"rest instead of failing the whole checkpoint", flush=True)
+
+            subprocess.run(["git", "add", *safe], cwd=root, check=False)
+            # Defense in depth: a path in `safe` can be a directory (docs/detail_shards) that
+            # was added wholesale above even though one file inside it was individually over
+            # the gate (only the offending file is excluded, not its whole directory). Un-stage
+            # just that file; `git reset` on a path with no HEAD entry simply leaves it
+            # untracked, which is what we want for a brand-new oversized file too.
+            if oversized:
+                subprocess.run(["git", "reset", "-q", "--", *oversized], cwd=root, check=False)
+
             if subprocess.run(["git", "diff", "--staged", "--quiet"], cwd=root).returncode == 0:
                 print("nothing to checkpoint (board unchanged since the last one)", flush=True)
                 return 0
