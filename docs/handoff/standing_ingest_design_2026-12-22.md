@@ -56,13 +56,24 @@ board row — concretely:
 - Any source whose `outcome` is `ZERO_RESULT`/`DORMANT`/`PARTIAL` with 0 rows this run is
   moot either way.
 
-**This split needs the operator's sign-off before the first real run**, not a silent default —
-flagging explicitly rather than guessing on the handful of borderline sources (`sc_public_notices`,
-3,299 rows today, reads like public-notice text similar to coastland_times but is already a
-registered board-writing scraper elsewhere; `sc_rod_walled` similarly ambiguous). The design
-below treats "which list a source is on" as a config table (`BOARD_SOURCES` / `SIDE_INDEX_SOURCES`,
-or simply "ingest if listing_type != None and not in an explicit side-index set"), not
-hard-coded per-row logic, so the split can be corrected without touching the ingest mechanics.
+The design below treats "which list a source is on" as a config table (`BOARD_SOURCES` /
+`SIDE_INDEX_SOURCES`, or simply "ingest if listing_type != None and not in an explicit
+side-index set"), not hard-coded per-row logic, so the split can be corrected without touching
+the ingest mechanics.
+
+**2026-12-22 operator ruling (resolves the `sc_public_notices`/`sc_rod_walled` question below,
+§8 as originally written): one rule covers both, and is the general test for ANY source, not
+just these two — a hand-off record becomes a board row only if it (a) identifies a property
+(a parcel, or a street address with a house number in a known county) AND (b) states a fact of
+one of the two lanes (foreclosure or lien/judgment); a record that names only a person or a
+case, with no identified property, goes to the side index instead.** Concretely:
+`sc_public_notices` rows that are sale or tax notices for an identified property are board
+rows (foreclosure lane); the rest (a notice naming only a person/case, no property) are side
+index. `sc_rod_walled` gets the same treatment, by what each individual record holds — not a
+blanket decision for the whole source, since within one source some records identify a
+property and others don't. This generalizes past these two sources: it is the actual per-record
+test to run, not a per-source allow-list, so a THIRD ambiguous source found later needs no new
+operator call — the same two-part test applies.
 
 ## 3. Append mechanism
 
@@ -170,8 +181,10 @@ numbers rather than a built-but-unverified estimate.
 
 ## 8. Open questions for the operator, not decided here
 
-- The board-row/side-index split in §2 is a starting classification, not a final one —
-  `sc_public_notices` and `sc_rod_walled` in particular need a call.
+- ~~The board-row/side-index split in §2 is a starting classification, not a final one —
+  `sc_public_notices` and `sc_rod_walled` in particular need a call.~~ Resolved 2026-12-22,
+  see §2's ruling: identifies-a-property AND states-a-lane-fact → board row, else side index,
+  applied per record.
 - Whether "attached" rows (matched to an existing board row) should ALSO re-apply the list_price/
   board_category rules to the EXISTING row (patch it), or only skip it as a duplicate. This
   session's Message D precedent (the 32-skip investigation) suggests patching is usually the
