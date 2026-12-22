@@ -23,6 +23,18 @@
       happens to run (VACUUM's exclusive hold is long; the margin rule alone
       does not know about "now is a bad time", only "there is enough disk").
 
+  ... --apply --vacuum-min-reclaim-pct 10
+      Also skip VACUUM when it would not be worth its own cost: estimate what
+      it would reclaim from PRAGMA freelist_count/page_count (the free-page
+      fraction of the file) WITHOUT running it, and skip unless that estimate
+      is at least this percent of the database. 10 is the default already --
+      pass 0 to disable this gate and VACUUM on the disk-margin rule alone.
+      Added 2026-12-22: VM3's VACUUM held the exclusive lock 996s to reclaim
+      320MB of an 8.6GB database (3.7%) -- a real but small payoff that is not
+      worth excluding every other writer on the machine for 16+ minutes every
+      week. This gate and --skip-vacuum compose: both must allow VACUUM for it
+      to run.
+
 WHY. In-place UPDATEs grow board.db even when the row count does not: a
 scoring-only pass with zero new rows grew it 9GB -> 11.2GB (+1.6GB WAL) on
 2026-12-22 -- sqlite's own page churn, not real content growth, and it
@@ -57,6 +69,7 @@ from foreclosure_scraper import web_artifact as wa  # noqa: E402
 
 DEFAULT_VACUUM_MARGIN = 2.5
 DEFAULT_WAIT_S = 1800.0
+DEFAULT_VACUUM_MIN_RECLAIM_PCT = 10.0
 
 
 def _disk_snapshot(db_path: Path) -> dict:
@@ -82,6 +95,23 @@ def _vacuum_fits(snapshot: dict, margin: float) -> bool:
     return snapshot["free_bytes"] >= margin * snapshot["db_bytes"]
 
 
+def _vacuum_payoff(db_path: Path) -> dict:
+    """Estimates what VACUUM would reclaim WITHOUT running it: sqlite tracks its own
+    free (unused) pages in the freelist, and VACUUM's whole effect is rewriting the file
+    without them -- so freelist_count/page_count is the fraction VACUUM would shrink the
+    file by. Cheap: three PRAGMAs, no rewrite."""
+    with board_db.closing(board_db.connect(db_path)) as conn:
+        (page_count,) = conn.execute("PRAGMA page_count").fetchone()
+        (freelist_count,) = conn.execute("PRAGMA freelist_count").fetchone()
+        (page_size,) = conn.execute("PRAGMA page_size").fetchone()
+    reclaim_pct = (freelist_count / page_count * 100.0) if page_count else 0.0
+    return {
+        "page_count": page_count, "freelist_count": freelist_count, "page_size": page_size,
+        "estimated_reclaim_bytes": freelist_count * page_size,
+        "estimated_reclaim_pct": round(reclaim_pct, 2),
+    }
+
+
 def _exclusive_lock(root: Path, owner: str, wait: float):
     """board_lock() with a real exclusive hold -- but not every deployed copy of
     web_artifact.py has the `exclusive=` kwarg (2026-12-22: VM1's own copy predates
@@ -95,16 +125,22 @@ def _exclusive_lock(root: Path, owner: str, wait: float):
 
 
 def run(db_path: Path, root: Path, apply: bool, vacuum_margin: float, wait: float,
-        skip_vacuum: bool = False) -> dict:
+        skip_vacuum: bool = False,
+        vacuum_min_reclaim_pct: float = DEFAULT_VACUUM_MIN_RECLAIM_PCT) -> dict:
     before = _disk_snapshot(db_path)
     result: dict = {"db": str(db_path), "apply": apply, "before": before}
 
     if not apply:
+        payoff = _vacuum_payoff(db_path)
         result["dry_run"] = {
             "lock": _lock_status(root),
             "would_checkpoint_wal_bytes": before["wal_bytes"],
             "vacuum_margin": vacuum_margin,
-            "would_vacuum_if_run_now": _vacuum_fits(before, vacuum_margin),
+            "vacuum_payoff": payoff,
+            "vacuum_min_reclaim_pct": vacuum_min_reclaim_pct,
+            "would_vacuum_if_run_now": (
+                _vacuum_fits(before, vacuum_margin)
+                and payoff["estimated_reclaim_pct"] >= vacuum_min_reclaim_pct),
             "note": "no lock taken, nothing touched",
         }
         return result
@@ -122,7 +158,11 @@ def run(db_path: Path, root: Path, apply: bool, vacuum_margin: float, wait: floa
             after_checkpoint = _disk_snapshot(db_path)
             result["after_checkpoint"] = after_checkpoint
 
-            eligible = _vacuum_fits(after_checkpoint, vacuum_margin)
+            fits_margin = _vacuum_fits(after_checkpoint, vacuum_margin)
+            payoff = _vacuum_payoff(db_path)
+            result["vacuum_payoff"] = payoff
+            worth_it = payoff["estimated_reclaim_pct"] >= vacuum_min_reclaim_pct
+            eligible = fits_margin and worth_it
             result["vacuum_eligible"] = eligible
             if skip_vacuum:
                 result["vacuum_skipped"] = "skip_vacuum requested"
@@ -146,10 +186,14 @@ def run(db_path: Path, root: Path, apply: bool, vacuum_margin: float, wait: floa
                     # make VACUUM's exclusive sqlite-level lock time out even though the
                     # board lock excludes every other WRITER; report rather than crash.
                     result["vacuum_failed"] = str(e)
-            else:
+            elif not fits_margin:
                 result["vacuum_skipped"] = (
                     f"free {after_checkpoint['free_bytes']:,} < "
                     f"{vacuum_margin:g}x db {after_checkpoint['db_bytes']:,}")
+            else:
+                result["vacuum_skipped"] = (
+                    f"estimated reclaim {payoff['estimated_reclaim_pct']:g}% < "
+                    f"{vacuum_min_reclaim_pct:g}% minimum -- not worth the exclusive hold")
             result["lock_held_seconds"] = round(time.time() - t_lock_start, 1)
     except wa.BoardLockBusy as e:
         result["skipped"] = "lock busy"
@@ -173,6 +217,12 @@ def main(argv=None) -> int:
                          f"this run cleanly rather than queueing (default {DEFAULT_WAIT_S:g})")
     ap.add_argument("--skip-vacuum", action="store_true",
                     help="still checkpoint, but never VACUUM this run even if eligible")
+    ap.add_argument("--vacuum-min-reclaim-pct", type=float,
+                    default=DEFAULT_VACUUM_MIN_RECLAIM_PCT,
+                    help=f"only VACUUM when the estimated reclaim (from "
+                         f"PRAGMA freelist_count, no rewrite needed to check) is at "
+                         f"least this percent of the database "
+                         f"(default {DEFAULT_VACUUM_MIN_RECLAIM_PCT:g}; 0 disables this gate)")
     a = ap.parse_args(argv)
 
     db_path = board_db.db_path()
@@ -181,7 +231,8 @@ def main(argv=None) -> int:
     if not db_path.exists():
         sys.exit(f"{db_path} does not exist")
 
-    result = run(db_path, ROOT, a.apply, a.vacuum_margin, a.wait, a.skip_vacuum)
+    result = run(db_path, ROOT, a.apply, a.vacuum_margin, a.wait, a.skip_vacuum,
+                 a.vacuum_min_reclaim_pct)
     print(json.dumps(result, indent=2))
     return 0
 
