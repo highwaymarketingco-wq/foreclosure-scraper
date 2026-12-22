@@ -1,0 +1,80 @@
+{
+ "buckets": 1,
+ "counts": {
+  "confirmed": 50,
+  "refuted": 0,
+  "rows": 50,
+  "stale": 0,
+  "unconfirmed": 0,
+  "wall": 0
+ },
+ "generated_at": "2026-12-22T00:04:24Z",
+ "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
+ "host": "Cashs-MBP.lan",
+ "kind": "verification_ledger_manifest",
+ "last_run": {
+  "at": "2026-12-22T00:04:24Z",
+  "county": null,
+  "host": "Cashs-MBP.lan",
+  "max_rows": 50,
+  "recheck_only": false,
+  "requests": {
+   "errors": {},
+   "requests": {
+    "devsvcs.gastonianc.gov": 232,
+    "gis.buncombecounty.org": 10,
+    "gis.gastoncountync.gov": 48,
+    "gis.rutherfordcountync.gov": 42,
+    "gis.transylvaniacounty.org": 1,
+    "gisweb.hendersoncountync.gov": 1,
+    "portal-nc.tylertech.cloud": 28,
+    "registerofdeeds.buncombenc.gov": 98,
+    "roster:anderson-so-sc.zuercherportal.com": 1,
+    "roster:buncombecountyso.policetocitizen.com": 1,
+    "roster:cherokee-so-sc.zuercherportal.com": 1,
+    "roster:injail.catawbacountync.gov": 1,
+    "roster:laurens-911-sc.zuercherportal.com": 1,
+    "roster:lexingtonsheriffsc.policetocitizen.com": 1,
+    "roster:morgantonpdnc.policetocitizen.com": 1,
+    "roster:oconee-so-sc.zuercherportal.com": 1,
+    "roster:onlineservices.cabarruscounty.us": 1,
+    "roster:pickens-so-sc.zuercherportal.com": 1,
+    "roster:rowancountync.policetocitizen.com": 1,
+    "roster:tepsweb.cityofgastonia.com": 1,
+    "roster:union-so-sc.zuercherportal.com": 1,
+    "roster:www.johnstonnc.com": 1,
+    "services.nconemap.gov": 49,
+    "services1.arcgis.com": 45,
+    "services9.arcgis.com": 5,
+    "tax.buncombenc.gov": 2,
+    "vt.ncsbe.gov": 9,
+    "www.courtlistener.com": 2
+   }
+  },
+  "result": {
+   "checked": 50,
+   "confirmed": 50
+  },
+  "seconds": 1587,
+  "selection": {
+   "applies": 37364,
+   "due_new": 37364
+  },
+  "source": null,
+  "tier": null
+ },
+ "rows": 50,
+ "schema": 1,
+ "shard_max_bytes": 8388608,
+ "shards": [
+  {
+   "bucket": 0,
+   "bytes": 41765,
+   "file": "000.json",
+   "rows": 50,
+   "sha256": "0ef624b6b3f4483eb00704802e0c3bff96565d606ac12f0b059323bf74a1293f"
+  }
+ ],
+ "signal": "vacant_lot",
+ "version": 1
+}
