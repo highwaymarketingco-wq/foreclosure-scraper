@@ -66,7 +66,7 @@ from typing import Any
 import structlog
 
 from .distress_score import sale_date_is_event
-from .models import Listing
+from .models import TERMINAL_AUCTION_STATUSES, Listing
 
 log = structlog.get_logger()
 
@@ -76,6 +76,16 @@ log = structlog.get_logger()
 # from the actual sale date is up to 15 days. We use 14 as the operational
 # threshold investors typically work with.
 UPSET_BID_WINDOW_DAYS = 14
+
+# DPA audit 2026-12-22: a label, never an override. A published upset-bid block
+# (raw.upset_bid["source"] == "published", e.g. zacchaeus.py / law_firms.hutchens / national.
+# nc_upset_bids) carries the SOURCE's own status and deadline_iso verbatim -- some sites keep
+# showing "Upset Bidding in Progress" after their own printed deadline has passed, because the
+# clerk hasn't re-confirmed the sale yet (it is not our enrichment's place to decide the sale is
+# over, only to say the published deadline has passed). "passed" means strictly past the
+# published date, nothing cleverer about the clerk's office being closed that day -- the next
+# refresh of the source's own data is what rolls the deadline forward, if it does.
+UPSET_WINDOW_DEADLINE_PASSED = "deadline passed, awaiting confirmation"
 
 
 def _naive_utc(d: datetime | None) -> datetime | None:
@@ -100,6 +110,28 @@ def _confidence_for(li: Listing) -> str:
     if "county" in src or "ecourts" in src or "tax" in src:
         return "MEDIUM"
     return "LOW"
+
+
+def _tag_published_deadline_passed(li: Listing, existing_raw: dict, now: datetime) -> None:
+    """Recomputed every run from `now`, never from what a prior run wrote -- so it self-clears
+    the moment either condition stops holding, with no dependence on how a fresh scrape merges
+    into raw.upset_bid: a new, later deadline_iso (the next fetch) or a closed auction_status
+    (TERMINAL_AUCTION_STATUSES) both make `passed` False below."""
+    deadline_iso = existing_raw.get("deadline_iso")
+    passed = False
+    if deadline_iso:
+        try:
+            deadline_dt = _naive_utc(datetime.fromisoformat(deadline_iso))
+        except (ValueError, TypeError):
+            deadline_dt = None
+        if deadline_dt is not None:
+            passed = now.date() > deadline_dt.date()
+    closed = (li.auction_status or "").lower() in TERMINAL_AUCTION_STATUSES
+    if passed and not closed:
+        if existing_raw.get("upset_window") != UPSET_WINDOW_DEADLINE_PASSED:
+            li.raw["upset_bid"] = {**existing_raw, "upset_window": UPSET_WINDOW_DEADLINE_PASSED}
+    elif "upset_window" in existing_raw:
+        li.raw["upset_bid"] = {k: v for k, v in existing_raw.items() if k != "upset_window"}
 
 
 def is_ecourts_order_date_window(li: Any) -> bool:
@@ -145,6 +177,7 @@ def enrich_upset_bid(listings: list[Listing], now: datetime | None = None) -> di
         # sits outside sale_date+10 and the derived rule would delete it.
         existing_raw = li.raw.get("upset_bid") if isinstance(li.raw, dict) else None
         if isinstance(existing_raw, dict) and existing_raw.get("source") == "published":
+            _tag_published_deadline_passed(li, existing_raw, now)
             stats["published_skipped"] += 1
             continue
         sd = _naive_utc(li.sale_date)

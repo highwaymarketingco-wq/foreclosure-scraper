@@ -195,3 +195,52 @@ def test_real_scenario_three_law_firm_listings_get_tagged():
         ub = li.raw["upset_bid"]
         assert ub["in_window"] is True
         assert li.upset_bid_deadline is not None
+
+
+# ---- published deadline passed (DPA audit 2026-12-22) ----
+
+def test_published_deadline_passed_gets_a_label_not_an_override():
+    """zacchaeus.py-style row: the source's own status still reads 'Upset Bidding in Progress'
+    and its own deadline_iso is unchanged, but that deadline is 3 days in the past. The label
+    is added; status, deadline_iso and in_window (as published) are untouched."""
+    past_deadline = (datetime.utcnow() - timedelta(days=3)).isoformat()
+    li = _li(days_since_sale=20, source="law_firms.zacchaeus",
+             raw={"zls": {"status": "Upset Bidding in Progress"},
+                  "upset_bid": {"source": "published", "in_window": True,
+                                "deadline_iso": past_deadline, "days_remaining": 0}})
+    enrich_upset_bid([li])
+    ub = li.raw["upset_bid"]
+    assert ub["upset_window"] == "deadline passed, awaiting confirmation"
+    assert ub["in_window"] is True  # untouched -- published, not overridden
+    assert ub["deadline_iso"] == past_deadline
+    assert li.raw["zls"]["status"] == "Upset Bidding in Progress"  # untouched
+
+
+def test_published_deadline_not_yet_passed_gets_no_label():
+    future_deadline = (datetime.utcnow() + timedelta(days=3)).isoformat()
+    li = _li(days_since_sale=11, source="law_firms.zacchaeus",
+             raw={"upset_bid": {"source": "published", "in_window": True,
+                                "deadline_iso": future_deadline}})
+    enrich_upset_bid([li])
+    assert "upset_window" not in li.raw["upset_bid"]
+
+
+def test_label_self_clears_when_a_later_deadline_is_published():
+    """The next fetch republishes a later deadline_iso (a fresh upset bid raised the clock):
+    the label must disappear even though it was set by an earlier run."""
+    li = _li(days_since_sale=20, source="law_firms.zacchaeus",
+             raw={"upset_bid": {"source": "published", "in_window": True,
+                                "deadline_iso": (datetime.utcnow() - timedelta(days=3)).isoformat(),
+                                "upset_window": "deadline passed, awaiting confirmation"}})
+    li.raw["upset_bid"]["deadline_iso"] = (datetime.utcnow() + timedelta(days=5)).isoformat()
+    enrich_upset_bid([li])
+    assert "upset_window" not in li.raw["upset_bid"]
+
+
+def test_label_self_clears_when_the_row_closes():
+    li = _li(days_since_sale=20, source="law_firms.zacchaeus", auction_status="redeemed",
+             raw={"upset_bid": {"source": "published", "in_window": True,
+                                "deadline_iso": (datetime.utcnow() - timedelta(days=3)).isoformat(),
+                                "upset_window": "deadline passed, awaiting confirmation"}})
+    enrich_upset_bid([li])
+    assert "upset_window" not in li.raw["upset_bid"]
