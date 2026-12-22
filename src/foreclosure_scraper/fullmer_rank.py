@@ -57,6 +57,7 @@ from typing import Optional
 from .enrichment_tax_owed import tax_not_yet_late
 from .mailing_shape import mailing_of
 from .models import Listing
+from .name_normalize import normalize_name
 from .signal_freshness import has_real_probate
 from .verification.verifiers._tax_common import other_lien_listing
 
@@ -341,10 +342,22 @@ def _owner_count(li: Listing) -> int:
             return resolved
 
     parts = []
+    seen_normalized: set[str] = set()
     for f in (li.owner_name, li.defendant):
         s = (f or "").strip()
-        if s:
-            parts.append(s)
+        if not s:
+            continue
+        # A tax-roll secondary source that literally wrote defendant=owner_name (the
+        # 2026-12-22 blank-defendant audit's root cause) must not count as a second
+        # owner just because joining the two fields inserts a ';' between two copies
+        # of the SAME name -- compare case/spacing/punctuation-insensitively, not the
+        # raw strings, since a real difference ("Smith John" vs "SMITH JOHN C") would
+        # otherwise also be treated as two names.
+        key = normalize_name(s)
+        if key in seen_normalized:
+            continue
+        seen_normalized.add(key)
+        parts.append(s)
     blob = " ; ".join(parts)
     if not blob:
         return 0
