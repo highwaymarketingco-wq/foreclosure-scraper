@@ -9,6 +9,7 @@ rest once a pass finds nothing left to look up.
 """
 from __future__ import annotations
 
+import json
 import os
 import time
 import zlib
@@ -138,3 +139,51 @@ def load_key_file(path: Path | str | None) -> set[str]:
         return set()
     with p.open(encoding="utf-8") as fh:
         return {line.rstrip("\n") for line in fh if line.strip()}
+
+
+# ---- rows a lane keeps loading and never finishes ------------------------------------------
+class UnreachedRows:
+    """Remember rows a pass loaded but could not finish (a lookup that errored, a row the
+    enricher returns on without a stamp), so they do not fill every later batch.
+
+    A row loaded `limit` passes in a row without being finished rests for `rest_hours`,
+    then gets one more try; each further failed try lengthens the rest by another
+    `rest_hours`, up to `max_rest_days`. A flaky network therefore never drops a row for
+    good, a host that is down for this machine no longer holds the whole lane at the same
+    rows, and rows that never finish drift out of the way instead of returning every day.
+    Kept in a small JSON file beside the checkout (per machine, not in git)."""
+
+    def __init__(self, path: Path | str, limit: int = 3, rest_hours: float = 24.0,
+                 max_rest_days: float = 30.0):
+        self.path = Path(path)
+        self.limit = limit
+        self.rest_s = rest_hours * 3600
+        self.max_rest_s = max_rest_days * 86400
+        self.rows: dict[str, list] = {}
+        try:
+            data = json.loads(self.path.read_text())
+            if isinstance(data, dict):
+                self.rows = {k: v for k, v in data.items()
+                             if isinstance(v, list) and len(v) == 2}
+        except (OSError, ValueError):
+            pass
+
+    def resting(self, key: str, now: float | None = None) -> bool:
+        entry = self.rows.get(key)
+        if not entry or entry[0] < self.limit:
+            return False
+        rest = min(self.rest_s * (entry[0] - self.limit + 1), self.max_rest_s)
+        return ((time.time() if now is None else now) - entry[1]) < rest
+
+    def record(self, key: str, finished: bool, now: float | None = None) -> None:
+        if finished:
+            self.rows.pop(key, None)
+            return
+        entry = self.rows.get(key) or [0, 0]
+        self.rows[key] = [entry[0] + 1, time.time() if now is None else now]
+
+    def save(self) -> None:
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = self.path.with_suffix(self.path.suffix + ".tmp")
+        tmp.write_text(json.dumps(self.rows))
+        os.replace(tmp, self.path)

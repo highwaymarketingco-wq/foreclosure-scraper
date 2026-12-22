@@ -422,8 +422,11 @@ def test_gis_attrs_cache_miss_on_stale_owner_only_bails_without_live_query(monke
     monkeypatch.setattr(ga, "_query_parcel", _boom)
     monkeypatch.setattr(ga, "_resolve_layer", _boom)
 
+    # The row has been queried before (2026-12-21: the bail is for a recheck of a finished
+    # row; a never-queried row must still get its one lookup, see
+    # test_gis_attrs_never_queried_owner_refresh.py).
     li = _li(owner="Brandon Bryant", market_value=189200, living_sqft=1200,
-             parcel="9654886969")
+             parcel="9654886969", raw_extra={"gis": {"queried": True}})
     asyncio.run(ga.enrich_gis_attrs([li]))
     assert li.owner_name == "Brandon Bryant"
 

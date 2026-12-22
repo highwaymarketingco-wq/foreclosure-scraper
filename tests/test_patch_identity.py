@@ -161,3 +161,32 @@ def test_a_resting_lane_exits_before_reading_the_board(tmp_path, monkeypatch, ca
     monkeypatch.setattr("sys.argv", [script, *argv])
     assert mod.main() == 0
     assert "resting" in capsys.readouterr().out
+
+
+def test_a_row_no_pass_can_finish_rests_then_gets_another_try(tmp_path):
+    from foreclosure_scraper.patch_identity import UnreachedRows
+    f = tmp_path / "var" / "unreached.json"
+    t0 = 1_000_000.0
+    u = UnreachedRows(f)
+    for i in range(3):
+        assert not u.resting("k1", now=t0 + i)
+        u.record("k1", finished=False, now=t0 + i)
+    u.record("k2", finished=False, now=t0)
+    u.save()
+
+    u2 = UnreachedRows(f)                       # the next pass reads the file back
+    assert u2.resting("k1", now=t0 + 60)        # three failed passes: set aside
+    assert not u2.resting("k2", now=t0 + 60)    # one failed pass: still worked
+    assert not u2.resting("k1", now=t0 + 25 * 3600)   # a day later it gets another try
+    u2.record("k1", finished=False, now=t0 + 25 * 3600)     # the retry fails too
+    assert u2.resting("k1", now=t0 + (25 + 30) * 3600)      # so the rest is now two days
+    assert not u2.resting("k1", now=t0 + (25 + 49) * 3600)
+    u2.record("k1", finished=True)
+    assert not u2.resting("k1", now=t0 + 60) and "k1" not in u2.rows
+
+
+def test_an_unreadable_unreached_file_is_treated_as_empty(tmp_path):
+    from foreclosure_scraper.patch_identity import UnreachedRows
+    f = tmp_path / "unreached.json"
+    f.write_text("{not json")
+    assert UnreachedRows(f).rows == {}

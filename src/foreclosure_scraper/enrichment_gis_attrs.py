@@ -760,7 +760,11 @@ async def enrich_gis_attrs(listings: list[Listing], concurrency: int = 8) -> dic
                     stats["matched"] += 1
                     return
                 stats["parcel_cache_partial"] = stats.get("parcel_cache_partial", 0) + 1
-            elif owner_refresh_due and li.market_value:
+            elif owner_refresh_due and li.market_value and (raw.get("gis") or {}).get("queried"):
+                # (the `queried` condition, 2026-12-21: a row that was NEVER queried also
+                # reaches this point when its owner is due a refresh and its source gave it a
+                # market value. Without the condition it returned here unstamped, was never
+                # looked up, and was loaded again by every board-wide batch.)
                 # pc was a MISS and the only reason this lead reached this point at all
                 # is a stale-owner recheck (owner_refresh_due) with everything else
                 # already complete (li.market_value here mirrors the first skip gate's

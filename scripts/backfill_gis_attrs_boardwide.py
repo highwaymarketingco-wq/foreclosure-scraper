@@ -51,7 +51,9 @@ from foreclosure_scraper.block_binding import FALLBACK_POINT_MIN_ROWS, imprecise
 from foreclosure_scraper.board_stream import iter_board_rows  # noqa: E402
 from foreclosure_scraper.enrichment_gis_attrs import enrich_gis_attrs  # noqa: E402
 from foreclosure_scraper.models import Listing  # noqa: E402
-from foreclosure_scraper.patch_identity import in_shard, load_key_file, machine_shard  # noqa: E402
+from foreclosure_scraper.patch_identity import (  # noqa: E402
+    UnreachedRows, in_shard, load_key_file, machine_shard,
+)
 from foreclosure_scraper.web_artifact import (  # noqa: E402
     _APPEND_SIG_FIELDS, BoardLockBusy, board_lock, board_patch_size_state, patch_existing_rows,
 )
@@ -120,6 +122,10 @@ def main() -> int:
 
     shard = machine_shard(REPO, args.shard, lane="gis_attrs")
     done_elsewhere = load_key_file(args.done_elsewhere)
+    # Rows loaded three passes running without ending up stamped rest for a day, so a host
+    # that errors for this machine cannot keep the lane on the same rows (VM3, 2026-12-21:
+    # 2,921 rows loaded per pass, 114 stamped, the other 2,800 loaded again the next pass).
+    unreached = UnreachedRows(REPO / "var" / "gis_attrs_unreached.json")
     print(f"shard: {'%d/%d' % shard if shard else 'none (every row)'}; "
           f"rows another machine already queried: {len(done_elsewhere):,}")
 
@@ -155,6 +161,7 @@ def main() -> int:
     already_queried_skipped = 0
     structurally_unresolvable = 0
     other_machine = 0
+    resting_rows = 0
     for rec in iter_board_rows(docs_dir / "listings.json.gz"):
         full_raw = rec.get("raw") if isinstance(rec.get("raw"), dict) else {}
         never_queried = not (full_raw.get("gis") or {}).get("queried")
@@ -214,6 +221,9 @@ def main() -> int:
                 # it. Left out before the cap, so the batch fills with this machine's rows.
                 other_machine += 1
                 continue
+            if unreached.resting(key):
+                resting_rows += 1
+                continue
             if never_queried_count >= args.max_rows:
                 already_queried_skipped += 1
                 continue
@@ -235,7 +245,8 @@ def main() -> int:
           + (f" (capped at {args.max_rows} resolvable never-queried, {already_queried_skipped} "
              f"more left for a future batch, {structurally_unresolvable:,} skipped -- no "
              f"parcel_id and no lat/lng, this function can never act on them; "
-             f"{other_machine:,} left to another machine)"
+             f"{other_machine:,} left to another machine; {resting_rows:,} resting after "
+             f"three passes that could not finish them)"
              if args.max_rows else ""))
 
     async def run():
@@ -243,6 +254,12 @@ def main() -> int:
 
     stats = asyncio.run(run())
     print(f"enrich stats: {stats}")
+
+    if args.max_rows and not args.dry_run:
+        for key, li in keyed.items():
+            g = li.raw.get("gis") if isinstance(li.raw, dict) else None
+            unreached.record(key, finished=bool(isinstance(g, dict) and g.get("queried")))
+        unreached.save()
 
     patches: dict[str, dict] = {}
     for key, li in keyed.items():
