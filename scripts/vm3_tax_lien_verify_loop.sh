@@ -36,9 +36,20 @@ empty=0
 while true; do
   [ -f "$STOP" ] && { echo "$(date -u +%FT%TZ) stop file present, exiting" >> "$LOG"; exit 0; }
   # one county after the other: a single round would fill its cap with Greenville alone
-  echo "$(date -u +%FT%TZ) round start: Greenville (max $GV_ROWS)" >> "$LOG"
-  a="$(sweep counties_generic.arcgis_distress.greenville_unpaid_tax_parcels "$GV_ROWS" 7200)"
-  echo "$a" >> "$LOG"
+  # GREENVILLE HELD UNTIL 2027-01-16 (2026-12-22). A uniform random sample of 400 of these
+  # 220,842 rows, verified live: 0 confirmed, 349 refuted, 38 stale, 13 undecided, and none with
+  # a prior-year balance. 399 of the 400 are 2026-cycle bills, which are not due until January
+  # 15; the layer's old filter took "not paid yet" for "delinquent". A verdict made before the
+  # due date says "not delinquent yet" and stops being true the day after, so checking 220,000
+  # of them now is wasted load on the county's site. From January 16 the same check is meaningful.
+  a=""
+  if [ "$(date -u +%F)" \< "${TAX_VERIFY_GREENVILLE_NOT_BEFORE:-2027-01-16}" ]; then
+    echo "$(date -u +%FT%TZ) Greenville held until ${TAX_VERIFY_GREENVILLE_NOT_BEFORE:-2027-01-16}" >> "$LOG"
+  else
+    echo "$(date -u +%FT%TZ) round start: Greenville (max $GV_ROWS)" >> "$LOG"
+    a="$(sweep counties_generic.arcgis_distress.greenville_unpaid_tax_parcels "$GV_ROWS" 7200)"
+    echo "$a" >> "$LOG"
+  fi
   [ -f "$STOP" ] && { echo "$(date -u +%FT%TZ) stop file present, exiting" >> "$LOG"; exit 0; }
   echo "$(date -u +%FT%TZ) round start: Greenwood (max $GW_ROWS)" >> "$LOG"
   b="$(sweep counties_sc.greenwood_corebtpay_delinquent_tax "$GW_ROWS" 3000)"

@@ -4097,6 +4097,22 @@ def by_row_kind(cube: Cube, roll: dict) -> dict:
     return out
 
 
+def monitoring_line(headline: dict, with_credit: dict, since: Optional[str], cells_covered: int) -> dict:
+    """The second line: the property-row figure with monitoring credit added, and what it adds.
+    `moved_from_not_achievable` is the part of the added cells that the headline leaves out of
+    its achievable total (classed no source or declined for the county's own roster)."""
+    h, w = headline.get("property") or {}, with_credit.get("property") or {}
+    return dict(
+        label=f"including jail monitoring credit started {since}" if since else "including monitoring credit",
+        since=since, county_columns=cells_covered,
+        property=dict(achievable=w.get("achievable", 0), filled=w.get("filled", 0),
+                      filled_pct=w.get("filled_pct", 0), remaining=w.get("remaining", 0)),
+        cells_added=w.get("filled", 0) - h.get("filled", 0),
+        moved_from_not_achievable=w.get("achievable", 0) - h.get("achievable", 0),
+        note="These owners are compared with new jail bookings in other counties from the start date "
+             "onward. They were not checked back to October. Not part of the headline.")
+
+
 def property_closing_rate(now: dict, prev: Optional[dict]) -> dict:
     """Cells per day by which the remaining count on PROPERTY rows fell between two matrices.
     now / prev are the summary blocks of two gap_matrix_*.json files. None when the earlier
@@ -4293,7 +4309,13 @@ def main(argv: Optional[list[str]] = None) -> int:
     reads = RR.index(rr_all, today)
     for b in rr_bad[:20]:
         print(f"  read record skipped: {b}", file=sys.stderr)
-    roll = roll_up(cube, matrix, code, screens, reads)
+    # Two lines, not one (2026-12-22). A monitoring record (the cross-county jail comparison) says
+    # a county's owners are compared with new bookings from its first pass onward; it does not
+    # say they were checked back through the past. Everything in this matrix (cells, classes,
+    # CSVs, the headline) is computed WITHOUT that credit; the credit is shown as a second line.
+    reads_monitoring = {k: r for k, r in reads.items() if RR.is_monitoring(r)}
+    reads_proven = {k: r for k, r in reads.items() if k not in reads_monitoring}
+    roll = roll_up(cube, matrix, code, screens, reads_proven)
     baseline = read_baseline(Path(a.baseline)) if a.baseline else {}
     _, ledger_counts = load_ledger_index()
     samples = json.loads(Path(a.samples).read_text()) if a.samples and Path(a.samples).exists() else None
@@ -4303,8 +4325,13 @@ def main(argv: Optional[list[str]] = None) -> int:
         accepted=len(rr_all), skipped=len(rr_bad), cells_covered=len(reads),
         credited=[dict(column=c, state=st, county=co, read_at=r["read_at"], source=r["source"],
                        evidence=r["evidence"].get("type"), rows_compared=r.get("rows_compared"),
+                       counted_in="second line (monitoring)" if RR.is_monitoring(r) else "headline",
                        applicable=roll["cells"].get((st, co, c), {}).get("app", 0))
                   for (c, st, co), r in sorted(reads.items())])
+    if reads_monitoring:
+        summary["with_monitoring_credit"] = monitoring_line(
+            summary["row_kinds"], by_row_kind(cube, roll_up(cube, matrix, code, screens, reads)),
+            RR.monitoring_since(reads_monitoring.values()), len(reads_monitoring))
     prev_path = Path(a.previous) if a.previous else previous_matrix(out, stamp)
     prev_summary = None
     if prev_path and prev_path.exists():
@@ -4410,6 +4437,15 @@ def render_readme(doc: dict, roll: dict, cube: Cube) -> str:
         rows.append(["all rows", f"{tot['rows']:,}", f"{tot['achievable']:,}", f"{tot['filled']:,}",
                      pct(tot["filled"], tot["achievable"]), f"{tot['remaining']:,}"])
         L.append(_tbl(["kind of row", "rows", "achievable cells", "filled", "filled %", "remaining"], rows))
+        wm = s.get("with_monitoring_credit") or {}
+        if wm:
+            hp, wp = (rk.get("property") or {}), wm["property"]
+            L.append(f"\nProperty rows, two lines. **Headline: {hp.get('filled_pct', 0)}%** "
+                     f"({hp.get('filled', 0):,} of {hp.get('achievable', 0):,}). "
+                     f"**{wm['label'].capitalize()}: {wp['filled_pct']}%** ({wp['filled']:,} of "
+                     f"{wp['achievable']:,}). The second line adds {wm['cells_added']:,} jail_booking_new cells, "
+                     f"{wm['moved_from_not_achievable']:,} of them cells the headline counts as not achievable. "
+                     f"{wm['note']}\n")
         cr = s.get("property_closing_rate") or {}
         if cr.get("per_day") is not None:
             L.append(f"\nProperty rows, against the board of {cr['previous_generated_at']} ({cr['days_between']} days "

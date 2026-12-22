@@ -241,3 +241,31 @@ def test_a_title_cased_county_is_stored_under_its_own_spelling():
     assert rec(state="SC", county="Mccormick County")["county"] == "McCormick"
     with pytest.raises(ValueError):
         rec(county="Mcnowhere")
+
+
+def test_monitoring_credit_is_a_second_line_and_never_in_the_headline():
+    cube = _cube()
+    mon = rec(columns=["jail_booking_new"], evidence=CROSS, rows_compared=6)
+    proven = rec()                                              # a same-county roster read
+    reads = RR.index([mon, proven], date(2026, 12, 22))
+    assert RR.is_monitoring(mon) and not RR.is_monitoring(proven)
+    head_reads = {k: r for k, r in reads.items() if not RR.is_monitoring(r)}
+    head = gm.by_row_kind(cube, gm.roll_up(cube, {}, {}, None, head_reads))
+    full = gm.by_row_kind(cube, gm.roll_up(cube, {}, {}, None, reads))
+    line = gm.monitoring_line(head, full, RR.monitoring_since(reads.values()), 1)
+    assert line["cells_added"] == 6 and line["since"] == "2026-12-20"
+    assert line["label"] == "including jail monitoring credit started 2026-12-20"
+    assert line["property"]["filled"] == head["property"]["filled"] + 6
+    # the headline holds the proven roster credit and none of the monitoring credit
+    bare = gm.by_row_kind(cube, gm.roll_up(cube, {}, {}))
+    assert head["property"]["filled"] == bare["property"]["filled"] + 6
+
+
+def test_replace_latest_remembers_when_a_countys_records_began(tmp_path):
+    f = tmp_path / "j.jsonl"
+    RR.replace_latest(f, [rec(columns=["jail_booking_new"], evidence=CROSS)])
+    RR.replace_latest(f, [rec(columns=["jail_booking_new"], evidence=CROSS,
+                              read_at=datetime(2026, 12, 25, 3, 0, 0, tzinfo=timezone.utc))])
+    got, _ = RR.load(tmp_path)
+    assert got[0]["read_at"].startswith("2026-12-25") and got[0]["first_read_at"].startswith("2026-12-20")
+    assert RR.monitoring_since(got) == "2026-12-20"

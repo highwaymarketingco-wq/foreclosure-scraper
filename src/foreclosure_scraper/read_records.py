@@ -190,9 +190,23 @@ def replace_latest(path: Path, records: Iterable[dict]) -> int:
     for r in have + recs:
         k = key(r)
         if k not in best or r["read_at"] >= best[k]["read_at"]:
+            if k in best:      # keep when this county's unbroken run of records began
+                r = {**r, "first_read_at": best[k].get("first_read_at") or best[k]["read_at"]}
             best[k] = r
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(path.suffix + ".tmp")
     tmp.write_text("".join(json.dumps(r, sort_keys=True) + "\n" for _k, r in sorted(best.items())))
     tmp.replace(path)
     return len(best)
+
+
+def is_monitoring(rec: dict) -> bool:
+    """A record that says "being compared from now on", not "checked back through the past":
+    the cross-county jail comparison only ever sees bookings that are new in its own pass."""
+    return rec.get("evidence", {}).get("comparison") == "cross_county"
+
+
+def monitoring_since(records: Iterable[dict]) -> Optional[str]:
+    """Earliest start (YYYY-MM-DD) among monitoring records, or None."""
+    starts = [str(r.get("first_read_at") or r["read_at"])[:10] for r in records if is_monitoring(r)]
+    return min(starts) if starts else None

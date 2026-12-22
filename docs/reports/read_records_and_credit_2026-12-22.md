@@ -172,3 +172,85 @@ sweep's order, not a random sample, so treat the share as an early reading.
 - Florence card site: no answer from either machine on 12/22. Recheck before diagnosing.
 - assessed_value: the 45,109 "no parcel found" rows wait on the parcel-id matching fix.
 - A full delinquent-roll read for Spartanburg and Lexington does not exist yet.
+
+---
+
+# Follow-up, 05:15 UTC
+
+## Property rows, reported as two lines from now on
+
+| Line | Filled |
+|---|---|
+| **Headline** | **74.20%** (34,343,233 of 46,283,855), board of 05:12 |
+| Including jail monitoring credit started 2026-12-22 | 74.93% (34,718,418 of 46,336,570) |
+
+The matrix now computes everything (cells, classes, CSVs, headline) without the cross-county
+jail credit and prints that credit as a second line. The second line adds 375,185
+jail_booking_new cells, including the 52,715 that the headline counts as not achievable. It
+means "these owners are compared with new bookings in other counties from 12/22 on", not
+"checked back to October".
+
+The headline was 73.75% at 04:52. The move to 74.20% is not from this work: another session's
+lien backfill landed 206,453 cells in the `liens` column in the 05:00 board checkpoint.
+
+## Greenville tax rows: a random sample of 400
+
+Drawn uniformly (fixed seed) from the 220,842 rows of the Greenville unpaid-tax layer, each
+verified live against the county's own tax site at the lane's pace, with the queue paused.
+
+| Verdict | Rows | Share | 95% range |
+|---|---|---|---|
+| Confirmed delinquent | 0 | 0% | 0 to 0.9% |
+| Refuted | 349 | 87.3% | 83.6 to 90.2% |
+| Stale | 38 | 9.5% | 7.0 to 12.8% |
+| Undecided | 13 | 3.3% | 1.9 to 5.5% |
+
+No sampled row has a balance from any year before 2026.
+
+**What these rows are.** 399 of the 400 carry a 2026-cycle account number. South Carolina
+county tax bills go out in October and are due January 15. The layer's filter was "tax owed and
+no paid date", which between October and mid-January means "has not paid this year's bill yet",
+not "delinquent". 325 of the 400 still show the 2026 bill unpaid and not yet due; 75 have paid
+since the snapshot.
+
+**The source and its age.** One county ArcGIS layer (`greenville_unpaid_tax_parcels`, on
+gcgis.org). All but one sampled row were first seen 2026-12-06, so the snapshot is 16 days old.
+The layer was switched off in the code that same day for this reason, and a note of 12/21 in
+`arcgis_distress_layers.py` records that the corrected filter (leave out the not-yet-due
+cycle) returns 2 rows county-wide. The rows already on the board were left for the owner to
+decide. They have not been touched here either.
+
+**What a refuted verdict does to the lead today: nothing.** Verdicts live in the verification
+ledger. They reach a row only when the full pipeline attaches them (`apply_verification`) and
+re-scores, and that pipeline has not finished since October. On the board now, 58 of the
+220,842 rows carry any verdict; 217,422 are graded C and shown as tax liens. When the pipeline
+does apply a refuted or stale tax verdict, the tax-lien signal is dropped from the score. The
+row is down-scored, not hidden.
+
+**What I changed.** The Greenville half of the verification lane is held until 2027-01-16
+(Greenwood continues). A verdict made before the due date says "not delinquent yet" and stops
+being true the next day, so 220,000 requests to the county's site now would buy nothing. The
+earlier estimate of "Greenville finishes December 30" is withdrawn.
+
+**For the owner.** About 22% of the board (220,842 rows) is a list of Greenville parcels that
+had not yet paid a bill that is not yet due. Options: retype or remove them now by the
+account-number year, or leave them and re-check after January 15, when whatever is still unpaid
+is real. Removing rows needs the owner's word; I have not done it.
+
+## assessed_value: the "no parcel found" group
+
+My label was wrong, and the cause is not the trailing-zero matcher.
+
+- Counted properly (no assessed, market or tax value; GIS marked the row as queried; no
+  attribute match recorded): 41,436 property rows.
+- Five-zero parcel-id suffix: 162 of the 41,436, and 1 of a random 50. That matcher was already
+  widened on 12/09 to 12/16 (any run of trailing zeros, plus a combined variant).
+- What the 50 show instead: 28 are marked "no live layer" (the county has no layer wired into
+  the attributes lane: Randolph, Davidson, Lee, Duplin, Hoke, Harnett), 16 are marked queried
+  with nothing else recorded (Mecklenburg, Clarendon, Orangeburg), 6 were answered from the
+  parcel cache, which holds owner and mailing address but no value. 24 of the 50 are land.
+- So these rows were never asked for a value. No "miss" is recorded on them, which is why they
+  stay uncredited, correctly. The NC ones are in reach of the statewide parcel layer that the
+  GIS fill lane on VM3 is already working through.
+
+Nothing was changed or re-run for this item: there was no matcher bug to fix.
