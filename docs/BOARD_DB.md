@@ -136,6 +136,18 @@ SQLite is one file on one machine. Two ways to bring the VMs and laptops in:
 * **Next step:** the same module on Postgres (VM1), so every machine writes directly. The
   routing, tests and contracts stay the same; only the connection layer changes.
 
+**Deploying a code change to a VM's board_db.py / web_artifact.py (2026-12-22).** A VM's copy
+is not the Mac's: VM1's `/home/opc/foreclosure-scraper-db` is a plain snapshot, not a git repo,
+pinned to the commit its own `DEPLOYED_FROM_ORIGIN_COMMIT` file names (and its `web_artifact.py`
+can be an older copy — it once had no `exclusive=` kwarg on `board_lock()` at all); VM3's
+`/home/opc/foreclosure-scraper` is a real git repo with its own local-only commits diverged from
+origin. A blind whole-file `scp` overwrite broke `append_new_rows` on both the day this was
+written (a newer Mac-only `tax_ingest_guard` import neither VM had). **Deploy a surgical patch
+against each VM's own existing file instead** (`git diff <base>^ <base> -- <file> | ... git apply`
+against the VM's copy, or hand-extract just the new lines for a file whose tail already diverges,
+such as a test file with a different pre-existing test count per host) — never a whole-file
+overwrite — **and run that VM's own test suite afterward** before trusting the deploy.
+
 ## What is stored
 
 One row per listing: the exact published record as JSON (lazy detail included), plus indexed
