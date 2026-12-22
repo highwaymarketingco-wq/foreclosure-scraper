@@ -159,7 +159,19 @@ def _select_county_batch(counties: list[str], batch_size: int) -> list[str]:
 
 
 def _parse_search_results(html: str) -> list[dict[str, str]]:
-    """Parse search result table rows into case records."""
+    """Parse search result table rows into case records.
+
+    2026-12-22 (Hermes case-type spec): the non-Charleston county portals' own
+    GridView was checked live in 5 counties (Greenville, Richland, Horry,
+    Spartanburg, York) and already exposes Type/Subtype header columns, the
+    same pair Charleston's grid carries -- so this reads them by HEADER
+    (mirroring _parse_charleston_results's col() helper) rather than adding
+    them to the positional cells[n] reads above, which stay unchanged and are
+    still the only source for name/role/case_number/date_filed/status/
+    date_disposed. A grid with no <th> row (or none of these two headers)
+    yields empty case_type/subtype for every row -- same shape as a Charleston
+    row with no Subtype column, and _to_listings' existing passthrough/None
+    handling for those keys already covers it, so no other caller changes."""
     tree = HTMLParser(html)
     results = []
     grids = tree.css("table")
@@ -167,6 +179,9 @@ def _parse_search_results(html: str) -> list[dict[str, str]]:
         rows = grid.css("tr")
         if len(rows) < 3:
             continue
+        headers = [th.text(strip=True).lower() for th in grid.css("th")]
+        type_i = headers.index("type") if "type" in headers else None
+        sub_i = headers.index("subtype") if "subtype" in headers else None
         for row in rows:
             cells = row.css("td")
             if len(cells) < 3:
@@ -183,14 +198,23 @@ def _parse_search_results(html: str) -> list[dict[str, str]]:
                 if not re.search(r"\d{4}CP\d+", case_number):
                     continue
 
-                results.append({
+                rec = {
                     "name": name,
                     "role": role,
                     "case_number": case_number,
                     "date_filed": date_filed,
                     "status": status,
                     "date_disposed": date_disposed,
-                })
+                }
+                if type_i is not None and type_i < len(cells):
+                    case_type = cells[type_i].text(strip=True)
+                    if case_type:
+                        rec["case_type"] = case_type
+                if sub_i is not None and sub_i < len(cells):
+                    subtype = cells[sub_i].text(strip=True)
+                    if subtype:
+                        rec["subtype"] = subtype
+                results.append(rec)
             except Exception:
                 continue
     return results
@@ -256,7 +280,12 @@ def charleston_lane(subtype: str, case_type: str = "") -> str | None:
         return "foreclosure"
     if "lis pendens" in s:
         return "lis_pendens"
-    if "judgment" in s:
+    # "judg" (not the full word) also catches SC's own abbreviated subtypes
+    # "Transcript Judg 740" / "Magistrate Judg 720" (counties_sc.sc_public_index's
+    # _FORECLOSURE_RELEVANT_SUBTYPES set, 2026-12-22) -- "judgment" alone missed
+    # both, so a judgment case fell through to "other" instead of the lien-evidence
+    # lane below.
+    if "judg" in s:
         return "judgment"
     return "other"
 
@@ -1282,9 +1311,15 @@ class SCPublicIndexScraper(BaseScraper):
 
             # 2026-12-22 case-type mislabel fix: a case naming a minor party is not a
             # lead, whatever its lane. Charleston already drops these via subtype
-            # (charleston_skip); the 44-county lane has no subtype at all, so the
-            # party name is the only signal available here.
+            # (charleston_skip); the 44-county lane had no subtype at all when this
+            # check was written, so the party name was the only signal available
+            # here -- kept as a second, independent check now that the Hermes
+            # case-type capture below gives the 44-county lane its own subtype too
+            # (a minor's redacted anonymization token is still the surer signal
+            # when both are present).
             if _names_a_minor(name, case.get("plaintiff"), case.get("defendant")):
+                continue
+            if (case.get("subtype") or "").strip().lower().startswith("minor settlement"):
                 continue
             # FOUND 2026-10-04 (HERMES extraction-completeness audit, batch
             # 18): _parse_search_results() already parses a 6th column,
@@ -1320,6 +1355,25 @@ class SCPublicIndexScraper(BaseScraper):
                 if case.get(k):
                     block[k] = case[k]
             judgment = case.get("lane") == "judgment"
+            unscored_civil = False
+            # 2026-12-22 (Hermes case-type capture): case["lane"] above is ONLY ever
+            # set by _parse_charleston_results — Charleston's own richer, already-
+            # scored treatment of partition/quiet_title/lis_pendens stays untouched.
+            # This 44-county lane previously had no subtype at all, so every CP hit
+            # became a scored LIS_PENDENS lead with no way to tell a real foreclosure
+            # from a debt-collection suit or a car-accident judgment. Narrower mapping
+            # per the operator's own framing: only a literal Foreclosure 420 subtype
+            # is a scored foreclosure filing; a judgment subtype is lien evidence (the
+            # same JUDGMENT_LIEN_SOURCE/DISTRESSED path Charleston's judgment lane
+            # already uses); every other civil subtype (debt collection, accident,
+            # personal injury, partition, possession, quiet title...) is real court
+            # activity but not scored here.
+            if not case.get("lane") and case.get("subtype"):
+                derived_lane = charleston_lane(case.get("subtype", ""), case.get("case_type", ""))
+                if derived_lane == "judgment":
+                    judgment = True
+                elif derived_lane != "foreclosure":
+                    unscored_civil = True
             extra_raw: dict = {}
             if case.get("foreclosure_judgment_entered"):
                 # The judgment of foreclosure is entered and the Master's sale is probably
@@ -1327,11 +1381,19 @@ class SCPublicIndexScraper(BaseScraper):
                 # disposition date, kept in the sc_public_index block.
                 extra_raw["foreclosure_judgment_entered"] = True
                 block["foreclosure_judgment_date"] = case.get("date_disposed") or None
+            elif (case.get("subtype") or "").strip().lower() == "foreclosure 420":
+                # Mirrors counties_sc.sc_public_index's own Foreclosure-420 stamp:
+                # a suit has been filed, not yet a judgment of foreclosure.
+                block["foreclosure_stage"] = "suit filed"
 
             li = Listing(
                 source=JUDGMENT_LIEN_SOURCE if judgment else self.slug,
                 source_url="https://publicindex.sccourts.org/",
-                listing_type=ListingType.DISTRESSED if judgment else ListingType.LIS_PENDENS,
+                listing_type=(
+                    ListingType.DISTRESSED if judgment
+                    else ListingType.LIEN_CLAIM if unscored_civil
+                    else ListingType.LIS_PENDENS
+                ),
                 property_kind=PropertyKind.UNKNOWN,
                 state="SC",
                 county=county,

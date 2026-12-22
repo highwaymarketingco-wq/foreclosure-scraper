@@ -9,9 +9,28 @@ from foreclosure_scraper.scrapers.counties_sc.sc_public_index import (
     _parse_results,
 )
 from foreclosure_scraper.scrapers.national.sc_public_index import (
+    JUDGMENT_LIEN_SOURCE,
     SCPublicIndexScraper,
     _names_a_minor as _names_a_minor_national,
+    _parse_search_results,
+    charleston_lane,
 )
+
+_NATIONAL_GRID_HEAD = """
+  <tr><th>Name</th><th>Party Type</th><th>Case Number</th><th>Filed Date</th>
+      <th>Case Status</th><th>Disposition Date</th><th>Type</th><th>Subtype</th></tr>
+"""
+
+
+def _national_row(case_no: str, defendant: str, subtype: str = "",
+                   case_type: str = "Common Pleas") -> str:
+    return f"""
+      <tr>
+        <td>{defendant}</td><td>Defendant</td><td>{case_no}</td>
+        <td>05/01/2026</td><td>Active</td><td></td>
+        <td>{case_type}</td><td>{subtype}</td>
+      </tr>
+    """
 
 _GRID_HEAD = """
   <tr><th>Case Number</th><th>Filed Date</th><th>Case Status</th>
@@ -115,3 +134,123 @@ def test_national_lane_keeps_a_normal_name():
     scraper = SCPublicIndexScraper()
     listings = scraper._to_listings(cases)
     assert len(listings) == 1
+
+
+# --------------------------------------------------------------------------- #
+# 2026-12-22 Hermes case-type capture: the 44-county nodriver lane's own grid
+# already exposes Type/Subtype headers (confirmed live in 5 counties), so
+# _parse_search_results now reads them by header, same shape Charleston already
+# returns, and _to_listings drives listing_type from them -- narrower than the
+# county scraper's own mapping: only a literal Foreclosure 420 subtype is a
+# scored foreclosure lead; a judgment subtype is lien evidence via the same
+# JUDGMENT_LIEN_SOURCE/DISTRESSED path Charleston's own judgment lane uses;
+# every other civil subtype is unscored lien_claim.
+# --------------------------------------------------------------------------- #
+
+
+def test_parse_search_results_reads_type_and_subtype_headers_when_present():
+    html = f"<table>{_NATIONAL_GRID_HEAD}<tr><td>pad</td></tr>" + \
+        _national_row("2026CP4200010", "Smith John", "Foreclosure 420") + "</table>"
+    cases = _parse_search_results(html)
+    assert len(cases) == 1
+    assert cases[0]["case_type"] == "Common Pleas"
+    assert cases[0]["subtype"] == "Foreclosure 420"
+
+
+def test_parse_search_results_degrades_gracefully_with_no_header_row():
+    """A grid with no <th> row at all (today's shape, or a county that still
+    lacks the columns) must keep converting exactly as before -- no case_type/
+    subtype keys, not a crash or a dropped row."""
+    html = """
+      <table>
+        <tr><td>pad</td></tr>
+        <tr><td>pad</td></tr>
+        <tr><td>Smith John</td><td>Defendant</td><td>2026CP4200011</td>
+            <td>05/01/2026</td><td>Active</td><td></td></tr>
+      </table>
+    """
+    cases = _parse_search_results(html)
+    assert len(cases) == 1
+    assert "case_type" not in cases[0]
+    assert "subtype" not in cases[0]
+
+
+def test_national_foreclosure_420_subtype_is_scored_lis_pendens_with_stage():
+    html = f"<table>{_NATIONAL_GRID_HEAD}<tr><td>pad</td></tr>" + \
+        _national_row("2026CP4200012", "Smith John", "Foreclosure 420") + "</table>"
+    cases = _parse_search_results(html)
+    for c in cases:
+        c["_county"] = "richland"
+    scraper = SCPublicIndexScraper()
+    listings = scraper._to_listings(cases)
+    assert len(listings) == 1
+    li = listings[0]
+    assert li.listing_type == ListingType.LIS_PENDENS
+    assert li.source == "national.sc_public_index"
+    assert li.raw["sc_public_index"]["foreclosure_stage"] == "suit filed"
+
+
+def test_national_judgment_subtype_becomes_lien_evidence_not_lis_pendens():
+    """Narrower than the county scraper: a judgment subtype is lien evidence
+    here, not a scored foreclosure-lane lead -- also exercises the abbreviated
+    "Judg" form (Transcript Judg 740), which charleston_lane's old full-word
+    "judgment" check missed."""
+    html = f"<table>{_NATIONAL_GRID_HEAD}<tr><td>pad</td></tr>" + \
+        _national_row("2026CP4200013", "Smith John", "Transcript Judg 740") + "</table>"
+    cases = _parse_search_results(html)
+    for c in cases:
+        c["_county"] = "richland"
+    scraper = SCPublicIndexScraper()
+    listings = scraper._to_listings(cases)
+    assert len(listings) == 1
+    li = listings[0]
+    assert li.listing_type == ListingType.DISTRESSED
+    assert li.source == JUDGMENT_LIEN_SOURCE
+
+
+def test_national_other_civil_subtype_is_unscored_lien_claim():
+    html = f"<table>{_NATIONAL_GRID_HEAD}<tr><td>pad</td></tr>" + \
+        _national_row("2026CP4200014", "Smith John", "Debt Collection 110") + "</table>"
+    cases = _parse_search_results(html)
+    for c in cases:
+        c["_county"] = "richland"
+    scraper = SCPublicIndexScraper()
+    listings = scraper._to_listings(cases)
+    assert len(listings) == 1
+    li = listings[0]
+    assert li.listing_type == ListingType.LIEN_CLAIM
+    assert li.raw["sc_public_index"]["subtype"] == "Debt Collection 110"
+
+
+def test_national_minor_settlement_subtype_never_becomes_a_board_row():
+    html = f"<table>{_NATIONAL_GRID_HEAD}<tr><td>pad</td></tr>" + \
+        _national_row("2026CP4200015", "Smith John", "Minor Settlement 730") + "</table>"
+    cases = _parse_search_results(html)
+    for c in cases:
+        c["_county"] = "richland"
+    scraper = SCPublicIndexScraper()
+    listings = scraper._to_listings(cases)
+    assert listings == []
+
+
+def test_national_row_with_no_subtype_falls_back_to_lis_pendens_unchanged():
+    """No Subtype column (header missing, or county genuinely lacks it): keeps
+    today's blanket behavior -- no regression for a row the new capture can't
+    read yet."""
+    cases = [{
+        "name": "Smith John", "role": "Defendant", "case_number": "2026CP4200016",
+        "date_filed": "05/01/2026", "status": "Active", "date_disposed": "",
+        "_county": "richland",
+    }]
+    scraper = SCPublicIndexScraper()
+    listings = scraper._to_listings(cases)
+    assert len(listings) == 1
+    assert listings[0].listing_type == ListingType.LIS_PENDENS
+
+
+def test_charleston_lane_catches_abbreviated_judg_subtype():
+    """"judgment" alone missed SC's own abbreviated subtypes (Transcript Judg
+    740 / Magistrate Judg 720) -- "judg" catches both forms."""
+    assert charleston_lane("Transcript Judg 740") == "judgment"
+    assert charleston_lane("Magistrate Judg 720") == "judgment"
+    assert charleston_lane("Conf Judgment 770") == "judgment"
