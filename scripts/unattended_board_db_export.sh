@@ -63,7 +63,11 @@ while true; do
 
     echo "$(date) export starting" >> "$LOGFILE"
     t0=$(date +%s)
-    sh scripts/board_db_publish.sh --every 0 --wait 900 >> "$LOGFILE" 2>&1
+    # The command after -- runs while the board lock is still held: an instant hardlink snapshot
+    # of the part files for VM1's dashboard (2026-12-22, docs/reports/
+    # dashboard_from_central_board_plan_2026-12-22.md). "|| true": a failed snapshot must never
+    # count as a failed export.
+    sh scripts/board_db_publish.sh --every 0 --wait 900 -- sh -c 'bash scripts/central_board_push.sh snapshot || true' >> "$LOGFILE" 2>&1
     rc=$?
     held_s=$(( $(date +%s) - t0 ))
 
@@ -77,6 +81,9 @@ while true; do
         # measured) and exits 0 either way (its own {"skipped": "lock busy"} on contention, never
         # queuing), so it is safe to run every cycle without its own retry logic here.
         "$PY" scripts/board_db_maintenance.py --apply --skip-vacuum --wait 60 >> "$LOGFILE" 2>&1
+        # Lock is released by now. Send the snapshot to VM1 (skips itself when VM1 already has
+        # this export or would fall under 6GB free); its own log is logs/central_board_push.log.
+        bash scripts/central_board_push.sh send >> "$LOGFILE" 2>&1 || echo "$(date) central board push to VM1 failed (see logs/central_board_push.log); export itself is fine" >> "$LOGFILE"
     elif [ "$rc" -eq 75 ]; then
         echo "$(date) export skipped, board lock busy the whole wait (${held_s}s waited; not counted as a failure)" >> "$LOGFILE"
     else

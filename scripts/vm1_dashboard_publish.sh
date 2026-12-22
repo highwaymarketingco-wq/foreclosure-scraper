@@ -10,6 +10,14 @@ DASH=/home/opc/dashboard
 LIVE=$DASH/dashboard_board.db
 RAM=/dev/shm/dashboard_board.ram.db
 export BOARD_DB=/home/opc/board.db
+# SOURCE picks what the site is built from. Changing this one line switches it, either way.
+#   central = the central (Mac) board's exported part files in $CENTRAL/docs, sent after each
+#             export there by scripts/central_board_push.sh (plan: docs/reports/
+#             dashboard_from_central_board_plan_2026-12-22.md)
+#   vm1_db  = VM1's own board database, as before 2026-12-22
+SOURCE=central
+CENTRAL=/home/opc/central_board
+STALE_H=6   # central copy older than this many hours: WARN here and in SUPERVISOR_ALERTS.log
 exec 9>/tmp/vm1_dashboard_publish.lock
 flock -n 9 || { echo "$(date -u +%FT%TZ) another run is active, skipping"; exit 75; }
 ts() { date -u +%FT%TZ; }
@@ -18,12 +26,33 @@ avail_kb=$(awk '/MemAvailable/ {print $2}' /proc/meminfo)
 # finish an interrupted earlier run: live name is a link to a RAM copy that still exists
 rm -f "$RAM.new" /dev/shm/dashboard_board.ram.building.db "$DASH/dashboard_board.disk.db"
 PY="$ROOT/.venv/bin/python3.12"
-out=$(nice -n 19 "$PY" "$DASH/build_dashboard_index.py" "$ROOT" "$RAM.new") || { echo "$(ts) FAIL: build: $out"; rm -f "$RAM.new"; exit 1; }
+src_note="source=$SOURCE"
+if [ "$SOURCE" = central ]; then
+  [ -f "$CENTRAL/docs/board.manifest.json" ] || { echo "$(ts) FAIL: SOURCE=central but $CENTRAL/docs has no manifest; set SOURCE=vm1_db to go back"; exit 1; }
+  [ -e "$CENTRAL/src" ] || ln -s "$ROOT/src" "$CENTRAL/src"   # the builder imports the reader from <root>/src
+  # shared hold: scripts/vm1_central_board_accept.py takes this lock exclusively to swap a new
+  # copy in, so the build never reads half of one copy and half of the next
+  exec 8>>"$CENTRAL/.lock"
+  flock -s -w 900 8 || { echo "$(ts) FAIL: central copy was being swapped for 15 minutes"; exit 1; }
+  out=$(env -u BOARD_DB BOARD_DB_NO_MARKER=1 nice -n 19 "$PY" "$DASH/build_dashboard_index.py" "$CENTRAL" "$RAM.new") || { echo "$(ts) FAIL: build: $out"; rm -f "$RAM.new"; exit 1; }
+  want=$("$PY" -c 'import json,sys; print(json.load(open(sys.argv[1]))["count"])' "$CENTRAL/docs/board.manifest.json" 2>/dev/null)
+  copy_at=$("$PY" -c 'import json,sys; print(json.load(open(sys.argv[1]))["written_at"][:19]+"Z")' "$CENTRAL/docs/board.manifest.json" 2>/dev/null)
+  flock -u 8
+  age_h=$(( ( $(date -u +%s) - $(date -u -d "$copy_at" +%s 2>/dev/null || echo 0) ) / 3600 ))
+  src_note="source=central central_export=$copy_at age_h=$age_h"
+  if [ "$age_h" -ge "$STALE_H" ]; then
+    echo "$(ts) WARN: the central board copy is ${age_h}h old (exported $copy_at); the site is that far behind. Is the central host asleep?"
+    echo "$(ts) vm1_dashboard_publish: central board copy is ${age_h}h old (exported $copy_at)" >> "$ROOT/logs/SUPERVISOR_ALERTS.log"
+  fi
+else
+  out=$(nice -n 19 "$PY" "$DASH/build_dashboard_index.py" "$ROOT" "$RAM.new") || { echo "$(ts) FAIL: build: $out"; rm -f "$RAM.new"; exit 1; }
+  want=$("$PY" -c 'import sqlite3,sys; print(sqlite3.connect("file:"+sys.argv[1]+"?mode=ro",uri=True).execute("select count(*) from listings").fetchone()[0])' "$BOARD_DB" 2>/dev/null)
+fi
 read_rows=$(printf '%s' "$out" | tail -1 | "$PY" -c 'import sys,json; print(json.loads(sys.stdin.read()).get("rows"))' 2>/dev/null)
-want=$("$PY" -c 'import sqlite3,sys; print(sqlite3.connect("file:"+sys.argv[1]+"?mode=ro",uri=True).execute("select count(*) from listings").fetchone()[0])' "$BOARD_DB" 2>/dev/null)
 rows=$("$PY" -c 'import sqlite3,sys; print(sqlite3.connect("file:"+sys.argv[1]+"?mode=ro",uri=True).execute("select count(*) from listings").fetchone()[0])' "$RAM.new" 2>/dev/null)
-# the build must have read every board row (writers only patch, so the count is stable) and kept a real index
-[ -n "$read_rows" ] && [ "$read_rows" = "$want" ] && [ "${rows:-0}" -gt 100000 ] || { echo "$(ts) FAIL: build read '$read_rows' rows, database has '$want', index has '$rows'"; rm -f "$RAM.new"; exit 1; }
+# the build must have read every board row (vm1_db: writers only patch, so the count is stable;
+# central: the manifest's row total) and kept a real index
+[ -n "$read_rows" ] && [ "$read_rows" = "$want" ] && [ "${rows:-0}" -gt 100000 ] || { echo "$(ts) FAIL: build read '$read_rows' rows, $SOURCE has '$want', index has '$rows'"; rm -f "$RAM.new"; exit 1; }
 mv -f "$RAM.new" "$RAM"
 ln -sfn "$RAM" "$DASH/.dashboard_board.link" && mv -Tf "$DASH/.dashboard_board.link" "$LIVE" || { echo "$(ts) FAIL: link swap"; exit 1; }
 need_kb=$(( $(stat -c %s "$RAM") / 1024 + 1500000 ))
@@ -47,4 +76,4 @@ cached_after=$(fincore -n -o RES "$DASH/dashboard_board.disk.db" 2>/dev/null | t
 mv -Tf "$DASH/dashboard_board.disk.db" "$LIVE" && rm -f "$RAM" || { echo "$(ts) FAIL: copy back; dashboard stays served from RAM"; exit 1; }
 # timed check through the real API, the same request an outside monitor sends
 first=$(curl -s -o /dev/null -m 60 -w '%{http_code} %{time_total}s' 'http://127.0.0.1:8080/api/listings?limit=25' 2>/dev/null)
-echo "$(ts) OK board_rows=$read_rows index_rows=$rows free_after=$(df -h --output=avail "$DASH" | tail -1) cached_before_warm=$cached_before cached_after_warm=$cached_after first_request_after_swap=[$first] warm=$warm"
+echo "$(ts) OK $src_note board_rows=$read_rows index_rows=$rows free_after=$(df -h --output=avail "$DASH" | tail -1) cached_before_warm=$cached_before cached_after_warm=$cached_after first_request_after_swap=[$first] warm=$warm"
