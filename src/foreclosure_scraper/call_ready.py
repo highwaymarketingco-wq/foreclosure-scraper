@@ -231,6 +231,11 @@ def tax_fact(row: Any, today: date) -> dict:
      total, url}."""
     from .tax_binding import verified_checks_row
     from .verification.verifiers._tax_common import DE_MINIMIS
+    # A broadcast copy of another parcel's tax record (distress_score.tax_record_is_foreign): no
+    # amount, years or mailing from it is shown; the reason is shown instead.
+    held = ((_raw(row).get("distress_stack") or {}).get("held_signals") or []) if isinstance(_raw(row), dict) else []
+    if any(str(h).startswith("tax record belongs to another parcel") for h in held):
+        return {"status": "tax_record_foreign", "reason": next(h for h in held if str(h).startswith("tax record belongs"))}
     rec = record(_raw(row), "tax_lien")
     if rec is None:
         return {"status": "tax_check_missing"}

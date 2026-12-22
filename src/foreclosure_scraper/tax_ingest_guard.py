@@ -131,6 +131,8 @@ def label_for(row: Any, today: Optional[date] = None) -> Optional[tuple[str, Opt
         was = cur
     paid = any(isinstance(r, dict) and r.get("signal") == "tax_lien" and r.get("verdict") in ("stale", "refuted")
                for r in raw.get("verification") or [])
+    if _ds.tax_record_is_foreign(li):
+        return (cur, None) if cur in LABEL_TYPES else None    # a stranger's record: label neither way
     standing = _ds.tax_years_standing(li, today)
     if not standing or standing[0] not in _ds.TAX_LABELS:
         return None

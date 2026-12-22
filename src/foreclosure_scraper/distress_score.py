@@ -602,6 +602,43 @@ def trivial_tax_roll(li: Listing) -> bool:
     return amt is not None and amt < TRIVIAL_TAX_BALANCE
 
 
+#: BROADCAST FAULT, found 2026-12-22: one Guilford parcel's whole PTS Cloud tax record (parcel
+#: 179688: owner, bill, mailing, tax year, balance 1,105.95) was patched onto 11,029 rows of that
+#: source through a shared "url:" dedupe key. Those rows' own owner and county are real; the tax
+#: record on them is a stranger's, so neither its amount nor its years say anything about the row.
+#: (source block name, the parcel the record really belongs to)
+BROADCAST_TAX_RECORDS = frozenset({("nc_ptscloud_delinquent_tax", "179688")})
+#: source block name -> the field in it that names the county the record is for
+TAX_BLOCK_COUNTY_FIELDS = {"nc_ptscloud_delinquent_tax": "tenant"}
+
+
+def _county_word(value) -> str:
+    return re.sub(r"[^a-z]", "", str(value or "").lower().replace("county", ""))
+
+
+TAX_HELD_FOREIGN_RECORD = "tax record belongs to another parcel (broadcast fault 2026-12-22)"
+
+
+def tax_record_is_foreign(li: Listing) -> bool:
+    """The row's tax block is the broadcast copy of another parcel's record: no tax credit, no
+    years, no amount, until the source's own record for the row is rebuilt."""
+    raw = li.raw if isinstance(li.raw, dict) else {}
+    own = re.sub(r"[^0-9a-z]", "", str(li.parcel_id or "").lower())
+    for block, parcel in BROADCAST_TAX_RECORDS:
+        b = raw.get(block)
+        if isinstance(b, dict) and str(b.get("parcel") or "").strip() == parcel and own != parcel:
+            return True
+    # General test: the record names another COUNTY than the row's. (A different owner NAME is
+    # not a fault: 497 of 587 such rows hold the right parcel number, the roll just bills another
+    # name; that is recorded as a fact elsewhere, never held here.)
+    row_county = _county_word(li.county)
+    for block, field in TAX_BLOCK_COUNTY_FIELDS.items():
+        b = raw.get(block)
+        if isinstance(b, dict) and row_county and _county_word(b.get(field)) not in ("", row_county):
+            return True
+    return False
+
+
 def tax_not_yet_late(li: Listing, today: Optional[date] = None) -> bool:
     """The row's ONLY unpaid property-tax bill is one that is not late yet: the current levy, before
     its delinquent date (tax_calendar: NC January 6, SC January 16 of the next year). Owner and
@@ -1075,6 +1112,8 @@ def _collect(li: Listing, prior_price: Optional[float], today: date) -> _Collect
                 c.stale.append(why)
             elif name == "tax_lien" and trivial_tax_roll(li):
                 pass        # an interest-only residue on a standing roll is not distress (TRIVIAL_TAX_BALANCE)
+            elif name in ("tax_lien", "tax_sale") and tax_record_is_foreign(li):
+                c.held.append(TAX_HELD_FOREIGN_RECORD)
             elif name in ("tax_lien", "tax_sale") and not sale_upcoming and tax_not_yet_late(li, today):
                 pass        # the only unpaid bill is not late yet (tax_calendar): not a delinquency
             elif name in ("tax_lien", "tax_sale") and not sale_upcoming and tax_prior_cycle_only(li):
@@ -1140,8 +1179,10 @@ def _collect(li: Listing, prior_price: Optional[float], today: date) -> _Collect
     # governed by the tax rules below (a refuted/stale tax verdict, the trivial floor) and never
     # credited as if it were a court judgment. A real judgment or opening bid is unchanged.
     _ao_is_tax = amount_is_tax_balance(li, _ao)
-    _not_late = tax_not_yet_late(li, today) or tax_prior_cycle_only(li) or tax_one_year_late(li, today)
-    c.tax_standing = tax_years_standing(li, today)
+    _foreign_tax = tax_record_is_foreign(li)
+    _not_late = (_foreign_tax or tax_not_yet_late(li, today) or tax_prior_cycle_only(li)
+                 or tax_one_year_late(li, today))
+    c.tax_standing = None if _foreign_tax else tax_years_standing(li, today)
     if c.tax_standing and isinstance(_to, dict) and isinstance(_to.get("balance"), (int, float)):
         c.tax_arrears = float(_to["balance"])
     if _not_late:

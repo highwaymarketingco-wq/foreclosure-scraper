@@ -336,3 +336,33 @@ def test_a_vacant_lot_beside_tax_signals_alone_cannot_be_hot_but_keeps_its_stack
     assert _derive_base_tier({k: v for k, v in full.items() if k != "hot_blocked"}, True, True) == "HOT"
     code = _score_group([tax_row([2023, 2024, 2025], code_enforcement={"has_open": True})], {}, TODAY)
     assert code["stack"] == 2 and "hot_blocked" not in code                # a code case still counts
+
+
+def test_a_broadcast_tax_record_earns_no_tax_credit_years_or_debt():
+    from foreclosure_scraper.distress_score import TAX_HELD_FOREIGN_RECORD, tax_record_is_foreign
+    block = {"tenant": "Guilford", "parcel": "179688", "principal_tax_due": "1105.95", "tax_year": "2025"}
+    li = tax_row([2023, 2024, 2025], balance=1105.95)
+    li.raw["nc_ptscloud_delinquent_tax"] = dict(block)         # as the board holds it (patched on later)
+    assert tax_record_is_foreign(li)
+    ds_ = _score_group([li], {}, TODAY)
+    assert not {"tax_lien", "recorded_debt"} & set(ds_["signals"]) and "tax_years_late" not in ds_
+    assert TAX_HELD_FOREIGN_RECORD in ds_["held_signals"]
+    assert guard.label_for(li, TODAY) is None
+    own = tax_row([2023, 2024, 2025], county="Guilford")
+    own.raw["nc_ptscloud_delinquent_tax"] = dict(block)
+    own.parcel_id = "179688"                                   # the parcel the record really is for
+    assert not tax_record_is_foreign(own) and "tax_lien" in _score_group([own], {}, TODAY)["signals"]
+
+
+def test_a_tax_record_for_another_county_is_foreign_and_call_ready_shows_the_reason():
+    from foreclosure_scraper.call_ready import tax_fact
+    from foreclosure_scraper.distress_score import TAX_HELD_FOREIGN_RECORD, tax_record_is_foreign
+    li = tax_row([2023, 2024, 2025])
+    li.raw["nc_ptscloud_delinquent_tax"] = {"tenant": "Pitt", "parcel": "4455", "tax_year": "2025"}
+    assert tax_record_is_foreign(li)                          # the row is in Onslow
+    li.raw["nc_ptscloud_delinquent_tax"]["tenant"] = "Onslow County"
+    assert not tax_record_is_foreign(li)                      # same county, another owner name: not held
+    li.raw["nc_ptscloud_delinquent_tax"]["tenant"] = "Pitt"
+    li.raw["distress_stack"] = _score_group([li], {}, TODAY)
+    fact = tax_fact(li, TODAY)
+    assert fact == {"status": "tax_record_foreign", "reason": TAX_HELD_FOREIGN_RECORD}
