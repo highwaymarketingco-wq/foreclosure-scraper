@@ -158,6 +158,24 @@ def test_blank_names_never_match():
     assert match_owner("Sandra L Byrd", None) is None
 
 
+def test_initials_only_heirs_name_does_not_falsely_read_exact():
+    # source-hunt audit 2026-12-22: "Stackhouse A M" and "Stackhouse C N (Heirs)" are two
+    # DIFFERENT people who happen to share a surname. Both names carry only bare initials and
+    # an estate marker, and core_tokens() strips all of that as noise -- collapsing both to
+    # the single token {"STACKHOUSE"}, which used to read as an exact match on surname alone.
+    assert core_tokens("Stackhouse A M") == ["STACKHOUSE"]
+    assert core_tokens("Stackhouse C N (Heirs)") == ["STACKHOUSE"]
+    assert match_owner("Stackhouse A M", "Stackhouse C N (Heirs)") is None
+
+
+def test_bare_surname_never_reads_exact_even_when_identical():
+    # Even the SAME single surname token on both sides must not claim "exact": a lone surname
+    # carries no distinguishing signal, so this can never safely be told apart from the
+    # Stackhouse case above by looking at the strings alone.
+    assert match_owner("Smith", "SMITH") is None
+    assert match_owner("Heirs Of Smith", "SMITH (HEIRS)") is None
+
+
 # ---------------------------------------------------------------------------
 # Targeting gate
 # ---------------------------------------------------------------------------

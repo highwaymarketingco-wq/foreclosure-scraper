@@ -564,8 +564,16 @@ def like_patterns(name: Optional[str]) -> list[str]:
 
 
 def _exact_token_match(a: Optional[str], b: Optional[str]) -> bool:
+    """A bare surname is never enough for 'exact'. core_tokens() drops bare initials
+    (len<2) and estate/heir markers ("HEIRS", "C" as in care-of) as noise -- which is right
+    for a real given name, but it means an initials-only name ("Stackhouse A M") and an
+    unrelated heir's name ("Stackhouse C N (Heirs)") can BOTH collapse to just {"STACKHOUSE"}
+    and compare equal, reading two different people's names as an exact match on surname
+    alone (source-hunt audit 2026-12-22). 'exact' claims full identity; a lone surname token
+    carries no distinguishing signal regardless of what either side actually is, so it can
+    never justify that claim on its own."""
     ta, tb = set(core_tokens(a)), set(core_tokens(b))
-    return bool(ta) and ta == tb
+    return len(ta) >= 2 and ta == tb
 
 
 def strong_person_match(
