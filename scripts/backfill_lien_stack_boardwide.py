@@ -51,7 +51,7 @@ from foreclosure_scraper.board_stream import iter_board_rows  # noqa: E402
 from foreclosure_scraper.enrichment_lien_stack import enrich_lien_stack  # noqa: E402
 from foreclosure_scraper.models import Listing  # noqa: E402
 from foreclosure_scraper.web_artifact import (  # noqa: E402
-    board_lock, board_patch_size_state, patch_existing_rows,
+    BoardChangedSinceLoad, BoardLockBusy, board_lock, board_patch_size_state, patch_existing_rows,
 )
 from enrich_board_chunked import build_chunk_plan, _dedupe_key_of_rec  # noqa: E402
 
@@ -120,8 +120,28 @@ def process_chunk(docs: Path, chunk_keys: frozenset, dry_run: bool) -> dict:
         stats["patched"] = 0
         return stats
 
-    with board_lock(owner="backfill_lien_stack_boardwide"):
-        result = patch_existing_rows(patches, {"job": "lien_stack_boardwide"}, docs_dir=docs)
+    # FIXED 2026-12-22: the real VM3 run crashed on chunk 1 with an UNCAUGHT BoardLockBusy
+    # (board.lock held by a concurrent writer, e.g. backfill_tax_aging) -- board_lock()'s
+    # own default wait=0.0 means "fail immediately if busy," and this is the exact same
+    # contended-host failure mode backfill_deed_chain_v2.py's own comments document in
+    # detail (5-17 writers rotating one lock on this board, hold times observed at 10-12+
+    # min). A few retries, each with a real internal wait, turns "lose the whole run" into
+    # "wait a while longer" at zero cost when the lock is free. patch_existing_rows() also
+    # re-streams the board fresh on every call, so retrying the whole lock+patch sequence on
+    # a BoardChangedSinceLoad (another writer replaced the board between load and write) is
+    # correct too, same reasoning deed_chain_v2 already uses.
+    _ATTEMPTS = 8
+    result = None
+    for attempt in range(_ATTEMPTS):
+        try:
+            with board_lock(owner="backfill_lien_stack_boardwide", wait=600, poll=10):
+                result = patch_existing_rows(patches, {"job": "lien_stack_boardwide"}, docs_dir=docs)
+            break
+        except (BoardLockBusy, BoardChangedSinceLoad) as exc:
+            if attempt == _ATTEMPTS - 1:
+                raise
+            print(f"    board write contention (attempt {attempt + 1}/{_ATTEMPTS}), "
+                  f"retrying: {type(exc).__name__}: {exc}", flush=True)
     stats["patched"] = result.get("applied", len(patches))
     return stats
 

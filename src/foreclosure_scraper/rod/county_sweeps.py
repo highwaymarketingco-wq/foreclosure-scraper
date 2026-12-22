@@ -355,7 +355,16 @@ async def _classic_fetch_one(url: str, headers: dict, timeout: float, session):
     httpx.AsyncClient / curl_cffi.AsyncSession can't cross event loops, which is why the
     old two-independent-asyncio.run()-calls shape could never have shared a session).
     Degrades every failure to a non-2xx Page instead of raising — same contract
-    _impersonated_classic_get already had."""
+    _impersonated_classic_get already had.
+
+    2026-12-22 (Cleveland NC fix): the POST retry below passes impersonate=True, not the
+    plain-httpx default. Cleveland's us5 tenant started 405ing on GET like the us4 tenants
+    already handled here, but its POST then answered 400 "session_expired" every time --
+    SharedSession keeps separate cookie jars per underlying client (httpx vs curl_cffi, see
+    its own docstring), so a plain-httpx POST never saw the Set-Cookie this call's own GET
+    (impersonate=True, curl_cffi) just received. Posting through the SAME curl_cffi tier
+    carries that cookie. Every other HOSTED_CCHS tenant's POST already worked cookie-less, so
+    this changes nothing for them -- it only matters once a tenant's server actually checks."""
     from .nc_polite import Page
     from .. import http_client as HC
     try:
@@ -366,7 +375,8 @@ async def _classic_fetch_one(url: str, headers: dict, timeout: float, session):
         code = exc.response.status_code if exc.response is not None else 599
         if code == 405:
             try:
-                text = await HC.post_text(url, headers=headers, timeout=timeout, session=session)
+                text = await HC.post_text(url, headers=headers, timeout=timeout,
+                                           impersonate=True, session=session)
                 return Page(status=200, url=url, final_url=url, text=text)
             except Exception as exc2:  # noqa: BLE001 -- the POST fallback also failed; degrade as before
                 m2 = re.search(r"got (\d+)", str(exc2))

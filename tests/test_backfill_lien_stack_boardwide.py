@@ -1,16 +1,24 @@
 """Pure-logic tests for scripts/backfill_lien_stack_boardwide.py's screen_listings(): the
 selection (which rows need screening) and stamping (lien_stack_screened + liens patch)
 contract, independent of board I/O or enrich_lien_stack()'s own matching rules (those are
-covered by tests/test_lien_stack.py)."""
+covered by tests/test_lien_stack.py). Also covers process_chunk()'s board-lock-contention
+retry (2026-12-22 fix, after the real VM3 run crashed on an uncaught BoardLockBusy)."""
 from __future__ import annotations
 
 import sys
+from contextlib import contextmanager
 from pathlib import Path
+
+import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 
-from backfill_lien_stack_boardwide import _already_screened, screen_listings  # noqa: E402
+import backfill_lien_stack_boardwide as mod  # noqa: E402
+from backfill_lien_stack_boardwide import (  # noqa: E402
+    _already_screened, process_chunk, screen_listings,
+)
 from foreclosure_scraper.models import Listing, ListingType  # noqa: E402
+from foreclosure_scraper.web_artifact import BoardLockBusy  # noqa: E402
 
 
 def _lien_row(name, county="Gaston", amt=25000.0, raw_extra=None):
@@ -96,3 +104,54 @@ def test_liens_from_other_enrichers_does_not_count_as_screened():
 def test_already_screened_detection_uses_only_its_own_stamp():
     assert _already_screened({"lien_stack_screened": {"matched": False}}) is True
     assert _already_screened({}) is False
+
+
+def _install_single_row_board(monkeypatch, tmp_path, owner="JANE DOE"):
+    """process_chunk() streams via iter_board_rows() + _dedupe_key_of_rec(); fake both so no
+    real listings.json.gz is needed, with one row that always needs screening."""
+    rec = {"source": "x", "source_url": "u", "listing_type": "foreclosure_sale",
+           "state": "SC", "county": "Gaston", "defendant": owner, "raw": {}}
+    monkeypatch.setattr(mod, "iter_board_rows", lambda path: iter([rec]))
+    monkeypatch.setattr(mod, "_dedupe_key_of_rec", lambda r: "k0")
+    monkeypatch.setattr(mod, "enrich_lien_stack", lambda listings: None)
+    return tmp_path
+
+
+def test_process_chunk_retries_a_busy_board_lock_instead_of_crashing(monkeypatch, tmp_path):
+    docs = _install_single_row_board(monkeypatch, tmp_path)
+    calls = {"lock": 0, "patch": 0}
+
+    @contextmanager
+    def fake_lock(**kw):
+        calls["lock"] += 1
+        if calls["lock"] < 3:
+            raise BoardLockBusy(docs, 999, "some_other_writer")
+        yield
+
+    def fake_patch(patches, summary, docs_dir=None):
+        calls["patch"] += 1
+        return {"applied": len(patches)}
+
+    monkeypatch.setattr(mod, "board_lock", fake_lock)
+    monkeypatch.setattr(mod, "patch_existing_rows", fake_patch)
+
+    stats = process_chunk(docs, frozenset({"k0"}), dry_run=False)
+
+    assert calls["lock"] == 3        # 2 busy attempts, then the 3rd acquires it
+    assert calls["patch"] == 1       # patch_existing_rows only ever ran on the successful attempt
+    assert stats["patched"] == 1
+
+
+def test_process_chunk_reraises_after_exhausting_lock_retries(monkeypatch, tmp_path):
+    docs = _install_single_row_board(monkeypatch, tmp_path)
+
+    @contextmanager
+    def always_busy(**kw):
+        raise BoardLockBusy(docs, 999, "some_other_writer")
+        yield  # pragma: no cover - unreachable, makes this a generator function
+
+    monkeypatch.setattr(mod, "board_lock", always_busy)
+    monkeypatch.setattr(mod, "patch_existing_rows", lambda *a, **kw: pytest.fail("never reached"))
+
+    with pytest.raises(BoardLockBusy):
+        process_chunk(docs, frozenset({"k0"}), dry_run=False)

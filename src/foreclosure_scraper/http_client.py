@@ -665,10 +665,10 @@ async def post_text(
     timeout: float = 30.0,
     headers: dict | None = None,
     data: dict | None = None,
+    impersonate: bool = False,
     session: "SharedSession | None" = None,
 ) -> str:
-    """POST a URL (plain httpx, through the same throttled `client()`) and return text,
-    with the same transient-5xx retry as `get_text`.
+    """POST a URL and return text, with the same transient-5xx retry as `get_text`.
 
     Added 2026-11-06 for the CourthouseComputerSystems classic-ASP `SearchService.asp`
     endpoint: the vendor's `us4.courthousecomputersystems.com` host started rejecting
@@ -676,14 +676,64 @@ async def post_text(
     not allowed") while POST with the identical query string answers a clean 200 —
     confirmed live across every HOSTED_CCHS tenant (county_sweeps.py): all 10 us4
     tenants 405 on GET / 200 on POST with the real `<SearchResponse>` XML, all 7
-    us3+us5 tenants 200 on GET already and unaffected either way. No impersonation
-    tier here: this is a verb restriction, not a TLS-fingerprint block, and plain
-    httpx POST already clears it on every tenant tested.
+    us3+us5 tenants 200 on GET already and unaffected either way. Originally no
+    impersonation tier here (a verb restriction, not a TLS-fingerprint block).
+
+    `impersonate=True` added 2026-12-22 for Cleveland NC (us5, the same classic-ASP
+    endpoint): its GET *also* started 405ing, same as the us4 tenants above, but its
+    POST retry answered 400 "session_expired" every time -- even when a prior GET on
+    the SAME SharedSession had already loaded realestatesearch.asp. Root cause: a
+    SharedSession holds TWO separate cookie jars, one per underlying client (its own
+    httpx.AsyncClient and, only if used, a curl_cffi AsyncSession -- see SharedSession's
+    docstring) -- the plain-httpx POST this function always used has never seen a
+    cookie set by an earlier impersonated (curl_cffi) GET. Cleveland is the first
+    tenant whose server actually validates session continuity on this endpoint; every
+    other tenant tested merely didn't care. `impersonate=True` posts through the SAME
+    curl_cffi tier a `get_text(..., impersonate=True)` call on the same `session` used,
+    so a Set-Cookie from that GET is sent back here. Other callers are unaffected
+    (default False keeps the plain-httpx path byte-for-byte).
 
     Pass `session` to reuse one cookie-carrying client across calls (default None is
     unchanged — see SharedSession's docstring).
     """
     h = dict(headers or {})
+    if impersonate:
+        from curl_cffi.requests import AsyncSession  # local import: keep dep optional
+
+        proxy = os.environ.get("PROXY_URL") or None
+        proxies = {"http": proxy, "https": proxy} if proxy else None
+
+        async def _post(s):
+            return await s.post(url, headers=h, data=data, impersonate="chrome",
+                                 timeout=timeout, proxies=proxies, allow_redirects=True)
+
+        # Manual retry, not AsyncRetrying(retry_if_exception(_retryable_get_error)) --
+        # that predicate inspects an httpx.HTTPStatusError's httpx.Response; curl_cffi's
+        # response type is a different class, and "never retry a 4xx, do retry a 429/5xx"
+        # is simple enough to check directly against curl_cffi's own status_code.
+        last_exc: Exception | None = None
+        for attempt_i in range(3):
+            if attempt_i:
+                await asyncio.sleep(min(10.0, (2 ** attempt_i) + random.uniform(0, 1)))
+            await _throttle(_host_of(url))
+            try:
+                if session is not None:
+                    r = await _post(await session.curl_session())
+                else:
+                    async with AsyncSession() as s:
+                        r = await _post(s)
+            except Exception as exc:  # noqa: BLE001 - a transport-level failure, retry like get_text does
+                last_exc = exc
+                continue
+            code = r.status_code
+            if code in (429, 500, 502, 503, 504):
+                last_exc = httpx.HTTPStatusError(f"transient {code}", request=None, response=None)
+                continue
+            if code >= 400:
+                raise httpx.HTTPStatusError(f"client error {code}", request=None, response=None)
+            return r.text
+        raise last_exc or RuntimeError("unreachable")
+
     async for attempt in AsyncRetrying(
         stop=stop_after_attempt(3),
         wait=wait_exponential_jitter(initial=1, max=10),
