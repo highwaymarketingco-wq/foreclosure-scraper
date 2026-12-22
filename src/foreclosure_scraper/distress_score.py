@@ -66,7 +66,7 @@ from .signal_freshness import (
     bankruptcy_lapsed, code_enforcement_open, has_real_probate, incarceration_active, to_date,
     incarceration_held_reason,
 )
-from .valuation.grading import ARV_TRUST_BLOCKS_DERIVED, arv_trust
+from .valuation.grading import ARV_TRUST_BLOCKS_DERIVED, arv_trust, equity_pct_for_ranking
 from .verification.core import block_suppressed, qualifiers, suppressed_scorer_signals
 from .enrichment_amount_owed import is_standing_tax_roll_row
 from .enrichment_tax_owed import tax_not_yet_late as _tax_not_yet_late_raw
@@ -1537,7 +1537,7 @@ def _equity_info(li: Listing) -> tuple[Optional[str], bool]:
     eqb = raw.get("equity") or {}
     if eqb.get("withheld"):
         return None, False
-    pct = eqb.get("pct")
+    pct, _is_as_is = equity_pct_for_ranking(eqb)
     if pct is not None:
         evidenced = eqb["evidenced"] if isinstance(eqb.get("evidenced"), bool) else equity_is_evidenced(eqb)
         if evidenced and eqb.get("payoff_source") == "amount_owed:judgment" and is_standing_tax_roll_row(li):

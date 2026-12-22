@@ -422,6 +422,25 @@ def arv_trust(arv_flags, arv_expected, arv_withheld=None) -> str:
     return _TRUST_OK
 
 
+def equity_pct_for_ranking(eq) -> tuple[float | None, bool]:
+    """(pct, is_as_is) -- the ONE equity percentage every reader that ranks on equity
+    (this module's _risk_score, distress_score._equity_info, enrichment_strategy_fit's
+    _equity_pct) should use, so the three cannot drift onto different bases the way the
+    ARV-only `pct` drifted onto an unreviewed one for years. Prefers pct_as_is
+    (docs/DPA_LEAD_RULES.md: value is as-is, never after-repair); falls back to the
+    ARV-based `pct` -- now the secondary, not-independently-as-is-anchored figure -- only
+    when as_is_value was not available (no calc, or calc published no as_is_value) to
+    compute pct_as_is from. Lives here, not in enrichment_equity.py, purely to avoid a
+    circular import (enrichment_equity already imports arv_trust from this module). Does
+    NOT itself apply the ARV trust gate; callers already do that before this ever runs."""
+    if not isinstance(eq, dict):
+        return None, False
+    pct_as_is = eq.get("pct_as_is")
+    if pct_as_is is not None:
+        return pct_as_is, True
+    return eq.get("pct"), False
+
+
 # ===========================================================================
 # AS-IS TRUST GATE (added 2026-11-10) — protects the now-PRIMARY, as-is-
 # anchored verdict (`ARV_VERDICT_FIELDS`) from a bad or missing AS-IS ANCHOR.
@@ -1093,19 +1112,21 @@ def _risk_score(li: Listing, c: "_calc.Calc | None" = None) -> tuple[int, str]:
         score -= 6
         notes.append("SC tax sale — ~12-mo owner redemption period before title is takeable")
 
-    # Equity: PREFER the real equity engine (ARV − payoff − liens) over the
-    # legacy purchase-price-vs-zestimate flags, which can contradict it. Fall
-    # back to the flags only when the engine produced nothing (Pass-2 reconcile).
+    # Equity: PREFER the real equity engine (as-is − payoff − liens; see
+    # equity_pct_for_ranking above) over the legacy purchase-price-vs-zestimate flags,
+    # which can contradict it. Fall back to the flags only when the engine produced
+    # nothing (Pass-2 reconcile).
     flag_set = set(flags)
     eq = (li.raw or {}).get("equity") if isinstance(li.raw, dict) else None
-    eq_pct = (eq or {}).get("pct")
+    eq_pct, eq_is_as_is = equity_pct_for_ranking(eq)
     if eq_pct is not None:
+        basis = "after payoff + liens, as-is" if eq_is_as_is else "after payoff + liens, ARV — secondary"
         if eq.get("is_underwater"):
             score -= 12
-            notes.append(f"underwater — real equity {eq_pct * 100:.0f}% (after payoff + liens)")
+            notes.append(f"underwater — real equity {eq_pct * 100:.0f}% ({basis})")
         elif eq_pct >= 0.40:
             score += 6
-            notes.append(f"high real equity ({eq_pct * 100:.0f}%)")
+            notes.append(f"high real equity ({eq_pct * 100:.0f}%, {basis})")
     else:
         if "high_equity" in flag_set:
             score += 6

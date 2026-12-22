@@ -632,16 +632,28 @@ def enrich_equity(listings: list[Listing]) -> dict:
             arv_source = "market_value"
         else:
             arv_source = "tax_value"
+        # AS-IS equity, same payoff/liens, just priced off calc.as_is_value instead of the
+        # ARV -- docs/DPA_LEAD_RULES.md rule 12/item 4: value is as-is, never after-repair.
+        # value/pct above stay ARV-based (unrenamed -- see the reader/writer-mismatch
+        # warning atop this file) and are now the SECONDARY figure; equity_pct_for_ranking()
+        # below is the one function every reader should call.
+        as_is_value = calc.get("as_is_value")
+        value_as_is = pct_as_is = None
+        if as_is_value and as_is_value > 0:
+            value_as_is = round(as_is_value - payoff - seniors, -2)
+            pct_as_is = round(value_as_is / as_is_value, 3)
         raw["equity"] = {
             "value": equity,
             "pct": round(equity / arv, 3),
+            "value_as_is": value_as_is,
+            "pct_as_is": pct_as_is,
             "arv_used": round(arv, -2),
             "arv_source": arv_source,
             "payoff_estimate": round(payoff, -2),
             "payoff_source": src,
             "senior_liens": round(seniors, -2),
             "confidence": conf,
-            "is_underwater": equity < 0,
+            "is_underwater": (value_as_is if value_as_is is not None else equity) < 0,
             # --- explicit estimate labelling (never present this as a payoff) --
             "payoff_is_estimate": True,
             "payoff_label": "estimated balance",

@@ -26,6 +26,7 @@ from typing import Iterable
 
 from .models import Listing
 from .signal_freshness import has_real_probate, owner_names_a_death
+from .valuation.grading import equity_pct_for_ranking
 
 _ENABLED = os.environ.get("STRATEGY_FIT") != "0"
 
@@ -62,7 +63,8 @@ def _is_land(li: Listing) -> bool:
 
 def _equity_pct(raw: dict):
     eq = raw.get("equity") or {}
-    p = _f(eq.get("pct"))
+    p, _is_as_is = equity_pct_for_ranking(eq)
+    p = _f(p)
     if p is not None and p > 1:   # stored as 0-100 in some paths
         p = p / 100.0
     return p

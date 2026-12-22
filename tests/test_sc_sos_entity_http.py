@@ -25,6 +25,27 @@ def test_no_results_is_empty_list_not_none():
     assert m.parse_results(_h("sc_sos_no_results.html")) == []
 
 
+def test_no_match_status_is_none_never_good_standing(monkeypatch):
+    """A lookup that finds no row must record status=None/distress=False, never
+    an implicit good-standing default -- callers must treat null as unchecked,
+    never as an entity in good standing."""
+    async def solver(k, u):
+        return "tok"
+
+    async def run():
+        async with m.SCSOSHttp(solver=solver) as s:
+            async def ns(): s._token = None
+            s._new_session = ns
+            async def post(term, t): return _h("sc_sos_no_results.html")
+            s._post = post
+            return await s.lookup("Nonexistent Entity That Wont Match LLC")
+
+    rec = asyncio.run(run())
+    assert rec["found"] is False
+    assert rec["status"] is None
+    assert rec["distress"] is False
+
+
 def test_unrecognised_page_is_none():
     assert m.parse_results("<html><body>Request rejected</body></html>") is None
 

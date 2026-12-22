@@ -61,6 +61,31 @@ def test_equity_underwater_with_senior_liens():
     assert eq["senior_liens"] == 40000
 
 
+def test_equity_writes_as_is_fields_alongside_arv_fields():
+    # docs/DPA_LEAD_RULES.md: value is as-is, never after-repair. ARV=300k, as_is=200k,
+    # same payoff/liens -> the as-is figure must come out lower, not just a copy of ARV's.
+    li = Listing(source="x", source_url="u", listing_type=ListingType.FORECLOSURE_SALE,
+                 state="NC", county="Gaston",
+                 raw={"calc": {"arv_expected": 300000, "as_is_value": 200000},
+                      "amount_owed": {"value": 120000, "source": "judgment",
+                                      "is_actual_debt": True, "confidence": "high"}})
+    enrich_equity([li])
+    eq = li.raw["equity"]
+    assert eq["value"] == 180000 and eq["pct"] == 0.6          # unrenamed, ARV-based, secondary
+    assert eq["value_as_is"] == 80000 and eq["pct_as_is"] == 0.4
+    assert eq["is_underwater"] is False  # follows the as-is figure, which is also positive here
+
+
+def test_equity_as_is_fields_absent_when_calc_has_no_as_is_value():
+    li = Listing(source="x", source_url="u", listing_type=ListingType.FORECLOSURE_SALE,
+                 state="NC", county="Gaston",
+                 raw={"calc": {"arv_expected": 300000},
+                      "amount_owed": {"value": 120000, "is_actual_debt": True}})
+    enrich_equity([li])
+    eq = li.raw["equity"]
+    assert eq["value_as_is"] is None and eq["pct_as_is"] is None
+
+
 def test_equity_from_last_sale_amortized():
     li = Listing(source="x", source_url="u", listing_type=ListingType.REO,
                  state="NC", county="Gaston", market_value=250000,
