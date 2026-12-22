@@ -16,6 +16,9 @@ where the dashboard can show it without gating the active filter.
 from __future__ import annotations
 
 from datetime import datetime, timedelta
+
+import pytest
+
 from foreclosure_scraper.scrapers.counties_nc.nc_ecourts_lis_pendens import (
     _hit_to_listing,
 )
@@ -24,14 +27,15 @@ from foreclosure_scraper.main import _active_only, DATELESS_OK_SOURCES
 
 def _hit(case_no: str, ordered_iso: str,
          cause: str = "CV - Lis Pendens",
-         location: str = "Wake County Courthouse") -> dict:
+         location: str = "Wake County Courthouse",
+         status: str = "Active") -> dict:
     """Build a fake Tyler-Odyssey 'hit' dict matching the live API
     shape that _hit_to_listing parses."""
     return {
         "caseNumber": case_no,
         "orderedDate": ordered_iso,
         "judgmentType": "Civil",
-        "civilJudgmentStatus": "Active",
+        "civilJudgmentStatus": status,
         "caseCategoryKey": "CV",
         "caseID": "abc123",
         "judgmentId": "j-001",
@@ -125,3 +129,33 @@ def test_nc_ecourts_in_web_artifact_keep_list():
     from foreclosure_scraper.web_artifact import RAW_KEEP
     assert "nc_ecourts" in RAW_KEEP
     assert "upset_bid" in RAW_KEEP
+
+
+def test_a_cancelled_judgment_is_emitted_closed_not_dropped():
+    # Used to `return None` here, dropping the row entirely (DPA audit 2026-12-22, the same
+    # zacchaeus-style bug) -- an existing board row would then never get a fresh read that
+    # closes it. Keep the row, tag it closed.
+    li = _hit_to_listing(_hit("24M001384-100", "2026-07-16T23:00:00-05:00", status="Canceled"),
+                          "counties_nc.nc_ecourts_lis_pendens")
+    assert li is not None
+    assert li.auction_status == "cancelled"
+
+
+@pytest.mark.parametrize("raw_status,expected", [
+    ("Satisfied", "satisfied"),
+    ("Dismissed", "dismissed"),
+    ("Vacated", "rescinded"),
+    ("Withdrawn", "withdrawn"),
+    ("Expired", "closed"),
+    ("Released", "closed"),
+])
+def test_every_terminal_judgment_status_is_translated_not_dropped(raw_status, expected):
+    li = _hit_to_listing(_hit("24M001384-100", "2026-07-16T23:00:00-05:00", status=raw_status),
+                          "counties_nc.nc_ecourts_lis_pendens")
+    assert li is not None and li.auction_status == expected
+
+
+def test_an_active_judgment_carries_no_auction_status():
+    li = _hit_to_listing(_hit("24M001384-100", "2026-07-16T23:00:00-05:00", status="Active"),
+                          "counties_nc.nc_ecourts_lis_pendens")
+    assert li is not None and li.auction_status is None

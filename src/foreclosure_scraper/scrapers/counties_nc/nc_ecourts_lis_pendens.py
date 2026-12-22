@@ -200,6 +200,23 @@ TRANSCRIPT_CAUSES = {"CV - Transcript of Judgment"}
 # WAF-bypass path, which this pure-JSON scraper has no other reason to load.
 _DV50B_RE = re.compile(r"\b50\s?-?\s?B\b|domestic\s+violence|\bDVPO\b|protective\s+order", re.I)
 
+# civilJudgmentStatus keyword -> models.TERMINAL_AUCTION_STATUSES vocabulary (DPA audit
+# 2026-12-22, same zacchaeus-style fix: tag the row closed, never drop it -- see
+# _hit_to_listing()'s own comment on why). "vacat" has no exact match in that vocabulary;
+# "rescinded" is the closest ("the judgment/order was undone"). "expired"/"released" have
+# no closer match either; "closed" is the vocabulary's own catch-all for "no longer live."
+_CLOSED_STATUS_KEYWORDS = {
+    "cancel": "cancelled", "satisf": "satisfied", "dismiss": "dismissed",
+    "vacat": "rescinded", "withdraw": "withdrawn", "expired": "closed", "released": "closed",
+}
+
+
+def _closed_judgment_status(status_lower: str) -> str | None:
+    for kw, closed in _CLOSED_STATUS_KEYWORDS.items():
+        if kw in status_lower:
+            return closed
+    return None
+
 # AngularJS app expects a Tyler-style header set. Use Title-case keys to
 # OVERRIDE http_client.DEFAULT_HEADERS — IIS rejects requests that contain
 # both `Accept` and `accept` (which happens if you mix cases in the merge).
@@ -334,14 +351,15 @@ def _hit_to_listing(hit: dict, slug: str) -> Listing | None:
     if cause not in FORECLOSURE_CAUSES and not is_divorce:
         return None
 
-    # Skip terminal/dead dispositions — a Canceled/Satisfied/Dismissed/Vacated lien
-    # or judgment is no longer an actionable lead (e.g. an HOA Claim of Lien marked
-    # 'Canceled' once paid). civilJudgmentStatus carries the disposition; without
-    # this we pull dead liens (e.g. 24M001384-100 Avery Park v. Perone, Canceled).
+    # A Canceled/Satisfied/Dismissed/Vacated lien or judgment is no longer actionable (e.g.
+    # an HOA Claim of Lien marked 'Canceled' once paid). Used to `return None` here, dropping
+    # the row entirely: the same zacchaeus-style bug (DPA audit 2026-12-22) -- an existing
+    # board row would then never get a fresh read that closes it (Listing.merge() can only
+    # close a row it still sees). civilJudgmentStatus carries the disposition; keep the row,
+    # tag it closed via auction_status (main._active_only()'s TERMINAL_AUCTION_STATUSES
+    # already excludes these from the active view).
     status = (hit.get("civilJudgmentStatus") or "").strip().lower()
-    if any(t in status for t in ("cancel", "satisf", "dismiss", "vacat",
-                                 "withdraw", "expired", "released")):
-        return None
+    closed_status = _closed_judgment_status(status)
 
     case_number = (hit.get("caseNumber") or "").strip()
     location = hit.get("location") or ""
@@ -459,6 +477,7 @@ def _hit_to_listing(hit: dict, slug: str) -> Listing | None:
         defendant=defendant,
         sale_date=None,
         upset_bid_deadline=None,
+        auction_status=closed_status,
         description=description,
         first_seen=datetime.utcnow(),
         last_seen=datetime.utcnow(),
