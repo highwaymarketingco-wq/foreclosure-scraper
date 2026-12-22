@@ -315,6 +315,13 @@ async def main() -> int:
     args = ap.parse_args()
     dry_run = args.dry_run or os.environ.get("REFRESH_DRY_RUN", "").strip().lower() in ("1", "true", "yes")
     apply_status = os.environ.get("REFRESH_APPLY_STATUS", "").strip().lower() in ("1", "true", "yes")
+    # 2026-12-22: the freshness patches (last_seen/refresh_misses bookkeeping on rows
+    # the board already has) and the append of genuinely-new rows are two different
+    # risk levels -- a new row needs a source/lead-type breakdown and a hand-read before
+    # it should land (see docs note "daily API refresh: 3,568 new rows held for review"),
+    # while the patches are pure freshness bookkeeping on rows already vetted once. This
+    # lets a run apply the patches today without also appending the new rows.
+    skip_new_rows = os.environ.get("REFRESH_SKIP_NEW_ROWS", "").strip().lower() in ("1", "true", "yes")
 
     docs = REPO / "docs"
     today = date.today().isoformat()
@@ -335,12 +342,14 @@ async def main() -> int:
         return 0
     try:
         fh.seek(0); fh.truncate(); fh.write(f"{os.getpid()}\n"); fh.flush()
-        return await _run(docs, today, dry_run=dry_run, apply_status=apply_status)
+        return await _run(docs, today, dry_run=dry_run, apply_status=apply_status,
+                          skip_new_rows=skip_new_rows)
     finally:
         fcntl.flock(fh.fileno(), fcntl.LOCK_UN)
 
 
-async def _run(docs: Path, today: str, *, dry_run: bool, apply_status: bool) -> int:
+async def _run(docs: Path, today: str, *, dry_run: bool, apply_status: bool,
+               skip_new_rows: bool = False) -> int:
     t0 = time.time()
 
     # ---- STREAM phase: the daily-managed subset only, never the whole board. NO LOCK --
@@ -408,9 +417,10 @@ async def _run(docs: Path, today: str, *, dry_run: bool, apply_status: bool) -> 
     dedupe(new_rows)  # in-place same-batch de-dup of the genuinely-new rows only
 
     def _summary(mode: str, extra: str = "") -> str:
-        return (f"RESULT: {mode} patched={len(patches)} added={len(new_rows)} "
+        found_word = "found" if skip_new_rows else "added"
+        return (f"RESULT: {mode} patched={len(patches)} {found_word}={len(new_rows)} "
                 f"would_delist={would_delist} newly_tracked={newly_tracked} "
-                f"apply_status={apply_status}{extra}")
+                f"apply_status={apply_status} skip_new_rows={skip_new_rows}{extra}")
 
     if dry_run:
         print(_summary("dry_run") + " — board not written", flush=True)
@@ -421,11 +431,16 @@ async def _run(docs: Path, today: str, *, dry_run: bool, apply_status: bool) -> 
             pstats = patch_existing_rows(
                 patches, {"notes": "daily API freshness refresh"}, docs_dir=docs
             ) if patches else {"applied": 0}
-            astats = append_new_rows(
-                new_rows, {"notes": "daily API freshness refresh: new listings"}, docs_dir=docs
-            ) if new_rows else {"applied": 0}
+            if skip_new_rows:
+                astats = {"applied": 0, "skipped": len(new_rows)}
+            else:
+                astats = append_new_rows(
+                    new_rows, {"notes": "daily API freshness refresh: new listings"},
+                    docs_dir=docs
+                ) if new_rows else {"applied": 0}
         print(_summary("ok", f" (patch_applied={pstats.get('applied', 0)} "
-                             f"append_applied={astats.get('applied', len(new_rows))})"),
+                             f"append_applied={astats.get('applied', 0)} "
+                             f"append_skipped={astats.get('skipped', 0)})"),
               flush=True)
         return 0
     except BoardLockBusy as exc:

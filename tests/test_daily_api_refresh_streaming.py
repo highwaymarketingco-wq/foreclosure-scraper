@@ -209,6 +209,49 @@ async def test_high_error_rate_aborts_before_any_board_write(scratch_repo, monke
     assert rc == 5
 
 
+@pytest.mark.asyncio
+async def test_skip_new_rows_applies_patches_but_never_appends(scratch_repo, monkeypatch):
+    """2026-12-22: freshness stamps (patches on rows the board already has) may be
+    applied without also appending genuinely-new rows -- the latter need a source/
+    lead-type breakdown and hand-read first. skip_new_rows=True must call
+    patch_existing_rows() for the matched row but never append_new_rows() at all,
+    even though a new row was scraped this run."""
+    docs = scratch_repo / "docs"
+    existing = _row(0, "national.distressed")
+    wa.write_artifact([existing], {"notes": "seed"}, docs_dir=docs)
+
+    async def _fake_fetch(allow):
+        matched_again = _row(0, "national.distressed")  # same identity -> patched
+        brand_new = _row(1, "national.distressed")      # different identity -> new_rows
+        return [matched_again, brand_new], {"national.distressed": 5}, {}
+
+    async def _fake_sc():
+        return [], None
+
+    monkeypatch.setattr(dar, "_fetch_browserless", _fake_fetch)
+    monkeypatch.setattr(dar, "_fetch_sc_public_index_charleston", _fake_sc)
+
+    append_calls = []
+    monkeypatch.setattr(dar, "append_new_rows",
+                        lambda *a, **kw: append_calls.append((a, kw)) or {"applied": 0})
+
+    patch_calls = []
+    real_patch = dar.patch_existing_rows
+
+    def _spy_patch(*a, **kw):
+        patch_calls.append((a, kw))
+        return real_patch(*a, **kw)
+    monkeypatch.setattr(dar, "patch_existing_rows", _spy_patch)
+
+    rc = await dar._run(docs, TODAY, dry_run=False, apply_status=False, skip_new_rows=True)
+    assert rc == 0
+    assert append_calls == []          # never called at all, not even with zero rows
+    assert len(patch_calls) == 1        # the matched row's freshness stamp still landed
+    from foreclosure_scraper.board_stream import iter_board_rows
+    board = list(iter_board_rows(docs / "listings.json.gz"))
+    assert len(board) == 1              # the brand-new row was NOT appended
+
+
 def test_hud_is_permanently_excluded():
     assert "national.hud_homestore" not in dar.DEFAULT_SLUGS
     assert "national.hud_homestore" not in dar.TRACKED_SOURCES
