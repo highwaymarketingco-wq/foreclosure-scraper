@@ -50,11 +50,13 @@ from .models import Listing
 from .mailing_shape import mailing_of
 from .distress_score import (
     SIGNAL_CATEGORY, _is_liensnc, _storm_signal, _upset_open, _vacant_structure,
-    amount_is_tax_balance, amount_is_this_tax_balance, tax_not_yet_late, trivial_tax_roll,
+    amount_is_tax_balance, amount_is_this_tax_balance, tax_not_yet_late, tax_one_year_late,
+    trivial_tax_roll,
 )
 from .enrichment_equity import is_countable_debt
 from .signal_freshness import (
     bankruptcy_lapsed, code_enforcement_open, has_real_probate, incarceration_active,
+    incarceration_held_reason,
     owner_names_a_death,
 )
 from .verification.core import block_suppressed, qualifiers, suppressed_scorer_signals
@@ -111,7 +113,8 @@ def _facet_signals(li: Listing, today: Optional[date] = None) -> set[str]:
     # the same rule as distress_score._collect: a refuted/stale tax verdict, a trivial balance on a
     # standing tax-roll row (TRIVIAL_TAX_BALANCE) or a bill that is not late yet (tax_not_yet_late)
     # ends the tax-balance credit
-    not_late = tax_not_yet_late(li, today)
+    # one completed late year is not a tax lead either (owner decision 2026-12-22)
+    not_late = tax_not_yet_late(li, today) or tax_one_year_late(li, today)
     tax_gone = tax_gone or trivial_tax_roll(li) or not_late
     if not tax_gone and _dollar((raw.get("tax_owed") or {}).get("balance")):
         out.add("recorded_debt")
@@ -143,7 +146,9 @@ def _facet_signals(li: Listing, today: Optional[date] = None) -> set[str]:
         out.add("bankruptcy_stay")   # foreclosure paused by an automatic stay; will likely resume
     if _truthy(raw.get("incarceration")) and incarceration_active(
             raw.get("incarceration"), raw.get("jail_booking"), today,
-            jail_verdict_suppresses="incarceration:jail" in drop):   # jail-sourced flags only
+            jail_verdict_suppresses="incarceration:jail" in drop) and not incarceration_held_reason(
+                raw.get("incarceration"), raw.get("jail_booking"), getattr(li, "county", None),
+                getattr(li, "state", None), raw.get("owner_mailing")):   # county rule, 2026-12-22
         out.add("incarceration")
 
     # --- LIFE_EVENT ---

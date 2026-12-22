@@ -64,7 +64,7 @@ from foreclosure_scraper.distress_score import _PARCEL_JUNK, ScoreBoardError, _m
 from foreclosure_scraper.models import Listing, ListingType, PropertyKind  # noqa: E402
 from foreclosure_scraper.verification.apply import apply_verification  # noqa: E402
 from foreclosure_scraper.verification.core import row_keys  # noqa: E402
-from foreclosure_scraper.web_artifact import BoardLockBusy, board_lock, patch_existing_rows  # noqa: E402
+from foreclosure_scraper.web_artifact import BoardLockBusy, board_lock, patch_existing_rows, patch_rows_by_id  # noqa: E402
 
 UNDO_DIR = REPO / "data" / "undo"
 #: the one field this pass adds to a stored score: the day it was computed (YYYY-MM-DD)
@@ -163,8 +163,6 @@ def hot_block_reasons(li, new_ds, today: date) -> list:
         why.append("the county check found the tax paid or not owed")
     if "dew_lien" in str(li.source or ""):
         why.append("state registry lien joined to the parcel by name")
-    if "incarceration" in sig and name_only_match(li):
-        why.append("name-only prison or jail match among the signals")
     # NOT a reason (corrected 2026-12-22 after reading the rows): `upset_bid.in_window: False`
     # with no deadline. The upset-bid scraper writes that when the county table lists the parcel
     # with no dates at all, so it means "no sale date published", not "window closed". A window
@@ -309,6 +307,7 @@ def main(argv=None) -> int:
     shared = board_db._Shared(conn)
     c: Counter = Counter()
     moves: Counter = Counter()
+    rule_moves: Counter = Counter()
     undo_path = UNDO_DIR / f"score_board_streaming_{time.strftime('%Y%m%dT%H%M%S')}.jsonl"
     moves_fh = open(args.moves_out, "w") if args.moves_out else None
     held_fh = open(args.held_out, "w") if args.held_out else None
@@ -364,16 +363,13 @@ def main(argv=None) -> int:
                     ds.update(tier="WARM", downranked_stale=True, downranked_reason=found[0])
                     li.raw["distress_stack"] = ds
                     c["HOT downranked to WARM as the pipeline does (source stopped listing it, or sale passed)"] += 1
-        # third hold: a tier that would not be reached without a name-only prison or jail match
+        # (The third hold, "tier depends on a name-only prison or jail match", ended 2026-12-22:
+        # the owner decided the rule and the scorer applies it, signal_freshness.
+        # incarceration_held_reason, so such a match is no longer among the signals at all.)
         by_gid = defaultdict(list)
         for li in lis:
             by_gid[gid_of[before[id(li)][0]]].append(li)
         name_held = set()
-        for grp in by_gid.values():
-            if any(name_only_match(x) for x in grp):
-                stored = [(before[id(x)][1] or {}).get("tier") if isinstance(before[id(x)][1], dict) else None for x in grp]
-                for pos in name_only_dependent(grp, stored, today, suspicious):
-                    name_held.add(id(grp[pos]))
         # HOT hold is judged per PARCEL: the doubt can sit on another row of the same parcel
         # (the upset-bid row, the tiny tax bill), and the tier is the parcel's. Found on VM1
         # 2026-12-22: 11 held rows had a sibling with no such field that was promoted anyway.
@@ -394,11 +390,24 @@ def main(argv=None) -> int:
             moves[(ot or "none", nt or "none")] += 1
             same_score = core(new_ds) == core(old_ds)
             dated = isinstance(old_ds, dict) and bool(old_ds.get(SCORED_ON))
-            if moves_fh and (nt == "HOT" or ot == "HOT" or (ot and nt and ot != nt)):
+            old_sig = set((old_ds or {}).get("signals") or []) if isinstance(old_ds, dict) else set()
+            new_sig = set((new_ds or {}).get("signals") or []) if isinstance(new_ds, dict) else set()
+            held_now = (new_ds or {}).get("held_signals") or [] if isinstance(new_ds, dict) else []
+            rules = []
+            if (old_sig - new_sig) & {"tax_lien", "tax_sale", "tax_lien_chronic"} and any(h.startswith("tax:") for h in held_now):
+                rules.append("tax: one completed late year")
+            if "incarceration" in old_sig - new_sig and any(h.startswith("incarceration:") for h in held_now):
+                rules.append("prison or jail: " + next(h for h in held_now if h.startswith("incarceration:")).split(": ", 1)[1])
+            if "divorce" in old_sig - new_sig:
+                rules.append("divorce: " + next((h.split(": ", 1)[1] for h in held_now if h.startswith("divorce:")),
+                                                 "outside the 5-year window, or not the owner's own case"))
+            for r_ in rules:
+                rule_moves[(r_, ot or "none", nt or "none")] += 1
+            if moves_fh and (rules or nt == "HOT" or ot == "HOT" or (ot and nt and ot != nt)):
                 moves_fh.write(json.dumps({
                     "id": lid, "key": key_of[lid], "source": li.source, "state": li.state, "county": li.county,
                     "parcel": li.parcel_id, "type": getattr(li.listing_type, "value", li.listing_type),
-                    "from": ot, "to": nt,
+                    "from": ot, "to": nt, "rules": rules, "held": held_now,
                     "old": {k: (old_ds or {}).get(k) for k in ("score", "stack", "signals", "categories")},
                     "new": {k: (new_ds or {}).get(k) for k in ("score", "stack", "signals", "categories", "tier_reason")},
                     "verdicts": [(r.get("signal"), r.get("verdict")) for r in (new_ver or []) if isinstance(r, dict)]},
@@ -431,23 +440,27 @@ def main(argv=None) -> int:
             upd = {"distress_stack": new_ds}
             if new_ver != old_ver:
                 upd["verification"] = new_ver
-            by_key[key_of[lid]].append((upd, {"distress_stack": old_ds, "verification": old_ver}))
-        patches, undo = {}, []
+            by_key[key_of[lid]].append((upd, {"distress_stack": old_ds, "verification": old_ver}, lid))
+        patches, undo, id_patches = {}, [], {}
         in_batch = Counter(key_of[before[id(li)][0]] for li in lis)
         for key, items in by_key.items():
             if key is None:
                 c["left alone: no key"] += len(items)
                 continue
             if per_key[key] > 1:
-                same = all(u == items[0][0] for u, _ in items)
+                same = all(u == items[0][0] for u, _, _ in items)
                 if not (same and len(items) == per_key[key] == in_batch[key]):
-                    c["left alone: shares a key with rows that get a different result"] += len(items)
+                    # one row at a time, by database id (web_artifact.patch_rows_by_id, 2026-12-22)
+                    for u, old, lid_ in items:
+                        id_patches[lid_] = {"_expect_key": key, "raw": u}
+                        undo.append({"id": lid_, "key": key, "raw": old})
+                    c["shares a key with rows that get a different result: written by row id"] += len(items)
                     continue
                 c["patched together with the rows sharing their key"] += len(items)
             patches[key] = {"raw": items[0][0]}
-            undo.extend({"key": key, "raw": old} for _, old in items)
-        c["rows to patch"] += sum(per_key[k] for k in patches)
-        if args.apply and patches:
+            undo.extend({"key": key, "raw": old, "id": lid_} for _, old, lid_ in items)
+        c["rows to patch"] += sum(per_key[k] for k in patches) + len(id_patches)
+        if args.apply and (patches or id_patches):
             t2 = time.time()
             UNDO_DIR.mkdir(parents=True, exist_ok=True)
             with open(undo_path, "a") as fh:
@@ -455,12 +468,22 @@ def main(argv=None) -> int:
                     fh.write(json.dumps(u, default=str) + "\n")
             try:
                 with board_lock(REPO, owner="score_board_streaming", wait=1800, poll=10):
-                    res = patch_existing_rows(patches, {"score_board_streaming": f"{len(patches)} keys"}, docs_dir=REPO / "docs")
+                    res = patch_existing_rows(patches, {"score_board_streaming": f"{len(patches)} keys"},
+                                              docs_dir=REPO / "docs") if patches else {}
+                    # a weak key the patch path refused: the same rows, by id
+                    for key in res.get("unsafe_identity_skipped") or []:
+                        for u, _old, lid_ in by_key.get(key, []):
+                            id_patches[lid_] = {"_expect_key": key, "raw": u}
+                    if id_patches:
+                        rid = patch_rows_by_id(id_patches, {"score_board_streaming": f"{len(id_patches)} ids"},
+                                               docs_dir=REPO / "docs")
+                        c["rows written by row id"] += int(rid.get("applied") or 0)
+                        c["by row id: stale or missing id, not written"] += int(rid.get("stale") or 0) + int(rid.get("not_found") or 0)
             except BoardLockBusy as exc:
                 print(f"{exc}: stopped, nothing more written.")
                 return 1
             c["rows written"] += int(res.get("applied") or 0)
-            c["refused by the patch path (weak key shared by several rows)"] += len(res.get("unsafe_identity_skipped") or [])
+            c["weak key refused by the patch path, written by row id instead"] += len(res.get("unsafe_identity_skipped") or [])
             t_write += time.time() - t2
     if moves_fh:
         moves_fh.close()
@@ -473,6 +496,10 @@ def main(argv=None) -> int:
     print("tier, stored -> scored now:")
     for (a, b), m in sorted(moves.items(), key=lambda x: -x[1]):
         print(f"  {a} -> {b}: {m:,}")
+    if rule_moves:
+        print("rows an owner rule of 2026-12-22 took a signal from (rule: stored tier -> tier now):")
+        for (r_, a, b), m in sorted(rule_moves.items(), key=lambda x: (x[0][0], -x[1])):
+            print(f"  {r_}: {a} -> {b}: {m:,}")
     rate = n / max(t_score, 1e-9) * 60
     print(f"timing: plan {t_plan:.0f}s; read+verdicts+score {t_score:.0f}s for {n:,} rows ({rate:,.0f} rows/min)"
           + (f"; write {t_write:.0f}s ({c['rows written'] / max(t_write, 1e-9) * 60:,.0f} rows/min)" if args.apply else "")

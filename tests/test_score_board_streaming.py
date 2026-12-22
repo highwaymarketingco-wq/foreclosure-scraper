@@ -159,8 +159,9 @@ def test_reasons_a_row_is_not_newly_promoted_to_hot():
     past.sale_date = date(2026, 10, 1)
     assert sbs.hot_block_reasons(past, ds, today) == []
     inc = _tax_row(incarceration={"confidence": "name_only_low"})
-    assert sbs.hot_block_reasons(inc, {"tier": "HOT", "signals": ["incarceration", "tax_lien"]}, today) == [
-        "name-only prison or jail match among the signals"]
+    # no longer a hold reason (2026-12-22): the scorer itself leaves a match out unless its
+    # county is the property's or the owner's, so one among the signals has passed that test
+    assert sbs.hot_block_reasons(inc, {"tier": "HOT", "signals": ["incarceration", "tax_lien"]}, today) == []
 
 
 def test_resume_leaves_out_only_parcels_whose_rows_were_all_scored_that_day():

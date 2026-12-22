@@ -96,7 +96,9 @@ NON_PROPERTY_TAX_SOURCES = frozenset({
     "counties_sc.sc_state_tax_lien",
 })
 
-TAX_LISTING_TYPES = frozenset({"tax_lien", "tax_sale"})
+# tax_bill_not_due / tax_one_year_late (models.ListingType, 2026-12-22) are tax_lien rows that
+# are not leads yet; they stay checkable so a re-check can move them back (tax_label_sync).
+TAX_LISTING_TYPES = frozenset({"tax_lien", "tax_sale", "tax_bill_not_due", "tax_one_year_late"})
 
 #: the qualifier the scorer reads on tax_lien / tax_sale (module docstring, THE SCORER SIDE)
 PROPERTY_TAX = "property_tax"

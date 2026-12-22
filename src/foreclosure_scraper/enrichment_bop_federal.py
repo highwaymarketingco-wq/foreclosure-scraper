@@ -135,6 +135,10 @@ async def _bop_lookup(http: httpx.AsyncClient, last: str, first: str) -> _Lookup
     match = {
         "matched_name": f"{first} {last}",
         "inmate_num": rec.get("inmateNum"),
+        # stored, not scored (owner decision 2026-12-22). BOP returns no county, so a federal
+        # match stays held: signal_freshness.incarceration_held_reason.
+        "middle_name": str(rec.get("nameMiddle") or "").strip() or None,
+        "age": int(rec["age"]) if str(rec.get("age") or "").strip().isdigit() else None,
         "facility_code": rec.get("faclCode"),
         "facility_name": rec.get("faclName"),
         "facility_type": _facility_type(rec.get("faclType")),

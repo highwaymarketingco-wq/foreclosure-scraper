@@ -104,3 +104,10 @@ def _qpaybill_detail_pass_off_in_tests(monkeypatch):
     monkeypatch.setattr(_qp, "DETAIL_ENABLED", False)
     monkeypatch.setattr(_qp, "DETAIL_BOARD", "/nonexistent/board-for-tests.json.gz")
     yield
+
+
+# The one-year tax rule (distress_score.one_year_rule_on) is off by default until its source
+# table is hand-checked; the tests exercise it switched on.
+import os as _os  # noqa: E402
+
+_os.environ.setdefault("TAX_ONE_YEAR_RULE", "1")

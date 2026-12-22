@@ -48,6 +48,7 @@ from __future__ import annotations
 
 import gzip
 import json
+import os
 import re
 from datetime import date, datetime, timedelta
 from pathlib import Path
@@ -63,12 +64,14 @@ from .enrichment_equity import (
 )
 from .signal_freshness import (
     bankruptcy_lapsed, code_enforcement_open, has_real_probate, incarceration_active, to_date,
+    incarceration_held_reason,
 )
 from .valuation.grading import ARV_TRUST_BLOCKS_DERIVED, arv_trust
 from .verification.core import block_suppressed, qualifiers, suppressed_scorer_signals
 from .enrichment_amount_owed import is_standing_tax_roll_row
 from .enrichment_tax_owed import tax_not_yet_late as _tax_not_yet_late_raw
 from .enrichment_tax_owed import tax_big_old as _tax_big_old_raw
+from .enrichment_tax_owed import tax_year_status as _tax_year_status
 from .enrichment_sc_phone import is_owner_phone_usable
 from .enrichment_court_owner_verify import court_lien_kind
 from .verification.verifiers._tax_common import DE_MINIMIS, PROPERTY_TAX, other_lien_listing
@@ -220,12 +223,49 @@ _PRICE_CUT_MIN_ABS = 2500.0  # and at least $2.5k absolute
 # owner being divorced (45 hits were attorney-only collisions); they never count.
 _DIVORCE_PARTY_ROLES = frozenset({"plaintiff", "defendant", "petitioner", "respondent"})
 _DIVORCE_RECENT_YEARS = 3.0
-_DIVORCE_WINDOW_YEARS = 7.0
+_DIVORCE_WINDOW_YEARS = 5.0   # owner decision 2026-12-22 (was 7)
 _DIVORCE_W_RECENT = 12
 _DIVORCE_W_WINDOW = 6
 
 
-def _divorce_signal(r: dict, today: Optional[date] = None, owner_name: Optional[str] = None) -> Optional[tuple[str, str, int]]:
+def acquisition_date(r: dict) -> Optional[date]:
+    """When the present owner took title: the newest recorded sale or deed date on the row
+    (GIS last sale, the county deed reference, a deed-date attribute, the deed chain). None
+    when the row carries none."""
+    if not isinstance(r, dict):
+        return None
+    gis, ref, arc, dc = (r.get(k) if isinstance(r.get(k), dict) else {} for k in
+                         ("gis", "county_deed_ref", "arcgis_distress", "deed_chain"))
+    cands = [(gis.get("last_sale") or {}).get("date") if isinstance(gis.get("last_sale"), dict) else None,
+             ref.get("date"), arc.get("DEEDDATE")]
+    cands += [t.get("date") for t in dc.get("transfers") or [] if isinstance(t, dict)]
+    got = [d for d in (to_date(c) for c in cands) if d]
+    return max(got) if got else None
+
+
+#: Owner decisions 2026-12-22 (docs/DPA_LEAD_RULES.md 2.8, Part 7 item 12): a divorce counts only
+#: when it was filed AFTER the owner acquired the property and within _DIVORCE_WINDOW_YEARS, and
+#: it is a modifier: it never qualifies a parcel that has no tax or title story (_STORY_SIGNALS,
+#: applied in _score_group). A row with no acquisition date earns no divorce credit (held).
+DIVORCE_HELD_NO_ACQUISITION = "divorce: no acquisition date on the row"
+DIVORCE_HELD_BEFORE_ACQUISITION = "divorce: filed before the owner acquired the property"
+DIVORCE_HELD_NO_STORY = "divorce: no tax or title story on the parcel"
+
+
+def divorce_held_reason(r: dict, today: Optional[date] = None, owner_name: Optional[str] = None) -> Optional[str]:
+    """Why a divorce that passes the name and date tests still earns nothing, else None."""
+    if _divorce_signal(r, today=today, owner_name=owner_name, _dates_only=True) is None:
+        return None
+    acq = acquisition_date(r)
+    if acq is None:
+        return DIVORCE_HELD_NO_ACQUISITION
+    if _divorce_signal(r, today=today, owner_name=owner_name) is None:
+        return DIVORCE_HELD_BEFORE_ACQUISITION
+    return None
+
+
+def _divorce_signal(r: dict, today: Optional[date] = None, owner_name: Optional[str] = None, *,
+                    _dates_only: bool = False) -> Optional[tuple[str, str, int]]:
     """(name, category, weight) from raw['divorce'], or None. A case row with no
     role is kept (role unknown); a row whose role is not a party role is skipped.
 
@@ -250,6 +290,7 @@ def _divorce_signal(r: dict, today: Optional[date] = None, owner_name: Optional[
     if party_middle_verdict(owner_name, all_parties) != "agrees":
         return None
     newest: Optional[date] = None
+    acq = None if _dates_only else acquisition_date(r)
     for c in cases:
         role = str(c.get("role") or "").strip().lower()
         if role and role not in _DIVORCE_PARTY_ROLES:
@@ -266,6 +307,8 @@ def _divorce_signal(r: dict, today: Optional[date] = None, owner_name: Optional[
         d = to_date(c.get("filed_date"))
         if d is None:
             continue
+        if not _dates_only and (acq is None or d < acq):
+            continue                      # filed before the owner took title, or no title date
         if newest is None or d > newest:
             newest = d
     if newest is None:
@@ -569,8 +612,106 @@ def tax_not_yet_late(li: Listing, today: Optional[date] = None) -> bool:
     enrichment_tax_owed.tax_not_yet_late has the evidence rule."""
     if other_lien_listing(li):
         return False
-    return _tax_not_yet_late_raw(li.raw if isinstance(li.raw, dict) else {}, li.state, li.county,
-                                 li.source, today)
+    if _tax_not_yet_late_raw(li.raw if isinstance(li.raw, dict) else {}, li.state, li.county,
+                             li.source, today):
+        return True
+    # The intake guard reads one more kind of evidence: a bill year carried in an account number
+    # (Greenville's unpaid-tax layer, ACCTNO "2026..."). Those rows were on the board before the
+    # guard existed and kept their credit until 2026-12-22; same rule, same answer now.
+    try:
+        from . import tax_ingest_guard as _guard
+        return _guard.verdict(li, today) == "not_yet_due"
+    except Exception:  # noqa: BLE001 - a row the guard cannot read is judged by the rule above
+        return False
+
+
+#: The 2-year threshold and the 5-year caution are the owner's decisions of 2026-12-22; the
+#: numbers and their legal caveat live in tax_calendar.
+from .tax_calendar import TAX_CAUTION_YEARS, TAX_LEAD_MIN_COMPLETED_YEARS  # noqa: E402
+from .tax_calendar import levy_year_is_delinquent as _cal_late  # noqa: E402
+TAX_CAUTION_TEXT = "check equity and occupancy"
+TAX_LABELS = {"not_due": "tax_bill_not_due", "one_year_late": "tax_one_year_late"}
+#: tax_lien / tax_sale and the two types a tax_lien row is moved to while it is not a lead
+#: (models.ListingType; scripts/tax_label_sync.py). The last two are in no signal table.
+_TAX_ROW_TYPES = frozenset({"tax_lien", "tax_sale", *TAX_LABELS.values()})
+
+#: Delinquent ROLLS whose rows list every unpaid levy year, so "one year" means one year.
+#: Measured on the central board 2026-12-22: each has 8% or more of its dated rows at two or
+#: more years (qPayBill 21%, PTS Cloud 30%, ITS 30%, Rowan 36%, Greenwood 43%). A source outside
+#: this set shows one levy at a time (a yearly newspaper lien ad, a single "tax year" column:
+#: Mecklenburg 3%, the lien ads under 1%, Cumberland, Iredell, Rutherford and Charleston 0%), so
+#: a row showing one late year there may owe more: its count is UNKNOWN and the row keeps its
+#: credit rather than being guessed down. Sale and suit sources (upset bids, a tax-foreclosure
+#: firm's list, forfeited land) are left out on purpose: they are events, not year counts.
+#: A county-site verification counts for any source.
+YEAR_ENUMERATING_SOURCES = frozenset({
+    # Hand-checked against each scraper's code and live source on 2026-12-22 (the source
+    # classification table, FULL HISTORY). Measured-only candidates not yet hand-checked are
+    # left out, so their one-year rows stay unknown: york, spartanburg, sc_catalis, transylvania,
+    # union, johnston crosswalk, nc_mitchell, nc_county_csv, the Buncombe and Greenville ArcGIS
+    # layers. Cherokee writes no year of its own (its counts were borrowed across a parcel).
+    "counties.multi_year_delinquent_tax",
+    "counties_nc.nc_its_public_tax", "counties_nc.nc_ptscloud_delinquent_tax",
+    "counties_nc.rowan_delinquent_tax",
+    "counties_sc.berkeley_paystar_tax", "counties_sc.dorchester_billtrax_delinquent_tax",
+    "counties_sc.greenville_delinquent_tax", "counties_sc.greenville_tax_distress",
+    "counties_sc.greenwood_corebtpay_delinquent_tax", "counties_sc.pickens_delinquent_parcels",
+    "counties_sc.qpaybill_delinquent_roll",
+})
+
+
+def tax_years_standing(li: Listing, today: Optional[date] = None) -> Optional[tuple[str, Optional[int]]]:
+    """(standing, completed late years) for a property-tax row, None for any other row.
+
+      not_due        the only unpaid bill is not late yet
+      one_year_late  exactly one completed late year, from a source that lists every year
+      2_to_4_years / 5_plus_years
+      years_unknown  no year on the row, or one year from a source that shows one levy only
+    """
+    lt = li.listing_type.value if hasattr(li.listing_type, "value") else str(li.listing_type or "")
+    if lt not in _TAX_ROW_TYPES or other_lien_listing(li):
+        return None
+    raw = li.raw if isinstance(li.raw, dict) else {}
+    if tax_not_yet_late(li, today):
+        return "not_due", 0
+    st = _tax_year_status(raw, li.state, li.county, today)
+    if not st:
+        return "years_unknown", None
+    n = int(st.get("years_delinquent") or 0)
+    if n >= TAX_CAUTION_YEARS:
+        return "5_plus_years", n
+    if n >= TAX_LEAD_MIN_COMPLETED_YEARS:
+        return "2_to_4_years", n
+    if n == 0:
+        return "years_unknown", None      # not_due is the scorer's own evidence rule, above
+    counted = st.get("basis") == "verified" or (
+        st.get("basis") in ("year_list", "stated_count") and str(li.source or "") in YEAR_ENUMERATING_SOURCES)
+    if not one_year_rule_on():
+        counted = False
+    # "One year late" means the newest completed levy is the only unpaid one. A single unpaid
+    # bill from an older year (2015, 2021: seen in the hand-read of 2026-12-22) has been late for
+    # years, which is a different case the owner has not ruled on: left as it is, not relabelled.
+    if counted:
+        yrs = [y for y in (st.get("delinquent_years") or []) if isinstance(y, int)]
+        newest = yrs and len(yrs) == 1 and not _cal_late(yrs[0] + 1, li.state, li.county, today)
+        if not newest:
+            counted = False
+    return ("one_year_late", 1) if counted else ("years_unknown", None)
+
+
+def tax_one_year_late(li: Listing, today: Optional[date] = None) -> bool:
+    st = tax_years_standing(li, today)
+    return bool(st) and st[0] == "one_year_late"
+
+
+TAX_HELD_ONE_YEAR = "tax: one completed late year, a tax lead needs two (watch list)"
+
+
+def one_year_rule_on() -> bool:
+    """Whether a row with exactly one completed late year loses its tax credit (owner decision
+    2026-12-22). On unless TAX_ONE_YEAR_RULE=0. It only ever applies to sources confirmed to
+    list every unpaid year (YEAR_ENUMERATING_SOURCES) or to a county-site reading."""
+    return os.environ.get("TAX_ONE_YEAR_RULE", "1").strip().lower() not in ("0", "false", "no")
 
 
 def tax_prior_cycle_only(li: Listing) -> bool:
@@ -762,7 +903,7 @@ def _resolved_by_name(r: dict) -> bool:
 
 class _Collected:
     """Everything one listing contributes to its parcel group."""
-    __slots__ = ("signals", "stale", "events", "stay", "big_old")
+    __slots__ = ("signals", "stale", "events", "stay", "big_old", "tax_standing", "tax_arrears", "held")
 
     def __init__(self) -> None:
         self.signals: list[tuple[str, str, int, str]] = []    # (name, category, weight, evidence)
@@ -770,6 +911,9 @@ class _Collected:
         self.events: list[tuple[str, int, bool]] = []          # (kind, days_to_event, in_foreclosure_lane)
         self.stay: Optional[dict] = None                       # a bankruptcy stay in force
         self.big_old: bool = False                             # big_old_tax, not ended by a verdict
+        self.tax_standing: Optional[tuple] = None              # tax_years_standing() of a tax row
+        self.tax_arrears: Optional[float] = None               # its stored tax balance
+        self.held: list[str] = []                              # signals present but not scored, and why
 
 
 def _stay_block(r: dict, today: date) -> Optional[dict]:
@@ -882,6 +1026,8 @@ def _collect(li: Listing, prior_price: Optional[float], today: date) -> _Collect
                 pass        # the only unpaid bill is not late yet (tax_calendar): not a delinquency
             elif name in ("tax_lien", "tax_sale") and not sale_upcoming and tax_prior_cycle_only(li):
                 pass        # Pickens: prior cycle's list only, not on the current one
+            elif name in ("tax_lien", "tax_sale") and not sale_upcoming and tax_one_year_late(li, today):
+                c.held.append(TAX_HELD_ONE_YEAR)   # a watch-list row, no tax-lead score (owner, 2026-12-22)
             else:
                 sig.append((name, cat, w, ev))
                 if days is not None and days >= 0 and name in _LANE_KINDS and days <= _LANE_WINDOW_DAYS:
@@ -939,7 +1085,10 @@ def _collect(li: Listing, prior_price: Optional[float], today: date) -> _Collect
     # governed by the tax rules below (a refuted/stale tax verdict, the trivial floor) and never
     # credited as if it were a court judgment. A real judgment or opening bid is unchanged.
     _ao_is_tax = amount_is_tax_balance(li, _ao)
-    _not_late = tax_not_yet_late(li, today) or tax_prior_cycle_only(li)
+    _not_late = tax_not_yet_late(li, today) or tax_prior_cycle_only(li) or tax_one_year_late(li, today)
+    c.tax_standing = tax_years_standing(li, today)
+    if c.tax_standing and isinstance(_to, dict) and isinstance(_to.get("balance"), (int, float)):
+        c.tax_arrears = float(_to["balance"])
     if _not_late:
         _ao_is_tax = amount_is_this_tax_balance(li, _ao)
     if "recorded_debt:tax" in drop or trivial_tax_roll(li) or _not_late:
@@ -998,7 +1147,12 @@ def _collect(li: Listing, prior_price: Optional[float], today: date) -> _Collect
     # ends a jail-sourced flag only, never a NC DAC / SC DOC / BOP one (incarceration_active)
     if incarceration_active(r.get("incarceration"), r.get("jail_booking"), today,
                             jail_verdict_suppresses="incarceration:jail" in drop):
-        sig.append(("incarceration", "LEGAL", 8, NO))  # low-conf name-only signal
+        _why = incarceration_held_reason(r.get("incarceration"), r.get("jail_booking"), li.county,
+                                         li.state, r.get("owner_mailing"))
+        if _why:
+            c.held.append(_why)
+        else:
+            sig.append(("incarceration", "LEGAL", 8, NO))  # name match, county agrees or middle name corroborated
 
     # ---- life events -----------------------------------------------------------------
     # has_real_probate (audit 2026-10-01): raw['probate'] is an always-written "notice seen"
@@ -1029,6 +1183,10 @@ def _collect(li: Listing, prior_price: Optional[float], today: date) -> _Collect
     dvs = _divorce_signal(r, today=today, owner_name=li.owner_name)
     if dvs:
         sig.append((*dvs, NO))
+    else:
+        _why = divorce_held_reason(r, today=today, owner_name=li.owner_name)
+        if _why:
+            c.held.append(_why)
 
     # life_estate (2026-10-02 audit dd19fa6a): SIGNAL_CATEGORY has carried a "life_estate" ->
     # LIFE_EVENT entry since before this fix with no code path here ever reading it -- the
@@ -1558,6 +1716,32 @@ def _as_today(today) -> date:
     return today.date() if isinstance(today, datetime) else today
 
 
+_DIVORCE_SIGNALS = frozenset({"divorce", "divorce_notice"})
+#: A tax or title story (docs/DPA_LEAD_RULES.md 2.1 to 2.4): unpaid tax, a death or estate, a
+#: foreclosure. The modifiers of 2.5 to 2.9 are not in it.
+_STORY_SIGNALS = frozenset({"tax_lien", "tax_sale", "tax_lien_chronic", "estate_lead", "probate",
+                            "probate_notice", "probate_deed", "lis_pendens", "foreclosure_sale",
+                            "sheriff_sale", "court_sale", "upset_bid", "auction"})
+
+
+def _tax_caution(active: list[Listing], arrears: Optional[float]) -> dict:
+    """The label a 5+ year tax row shows, with the arrears set against the as-is value when the
+    row has both (docs/DPA_LEAD_RULES.md 2.1: arrears can eat the equity)."""
+    out: dict = {"text": TAX_CAUTION_TEXT}
+    as_is = None
+    for li in active:
+        calc = (li.raw or {}).get("calc") if isinstance(li.raw, dict) else None
+        v = calc.get("as_is_value") if isinstance(calc, dict) else None
+        if isinstance(v, (int, float)) and v > 0:
+            as_is = float(v)
+            break
+    if arrears and as_is:
+        pct = round(100.0 * arrears / as_is, 1)
+        out.update(arrears=round(arrears, 2), as_is_value=round(as_is), arrears_pct_of_value=pct,
+                   debt_vs_value="small" if pct < 10 else "large" if pct >= 25 else "moderate")
+    return out
+
+
 def _score_group(active: list[Listing], prior_prices: dict, today: date) -> dict:
     """The `distress_stack` of one parcel group (every listing on it, sold ones excluded)."""
     sigs: list[tuple[str, str, int, str]] = []
@@ -1565,9 +1749,16 @@ def _score_group(active: list[Listing], prior_prices: dict, today: date) -> dict
     events: list[tuple[str, int, bool]] = []
     stay: Optional[dict] = None
     big_old = False
+    held: list[str] = []
+    tax_standing: Optional[tuple] = None
+    tax_arrears: Optional[float] = None
     for li in active:
         prior_price = prior_prices.get(li.dedupe_key()) if prior_prices else None
         col = _collect(li, prior_price, today)
+        held.extend(col.held)
+        # the parcel's late-year count is the largest any of its tax rows shows
+        if col.tax_standing and (col.tax_standing[1] or 0) > ((tax_standing or (None, 0))[1] or 0):
+            tax_standing, tax_arrears = col.tax_standing, col.tax_arrears
         sigs.extend(col.signals)
         stale.extend(col.stale)
         events.extend(col.events)
@@ -1575,6 +1766,12 @@ def _score_group(active: list[Listing], prior_prices: dict, today: date) -> dict
         big_old = big_old or col.big_old
 
     names = {n for n, _c, _w, _e in sigs}
+    # A divorce is a modifier, never a qualifier: with no tax or title story on the parcel it
+    # earns nothing (owner decision 2026-12-22; docs/DPA_LEAD_RULES.md 2.8, Part 7 item 12).
+    if names & _DIVORCE_SIGNALS and not names & _STORY_SIGNALS:
+        sigs = [s for s in sigs if s[0] not in _DIVORCE_SIGNALS]
+        held.append(DIVORCE_HELD_NO_STORY)
+        names = {n for n, _c, _w, _e in sigs}
     # F5: an REO or auction listing on a parcel that also has an enforcement record is the
     # OUTCOME of that enforcement, not a second kind of distress.
     if names & _ENFORCEMENT_CHAIN:
@@ -1717,6 +1914,16 @@ def _score_group(active: list[Listing], prior_prices: dict, today: date) -> dict
         ds["stay"] = stay
     if big_old:
         ds["tax_big_old"] = "contact" if owner_contact_on_file(active) else "no_contact"
+    if held:
+        ds["held_signals"] = sorted(set(held))
+    # Shown on the row (the dashboard reads distress_stack): how many completed late years the
+    # scored tax claim has, and for 5 or more the caution with the arrears set against the as-is
+    # value. 5+ earns the same weight as 2 to 4, never more (owner decision 2026-12-22).
+    if tax_standing and (tax_standing[1] or 0) >= TAX_LEAD_MIN_COMPLETED_YEARS \
+            and names & {"tax_lien", "tax_sale", "tax_lien_chronic"}:
+        ds["tax_years_late"] = tax_standing[1]
+        if tax_standing[1] >= TAX_CAUTION_YEARS:
+            ds["tax_caution"] = _tax_caution(active, tax_arrears)
     ds["tier"] = _derive_tier(ds, eq in ("high", "med"), bool(eq_evidenced) if eq else None)
     return ds
 

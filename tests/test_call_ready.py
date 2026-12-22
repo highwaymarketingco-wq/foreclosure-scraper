@@ -363,10 +363,15 @@ def test_stamp_board_covers_rows_added_after_an_earlier_stamp():
 
 
 def test_rank_orders_older_bigger_debts_first():
-    small = CR.call_ready(row(raw={"owner_phone": accela_phone(), "verification": [tax_record(years=1, total=300.0)]}), TODAY)
-    big = CR.call_ready(row(raw={"owner_phone": accela_phone(), "verification": [tax_record(years=6, total=12000.0)]}), TODAY)
+    # owner decision 2026-12-22: one late year is not a tax lead; 5+ years rank as 4, not above
+    one = CR.call_ready(row(raw={"owner_phone": accela_phone(), "verification": [tax_record(years=1, total=300.0)]}), TODAY)
+    small = CR.call_ready(row(raw={"owner_phone": accela_phone(), "verification": [tax_record(years=2, total=300.0)]}), TODAY)
+    big = CR.call_ready(row(raw={"owner_phone": accela_phone(), "verification": [tax_record(years=4, total=12000.0)]}), TODAY)
+    older = CR.call_ready(row(raw={"owner_phone": accela_phone(), "verification": [tax_record(years=6, total=12000.0)]}), TODAY)
+    assert one["tier"] != "A"
     assert small["tier"] == big["tier"] == "A"
     assert big["rank"] > small["rank"]
+    assert older["rank"] <= big["rank"]
 
 
 def test_every_unmet_code_has_words():

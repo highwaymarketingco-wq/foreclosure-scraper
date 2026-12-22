@@ -1,0 +1,168 @@
+#!/usr/bin/env python3
+"""Keep each property-tax row's type in step with how many completed late years it has.
+
+OWNER DECISION 2026-12-22: a tax lead needs 2 or more COMPLETED delinquent years (a levy year
+counts once its bill is past the state's late date; tax_calendar). The number is the owner's;
+the NC/SC legal timeline is unconfirmed. So a tax_lien / tax_sale row is moved to
+
+  tax_bill_not_due    its only unpaid bill is the current one, not late yet
+  tax_one_year_late   exactly one completed late year (a watch list)
+
+and back to its own type (kept in raw.tax_label.was_type) when a later year count says 2 or
+more, or the count can no longer be read. Nothing else on the row changes; neither type
+scores. One definition, tax_ingest_guard.label_for, which is the scorer's own reading. Rows
+whose year count cannot be determined keep their state and are counted, not guessed.
+
+Prints, per source, how many rows are: not due, one year, 2 to 4, 5 or more, unknown.
+Dry run by default. --apply writes by row id under the board lock, with an undo file.
+The one-year part applies only to sources in distress_score.YEAR_ENUMERATING_SOURCES.
+
+  scripts/tax_label_sync.py [--per-source-out FILE] [--sample-out FILE --sample 20]
+  scripts/tax_label_sync.py --apply [--only not_due|one_year] [--min-free-gb 6] [--stop-at-minute 55]
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import random
+import shutil
+import sys
+import time
+from collections import Counter, defaultdict
+from datetime import date
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(REPO / "src"))
+
+from foreclosure_scraper import board_db  # noqa: E402
+from foreclosure_scraper import distress_score as ds  # noqa: E402
+from foreclosure_scraper import tax_ingest_guard as guard  # noqa: E402
+from foreclosure_scraper.models import Listing  # noqa: E402
+from foreclosure_scraper.web_artifact import board_lock, patch_rows_by_id  # noqa: E402
+
+UNDO_DIR = REPO / "data" / "undo"
+FAMILY = ("tax_lien", "tax_sale") + guard.LABEL_TYPES
+BUCKETS = ("not_due", "one_year_late", "2_to_4_years", "5_plus_years", "years_unknown")
+ONLY = {"not_due": "tax_bill_not_due", "one_year": "tax_one_year_late"}
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--apply", action="store_true")
+    ap.add_argument("--only", choices=sorted(ONLY), help="apply only this label (restores are always applied)")
+    ap.add_argument("--as-of", default="")
+    ap.add_argument("--per-source-out", default="")
+    ap.add_argument("--sample", type=int, default=0)
+    ap.add_argument("--sample-out", default="")
+    ap.add_argument("--batch", type=int, default=2000)
+    ap.add_argument("--min-free-gb", type=float, default=0.0)
+    ap.add_argument("--stop-at-minute", type=int, default=-1)
+    args = ap.parse_args(argv)
+    today = date.fromisoformat(args.as_of) if args.as_of else date.today()
+    conn = board_db.connect()
+    shared = board_db._Shared(conn)
+    per_source = defaultdict(Counter)
+    c, moves = Counter(), Counter()
+    plan = []                                    # (id, key, new type, mark or None, old type, old mark)
+    samples = defaultdict(list)
+    rnd = random.Random(20261222)
+    q = ("SELECT id, dedupe_key, doc, shared_refs FROM listings WHERE json_extract(doc,'$.listing_type') IN (%s)"
+         % ",".join("?" * len(FAMILY)))
+    for lid, key, doc, refs in conn.execute(q, FAMILY):
+        rec = shared.inflate(json.loads(doc), refs)
+        try:
+            li = Listing.model_validate(rec)
+        except Exception:  # noqa: BLE001
+            c["could not be read as a listing: left"] += 1
+            continue
+        cur = li.listing_type.value
+        raw = li.raw if isinstance(li.raw, dict) else {}
+        old_mark = raw.get(guard.MARK) if isinstance(raw.get(guard.MARK), dict) else None
+        was = str((old_mark or {}).get("was_type") or "tax_lien") if cur in guard.LABEL_TYPES else cur
+        base = li if cur == was else li.model_copy(update={"listing_type": type(li.listing_type)(was)})
+        standing = ds.tax_years_standing(base, today)
+        src = str(li.source or "")
+        if standing is None:
+            per_source[src]["another agency's lien (not a property-tax row)"] += 1
+            continue
+        per_source[src][standing[0]] += 1
+        c["property-tax rows read"] += 1
+        lab = guard.label_for(li, today)
+        want = lab[0] if lab else was
+        if standing[0] in ds.TAX_LABELS and not lab:
+            c[f"{standing[0]} by the year count, but left: found paid or not owed, or the scorer still credits it"] += 1
+        if want == cur:
+            continue
+        if args.only and want in guard.LABEL_TYPES and want != ONLY[args.only]:
+            c[f"would become {want}: not in this run (--only {args.only})"] += 1
+            continue
+        moves[(cur, want)] += 1
+        mark = guard.mark_block(want, was, lab[1], today) if lab else None
+        plan.append((lid, key, want, mark, cur, old_mark))
+        if args.sample and want in guard.LABEL_TYPES:
+            bucket = samples[want]
+            item = {"id": lid, "source": src, "state": li.state, "county": li.county, "parcel": li.parcel_id,
+                    "from": cur, "to": want, "standing": standing,
+                    "tax_owed": {k: (raw.get("tax_owed") or {}).get(k) for k in
+                                 ("balance", "year", "years_delinquent", "delinquent_years", "not_yet_late_years",
+                                  "unpaid_bill_years", "years_basis", "basis")} if isinstance(raw.get("tax_owed"), dict) else None,
+                    "year_lists": {n: {k: b.get(k) for k in ("years_unpaid", "all_unpaid_years", "years", "bill_years", "TAXYEAR", "ACCTNO")
+                                       if b.get(k) is not None}
+                                   for n, b in raw.items() if isinstance(b, dict) and ("tax" in n or n.endswith("_roll") or "arcgis" in n)},
+                    "sale_date": str(li.sale_date) if li.sale_date else None,
+                    "verdicts": [(r.get("signal"), r.get("verdict")) for r in raw.get("verification") or [] if isinstance(r, dict)],
+                    "stored_tier": (raw.get("distress_stack") or {}).get("tier") if isinstance(raw.get("distress_stack"), dict) else None}
+            if len(bucket) < args.sample:
+                bucket.append(item)
+            else:
+                j = rnd.randrange(moves[(cur, want)])
+                if j < args.sample:
+                    bucket[j] = item
+    print(f"as of {today}; one-year rule {'ON' if ds.one_year_rule_on() else 'OFF (TAX_ONE_YEAR_RULE=0)'}")
+    for k in sorted(c):
+        print(f"  {k}: {c[k]:,}")
+    tot = Counter()
+    for s_, cc in per_source.items():
+        tot.update(cc)
+    print("all sources: " + "; ".join(f"{b} {tot[b]:,}" for b in BUCKETS))
+    print("source | not due | one year | 2 to 4 | 5 or more | unknown")
+    for s_, cc in sorted(per_source.items(), key=lambda x: -sum(x[1][b] for b in BUCKETS)):
+        if sum(cc[b] for b in BUCKETS):
+            print(f"  {s_} | " + " | ".join(f"{cc[b]:,}" for b in BUCKETS))
+    print("type changes:")
+    for (a, b), n in sorted(moves.items(), key=lambda x: -x[1]):
+        print(f"  {a} -> {b}: {n:,}")
+    if args.per_source_out:
+        Path(args.per_source_out).write_text(json.dumps({s_: dict(cc) for s_, cc in per_source.items()}, indent=1))
+    if args.sample_out:
+        Path(args.sample_out).write_text(json.dumps(samples, indent=1, default=str))
+    if not args.apply:
+        print("DRY RUN: nothing written.")
+        return 0
+    UNDO_DIR.mkdir(parents=True, exist_ok=True)
+    undo_path = UNDO_DIR / f"tax_label_sync_{time.strftime('%Y%m%dT%H%M%S')}.jsonl"
+    done = 0
+    for i in range(0, len(plan), args.batch):
+        if args.stop_at_minute >= 0 and time.gmtime().tm_min >= args.stop_at_minute:
+            print(f"STOPPED at minute {time.gmtime().tm_min} of the hour; {done:,} rows written. Re-run to continue.")
+            break
+        if args.min_free_gb and shutil.disk_usage(str(board_db.db_path().parent)).free / 1e9 < args.min_free_gb:
+            print(f"STOPPED: under {args.min_free_gb} GB free; {done:,} rows written. Re-run to continue.")
+            break
+        chunk = plan[i:i + args.batch]
+        with open(undo_path, "a") as fh:
+            for lid, key, want, mark, cur, old_mark in chunk:
+                fh.write(json.dumps({"id": lid, "key": key, "listing_type": cur, "tax_label": old_mark}) + "\n")
+        patches = {lid: {"_expect_key": key, "listing_type": want,
+                         "raw": {guard.MARK: mark if mark is not None else board_db.DELETE_RAW_FIELD}}
+                   for lid, key, want, mark, cur, old_mark in chunk}
+        with board_lock(REPO, owner="tax_label_sync", wait=1800, poll=10):
+            res = patch_rows_by_id(patches, {"tax_label_sync": f"{len(patches)} ids"}, docs_dir=REPO / "docs")
+        done += int(res.get("applied") or 0)
+    print(f"APPLIED: {done:,} rows written of {len(plan):,} planned. undo file: {undo_path}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

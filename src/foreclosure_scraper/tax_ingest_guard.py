@@ -39,6 +39,14 @@ from . import tax_calendar as _cal
 log = structlog.get_logger()
 
 TAX_TYPES = ("tax_lien", "tax_sale")
+#: The types a tax_lien row carries while it is not a tax lead (models.ListingType). OWNER
+#: DECISION 2026-12-22: a tax lead needs 2 or more COMPLETED delinquent years
+#: (tax_calendar.TAX_LEAD_MIN_COMPLETED_YEARS; the NC/SC legal timeline is unconfirmed).
+#: A row whose only unpaid bill is not late yet is "tax_bill_not_due"; a row with exactly one
+#: completed late year is "tax_one_year_late", a watch list. Neither scores.
+LABEL_TYPES = ("tax_bill_not_due", "tax_one_year_late")
+MARK = "tax_label"            # raw[MARK] = {label, was_type, years_late, marked_at, rule}
+RULE = "tax lead = 2+ completed delinquent years (owner decision 2026-12-22)"
 #: sources whose bill's levy year is the leading four digits of an account number:
 #: source-slug fragment -> (raw block, field). Evidence for each beside its entry.
 ACCOUNT_YEAR_FIELDS = {
@@ -93,6 +101,66 @@ def verdict(row: Any, today: Optional[date] = None) -> str:
     return "not_yet_due"
 
 
+def _as_listing(row: Any):
+    from .models import Listing
+    return row if isinstance(row, Listing) else Listing.model_validate(row)
+
+
+def label_for(row: Any, today: Optional[date] = None) -> Optional[tuple[str, Optional[int]]]:
+    """(label type, completed late years) a tax_lien or tax_sale row should carry instead of its
+    own type, or None when it should be (or go back to) its own type (raw[MARK].was_type). One definition for intake and for
+    scripts/tax_label_sync.py: the scorer's own reading of the row (distress_score._collect), so
+    a row is labelled exactly when the scorer gives its tax claim no credit for that reason.
+
+    Never labelled: another agency's lien (other_lien_listing), a row whose
+    year count is unknown, a row with a sale still ahead, and a row the county check found
+    paid or not owed (that row needs its verdict read, not a watch-list label)."""
+    from . import distress_score as _ds
+    li = _as_listing(row)
+    cur = li.listing_type.value if hasattr(li.listing_type, "value") else str(li.listing_type or "")
+    raw = li.raw if isinstance(li.raw, dict) else {}
+    if cur in LABEL_TYPES:
+        mark = raw.get(MARK) if isinstance(raw.get(MARK), dict) else {}
+        was = str(mark.get("was_type") or "tax_lien")
+        li = li.model_copy(update={"listing_type": type(li.listing_type)(was)})
+    elif cur not in TAX_TYPES:
+        return None
+    else:
+        was = cur
+    for r in raw.get("verification") or []:
+        if isinstance(r, dict) and r.get("signal") == "tax_lien" and r.get("verdict") in ("stale", "refuted"):
+            return None
+    standing = _ds.tax_years_standing(li, today)
+    if not standing or standing[0] not in _ds.TAX_LABELS:
+        return None
+    col = _ds._collect(li, None, today or date.today())
+    if any(n in ("tax_lien", "tax_sale", "tax_lien_chronic") for n, _c, _w, _e in col.signals):
+        return None                      # the scorer still credits the claim (a sale ahead)
+    return _ds.TAX_LABELS[standing[0]], standing[1]
+
+
+def mark_block(label: str, was_type: str, years: Optional[int], today: Optional[date] = None) -> dict:
+    return {"label": label, "was_type": was_type, "years_late": years,
+            "marked_at": (today or date.today()).isoformat(), "rule": RULE}
+
+
+def _relabel_in_place(row: Any, label: str, years: Optional[int], today: Optional[date]) -> None:
+    from .models import Listing, ListingType
+    if isinstance(row, Listing):
+        was = row.listing_type.value if hasattr(row.listing_type, "value") else str(row.listing_type)
+        if not isinstance(row.raw, dict):
+            row.raw = {}
+        row.raw[MARK] = mark_block(label, was, years, today)
+        row.listing_type = ListingType(label)
+    else:
+        was = str(row.get("listing_type"))
+        row.setdefault("raw", {})
+        if not isinstance(row["raw"], dict):
+            row["raw"] = {}
+        row["raw"][MARK] = mark_block(label, was, years, today)
+        row["listing_type"] = label
+
+
 def first_late_day(row: Any) -> Optional[date]:
     """The first day this row's newest unpaid bill is late (None when it names no year)."""
     years = unpaid_years(row)
@@ -104,12 +172,15 @@ def enabled() -> bool:
 
 
 def withhold(rows: Iterable[Any], today: Optional[date] = None, where: str = "") -> tuple[list, dict]:
-    """(rows kept, {"withheld": {source: n}, "no_year": {source: n}}). Logs when anything is
-    withheld. A row that cannot be judged (any error) is kept."""
+    """(rows kept, {"withheld": {source: n}, "no_year": {source: n}, "one_year": {source: n}}).
+    Logs when anything is withheld. A row that cannot be judged (any error) is kept.
+
+    A kept row with exactly one completed late year is retyped tax_one_year_late in place
+    (label_for): its record is added, as a watch-list row that does not score."""
     rows = list(rows)
     if not enabled():
         return rows, {"withheld": {}, "no_year": {}, "enabled": False}
-    kept, held, no_year = [], Counter(), Counter()
+    kept, held, no_year, one_year = [], Counter(), Counter(), Counter()
     for r in rows:
         try:
             v = verdict(r, today)
@@ -120,9 +191,21 @@ def withhold(rows: Iterable[Any], today: Optional[date] = None, where: str = "")
             continue
         if v == "no_year":
             no_year[str(_get(r, "source") or "")] += 1
+        elif v == "late":
+            try:
+                lab = label_for(r, today)
+                if lab and lab[0] == "tax_one_year_late":
+                    _relabel_in_place(r, lab[0], lab[1], today)
+                    one_year[str(_get(r, "source") or "")] += 1
+            except Exception:  # noqa: BLE001 - a row the labeller cannot read is added as it is
+                pass
         kept.append(r)
     if held:
         log.warning("tax_ingest_guard.withheld", where=where, rows=sum(held.values()),
                     by_source=dict(held.most_common(20)),
                     note="current-cycle bill before its due date: not a delinquency yet")
-    return kept, {"withheld": dict(held), "no_year": dict(no_year)}
+    if one_year:
+        log.info("tax_ingest_guard.one_year_late", where=where, rows=sum(one_year.values()),
+                 by_source=dict(one_year.most_common(20)),
+                 note="one completed late year: added as a watch-list row, not a tax lead")
+    return kept, {"withheld": dict(held), "no_year": dict(no_year), "one_year": dict(one_year)}

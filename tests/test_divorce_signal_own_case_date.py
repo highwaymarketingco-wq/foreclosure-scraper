@@ -10,7 +10,8 @@ TODAY = date(2026, 12, 22)
 
 
 def dv(*cases):
-    return {"divorce": {"case_count": len(cases),
+    return {"county_deed_ref": {"date": "1990-01-01"},   # acquired before every case (owner rule 2026-12-22)
+            "divorce": {"case_count": len(cases),
                         "cases": [{"filed_date": d, "parties": p, "role": "Plaintiff"} for d, p in cases]}}
 
 
@@ -45,7 +46,7 @@ def test_both_co_owners_as_the_two_parties_counts_even_among_several_people():
     owner = "BROWN WILLIAM M JR BROWN TAMMERA J"
     assert caption_case_agrees(owner, parties[2], parties)          # the two co-owners
     assert not caption_case_agrees(owner, parties[0], parties)      # one of two other William M.s
-    row = dv(("2025-01-05", parties[0]), ("2025-02-05", parties[1]), ("2021-07-16", parties[2]))
+    row = dv(("2025-01-05", parties[0]), ("2025-02-05", parties[1]), ("2022-07-16", parties[2]))   # inside the 5-year window
     assert _divorce_signal(row, TODAY, owner)[0] == "divorce"
     assert _divorce_signal(dv(("2025-01-05", parties[0]), ("2025-02-05", parties[1])), TODAY, owner) is None
 

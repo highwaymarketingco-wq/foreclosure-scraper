@@ -69,6 +69,7 @@ from typing import Any, Iterable, Optional
 VERSION = 1
 
 #: the owner's rule: a county-site check older than this is not a reason to call today
+from .tax_calendar import TAX_LEAD_MIN_COMPLETED_YEARS  # noqa: E402
 CHECK_MAX_AGE_DAYS = 30
 #: lane D: the sale must have been re-seen at its source this recently
 STATUS_RECHECK_MAX_DAYS = 7
@@ -104,6 +105,8 @@ UNMET_WORDS = {
     "tax_check_outdated_verifier": "the check was made by an older checker version with a known wrong-parcel defect",
     "tax_balance_de_minimis": "the confirmed balance is under $25 (a payment shortfall, not a problem to call about)",
     "tax_no_late_years": "the county site shows no completed late year",
+    "tax_under_two_years": "the county site shows one completed late year; a tax lead needs two "
+                           "(owner decision 2026-12-22; the NC/SC legal timeline is unconfirmed)",
     "sold_at_tax_sale": "the county site shows the parcel was sold at a tax sale",
     "in_bankruptcy": "a bankruptcy case or stay is on record for the owner",
     "owner_not_person": "the owner of record is a company, trust or other entity",
@@ -266,6 +269,8 @@ def tax_fact(row: Any, today: date) -> dict:
         out["status"] = "tax_balance_de_minimis"
     elif years < 1:
         out["status"] = "tax_no_late_years"
+    elif years < TAX_LEAD_MIN_COMPLETED_YEARS:
+        out["status"] = "tax_under_two_years"   # one completed late year: a watch-list row, not a lead
     elif out["age_days"] is None or out["age_days"] > CHECK_MAX_AGE_DAYS:
         out["status"] = "tax_check_old"
     else:
@@ -788,7 +793,8 @@ def rank(row: Any, lane: str, tax: dict, sale: Optional[dict]) -> int:
     if years is None and isinstance(fm.get("years_delinquent"), (int, float)):
         years = fm.get("years_delinquent")
     if years:
-        pts += delinq_ripeness_points(float(years), _g(row, "state")) if years >= 2 else 8   # 0-40
+        # 5 or more late years rank as 4: never above 2 to 4 for the extra years (owner, 2026-12-22)
+        pts += delinq_ripeness_points(float(min(years, 4)), _g(row, "state")) if years >= 2 else 8   # 0-40
     total = tax.get("total") if tax.get("status") == "confirmed" else (_num(fm.get("tax_arrears")) or 0)
     total = total or 0
     pts += 15 if total >= ARREARS_PRODUCTION_FILTER else 10 if total >= 5000 else 6 if total >= 1000 \

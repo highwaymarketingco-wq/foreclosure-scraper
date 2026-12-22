@@ -26,8 +26,15 @@ OWNER = "BYRD SANDRA D"
 AGREEING_CAPTION = "SANDRA D BYRD vs. ROBERT BYRD"
 
 
+ACQUIRED = {"county_deed_ref": {"date": "1995-06-01"}}   # the owner took title before every case below
+
+
 def _dv(*cases, count=None):
-    return {"divorce": {"state": "SC", "county": "Spartanburg",
+    # owner decision 2026-12-22: a divorce counts only when filed after the owner acquired the
+    # property, so every fixture carries an acquisition date (tests/test_owner_rules_2026_12_22.py
+    # covers the rule itself)
+    return {**ACQUIRED,
+            "divorce": {"state": "SC", "county": "Spartanburg",
                         "case_count": len(cases) if count is None else count, "cases": list(cases)}}
 
 
@@ -40,8 +47,10 @@ def test_recent_party_case_scores_full_weight():
     assert _divorce_signal(_dv(_case("2025-03-01")), TODAY, owner_name=OWNER) == ("divorce", "LIFE_EVENT", 12)
 
 
-def test_three_to_seven_years_scores_reduced_weight():
-    assert _divorce_signal(_dv(_case("2021-01-01")), TODAY, owner_name=OWNER) == ("divorce", "LIFE_EVENT", 6)
+def test_three_to_five_years_scores_reduced_weight():
+    # the window is 5 years (owner decision 2026-12-22; it was 7)
+    assert _divorce_signal(_dv(_case("2022-01-01")), TODAY, owner_name=OWNER) == ("divorce", "LIFE_EVENT", 6)
+    assert _divorce_signal(_dv(_case("2021-01-01")), TODAY, owner_name=OWNER) is None
 
 
 def test_decades_old_divorce_is_history_not_motivation():
@@ -65,7 +74,7 @@ def test_newest_party_case_decides_the_weight():
 
 def test_no_hit_missing_dates_and_unknown_role_handling():
     assert _divorce_signal({}, TODAY, owner_name=OWNER) is None
-    assert _divorce_signal({"divorce": {"case_count": 0, "cases": []}}, TODAY, owner_name=OWNER) is None
+    assert _divorce_signal({**ACQUIRED, "divorce": {"case_count": 0, "cases": []}}, TODAY, owner_name=OWNER) is None
     assert _divorce_signal(_dv({"role": "Plaintiff", "parties": AGREEING_CAPTION}), TODAY,
                            owner_name=OWNER) is None          # no filed_date
     no_role = {"case_number": "x", "filed_date": "2025-01-01", "parties": AGREEING_CAPTION}  # role unknown: kept
@@ -119,7 +128,8 @@ def test_a_different_first_name_is_not_this_test():
 
 
 def test_score_skips_the_divorce_signal_on_a_middle_initial_conflict():
-    d = {"divorce": {"case_count": 1, "cases": [{"filed_date": "2025-06-01", "role": "Defendant",
+    d = {**ACQUIRED,
+         "divorce": {"case_count": 1, "cases": [{"filed_date": "2025-06-01", "role": "Defendant",
                                                   "parties": "SANDRA LEE BYRD vs. ROBERT BYRD"}]}}
     assert _divorce_signal(d, TODAY, owner_name="BYRD SANDRA D") is None            # conflict: D vs LEE
     assert _divorce_signal(d, TODAY, owner_name="BYRD SANDRA L") == ("divorce", "LIFE_EVENT", 12)  # agrees: L vs LEE

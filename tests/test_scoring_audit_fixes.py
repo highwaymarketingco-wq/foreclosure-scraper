@@ -533,7 +533,10 @@ def test_f5_a_stack_of_two_needs_at_least_one_category_of_weight_15():
 # ===========================================================================
 # F6. Name-only matches count as full evidence
 # ===========================================================================
-_JAIL = {"state": "NC", "source": "DAC", "confidence": "name_only_low"}
+# county: a name match scores only in the property's or the owner's county (owner decision
+# 2026-12-22); L() rows are in Gaston
+_JAIL = {"state": "NC", "source": "DAC", "confidence": "name_only_low", "county": "Gaston"}
+_OWNED_SINCE = {"county_deed_ref": {"date": "2001-05-01"}}   # a divorce counts only after acquisition
 
 
 def test_f6_a_name_only_match_adds_score_but_cannot_complete_a_stack():
@@ -563,7 +566,8 @@ def test_f6_bankruptcy_and_court_divorce_are_name_only_and_a_resolved_parcel_is_
     # classification below, not about match correctness.
     dv = {"case_count": 1, "cases": [{"role": "Plaintiff", "filed_date": (TODAY - timedelta(days=100)).isoformat(),
                                        "parties": "SANDRA D BYRD vs. ROBERT BYRD"}]}
-    li = L(LT.TAX_LIEN, parcel="P600003", owner_name="BYRD SANDRA D", raw={"bankruptcy": dict(_BK), "divorce": dv})
+    li = L(LT.TAX_LIEN, parcel="P600003", owner_name="BYRD SANDRA D",
+           raw={"bankruptcy": dict(_BK), "divorce": dv, **_OWNED_SINCE})
     ds = ds_of(li)
     assert ds["evidence"] == {"bankruptcy": "name_only", "divorce": "name_only"}
     assert ds["stack"] == 1
@@ -577,8 +581,11 @@ def test_f6_hot_needs_a_record_linked_signal():
     inf = L(LT.DISTRESSED, source="counties_nc.distressed", parcel="P600006",       # keyword-derived: inferred
             raw=_hot_base(relationship_signal={"kind": "divorce", "keyword": "divorce decree"}))
     ds = ds_of(inf)
-    assert ds["stack"] == 2 and ds["record_linked"] is False               # two inferred categories DO stack ...
-    assert ds["tier"] == "WARM"                                            # ... but never reach HOT on that alone
+    # Since 2026-12-22 (owner decision) a divorce never qualifies a parcel that has no tax or
+    # title story, so the inferred divorce beside an inferred listing keyword is not counted at
+    # all: the row cannot stack on it, let alone reach HOT. BEFORE: stack 2, WARM.
+    assert "divorce" not in ds["signals"] and ds["stack"] == 1 and ds["tier"] != "HOT"
+    assert dsm.DIVORCE_HELD_NO_STORY in ds["held_signals"]
 
 
 def test_f6_a_probate_notice_is_a_record_unless_its_parcel_came_from_a_name_search():
@@ -596,7 +603,8 @@ def test_f6_nc_divorce_dates_in_the_us_format_are_read():
     us = (TODAY - timedelta(days=90)).strftime("%m/%d/%Y")
     dv = {"case_count": 1, "cases": [{"role": "Defendant", "filed_date": us,
                                        "parties": "SANDRA D BYRD vs. ROBERT BYRD"}]}
-    assert dsm._divorce_signal({"divorce": dv}, TODAY, owner_name="BYRD SANDRA D") == ("divorce", "LIFE_EVENT", 12)
+    assert dsm._divorce_signal({"divorce": dv, **_OWNED_SINCE}, TODAY,
+                               owner_name="BYRD SANDRA D") == ("divorce", "LIFE_EVENT", 12)
 
 
 def test_f6_incarceration_stops_counting_when_the_booking_says_released():

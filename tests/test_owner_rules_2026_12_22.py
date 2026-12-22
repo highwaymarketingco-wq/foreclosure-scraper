@@ -1,0 +1,264 @@
+"""The three owner decisions of 2026-12-22 (docs/DPA_LEAD_RULES.md 2.1, 2.8, Part 4; Part 7 items
+1, 2, 12, 14):
+
+  TAX      a tax lead needs 2 or more COMPLETED delinquent years; one year is a watch-list row
+           (tax_one_year_late) with no tax-lead score; 5 or more scores the same as 2 to 4 and
+           carries a caution; an unknown year count keeps its score.
+  PRISON   a prison or jail name match scores only when the record's county is the property's
+           county or the county of the owner's mailing address; no stored county = held.
+  DIVORCE  counts only when filed after the owner acquired the property, within 5 years, and
+           never qualifies a parcel that has no tax or title story.
+"""
+from __future__ import annotations
+
+from datetime import date
+
+import pytest
+
+from foreclosure_scraper import tax_ingest_guard as guard
+from foreclosure_scraper.call_ready import tax_fact
+from foreclosure_scraper.distress_score import (
+    DIVORCE_HELD_BEFORE_ACQUISITION, DIVORCE_HELD_NO_ACQUISITION, DIVORCE_HELD_NO_STORY,
+    TAX_CAUTION_TEXT, TAX_HELD_ONE_YEAR, _score_group, _signals_for, acquisition_date,
+    tax_years_standing,
+)
+from foreclosure_scraper.enrichment_amount_owed import promote_tax_owed_amount_owed
+from foreclosure_scraper.enrichment_lead_signals import _facet_signals
+from foreclosure_scraper.enrichment_tax_owed import enrich_tax_owed
+from foreclosure_scraper.models import Listing, ListingType
+from foreclosure_scraper.signal_freshness import (
+    INCARCERATION_HELD_NO_COUNTY, INCARCERATION_HELD_OTHER_COUNTY, incarceration_held_reason,
+)
+from foreclosure_scraper.tax_calendar import TAX_LEAD_MIN_COMPLETED_YEARS
+
+TODAY = date(2026, 12, 22)          # SC levy 2025 went late 2026-01-16; levy 2026 is not late yet
+ROLL = "counties_sc.qpaybill_delinquent_roll"      # a county roll: lists every unpaid year
+ADS = "counties_nc.nc_tax_lien_ads"                # a yearly newspaper list: one levy only
+
+
+def tax_row(years, source=ROLL, state="SC", county="Oconee", balance=2400.0, **raw):
+    # the same hand-made roll row tests/test_tax_not_yet_late.py uses, enriched the same way
+    r = {"qpaybill_roll": {"identification_no": "000-00-00-001", "balance_owed": balance,
+                           "years_unpaid": [str(y) for y in years], "all_unpaid_years": [str(y) for y in years]}}
+    r.update(raw)
+    li = Listing(source=source, source_url="http://x", listing_type=ListingType.TAX_LIEN,
+                 state=state, county=county, parcel_id="000-00-00-001", street_address="1 Main St",
+                 owner_name="DOE JOHN Q", judgment_amount=balance, raw=r)
+    enrich_tax_owed([li], today=TODAY)
+    promote_tax_owed_amount_owed([li])
+    return li
+
+
+def names(li):
+    return {n for n, _c, _w in _signals_for(li, today=TODAY)}
+
+
+# ---------------------------------------------------------------- tax
+def test_the_threshold_is_two_completed_years():
+    assert TAX_LEAD_MIN_COMPLETED_YEARS == 2
+
+
+@pytest.mark.parametrize("years,standing", [
+    ([2025], "one_year_late"), ([2024, 2025], "2_to_4_years"), ([2022, 2023, 2024, 2025], "2_to_4_years"),
+    ([2021, 2022, 2023, 2024, 2025], "5_plus_years"),
+])
+def test_standing_counts_completed_years(years, standing):
+    assert tax_years_standing(tax_row(years), TODAY)[0] == standing
+
+
+def test_the_current_levy_does_not_count_as_a_year():
+    # 2025 is late, 2026 is billed but not late: one completed year, not two
+    assert tax_years_standing(tax_row([2025, 2026]), TODAY) == ("one_year_late", 1)
+    assert tax_years_standing(tax_row([2026]), TODAY)[0] == "not_due"
+
+
+def test_one_completed_year_earns_no_tax_score_and_says_why():
+    li = tax_row([2025])
+    assert "tax_lien" not in names(li)
+    ds = _score_group([li], {}, TODAY)
+    assert TAX_HELD_ONE_YEAR in ds["held_signals"] and ds["tier"] == "COLD"
+    assert "recorded_debt" not in _facet_signals(li, TODAY)      # the tagger agrees with the scorer
+
+
+def test_two_years_scores_and_five_scores_the_same_with_a_caution():
+    two, five = tax_row([2024, 2025]), tax_row([2021, 2022, 2023, 2024, 2025], balance=30000.0,
+                                               calc={"as_is_value": 100000})
+    d2, d5 = _score_group([two], {}, TODAY), _score_group([five], {}, TODAY)
+    assert "tax_lien" in d2["signals"] and "tax_lien" in d5["signals"]
+    assert d5["score"] == d2["score"]                            # never above 2 to 4 for the extra years
+    assert d2["tax_years_late"] == 2 and "tax_caution" not in d2
+    assert d5["tax_years_late"] == 5
+    assert d5["tax_caution"] == {"text": TAX_CAUTION_TEXT, "arrears": 30000.0, "as_is_value": 100000,
+                                 "arrears_pct_of_value": 30.0, "debt_vs_value": "large"}
+
+
+def test_the_caution_has_no_ratio_when_a_figure_is_missing():
+    ds = _score_group([tax_row([2020, 2021, 2022, 2023, 2024, 2025])], {}, TODAY)
+    assert ds["tax_caution"] == {"text": TAX_CAUTION_TEXT}
+
+
+def test_an_unknown_year_count_keeps_its_score():
+    no_year = tax_row([])
+    assert tax_years_standing(no_year, TODAY) == ("years_unknown", None) and "tax_lien" in names(no_year)
+    # one year from a list that publishes one levy at a time: the row may owe more, so it is unknown
+    ad = tax_row([2025], source=ADS)
+    assert tax_years_standing(ad, TODAY) == ("years_unknown", None) and "tax_lien" in names(ad)
+
+
+def test_a_single_old_unpaid_year_is_not_called_one_year_late():
+    old = tax_row([2021])
+    assert tax_years_standing(old, TODAY) == ("years_unknown", None) and "tax_lien" in names(old)
+
+
+def test_a_county_site_reading_counts_for_any_source():
+    li = tax_row([2025], source=ADS)
+    li.raw["tax_owed"].update(basis="county_site_verified", years_delinquent=1, delinquent_years=[2025])
+    assert tax_years_standing(li, TODAY) == ("one_year_late", 1)
+
+
+def test_label_for_and_the_intake_guard():
+    assert guard.label_for(tax_row([2025]), TODAY) == ("tax_one_year_late", 1)
+    assert guard.label_for(tax_row([2026]), TODAY) == ("tax_bill_not_due", 0)
+    assert guard.label_for(tax_row([2024, 2025]), TODAY) is None
+    assert guard.label_for(tax_row([]), TODAY) is None
+    paid = tax_row([2025], verification=[{"signal": "tax_lien", "verdict": "stale"}])
+    assert guard.label_for(paid, TODAY) is None                  # found paid: not a watch-list row
+    rows = [tax_row([2025]).model_dump(mode="json"), tax_row([2024, 2025]).model_dump(mode="json")]
+    kept, info = guard.withhold(rows, TODAY, where="test")
+    assert [r["listing_type"] for r in kept] == ["tax_one_year_late", "tax_lien"]
+    assert kept[0]["raw"]["tax_label"]["was_type"] == "tax_lien" and info["one_year"] == {ROLL: 1}
+
+
+def test_a_relabelled_row_scores_nothing_and_comes_back_when_a_second_year_lands():
+    li = tax_row([2025])
+    li.raw["tax_label"] = guard.mark_block("tax_one_year_late", "tax_lien", 1, TODAY)
+    li.listing_type = ListingType.TAX_ONE_YEAR_LATE
+    assert names(li) == set() or "tax_lien" not in names(li)
+    assert guard.label_for(li, TODAY) == ("tax_one_year_late", 1)          # still right
+    li.raw["qpaybill_roll"].update(years_unpaid=["2024", "2025"], all_unpaid_years=["2024", "2025"])
+    enrich_tax_owed([li], today=TODAY)
+    assert guard.label_for(li, TODAY) is None                              # sync puts tax_lien back
+
+
+def test_call_ready_wants_two_completed_years():
+    def row(years):
+        by_year = {str(y): 900.0 for y in years}
+        return {"state": "NC", "county": "Burke", "parcel_id": "123-45", "listing_type": "tax_lien",
+                "source": ROLL, "raw": {"verification": [{
+                    "signal": "tax_lien", "verdict": "confirmed", "checked_at": "2026-12-20T00:00:00+00:00",
+                    "verifier": "x", "evidence": {"delinquent_by_year": by_year, "years_delinquent": len(years),
+                                                  "total_delinquent": 900.0 * len(years)}}]}}
+    one, two = tax_fact(row([2025]), TODAY), tax_fact(row([2024, 2025]), TODAY)
+    assert one["status"] in ("tax_under_two_years", "tax_check_other_parcel", "tax_check_outdated_verifier")
+    assert two["status"] != "tax_under_two_years"
+    assert one["years"] == 1 and two["years"] == 2
+
+
+# ---------------------------------------------------------------- prison / jail
+DAC = {"state": "NC", "source": "NC DAC offender search", "matched_name": "JOHN DOE",
+       "facility_type": "prison", "confidence": "name_only_low"}
+
+
+def inc_row(inc, county="Burke", mailing=None, **raw):
+    r = {"incarceration": inc}
+    if mailing:
+        r["owner_mailing"] = {"mailing": mailing, "mail_state": "NC"}
+    r.update(raw)
+    return Listing(source="test", source_url="http://x", state="NC", county=county, owner_name="DOE JOHN", raw=r)
+
+
+def test_a_stored_match_with_no_county_is_held():
+    li = inc_row(dict(DAC))
+    assert incarceration_held_reason(DAC, None, "Burke", "NC", None) == INCARCERATION_HELD_NO_COUNTY
+    assert "incarceration" not in names(li) and "incarceration" not in _facet_signals(li, TODAY)
+    assert INCARCERATION_HELD_NO_COUNTY in _score_group([li], {}, TODAY)["held_signals"]
+
+
+def test_the_record_county_must_be_the_propertys_or_the_owners():
+    assert "incarceration" in names(inc_row(dict(DAC, county="BURKE")))            # property county
+    assert "incarceration" in names(inc_row(dict(DAC, county="Burke County")))
+    other = inc_row(dict(DAC, county="Wake"))
+    assert "incarceration" not in names(other)
+    assert INCARCERATION_HELD_OTHER_COUNTY in _score_group([other], {}, TODAY)["held_signals"]
+    # any of several conviction counties counts
+    assert "incarceration" in names(inc_row(dict(DAC, county="Wake", counties=["Wake", "Burke"])))
+
+
+def test_the_owners_mailing_county_counts_too():
+    # 28607 lies in Watauga (_zip_to_county); the property is in Burke
+    li = inc_row(dict(DAC, county="Watauga"), mailing="12 OAK ST BOONE NC 28607")
+    assert "incarceration" in names(li)
+    assert "incarceration" not in names(inc_row(dict(DAC, county="Watauga"), mailing="12 OAK ST BOONE NC"))
+
+
+def test_a_jail_roster_names_its_own_county_and_middle_name_agreement_still_counts():
+    jail = {"state": "NC", "source": "Burke County jail roster", "matched_name": "JOHN DOE", "confidence": "name_only_low"}
+    booking = {"county": "Burke", "release_status": "in_custody"}
+    assert "incarceration" in names(inc_row(jail, jail_booking=booking))                       # same county
+    assert "incarceration" not in names(inc_row(jail, county="Wake", jail_booking=booking))    # another county
+    agreed = dict(jail, confidence="middle_corroborated")
+    assert "incarceration" in names(inc_row(agreed, county="Wake", jail_booking=booking))      # as before
+
+
+def test_a_federal_match_has_no_county_and_is_held():
+    bop = {"source": "BOP inmate locator", "matched_name": "JOHN DOE", "state": "FEDERAL",
+           "facility_type": "federal_prison", "confidence": "name_only_low"}
+    assert "incarceration" not in names(inc_row(bop))
+
+
+# ---------------------------------------------------------------- divorce
+OWNER = "BYRD SANDRA D"
+
+
+def dv_row(filed, acquired=None, tax_years=None, **raw):
+    r = {"divorce": {"case_count": 1, "cases": [{"filed_date": filed, "role": "Defendant",
+                                                  "parties": "SANDRA D BYRD vs. ROBERT BYRD"}]}}
+    if acquired:
+        r["county_deed_ref"] = {"date": acquired}
+    if tax_years is not None:
+        r["qpaybill_roll"] = {"identification_no": "9-9", "balance_owed": 2400.0,
+                              "years_unpaid": [str(y) for y in tax_years],
+                              "all_unpaid_years": [str(y) for y in tax_years]}
+    r.update(raw)
+    li = Listing(source=ROLL if tax_years is not None else "test", source_url="http://x",
+                 listing_type=ListingType.TAX_LIEN if tax_years is not None else ListingType.DISTRESSED,
+                 state="SC", county="Oconee", parcel_id="9-9", owner_name=OWNER,
+                 judgment_amount=2400.0 if tax_years is not None else None, raw=r)
+    if tax_years is not None:
+        enrich_tax_owed([li], today=TODAY)
+        promote_tax_owed_amount_owed([li])
+    return li
+
+
+def test_acquisition_date_is_the_newest_deed_or_sale_date():
+    r = {"gis": {"last_sale": {"date": "2010-05-01"}}, "county_deed_ref": {"date": "2015-03-02"},
+         "deed_chain": {"transfers": [{"date": "2001-01-01"}, {"date": "03/04/2018"}]}}
+    assert acquisition_date(r) == date(2018, 3, 4)
+    assert acquisition_date({}) is None
+
+
+def test_a_divorce_with_no_acquisition_date_is_held_not_guessed():
+    li = dv_row("2025-06-01", tax_years=[2024, 2025])
+    ds = _score_group([li], {}, TODAY)
+    assert "divorce" not in ds["signals"] and DIVORCE_HELD_NO_ACQUISITION in ds["held_signals"]
+
+
+def test_a_divorce_filed_before_the_owner_acquired_the_property_does_not_count():
+    ds = _score_group([dv_row("2025-06-01", acquired="2026-02-01", tax_years=[2024, 2025])], {}, TODAY)
+    assert "divorce" not in ds["signals"] and DIVORCE_HELD_BEFORE_ACQUISITION in ds["held_signals"]
+
+
+def test_a_divorce_after_acquisition_within_five_years_counts_beside_a_tax_story():
+    ds = _score_group([dv_row("2025-06-01", acquired="2012-02-01", tax_years=[2024, 2025])], {}, TODAY)
+    assert {"divorce", "tax_lien"} <= set(ds["signals"])
+    old = _score_group([dv_row("2021-06-01", acquired="2012-02-01", tax_years=[2024, 2025])], {}, TODAY)
+    assert "divorce" not in old["signals"]                       # 5.5 years: outside the window
+
+
+def test_a_divorce_alone_never_qualifies_a_parcel():
+    ds = _score_group([dv_row("2025-06-01", acquired="2012-02-01")], {}, TODAY)
+    assert "divorce" not in ds["signals"] and ds["tier"] == "COLD"
+    assert DIVORCE_HELD_NO_STORY in ds["held_signals"]
+    # a one-year tax row is not a story either
+    ds = _score_group([dv_row("2025-06-01", acquired="2012-02-01", tax_years=[2025])], {}, TODAY)
+    assert "divorce" not in ds["signals"] and DIVORCE_HELD_NO_STORY in ds["held_signals"]

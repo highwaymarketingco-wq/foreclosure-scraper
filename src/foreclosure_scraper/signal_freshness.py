@@ -239,6 +239,63 @@ def incarceration_active(incarceration: Any, jail_booking: Any,
     return not custody_ended(jail_booking, today)
 
 
+#: OWNER DECISION 2026-12-22 (docs/DPA_LEAD_RULES.md Part 4, Part 7 item 14): a prison or jail
+#: name match counts only when the record's county (conviction or commitment county for a state
+#: prison, booking county for a jail) is the property's county or the county of the owner's
+#: mailing address. A match stored with no county is held. A match whose middle name agrees
+#: with the owner's (confidence middle_corroborated, the jail lane's existing test) still
+#: counts. A federal record has no county, so it is held.
+INCARCERATION_HELD_NO_COUNTY = "incarceration: the stored match has no county"
+INCARCERATION_HELD_OTHER_COUNTY = "incarceration: the record's county is not the property's or the owner's"
+_JAIL_SOURCE_COUNTY_RE = re.compile(r"^(.*?)\s+county jail roster\s*$", re.I)
+_ZIP_RE = re.compile(r"\b(\d{5})(?:-\d{4})?\s*$")
+
+
+def norm_county(v: Any) -> str:
+    return re.sub(r"[^a-z]", "", re.sub(r"\bcounty\b", "", str(v or "").lower()))
+
+
+def incarceration_record_counties(incarceration: Any, jail_booking: Any) -> set[str]:
+    """Every county the stored match names (normalised): the block's `county` / `counties`, the
+    jail roster's own county, the booking's county."""
+    inc = incarceration if isinstance(incarceration, dict) else {}
+    jb = jail_booking if isinstance(jail_booking, dict) else {}
+    out = {norm_county(inc.get("county"))}
+    out |= {norm_county(c) for c in (inc.get("counties") or []) if isinstance(inc.get("counties"), list)}
+    m = _JAIL_SOURCE_COUNTY_RE.match(str(inc.get("source") or ""))
+    if m:
+        out.add(norm_county(m.group(1)))
+        out.add(norm_county(jb.get("county")))
+    return out - {""}
+
+
+def owner_counties(property_county: Any, property_state: Any, owner_mailing: Any) -> set[str]:
+    """The property's county and, when the mailing address ends in a ZIP that lies in one NC/SC
+    county, that county (_zip_to_county; a ZIP that spans counties adds nothing)."""
+    out = {norm_county(property_county)}
+    om = owner_mailing if isinstance(owner_mailing, dict) else {"mailing": owner_mailing}
+    out.add(norm_county(om.get("mail_county") or om.get("county")))
+    m = _ZIP_RE.search(str(om.get("mailing") or ""))
+    if m:
+        from ._zip_to_county import county_for_zip
+        st = str(om.get("mail_state") or property_state or "").upper()
+        out.add(norm_county(county_for_zip(m.group(1), st) if st in ("NC", "SC") else None))
+    return out - {""}
+
+
+def incarceration_held_reason(incarceration: Any, jail_booking: Any, property_county: Any,
+                              property_state: Any, owner_mailing: Any) -> Optional[str]:
+    """Why an active prison or jail flag earns nothing, else None."""
+    for b in (incarceration, jail_booking):
+        if isinstance(b, dict) and str(b.get("confidence") or "").startswith("middle_corroborated"):
+            return None
+    rec = incarceration_record_counties(incarceration, jail_booking)
+    if not rec:
+        return INCARCERATION_HELD_NO_COUNTY
+    return None if rec & owner_counties(property_county, property_state, owner_mailing) \
+        else INCARCERATION_HELD_OTHER_COUNTY
+
+
 # HEIRS / ESTATE OF / EST OF in an owner name says a death. `TRUST` (a living trust is ordinary
 # estate planning) and a bare `ESTATE` ("ACME REAL ESTATE HOLDINGS LLC") do not (audit F13).
 _DEATH_NAME_RE = re.compile(r"\bHEIRS?\b|\bEST(?:ATE)?\s+OF\b", re.I)

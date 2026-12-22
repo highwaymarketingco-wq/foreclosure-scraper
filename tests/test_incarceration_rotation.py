@@ -467,7 +467,7 @@ def test_stamp_alone_scores_nothing_and_a_match_still_scores_legal_8():
     stamped.raw["incarceration_check"] = {"checked_at": NOW.isoformat(), "result": "no_match"}
     assert not [s for s in _signals_for(stamped) if s[0] == "incarceration"]
     hit = _lead(2)
-    hit.raw["incarceration"] = {"confidence": "name_only_low"}
+    hit.raw["incarceration"] = {"confidence": "name_only_low", "county": hit.county}   # county rule, 2026-12-22
     assert ("incarceration", "LEGAL", 8) in _signals_for(hit)
 
 

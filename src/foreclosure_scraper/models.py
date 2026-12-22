@@ -227,6 +227,13 @@ class ListingType(str, Enum):
     FORECLOSURE_SALE = "foreclosure_sale"
     TAX_SALE = "tax_sale"
     TAX_LIEN = "tax_lien"
+    # Not leads (owner decision 2026-12-22, docs/DPA_LEAD_RULES.md 2.1: a tax lead needs 2 or
+    # more COMPLETED delinquent years). The record is kept; scripts/tax_label_sync.py moves a
+    # row between these and tax_lien as its year count changes, and nothing scores them.
+    # TAX_BILL_NOT_DUE: the only unpaid bill is the current one, before the state's late date.
+    # TAX_ONE_YEAR_LATE: exactly one completed late year. A watch list.
+    TAX_BILL_NOT_DUE = "tax_bill_not_due"
+    TAX_ONE_YEAR_LATE = "tax_one_year_late"
     LIS_PENDENS = "lis_pendens"
     BANKRUPTCY = "bankruptcy"   # federal BK filing — a debtor-name distress signal, NOT a property listing
     REO = "reo"

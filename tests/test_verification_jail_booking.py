@@ -566,10 +566,12 @@ def _listing(inc_source="Cherokee County jail roster", verification=None, jail=T
     if jail:
         raw["jail_booking"] = _stamp()
     if inc_source is not None:
-        raw["incarceration"] = {"state": "SC", "source": inc_source,
+        # county: a match scores only in the property's or the owner's county (2026-12-22)
+        raw["incarceration"] = {"state": "SC", "source": inc_source, "county": "Cherokee",
                                 "matched_name": "PATRICK TESTOWNER"}
     elif jail:
-        raw["incarceration"] = {"state": "SC", "matched_name": "PATRICK TESTOWNER"}  # legacy
+        raw["incarceration"] = {"state": "SC", "matched_name": "PATRICK TESTOWNER",
+                                "county": "Cherokee"}  # legacy
     if verification is not None:
         raw["verification"] = verification
     return Listing(source="counties_sc.placeholder", source_url="http://x", state="SC",

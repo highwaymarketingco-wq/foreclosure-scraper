@@ -483,6 +483,35 @@ scoring, not descriptions of current code.
 
 ---
 
+## Owner decisions, 2026-12-22 (what the code now encodes)
+
+These are the owner's choices, made after reading this document. They are not statements of
+NC or SC law. Where a number depends on how either state enforces a tax debt, the legal
+timeline is **unconfirmed with counsel** (Part 6 items 1 and 13) and the number may change.
+
+1. **Tax lead = 2 or more completed delinquent years** ("Let's stick to 2+ years overdue").
+   A levy year counts once its bill is past the state's late date (NC January 6, SC January 16
+   of the following year). The threshold is the owner's decision; the NC/SC legal timeline is
+   unconfirmed. One completed year is a watch-list row (`tax_one_year_late`), a bill not yet
+   late is `tax_bill_not_due`; neither scores. A row whose year count cannot be determined
+   keeps its state. 2 to 4 years is the best band; 5 or more still qualifies, earns nothing
+   extra, and shows the caution "check equity and occupancy" with the arrears set against the
+   as-is value where both exist. Code: `tax_calendar.TAX_LEAD_MIN_COMPLETED_YEARS`,
+   `distress_score.tax_years_standing`, `tax_ingest_guard.label_for`, `call_ready.tax_fact`,
+   `scripts/tax_label_sync.py`. The one-year part is switched on per source list
+   (`distress_score.YEAR_ENUMERATING_SOURCES`, `TAX_ONE_YEAR_RULE`): it applies only to sources
+   confirmed to list every unpaid year.
+2. **Prison or jail match: the county must agree.** A name match scores only when the record's
+   county (county of conviction for NC DAC, offense county for SC DOC, booking county for a
+   jail) is the property's county or the county of the owner's mailing address. A stored match
+   with no county is held. A jail booking whose middle name agrees with the owner's still
+   counts. Federal records carry no county and stay held. Age, birth year and middle name are
+   stored and not used for scoring. Code: `signal_freshness.incarceration_held_reason`.
+3. **Divorce counts only when filed after the owner acquired the property, within 5 years**,
+   and it is a modifier: it never qualifies a parcel with no tax or title story. A row with no
+   acquisition date is held, not guessed. Code: `distress_score._divorce_signal`,
+   `distress_score.acquisition_date`, `_STORY_SIGNALS`.
+
 ## Where this differs from, or adds to, the companion playbook
 
 - **Checkpoint 1 hard stop.** The triage sheet prints "Low equity **or** more

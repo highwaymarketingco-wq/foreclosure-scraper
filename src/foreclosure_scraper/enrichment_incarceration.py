@@ -161,6 +161,130 @@ def _blocked_response(r) -> bool:
     return getattr(r, "status_code", 200) in _BLOCK_STATUS
 
 
+# ---- what the record says beyond the name (owner decision 2026-12-22) -----------------------
+# A name match scores only when the record's county is the property's county or the county of
+# the owner's mailing address (signal_freshness.incarceration_held_reason). Field survey, live
+# 2026-12-22:
+#   NC DAC  results row: Middle Name, Birth Date, Age. Offender page (one more GET): one
+#           "County Of Conviction" per sentence, "Inmate Status", "Admission Date".
+#   SC DOC  search JSON: mname, age (offenseCounty and dateOfBirth are null there). Detail
+#           (inmateDetails.do?id=<type><id>) is a PDF whose offense table has a COUNTY column.
+#   BOP     nameMiddle, age, facility. No county of any kind.
+# Stored on the match: county (the newest sentence's), counties (all), middle_name, birth_year,
+# age, inmate_status, county_checked_at. Middle name, birth year and age are stored, not scored.
+_TD = re.compile(r"<td[^>]*>(.*?)</td>", re.S | re.I)
+_DAC_ROW = re.compile(r"<tr[^>]*>\s*<td[^>]*>\s*<a[^>]*href=\"([^\"]*offenderID=\d+[^\"]*)\"[^>]*>.*?</tr>", re.S | re.I)
+_DAC_COUNTY = re.compile(r"County Of Conviction:\s*</b>\s*</td>\s*<td[^>]*>\s*([^<]*?)\s*</td>", re.I)
+_DAC_STATUS = re.compile(r"Inmate Status:\s*</b>\s*</td>\s*<td[^>]*>\s*([^<]*?)\s*</td>", re.I)
+_SCDC_OFFENSE = re.compile(r"\s\d+\s+\d+\s+\d+\s+([A-Z][A-Z .'-]*?)\s+\d{2}/\d{2}/\d{4}\b")
+SCDC_DETAIL_URL = "https://public.doc.state.sc.us/scdc-public/inmateDetails.do"
+
+
+def _clean(v) -> str:
+    return re.sub(r"\s+", " ", re.sub(r"<[^>]+>|&nbsp;", " ", str(v or ""))).strip()
+
+
+def _distinct(vals) -> list[str]:
+    out: list[str] = []
+    for v in vals:
+        v = _clean(v).title()
+        if v and v not in out:
+            out.append(v)
+    return out
+
+
+def _year_of(v) -> Optional[int]:
+    m = re.search(r"\b(19|20)\d{2}\b", str(v or ""))
+    return int(m.group(0)) if m else None
+
+
+def _int(v) -> Optional[int]:
+    m = re.search(r"\d+", str(v or ""))
+    return int(m.group(0)) if m else None
+
+
+def dac_row_fields(html: str) -> dict:
+    """Middle name, birth year, age and the offender-page link from the ONE results row."""
+    m = _DAC_ROW.search(html or "")
+    if not m:
+        return {}
+    cells = [_clean(c) for c in _TD.findall(m.group(0))]
+    # number, last, suffix, first, middle, gender, race, birth date, age
+    out = {"detail_href": m.group(1).replace("&amp;", "&")}
+    if len(cells) >= 9:
+        out.update(middle_name=cells[4] or None, birth_year=_year_of(cells[7]), age=_int(cells[8]))
+    return out
+
+
+def dac_detail_fields(html: str) -> dict:
+    """Counties of conviction (newest sentence first, as the page lists them) and inmate status."""
+    counties = _distinct(_DAC_COUNTY.findall(html or ""))
+    st = _DAC_STATUS.search(html or "")
+    return {"county": counties[0] if counties else None, "counties": counties,
+            "inmate_status": _clean(st.group(1)).upper() if st else None}
+
+
+def scdc_pdf_counties(pdf_bytes: bytes) -> list[str]:
+    """The COUNTY column of the detail PDF's offense table. [] when the PDF cannot be read."""
+    try:
+        import io
+        import pypdf
+        text = "\n".join((pg.extract_text() or "") for pg in pypdf.PdfReader(io.BytesIO(pdf_bytes)).pages)
+    except Exception:
+        return []
+    lines, got, on = text.splitlines(), [], False
+    for ln in lines:
+        up = ln.upper()
+        if "COUNTY" in up and "OFFENSE" in up and "START DATE" in up:
+            on = True
+            continue
+        if on:
+            if up.strip().startswith("ESCAPES"):
+                break
+            m = _SCDC_OFFENSE.search(ln)
+            if m:
+                got.append(m.group(1))
+    return _distinct(got)
+
+
+async def _dac_extra(http: httpx.AsyncClient, list_html: str, base: str) -> dict:
+    """The stored extras for a NC match. Never raises: a failed second request leaves the
+    county out, and the match is then held, not scored."""
+    out = dac_row_fields(list_html)
+    href = out.pop("detail_href", None)
+    if href:
+        try:
+            await asyncio.sleep(float(os.environ.get("INCARCERATION_DETAIL_DELAY", "0.6")))
+            r = await http.get(str(httpx.URL(base).join(href)), timeout=25.0,
+                               headers={"User-Agent": "Mozilla/5.0"})
+            if r.status_code == 200 and "County Of Conviction" in r.text:
+                out.update(dac_detail_fields(r.text))
+                out["county_checked_at"] = datetime.now(timezone.utc).isoformat()
+        except Exception:
+            pass
+    return {k: v for k, v in out.items() if v not in (None, [], "")}
+
+
+async def _scdc_extra(http: httpx.AsyncClient, rec: dict) -> dict:
+    """The stored extras for a SC match (see _dac_extra)."""
+    out = {"middle_name": str(rec.get("mname") or "").strip() or None, "age": _int(rec.get("age")),
+           "birth_year": _year_of(rec.get("dateOfBirth"))}
+    rid = f"{rec.get('scdcIdType') or ''}{rec.get('scdcId') or ''}"
+    if rid.strip():
+        try:
+            await asyncio.sleep(float(os.environ.get("INCARCERATION_DETAIL_DELAY", "0.6")))
+            r = await http.get(SCDC_DETAIL_URL, params={"id": rid}, timeout=40.0,
+                               headers={"User-Agent": "Mozilla/5.0"})
+            if r.status_code == 200 and "pdf" in str(r.headers.get("content-type") or "").lower():
+                counties = scdc_pdf_counties(r.content)
+                if counties:
+                    out.update(county=counties[0], counties=counties,
+                               county_checked_at=datetime.now(timezone.utc).isoformat())
+        except Exception:
+            pass
+    return {k: v for k, v in out.items() if v not in (None, [], "")}
+
+
 async def _dac_lookup(http: httpx.AsyncClient, last: str, first: str) -> _Lookup:
     """Search NC DAC by name; a match needs the same last+first on EXACTLY ONE row."""
     params = {"method": "list", "searchLastName": last, "searchFirstName": first}
@@ -193,7 +317,8 @@ async def _dac_lookup(http: httpx.AsyncClient, last: str, first: str) -> _Lookup
     # makes cross-row contamination impossible, so the name match is reliable.
     max_results = int(os.environ.get("INCARCERATION_MAX_RESULTS", "1"))
     if has_last and has_first and 1 <= n_results <= max_results:
-        return _Lookup(match={"state": "NC", "source": DAC_SOURCE,
+        extra = await _dac_extra(http, html, str(getattr(r, "url", "") or DAC_URL)) if n_results == 1 else {}
+        return _Lookup(match={**extra, "state": "NC", "source": DAC_SOURCE,
                               "matched_name": f"{first} {last}", "results": n_results,
                               # NC DAC is the state prison system — never a
                               # county jail (see enrichment_jail_bookings.py)
@@ -342,7 +467,8 @@ async def _scdc_lookup(http: httpx.AsyncClient, last: str, first: str) -> _Looku
     max_results = int(os.environ.get("INCARCERATION_MAX_RESULTS", "1"))
     if 1 <= len(exact) <= max_results:
         rec = exact[0]
-        return _Lookup(match={"state": "SC", "source": SCDC_SOURCE,
+        extra = await _scdc_extra(http, rec) if len(exact) == 1 else {}
+        return _Lookup(match={**extra, "state": "SC", "source": SCDC_SOURCE,
                               "matched_name": f"{first} {last}", "results": len(exact),
                               "scdc_id": str(rec.get("scdcId") or "").strip() or None,
                               # SC DOC (SCDC) is the state prison system.

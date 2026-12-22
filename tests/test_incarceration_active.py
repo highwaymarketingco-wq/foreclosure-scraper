@@ -27,8 +27,10 @@ from foreclosure_scraper.signal_freshness import (
 TODAY = date(2026, 10, 5)
 JAIL_INC = {"state": "NC", "source": "Henderson County jail roster",
             "matched_name": "RUSSELL HUDSON", "confidence": "name_only_low"}
+# county: owner decision 2026-12-22, a prison match scores only when the record's county is the
+# property's or the owner's (tests/test_owner_rules_2026_12_22.py covers the rule itself)
 DAC_INC = {"state": "NC", "source": inc.DAC_SOURCE, "matched_name": "RUSSELL HUDSON",
-           "confidence": "name_only_low"}
+           "confidence": "name_only_low", "county": "Henderson"}
 ENDED = {"release_status": "released_or_transferred"}
 IN_CUSTODY = {"release_status": "in_custody"}
 
@@ -188,7 +190,8 @@ async def test_federal_match_replaces_a_jail_flag(monkeypatch):
     li = _li({"incarceration": dict(JAIL_INC), "jail_booking": dict(ENDED)})
     await bop.enrich_bop_federal([li])
     assert li.raw["incarceration"]["source"] == bop.BOP_SOURCE
-    assert _scored(li)
+    # a federal record has no county, so it is held (owner decision 2026-12-22): replaced, not scored
+    assert not _scored(li)
 
 
 @pytest.mark.asyncio

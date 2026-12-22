@@ -77,6 +77,16 @@ COUNTY_RULES: dict[tuple[str, str], DueRule] = {
 _YEAR_MIN, _YEAR_MAX = 1990, 2100
 
 
+#: OWNER DECISION 2026-12-22: "Let's stick to 2+ years overdue." A row is a tax lead only with
+#: this many COMPLETED delinquent years (a levy year counts once its bill is past the state's
+#: late date: NC January 6, SC January 16 of the next year). Source of the rule:
+#: docs/DPA_LEAD_RULES.md 2.1 and Part 7 items 1 and 2. The number is the owner's choice. How
+#: long NC and SC actually take from delinquency to enforcement is NOT confirmed with counsel
+#: (lead rules Part 6 items 1 and 13), so do not read this as a statement of either state's law.
+TAX_LEAD_MIN_COMPLETED_YEARS = 2
+#: 5 or more completed years still qualifies but carries a caution and earns nothing extra.
+TAX_CAUTION_YEARS = 5
+
 def _county_key(county: Optional[str]) -> str:
     return (county or "").replace(" County", "").strip().title()
 

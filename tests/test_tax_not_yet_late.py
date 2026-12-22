@@ -53,13 +53,17 @@ def test_only_a_current_bill_earns_no_tax_credit():
 
 
 def test_an_older_unpaid_year_keeps_the_credit():
-    li = _row([2025, 2026])
+    # two completed late years (2024, 2025) beside the current bill: owner decision 2026-12-22,
+    # a tax lead needs two (one late year no longer keeps the credit; test_owner_rules_2026_12_22)
+    li = _row([2024, 2025, 2026])
     assert not ds.tax_not_yet_late(li, TODAY)
     assert "tax_not_yet_late" not in li.raw
     names = _names(li)
     assert "tax_lien" in names and "recorded_debt" in names
-    assert li.raw["tax_owed"]["years_delinquent"] == 1
+    assert li.raw["tax_owed"]["years_delinquent"] == 2
     assert li.raw["tax_owed"]["not_yet_late_years"] == [2026]
+    one = _row([2025, 2026])
+    assert not ds.tax_not_yet_late(one, TODAY) and "tax_lien" not in _names(one)
 
 
 def test_the_rule_ends_on_the_delinquent_date():
@@ -73,7 +77,7 @@ def test_the_rule_ends_on_the_delinquent_date():
 def test_a_standing_tax_sale_roll_row_follows_the_same_rule():
     li = _row([2026], lt=ListingType.TAX_SALE)
     assert "tax_sale" not in _names(li)
-    li = _row([2025, 2026], lt=ListingType.TAX_SALE)
+    li = _row([2024, 2025, 2026], lt=ListingType.TAX_SALE)
     assert "tax_sale" in _names(li)
 
 
