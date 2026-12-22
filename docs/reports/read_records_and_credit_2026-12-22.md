@@ -918,3 +918,192 @@ gaining a first score or a verdict list.
   read directly next time. Not done: it changes the stored format.
 - The central board was not sampled, because the Mac is at its memory limit. The estimate
   assumes it runs on a VM-class machine against that machine's board.
+
+---
+
+# Scoring pass on VM3: whole board minus the two held tax sources
+
+Run on VM3's own board with `scripts/score_board_streaming.py`, Greenville layer and Greenwood
+left out (261,599 rows with the other rows on their parcels). 723,645 rows scored in 22
+minutes and 692,720 written in 10 minutes, at 2.5 GB peak memory. Undo file and the log of
+every tier move are in `data/undo/` on VM3.
+
+Each score written now carries one added field, `distress_stack.scored_on` (the day it was
+computed). The dashboard and the Python readers pick named fields out of a score and ignore
+the rest; a test covers the Python side.
+
+## The hand-check was not clean, and what I did about it
+
+Two classes of row were wrong after the first run. Both are now held by the pass (the stored
+score is kept and the row is counted), with tests, and the affected rows on VM3 were put back
+from the undo file (1,686 rows).
+
+- **A paid or refuted verdict that expired.** A row checked in October and found paid (or the
+  claim found wrong) had its tax signal switched off. Those verdicts last 30 days. Nothing
+  re-checked the row, the verdict lapsed, and a fresh score brought the tax signal back:
+  1,598 rows, 1,149 of them moved COLD to WARM and 4 to HOT. 602 of the COLD to WARM ones are
+  also marked as dropped from their source list. Time passing does not un-pay a bill, so the
+  pass now keeps the stored score on these rows; they need a re-check, not a tier.
+- **Price cuts.** 88 rows would have lost a price-cut signal the pass cannot compute. Held.
+
+This second class I had flagged as a limit; the first I had not anticipated. It is how the
+pipeline's own scorer treats an expired verdict, so a full pipeline run would do the same.
+
+## Tiers before and after (the 723,645 rows scored)
+
+| Tier | Stored before | On the board after |
+|---|---|---|
+| none (unscored) | 193,456 | 2,051 |
+| COLD | 453,159 | 639,038 |
+| WARM | 76,905 | 82,377 |
+| HOT | 125 | 180 |
+
+Movement as the run computed it (before the 1,686 rows were put back):
+
+| Stored | Scored | Rows |
+|---|---|---|
+| COLD | COLD | 438,284 |
+| none | COLD | 189,977 |
+| WARM | WARM | 67,025 |
+| COLD | WARM | 14,867 |
+| WARM | COLD | 9,819 |
+| none | WARM | 3,467 |
+| HOT | HOT | 103 |
+| WARM | HOT | 61 |
+| HOT | COLD | 15 |
+| none | HOT | 12 |
+| COLD | HOT | 8 |
+| HOT | WARM | 7 |
+
+Other counts: verdicts were attached to 301,720 rows; 230,977 scores were confirmed unchanged
+and got only the date; 27,739 rows share a key with rows that get a different result and were
+left alone; 3,186 more (512 keys) were refused by the patch path as weak keys. A second full
+dry run after the restore finds nothing left to write except those.
+
+**Why rows moved COLD to WARM (14,867):** a vacant-lot signal added since October 6,726; same
+signals with a confirming verdict or a changed equity test 3,358; recorded debt added 1,172;
+a name-only prison match added 1,118 (1,239 counting those with another new signal); tax
+signals 1,221 (of which the expired-verdict rows, now put back).
+
+**Why rows moved WARM to COLD (9,819):** 7,295 carry a live paid or refuted verdict that
+removed the tax signal; the rest are sale dates that have passed, or the same signals with a
+changed equity test.
+
+## Hand-check: 20 rows COLD to WARM
+
+| Judgment | Rows |
+|---|---|
+| Sound: a confirming verdict raised the score (tax 4, code enforcement 1) | 5 |
+| Sound: a real signal added since October (vacant lot 6, recorded debt 3, probate deed 1) | 10 |
+| Wrong: expired paid verdict (now held and put back) | 2 |
+| Rests on a name-only prison match (the owner's open decision) | 2 |
+| Same signals, score 12 to 20, no verdict: follows from the absentee rule, not checked further | 1 |
+
+## Hand-check: 10 rows WARM to COLD
+
+| Judgment | Rows |
+|---|---|
+| Sound: a live paid verdict removed the tax signal | 7 |
+| Sound: the sale date has passed | 1 |
+| Same or higher score but COLD: a score of 28 needs the equity test, which these two lis pendens rows no longer pass; not checked further | 2 |
+
+## Every row that newly scores HOT (81 in the run; 77 stand)
+
+Rows 1 to 4 below with a stale or refuted tax verdict are the four expired-verdict rows; they
+were put back to COLD. Where they come from: 39 are Rutherford wildfire-area tax rows (tax
+lien, vacant lot, often an estate), 18 are SC lien-registry rows, and the rest are single
+rows from tax, heir, foreclosure and listing sources. 8 of the 81 list a name-only prison
+match among their signals; none lists a divorce.
+
+| # | From | Source | County | Parcel | Score | Signals | Verdicts |
+|---|---|---|---|---|---|---|---|
+| 1 | COLD | arcgis_distress.spartanburg_city_tax_sale | Spartanburg SC | 7-08-15-019.00 | 30 | distressed_condition, recorded_debt, tax_sale, vacant_lot | tax_lien stale |
+| 2 | COLD | buncombe_delinquent_tax | Buncombe NC | 966970693900000 | 36 | distressed_condition, recorded_debt, tax_lien | comps confirmed, elderly_disabled refuted, tax_lien stale |
+| 3 | COLD | buncombe_delinquent_tax | Buncombe NC | 969692593900000 | 38 | recorded_debt, tax_lien, vacant_lot | comps confirmed, tax_lien refuted |
+| 4 | COLD | buncombe_delinquent_tax | Buncombe NC | 972391705200000 | 42 | tax_lien, vacant_lot | comps confirmed, tax_lien refuted |
+| 5 | COLD | rutherford_wildfire_tax | Rutherford NC | 1610932994 | 40 | estate_lead, probate_deed, recorded_debt, tax_lien | comps unconfirmed, heir_roll confirmed |
+| 6 | COLD | rutherford_wildfire_tax | Rutherford NC | 1620638260 | 40 | estate_lead, probate_deed, recorded_debt, tax_lien | comps unconfirmed, heir_roll confirmed |
+| 7 | COLD | sc_dew_lien_registry | Horry SC | 35209030350 | 30 | recorded_debt, tax_lien, vacant_lot | none |
+| 8 | COLD | zillow_foreclosures | Pickens SC | 4180-00-49-9912 | 27 | recorded_debt, reo | divorce wall |
+| 9 | none | rutherford_wildfire_tax | Rutherford NC | 1614206883 | 58 | estate_lead, probate_deed, recorded_debt, tax_lien, vacant_lot | comps unconfirmed, heir_roll confirmed |
+| 10 | none | rutherford_wildfire_tax | Rutherford NC | 1614206371 | 58 | estate_lead, probate_deed, recorded_debt, tax_lien, vacant_lot | comps unconfirmed, heir_roll confirmed |
+| 11 | none | rutherford_wildfire_tax | Rutherford NC | 1614520007 | 58 | estate_lead, probate_deed, recorded_debt, tax_lien, vacant_lot | heir_roll confirmed |
+| 12 | none | rutherford_wildfire_tax | Rutherford NC | 1529649770 | 48 | probate_deed, recorded_debt, tax_lien, tax_sale | comps unconfirmed, tax_lien unconfirmed |
+| 13 | none | rutherford_wildfire_tax | Rutherford NC | 1646923900 | 38 | recorded_debt, tax_lien, tax_sale, vacant_lot | comps confirmed, tax_lien unconfirmed |
+| 14 | none | rutherford_wildfire_tax | Rutherford NC | 1549063741 | 46 | incarceration, recorded_debt, tax_lien, tax_sale, vacant_lot | comps unconfirmed, tax_lien unconfirmed |
+| 15 | none | rutherford_wildfire_tax | Rutherford NC | 1547731240 | 38 | recorded_debt, tax_lien, tax_sale, vacant_lot | comps unconfirmed, tax_lien unconfirmed |
+| 16 | none | rutherford_wildfire_tax | Rutherford NC | 1675357530 | 46 | incarceration, recorded_debt, tax_lien, tax_sale, vacant_lot | comps confirmed |
+| 17 | none | rutherford_wildfire_tax | Rutherford NC | 1614756944 | 40 | estate_lead, probate_deed, recorded_debt, tax_lien | comps confirmed, heir_roll confirmed |
+| 18 | none | rutherford_wildfire_tax | Rutherford NC | 1614369805 | 48 | estate_lead, probate_deed, recorded_debt, tax_lien | comps refuted, heir_roll confirmed |
+| 19 | none | rutherford_wildfire_tax | Rutherford NC | 1614722953 | 48 | estate_lead, probate_deed, recorded_debt, tax_lien | comps confirmed, heir_roll confirmed |
+| 20 | none | rutherford_wildfire_tax | Rutherford NC | 1623543186 | 40 | estate_lead, probate_deed, recorded_debt, tax_lien | comps confirmed, heir_roll confirmed |
+| 21 | WARM | state_contamination.nc_ust_incidents | Rutherford NC | 1211693 | 50 | probate_deed, recorded_debt, vacant_lot | comps confirmed |
+| 22 | WARM | mcdowell_probate | McDowell NC | 078101499315 | 36 | distressed_condition, estate_lead, probate_deed | none |
+| 23 | WARM | nc_county_pdf_delinquent_tax | McDowell NC | 065800349904 | 52 | probate, probate_deed, tax_lien | none |
+| 24 | WARM | nc_county_pdf_delinquent_tax | McDowell NC | 065800349904 | 52 | probate, probate_deed, tax_lien | none |
+| 25 | WARM | nc_county_pdf_delinquent_tax | McDowell NC | 172300714173 | 48 | probate_deed, tax_lien | none |
+| 26 | WARM | nc_heir_estate_parcels | Rutherford NC | 1663233488 | 48 | estate_lead, incarceration, probate_deed, recorded_debt | comps unconfirmed, heir_roll unconfirmed |
+| 27 | WARM | nc_heir_estate_parcels | Rutherford NC | 1578655824 | 50 | estate_lead, probate_deed, recorded_debt, vacant_lot | comps stale, heir_roll confirmed |
+| 28 | WARM | rutherford_wildfire_tax | Rutherford NC | 0644810264 | 38 | recorded_debt, tax_lien, tax_sale, vacant_lot | comps confirmed, tax_lien unconfirmed |
+| 29 | WARM | rutherford_wildfire_tax | Rutherford NC | 1612917427 | 38 | recorded_debt, tax_lien, tax_sale, vacant_lot | comps unconfirmed, tax_lien unconfirmed |
+| 30 | WARM | rutherford_wildfire_tax | Rutherford NC | 1529649770 | 48 | probate_deed, recorded_debt, tax_lien, tax_sale | comps unconfirmed, tax_lien unconfirmed |
+| 31 | WARM | rutherford_wildfire_tax | Rutherford NC | 1576054362 | 38 | recorded_debt, tax_lien, tax_sale, vacant_lot | comps stale, tax_lien unconfirmed |
+| 32 | WARM | rutherford_wildfire_tax | Rutherford NC | 0663737680 | 38 | distressed, distressed_condition, recorded_debt, tax_lien | comps confirmed, tax_lien unconfirmed |
+| 33 | WARM | rutherford_wildfire_tax | Rutherford NC | 1646923900 | 38 | recorded_debt, tax_lien, tax_sale, vacant_lot | comps confirmed, tax_lien unconfirmed |
+| 34 | WARM | rutherford_wildfire_tax | Rutherford NC | 1656020369 | 38 | recorded_debt, tax_lien, tax_sale, vacant_lot | comps stale, tax_lien unconfirmed |
+| 35 | WARM | rutherford_wildfire_tax | Rutherford NC | 0663882661 | 38 | recorded_debt, tax_lien, tax_sale, vacant_lot | comps unconfirmed, tax_lien unconfirmed |
+| 36 | WARM | rutherford_wildfire_tax | Rutherford NC | 1518298185 | 66 | distressed, distressed_condition, estate_lead, incarceration, probate_deed, recorded_debt, tax_lien | comps confirmed, jail_booking confirmed, tax_lien unconfirmed |
+| 37 | WARM | rutherford_wildfire_tax | Rutherford NC | 1549063741 | 46 | incarceration, recorded_debt, tax_lien, tax_sale, vacant_lot | comps unconfirmed, tax_lien unconfirmed |
+| 38 | WARM | rutherford_wildfire_tax | Rutherford NC | 1549064633 | 46 | incarceration, recorded_debt, tax_lien, tax_sale, vacant_lot | comps unconfirmed, tax_lien unconfirmed |
+| 39 | WARM | rutherford_wildfire_tax | Rutherford NC | 1547731240 | 38 | recorded_debt, tax_lien, tax_sale, vacant_lot | comps unconfirmed, tax_lien unconfirmed |
+| 40 | WARM | rutherford_wildfire_tax | Rutherford NC | 1557301459 | 48 | estate_lead, probate_deed, recorded_debt, tax_lien | comps confirmed, heir_roll confirmed, tax_lien unconfirmed |
+| 41 | WARM | rutherford_wildfire_tax | Rutherford NC | 1610730796 | 58 | estate_lead, probate_deed, recorded_debt, tax_lien, vacant_lot | comps unconfirmed, heir_roll confirmed, tax_lien unconfirmed |
+| 42 | WARM | rutherford_wildfire_tax | Rutherford NC | 1630009223 | 58 | estate_lead, probate_deed, recorded_debt, tax_lien, vacant_lot | comps unconfirmed, heir_roll confirmed, tax_lien unconfirmed |
+| 43 | WARM | rutherford_wildfire_tax | Rutherford NC | 1610524239 | 58 | estate_lead, probate_deed, recorded_debt, tax_lien, vacant_lot | comps unconfirmed, heir_roll confirmed, tax_lien unconfirmed |
+| 44 | WARM | rutherford_wildfire_tax | Rutherford NC | 1610443146 | 48 | estate_lead, probate_deed, recorded_debt, tax_lien | comps unconfirmed, heir_roll confirmed, tax_lien unconfirmed |
+| 45 | WARM | rutherford_wildfire_tax | Rutherford NC | 1620019018 | 58 | estate_lead, probate_deed, recorded_debt, tax_lien, vacant_lot | comps unconfirmed, heir_roll confirmed, tax_lien unconfirmed |
+| 46 | WARM | rutherford_wildfire_tax | Rutherford NC | 1620015083 | 58 | estate_lead, probate_deed, recorded_debt, tax_lien, vacant_lot | comps unconfirmed, heir_roll confirmed, tax_lien unconfirmed |
+| 47 | WARM | rutherford_wildfire_tax | Rutherford NC | 1610556509 | 58 | estate_lead, probate_deed, recorded_debt, tax_lien, vacant_lot | comps unconfirmed, heir_roll confirmed, tax_lien unconfirmed |
+| 48 | WARM | rutherford_wildfire_tax | Rutherford NC | 1611451875 | 40 | estate_lead, probate_deed, recorded_debt, tax_lien | comps confirmed, heir_roll confirmed, tax_lien unconfirmed |
+| 49 | WARM | rutherford_wildfire_tax | Rutherford NC | 0652951237 | 58 | estate_lead, probate_deed, recorded_debt, tax_lien, vacant_lot | comps unconfirmed, heir_roll confirmed, tax_lien unconfirmed |
+| 50 | WARM | rutherford_wildfire_tax | Rutherford NC | 1666720143 | 58 | estate_lead, probate_deed, recorded_debt, tax_lien, vacant_lot | comps confirmed, heir_roll confirmed, tax_lien unconfirmed |
+| 51 | WARM | rutherford_wildfire_tax | Rutherford NC | 0652462402 | 66 | estate_lead, incarceration, probate_deed, recorded_debt, tax_lien, vacant_lot | comps unconfirmed, heir_roll confirmed, tax_lien unconfirmed |
+| 52 | WARM | rutherford_wildfire_tax | Rutherford NC | 1509971879 | 48 | estate_lead, probate_deed, recorded_debt, tax_lien | comps confirmed, heir_roll confirmed, tax_lien unconfirmed |
+| 53 | WARM | qpaybill_delinquent_roll | Spartanburg SC | 7-12-15-092.00 | 36 | distressed_condition, recorded_debt, tax_sale | tax_lien confirmed |
+| 54 | WARM | qpaybill_delinquent_roll | Spartanburg SC | 2-42-00-034.02 | 38 | recorded_debt, tax_sale, vacant_lot | divorce wall, tax_lien stale |
+| 55 | WARM | sc_dew_lien_registry | Horry SC | 38409040003 | 42 | recorded_debt, tax_lien, vacant_lot | lien_registry_wall wall |
+| 56 | WARM | sc_dew_lien_registry | Spartanburg SC | 1-17-00-033.15 | 38 | recorded_debt, tax_lien, vacant_lot | lien_registry_wall wall |
+| 57 | WARM | sc_dew_lien_registry | Spartanburg SC | 5-37-00-019.27 | 42 | recorded_debt, tax_lien, vacant_lot | lien_registry_wall wall |
+| 58 | WARM | sc_dew_lien_registry | Spartanburg SC | 2-15-00-007.10 | 38 | recorded_debt, tax_lien, vacant_lot | lien_registry_wall wall |
+| 59 | WARM | sc_dew_lien_registry | Spartanburg SC | 5-37-11-003.00 | 30 | recorded_debt, tax_lien, vacant_lot | lien_registry_wall wall |
+| 60 | WARM | sc_dew_lien_registry | Spartanburg SC | 5-16-00-078.01 | 36 | distressed_condition, recorded_debt, tax_lien | lien_registry_wall wall |
+| 61 | WARM | sc_dew_lien_registry | Spartanburg SC | 3-33-03-012.03 | 38 | recorded_debt, tax_lien, vacant_lot | lien_registry_wall wall |
+| 62 | WARM | sc_dew_lien_registry | Spartanburg SC | 7-11-15-066.00 | 44 | recorded_debt, storm_damage, tax_lien | lien_registry_wall wall |
+| 63 | WARM | sc_dew_lien_registry | Spartanburg SC | 2-52-00-001.23 | 28 | distressed_condition, recorded_debt, tax_lien | lien_registry_wall wall |
+| 64 | WARM | sc_dew_lien_registry | Spartanburg SC | 5-30-00-088.47 | 30 | recorded_debt, tax_lien, vacant_lot | lien_registry_wall wall |
+| 65 | WARM | sc_dew_lien_registry | Spartanburg SC | 2-44-00-630.00 | 36 | distressed_condition, incarceration, recorded_debt, tax_lien | lien_registry_wall wall |
+| 66 | WARM | sc_dew_lien_registry | Spartanburg SC | 9-07-00-070.42 | 30 | recorded_debt, tax_lien, vacant_lot | lien_registry_wall wall |
+| 67 | WARM | sc_dew_lien_registry | Spartanburg SC | 5-41-00-026.00 | 38 | recorded_debt, tax_lien, vacant_lot | lien_registry_wall wall |
+| 68 | WARM | sc_dew_lien_registry | Spartanburg SC | 7-10-09-007.00 | 28 | distressed_condition, recorded_debt, tax_lien | lien_registry_wall wall |
+| 69 | WARM | sc_dew_lien_registry | Spartanburg SC | 5-20-11-097.00 | 38 | recorded_debt, tax_lien, vacant_lot | lien_registry_wall wall |
+| 70 | WARM | sc_dew_lien_registry | Spartanburg SC | 7-17-11-035.00 | 36 | distressed_condition, recorded_debt, tax_lien | lien_registry_wall wall |
+| 71 | WARM | sc_dew_lien_registry | Spartanburg SC | 1-07-04-050.00 | 38 | recorded_debt, tax_lien, vacant_lot | lien_registry_wall wall |
+| 72 | WARM | distressed | Lincoln NC | 3623132332 | 50 | distressed, distressed_condition, estate_lead, probate_deed, recorded_debt | comps confirmed |
+| 73 | WARM | distressed | Pickens SC | 4183-00-55-5268 | 34 | distressed, distressed_condition, recorded_debt, tax_lien, tax_lien_chronic | tax_lien unconfirmed |
+| 74 | WARM | distressed | Rutherford NC | 0663737680 | 38 | distressed, distressed_condition, recorded_debt, tax_lien | comps confirmed, tax_lien unconfirmed |
+| 75 | WARM | foreclosure_dot_com | Anderson SC | 1221001015 | 38 | distressed_condition, foreclosure_sale, recorded_debt | none |
+| 76 | WARM | foreclosure_dot_com | Spartanburg SC | 618634063646 | 52 | foreclosure_sale, recorded_debt, vacant_lot | tax_lien unconfirmed |
+| 77 | WARM | nc_upset_bids | Rutherford NC | 1612917427 | 38 | recorded_debt, tax_lien, tax_sale, vacant_lot | comps unconfirmed |
+| 78 | WARM | nc_upset_bids | Rutherford NC | 1529649770 | 48 | probate_deed, recorded_debt, tax_lien, tax_sale | comps unconfirmed, tax_lien unconfirmed |
+| 79 | WARM | usda_properties | Union SC | 027-00-00-008 000 | 35 | recorded_debt, reo | tax_lien unconfirmed |
+| 80 | WARM | zillow_foreclosures | Lincoln NC | 3645584839 | 44 | distressed_condition, lis_pendens, recorded_debt | comps stale |
+| 81 | WARM | gannett_obituaries | Rutherford NC | 1602145 | 40 | probate_deed, probate_notice, recorded_debt | comps confirmed |
+
+## Not done yet
+
+VM1 and the central board are not touched. Two things worth deciding first:
+
+- 1,239 rows reached WARM with a name-only prison match among the new signals. If the owner
+  adopts the second-field rule they drop back.
+- The 1,606 held rows need a tax re-check; the January tax verification pass would cover the
+  South Carolina ones.

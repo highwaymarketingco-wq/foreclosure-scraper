@@ -26,6 +26,8 @@ LIMITS, counted in the output:
   * the patch path addresses rows by key. Rows that share a key are patched together, which is
     right when they get the same result (a parcel's rows share one stack) and is refused here
     when they do not.
+  * a stored score is kept, and the row counted as held, when the new score would bring back a
+    signal that an expired 'stale' or 'refuted' verdict governs (the row needs a re-check).
   * a parcel whose rows are all sold has its stack removed by the scorer; a patch cannot delete
     a key, so those rows are left alone and counted.
 
@@ -67,6 +69,33 @@ def core(stack):
     if not isinstance(stack, dict):
         return stack
     return {k: v for k, v in stack.items() if k != SCORED_ON}
+
+
+def held_reason(old_ds, new_ds, verification, today: date):
+    """Why this pass must NOT replace a stored score, or None.
+
+    Found by reading moved rows after the first whole-board run (VM3, 2026-12-22):
+      * price_cut: the stored score has it and the new one cannot (no previous snapshot here),
+        so writing would delete a real signal;
+      * expired verdict: the row has a 'stale' or 'refuted' verdict (bill paid, claim wrong)
+        whose life has run out without a re-check, and the new score brings back a signal that
+        verdict governs. Time passing does not un-pay a bill; the row needs a re-check, not a
+        tier."""
+    if not isinstance(old_ds, dict) or not isinstance(new_ds, dict):
+        return None
+    old_s, new_s = set(old_ds.get("signals") or []), set(new_ds.get("signals") or [])
+    if "price_cut" in old_s - new_s:
+        return "would lose a price-cut signal this pass cannot compute"
+    back = new_s - old_s
+    if back:
+        day = today.isoformat()
+        for r in verification or []:
+            if not isinstance(r, dict) or r.get("verdict") not in ("stale", "refuted"):
+                continue
+            exp = str(r.get("expires_at") or "")[:10]
+            if exp and exp < day and back & {str(g).split(":")[0] for g in (r.get("governs") or [])}:
+                return "a paid or refuted verdict expired without a re-check"
+    return None
 
 
 def rss_mb() -> float:
@@ -239,6 +268,10 @@ def main(argv=None) -> int:
                     default=str) + "\n")
             if new_ds is None and old_ds is not None:
                 c["left alone: every row on the parcel is sold (the scorer removes the stack)"] += 1
+                continue
+            why = held_reason(old_ds, new_ds, new_ver, today)
+            if why:
+                c["held, stored score kept: " + why] += 1
                 continue
             if same_score and new_ver == old_ver and (dated or new_ds is None):
                 c["unchanged"] += 1

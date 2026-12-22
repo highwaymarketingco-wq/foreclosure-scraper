@@ -67,3 +67,24 @@ def test_readers_ignore_the_added_scored_on_field():
     score_board([li], previous_path=Path("/nonexistent"), today=date(2026, 12, 22))
     assert li.raw["distress_stack"]["tier"] in ("HOT", "WARM", "COLD")
     assert sbs.SCORED_ON not in li.raw["distress_stack"]             # a re-score is a fresh stack
+
+
+def test_a_stored_score_is_held_when_an_expired_paid_verdict_would_let_the_signal_back():
+    from datetime import date
+    today = date(2026, 12, 22)
+    old = {"tier": "COLD", "signals": []}
+    new = {"tier": "WARM", "signals": ["recorded_debt", "tax_sale"]}
+    ver = [{"signal": "tax_lien", "verdict": "stale", "expires_at": "2026-11-07T00:00:00+00:00",
+            "governs": ["tax_lien:property_tax", "tax_sale:property_tax", "recorded_debt:tax"]}]
+    assert "expired" in sbs.held_reason(old, new, ver, today)
+    live = [{**ver[0], "expires_at": "2027-01-07T00:00:00+00:00"}]
+    assert sbs.held_reason(old, new, live, today) is None                     # a live verdict: the scorer handles it
+    assert sbs.held_reason(old, {"tier": "WARM", "signals": ["vacant_lot"]}, ver, today) is None   # not governed
+    assert sbs.held_reason(old, new, [{**ver[0], "verdict": "confirmed"}], today) is None
+    assert sbs.held_reason(None, new, ver, today) is None                     # a first score is not held
+
+
+def test_a_stored_score_is_held_when_it_would_lose_a_price_cut():
+    from datetime import date
+    old = {"tier": "WARM", "signals": ["price_cut", "stale_on_market"]}
+    assert "price-cut" in sbs.held_reason(old, {"tier": "COLD", "signals": ["stale_on_market"]}, [], date(2026, 12, 22))
