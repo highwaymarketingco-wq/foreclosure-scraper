@@ -8,36 +8,50 @@
   "unconfirmed": 42,
   "wall": 0
  },
- "generated_at": "2026-12-22T18:29:15Z",
+ "generated_at": "2026-12-22T20:09:55Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-22T18:29:14Z",
+  "at": "2026-12-22T20:09:54Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
   "recheck_only": false,
   "requests": {
    "errors": {
-    "www.courtlistener.com": 30
+    "registerofdeeds.buncombenc.gov": 6,
+    "roster:legacyweb.randolphcountync.gov": 1,
+    "www.courtlistener.com": 25
    },
    "requests": {
-    "www.courtlistener.com": 105
+    "devsvcs.gastonianc.gov": 224,
+    "gis.buncombecounty.org": 5,
+    "gis.gastoncountync.gov": 28,
+    "gis.lincolncountync.gov": 1,
+    "gisweb.hendersoncountync.gov": 1,
+    "registerofdeeds.buncombenc.gov": 6,
+    "roster:": 1,
+    "roster:legacyweb.randolphcountync.gov": 1,
+    "roster:pickens-so-sc.zuercherportal.com": 1,
+    "services.nconemap.gov": 50,
+    "services1.arcgis.com": 53,
+    "www.courtlistener.com": 72
    }
   },
   "result": {
-   "budget_stop": 2
+   "checked": 50,
+   "unconfirmed": 50
   },
-  "seconds": 5434,
+  "seconds": 5412,
   "selection": {
    "applies": 5652,
    "due_new": 38,
    "due_retry": 44,
-   "due_ttl": 1525,
+   "due_ttl": 1616,
    "due_version": 629,
    "not_due_retry": 4,
-   "not_due_ttl": 3412,
+   "not_due_ttl": 3321,
    "same_property_queued": 3
   },
   "source": null,
@@ -49,17 +63,17 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 6664543,
+   "bytes": 6664544,
    "file": "000.json",
    "rows": 5870,
-   "sha256": "849e1fe19eca2a32bc4d227fff41f99efbab58b63b468f98be9a97ba96a0a74a"
+   "sha256": "86b64334ff50dcb655d3c95211003fa9d568907ef01e96def5b9d80a0014a05d"
   },
   {
    "bucket": 1,
    "bytes": 6965487,
    "file": "001.json",
    "rows": 6117,
-   "sha256": "2a8cc89f38b6cc62bfa85fcd789a6b526a0deb0e8997d2108ee98d9168500353"
+   "sha256": "7038e1a319a49638a9b09ed799bf73f7aa3ba7fbd15fae05733f7f2fae8d6e57"
   }
  ],
  "signal": "code_enforcement",

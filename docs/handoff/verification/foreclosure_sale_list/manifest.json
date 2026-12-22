@@ -1,35 +1,50 @@
 {
  "buckets": 1,
  "counts": {
-  "confirmed": 382,
+  "confirmed": 398,
   "refuted": 0,
-  "rows": 484,
+  "rows": 500,
   "stale": 23,
   "unconfirmed": 79,
   "wall": 0
  },
- "generated_at": "2026-12-22T18:29:26Z",
+ "generated_at": "2026-12-22T20:10:06Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-22T18:29:26Z",
+  "at": "2026-12-22T20:10:06Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
   "recheck_only": false,
   "requests": {
    "errors": {
-    "www.courtlistener.com": 30
+    "registerofdeeds.buncombenc.gov": 6,
+    "roster:legacyweb.randolphcountync.gov": 1,
+    "www.courtlistener.com": 25
    },
    "requests": {
-    "www.courtlistener.com": 105
+    "devsvcs.gastonianc.gov": 224,
+    "gis.buncombecounty.org": 5,
+    "gis.gastoncountync.gov": 28,
+    "gis.lincolncountync.gov": 1,
+    "gisweb.hendersoncountync.gov": 1,
+    "registerofdeeds.buncombenc.gov": 6,
+    "roster:": 1,
+    "roster:legacyweb.randolphcountync.gov": 1,
+    "roster:pickens-so-sc.zuercherportal.com": 1,
+    "services.nconemap.gov": 50,
+    "services1.arcgis.com": 53,
+    "www.courtlistener.com": 72
    }
   },
   "result": {
-   "budget_stop": 1
+   "checked": 50,
+   "confirmed": 16,
+   "unconfirmed": 34
   },
-  "seconds": 5434,
+  "seconds": 5412,
   "selection": {
    "applies": 575,
    "due_new": 93,
@@ -42,16 +57,16 @@
   "source": null,
   "tier": null
  },
- "rows": 484,
+ "rows": 500,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 618821,
+   "bytes": 635105,
    "file": "000.json",
-   "rows": 484,
-   "sha256": "b839212f8f4368382c3024014a030f166d826e4a843ef36ed7ce29028041b0e5"
+   "rows": 500,
+   "sha256": "e3c7cc4f53707cd6fd63f87015001a5d552f00e0b599ed3aad1e59c3abc752ff"
   }
  ],
  "signal": "foreclosure_sale_list",

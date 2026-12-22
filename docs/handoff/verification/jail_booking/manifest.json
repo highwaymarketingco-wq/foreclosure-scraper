@@ -3,55 +3,70 @@
  "counts": {
   "confirmed": 824,
   "refuted": 25,
-  "rows": 1530,
+  "rows": 1531,
   "stale": 313,
-  "unconfirmed": 366,
+  "unconfirmed": 367,
   "wall": 0
  },
- "generated_at": "2026-12-22T18:29:30Z",
+ "generated_at": "2026-12-22T20:10:10Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-22T18:29:30Z",
+  "at": "2026-12-22T20:10:10Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
   "recheck_only": false,
   "requests": {
    "errors": {
-    "www.courtlistener.com": 30
+    "registerofdeeds.buncombenc.gov": 6,
+    "roster:legacyweb.randolphcountync.gov": 1,
+    "www.courtlistener.com": 25
    },
    "requests": {
-    "www.courtlistener.com": 105
+    "devsvcs.gastonianc.gov": 224,
+    "gis.buncombecounty.org": 5,
+    "gis.gastoncountync.gov": 28,
+    "gis.lincolncountync.gov": 1,
+    "gisweb.hendersoncountync.gov": 1,
+    "registerofdeeds.buncombenc.gov": 6,
+    "roster:": 1,
+    "roster:legacyweb.randolphcountync.gov": 1,
+    "roster:pickens-so-sc.zuercherportal.com": 1,
+    "services.nconemap.gov": 50,
+    "services1.arcgis.com": 53,
+    "www.courtlistener.com": 72
    }
   },
   "result": {
-   "budget_stop": 1
+   "budget_stop": 1,
+   "checked": 5,
+   "unconfirmed": 5
   },
-  "seconds": 5434,
+  "seconds": 5412,
   "selection": {
-   "applies": 1105,
+   "applies": 1103,
    "due_new": 15,
-   "due_retry": 199,
-   "due_ttl": 314,
+   "due_retry": 198,
+   "due_ttl": 318,
    "not_due_retry": 130,
-   "not_due_ttl": 447,
+   "not_due_ttl": 442,
    "same_property_queued": 1
   },
   "source": null,
   "tier": null
  },
- "rows": 1530,
+ "rows": 1531,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 2389746,
+   "bytes": 2390963,
    "file": "000.json",
-   "rows": 1530,
-   "sha256": "77ffa4a8c1702de66afe655ece04154f85ce21938ccd3683abedbd3276d43426"
+   "rows": 1531,
+   "sha256": "cc297807a85f8e90c2bc79353d92ba482c450ff5778d2b5a62c85e7e1f91d241"
   }
  ],
  "signal": "jail_booking",
