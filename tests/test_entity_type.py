@@ -37,6 +37,17 @@ from foreclosure_scraper.models import Listing, ListingType
     ("ESTATE OF JOHN SMITH", "estate"),
     ("SMITH JOHN HEIRS", "estate"),
     ("SMITH JOHN LIFE ESTATE", "individual"),      # a living person's interest, not a decedent's estate
+    # A bare ESTATE token collides with business names (audit 2026-12-22:
+    # 1,387/13,607 DPA item-1 false positives were REAL ESTATE companies).
+    # "ESTATE OF <name>" is unambiguous and always wins, even over an LLC
+    # suffix; a bare ESTATE next to REAL, or in an otherwise entity-reading
+    # name, is not a decedent's estate.
+    ("CANTRELL REAL ESTATE HOLDINGS", "entity"),
+    ("JADE REAL ESTATE AND DEVELOPMENT CO INC", "entity"),
+    ("FORESTAR USA REAL ESTATE GRO", "individual"),  # not "estate": no LLC/INC marker, but REAL ESTATE rules it out
+    ("ESTATE SALES CO", "entity"),
+    ("ESTATE OF JOHN SMITH LLC", "estate"),
+    ("PINE ESTATES HOA", "individual"),            # plural ESTATES never matches the ESTATE marker
     ("LINCOLN COUNTY", "government"),
     ("CITY OF SPARTANBURG", "government"),
     ("TOWN OF MOUNT PLEASANT", "government"),

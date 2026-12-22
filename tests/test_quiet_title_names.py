@@ -15,6 +15,20 @@ def test_roll_markers_heirs_and_estate():
     assert roll_markers(None) == []
 
 
+def test_roll_markers_real_estate_and_entity_names_are_not_estate_wording():
+    # audit 2026-12-22: 1,387/13,607 DPA item-1 false positives were REAL
+    # ESTATE companies -- a bare ESTATE word next to REAL, or inside an
+    # otherwise entity-reading name, is a business, not a decedent's estate.
+    assert roll_markers("CANTRELL REAL ESTATE HOLDINGS") == []
+    assert roll_markers("JADE REAL ESTATE AND DEVELOPMENT CO INC") == []
+    assert roll_markers("FORESTAR USA REAL ESTATE GRO") == []
+    assert roll_markers("ESTATE SALES CO") == []
+    # "ESTATE OF" is unambiguous and always wins, even over an LLC suffix.
+    assert roll_markers("ESTATE OF JOHN Q TESTER LLC") == ["ESTATE OF"]
+    # plural ESTATES (a subdivision name) never matches the ESTATE marker.
+    assert roll_markers("PINE ESTATES HOA") == []
+
+
 def test_parse_indexed_register_form():
     p = parse_indexed("TESTER, ANNA MARIE")
     assert (p.last, p.first, p.middles) == ("TESTER", "ANNA", ["MARIE"])

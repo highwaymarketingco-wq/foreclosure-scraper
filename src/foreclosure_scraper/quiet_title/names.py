@@ -42,8 +42,16 @@ def roll_markers(owner: Optional[str]) -> list[str]:
     out: list[str] = []
     for rx, word in _MARKERS:
         if rx.search(s) and word not in out:
-            if word == "ESTATE" and "ESTATE OF" in out:
-                continue
+            if word == "ESTATE":
+                if "ESTATE OF" in out:
+                    continue
+                # A bare ESTATE word collides with business names -- "REAL
+                # ESTATE ...", "... ESTATE SALES CO" -- that have nothing to
+                # do with a decedent's estate (audit 2026-12-22: 1,387/13,607
+                # DPA item-1 false positives were REAL ESTATE companies).
+                # "ESTATE OF <name>" above is unambiguous and always counts.
+                if re.search(r"\bREAL\s+ESTATE\b", s) or _ENTITY.search(s):
+                    continue
             out.append(word)
     return out
 

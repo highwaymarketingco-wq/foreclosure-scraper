@@ -168,8 +168,21 @@ def classify_entity_type(name: Optional[str]) -> str:
     # estate -- same exception enrichment_sc_phone.owner_is_non_person applies.
     live_toks = [t for i, t in enumerate(toks)
                  if not (t == "ESTATE" and i > 0 and toks[i - 1] == "LIFE")]
-    if _ESTATE_MARKERS & set(live_toks):
+    live_set = set(live_toks)
+    if (_ESTATE_MARKERS - {"ESTATE"}) & live_set:
         return "estate"
+    if "ESTATE" in live_set:
+        # A bare ESTATE token is weak alone -- "REAL ESTATE ...", "... ESTATE
+        # SALES CO", "... ESTATE PLANNING LLC" are businesses, not a decedent's
+        # estate (audit 2026-12-22: 1,387/13,607 DPA item-1 false positives
+        # were REAL ESTATE companies). "ESTATE OF <name>" is unambiguous and
+        # always counts, even if the name otherwise reads as an entity.
+        is_estate_of = any(t == "OF" and i > 0 and live_toks[i - 1] == "ESTATE"
+                            for i, t in enumerate(live_toks))
+        is_real_estate = any(t == "ESTATE" and i > 0 and live_toks[i - 1] == "REAL"
+                              for i, t in enumerate(live_toks))
+        if is_estate_of or not (is_real_estate or is_entity(name)):
+            return "estate"
 
     raw_upper = str(name or "").upper()
     if (tokset & _GOV_TOKENS) or _GOV_OF_RE.search(raw_upper) or (tokset & _GOV_ENTITY_MARKERS):
