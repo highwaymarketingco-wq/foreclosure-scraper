@@ -32,8 +32,31 @@ sweep() {   # $1 source slug, $2 max rows, $3 budget seconds
   "$PY" scripts/verification_sweep.py --signal tax_lien --source "$1" --max-rows "$2" --budget-s "$3" 2>&1 \
     | grep -a "^tax_lien: this run\|^requests:\|Traceback\|Error" | cut -c1-600
 }
+# RE-CHECK QUEUE (2026-12-22). var/tax_recheck_keys.txt holds ledger keys, one per line, of rows
+# whose "paid" or "not owed" tax verdict expired without a re-check (the scoring pass keeps
+# their stored score and lists them: scripts/score_board_streaming.py --held-out). Each round
+# takes the first RC_ROWS keys, re-checks exactly those entries (verification_recheck.py), and
+# drops them from the file, so a key is fetched once. The two held sources are not in it.
+QUEUE="$ROOT/var/tax_recheck_keys.txt"
+RC_ROWS="${TAX_RECHECK_ROWS:-400}"
+recheck() {
+  [ -s "$QUEUE" ] || return 0
+  head -n "$RC_ROWS" "$QUEUE" > "$QUEUE.batch"
+  echo "$(date -u +%FT%TZ) re-check: $(wc -l < "$QUEUE.batch") keys, $(wc -l < "$QUEUE") in the queue" >> "$LOG"
+  "$PY" scripts/verification_recheck.py --signal tax_lien --keys-file "$QUEUE.batch" --budget-s 2400 > "$QUEUE.out" 2>&1
+  rc=$?
+  grep -av "^20[0-9][0-9]-" "$QUEUE.out" | tail -12 | cut -c1-400 >> "$LOG"
+  if [ "$rc" -ne 0 ]; then      # a failed run checked nothing: keep its keys, and do not spin on them
+    echo "$(date -u +%FT%TZ) re-check failed (exit $rc): keys kept, queue paused for 1 h" >> "$LOG"
+    sleep 3600; return 0
+  fi
+  tail -n +"$((RC_ROWS + 1))" "$QUEUE" > "$QUEUE.rest" && mv "$QUEUE.rest" "$QUEUE"
+}
 empty=0
 while true; do
+  [ -f "$STOP" ] && { echo "$(date -u +%FT%TZ) stop file present, exiting" >> "$LOG"; exit 0; }
+  recheck
+  [ -s "$QUEUE" ] && empty=0
   [ -f "$STOP" ] && { echo "$(date -u +%FT%TZ) stop file present, exiting" >> "$LOG"; exit 0; }
   # one county after the other: a single round would fill its cap with Greenville alone
   # GREENVILLE HELD UNTIL 2027-01-16 (2026-12-22). A uniform random sample of 400 of these

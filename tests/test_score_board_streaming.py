@@ -88,3 +88,72 @@ def test_a_stored_score_is_held_when_it_would_lose_a_price_cut():
     from datetime import date
     old = {"tier": "WARM", "signals": ["price_cut", "stale_on_market"]}
     assert "price-cut" in sbs.held_reason(old, {"tier": "COLD", "signals": ["stale_on_market"]}, [], date(2026, 12, 22))
+
+
+def _tax_row(**raw):
+    return Listing(source="t", source_url="https://x/9", state="NC", county="Wake", parcel_id="0123456789",
+                   listing_type="lis_pendens", owner_name="DOE JOHN Q", raw=dict(raw))
+
+
+def test_a_tier_that_needs_a_name_only_prison_match_is_found_and_one_that_does_not_is_not():
+    from datetime import date
+    from foreclosure_scraper.distress_score import score_board
+    today = date(2026, 12, 22)
+    inc = {"state": "NC", "source": "NC DAC offender search", "matched_name": "JOHN DOE", "results": 1,
+           "facility_type": "prison", "confidence": "name_only_low"}
+    with_match, without = _tax_row(incarceration=dict(inc)), _tax_row()
+    score_board([with_match], previous_path=Path("/nonexistent"), today=today)
+    score_board([without], previous_path=Path("/nonexistent"), today=today)
+    t_with, t_without = with_match.raw["distress_stack"]["tier"], without.raw["distress_stack"]["tier"]
+    dep = sbs.name_only_dependent([with_match], [None], today, frozenset())
+    assert dep == ({0} if sbs._RANK[t_with] > sbs._RANK[t_without] and t_with in ("WARM", "HOT") else set())
+    assert sbs.tiers_without_name_only([with_match], today, frozenset())[0] == t_without
+    assert "incarceration" in with_match.raw                                   # the row itself is not altered
+    # already at that tier in the stored score: nothing to hold
+    assert sbs.name_only_dependent([with_match], [t_with], today, frozenset()) == set()
+    # a corroborated match is not a name-only match
+    ok = _tax_row(incarceration={**inc, "confidence": "middle_corroborated"})
+    score_board([ok], previous_path=Path("/nonexistent"), today=today)
+    assert sbs.name_only_dependent([ok], [None], today, frozenset()) == set()
+
+
+def test_the_name_only_hold_with_a_scorer_whose_tier_is_known(monkeypatch):
+    """The dependence test itself, with a stand-in scorer: WARM when a prison flag is present."""
+    from datetime import date
+
+    def fake(listings, **_):
+        for li in listings:
+            has = "incarceration" in li.raw
+            li.raw["distress_stack"] = {"tier": "WARM" if has else "COLD",
+                                        "signals": ["incarceration"] if has else []}
+    monkeypatch.setattr(sbs, "score_board", fake)
+    inc = {"source": "NC DAC offender search", "confidence": "name_only_low"}
+    row = _tax_row(incarceration=dict(inc))
+    fake([row])
+    today = date(2026, 12, 22)
+    assert sbs.name_only_dependent([row], [None], today, frozenset()) == {0}      # unscored -> WARM on the match
+    assert sbs.name_only_dependent([row], ["COLD"], today, frozenset()) == {0}
+    assert sbs.name_only_dependent([row], ["WARM"], today, frozenset()) == set()  # was WARM already
+    solid = _tax_row(incarceration={**inc, "confidence": "middle_corroborated"})
+    fake([solid])
+    assert sbs.name_only_dependent([solid], [None], today, frozenset()) == set()
+
+
+def test_reasons_a_row_is_not_newly_promoted_to_hot():
+    from datetime import date
+    today = date(2026, 12, 22)
+    ds = {"tier": "HOT", "signals": ["recorded_debt", "tax_lien", "vacant_lot"]}
+    assert sbs.hot_block_reasons(_tax_row(), ds, today) == []
+    assert sbs.hot_block_reasons(_tax_row(pulled_sale={"presumed_withdrawn": True}), ds, today) == ["dropped from its source list"]
+    assert sbs.hot_block_reasons(_tax_row(upset_bid={"in_window": False}), ds, today) == ["upset-bid window closed"]
+    assert sbs.hot_block_reasons(_tax_row(tax_owed={"balance": 33.23}), ds, today) == ["tax owed is under $100"]
+    paid = _tax_row(verification=[{"signal": "tax_lien", "verdict": "stale"}])
+    assert sbs.hot_block_reasons(paid, ds, today) == ["the county check found the tax paid or not owed"]
+    confirmed = _tax_row(tax_owed={"balance": 33.23}, verification=[{"signal": "tax_lien", "verdict": "confirmed"}])
+    assert sbs.hot_block_reasons(confirmed, ds, today) == []
+    past = _tax_row()
+    past.sale_date = date(2026, 10, 1)
+    assert sbs.hot_block_reasons(past, ds, today) == ["sale date has passed"]
+    inc = _tax_row(incarceration={"confidence": "name_only_low"})
+    assert sbs.hot_block_reasons(inc, {"tier": "HOT", "signals": ["incarceration", "tax_lien"]}, today) == [
+        "name-only prison or jail match among the signals"]

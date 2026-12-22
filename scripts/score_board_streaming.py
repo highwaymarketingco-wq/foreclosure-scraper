@@ -28,6 +28,12 @@ LIMITS, counted in the output:
     when they do not.
   * a stored score is kept, and the row counted as held, when the new score would bring back a
     signal that an expired 'stale' or 'refuted' verdict governs (the row needs a re-check).
+  * a stored score is also kept when the row would reach WARM or HOT only because of a
+    name-only prison or jail match (scored again without it, it lands lower): the owner has
+    not decided whether such a match may score.
+  * a row is not newly promoted to HOT when it has dropped from its source list, its sale or
+    upset-bid window has passed, its tax was found paid, the tax owed is under $100, it is a
+    state registry lien joined by name, or a name-only prison match is among its signals.
   * a parcel whose rows are all sold has its stack removed by the scorer; a patch cannot delete
     a key, so those rows are left alone and counted.
 
@@ -57,6 +63,7 @@ from foreclosure_scraper.dedupe import _norm_addr  # noqa: E402
 from foreclosure_scraper.distress_score import _PARCEL_JUNK, ScoreBoardError, _mls_fields, score_board  # noqa: E402
 from foreclosure_scraper.models import Listing, ListingType, PropertyKind  # noqa: E402
 from foreclosure_scraper.verification.apply import apply_verification  # noqa: E402
+from foreclosure_scraper.verification.core import row_keys  # noqa: E402
 from foreclosure_scraper.web_artifact import BoardLockBusy, board_lock, patch_existing_rows  # noqa: E402
 
 UNDO_DIR = REPO / "data" / "undo"
@@ -96,6 +103,80 @@ def held_reason(old_ds, new_ds, verification, today: date):
             if exp and exp < day and back & {str(g).split(":")[0] for g in (r.get("governs") or [])}:
                 return "a paid or refuted verdict expired without a re-check"
     return None
+
+
+_RANK = {None: 0, "none": 0, "COLD": 1, "WARM": 2, "HOT": 3}
+NAME_ONLY_HOLD = "tier depends on a name-only prison or jail match (owner decision pending)"
+
+
+def name_only_match(li) -> bool:
+    """Does the row's incarceration flag rest on first and last name only (the block's own label)?"""
+    inc = (li.raw or {}).get("incarceration")
+    return isinstance(inc, dict) and str(inc.get("confidence") or "") == "name_only_low"
+
+
+def tiers_without_name_only(group, today: date, suspicious) -> dict:
+    """{position in group: tier} when the group is scored again with every name-only prison or
+    jail flag taken off. Used to see whether a row's tier DEPENDS on such a match."""
+    copies = [li.model_copy(deep=True) for li in group]
+    for li in copies:
+        if name_only_match(li):
+            li.raw.pop("incarceration", None)
+            li.raw.pop("bop_federal", None)
+    try:
+        score_board(copies, previous_path=Path("/nonexistent/previous.json"), today=today, suspicious_keys=suspicious)
+    except ScoreBoardError:
+        pass
+    return {i: ((li.raw or {}).get("distress_stack") or {}).get("tier") for i, li in enumerate(copies)}
+
+
+def name_only_dependent(group, stored_tiers, today: date, suspicious) -> set:
+    """Positions in `group` whose new tier is WARM or HOT, is above the stored tier, and would be
+    lower without the name-only match."""
+    cands = []
+    for i, li in enumerate(group):
+        ds = (li.raw or {}).get("distress_stack") or {}
+        nt = ds.get("tier")
+        if nt in ("WARM", "HOT") and _RANK[nt] > _RANK.get(stored_tiers[i], 0) \
+                and "incarceration" in (ds.get("signals") or []) and any(name_only_match(x) for x in group):
+            cands.append(i)
+    if not cands:
+        return set()
+    without = tiers_without_name_only(group, today, suspicious)
+    return {i for i in cands
+            if _RANK.get(without.get(i), 0) < _RANK[(group[i].raw["distress_stack"]).get("tier")]}
+
+
+HOT_HOLD = "not promoted to HOT: "
+
+
+def hot_block_reasons(li, new_ds, today: date) -> list:
+    """Why a row must not be newly promoted to HOT (HOT is what gets worked first). From reading
+    all 81 rows the first whole-board run promoted on VM3 (2026-12-22): 25 stood, 56 did not."""
+    raw = li.raw or {}
+    sig = set((new_ds or {}).get("signals") or [])
+    why = []
+    tax_sig = sig & {"tax_lien", "tax_sale", "tax_lien_chronic"}
+    tv = next((r.get("verdict") for r in raw.get("verification") or []
+               if isinstance(r, dict) and r.get("signal") == "tax_lien"), None)
+    if tax_sig and tv in ("stale", "refuted"):
+        why.append("the county check found the tax paid or not owed")
+    if (raw.get("pulled_sale") or {}).get("presumed_withdrawn") or raw.get("stale_case"):
+        why.append("dropped from its source list")
+    if "dew_lien" in str(li.source or ""):
+        why.append("state registry lien joined to the parcel by name")
+    if "incarceration" in sig and name_only_match(li):
+        why.append("name-only prison or jail match among the signals")
+    ub = raw.get("upset_bid")
+    if isinstance(ub, dict) and ub.get("in_window") is False:
+        why.append("upset-bid window closed")
+    sd = str(li.sale_date or "")[:10]
+    if sd and sd < today.isoformat():
+        why.append("sale date has passed")
+    bal = (raw.get("tax_owed") or {}).get("balance") if isinstance(raw.get("tax_owed"), dict) else None
+    if tax_sig and isinstance(bal, (int, float)) and bal < 100 and tv != "confirmed":
+        why.append("tax owed is under $100")
+    return why
 
 
 def rss_mb() -> float:
@@ -179,6 +260,9 @@ def main(argv=None) -> int:
     ap.add_argument("--no-verification", action="store_true")
     ap.add_argument("--whole-board", action="store_true", help="allow --apply without a sample size")
     ap.add_argument("--moves-out", default="", help="write every row whose tier changed, and every HOT row, here (JSON lines)")
+    ap.add_argument("--held-out", default="", help="write every held row here (JSON lines), e.g. to queue re-checks")
+    ap.add_argument("--stop-at-minute", type=int, default=-1,
+                    help="stop before a batch once the clock's minute reaches this (keeps clear of an hourly export)")
     ap.add_argument("--min-free-gb", type=float, default=0.0, help="stop before a batch if the database's disk has less free")
     ap.add_argument("--exclude-source", action="append", default=[], help="leave rows of this source out (repeatable)")
     args = ap.parse_args(argv)
@@ -213,13 +297,20 @@ def main(argv=None) -> int:
     moves: Counter = Counter()
     undo_path = UNDO_DIR / f"score_board_streaming_{time.strftime('%Y%m%dT%H%M%S')}.jsonl"
     moves_fh = open(args.moves_out, "w") if args.moves_out else None
+    held_fh = open(args.held_out, "w") if args.held_out else None
     t_score = t_write = 0.0
     i = 0
     while i < len(groups):
-        batch_ids = []
+        batch_ids, gid_of = [], {}
         while i < len(groups) and len(batch_ids) < args.batch_rows:
             batch_ids.extend(groups[i])
+            for lid_ in groups[i]:
+                gid_of[lid_] = i
             i += 1
+        if args.stop_at_minute >= 0 and time.gmtime().tm_min >= args.stop_at_minute:
+            print(f"STOPPED at minute {time.gmtime().tm_min} of the hour (--stop-at-minute {args.stop_at_minute}), before "
+                  f"the hourly export. {c['rows read']:,} rows done; re-run to continue.")
+            break
         if args.min_free_gb:
             free = shutil.disk_usage(str(board_db.db_path().parent)).free / 1e9
             if free < args.min_free_gb:
@@ -246,6 +337,16 @@ def main(argv=None) -> int:
             score_board(lis, previous_path=Path("/nonexistent/previous.json"), today=today, suspicious_keys=suspicious)
         except ScoreBoardError as exc:
             c["parcel groups the scorer failed on (scored COLD)"] += len(getattr(exc, "failures", []) or [1])
+        # third hold: a tier that would not be reached without a name-only prison or jail match
+        by_gid = defaultdict(list)
+        for li in lis:
+            by_gid[gid_of[before[id(li)][0]]].append(li)
+        name_held = set()
+        for grp in by_gid.values():
+            if any(name_only_match(x) for x in grp):
+                stored = [(before[id(x)][1] or {}).get("tier") if isinstance(before[id(x)][1], dict) else None for x in grp]
+                for pos in name_only_dependent(grp, stored, today, suspicious):
+                    name_held.add(id(grp[pos]))
         t_score += time.time() - t1
 
         by_key = defaultdict(list)
@@ -269,9 +370,16 @@ def main(argv=None) -> int:
             if new_ds is None and old_ds is not None:
                 c["left alone: every row on the parcel is sold (the scorer removes the stack)"] += 1
                 continue
-            why = held_reason(old_ds, new_ds, new_ver, today)
+            why = held_reason(old_ds, new_ds, new_ver, today) or (NAME_ONLY_HOLD if id(li) in name_held else None)
+            if not why and nt == "HOT" and ot != "HOT":
+                blocks = hot_block_reasons(li, new_ds, today)
+                if blocks:
+                    why = HOT_HOLD + blocks[0]
             if why:
                 c["held, stored score kept: " + why] += 1
+                if held_fh:
+                    held_fh.write(json.dumps({"id": lid, "key": key_of[lid], "ledger_key": (row_keys(li) or [None])[0],
+                                              "source": li.source, "reason": why, "stored_tier": ot, "would_be": nt}) + "\n")
                 continue
             if same_score and new_ver == old_ver and (dated or new_ds is None):
                 c["unchanged"] += 1
@@ -322,6 +430,8 @@ def main(argv=None) -> int:
             t_write += time.time() - t2
     if moves_fh:
         moves_fh.close()
+    if held_fh:
+        held_fh.close()
     n = c["rows read"]
     print(f"as of {today}. {'APPLIED' if args.apply else 'DRY RUN: nothing written'}.")
     for k in sorted(c):

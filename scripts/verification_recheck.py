@@ -165,7 +165,10 @@ def build_plan(found: dict[str, dict]) -> dict:
     plan = {}
     for sig, items in found.items():
         rows = sorted(items.items(), key=lambda kv: kv[1][0])
-        plan[sig] = [((float(rank[0]), 0, 0.0, rank[1]), ek, row, v)
+        # The LAST element must be the tier rank (0 HOT .. 3 none): sweep.run_checks prints the
+        # tier from prio[-1]. It used to be the board order, so the first answered row raised
+        # IndexError and the recheck died without saving (found 2026-12-22).
+        plan[sig] = [((float(rank[0]), 0, 0.0, rank[1], int(rank[0])), ek, row, v)
                      for ek, (rank, row, v) in rows]
     return plan
 
