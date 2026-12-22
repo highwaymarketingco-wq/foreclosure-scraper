@@ -63,6 +63,12 @@ HUD, South Carolina voter data and North Carolina judicial-sale law are excluded
 2. **Foreclosure is its own lane and is not "distress".** A row at or headed to a mortgage foreclosure sale or a tax sale (suit filed, order of sale, sale dated, sold, redemption, surplus) belongs to the foreclosure lane. Distressed property (the DPA lane) is upstream of any sale: unpaid tax without a sale, dead owner, heirs, title defects, dissolved entities. Two separate scores, never blended; a parcel may appear in both lanes; a score only shortlists and a person grades the lead. Section 6.4 is therefore decided.
 3. **Prison and jail records are not a scoring signal in either lane.** They are kept only as a way to locate a person (owner or heir), and only with a matching county (state rosters). Federal custody matches have no county and are never shown as more than "name only".
 
+4. **Pre-foreclosure label.** A foreclosure or tax suit filed with no sale date yet is in the foreclosure lane, labelled `pre-foreclosure` and shown plainly as "headed to foreclosure". A property with a distress story as well appears in both lanes and carries that label in both.
+5. **Bank-owned (REO) listings stay on the board**, labelled `bank_owned`, as their own category. They are not distress leads and not foreclosure-lane sales; they get neither score.
+6. **Ordinary for-sale listings found by a keyword** (owner undecided): kept on the board, labelled `listed_for_sale`, unscored, out of the lead views until he decides. The asking price is a `list_price`, never an opening bid or a payoff.
+7. **Value floor and spread are sorting labels only** (start at $80,000 as-is value and $50,000 spread; both settings). Rows below them are tagged and sorted lower, never hidden or removed.
+8. **Registry rows (dams, fuel tanks)** are not leads when the row is only a registry entry. Condition from the owner: this applies only where the entry is verified to be a real dam or commercial tank site. A registry entry that is actually a house (for example a home heating-oil tank) is a property like any other and keeps the fact as a caution.
+
 ### 1.1 Decided on 2026-12-22. Do not reopen.
 
 **(a) The year rule for plain tax delinquency.**
