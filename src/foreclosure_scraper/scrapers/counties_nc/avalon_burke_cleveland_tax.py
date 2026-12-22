@@ -95,6 +95,7 @@ from .rutherford_wildfire_tax import (
     _flag_labels,
     _mailing,
     _money,
+    _owed_money,
     _owner_name,
     _post_page,
     _robots_blocks,
@@ -163,7 +164,7 @@ def _entry_from_dict(e: dict) -> dict | None:
     payer_v = _clean(_first_of(e, _PAYER_KEYS))
     if not date_v and not payer_v:
         return None
-    return {"date": date_v, "payer": payer_v, "amount": _money(_first_of(e, _AMOUNT_KEYS))}
+    return {"date": date_v, "payer": payer_v, "amount": _owed_money(_first_of(e, _AMOUNT_KEYS))}
 
 
 def _entries_from(value: Any) -> list[dict]:
@@ -270,7 +271,7 @@ def _records_to_listings(records: Iterable[dict], county: str, source_url: str, 
         parcel = _clean(rec.get("ParcelNumber"))
         if not parcel:
             continue
-        owed = _money((rec.get("Values") or {}).get("AmountDue"))
+        owed = _owed_money((rec.get("Values") or {}).get("AmountDue"))
         if not owed:
             continue
         bill_key = _clean(rec.get("IDHash")) or _clean(rec.get("Bill"))
@@ -290,7 +291,7 @@ def _records_to_listings(records: Iterable[dict], county: str, source_url: str, 
                 "year": year, "amount_due": 0.0, "original_due": 0.0,
                 "bills": [], "flags": set(), "line_items": []})
             yd["amount_due"] += owed
-            yd["original_due"] += _money((rec.get("Values") or {}).get("OriginalAmountDue")) or 0.0
+            yd["original_due"] += _owed_money((rec.get("Values") or {}).get("OriginalAmountDue")) or 0.0
             if _clean(rec.get("Bill")):
                 yd["bills"].append(_clean(rec.get("Bill")))
             yd["flags"].update(_flag_labels(rec))

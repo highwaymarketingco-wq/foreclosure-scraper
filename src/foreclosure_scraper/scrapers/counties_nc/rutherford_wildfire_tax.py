@@ -294,6 +294,26 @@ def _money(v: Any) -> float | None:
     return f if f > 0 else None
 
 
+#: Confirmed live 2026-12-22 from Cleveland: when this vendor's own balance calc can't
+#: produce a real figure (one parcel mid "FORECLOSURE SALE SCHEDULD" but already PAID IN
+#: FULL, another OPEN with a filed complaint), AmountDue/OriginalAmountDue come back as
+#: exactly this repeated-nines sentinel -- not a real $999,999,999.99 bill -- paired with
+#: SitusAddress "> CONTACT COUNTY FOR BALANCE <". No real per-parcel county TAX BILL
+#: reaches seven figures (unlike RealValue/Assessed, a property VALUE field, which
+#: legitimately can for a large commercial parcel -- this guard must not touch that field).
+#: A single Cleveland sweep summed 17 such records into a county total of $17.0 BILLION
+#: before this guard existed.
+_SENTINEL_AMOUNT_FLOOR = 1_000_000.0
+
+
+def _owed_money(v: Any) -> float | None:
+    """_money(), but for an AmountDue/OriginalAmountDue/payment-amount field only --
+    never for a property-value field (RealValue, Assessed, Appraised), which can
+    legitimately run into seven figures for a large parcel."""
+    f = _money(v)
+    return None if f is not None and f >= _SENTINEL_AMOUNT_FLOOR else f
+
+
 def _clean(v: Any) -> str | None:
     """Strip whitespace and the stray NUL bytes this feed puts in owner names."""
     s = (str(v) if v is not None else "").replace("\x00", "").strip()
@@ -354,7 +374,7 @@ def _records_to_listings(records: Iterable[dict], source_url: str,
         parcel = _clean(rec.get("ParcelNumber"))
         if not parcel:
             continue
-        owed = _money((rec.get("Values") or {}).get("AmountDue"))
+        owed = _owed_money((rec.get("Values") or {}).get("AmountDue"))
         if not owed:
             continue
         # A resumed sweep can replay the last page; a bill must never count twice.
@@ -376,7 +396,7 @@ def _records_to_listings(records: Iterable[dict], source_url: str,
                 "year": year, "amount_due": 0.0, "original_due": 0.0,
                 "bills": [], "flags": set(), "line_items": []})
             yd["amount_due"] += owed
-            yd["original_due"] += _money((rec.get("Values") or {}).get("OriginalAmountDue")) or 0.0
+            yd["original_due"] += _owed_money((rec.get("Values") or {}).get("OriginalAmountDue")) or 0.0
             if _clean(rec.get("Bill")):
                 yd["bills"].append(_clean(rec.get("Bill")))
             yd["flags"].update(_flag_labels(rec))

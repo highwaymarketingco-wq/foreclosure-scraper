@@ -246,6 +246,32 @@ def test_slim_line_items_handles_missing_or_malformed_line_items():
     assert m._slim_line_items({"LineItems": ["not a dict"]}) == []
 
 
+def test_money_does_not_reject_the_sentinel_real_value_is_unaffected():
+    """RealValue (a property VALUE, not a tax amount) can legitimately run into seven
+    figures for a large commercial parcel -- _money() itself must stay untouched; only
+    _owed_money() (used for AmountDue/OriginalAmountDue/payment amounts) gets the guard."""
+    assert m._money(2_500_000.00) == 2_500_000.00
+
+
+def test_owed_money_rejects_the_confirmed_live_cleveland_sentinel_2026_12_22():
+    """Confirmed live 2026-12-22 from Cleveland: when this vendor's balance calc can't
+    produce a real figure, AmountDue comes back as exactly 999999999.99 (paired with
+    SitusAddress "> CONTACT COUNTY FOR BALANCE <") -- not a real bill. One sweep summed 17
+    such records into a county total of $17.0 BILLION before this guard existed."""
+    assert m._owed_money(999999999.99) is None
+    assert m._owed_money(80.70) == 80.70
+
+
+def test_records_to_listings_excludes_the_sentinel_amount_from_the_owed_total():
+    import copy
+
+    rec = copy.deepcopy(_RECORDS[0])
+    rec["Values"]["AmountDue"] = 999999999.99
+    rec["ParcelNumber"] = "999999-SENTINEL"
+    out = m._records_to_listings([rec], "u")
+    assert not any(li.parcel_id == "999999-SENTINEL" for li in out)
+
+
 def test_scraper_is_mac_only_and_skipped_on_the_vm():
     """2026-10-18, source-county-floor: the Oracle VM's datacenter IP gets an HTTP 403 from
     this API's Cloudfront CDN on every request (logs/vm-run-20261015T060016.log), while the

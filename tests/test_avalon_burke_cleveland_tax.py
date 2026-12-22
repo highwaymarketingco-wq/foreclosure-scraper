@@ -92,6 +92,18 @@ def test_cleveland_style_records_with_no_abstracttype_still_become_listings():
     assert out[0].parcel_id == "62034"
 
 
+def test_cleveland_sentinel_amount_excluded_from_owed_total():
+    """Confirmed live 2026-12-22 from a real Cleveland sweep: when this vendor's balance
+    calc can't produce a real figure, AmountDue comes back as exactly 999999999.99 (paired
+    with SitusAddress "> CONTACT COUNTY FOR BALANCE <") -- not a real bill. One sweep summed
+    17 such records into a county total of $17.0 BILLION before this guard (shared via
+    rutherford_wildfire_tax._owed_money) existed."""
+    rec = _rec(AbstractType=None, ParcelNumber="8817-SENTINEL")
+    rec["Values"]["AmountDue"] = 999999999.99
+    out = m._records_to_listings([rec], "Cleveland", "u", "s")
+    assert not any(li.parcel_id == "8817-SENTINEL" for li in out)
+
+
 def test_cleveland_caveat_needs_no_special_case_two_bills_one_year():
     """Cleveland can carry two bills in one year (Hermes's own finding) -- the aggregator
     must sum both, not overwrite."""
