@@ -1,7 +1,9 @@
 # DPA-to-Pipeline Operating Playbook
 
-How Distressed Property Advisors' (DPA) curriculum — the 11-Checkpoint Curative
-Title Deal Triage Sheet, the SET+PRU Deal Review Framework, and the Call
+> **Controlling file:** where this playbook and [DPA_LEAD_RULES.md](DPA_LEAD_RULES.md) differ, DPA_LEAD_RULES.md controls.
+
+How Distressed Property Advisors' (DPA) curriculum — the ten-checkpoint Curative
+Title Deal Triage Sheet (the sheet itself misprints "eleven"; ten are scored), the SET+PRU Deal Review Framework, and the Call
 Framework's fact-extraction sequence — maps onto what `foreclosure-scraper`
 actually computes, publishes, and routes today. Built 2026-11-10 by reading
 DPA's bootcamp/book/podcast material in full alongside `call_ready.py`,
@@ -12,7 +14,7 @@ of what it's supposed to do.
 
 **How to use this document.** Before calling a lead, read its `raw['call_ready']`
 block (Part 3's table tells you exactly what's already answered) and its
-`raw['fullmer']`/`raw['distress_stack']` tier. Walk the 11 checkpoints anyway —
+`raw['fullmer']`/`raw['distress_stack']` tier. Walk the ten checkpoints anyway —
 most of them are still manual (Part 1 marks exactly which). After the call,
 Part 4 tells you where the lead goes next: self-close, mail the PR, the
 attorney's intake queue, a manual-lane card, or back on the shelf.
@@ -27,7 +29,7 @@ attorney's intake queue, a manual-lane card, or back on the shelf.
   building-block *facts* (tax status, death status, estate status) are
   exactly what the Triage checkpoints and Call Framework need — that's the
   real mapping — but the lane/tier verdict itself does not substitute for
-  walking all 11 checkpoints or filling out SET+PRU.
+  walking all ten checkpoints or filling out SET+PRU.
 - **Two different "owner/heir count" fields exist on a row, and they are not
   the same field any more:** `raw['fullmer']['owner_count']` (upstream, read
   only by `call_ready.rank()`, never published to the board —
@@ -49,14 +51,16 @@ attorney's intake queue, a manual-lane card, or back on the shelf.
   (`_contact_tier`, `call_ready.py:814-837`) measures whether a phone/address
   is well-linked to the owner. It says nothing about how the owner will
   react on the call.
-- **Equity is still ARV-anchored, not FMV-anchored**, even after the
-  2026-11-10 `deal_status` fix. That fix only re-pointed the *deal-status
-  verdict* (`deal_status`/`deal_message`/`haircut_needed`) onto the as-is/FMV
-  anchor (`grading.py:6-17, 470-488`). The equity **percentage/band**
-  consumed by `distress_score.py` is unchanged and is explicitly
-  `arv − payoff − senior_liens` (`grading.py:336-338`, "GATED ELSEWHERE"
-  comment) — the opposite basis from DPA's SET-E field. **Don't read
-  `equity_band: "high"` as DPA-compliant FMV equity** — it isn't, yet.
+- **Equity is measured on as-is value, never after-repair value** — that is
+  the rule (DPA_LEAD_RULES.md §2B). The 2026-11-10 `deal_status` fix moved the
+  *deal-status verdict* (`deal_status`/`deal_message`/`haircut_needed`) onto
+  the as-is anchor (`grading.py:6-17, 470-488`). The equity
+  **percentage/band** consumed by `distress_score.py` has not been moved yet:
+  the code still derives it from an after-repair estimate (see the
+  "GATED ELSEWHERE" comment in `grading.py` and the equity-band docstring in
+  `distress_score.py`; re-checked 2026-12-22). That is a code gap against the
+  rule, not a second definition of equity. **Don't read `equity_band: "high"`
+  as as-is equity until the band is re-pointed.**
 - **A real, as-of-today example of why the `deal_status` fix mattered**:
   3646 Summer Rd, Henderson NC — county appraisal $230,200, but an ARV of
   $1,694,900 (7.4× the anchor) drove a published "GREAT, ROI 192.6%, max bid
@@ -70,12 +74,17 @@ attorney's intake queue, a manual-lane card, or back on the shelf.
 
 ---
 
-## Part 1 — The 11-Checkpoint Curative Title Deal Triage Sheet
+## Part 1 — The Ten-Checkpoint Curative Title Deal Triage Sheet
+
+*The sheet's own text says eleven checkpoints; it scores ten. The tally at the
+end of this part is the scoring step, not a checkpoint.*
 
 ### Checkpoint 1 — Ownership clarity
 *CLEAN: single living owner, reachable. CAUTION: multiple owners, all
-reachable, or entity with one clear signer. HARD STOP: low equity + >15
-owners.*
+reachable, or entity with one clear signer. HARD STOP (as printed): low
+equity OR more than 15 owners. Per DPA_LEAD_RULES.md §4 the 15 is a caution
+setting, not a hard stop: owner count never auto-rejects a lead, and equity
+per owner is shown beside it.*
 
 **Already surfaces:**
 - `owner_kind(row)` → `"individual" | "entity" | "trust" | "estate" |
@@ -83,8 +92,8 @@ owners.*
 - An owner-count figure, now preferring the real resolved heir count when one
   exists (`fullmer_rank.py:300-353`, see Terminology note).
 
-**Still manual:** per-owner reachability on a multi-owner deed; the literal
-">15 owners" HARD STOP count; whether an entity has "one clear signer."
+**Still manual:** per-owner reachability on a multi-owner deed; the
+"more than 15 owners" caution count; whether an entity has "one clear signer."
 
 ---
 
@@ -232,7 +241,9 @@ CAUTION: meaningful but tight. HARD STOP: <$50k once honestly modeled.*
   (`offer_low`/`offer_target`/`offer_max`), DPA's own 10/30/50% rule
   (`grading.py:6-17, 833-872`).
 - `distress_score.py`'s `equity_band` (`high|med|low` + `evidenced`) —
-  **still ARV-anchored** (`distress_score.py:1314-1392`).
+  **must be read on as-is value; the code has not yet been moved off its
+  after-repair input** (see the equity caveat above), so do not use it for
+  this checkpoint until it is.
 - SECONDARY, explicitly labeled flip-upside figures: `roi_pct`,
   `max_bid_70`, `wholesale_mao`, `estimated_profit` (`grading.py:313-316`).
 
@@ -243,7 +254,7 @@ itself (no such constant exists in the code).
 
 ---
 
-### Checkpoint 11 — The tally
+### The tally (after Checkpoints 1–10; not itself a checkpoint)
 *8+ CLEAN = CALL. 3–5 CAUTION = WORK IT. 1+ HARD STOP anywhere = WALK
 (dominates).*
 
@@ -252,7 +263,7 @@ code. `call_ready`'s lane+tier gate and `distress_score`'s HOT/WARM/COLD tier
 are real go/no-go verdicts serving the *same purpose* — a fast final call —
 but built from an entirely different, non-overlapping rubric (contactability
 + issue-freshness, or distress-category-stacking + equity-band). **Do not
-treat either as a stand-in for walking all 11 checkpoints.** The tally itself
+treat either as a stand-in for walking all ten checkpoints.** The tally itself
 is 100% human, performed after Checkpoints 1–10 — most of which, per above,
 are still largely human/attorney work.
 
@@ -267,11 +278,11 @@ Greenville; tier_2: Spartanburg/Anderson/Henderson/Gaston/Rutherford; tier_3:
 13 named rural counties) with median-income context (`grading.py:922-968`).
 Missing: occupancy status — no field exists anywhere.
 
-**E — Equity** (FMV minus mortgages/taxes/liens — explicitly NOT ARV).
-`raw['distress_stack']['equity_band']` is netted but on the ARV anchor.
-`c.as_is_value` is the right FMV-ish anchor but isn't netted against
-mortgages/liens. **These two have not been merged** — the single number DPA
-wants doesn't exist yet.
+**E — Equity** (as-is value minus mortgages/taxes/liens — never after-repair
+value). `c.as_is_value` is the right anchor but isn't yet netted against
+mortgages/liens; `raw['distress_stack']['equity_band']` is netted but the
+code has not yet been moved onto as-is value. **These two have not been
+merged** — the single as-is equity number DPA wants doesn't exist yet.
 
 **T — Title** (owners of record, heirs, interests, probate status, defects).
 The best-covered field by far — everything under Checkpoints 2 and 6, plus
@@ -354,7 +365,7 @@ Lane C fires only when a record-level death signal is on file **and** no
 estate is open (`call_ready.py:955`, `death_fact()`/`estate_fact()`) — this
 pipeline's exact rendering of DPA's "orphaned estate" pattern.
 
-The attorney — code comments name him Stephen, the agency's own NC+SC
+The attorney — the agency's own NC+SC
 real-estate attorney for quiet-title/probate/affidavit-of-heirship work —
 gave a 9-item intake list before he'll open a quiet-title action, encoded
 verbatim as `lawyer_lane.ITEMS`:

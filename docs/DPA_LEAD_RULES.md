@@ -1,530 +1,775 @@
-# DPA Lead Rules — what counts as a real lead under the Fullmer method
+# DPA Lead Rules
 
-Rebuilt 2026-12-22 from the owner's own DPA materials (book, toolkit guides,
-October 2026 bootcamp transcripts and chats, podcast transcripts). Purpose: tell
-anyone building ingest or scoring what the method itself would accept, down-rank
-or reject, so the board stops loading rows the method would throw away.
+The rule book for the lead board (146 counties in North and South Carolina). Check it before judging any source, signal, row or score.
 
-This file is about **lead qualification**. Triage checkpoints, the SET+PRU
-review, call facts and lane routing are already mapped to code in
-[DPA_OPERATING_PLAYBOOK.md](DPA_OPERATING_PLAYBOOK.md) and are not repeated here.
+Rewritten 2026-12-22. It replaces the earlier version of this file in full. Section 9 lists what changed and why.
 
-**Reading rules.** Everything is paraphrased. "Not stated" means the material
-gives no number. *(inference)* marks my reading, not the material's words.
-The material is Texas-centred; anything that depends on state law is tagged
-**[confirm NC/SC]** and collected in Part 6. Nothing here is legal advice.
+**Research reference, not legal advice.** Nothing here tells anyone what the law allows them to do with an owner, an heir, a creditor or a court. Legal values come from `docs/law/NC_LAW_REFERENCE.md` and `docs/law/SC_LAW_REFERENCE.md`, which are themselves research notes with a list of things they could not confirm. A real transaction needs a North Carolina or South Carolina attorney.
 
-## Source keys
+---
 
-| Key | What it is |
+## 0. How to use this file
+
+### 0.1 What it is built from
+
+| Source | What it gave |
 |---|---|
-| BOOK ch.N p.X | *Distressed Property Secrets* (Fullmer, 2025). p.X is the book's printed page; the PDF sheet number differs (two printed pages per sheet). |
-| TRIAGE cpN | *Curative Deal Triage Sheet* PDF, checkpoint N |
-| DRF | *Deal Review Framework* (SET+PRU) docx |
-| CALL | *Call Framework* docx |
-| MON1 | `bootcamp_transcripts/October 2026 DPA Bootcamp - Monday Session 1_transcript.txt` (Fullmer) |
-| MONQ | `vimeo_1239623240_transcript.txt` (deal-review Q&A, Fullmer) |
-| TUE | `vimeo_1239983214_transcript.txt` (research session; presenter "Jordan", a Fullmer partner) |
-| TUEQ | `vimeo_1239997565_transcript.txt` (Q&A, Jordan + Fullmer) |
-| WEDQ | `vimeo_1240460606_transcript.txt` (Q&A) |
-| THU | `vimeo_1240979112_transcript.txt` (six title defects; presenter "Ryan", a partner) |
-| THUQ | `vimeo_1240999796_transcript.txt`; KYLEQ = `vimeo_1240982565_transcript.txt` |
-| FRI | `vimeo_1241440281_transcript.txt`; FRIQ = `vimeo_1241494243_transcript.txt` |
-| CHAT-MON | `dashboard_chat_exports/DPA Bootcamp October 2026 - Monday Session 2 Chat.docx` (DPA staff replies) |
-| POD nnn | `podcast_transcripts/nnn_*.txt` (guests are not Fullmer; treated as secondary) |
+| The "DPA" course by Logan Fullmer (the founder): the book, the toolkit guides (call framework, triage sheet, deal review handout), the bootcamp video transcripts and chats, and 70 podcast episodes. 95 source files, every one read end to end | How the course picks, checks and ranks leads |
+| Four merged spec documents written from that read (foreclosure lens; DPA lens; scoring, state statements, warnings and disagreements; one property start to finish) | The rules, settings, fields and warnings below |
+| `docs/law/NC_LAW_REFERENCE.md`, `docs/law/SC_LAW_REFERENCE.md` | Every North Carolina and South Carolina legal value in this file, each with its statute |
+| The owner's decisions of 2026-12-22 | Section 1 |
 
-`@1234s` is the transcript timestamp in seconds. Day labels on the `vimeo_*`
-files are my inference from content; the filename is the reliable pointer.
-Not every transcript was read end to end: the book and the three toolkit guides
-were read in full; bootcamp and podcast transcripts were searched by topic and
-read around the hits. The blueprint PNG is a program fact sheet with no rules.
+The course is Texas-centred. It cites no North Carolina or South Carolina statute, form or county procedure anywhere. South Carolina is not mentioned in the book, the guides or the bootcamp chats at all.
 
----
+### 0.2 Who is speaking
 
-## Part 1 — Why the business works
+Numbers in this file are tied to whoever gave them. No names of staff, attendees or guests are used.
 
-The operator buys **problems attached to real estate**, not houses: unpaid
-taxes, dead owners with no probate, fractured heir ownership, lien stacks,
-broken deed chains. Sellers are owners or heirs who know the problem exists and
-cannot or will not fix it; they are paid a small amount to hand over their
-interest and the operator takes their place (BOOK ch.9, ch.12; MON1 @2893s–2944s;
-CALL §5). Profit is the gap between a deeply discounted purchase and resale of
-the same property with marketable title, as it sits, with no renovation
-(BOOK ch.7 p.31, ch.15).
-
-- **Value basis is as-is, never ARV.** BOOK ch.7 p.31, ch.13 p.66, glossary;
-  DRF "E" says use current fair market value.
-- **Buy band:** 10 to 50 cents on the as-is dollar, aiming near 30; 70 is
-  called uncommon (BOOK ch.7 p.31, ch.13 p.68, ch.18 p.101).
-- **Resale band:** list at roughly 85 to 90 cents of retail, on the MLS, and cut
-  the price if it has not gone under contract in about 30 days (BOOK ch.15
-  pp.80–81, ch.23 p.125).
-- **Typical deal:** 100-deal sample averaged about $48K all-in purchase against
-  about $194K as-is value, forecast net about $125K; median cycle 90 to 120
-  days (BOOK ch.7 p.32–34, ch.13 p.69, ch.18 p.100). A partner's 27-deal run
-  averaged about $133K property value (TUE @950s–1054s).
-- The operator is a "deal finder", not a deal creator: the lead must already
-  contain a person who wants out (MON1 @2893s–2944s).
-
----
-
-## Part 2 — Lead types the material names
-
-Strength scale used below: **Primary** (the method sources from it),
-**Supporting** (raises or explains a primary lead), **Weak alone**.
-
-### 2.1 Property-tax delinquency — Primary source
-
-- **The year rule.** Do not work owners in their first year of delinquency;
-  filter to owners **two to three years behind**. First-year owners still
-  believe they will catch up. Source: **BOOK ch.8 p.38** (printed page; PDF
-  sheet 27), repeated at **BOOK ch.20 p.108** ("two to three years behind").
-- **Distribution of closed deals by delinquency age** (partner's figures, TUE
-  @1725s–1975s):
-  - 1 to 2 years, arrears typically under $5K: about 20% of deals, low
-    motivation.
-  - 2 to 4 years, arrears roughly $4K–$15K: about 60% of deals. This is where
-    title problems start to show through a plain delinquent list.
-  - 5+ years, arrears $15K–$30K or more: about 20% of deals, and flagged as
-    **caution**: often heir-occupied, and arrears can eat the equity.
-- DPA staff JV-submission preference: over 3 years delinquent (CHAT-MON, staff reply,
-  00:32:29). An NC operator guest says the same: wants
-  owners consistently behind three or more years (POD 008).
-- **Better than plain delinquency:** tax lawsuit filed, tax lien sold, or sale
-  date set. Roughly one interesting file per 20–50 tax lawsuits versus one per
-  few hundred plain delinquent rows (TUEQ @3464s–3659s). Recommended starting
-  list for a beginner.
-- **Other filters named:** older owner, long ownership, high dollar delinquent,
-  out-of-state owner (BOOK ch.20 p.108).
-- **Payment-history tells:** small irregular payments from people who are not
-  the owner; payments made in a dead owner's name; arrears climbing with no
-  payments versus someone actively paying down (TUE @2064s–2440s).
-- **Disqualifies / stale:** paid current; living owner who occupies the
-  property and has clear title (partner will "not touch", TUE @1757s–1784s,
-  @3487s); arrears that consume the equity; property worth too little (see
-  Part 3).
-- **Read as:** delinquency is a symptom, the real problem is usually title
-  (CALL §3; TUE @1834s). Fullmer still treats it as the single best list
-  (BOOK ch.6 p.28, ch.8 pp.36–39).
-- **Leads to:** direct owner/heir call, buy the interest subject to the taxes,
-  pay taxes at resale closing or go on a payment plan (BOOK ch.14 p.75, ch.17
-  p.94; FRIQ @686s–894s).
-
-### 2.2 Deceased owner / heirship / no probate ("orphaned estate") — Primary
-
-- **Qualifies:** owner of record is provably dead, no deed out of their name,
-  and no formal or finished probate. Called the most common defect and where
-  about 70% of deals live (BOOK glossary "Heirship"; BOOK ch.14 p.74; TUE
-  @1144s–1179s; THU @3541s–3734s).
-- **Best profile** (partner): no obituary, no probate, disconnected family,
-  heirs living elsewhere, one or two heirs (TUEQ @3904s–3951s; FRIQ @1901s).
-- **Down-ranks:** many heirs (double digits is a pass for the strict partner,
-  a "make a few calls first" for another, KYLEQ @2613s–2715s); an heir living
-  in the property; hostile occupant; estate debts above the real-estate value
-  (TRIAGE cp2).
-- **"Estate of" on the tax roll:** usable and good for beginners, but less
-  preferred because it means someone is already telling the county or a probate
-  exists (TUEQ @3904s–3951s).
-- **Open probate with one personal representative** is scored CLEAN on the
-  triage sheet (TRIAGE cp2), i.e. simpler, not better. *(inference: smaller
-  discount.)*
-- **Leads to:** build the family tree, buy each heir's undivided interest
-  separately, cure by affidavit of heirship where the state allows, probate or
-  heirship hearing where it does not **[confirm NC/SC]** (BOOK ch.14 p.74;
-  MON1 @2997s–3052s; THU @3781s–3875s).
-
-### 2.3 Fractured / multiple ownership and feuding co-owners — Primary
-
-- **Qualifies:** undivided interests from death, deed or divorce where owners
-  cannot or will not act together (TUE @1167s–1179s; THU @3636s).
-- **Disqualifies:** TRIAGE cp1 HARD STOP reads "low equity **or** more than 15
-  owners". Do not file partition against a co-owner who lives in the house
-  unless they are the seller (THU @4167s).
-- **Leads to:** one-by-one buyouts in silos; partition as leverage once a large
-  share is held (see Part 5).
-
-### 2.4 Foreclosure (tax and mortgage)
-
-- **Tax foreclosure / tax suit / sale date:** Primary and time-boxed. Sellers
-  often refuse, then call back days before the sale (MONQ @1044s). With weeks
-  left the lien work may not be finishable (FRIQ @633s–790s).
-- **Mortgage foreclosure:** Supporting. BOOK ch.2 cites a purchase two days
-  before a foreclosure sale; one partner team says it does not pull mortgage
-  foreclosure lists at all (POD 007); the NC guest works them and prefers
-  **older loans** because age implies equity (POD 008). Equity threshold: not
-  stated beyond the general bands.
-- **Disqualifies:** no equity after payoff; sale already held and any
-  redemption right gone **[confirm NC/SC]**.
-- Buying at the auction itself is not the model (BOOK ch.14 p.77).
-
-### 2.5 Liens and judgments — Supporting, also a price lever
-
-- Named: IRS, child support / attorney general, judgment (credit card,
-  personal loan), mechanic's, HOA, municipal code, old unreleased mortgages
-  (BOOK ch.11 pp.54–57, glossary; THU @3924s).
-- **Qualifies as opportunity:** total liens well under the spread (TRIAGE cp4);
-  liens that are expired, mis-indexed, against a different person of the same
-  name, or held by a defunct creditor (THU @3973s; FRIQ @740s).
-- **Disqualifies:** liens above value; IRS liens stacked on an estate (TRIAGE
-  cp4). "Governmental liens" is printed under both CAUTION and HARD STOP on the
-  sheet; treat as caution-or-worse *(inference)*.
-- **Not a lead source on its own in the material.** Strength alone: weak.
-
-### 2.6 Code enforcement / demolition orders — Weak alone
-
-- Fullmer says his team tried code-violation lists and the tax list beat them
-  (BOOK ch.8 pp.37–38). The partner does **not** stack code-enforcement with
-  tax data; code liens only explain a file already under study (TUEQ @3854s).
-- Threshold: not stated. Cure: often settled around half, small mowing liens
-  just paid (FRIQ @789s–843s).
-
-### 2.7 Bankruptcy — Red flag, not a source
-
-- Listed among tried-and-inferior lists (BOOK ch.8 p.38). Any past filing means
-  check whether the property sits in the bankruptcy estate (BOOK ch.11 p.56).
-  Active Chapter 7 or 13 without trustee approval is a HARD STOP (TRIAGE cp4).
-  Recency window: not stated.
-
-### 2.8 Divorce — Title event, not a source in Fullmer's own method
-
-- One of three things that change a chain of title (deed, death, divorce); if
-  both ex-spouses are still on title, pull the decree (TUE @2852s–2904s).
-  A guest episode treats divorce as a sourcing category (POD 041). Thresholds:
-  not stated.
-
-### 2.9 Vacant / abandoned — Weak alone
-
-- Vacancy matters as a **modifier**: vacant or absentee ranks up, occupied
-  ranks down (POD 008; DRF "S" asks occupancy). Vacancy with no other facts is
-  explicitly not enough to bring a deal in (TUEQ @1975s–2021s).
-- A vacant house with taxes paid every year is still a lead only if a title
-  story exists (example at MONQ @5896s). Threshold: not stated.
-
-### 2.10 Landlocked / access — Supporting, niche
-
-- Fullmer: somewhat under half of "landlocked" parcels have recorded access
-  that is merely hard to find (POD 001). Staff: there is real risk of never
-  getting an easement, so buy at 15–25% of perceived value (CHAT-MON, staff
-  reply). TRIAGE cp5: no legal access plus low equity is a HARD STOP.
-
-### 2.11 Title defects in the chain — Primary when value supports it
-
-Six defects taught (THU @3541s–4264s): orphaned estates; unreleased liens and
-judgments; missing owners; feuding owners; erroneous instruments; breaks in the
-chain (unrecorded or late-recorded deeds). Contract-for-deed chains: the
-presenter avoids them (THU @3684s). Forged deed or fraud is a HARD STOP
-(TRIAGE cp6). A title mess on a roughly $30K property: do not pursue
-(THU @4264s).
-
-### 2.12 Missing owner — Supporting
-
-Curable but slow (TRIAGE cp3). Search ladder then a business decision after
-about four days of looking (THU @4069s). Multiple international owners plus low
-equity is a HARD STOP (TRIAGE cp3).
-
-### 2.13 Partition — A tool, not a lead type
-
-See Part 5. A pending partition case as a lead source: not stated.
-
-### 2.14 Excess (surplus) proceeds — Backstop, and a separate guest topic
-
-Fullmer uses excess proceeds as a fallback: buy some heirs cheaply, and if the
-rest cannot be solved, let the tax sale happen and claim the share of the
-overage (WEDQ @3498s, @5892s; FRIQ @1437s; POD 008). Sellers rarely pursue
-proceeds themselves (WEDQ @5136s). POD 012 is a guest episode on surplus-funds
-recovery as its own business; thresholds, fees and claim deadlines were not
-extracted here. **[confirm NC/SC]**
-
-### 2.15 Others named
-
-- **Squatters / non-owner occupants:** an operating cost, not a title defect;
-  cash-for-keys preferred to eviction (MON1 @1774s).
-- **Entities, churches, trusts:** workable; affidavits sometimes used in place
-  of reinstating an entity (MON1 @3052s); a trust is only an ownership
-  structure and the trustee is the counterparty (MONQ @6264s–6427s).
-- **Owner in jail, hospital, or unaware they own it** (POD 008); "4 Ds" of
-  death, divorce, disaster, detention (POD 041, guest).
-- **Mineral rights:** POD 006 exists; not extracted.
-- **Lists Fullmer says lost to the tax list:** pre-foreclosure, probate, water
-  shutoffs, code violations, inherited lists, bankruptcy filings, driving for
-  dollars, PPC (BOOK ch.6 p.28, ch.8 p.38).
-
----
-
-## Part 3 — Numeric thresholds and time windows
-
-| Rule | Value | Source |
+| Label | Meaning | Weight |
 |---|---|---|
-| Tax delinquency to start calling | 2–3 years behind; skip year 1 | BOOK ch.8 p.38; ch.20 p.108 |
-| Share of deals by delinquency age | 1–2 yr 20%; 2–4 yr 60%; 5+ yr 20% (caution) | TUE @1725s–1975s |
-| Arrears typical per bucket | <$5K; $4K–15K; $15K–30K+ | TUE @1753s–1893s |
-| Staff JV preference | under 3 heirs; over 3 yr delinquent; six-figure net spread | CHAT-MON 00:32:29 |
-| Staff "250K rule" | worth $250K as-is, want in at about $100K or less | CHAT-MON 00:37:02 |
-| Purchase price | 10–50% of as-is, target about 30% | BOOK ch.7 p.31; ch.13 p.68 |
-| Sole owner offer ceiling | up to about 50% of as-is | THUQ @1857s |
-| About four heirs | about 30% of value | THUQ @1857s |
-| Infighting, one holdout | 15–20% of value | THUQ @1908s |
-| Per-heir payout | "a few thousand" per person; $500–$3,000 common | CALL §5; WEDQ @3447s |
-| Partner's average per owner | $6,900, about 11% of market value (purchase money only) | TUE @1001s |
-| Same partner, elsewhere | $1,900 average per person (conflicts with row above) | WEDQ @3447s |
-| Minimum spread (strict partner) | about $100K after taxes | TUE @2282s–2338s |
-| Minimum equity per heir (strict partner) | about $50K per person | WEDQ @1973s; FRIQ @1901s |
-| Conservative value shortcut | county assessed value x 60–80% | TUE @2294s–2314s |
-| List floor by value | drop under about $80–90K; never work $15–20K parcels | TUEQ @1385s; TUE @3434s |
-| Title mess on small parcel | about $30K property: no | THU @4264s |
-| Post-cure spread | $50K+ CLEAN; under $50K HARD STOP | TRIAGE cp10 |
-| Net under $100K | called risky by a partner | POD 007 |
-| Owner count | more than 15 owners (or low equity) HARD STOP | TRIAGE cp1 |
-| Strict partner's owner count | one or two owners | FRIQ @1901s |
-| Chain of title | clean back 30+ years = CLEAN | TRIAGE cp6 |
-| Cure timeline | <60 d CLEAN; 60–180 d CAUTION; >6 mo HARD STOP | TRIAGE cp8 |
-| Cure cost | <$2.5K; $2.5K–25K; $25K+ | TRIAGE cp9 |
-| Legal budget per deal | printed "$26-20K" (typo in source; read as roughly $20K) | BOOK ch.9 p.45 |
-| Affidavit cure | 1–2 weeks | MON1 @3160s |
-| Probate | 30–180 days in most places | MON1 @3160s |
-| Partition / contested probate | 1–2 years | MON1 @3160s |
-| Quiet title | 3–6 months cooperative; contested interstate probate 18 months | TRIAGE cp8 |
-| Tax suit duration (Texas) | 4–6 months to 6+ years | POD 005 |
-| Option period | 10–60 days plus 5–10 day close ("ninety days total" as printed) | BOOK ch.10 p.48 |
-| Beginner contract runway | 30–45 days | BOOK ch.21 p.114 |
-| Earnest money | about 1% of price | BOOK ch.10 p.49 |
-| Missing-owner search | decide after about 4 days | THU @4069s |
-| Partition share before filing | 50% to two-thirds; not 6% | THU @4119s–4167s |
-| Landlocked buy price | 15–25% of perceived value | CHAT-MON 01:21:11 |
-| Code-lien settlement | about half, 60 days to pay | FRIQ @843s |
-| Resale list price | 85–90% of retail; 70–80% in a soft market | BOOK ch.23 p.125; MON1 @3375s |
-| Price-cut trigger | not under contract in 30 days | BOOK ch.15 p.81 |
-| Auction clearing price | about 80% in a hot market | THUQ @2001s |
-| Leads per deal | about 30 on a filtered tax list; about 1 in 20 owners says yes | BOOK ch.20 p.108; ch.22 p.120 |
-| Contact path | about half of contacts come through a relative or associate | bootcamp `vimeo_1240428930` @997s |
-| Buying uninsured | about 95% bought without title insurance, closed by attorney | MON1 @3375s–3425s |
-| Delinquency "how recent" for foreclosure, bankruptcy, divorce, code | not stated | — |
+| founder | The course author, speaking for himself in any medium | First |
+| book | The founder's book | First (the transcripts are fuller where they differ) |
+| triage sheet | The founder's ten-checkpoint scoring sheet | First, with its printed defects (section 9) |
+| partner A | The research partner (reads lists line by line; tight buy box) | Second |
+| partner B | The offers and title-defects partner | Second |
+| partner C | The probate partner | Second |
+| a fourth partner | Named only where his box differs | Second |
+| staff adviser | Coaches, advisers, office callers, listing staff, unsigned program handouts | Third |
+| guest operator | Podcast guests, graduates, vendors, outside operators (one of them works North Carolina) | Fourth; a vendor's figures about its own product are unaudited claims |
+
+Weight follows the speaker, not the medium. The founder on a podcast outranks a staff adviser in the bootcamp.
+
+### 0.3 Reading rules
+
+1. **Decided** means the owner has decided it. Do not reopen it.
+2. **Proposal** means the spec writers or this file suggest it and no speaker or statute supplies it. It waits for the owner.
+3. **Pending owner decision** means a named question the owner has been asked and has not answered.
+4. A number with no speaker and no statute beside it should not be in this file. If you find one, treat it as an error.
+5. Where speakers disagree, the board holds a named setting with the stricter and looser value and whose each is. It never averages them.
+6. No Texas legal period, share, fee cap or lien rule may drive a North Carolina or South Carolina row.
+7. If something is not covered here, look in the specs. If the specs do not support it, it is not a rule.
+
+### 0.4 Permanently excluded sources
+
+HUD, South Carolina voter data and North Carolina judicial-sale law are excluded by the owner. They are not gaps and are not listed as remaining work anywhere in this file.
 
 ---
 
-## Part 4 — Weak signals, name matching, skip tracing, identity
+## 1. Owner decisions
 
-**Weak or not worth pursuing alone**
+### 1.1 Decided on 2026-12-22. Do not reopen.
 
-- One year of delinquency or small arrears (BOOK ch.8 p.38; TUEQ @3612s).
-- Living owner with clear title, especially if they live there; the partner's
-  test is "why would they sell for pennies?" (TUE @1763s, @3487s).
-- Vacancy with nothing else (TUEQ @1975s–2021s).
-- Code violations, pre-foreclosure, probate-mailer, bankruptcy, water-shutoff
-  and inherited lists as stand-alone sources (BOOK ch.8 p.38).
-- **List stacking is not the method.** Fullmer says his best deals did not come
-  from "fancy list stacking" (BOOK ch.6 p.28); the partner pulls everything and
-  reads each file rather than stacking pain points, and will not let AI filter
-  beyond minimum value and de-duplication (TUEQ @986s, @1385s–1483s, @3854s).
-  *(inference: a board score built from the count of stacked categories is not
-  what the material describes; its test is one provable title or tax story
-  plus enough equity.)*
-- The biggest mess is not the goal: several compounding problems on one file
-  is a reason to pass, not to rank up (FRI @2727s–2783s).
+**(a) The year rule for plain tax delinquency.**
+- A lead whose only reason is a plain unpaid tax balance needs **2 or more completed delinquent years**.
+- **2 to 4 years scores highest.**
+- **5 or more years** carries the caution label **"check equity and occupancy"**. The label never lowers rank.
+- A current-year bill, or one late instalment, is never a lead.
+- In code: `tax_calendar.TAX_LEAD_MIN_COMPLETED_YEARS`, `distress_score.tax_years_standing`, `tax_ingest_guard.label_for`, `call_ready.tax_fact`, `scripts/tax_label_sync.py`, `distress_score.YEAR_ENUMERATING_SOURCES`, `TAX_ONE_YEAR_RULE`.
 
-**Identity and matching**
+**(b) Prison or jail matches.**
+- A custody match needs a **second matching field, and that field is county**. A name alone is never a match.
+- The county compared is the county of conviction (North Carolina prison records), the offence county (South Carolina prison records) or the booking county (jail rosters).
+- A record with no county is held back. Federal custody records, which carry no county, are held back.
+- A custody match is a fact about where a person is. It is never a score by itself.
+- In code: `signal_freshness.incarceration_held_reason`.
 
-- **Every file starts with a deed.** Prove who holds title from the land
-  records before researching people; the assessor's owner name is only a
-  starting contact (TUE @2030s–2055s, @2542s–2569s; TRIAGE cp1).
-- **A skip-trace "deceased" flag is a prompt, not proof.** Confirm with a
-  second source: docket (probate, inquest), land records, obituary, grave
-  record, genealogy database (TUE @3380s–3434s, @4120s–4284s).
-- **Match on more than the name.** Tie the person to the property address
-  through address history, and match full date of birth; an age five years off
-  was rejected in the worked example (TUE @4120s–4445s; POD 002; POD 063).
-- **Common names:** a same-name stranger nearly became the seller in two
-  told stories, caught only when the affidavit and title commitment were
-  prepared (POD 022; POD 063). The county itself has sued the wrong same-name
-  person (POD 001). Liens against a same-name different person are cleared by
-  affidavit rather than paid (THU @3973s; FRIQ @740s).
-- **Name changes:** search stalled for weeks until a married name surfaced
-  (POD 008).
-- **Obituaries are reference only**; they omit people, and families leave heirs
-  off affidavits on purpose or by mistake, so verify (TUE @3119s–3171s; THU
-  @3828s–3924s).
-- **Seller statements are not evidence** of who owns or what is owed (BOOK
-  ch.11 p.55).
-- **Wrong number is not a dead end:** the number may belong to a relative;
-  keep going (CALL §1; BOOK ch.20 p.109).
-- Tools named: TLOxp (gold standard, access-restricted), Smart Skip, Skip
-  Genie, IDI Core, IRBsearch, BeenVerified, ForeWarn, Ancestry, Find a Grave
-  (BOOK ch.20 p.109; TUE; POD 008; chats). Private investigator or genealogist
-  for the hard cases (BOOK ch.14 p.73, ch.20 p.111).
+**(c) Divorce.**
+- A divorce counts only if it was **filed after the owner bought** the property and **within the last 5 years**.
+- It is shown as a research prompt (is the former spouse still on title; pull the decree), not as distress. A divorce with clean title and no other signal is not a lead.
+- In code: `distress_score._divorce_signal`, `distress_score.acquisition_date`, `_STORY_SIGNALS`.
 
----
+### 1.2 SCOPE GUARD for the year rule
 
-## Part 5 — Strategy by lead type
+**The year rule gates only rows whose sole reason is a plain tax balance.** It never suppresses a row, and never lowers its rank, when the row has any of these:
 
-| Lead type | Who to contact, in order | Attorney needed? | Exit |
+| The row has | Why the year rule does not apply |
+|---|---|
+| A proven or likely dead owner | The title fact is the lead; the tax balance is only how the row was found |
+| "Estate of", "heirs of" or similar naming on the roll or in a suit | Someone has already told the county the owner died |
+| A break in the chain of title (section 2B) | Same |
+| A dissolved entity as owner | Same |
+| **Any foreclosure stage**: suit filed, order of sale, sale dated, sold and in redemption (or in the upset-bid period) | The clock is the lead; years of arrears are irrelevant to it |
+
+Tests that must pass:
+- A parcel one year delinquent with a verified dead owner and no probate appears in the DPA lens.
+- A parcel one year delinquent with a filed tax foreclosure appears in the foreclosure lens.
+- A six-year tax-only lead ranks exactly where it would without the label.
+- The gate result does not change when only the dollar balance changes.
+
+Support in the material: the founder says taxes have little to do with it and has bought houses with under $1,000 owed; partner A says about a fifth of his deals were one to two years behind; a graduate's largest deal was one year delinquent with a suit filed.
+
+### 1.3 PENDING OWNER DECISION: South Carolina and the year rule. Not yet decided.
+
+South Carolina cannot use the year rule as written. Under South Carolina law one unpaid year goes to a county tax sale within about a year, followed by a 12-month redemption period (S.C. Code § 12-45-180, § 12-51-40, § 12-51-90). A parcel rarely gets the chance to build up two completed delinquent years; when it shows several, that is a data question (voided sale, uncollectable list, Forfeited Land Commission) before it is extra distress.
+
+**The proposal** (from the South Carolina law file; awaiting the owner):
+
+| Proposed SC stage | From | To | Lead meaning |
 |---|---|---|---|
-| Tax delinquent, living owner, clear title | Owner. Frame as taking over a problem. Offer up to about 50% of as-is (THUQ @1857s). | Deed prep only. | MLS as-is. |
-| Tax delinquent, dead owner, no probate | 1) deed, 2) confirm death, 3) docket for probate, 4) family tree, 5) call heirs one at a time, never as a group (BOOK ch.14 p.74; TUE @3434s–3592s). | Yes for affidavit of heirship or probate; court work always needs a lawyer (MON1 @3104s). | Cure, title commitment before listing, MLS. |
-| Tax suit / sale date set | Same, compressed. Sign lien settlements before paying anything; payment plan or contract to pull it from the sale where the tax office allows (FRIQ @686s–894s). | Often. | MLS, or let it sell and claim proceeds. |
-| Many heirs, some refuse | Buy the willing first and cheaply; pay the last holdouts most (FRIQ @1488s). | Partition counsel if needed. | Partition by sale, or excess proceeds at tax sale. |
-| Feuding co-owners | Buy a 50%–two-thirds share before filing; not against an occupant (THU @4119s–4167s). | Yes. | Partition usually forces a negotiated sale. |
-| Lien stack | Check expiry, index, name, creditor status; settle, buy the debt, or partial release; never tell a creditor a sale is pending (THU @3973s–4069s). | Sometimes. | Seller price drops as lien work rises. |
-| Missing owner | Free search ladder, then investigator; about 4 days (THU @4069s). | Yes if quiet title or publication. | — |
-| Broken chain / bad instrument | Find and record the missing document; correction affidavit; quiet title if all parties are dead (THU @4216s–4264s). | Yes for quiet title. | — |
-| Landlocked | Trace the parent tract for recorded access; approach neighbours (POD 001; CHAT-MON). | Maybe a suit. | Sell with access, or to the neighbour. |
-| Mortgage foreclosure | Owner or heirs before sale; call relatives and neighbours, not just the borrower (POD 008). | Deed prep. | MLS. |
+| Not due | Bill issued | 15 January | Never a lead |
+| Penalty | 16 January | 16 March | Not yet delinquent for enforcement; never a lead by itself |
+| In execution | 17 March | County sale date | Owner is being noticed; parcel will be advertised |
+| Sold, in redemption | Sale date | Sale date + 12 months | Strongest stage: the owner still holds title and can still sell |
+| Held by the Forfeited Land Commission | No outside bidder at sale | Up to 5 years after redemption ends | Former owner may still sell with the Commission's approval (§ 12-59-50) |
 
-Common mechanics, all lead types:
+Under the proposal the year rule would apply to North Carolina rows only.
 
-- First call is discovery only; no firm price (CALL; see playbook Part 3).
-- Contract with an option period before committing (BOOK ch.10 pp.47–48).
-- Do your own title run first; a third-party title report is about $200
-  (BOOK ch.11 p.53; MON1 @3479s).
-- Buy subject to taxes and liens; settle them from resale proceeds where
-  possible (BOOK ch.14 p.75; TUE @1054s).
-- Sell through a title company so the cure is independently checked
-  (MON1 @3537s–3588s).
-- Walk when framing fails or the numbers do not hold (FRI @2834s; BOOK ch.13
-  p.70).
+**Until the owner decides: the year rule is not applied to South Carolina rows.** South Carolina tax rows are held with their dates and shown as "SC tax stage rule pending".
 
 ---
 
-## Part 6 — NC/SC caveats (confirm with counsel before encoding)
+## 2. Two lenses
 
-Every item below is stated in the material for Texas or another state, or by a
-podcast guest, and must be confirmed for NC and SC before any rule depends on
-it. The agency's NC+SC attorney is the right check.
+The board reads every parcel through two separate lenses. **They are never blended into one score.** A parcel may sit in both, with one score in each.
 
-1. **Tax enforcement mechanics.** The 2–3 year rule rests on Texas practice
-   where the county sues after years of arrears and timing varies widely by
-   county (BOOK ch.8 p.38; TUE @1898s; POD 005). How long NC and SC take from
-   delinquency to sale: not stated in the material. The partner says the year
-   ranges are state-specific (TUE @1795s).
-2. **Tax-deed versus tax-lien state.** The material says to learn which you are
-   in, and that in a lien state the owner still holds title after the lien is
-   sold and can still sell (TUE @1655s–1679s; TUEQ @5927s–5975s). A guest says
-   SC is a tax-lien state and that his NC-based team stays out of SC (POD 008).
-   Guest claim only.
-3. **Redemption after sale.** Texas redemption terms are quoted (six months and
-   a 25% premium mentioned at TUEQ @4808s; the passage is garbled). BOOK
-   glossary says redemption varies by state. NC upset-bid and SC redemption
-   periods: not stated.
-4. **Affidavit of heirship as a cure.** Taught as the standard fix, with the
-   caveat that some states (Florida named) require court administration (THU
-   @3781s–3828s). A guest says that in NC no probate is needed once the owner
-   has been dead over two years and that he waited for that mark (POD 008).
-   Guest claim only.
-5. **Intestate succession.** Who inherits differs by state (TUE @3010s).
-6. **Homestead, spousal and community-property rights.** Texas is a
-   community-property state; spousal joinder and homestead lien protection are
-   discussed in that frame (FRIQ @3246s; THU @4021s; TRIAGE cp7).
-7. **Judgment and lien expiry.** "Past the statute of limitations" is used
-   without a period (FRIQ @740s). Period: not stated.
-8. **Partition.** Guest says NC has not adopted the Uniform Partition of Heirs
-   Property Act (POD 008). Guest claim only.
-9. **Excess proceeds.** Who may claim, how, and deadlines vary (WEDQ @5136s).
-10. **Adverse possession.** A five-year taxes-paid figure is quoted for one
-    state (MONQ @5311s). Do not carry over.
-11. **Closing without a title company.** Described as the norm for the
-    purchase side, by attorney-prepared deed (MON1 @3375s–3425s). NC and SC
-    attorney-closing rules: not stated.
-12. **Foreclosure type** (judicial or power of sale) varies by state (BOOK
-    glossary).
-13. **Tax due dates and when a bill becomes delinquent:** not stated for any
-    state. A board rule that counts "years delinquent" needs the NC and SC
-    calendar *(inference)*.
-14. **Seller disclosure** duties at resale vary (BOOK ch.23 p.126).
+| | FORECLOSURE lens | DPA (curative title) lens |
+|---|---|---|
+| The question | Is a creditor's clock running, and how long is left? | Is the title broken, so that it cannot be sold in the ordinary way? |
+| What makes a lead | A stage and a date | A break in the chain of title, or debts and ownership problems that block a sale |
+| Ranked on | Days to sale and equity | Title fact, then equity, then workability, then time since death |
+| Goes stale when | The date passes, the debt is paid, or the sale closes | The title is cured, a probate is moving, or another buyer is on file |
+| Owner alive? | Often. A living owner with clean title and a sale date belongs here | Usually not, but death is not a gate |
+
+The strongest row on the board is a parcel in both lenses: a dead owner with a foreclosure date. The founder cites a study of three large Texas cities in which about half of tax-sale property was inherited; that is a Texas figure and is not a North Carolina or South Carolina rate.
+
+### 2A. FORECLOSURE lens
+
+**A foreclosure lead is a stage plus a date.** Hold one stage field and never collapse two stages into one (a judgment is not a sale).
+
+**General rules, both states**
+
+1. The course's money is made by reaching the owner **before** the sale (founder, partners, staff adviser). The board is built for pre-sale contact.
+2. Stage is a filter and a sort key, never a hard gate. Speakers disagree on which stage to start with: partner A works filed suits and dated sales first; partner C and the founder tell beginners to start on the plain delinquent list, which has fewer deadlines.
+3. Re-check the stage after any contract and at every stage change. A row cannot show "sale date set" without a date it was last re-checked.
+4. People named as defendants by the plaintiff are a contact list. They are not verified owners or heirs (section 3).
+5. Never infer "no mortgage" from tax delinquency (section 3).
+6. A living owner with clean title and a sale date is a real foreclosure lead for the founder, partner B and staff advisers. Partner A works one only where the owner does not live there and an order of sale or default judgment exists. It is never scored with DPA signals. See setting 6 in section 4.
+7. The founder's litigation rule: a pending lawsuit is a reason to stay away **unless** it is a tax suit, a tax foreclosure or a mortgage foreclosure.
+8. A passed sale date does not make the row dead. Check whether the sale was pulled or postponed, whether an upset-bid or redemption period is open, and whether surplus exists.
+9. A row on an exemption, deferral or payment plan is labelled, not silently removed.
+10. Do not screen a foreclosure row out on a low balance alone, or on taxes that exceed the assessed value alone (founder; staff adviser).
+
+**Lead types**
+
+| Type | Qualifies when | Goes stale when | Timing fields |
+|---|---|---|---|
+| F1. Mortgage foreclosure, before sale | A foreclosure is filed or a sale is noticed, and equity survives taxes, the mortgage and known liens. Stronger with a dead owner of record and nothing in probate, or an old loan (guest operator). A staff adviser's test: net equity above $100K is worth a look. A guest operator's test: the amount claimed is below the assessed value | Equity is thin; the debt is reinstated or paid; the sale has closed. A guest operator says about two weeks before a sale is too short to work a new file | Stage; filing date; notice of hearing date (NC); sale date; days to sale; loan date and original amount; lender; borrower's date of death; whether a deficiency is sought (SC) |
+| F2. Tax foreclosure started | NC: the lien is advertised, a foreclosure suit is filed, or an in rem judgment is docketed. Partner A's hit rate on filed suits: one or two deals in the first 20 to 50, against one in a few hundred plain delinquents (Texas experience) | Taxes paid; a payment plan or tax loan taken; the owner occupies and is contesting (leave alone, guest operator) | Stage; advertisement date; docket or filing date; case number; plaintiff firm for each taxing unit; service date and method for each party; "unknown heirs" named; judgment date; suit age |
+| F3. Tax sale ordered or dated | A sale date exists. Includes long-dissolved entities headed to sale | Days too few to act; a living sole owner pays (a good outcome, not a failure); half the parcel already sold | Order date; sale date; days to sale; sale type; minimum bid; postponed or pulled count; occupancy; share of ownership already held, shown beside days to sale |
+| F4. Sold, clock still open | NC: sale held and the 10-day upset-bid period is open. SC: sold at tax sale and inside the 12-month redemption period (pending decision 1.3) | NC: the upset period ends with no new bid. SC: redemption ends and the tax title issues | Sale date; sale price; buyer; last upset bid date (NC); redemption deadline and cost (SC); deed recorded |
+| F5. Surplus after a sale | A sale brought more than the debt. The money belongs to whoever the statute names (section 5), after junior liens | Claimed, paid out, or passed to the State Treasurer or county | Sale date; debt; sale price; computed surplus; who holds it; claim filed; deadline |
+
+F5 is shown as a fact for the owner's own benefit and as a reason to make contact. It is never a fee workflow (section 8). The founder's team does not raise excess proceeds with sellers; a guest operator says full disclosure is the only pitch that works. The board therefore holds "estimated excess if sold" as an internal estimate, never as seller-facing text.
+
+**North Carolina clocks** (all from the NC law file; full citations in section 5)
+
+| Clock | Value |
+|---|---|
+| Tax lien attaches | 1 January of the tax year |
+| Tax due | 1 September. A bill unpaid from 1 September to 5 January is not late |
+| Tax delinquent | **6 January** of the next year |
+| Lien advertised | Between 1 March and 30 June |
+| Route | The county forecloses its own lien: by lawsuit (mortgage-style) or by docketed judgment and sheriff's sale (**in rem**). Neither tax-deed nor tax-lien |
+| In rem path | Notice at least 30 days before docketing; execution no sooner than 3 months and no later than 2 years after indexing; sheriff's sale on 30 days' notice. Earliest sale about 5 to 6 months after the advertisement. That is a floor, not a forecast |
+| Mortgage-style path | No fixed clock |
+| After the sale | **10-day upset-bid period, restarting with every upset bid.** Upset bid at least 5% higher, minimum $750 |
+| Redemption after the sale closes | **None** |
+| Mortgage foreclosure | Power of sale with a hearing before the clerk: 45-day pre-notice on home loans; 10 days' notice of hearing (20 if posted); sale posted 20 days; 10-day upset period, restarting; the owner may pay off until the upset period ends; no redemption after |
+
+Upset bids never appear anywhere in the course. Any course statement about timing after a sale is Texas and must not be shown on a North Carolina row.
+
+**South Carolina clocks** (all from the SC law file; full citations in section 5)
+
+| Clock | Value |
+|---|---|
+| Tax due | By **15 January** after the tax year |
+| Penalties | 3% on **16 January**, a further 7% on **2 February**, a further 5% on **17 March** (15% in all), when the execution issues |
+| Route | The county delinquent tax collector sells the property itself. No lawsuit, no lien certificates, so there is no court case to find |
+| Notice | Notice from 1 April; certified notice after 30 days; three weekly advertisements |
+| Sale | Usually the county's **autumn sale** (October to December; from county pages, not statute). Store each county's actual date |
+| Redemption | **12 months** from the sale. Cost: taxes, penalties and costs plus 3%, 6%, 9% or 12% of the bid, by quarter |
+| Mortgage foreclosure | **Judicial only**, referred to the master in equity; sale advertised 3 weeks; sale on the **first Monday** of the month; **bidding stays open 30 days only if a deficiency is sought**; no redemption after the sale found |
+| Lis pendens | Void unless service or publication follows within 60 days; lasts **5 years**; may be refiled |
+
+### 2B. DPA (curative title) lens
+
+The model: buy property that cannot be sold through a title company, and that the owners will not or cannot fix, at a deep discount to its as-is value; cure the title; resell as-is. The founder describes his people as finders of deals, not makers of them. He says ownership disputes are about 70% of the business and the book says heirship is about 70% of deals. About two thirds of his deals are, by his account, not complicated.
+
+**A list row is not a lead.** A row is a prospect. It becomes a lead only when a person has read the file and graded it (section 6).
+
+**The break-in-chain test** (partner A's method). "Died in title" may be shown only when all three fields below are present with their evidence, and the probate search is logged.
+
+| # | Field | Evidence the board must hold |
+|---|---|---|
+| 1 | **Vesting deed** | The instrument by which the owner of record took title: reference, date, grantee as written |
+| 2 | **Proof of death** | Death shown by independent sources, matched to the owner on **date of birth or address**, never on name alone. Standard: two or more independent sources, or one vital or court record |
+| 3 | **No deed out** | A search of the land records showing no deed, distribution deed or other transfer out of that owner or the estate. Result stored as "none found" with the date searched, or "found" with the instrument |
+| + | **Probate search logged** | For every dead person in the chain: names searched, counties searched (county of death, county of the property, each county lived in), method, date, result including "none found". A file with an unchecked decedent cannot be marked ready (partner C's checkpoint rule) |
+
+Tests: a row with a death but no deed-out search shows "chain not checked", not "died in title". "No probate" can be shown only when a log entry exists for the county of death and the county of the property.
+
+Related rules:
+- Three things change a chain: a deed, a death, a divorce.
+- An instrument recorded after the signer's date of death is a fraud flag, and also a lead.
+- Do not forget the first spouse to die.
+- If a probate exists, stop and read the file. Buying heirs out without reading it has bought nothing (partner C).
+- A family tree is not title.
+- The triage sheet rates a break in the chain, and a dead owner with no probate, as CAUTION. The best DPA leads therefore never score all-clean on the sheet. Do not let a clean triage tally raise lead rank.
+
+**Lead types**
+
+| Type | Qualifies when | Strength | Notes |
+|---|---|---|---|
+| D1. Orphaned estate (died in title) | The break-in-chain test is met: owner dead, no will or probate, or a will never probated, or a probate stalled or abandoned | Strongest single type | "Orphaned estate" is the course's term, not a legal one. Partner A: about 80% of files bought had no probate ever started. The founder: about half his decedents had no obituary, and often there is no marker at all |
+| D2. Estate naming on the roll | The owner line reads "estate of", "heirs of", "et al", "et ux" or similar | Strong positive | It proves a death was reported, not that the chain is broken; run the test. Never filter these rows out. Carry an "expect competition" label. Partner B acts on it; partner A prefers deaths with no marker but keeps these |
+| D3. Heirs and fractured ownership | Several owners or heirs **and** a second problem (death, unpaid tax, liens, conflict) | Strong with the second problem; nothing without it | Several owners alone is not a lead (partner C). Each heir decides separately. Counts jump after research |
+| D4. Plain tax delinquency | Decision 1.1(a) and the scope guard | Qualifies alone at 2+ completed years (NC). Weakest row when it is a living owner who is merely late | Must be currently delinquent real property: not "ever delinquent", not business or personal property tax. Re-check "still unpaid; if paid, by whom" before the row is callable |
+| D5. Living owner blocked by debts | A living owner cannot sell because tax, federal, child-support or judgment debt blocks it; or the owner is absent, in custody, in care, or has forgotten the parcel | Real but a minority | The founder says do not drop these and do not narrow to death only. Partner A usually passes on a living owner of record. See setting 5 in section 4 |
+| D6. Dissolved or dead entity | The owner is an entity long dissolved, with years unpaid and a traceable or dead principal | Real lead; about 2 in 100 of partner B's purchases | A fourth partner treats defunct companies as their own lead type. Prefer entities untouched for decades over ones with recent filings (partner B). An entity that took title recently is another investor's inventory, not a lead (staff adviser) |
+| D7. Liens and judgments | Debts against the owner, a prior owner or an heir block a sale | Workable; the founder puts it at perhaps 5 to 10% of his deals. Mainly a price lever and a second problem | **Dollars, not count.** A lien larger than the value is not automatically a stop. Search prior owners and every heir, not only the owner of record |
+| D8. Chain defects | An unrecorded or late-recorded deed, wrong legal description, missing spouse's signature, a divorce decree that ordered a deed never recorded, a forged or post-death instrument | Strong when the defect has already killed a sale | Forged deed is a HARD STOP on the triage sheet. The founder: quiet title is not a tool for heirship |
+| D9. Vacant land with a recorded title or access defect | Land whose title or access problem is of record | Its own lead type | Property type is never a distress signal by itself. "Vacant" alone adds nothing. A guest operator in North Carolina says about 70% of his business is tax-delinquent land |
+
+**Supporting signals** (never a lead alone; shown as separate facts)
+
+| Signal | Rule |
+|---|---|
+| Code enforcement, demolition, mowing liens | A stacking fact on delinquency or death. A visible field and an optional filter, never a required one. Speakers disagree (section 6) |
+| Bankruptcy | Active: caution until the trustee's position is known (active Chapter 7 or 13 without trustee approval is a HARD STOP on the triage sheet). Past: a title item to price. Compare an heir's filing date with the inheritance date |
+| Divorce | Decision 1.1(c) |
+| Vacancy | The best multiplier on every other type, because it removes the occupant problem. Unverified until checked |
+| Custody | Decision 1.1(b). A locate fact |
+| Missing owner | A cost and time line, not a signal |
+| Payments stopped at or near the owner's death | Partner A's strongest tell |
+| Taxes paid by a name that is not the owner or a known heir | A clue (squatter, adverse-possession hint, relative with receipts). A payer is a clue, not a claimant |
+| Other parcels in the same owner's, decedent's or family's name | One call, several files |
+
+**What disqualifies or holds a row in the DPA lens**
+
+| Condition | Treatment |
+|---|---|
+| A recent probate that is moving under one representative | Rank down; an ordinary purchase, not a curative lead (partner A moves on) |
+| Death within weeks | Do not surface for contact. A staff-level rule in the material: do not call a family days after a death |
+| Current owner is an entity that took title recently | Not a lead, unless that entity is itself dissolved or its principal is dead. The window is setting 17 (a proposal) |
+| A recorded memorandum of contract or competing recorded interest | Flag "another buyer on file" |
+| Account on an exemption, deferral or active payment plan; recent payer; occupant contesting | Label and leave alone |
+| A sole living owner with clean title who simply wants to sell or simply pays | Not a lead |
+| Value below the lowest floor | Exclude (the founder's test: would you take it for free with all its problems) |
+| Estate debts above the value of the real estate | HARD STOP on the triage sheet |
+| An interest holder lives there and will not sell | Strong caution; see setting 15. The founder will not work an owner-occupant who holds a share and wants to stay |
+| Very old owner, taxes current, in care | Do not go deep (founder) |
+
+**Value in the DPA lens is as-is value. Never after-repair value.** The founder, the book, the triage sheet, the staff handout and partner B all say so. The board does not compute or show an after-repair figure as value, does not use a wholesale percentage-of-repaired-value table, and labels the assessed value "assessed, unverified". The material records assessed values two to three times too high and several times too low. Hold three value fields and never merge them: as-is value with comparable sales and dates; assessed value with source and date; any online estimate (an upper bound only).
 
 ---
 
-## Part 7 — Board implications
+## 3. Evidence standards
 
-Each check cites the rule it comes from. These are proposals for ingest and
-scoring, not descriptions of current code.
+These apply in both lenses. Each is a rule, not a setting.
 
-1. **Do not treat one delinquent tax year as a qualifying signal.** Require two
-   or more completed delinquent years for a tax-only lead; score 2–4 years
-   highest; flag 5+ years for an equity and occupancy check rather than ranking
-   it up. (2.1; BOOK ch.8 p.38; TUE @1725s–1975s.)
-2. **Store delinquent years and arrears separately** and compare arrears with
-   value; arrears that consume the equity disqualify. (2.1; TRIAGE cp4.)
-3. **Rank a filed tax suit, sold tax lien or set sale date above plain
-   delinquency.** (2.1; TUEQ @3612s.)
-4. **Value on an as-is basis only.** No ARV in the qualifying equity figure;
-   where only an assessed value exists, haircut it (60–80%). (Part 1; TUE
-   @2294s.) This is the gap the playbook already notes for `equity_band`.
-5. **Apply a value floor.** Under roughly $80–90K as-is is out for the strict
-   buy box, and a title problem on a roughly $30K parcel is a pass. Make the
-   floor a setting. (Part 3.)
-6. **Require a spread test.** Minimum $50K post-cure (TRIAGE cp10); offer a
-   stricter $100K setting (TUE @2282s; CHAT-MON).
-7. **Compute equity per heir** where an heir count exists; under about $50K
-   per person down-ranks. (WEDQ @1973s.)
-8. **Owner/heir count:** more than 15 is a hard stop; one to three is the
-   preferred band. (TRIAGE cp1; FRIQ @1901s; CHAT-MON.)
-9. **A living, occupying owner with clear title is not a curative lead.** Do
-   not let tax delinquency alone promote it. (TUE @1763s, @3487s.)
-10. **Death needs two independent sources tied to the deed-holder**, with date
-    of birth or address linkage, before a row is labelled deceased-owner. A
-    skip-trace flag or name match alone is insufficient. (Part 4.)
-11. **Deceased-owner leads need "no deed out" and probate status.** A deed
-    recorded out of the decedent, or a closed probate with distribution, means
-    the lead type is wrong. (2.2; TUE @2653s–2696s.)
-12. **Liens, code violations, bankruptcy, divorce and vacancy must not qualify
-    a row on their own.** Attach them as modifiers to a tax or title lead.
-    (2.5–2.9; BOOK ch.8 p.38; TUEQ @3854s.)
-13. **Do not score by number of stacked categories.** *(inference from Part 4;
-    the material's own test is one provable story plus equity.)*
-14. **Same-name lien and judgment hits are unverified until matched** on more
-    than name; show them as "possible", never as confirmed exposure. (Part 4.)
-15. **Occupancy is a ranking field.** Vacant or absentee up; heir-occupied
-    down; hostile occupant is a stop. (2.2; 2.9; TRIAGE cp2.)
-16. **Active bankruptcy is a stop flag, not a lead.** (2.7.)
-17. **Age out stale rows.** Taxes paid current, sale completed, or deed
-    transferred should drop the qualifying status. The material gives no
-    freshness windows; pick them with NC/SC counsel. (2.1; 2.4; Part 6.)
-18. **Tag every state-law-dependent rule** with its state and source so NC and
-    SC values can replace Texas ones. (Part 6.)
+1. **A name-only match is never evidence.** Not for heirs, not for liens or judgments, not for custody, not for death. Require the date of birth to the day, or a link between the person and an address tied to the property. Two different dates of birth on one record means identity is unconfirmed. Father and son of the same name, and senior, junior and third, are separate people. The material's own cautionary cases: a same-name family put under contract and caught three days before closing; a same-name woman in another state chased for weeks.
+2. **Death status has three states: proven alive / proven dead / unproven,** with every source listed (source, date, date of birth) and a count of independent sources. There is no default to alive or to dead. A skip-trace "deceased" flag is one source. An obituary is one source and may be wrong or omit people. A family statement is one source. "Proven dead" needs two or more independent sources or one vital or court record.
+3. **The owner's name is held per source** (tax roll, appraisal record, vesting deed, any suit) exactly as printed, with a mismatch flag. The tax-roll name is whom the county bills; it is not the owner. A mismatch is a lead, not something to merge away.
+4. **Plaintiff-named defendants are a contact list, not verified heirs.** The founder says the lawyer appointed for unknown owners in a tax suit gets the family wrong about half the time (Texas). Store them as "named by plaintiff", apart from "owner per our research", with a "possibly wrongly joined" note. Do not abandon a file because the suit names strangers.
+5. **Never infer "no mortgage" from delinquency.** A staff adviser warns that a mortgaged property can be on the tax list. Hold an open-mortgage field with three values: unknown / searched, none found / open (with date and lender). "No known mortgage" is not the same as "searched, none found".
+6. **Every fact carries its source and its date.** No evidence field is shown without both.
+7. **Occupancy from software alone is "unverified".** Street imagery older than 12 months is stale.
+8. **A lien search is never shown as complete.** A vendor guest says county records cover about three quarters of what can go wrong and the rest is unrecorded municipal debt; that is one vendor's figure.
+9. **Liens follow the person; deeds and taxes follow the parcel.** A judgment indexed under a prior owner's or an heir's name shows "same person: unconfirmed" until checked.
+10. **A custody search is never complete.** A national jail or prison search misses people; a hit is a locate fact only when the county matches (decision 1.1(b)), and stronger when the date of birth also matches.
+11. **Life-estate holders, occupants and tax payers are not owners** until a title document says so. Occupants who claim to be heirs must be shown to hold an interest (partner A).
+12. **A course statement about North Carolina or South Carolina is a claim, not a rule,** until the law files confirm or replace it (section 9).
+13. **The automated value needs a human check** before it feeds a decision.
 
 ---
 
-## Owner decisions, 2026-12-22 (what the code now encodes)
+## 4. Thresholds as settings
 
-These are the owner's choices, made after reading this document. They are not statements of
-NC or SC law. Where a number depends on how either state enforces a tax debt, the legal
-timeline is **unconfirmed with counsel** (Part 6 items 1 and 13) and the number may change.
+Every threshold below is a named, configurable setting that stores whose number it is. **Unless a row says DECIDED, the default shown is a proposal** drawn from the specs' "board setting" lines; the stricter and looser values are the speakers' own. No default is a blend.
 
-1. **Tax lead = 2 or more completed delinquent years** ("Let's stick to 2+ years overdue").
-   A levy year counts once its bill is past the state's late date (NC January 6, SC January 16
-   of the following year). The threshold is the owner's decision; the NC/SC legal timeline is
-   unconfirmed. One completed year is a watch-list row (`tax_one_year_late`), a bill not yet
-   late is `tax_bill_not_due`; neither scores. A row whose year count cannot be determined
-   keeps its state. 2 to 4 years is the best band; 5 or more still qualifies, earns nothing
-   extra, and shows the caution "check equity and occupancy" with the arrears set against the
-   as-is value where both exist. Code: `tax_calendar.TAX_LEAD_MIN_COMPLETED_YEARS`,
-   `distress_score.tax_years_standing`, `tax_ingest_guard.label_for`, `call_ready.tax_fact`,
-   `scripts/tax_label_sync.py`. The one-year part is switched on per source list
-   (`distress_score.YEAR_ENUMERATING_SOURCES`, `TAX_ONE_YEAR_RULE`): it applies only to sources
-   confirmed to list every unpaid year.
-2. **Prison or jail match: the county must agree.** A name match scores only when the record's
-   county (county of conviction for NC DAC, offense county for SC DOC, booking county for a
-   jail) is the property's county or the county of the owner's mailing address. A stored match
-   with no county is held. A jail booking whose middle name agrees with the owner's still
-   counts. Federal records carry no county and stay held. Age, birth year and middle name are
-   stored and not used for scoring. Code: `signal_freshness.incarceration_held_reason`.
-3. **Divorce counts only when filed after the owner acquired the property, within 5 years**,
-   and it is a modifier: it never qualifies a parcel with no tax or title story. A row with no
-   acquisition date is held, not guessed. Code: `distress_score._divorce_signal`,
-   `distress_score.acquisition_date`, `_STORY_SIGNALS`.
+| # | Setting | Default | Stricter option | Looser option | Whose numbers | Lens |
+|---|---|---|---|---|---|---|
+| 1 | Completed delinquent years for a tax-only lead (NC) | **DECIDED:** 2+; 2 to 4 highest; 5+ labelled, rank unchanged | 3+ (staff adviser's joint-venture screen; guest operator in NC wants 3+ consistently) | None needed: the scope guard already passes any row with another signal | Founder and book: two to three years, never the first. Partner A: about 20% of deals at 1 to 2 years, 60% at 2 to 4, 20% at 5+ | DPA |
+| 2 | South Carolina tax stage | **PENDING OWNER DECISION** (1.3). Year rule not applied to SC rows | n/a | n/a | SC law file | Both |
+| 3 | Tax arrears in dollars | No dollar floor. Show dollars and dollars as a share of as-is value | $10K to $15K floor (founder's list cut) | None | Founder. A graduate says NC balances do not grow large enough to push owners, so years, not dollars, are the gate | DPA |
+| 4 | "Equity at risk" flag: arrears above a share of value | Share not set (**proposal**; the material gives no percentage). Never a reject on land or commercial | n/a | n/a | Spec proposal | Both |
+| 5 | **Require deceased owner** | **Off.** Death is a strong positive, never a gate | On: living-owner rows hidden in the DPA lens only | n/a | Off = founder, partner B, partner C. On = partner A | DPA |
+| 6 | Living owner, clean title, sale dated | Shown in the foreclosure lens only, never scored with DPA signals; any living owner with an order of sale or sale date and enough equity | Only where the owner does not occupy and an order of sale or default judgment exists | n/a | Default = founder, partner B, staff adviser. Stricter = partner A | Foreclosure |
+| 7 | Time since death | Top score at 3+ years; no minimum beyond "not within weeks" | Minimum 3 years | 90 days, as a watch list only | 3 to 4+ years = partner A; "years" = founder; 90 days = a vendor guest | DPA |
+| 8 | Owner or heir count | **Soft cap; never auto-reject.** Caution above 5, strong caution at 10+ (bands are a **proposal**), relaxing as value rises. **Always show equity per owner beside the count** | Caution above 3 (staff adviser) or 4 (founder today; a fourth partner's 1 to 4) | Caution above 15 (triage sheet) | Partner C: about five is fine. Partner A: as few as possible, average 1.8. Founder: has done 20-owner and 60-plus-owner files; calls it a personal choice that scales with value. Book: not ten owners for a small sum | DPA |
+| 9 | Equity per owner | Caution under $50K per owner | n/a | n/a | Partner A | DPA |
+| 10 | **Value floor** (as-is) | $80K | $200K or $250K | $40K; below this, exclude | $80K to $90K = partner A. $200K and $250K = founder's list filters. $40K = founder's "not even free" line. Partner B: $30K with a title mess is a no. **Not fixed: a setting per county and asset type** (land may need its own; **proposal**) | Both |
+| 11 | Value ceiling | None | About $700K, as a beginner preset | n/a | Founder; the figure is garbled in the transcript | Both |
+| 12 | **Spread / estimated net equity** (as-is less taxes, liens, mortgages, selling cost, cure cost) | Top tier $100K+; low tier under $50K | $100K minimum | $20K | $100K = founder, partner A. $50K = triage sheet, partner B's base hit. $20K = a guest operator | Both |
+| 13 | Assessed-value haircut for sorting | 0.6 to 0.8 of assessed, labelled "assessed, unverified" | 0.6 | 0.8 | Partner A. Never drop a row only because taxes exceed assessed value (founder) | Both |
+| 14 | **Market size** | A county tier field (large metro / secondary / small / rural) as a mild rank modifier (**proposal**). No county excluded | Founder's screen: metro area above 200,000 people, median value above $200K, a state's three largest cities | No modifier | Founder gives the firm screen and also says market choice barely matters when calling the largest accounts. A guest operator does well in a 60,000-person county | Both |
+| 15 | **Occupancy** | Field: vacant / occupied by a non-owner / occupied by an interest holder / unknown, plus "willing to sell: unknown / yes / no". Occupied by an interest holder = strong caution and ranked down in the DPA lens; never auto-rejected; never excluded from the foreclosure lens. Vacant ranks up. Non-owner occupant = a cost line only | Hide rows occupied by an interest holder (DPA lens only) | No rank change | Founder: will not work an owner-occupant who holds a share and wants to stay. Partner A and staff adviser: exclude. Triage sheet: a hostile owner-occupant is a HARD STOP. Guest operator in NC: ranks occupied down, absentee and vacant up | Both |
+| 16 | **Entity owners** | Ranked down by default; long-dissolved, long-untouched entities ranked up as lead type D6 | Hide active entities | n/a | Down-rank = founder and partners. D6 = a fourth partner, partner B | DPA |
+| 17 | Recent entity acquirer | Exclude an entity that took title within 24 months, unless dissolved or its principal is dead (**proposal**: the material gives no number) | Longer window | Flag only | Staff adviser gives the rule; the window is the spec's | Both |
+| 18 | **Vacant land and asset type** | Asset type is a field, never a default filter. Vacant alone adds nothing | n/a | n/a | Founder, partner A, staff adviser: do not filter by type | Both |
+| 19 | **Landlocked** | Caution label "landlocked: unverified", plus an access field (frontage / recorded easement / none found / unverified). No published rate | Hard stop when equity is under the floor | n/a | Stricter = triage sheet (no legal access and low equity). A guest attorney says 95% of investors should walk; partner B works them. The founder gave two different rates for "not really landlocked", so neither is used | DPA |
+| 20 | Government and federal liens | Caution label "slow", with the amount; never dropped | Hard stop | n/a | Founder avoids federal liens on a fast turn. Triage sheet prints government liens under both CAUTION and HARD STOP | Both |
+| 21 | Minor heirs; capacity concern; life estate in chain | Caution label | Exclude | n/a | Founder contracts and proceeds; staff adviser avoids | DPA |
+| 22 | Weight of estate naming | Positive, with "expect competition" label | Rank above no-marker deaths | Rank below no-marker deaths | Above = partner B, a guest operator. Below = partner A | DPA |
+| 23 | **Research time before the first call** | A 15-second dismiss view (value, years, owner status, occupancy, owner count), then first-call facts on one screen readable in under 10 minutes; "call now" prompt at the limit | 10 minutes | 20 minutes | 10 minutes = staff adviser, and one founder remark. About 20 minutes = founder and book. About 15 minutes = triage sheet. 10 to 15 minutes a record = partner A | Both |
+| 24 | **Shortlist percentile** | Top 10 to 15% within each lens and county, released in batches of about 50 properties or a top 25 to 30 per person | Top 10% | Top 15% | Founder's test of a vendor score: real deals sat above the 90th percentile, then he loosened to about the 85th. He gave no recall or false-positive figure | Both |
+| 25 | Minimum days to sale | None. Competition warning inside about two weeks (**proposal**) | 7+ days | n/a | 7 days = partner A. A guest operator calls two weeks too short | Foreclosure |
+| 26 | When to pay the taxes | Reminder only: show share held, days to sale and tax balance on one line. Strict gate: no payment until all interests are under deed or contract | n/a | Pay or enter a plan once a sale is near and a stated share is held | Strict = staff adviser, and the founder on his largest file. Pay first = the founder's outside attorney | Both |
+| 27 | List refresh | Delinquent roll at least yearly, plus "still unpaid; who paid" before any call. Sale lists daily. Keep every year's roll | Monthly | Yearly | Yearly = founder. Monthly = a graduate. Daily sale pulls = staff adviser, vendor guest | Both |
+| 28 | Resale assumption | 0.85 of as-is value | 0.75 to 0.80 | 0.90 | Book: 85 to 90 cents. Partner B: plan on 80%. Listing staff: 80 to 85 | Both |
+| 29 | Selling cost | 7% | 10% | 6% | 7% = partner B, staff adviser. About 10% = founder. The two specs give different defaults (7% and about 10%); **the default is a proposal** | Both |
+| 30 | Cure cost presets | Affidavit route about $5K; probate $5K to $10K; litigation $25K+ | n/a | n/a | Founder's spoken figures. Triage sheet: under $2,500 clean, $2,500 to $25,000 caution, $25,000+ hard stop. Not NC or SC costs | DPA |
+| 31 | Cure time presets | Shown as speakers' figures only | n/a | n/a | Founder: 120 to 150 days target. Triage sheet: under 60 days clean, over six months hard stop. Guest operator in NC: one to two years on average, about a tenth within 90 days (one operator's data point) | DPA |
+| 32 | Contact attempt cap per person | Counter with a cap | 5 | 10 | Founder's own harassment line is 15 calls and 4 to 5 visits; the cap sits below it | Both |
+| 33 | Code enforcement | Visible field and optional filter | n/a | A "problem count" column for sorting | Against requiring it = founder, partner A. Problem count = partner C | DPA |
+| 34 | Divorce window | **DECIDED:** after purchase, within 5 years | n/a | n/a | Owner. The material gives no window | DPA |
+| 35 | Custody match | **DECIDED:** county must match | Also require date of birth | n/a | Owner. Investigator guests want date of birth as well | Both |
 
-## Where this differs from, or adds to, the companion playbook
+Purchase price is not a scoring input. If a reference band is shown, it is partner B's scale on as-is value by owner count (up to about half for a clean sole owner, about 30% with around four heirs, 15 to 20% with infighting), labelled as his; the book's range is 10 to 50 cents on the as-is dollar. The board makes no automatic offer.
 
-- **Checkpoint 1 hard stop.** The triage sheet prints "Low equity **or** more
-  than 15 owners". The playbook renders it as low equity plus more than 15.
-- **Checkpoint 4.** The sheet lists "Governmental liens" under both CAUTION and
-  HARD STOP; the playbook omits this.
-- **Lane A (living owner, delinquent tax, clean title, self-close)** is the
-  profile the partner says he will not touch and the bucket producing the
-  fewest deals. Fullmer's book still calls the whole tax list. The material
-  itself is split; the playbook presents Lane A without that caveat.
-- **Lane D "bid at auction"** is outside the model as written (BOOK ch.14
-  p.77); the method buys from the owner before the sale.
-- **Spread floor.** The playbook cites the sheet's $50K. Partners and staff use
-  about $100K and about $50K per heir.
-- **Distress stacking** as a scoring basis has no support in the material
-  (Part 4).
+---
+
+## 5. North Carolina and South Carolina legal values
+
+Taken only from `docs/law/NC_LAW_REFERENCE.md` and `docs/law/SC_LAW_REFERENCE.md`. Research reference, not legal advice. No Texas value appears here. Where a value is the law file's own inference or a board convention, it says so.
+
+### 5.1 North Carolina
+
+**Tax delinquency and tax foreclosure**
+
+| Value | North Carolina | Citation |
+|---|---|---|
+| Lien date | 1 January of the tax year | G.S. 105-355(a), 105-285(d) |
+| Due date | 1 September | G.S. 105-360(a) |
+| Delinquent date | 6 January of the next year | G.S. 105-360(a), 105-365.1(a)(1) |
+| Interest | 2% on 6 January, then 0.75% a month or part-month from 1 February | G.S. 105-360(a) |
+| Completed delinquent year | Tax year Y still unpaid after 30 June of Y+1. **Board convention (a setting), not statute**; delinquency itself begins 6 January of Y+1, but counting from that day would call a bill one day late a completed year. Stricter option: 12 months after 6 January. Looser option: 6 January itself | G.S. 105-360, 105-369(c) |
+| Lien advertisement | Between 1 March and 30 June | G.S. 105-369(c) |
+| Enforcement limit | 10 years from the due date; drop older tax years from "owed" | G.S. 105-378(a) |
+| Mortgage-style foreclosure | A lawsuit; no fixed clock | G.S. 105-374 |
+| In rem foreclosure | Notice at least 30 days before docketing; execution 3 months to 2 years after indexing; sheriff's sale on 30 days' notice. Board value: earliest sale = docket date + 3 months + 30 days | G.S. 105-375(b), (c), (i) |
+| Upset bid | 10 days from the report of sale, restarting on each upset bid; at least 5% higher, minimum $750 | G.S. 1-339.25, 1-339.64, 105-374(o) |
+| Redemption after the sale closes | None | G.S. 105-374(e), (p) |
+| Effect of the tax sale on other liens | Conveys free of mortgages, judgments and other liens, with the exceptions the statute lists | G.S. 105-374(k), 105-375(i) |
+
+**Mortgage foreclosure**
+
+| Value | North Carolina | Citation |
+|---|---|---|
+| Type | Power of sale with a hearing before the clerk of superior court | G.S. 45-21.16 |
+| Pre-notice | 45 days before filing (owner-occupied home loans) | G.S. 45-102 |
+| Notice of hearing | 10 days (20 if posted) | G.S. 45-21.16(a) |
+| Notice of sale | Posted 20 days | G.S. 45-21.17 |
+| Upset period | 10 days, restarting | G.S. 45-21.27 |
+| Last day the owner can pay off (and so still sell) | Until the upset period expires | G.S. 45-21.20 |
+| After that | Rights fixed; no redemption | G.S. 45-21.29A |
+| Appeal from the clerk | 10 days | G.S. 45-21.16(d1) |
+
+**Surplus**
+
+| Value | North Carolina | Citation |
+|---|---|---|
+| Holder | Clerk of superior court of the sale county; presumed abandoned after 1 year and sent to the State Treasurer | G.S. 45-21.31(b), 1-339.70(c), 116B-53(c)(12) |
+| How claimed | Special proceeding naming every other known claimant; a co-owner recovers their own share, after junior liens | G.S. 45-21.32, 1-339.71 |
+| **Finder fee cap** | The lesser of $1,000 or 20%; agreements void from the date funds are distributable until 24 months after they reach the Treasurer; attorney exception (as amended, effective 7 July 2026) | G.S. 116B-78, 116B-78.1 |
+
+**Liens and notices**
+
+| Value | North Carolina | Citation |
+|---|---|---|
+| Judgment lien | 10 years from entry; the lien is not renewed | G.S. 1-234, 1-306, 1-47(1) |
+| State tax lien | 10 years from recording of the certificate, subject to tolling | G.S. 105-242(c) |
+| Federal tax lien | 10 years from assessment; extensions not researched | 26 U.S.C. 6502(a)(1) |
+| Lis pendens | Void unless service or publication begins within 60 days of cross-indexing; then lasts while the case is pending | G.S. 1-119(a), 1-120 |
+| Recording | First to record wins | G.S. 47-18(a) |
+
+**Death, heirs and co-owners**
+
+| Value | North Carolina | Citation |
+|---|---|---|
+| Title at death | Vests in the heirs at death (intestate property) | G.S. 28A-15-2(b) |
+| Two-year mark | After 2 years an unprobated will cannot defeat a buyer for value from the heirs; and if no notice to creditors was published in those 2 years, the heirs' sale is valid against estate creditors | G.S. 31-39(b), (d); 28A-17-12(b) |
+| Under two years | The estate must be opened and the personal representative must join the deed after notice to creditors | G.S. 28A-17-12(a) |
+| Outside bar on creditor claims | 3 years from death | G.S. 28A-19-3(f) |
+| Will challenge | 3 years after probate | G.S. 31-32(a) |
+| Spouse's intestate share of real property | 1/2 with one child; 1/3 with two or more; 1/2 with parents only; otherwise all | G.S. 29-14(a) |
+| Spouse's elective life estate | In one third of the real property, or the home; 12 months after death if no estate is opened. The surviving spouse's signature is needed | G.S. 29-30(c), (h) |
+| Small-estate affidavit | Does not move real property | G.S. 28A-25-1 |
+| Affidavit of heirship | **No statute gives it legal effect for real property.** It is evidence a title insurer may or may not accept | NC law file, "could not confirm" item 7 |
+| Heirs' own judgments | Run the judgment search on each heir | G.S. 1-234, 28A-15-2(b) |
+| Partition | Uniform Partition of Heirs Property Act **not adopted**; a sale needs proof of substantial injury from division in kind | G.S. Chapter 46A; 46A-75 |
+| Quiet title | Civil action; unknown heirs served by publication, 3 weekly publications, 40 days to answer | G.S. 41-10; Rule 4(j1), G.S. 1A-1 |
+| Medicaid recovery | A claim against the estate (sixth class), not a recorded lien | G.S. 108A-70.5, 28A-19-6 |
+
+**Entities, tax relief, closing, outreach**
+
+| Value | North Carolina | Citation |
+|---|---|---|
+| Dissolved entity | Can still convey while winding up; reinstatement relates back | G.S. 57D-6-07(e), 55-14-05(b)(1), 55-14-22(c) |
+| Elderly or disabled exclusion; disabled-veteran exclusion | No payback at death | G.S. 105-277.1, 105-277.1C |
+| Circuit-breaker deferral | The last 3 fiscal years of deferred tax, with interest, fall due at death, transfer or move-out | G.S. 105-277.1B(h), (i) |
+| Deed and closing | A North Carolina attorney must prepare the deed and handle the legal side of the closing | G.S. 84-2.1, 84-4 |
+| Excise tax | $2 per $1,000 of price, paid by the seller | G.S. 105-228.30(a) |
+| Foreclosure-rescue rule | An offer that leaves an owner in foreclosure in the home (leaseback or buy-back) is restricted: at least 50% of appraised value and the statutory contract | G.S. 75-120 to 75-122 |
+| Do Not Call | Covers calls and texts; 8 a.m. to 9 p.m. only; no spoofed caller ID | G.S. 75-101, 75-102 |
+| Adverse possession (reference only) | 20 years; 7 under colour of title | G.S. 1-40, 1-38 |
+
+### 5.2 South Carolina
+
+**Tax delinquency and tax sale**
+
+| Value | South Carolina | Citation |
+|---|---|---|
+| Lien date | 31 December for taxes payable the next year | § 12-49-20 |
+| Due window | 30 September to 15 January | § 12-45-70 |
+| Penalties | 3% on 16 January; +7% on 2 February; +5% on 17 March (15% in all); execution then issues | § 12-45-180 |
+| Delinquent for enforcement | From 17 March of the year after the tax year. Do not flag a current-year bill before that | § 12-45-180 |
+| Route | The county sells the property itself; no lawsuit | § 12-51-40, § 12-51-50 |
+| Notice | Notice from 1 April; certified notice after 30 days; three weekly advertisements | § 12-51-40 |
+| Sale season | Usually October to December (county pages, not statute) | county pages |
+| No outside bidder | The Forfeited Land Commission is the mandatory opening bidder | § 12-51-55, § 12-59-40 |
+| Redemption | 12 months; the owner, a grantee from the owner, a mortgagee or a judgment creditor may redeem; interest 3%, 6%, 9% or 12% of the bid by quarter | § 12-51-90 |
+| Tax title | About 30 days after redemption ends; challenge barred 2 years from the sale | § 12-51-130, § 12-51-160 |
+| Sale in a dead owner's name | Expressly authorised; an unprobated estate gets no special protection | § 12-51-40(f) |
+| Mortgage holder | A mortgagee that filed its list and did not get 45 days' notice keeps its mortgage through the sale | § 12-49-1120, -1150, -1180; § 12-51-140 |
+| Commission-held land | The former owner may sell with the Commission's approval for 5 years after redemption ends | § 12-59-50, § 12-59-60 |
+| County tax collectable | 10 years from assessment | § 12-54-85(E) |
+
+**Mortgage foreclosure**
+
+| Value | South Carolina | Citation |
+|---|---|---|
+| Type | Judicial only; referred to the master in equity | § 29-3-630; Rule 71, SCRCP |
+| Advertising | 3 weeks | § 15-39-650 |
+| Sale day | First Monday of the month (Tuesday if a holiday) | § 15-39-680 |
+| Bidding after the sale | Stays open 30 days **only if a deficiency is sought**; none if waived. The notice of sale says which | § 15-39-720, § 15-39-760 |
+| Redemption after the sale | None found | SC law file |
+| Appraisal petition (deficiency) | 30 days after the sale | § 29-3-680 |
+| Lis pendens | 60 days to serve; lasts 5 years; may be refiled | § 15-11-30, § 15-11-50 |
+
+**Surplus**
+
+| Value | South Carolina | Citation |
+|---|---|---|
+| Tax-sale overage | Belongs to the owner of record immediately before redemption ends; payable 90 days after the deed; passes to the county 5 years after the sale | § 12-51-130, § 12-51-60 |
+| Foreclosure surplus | Held by the master; only a party or a lienholder at the time of sale may claim; 45 days from the master's report | Rule 71(c), SCRCP |
+| **Finder fees** | 15% cap, and agreements in the first 24 months unenforceable, **only for funds held by the State Treasurer** as unclaimed property. No cap found for tax overage or court-held surplus | § 27-18-360 |
+
+**Liens**
+
+| Value | South Carolina | Citation |
+|---|---|---|
+| Judgment lien | 10 years from the judgment; no renewal | § 15-35-810, § 15-39-30 |
+| State tax lien | 10 years from filing | § 12-54-120 |
+| Federal tax lien | 10 years from assessment unless refiled | 26 U.S.C. § 6502 |
+
+**Death, heirs and co-owners**
+
+| Value | South Carolina | Citation |
+|---|---|---|
+| Title at death | Passes to heirs or devisees at death, subject to administration and creditors | § 62-3-101 |
+| Time limit to probate | 10 years from death; after that intestacy is fixed | § 62-3-108 |
+| Creditor claims | Barred 1 year after death (8 months after publication, if earlier). Mortgages and recorded liens survive | § 62-3-803 |
+| Clean route | Estate opened, deed of distribution recorded, then a deed from the distributee | § 62-3-907, § 62-3-910 |
+| Small estate | $45,000, personal property only; never moves the house | § 62-3-1201, § 62-3-1203 |
+| Spouse's intestate share | All if no issue; one half if issue | § 62-2-102 |
+| Elective share | One third of the probate estate; later of 8 months after death or 6 months after probate | § 62-2-201, § 62-2-205 |
+| Partition | Uniform Partition of Heirs' Property Act adopted, effective 1 January 2017: appraisal, co-tenant buyout, open-market sale | § 15-61-310 to -420 |
+| Quiet title | Referred to a master or special referee; 3 weeks' publication; judgment open to attack for 3 years | § 15-67-30 to -90 |
+| Medicaid recovery | Claim against the estate; deferred while a spouse or a minor or disabled child survives. The 1-year claim window is the law file's inference | § 43-7-460, § 62-3-803 |
+| Adverse possession (reference only) | 10 years | § 15-67-210, § 15-3-340 |
+
+**Entities, tax relief, closing, outreach**
+
+| Value | South Carolina | Citation |
+|---|---|---|
+| Dissolved entity | Can convey while winding up. Company reinstatement only within 2 years; corporation at any time | § 33-44-811; § 33-14-220 |
+| Homestead exemption | First $50,000 of value (65+, disabled or blind); 25% penalty if a change is not reported | § 12-37-250, § 12-37-255 |
+| Deferral programme | None found | SC law file |
+| Assessment ratio | A switch from 4% to 6% on a formerly owner-occupied house is a death or vacancy signal | § 12-43-220(c) |
+| Closing | An attorney must supervise the title search, documents, closing and recording (court-made rule) | *State v. Buyers Service Co.*; *Doe v. McMaster* |
+| Deed formalities | Two witnesses plus notary | § 27-7-10, § 30-5-30 |
+| Deed recording fee | $1.85 per $500 | § 12-24-10, § 12-24-90 |
+| Telephone solicitation | 8 a.m. to 9 p.m. only; Do Not Call registry; required disclosures | § 37-21-30, § 37-21-70 |
+| Foreclosure-rescue statute | None found (absence not proven) | SC law file |
+
+### 5.3 What the law files could not confirm
+
+Until confirmed, each of these shows on the board as "not confirmed", never as a value.
+
+**North Carolina**
+1. The date tax bills are mailed, county by county.
+2. The typical (not minimum) time from delinquency to tax sale, and how many counties use in rem, mortgage-style or outside counsel.
+3. The cut-off for paying off an in rem tax judgment after the sheriff's sale but before the upset period ends.
+4. The order of priority among surplus claimants, and whether an heir's judgment creditor can reach surplus.
+5. Whether the finder-fee statute covers surplus still held by a clerk.
+6. Any deadline to claim surplus from the clerk.
+7. Any statute recognising an affidavit of heirship for real property; what title insurers actually require.
+8. Whether title insurers insure through a quitclaim deed from heirs.
+9. Entireties property and one spouse's judgment.
+10. Federal tax lien extension, refiling and release rules.
+11. Deed-of-trust lien expiry where no maturity date is stated.
+12. Typical timelines for partition and quiet title.
+13. Whether a non-lawyer may prepare a deed for their own transaction.
+14. Local land-transfer taxes in the few counties that have them.
+15. The current income limit for the elderly exclusion and circuit breaker.
+16. Whether Do Not Call covers an offer to buy.
+17. Court portal coverage and bot checks; register of deeds access by county.
+18. Mecklenburg County practice (taken from a summary, not a full read).
+
+**South Carolina**
+1. The typical mortgage foreclosure timeline from filing to sale.
+2. Time to answer a complaint; guardian ad litem for unknown heirs.
+3. Typical quiet-title and partition durations.
+4. Whether title insurers accept an affidavit of heirship or insure through a quitclaim from heirs. No statute recognises a recorded heirship affidavit for real property.
+5. Everyday use of general warranty, special warranty and quitclaim deeds.
+6. The court decision behind a guest's surplus story.
+7. Whether the 15% finder cap reaches tax-sale overage held by a county.
+8. Whether an assignment of tax-sale overage needs a particular form.
+9. Two of the court opinions behind the attorney-closing rule (not read in full).
+10. The opinion on non-renewal of judgments (the 10-year periods themselves were read).
+11. Whether an heir's existing judgment attaches to inherited land (inferred, no case read).
+12. How Medicaid's deferral interacts with the one-year creditor bar.
+13. Any foreclosure-rescue or equity-purchase statute.
+14. Whether "telephone solicitation" covers an offer to buy.
+15. Federal tax lien refiling and the federal redemption right after a sale.
+16. Deed recording fee exemptions.
+17. The dates county tax bills are actually mailed.
+18. Which county record systems sit behind a login or bot check.
+19. Dower and any constitutional homestead right against a buyer.
+20. Current county-by-county tax sale dates.
+
+---
+
+## 6. Scoring
+
+### 6.1 The position
+
+**A score shortlists. A person decides.** This is the material's own position: partner A says nobody can filter the best deals to the top, only cut the count; a graduate and the founder agree that software is a data filter, not a deal vetter; the founder says decision trees and risk models have struggled because on a layered file the price changes the answer.
+
+### 6.2 Rules
+
+1. **Do not sum distress categories into one rank.** No "distress count" in the default view.
+2. **Show each fact separately,** with its source and date.
+3. **Two lanes, two scores, never one blended number.** A parcel can sit in both.
+4. **A prospect becomes a lead only on a person's grade** with a written reason. A machine score alone never moves a row to "lead".
+5. **Labels never change rank.** Rank order must be identical with labels on or off. Labels: 5+ years; double-digit owners; entity owner; landlocked; government lien; "simple profile, expect competition"; "top of the arrears list, likely already called"; uninsured at purchase; litigation other than a tax suit or foreclosure; planned cure is quiet title against heirs. (Occupancy by an interest holder is different: it is a caution that ranks down in the DPA lens by default; see setting 15.)
+6. **Keep every row.** A row below the cut, refused or disqualified stays on the board with its history and, where relevant, a revisit date.
+7. **Weights are not in the material.** Any weights the board uses are the board's own and must be shown as such.
+
+### 6.3 Where the training material conflicts on stacking
+
+Said plainly: the course does not speak with one voice on stacked signals.
+
+| Against stacking | For stacking |
+|---|---|
+| Partner A does not stack pain points (for example code enforcement on the tax list) and does not pre-filter by property type or by estate naming | Partner C uses co-occurring problems as the go signal: owners plus debts, or owners plus conflict, is a call; one problem alone is weak |
+| The founder: layering in code liens strips out good deals that have no code lien | Guest operators stack tax delinquency with code violations, with an open mortgage, and with estate naming |
+| The book: no merged multi-provider list | The guest operator in North Carolina ranks 1 to 5 on several inputs at once |
+| The founder: a layer count cannot be scored alone, because price changes the answer | Two staff advisers endorse code lists; a graduate's system grades A to F from many facts |
+
+The earlier version of this file said stacking is simply not the method. That overstated one side. What the material supports is narrower: do not **require** a second list, do not **sum** categories into a rank, and do show co-occurring problems as separate visible facts. A sortable "problem count" column is the looser option, on partner C's authority.
+
+### 6.4 The two-lane design is a PROPOSAL awaiting the owner
+
+No speaker laid this out as one method. It is the spec writers' way of honouring both sides of 6.3 and the owner's separation of the two lenses.
+
+| Step | Proposal |
+|---|---|
+| 1. Gate | One row per parcel, joined on parcel ID. As-is value floor and optional ceiling. Status exits: paid, on a payment plan, deferred or exempt, owner actively dealing with it. Tax-only rows: the year rule. A row with a title fact or a foreclosure stage passes whatever the years |
+| 2. Two lanes | **DPA lane** ranks on: title fact present, then equity after taxes and recorded liens, then workability (owner count against value; absentee and vacant up; occupying heir down), then time since death (years over months). **Foreclosure lane** ranks on days to sale and equity; a new sale date raises an alert the same day |
+| 3. Shortlist | By percentile within each lane and county, not by a fixed score (setting 24) |
+| 4. Person reads | Each shortlisted file, for the time in setting 23, and records: the fact pattern in a sentence or two; a grade with a written reason; the triage result with any hard stop named |
+| 5. Labels | As rule 5 above |
+| 6. History | Rows below the cut stay; yearly roll snapshots are kept so repeat and paid-then-lapsed delinquency can be seen |
+
+The triage sheet is offered as a **view** on a file, not as the rank: ten checkpoints, each CLEAN / CAUTION / HARD STOP; 8 or more clean is "call", 3 to 5 cautions is "work it", any hard stop is "walk". Where the sheet gives no result for a tally (for example six clean with two cautions), show "unrated". Keep "where the discount comes from" (the title or tax problem) apart from "ease of closing" (the triage reading).
+
+### 6.5 Validate before trusting
+
+No scoring version becomes the default until these have been run and reported.
+
+| # | Validation | Why |
+|---|---|---|
+| V1 | **Back-test.** Build a truth set of known-good files (closed deals if any; otherwise files a person has fully verified) and measure where they fall in the scored list. Report recall at the 90th and 85th percentile | The founder back-tested a vendor score against 200 of his own purchases but reported no recall |
+| V2 | False positives: of the top slice, what share a reader grades A or B | He gave none |
+| V3 | **Per-county dead-owner share sanity check.** On a filtered delinquent list the founder expects half or more of owners to be dead (Texas). A list or filter far below that means death detection is incomplete, not that the list is clean. North Carolina and South Carolina base rates are unknown and must be measured per county, not assumed | Partner A: a filter that finds 30 dead owners in 4,700 rows is wrong |
+| V4 | **Hand-check each automated flag** on a sample before it feeds a score: deceased flag, occupancy flag, assessor owner name, assessed value, suit party names, skip-trace relatives | Section 3 |
+| V5 | Out-of-sample, county by county, North Carolina and South Carolina separately | Arrears behave differently in NC per one graduate; SC tax sales work differently |
+| V6 | Track outcomes per lane and grade: conversations per first interest obtained, connect rate | The founder's yardstick is conversations per deal (about 20 to 25 as the norm, about 5 for the deepest researcher; Texas) |
+| V7 | Do not automate further until a set of files has been verified or closed by hand against the target | Founder: do a dozen by hand first |
+| V8 | Hold a scoring version two to three months before judging it; do not retune after each refusal | Founder |
+
+A vendor's scoring figures are the vendor's unaudited claims. The founder's own validation was unfinished when recorded. Neither is a proven result.
+
+---
+
+## 7. Fields the board must hold
+
+From the specs' field table (146 rows; most are the note writers' derivations from the steps, a few are fields a speaker said they keep). This is the subset the rules above depend on.
+
+"Lacks today" marks the eight field groups identified as missing from the board when this file was written. "Not audited" means this rewrite did not check the board for it; it does not mean the board has it.
+
+| Group | Field | Used by | Lens | Board today |
+|---|---|---|---|---|
+| Parcel | Parcel ID as the join key, de-duplicated; per-year delinquent lines kept as a list | Everything | Both | Not audited |
+| Parcel | List source, pull date, direct links to the assessor page, tax bill, deed and docket | Evidence rule 6 | Both | Not audited |
+| Parcel | Other parcels in the same owner's, decedent's or family's name | Supporting signals | Both | Not audited |
+| Tax | Years delinquent as an uncapped number; first unpaid year; "currently delinquent, confirmed on [date]" | Decision 1.1(a) | Both | Not audited |
+| Tax | Yearly roll snapshots (repeat and paid-then-lapsed delinquency) | Scoring step 6 | DPA | Not audited |
+| Tax | **Last tax payment date, amount and payer name**; payer's relation to the owner; flags "payer is not the owner" and "payments stopped at or near death" | Partner A's strongest tell | Both | **Lacks today** |
+| Tax | Exemption, deferral or payment plan on the account | Leave-alone rules | Both | Not audited |
+| Tax | **Every taxing unit's balance; each unit's law firm; every case number** on the parcel; flag more than one firm or suit | Complete "taxes owed"; who can hold a sale | Foreclosure | **Lacks today** |
+| Foreclosure | **Foreclosure stage as separate states, each with its date**: tax delinquent only / lien advertised (NC) / suit filed or judgment docketed / order of sale / sale dated / sold with upset or redemption period open / sale final; mortgage: notice or lis pendens / hearing (NC) / sale noticed / sold. Date last re-checked | Section 2A | Foreclosure | **Lacks today** |
+| Foreclosure | Foreclosure kind (tax or mortgage); judicial or power of sale; every lis pendens classified | Section 2A | Foreclosure | Not audited |
+| Foreclosure | Parties "named by plaintiff", stored as people, each with service method and date and a "possibly wrongly joined" note; mismatch flag against our own owner research | Evidence rule 4 | Foreclosure | Not audited |
+| Foreclosure | Sale date, days to sale, minimum bid, postponed or pulled count, intent at sale | F3 | Foreclosure | Not audited |
+| Foreclosure | Open-mortgage field: unknown / searched, none found / open | Evidence rule 5 | Both | Not audited |
+| Surplus | Sale date, debt, sale price, computed surplus, who holds it, claim filed | F5 | Foreclosure | Not audited |
+| Value | As-is value with comparable sales and dates and "checked by a person"; assessed value with source and date; online estimate. Three fields, never merged | Section 2B | Both | Not audited |
+| Value | Estimated net equity and equity per owner | Settings 9 and 12 | Both | Not audited |
+| Land | Legal description; count of platted lots; acreage from deed, tax roll and survey separately; access status | D9; setting 19 | DPA | Not audited |
+| Owner | Owner name exactly as printed on each source, with mismatch flag | Evidence rule 3 | Both | Not audited |
+| Owner | Owner-name class (individual, co-owners, estate naming as a boolean plus the raw string, entity, trust) | D2 | DPA | Not audited |
+| Owner | Entity status, last filing year, principal alive or dead; date the current owner took title | D6; setting 17 | DPA | Not audited |
+| Owner | **Share held**: fractional share per owner, interest type (fee, life estate, remainder), share acquired so far, share committed. Shares sum to 100% or the gap is shown | Setting 26; D3 | Both | **Lacks today** |
+| Chain | Vesting deed (reference, date, grantor, grantee, deed type); every later instrument; "deed out of owner found: yes/no" with search date; chain-break note | Break-in-chain test | Both | Not audited |
+| Chain | Recorded memorandum of contract or competing interest | "Another buyer on file" | Both | Not audited |
+| Liens | Liens and judgments as rows: type, holder, amount, recording date, against owner / prior owner / heir, same person confirmed, possibly expired (from section 5 periods). Count and dollar total shown separately | D7 | Both | Not audited |
+| Death | Three-state death status with the evidence list and count of independent sources | Evidence rule 2 | DPA | Not audited |
+| Death | **Date of death** (and place), date of birth, years since death | Setting 7; two-year mark (NC); ten-year and one-year marks (SC) | DPA | **Lacks today** |
+| Death | **Probate search log** per decedent: names, counties, method, date, result including "none found" | Break-in-chain test | DPA | **Lacks today** |
+| Death | Probate status per decedent: none found / open and moving / stalled or abandoned / closed with distribution / will recorded but never probated; whether the file was read | D1 | DPA | Not audited |
+| Heirs | **Per-heir table**, not one owner field: name, relationship and its source, generation, share as a number, living or dead, date of birth to the day, location and custody, flags (minor, capacity, represented, hostile, occupant), contact status, judgment search result. Heir count stated and heir count verified as separate numbers | D3; evidence rule 1 | DPA | **Lacks today** |
+| Occupancy | **Occupancy** by type, who, how verified and when; "willing to sell" | Setting 15 | Both | **Lacks today** |
+| Contact | Phones with source and date; contact log per person; do-not-contact flag per number and per person | Section 8 | Both | Not audited |
+| Contact | Custody: facility, county, release date, source; checked against heirs as well as owners | Decision 1.1(b) | Both | Not audited |
+| Deal | Prospect or lead state; grade with written reason; triage result; revisit date on "said no", "not now", "parked", "disqualified" | Section 6 | Both | Not audited |
+| Reference | State-law values as reference data, each with its citation, empty where section 5.3 says not confirmed | Section 5 | Both | Not audited |
+
+---
+
+## 8. Do not build
+
+The course teaches, reports or leaves open a number of practices with no legal analysis, and its own speakers call some unlawful. **The board must not script, automate, template, score on, or prompt for any of them.** Each is a question for counsel in North Carolina and South Carolina, not a feature. "Taught as practice" means a speaker does it. It does not mean it is allowed.
+
+**Contact**
+
+| # | Do not build | Note |
+|---|---|---|
+| 1 | **Generated call scripts, openers, texts, or automated call or text sequences** | The board does not write what a caller says. It may store which approach a caller used as a free-text note. The founder himself says lists pushed through automated sequences give rubbish |
+| 2 | **Pretext framing**: presenting the call as genealogy, estate recovery, an inheritance case or similar; lost-pet flyers, disguises, concealed cameras; obtaining account details or identity documents under a cover story | Taught as positioning by several speakers. The book itself says never pose as a contractor, lender or secret buyer |
+| 3 | **Presenting do-not-contact numbers for calling**, or calling without a registry check | The founder and partner A say they do not check the list; that is their risk appetite, not the law. NC: G.S. 75-101, 75-102. SC: § 37-21-30, § 37-21-70. The board carries a do-not-contact flag per number and per person and does not present flagged numbers |
+| 4 | Texts that do not identify the sender; automated calling or texting by a software agent | Consent rules are not addressed in the material |
+| 5 | Contact past a harassment line | The founder's own line is 15 calls and 4 to 5 visits. Setting 32 sits below it |
+| 6 | Pressure tactics: invented deadlines, invented third parties, listening in on a muted line, using a co-owner's bankruptcy as leverage | Guests present some of these without reservation |
+| 7 | Posing as a debt buyer to a lender or collector; hiding a pending sale from a creditor; negotiating a judgment down without disclosing the property; withholding from the tax office that only some owners are held | Taught as tactics. The board never drafts a creditor message |
+| 8 | Entering, forcing entry to, or filming at a property not controlled; surprise in-person cash approaches | Speakers report an arrest and weapons drawn |
+
+**Payment, signing and documents**
+
+| # | Do not build | Note |
+|---|---|---|
+| 9 | Any payment tied to testimony, or to a person who signs as a witness or affiant | The founder calls it illegal |
+| 10 | Buying, or prompting a purchase, from a person in long-term care whose property is pledged for that care | The founder calls it fraud |
+| 11 | Contracting with a minor or a person whose capacity is in doubt | |
+| 12 | Home-made or false affidavits of heirship; any document drafted for owners or heirs | Both states require an attorney for the deed and closing (section 5). No statute in either state gives an heirship affidavit legal effect |
+| 13 | "Fix your title for a fee" services | A non-attorney can only buy (a graduate) |
+| 14 | Schemes that leave some heirs unpaid; deep-discount purchases from an estate's representative | One state's attorney general has acted on the first; the founder was sued over the second |
+| 15 | Delaying recording to keep a deed from a lender's view | In North Carolina the first to record wins (G.S. 47-18) |
+| 16 | **Foreclosure-rescue offers** that leave the owner in the home | Restricted in NC (G.S. 75-120 to 75-122) |
+
+**Surplus funds**
+
+| # | Do not build | Note |
+|---|---|---|
+| 17 | **Any surplus finder-fee workflow** | **North Carolina caps the fee at the lesser of $1,000 or 20% and voids agreements made during a set window (G.S. 116B-78).** **South Carolina: only a party or lienholder may claim foreclosure surplus (Rule 71(c)); the 15% cap applies only to Treasurer-held funds (§ 27-18-360); a guest reports a judge paying claimants directly and ignoring the finder's contract.** |
+| 18 | Buying the right to surplus; buying a deed before a sale in order to collect a known surplus | Disputed even for Texas inside the material |
+| 19 | Seller-facing surplus estimates | Internal estimate only (section 2A) |
+
+**Data**
+
+| # | Do not build | Note |
+|---|---|---|
+| 20 | Any rule coded from another state's law | Section 0.3 rule 6 |
+| 21 | Any default taken from a garbled or self-contradictory figure | Section 9 |
+| 22 | A published "not really landlocked" rate | Two conflicting founder figures |
+| 23 | Anything from the material's bankruptcy-restructuring guest | Every legal statement there is an unverified recollection by a non-attorney; the note writers flag two of his tactics as risky |
+
+**Exposure the board shows as a caution** (risks the material states, not practices): buying without title insurance leaves the buyer carrying the risk; probate workarounds create lasting liability; quiet title cannot erase an heir's interest and a judgment without proper notice can be overturned; recorded instruments can be fraudulent; paying someone else's taxes may be a gift, not a claim (state law); do not take title to a possibly contaminated site before counsel.
+
+---
+
+## 9. Known contradictions and gaps, and corrections to the previous version
+
+### 9.1 Contradictions inside the training material
+
+| # | Subject | The conflict |
+|---|---|---|
+| 1 | Years delinquent | Founder: two to three, never the first. Partner A: 60% of deals at 2 to 4 years. A staff adviser: 60% at 1 to 2 years (probably misremembered). Guest operators: from 1 year to 15 to 20 years |
+| 2 | Living owners | Partner A passes. The founder says that is not the lesson |
+| 3 | Share of owners who are dead | The founder gives "at least half", "about half", 50 to 70%, 70 to 90% and 80% in different sessions |
+| 4 | Stacking | Section 6.3 |
+| 5 | Owner count | Triage sheet prints more than 15 as a hard stop; the founder has done 60-plus; today he prefers four or fewer |
+| 6 | Value floor | $250K, $200K, $80K to $90K, $40K, and the founder's own firm buying cheap lots |
+| 7 | Estate naming | Act on it (partner B) versus prefer no-marker deaths (partner A) |
+| 8 | Which list to start on | Filed suits first (partner A) versus plain delinquent first (partner C, founder) |
+| 9 | Buying at auction | Book: the business was not built at auctions. Founder: he bid in the past and stopped on purpose. Founder again: his office does go when it already has the information. So auctions are not outside the model; they are not the default |
+| 10 | Research before the first call | 2 minutes to an hour, by speaker (setting 23) |
+| 11 | When to pay the taxes | Never before holding everything, versus pay first |
+| 12 | Landlocked rate | "A little under half" and "about one in five", both the founder |
+| 13 | Triage sheet | Says eleven checkpoints and scores ten. Prints governmental liens under both CAUTION and HARD STOP. Its first hard stop, "low equity or more than 15 owners", does not say whether one or both is needed. Gives no result for some tallies |
+| 14 | Opener and disclosure | Many versions; the board takes no side and writes none (section 8) |
+| 15 | Texas surplus fee cap | Stated four ways. Not used |
+| 16 | Deal stories | The same deals are told with different numbers. None is a calibration figure |
+| 17 | Inside the specs | One spec's board list suggests showing an opener "suited to the lens", including genealogy wording; another spec forbids generating openers and that framing. **This file follows the prohibition** |
+| 18 | Selling cost default | 7% in one spec, about 10% in another (setting 29) |
+
+Garbled figures not used anywhere: the founder's value ceiling (shown in setting 11 only as an optional preset, marked garbled); partner A's "ideal" heir count; the book's printed legal budget; a per-owner purchase figure that does not reconcile with its own percentage.
+
+### 9.2 Course statements about the Carolinas, checked against the law files
+
+| Course statement | Speaker | Law file |
+|---|---|---|
+| North Carolina is an "alternative to probate" state where an affidavit of heirship does the job | Founder (in passing); two guests | Not supported as stated. Title vests in heirs at death (G.S. 28A-15-2(b)); no statute gives the affidavit legal effect |
+| In NC no probate is needed once the owner has been dead two years | Guest operator | Partly right: the two-year mark is real (G.S. 31-39, 28A-17-12). The buyer still takes subject to liens, tax claims, the heirs' own judgments and the spouse's election |
+| NC judgments last ten years and can be renewed | Guest operator | Ten years confirmed; the lien is not renewed (G.S. 1-234, 1-47(1)) |
+| NC intestate spouse takes one third, children two thirds | Guest operator | Only with two or more children (G.S. 29-14) |
+| NC has not adopted the heirs' property partition act | Guest operator | Confirmed |
+| A property on an NC tax-foreclosure list is about six months from sale (the founder had assumed about three weeks) | Guest operator | A floor for the fastest in rem path, not a forecast. Three weeks is Texas |
+| A part-owner can collect NC excess proceeds | Guest operator | Their own share, after junior liens |
+| South Carolina is a tax-lien state | Guest operator | Wrong label: the county sells the property with a 12-month redemption. His practical point (no lawsuit, no way to shorten the year) holds |
+| An SC judge ignored a surplus finder's contract | Guest operator | Consistent with Rule 71(c); the case itself was not found |
+| SC quiet title goes to a special referee and can take two years | Graduate | Referee confirmed (§ 15-67-60); two years is one case |
+| A will must be probated within "two to four years in most states"; Medicaid collects within four years | Founder | NC: 2-year buyer protection, 3-year outside bar. SC: 10 years to probate, 1-year creditor bar |
+| Redemption after a tax sale at a set premium | Staff adviser, attendees (Texas) | NC: none after the upset period. SC: 12 months at 3 to 12% of the bid |
+| A co-owner cannot clean its own title by bidding; paying a co-owner's taxes creates a claim | Founder; his outside attorney (Texas) | Not confirmed for either state |
+| "The Carolinas" have favourable subdivision laws | Founder | Not in the law files |
+
+### 9.3 Gaps in the source material
+
+- One bootcamp session transcript is cut short; the market-selection checklist promised in it is missing. Another recording has a gap.
+- Some transcripts have no speaker labels; a few attributions between the founder and a partner are the note writers' reading.
+- The founder's score validation gives no formula, weights, recall or false-positive rate.
+- No NC or SC statute, form or county procedure is cited anywhere in the course.
+- Questions the course left unanswered include whether NC title insurers insure through a quitclaim, and how to structure a three-heir NC file.
+
+### 9.4 Corrections to the previous version of this file
+
+| The previous version said | Corrected to | Section |
+|---|---|---|
+| More than 15 owners is a hard stop | No hard stop on count. A soft cap, scaled by value, with equity per owner shown. 15 is the loosest caution setting and comes from the triage sheet | 4 |
+| Buying at auction is outside the model | Not the default workflow; not outside the model | 2A, 9.1 |
+| List stacking is not the method and has no support | The material conflicts. Do not sum or require; do show facts separately | 6.3 |
+| Value floors as fixed numbers | Settings, with whose number each is | 4 |
+| A living owner is excluded from curative leads | Death is not a gate. "Require deceased owner" exists and is off by default | 2B, 4 |
+| Mortgage foreclosure is only "supporting" | Foreclosure is its own lens with its own lead types | 2, 2A |
+| Eleven checkpoints | Ten. The sheet itself misprints eleven | 6.4, 9.1 |
+| South Carolina years counted from a January late date | Year rule not applied to SC rows; SC stages pending the owner (1.3). Enforcement delinquency starts 17 March | 1.3, 5.2 |
+| NC and SC law marked "confirm" | Filled from the law files with citations; what remains unconfirmed is listed | 5 |
+| Occupied by an owner or heir is excluded | A setting: strong caution by default, hide as the stricter option, never excluded from the foreclosure lens | 4 |
+| Vacant land ranked as weak | Asset type is never a filter; land with a recorded title or access defect is its own lead type | 2B |
+| Landlocked scrubbed | Caution label and access field | 4 |
+| Podcasts treated as secondary | Weight by speaker, not by medium | 0.2 |
+| Personal names of partners and staff used | Role labels only | 0.2 |
+| One blended view of "distress" | Two lenses, never blended | 2 |
