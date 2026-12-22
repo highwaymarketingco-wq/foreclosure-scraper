@@ -98,6 +98,7 @@ from .rutherford_wildfire_tax import (
     _money,
     _owed_money,
     _owner_name,
+    _parse_wildfire_timestamp,
     _post_page,
     _robots_blocks,
     _robots_strict,
@@ -162,6 +163,16 @@ def _first_of(entry: dict, keys: tuple[str, ...]) -> Any:
 
 def _entry_from_dict(e: dict) -> dict | None:
     date_v = _clean(_first_of(e, _DATE_KEYS))
+    # FilePaymentHistory's TransactionCreateDate (and any other date key sharing its exact
+    # MMDDYYYY HH:MM:SS shape) is normalized to an ISO date -- confirmed live 2026-12-22,
+    # Burke: a raw, un-normalized "09282026 15:05:05" sorts lexically BEFORE "09152026..."
+    # once a payment history ever crosses a month or year boundary (e.g. December then
+    # January), which would silently pick the wrong payment as "latest". A date already in
+    # another shape (e.g. Payment.Date's "2026-03-14") is left as-is.
+    if date_v:
+        ts = _parse_wildfire_timestamp(date_v)
+        if ts is not None:
+            date_v = ts.date().isoformat()
     payer_v = _clean(_first_of(e, _PAYER_KEYS))
     if not date_v and not payer_v:
         return None
@@ -389,6 +400,13 @@ def _records_to_listings(records: Iterable[dict], county: str, source_url: str, 
                 "delinquent_flag": any(_FLAG_DELINQUENT in f for f in flags),
                 "has_payment_history": bool(payments),
                 "payments": payments,
+                # DPA_LEAD_RULES.md section 7's "last tax payment date, amount and payer
+                # name" field group, read uniformly off this same ``payments`` field (not
+                # just its presence) and matching the field names rutherford_wildfire_tax.py
+                # exposes for the same board-row concept.
+                "last_payment_date": (payments[-1].get("date") if payments else None),
+                "last_payment_amount": (payments[-1].get("amount") if payments else None),
+                "last_payment_payer": (payments[-1].get("payer") if payments else None),
                 "owner_mailing": _mailing(rec),
                 "situs_raw": situs_raw,
                 "situs_vacant_lot": vacant_lot,

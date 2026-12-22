@@ -324,6 +324,45 @@ def _bill_year(rec: dict) -> Any:
     return y if y is not None else rec.get("Year")
 
 
+def _parse_wildfire_timestamp(s: Any) -> datetime.datetime | None:
+    """``"09152026 14:00:49"`` (MMDDYYYY HH:MM:SS, this vendor's only date shape seen in
+    FilePaymentHistory) -> a naive UTC datetime, or None for anything else."""
+    if not isinstance(s, str) or not s.strip():
+        return None
+    try:
+        return datetime.datetime.strptime(s.strip(), "%m%d%Y %H:%M:%S")
+    except ValueError:
+        return None
+
+
+def _last_payment(rec: dict) -> dict | None:
+    """The most recent entry in this bill's ``FilePaymentHistory`` (a dict keyed by
+    PaymentKey, confirmed live 2026-12-22 against a real Burke parcel with two payments
+    on file) as ``{"date": ISO date, "amount": float, "payer": str}``, or None when the
+    bill carries no payment history. DPA_LEAD_RULES.md section 7: "last tax payment date,
+    amount and payer name" is a field group the board lacked until this fix."""
+    fph = rec.get("FilePaymentHistory")
+    if not isinstance(fph, dict) or not fph:
+        return None
+    best: tuple[datetime.datetime, dict] | None = None
+    for entry in fph.values():
+        if not isinstance(entry, dict):
+            continue
+        ts = _parse_wildfire_timestamp(entry.get("TransactionCreateDate"))
+        if ts is None:
+            continue
+        if best is None or ts > best[0]:
+            best = (ts, entry)
+    if best is None:
+        return None
+    ts, entry = best
+    amount = _money(entry.get("PaidAmount"))
+    payer = _clean(entry.get("PaidBy"))
+    if amount is None and payer is None:
+        return None
+    return {"date": ts.date().isoformat(), "amount": amount, "payer": payer}
+
+
 def _clean(v: Any) -> str | None:
     """Strip whitespace and the stray NUL bytes this feed puts in owner names."""
     s = (str(v) if v is not None else "").replace("\x00", "").strip()
@@ -398,6 +437,7 @@ def _records_to_listings(records: Iterable[dict], source_url: str,
             "owed": 0.0, "years": set(), "bills": [], "flags": set(),
             "newest": None, "newest_year": -1, "by_year": {},
             "has_payment_history": False,
+            "last_payment": None,
         })
         a["owed"] += owed
         if isinstance(year, int):
@@ -420,6 +460,10 @@ def _records_to_listings(records: Iterable[dict], source_url: str,
         a["flags"].update(_flag_labels(rec))
         if rec.get("FilePaymentHistory") or (rec.get("Payment") or {}).get("PaymentLog"):
             a["has_payment_history"] = True
+        lp = _last_payment(rec)
+        if lp is not None and (a.get("last_payment") is None
+                                or lp["date"] > a["last_payment"]["date"]):
+            a["last_payment"] = lp
         # Keep the newest year's record as the attribute donor (freshest owner,
         # value and situs).
         yr = year if isinstance(year, int) else -1
@@ -548,6 +592,9 @@ def _records_to_listings(records: Iterable[dict], source_url: str,
                 # PaymentLog content in the on-disk cache (BILLS_PATH, data/rutherford_
                 # wildfire_bills.jsonl) for whenever a real populated example turns up.
                 "has_payment_history": a["has_payment_history"],
+                "last_payment_date": (a["last_payment"] or {}).get("date"),
+                "last_payment_amount": (a["last_payment"] or {}).get("amount"),
+                "last_payment_payer": (a["last_payment"] or {}).get("payer"),
                 "owner_mailing": _mailing(rec),
                 "situs_raw": situs_raw,
                 "situs_vacant_lot": vacant_lot,

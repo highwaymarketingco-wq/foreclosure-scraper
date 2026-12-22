@@ -186,7 +186,11 @@ def test_file_payment_history_real_shape_id_keyed_dict_confirmed_live_burke_2026
     }
     entries = m._payment_entries(rec)
     assert {"date": "2026-02-09T00:00:00", "payer": None, "amount": 76.69} in entries
-    assert {"date": "02092026 12:32:25", "payer": "L&D RESTAURANT GROUP OF BOONE LLC",
+    # The FilePaymentHistory date is in the vendor's MMDDYYYY HH:MM:SS shape and is
+    # normalized to an ISO date (see _entry_from_dict) so payments sort correctly across a
+    # month/year boundary -- the direct Payment.Date entry above is a different shape and is
+    # left as the feed wrote it.
+    assert {"date": "2026-02-09", "payer": "L&D RESTAURANT GROUP OF BOONE LLC",
             "amount": 76.69} in entries
     assert len(entries) == 2
 
@@ -211,6 +215,26 @@ def test_has_payment_history_and_payments_land_in_the_raw_block():
     blk = out[0].raw["avalon_wildfire"]
     assert blk["has_payment_history"] is True
     assert blk["payments"] == [{"date": "2026-03-14", "payer": "JANE SMITH", "amount": 250.0}]
+    # DPA_LEAD_RULES.md section 7's "last tax payment date, amount and payer name", read off
+    # the same payments list -- same field names rutherford_wildfire_tax.py uses.
+    assert blk["last_payment_date"] == "2026-03-14"
+    assert blk["last_payment_amount"] == 250.0
+    assert blk["last_payment_payer"] == "JANE SMITH"
+
+
+def test_last_payment_fields_pick_the_latest_of_several_payments():
+    rec = _rec(ParcelNumber="555556")
+    rec["FilePaymentHistory"] = {
+        "1": {"PaidBy": "EUROMARKET DESIGNS INC", "PaidAmount": 191.65,
+              "TransactionCreateDate": "09152026 14:00:49"},
+        "2": {"PaidBy": "EUROMARKET DESIGNS INC", "PaidAmount": 139.09,
+              "TransactionCreateDate": "09282026 15:05:05"},
+    }
+    out = m._records_to_listings([rec], "Burke", "u", "s")
+    blk = out[0].raw["avalon_wildfire"]
+    assert blk["last_payment_date"] == "2026-09-28"
+    assert blk["last_payment_amount"] == 139.09
+    assert blk["last_payment_payer"] == "EUROMARKET DESIGNS INC"
 
 
 def test_has_payment_history_false_when_no_real_payment_named():

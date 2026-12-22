@@ -292,6 +292,49 @@ def test_records_to_listings_reads_the_year_when_billyear_is_missing_cleveland_s
     assert any(2019 in li.raw["rutherford_wildfire"]["tax_years"] for li in out)
 
 
+def test_parse_wildfire_timestamp_reads_mmddyyyy_hhmmss():
+    assert m._parse_wildfire_timestamp("09152026 14:00:49") == __import__(
+        "datetime").datetime(2026, 9, 15, 14, 0, 49)
+    assert m._parse_wildfire_timestamp("") is None
+    assert m._parse_wildfire_timestamp(None) is None
+    assert m._parse_wildfire_timestamp("not a date") is None
+
+
+def test_last_payment_picks_the_most_recent_filepaymenthistory_entry():
+    """Confirmed live 2026-12-22 against a real Burke parcel (33094) with two payments on
+    file, both from the same payer at different times -- the later one must win."""
+    rec = {"FilePaymentHistory": {
+        "4845347": {"PaidBy": "EUROMARKET DESIGNS INC", "PaidAmount": 191.65,
+                    "TransactionCreateDate": "09152026 14:00:49"},
+        "4847679": {"PaidBy": "EUROMARKET DESIGNS INC", "PaidAmount": 139.09,
+                    "TransactionCreateDate": "09282026 15:05:05"},
+    }}
+    lp = m._last_payment(rec)
+    assert lp == {"date": "2026-09-28", "amount": 139.09, "payer": "EUROMARKET DESIGNS INC"}
+
+
+def test_last_payment_is_none_with_no_history():
+    assert m._last_payment({}) is None
+    assert m._last_payment({"FilePaymentHistory": {}}) is None
+    assert m._last_payment({"FilePaymentHistory": {"1": {"PaidAmount": 10.0}}}) is None  # no date
+
+
+def test_records_to_listings_surfaces_last_payment_fields():
+    import copy
+
+    rec = copy.deepcopy(_RECORDS[0])
+    rec["FilePaymentHistory"] = {
+        "1": {"PaidBy": "JANE DOE", "PaidAmount": 50.0,
+              "TransactionCreateDate": "01052026 09:00:00"},
+    }
+    out = m._records_to_listings([rec], "u")
+    blk = next(li.raw["rutherford_wildfire"] for li in out
+               if li.parcel_id == rec.get("ParcelNumber"))
+    assert blk["last_payment_date"] == "2026-01-05"
+    assert blk["last_payment_amount"] == 50.0
+    assert blk["last_payment_payer"] == "JANE DOE"
+
+
 def test_scraper_is_mac_only_and_skipped_on_the_vm():
     """2026-10-18, source-county-floor: the Oracle VM's datacenter IP gets an HTTP 403 from
     this API's Cloudfront CDN on every request (logs/vm-run-20261015T060016.log), while the
