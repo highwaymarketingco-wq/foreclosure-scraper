@@ -272,6 +272,26 @@ def test_records_to_listings_excludes_the_sentinel_amount_from_the_owed_total():
     assert not any(li.parcel_id == "999999-SENTINEL" for li in out)
 
 
+def test_bill_year_falls_back_to_year_when_billyear_is_absent():
+    """Confirmed live 2026-12-22, Cleveland: this deployment populates Year but never
+    BillYear at all (Burke, the sibling county, sets both to the same value) -- reading
+    BillYear alone left every Cleveland row's years set empty, so all 1,622 real parcels
+    read as 'not_due' regardless of how old the actual balance was."""
+    assert m._bill_year({"BillYear": 2024, "Year": 2025}) == 2024
+    assert m._bill_year({"BillYear": None, "Year": 2025}) == 2025
+    assert m._bill_year({}) is None
+
+
+def test_records_to_listings_reads_the_year_when_billyear_is_missing_cleveland_shape():
+    import copy
+
+    rec = copy.deepcopy(_RECORDS[0])
+    rec["BillYear"] = None
+    rec["Year"] = 2019
+    out = m._records_to_listings([rec], "u")
+    assert any(2019 in li.raw["rutherford_wildfire"]["tax_years"] for li in out)
+
+
 def test_scraper_is_mac_only_and_skipped_on_the_vm():
     """2026-10-18, source-county-floor: the Oracle VM's datacenter IP gets an HTTP 403 from
     this API's Cloudfront CDN on every request (logs/vm-run-20261015T060016.log), while the

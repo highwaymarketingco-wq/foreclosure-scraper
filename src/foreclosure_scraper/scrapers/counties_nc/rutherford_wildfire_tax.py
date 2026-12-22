@@ -314,6 +314,16 @@ def _owed_money(v: Any) -> float | None:
     return None if f is not None and f >= _SENTINEL_AMOUNT_FLOOR else f
 
 
+def _bill_year(rec: dict) -> Any:
+    """Confirmed live 2026-12-22, Cleveland: this deployment populates Year but never
+    BillYear (Burke, the sibling county, sets both to the same value). Reading BillYear
+    alone left every Cleveland row's raw['avalon_wildfire']['tax_years'] empty -- real,
+    non-empty, HTTP-200 bills whose matured-year bucket read as 'not_due' for all 1,622
+    parcels regardless of how old the actual balance was."""
+    y = rec.get("BillYear")
+    return y if y is not None else rec.get("Year")
+
+
 def _clean(v: Any) -> str | None:
     """Strip whitespace and the stray NUL bytes this feed puts in owner names."""
     s = (str(v) if v is not None else "").replace("\x00", "").strip()
@@ -383,7 +393,7 @@ def _records_to_listings(records: Iterable[dict], source_url: str,
             if bill_key in seen_bills:
                 continue
             seen_bills.add(bill_key)
-        year = rec.get("BillYear")
+        year = _bill_year(rec)
         a = agg.setdefault(parcel, {
             "owed": 0.0, "years": set(), "bills": [], "flags": set(),
             "newest": None, "newest_year": -1, "by_year": {},
@@ -722,7 +732,7 @@ def _slim(rec: dict) -> dict:
     return {
         "AbstractType": rec.get("AbstractType"),
         "ParcelNumber": rec.get("ParcelNumber"),
-        "BillYear": rec.get("BillYear"),
+        "BillYear": _bill_year(rec),
         "Bill": rec.get("Bill"),
         "BillType": rec.get("BillType"),
         "IDHash": rec.get("IDHash"),

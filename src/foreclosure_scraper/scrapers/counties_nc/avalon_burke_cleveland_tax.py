@@ -90,6 +90,7 @@ from .rutherford_wildfire_tax import (
     DEFAULT_API_HOST,
     WildfireNotJson,
     WildfireWall,
+    _bill_year,
     _clean,
     _delinquent_years,
     _flag_labels,
@@ -279,7 +280,7 @@ def _records_to_listings(records: Iterable[dict], county: str, source_url: str, 
             if bill_key in seen_bills:
                 continue
             seen_bills.add(bill_key)
-        year = rec.get("BillYear")
+        year = _bill_year(rec)
         a = agg.setdefault(parcel, {
             "owed": 0.0, "years": set(), "bills": [], "flags": set(),
             "newest": None, "newest_year": -1, "by_year": {}, "payments": [],
