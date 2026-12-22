@@ -25,6 +25,7 @@ Fixed with a genuine two-pass, bounded-memory design:
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import sys
@@ -77,6 +78,12 @@ from foreclosure_scraper.web_artifact import (  # noqa: E402
 )
 
 _LIGHT_FIELDS = _APPEND_SIG_FIELDS + ("raw", "latitude", "longitude")
+
+
+def _digest(value) -> str:
+    """A stable fingerprint of a deed_chain value, to tell a changed one from a re-save."""
+    return hashlib.sha1(
+        json.dumps(value, sort_keys=True, default=str).encode()).hexdigest()
 
 
 def _point(rec: dict):
@@ -134,10 +141,12 @@ def main() -> int:
     cleared_count = 0
     new_count = 0
     total_patched = 0
-    batch: list[tuple[str, Listing, bool]] = []
+    changed_count = unchanged_count = 0
+    batch: list[tuple[str, Listing, str]] = []
 
-    def flush(batch: list[tuple[str, Listing, bool]]) -> None:
+    def flush(batch: list[tuple[str, Listing, str]]) -> None:
         nonlocal after_count, total_patched, cleared_count, new_count
+        nonlocal changed_count, unchanged_count
         if not batch:
             return
         listings = [li for _, li, _ in batch]
@@ -161,9 +170,14 @@ def main() -> int:
                 cleared_count += 1
                 patches[key] = {"raw": {"deed_chain": None}}
             elif has_now and had_before:
-                # refreshed with (possibly) new underlying source data -- always re-patch,
-                # matching the original script's own "worth re-running" rationale.
-                patches[key] = {"raw": {"deed_chain": li.raw["deed_chain"]}}
+                # Refreshed: save it only when the value changed. Saved unconditionally, as
+                # it was until 2026-12-21, 93% of this lane's patches on VM1 (4.48M of 4.82M
+                # in five hours, 2.3 GB of export files) wrote back what the row already had.
+                if _digest(li.raw["deed_chain"]) != had_before:
+                    changed_count += 1
+                    patches[key] = {"raw": {"deed_chain": li.raw["deed_chain"]}}
+                else:
+                    unchanged_count += 1
         if not patches or args.dry_run:
             return
         # FIXED 2026-11-24: board_lock(wait=600) already retries internally for up to 600s,
@@ -229,7 +243,9 @@ def main() -> int:
         if total_rows <= skip_rows:
             continue
         raw = rec.get("raw") if isinstance(rec.get("raw"), dict) else {}
-        had_before = bool(raw.get("deed_chain"))
+        # "" when the row has no deed_chain; otherwise a digest of the value as it is on the
+        # board now, taken before the enricher runs (it may rebuild the value in place).
+        had_before = _digest(raw["deed_chain"]) if raw.get("deed_chain") else ""
         if had_before:
             before_count += 1
         li = Listing.model_construct(**{k: rec.get(k) for k in _LIGHT_FIELDS})
@@ -256,6 +272,8 @@ def main() -> int:
     print(f"rows with deed_chain after: {after_count:,} (net {after_count - before_count:+,})")
     print(f"  newly stamped: {new_count:,}")
     print(f"  cleared (stale/contaminated, no genuine records this pass): {cleared_count:,}")
+    print(f"  refreshed with a changed value: {changed_count:,}; "
+          f"unchanged, not saved again: {unchanged_count:,}")
     if args.dry_run:
         print("DRY RUN -- nothing written.")
     else:
