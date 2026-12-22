@@ -2874,3 +2874,77 @@ def test_wilkes_nc_and_fairfield_sc_atty_tax_and_tax_aging_now_declined():
         assert got is not None and got.startswith("declined ("), (col, got)
     assert gm.declined_override("NC", "Wilkes", "rollback_exposure", "sourced-not-built") == "sourced-not-built"
     assert gm.declined_override("SC", "Fairfield", "multi_year_delinquent_tax", "sourced-not-built") == "sourced-not-built"
+
+
+# ---------------------------------------------------------------- 2026-12-22 second headline: cells by kind of row
+
+def _kind_cube():
+    cube = gm.Cube(today=TODAY)
+    rows = [row(parcel_id="123-45", street_address="1 Main St", owner_name="A B"),
+            row(parcel_id="678-90", owner_name="C D", living_sqft=1200),
+            row(street_address="9 Oak Ave"),
+            row(listing_type="estate", owner_name="E F", case_number="26E000123"),        # no parcel, no address
+            row(listing_type="estate", owner_name="G H", case_number="26E000124"),
+            row(source="arcgis:buncombe_landslide_damage", listing_type="code_enforcement"),   # address-less copy
+            row(source="arcgis:buncombe_landslide_damage", listing_type="code_enforcement",
+                street_address="5 Hill Rd")]                                                   # has an address: property
+    for r in rows:
+        cube.add(r)
+    return cube
+
+
+def test_row_kind():
+    assert gm.row_kind(row(parcel_id="1")) == "property"
+    assert gm.row_kind(row(street_address="1 Main St")) == "property"
+    assert gm.row_kind(row(case_number="26E1")) == "no_parcel_or_address"
+    assert gm.row_kind(row(source="arcgis:spartanburg_property_cleanup")) == "arcgis_copy"
+    assert gm.row_kind(row(source="arcgis:spartanburg_property_cleanup", parcel_id="1")) == "arcgis_copy"
+    assert gm.row_kind(row(source="arcgis:spartanburg_property_cleanup", street_address="2 A St")) == "property"
+
+
+def test_row_kinds_add_up_to_the_first_headline():
+    cube = _kind_cube()
+    roll = gm.roll_up(cube, {}, {})
+    rk = gm.by_row_kind(cube, roll)
+    assert {k: v["rows"] for k, v in rk.items()} == {"property": 4, "no_parcel_or_address": 2, "arcgis_copy": 1}
+    ok = [c for c in roll["cells"].values() if not str(c.get("class") or "").startswith(gm.NOT_ACHIEVABLE_CLASSES)]
+    assert sum(v["achievable"] for v in rk.values()) == sum(c["app"] for c in ok)
+    assert sum(v["filled"] for v in rk.values()) == sum(min(c["app"], c["target"]) for c in ok)
+    assert sum(v["cells"] for v in rk.values()) == sum(c["app"] for c in roll["cells"].values())
+    for v in rk.values():
+        assert v["remaining"] == v["achievable"] - v["filled"] == sum(c["remaining"] for c in v["columns"].values())
+
+
+def test_a_court_filing_row_does_not_move_the_property_line():
+    cube = _kind_cube()
+    before = gm.by_row_kind(cube, gm.roll_up(cube, {}, {}))
+    for i in range(50):
+        cube.add(row(listing_type="estate", owner_name=f"N{i} M", case_number=f"26E9{i:03d}"))
+    after = gm.by_row_kind(cube, gm.roll_up(cube, {}, {}))
+    assert after["property"]["rows"] == before["property"]["rows"]
+    assert after["property"]["achievable"] == before["property"]["achievable"]
+    assert after["property"]["remaining"] == before["property"]["remaining"]
+    assert after["no_parcel_or_address"]["achievable"] > before["no_parcel_or_address"]["achievable"]
+
+
+def test_property_closing_rate():
+    def summ(at, remaining, achievable):
+        return {"generated_at": at, "row_kinds": {"property": {"remaining": remaining, "achievable": achievable}}}
+    now = summ("2026-12-22T12:00:00Z", 12_000_000, 46_300_000)
+    got = gm.property_closing_rate(now, summ("2026-12-20T12:00:00Z", 12_600_000, 46_200_000))
+    assert got["per_day"] == 300_000 and got["days_between"] == 2.0 and got["days_to_zero"] == 40.0
+    assert got["achievable_added"] == 100_000
+    grew = gm.property_closing_rate(now, summ("2026-12-20T12:00:00Z", 11_000_000, 46_200_000))
+    assert grew["per_day"] == -500_000 and grew["days_to_zero"] is None
+    # an older matrix has no row-kind split: say so, never a number
+    assert gm.property_closing_rate(now, {"generated_at": "2026-12-17T00:00:00Z"})["per_day"] is None
+    assert gm.property_closing_rate(now, None)["per_day"] is None
+    assert gm.property_closing_rate(now, summ("2026-12-22T11:30:00Z", 12_000_100, 46_300_000))["per_day"] is None
+
+
+def test_previous_matrix_is_the_newest_older_one(tmp_path):
+    for d in ("2026-12-17", "2026-12-21", "2026-12-22", "2026-12-23"):
+        (tmp_path / f"gap_matrix_{d}.json").write_text("{}")
+    (tmp_path / "gap_matrix_2026-12-21_extra.json").write_text("{}")
+    assert gm.previous_matrix(tmp_path, "2026-12-22").name == "gap_matrix_2026-12-21.json"
+    assert gm.previous_matrix(tmp_path, "2026-12-17") is None

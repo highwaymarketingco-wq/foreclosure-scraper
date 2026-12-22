@@ -3471,6 +3471,48 @@ def row_invariants(rec: dict, today: date) -> set[str]:
 # The pass
 # =============================================================================================
 
+# ---------------------------------------------------------------------------------------------
+# Row kinds (second headline, 2026-12-22). Every row counts for about 57 columns whatever it is,
+# so a court filing that names a person and a case number but no property is counted for comps,
+# bedrooms and lot size. The first headline keeps counting it that way. The second headline
+# reports the same cells split by what kind of row they sit on, so "property rows only" can be
+# read on its own.
+# ---------------------------------------------------------------------------------------------
+ROW_KINDS = ("property", "no_parcel_or_address", "arcgis_copy")
+ROW_KIND_LABELS = {
+    "property": "property rows (the row has a parcel id or a street address)",
+    "no_parcel_or_address": "rows with no parcel id and no street address (mostly court filings: "
+                            "a name and a case number)",
+    "arcgis_copy": "address-less rows from three ArcGIS point layers (copies of one feature)",
+}
+ARCGIS_COPY_SOURCES = ("buncombe_landslide_damage", "greenville_city_demolition_permits",
+                       "spartanburg_property_cleanup")
+NOT_ACHIEVABLE_CLASSES = ("walled", "declined", "no source")
+
+
+def row_kind(rec: dict) -> str:
+    if not rec.get("street_address") and str(rec.get("source") or "").endswith(ARCGIS_COPY_SOURCES):
+        return "arcgis_copy"
+    if rec.get("parcel_id") or rec.get("street_address"):
+        return "property"
+    return "no_parcel_or_address"
+
+
+def cell_target(spec: "Spec", col: str, app: int, pos: int, chk: int, ran: bool, screened: bool) -> int:
+    """How many of a cell's applicable rows count as done. One rule, used for the cell as a
+    whole (roll_up) and for the part of it that sits on each kind of row (by_row_kind)."""
+    from foreclosure_scraper import screen_ledger as SL
+    if spec.kind == "field":
+        # a fill column gis_fill screens: a row whose county parcel record is blank for it carries a
+        # 'screened, none found' verdict (checked), which closes the row like a hit
+        return chk if col in GIS_FILL_VERDICT_COLS else pos
+    if spec.scope in ("county", "state", "feed"):
+        return app if ran else 0
+    if screened and col in SL.COUNTY_ROSTER_ROW_COLUMNS:
+        return app
+    return chk
+
+
 def county_key(rec: dict) -> tuple[str, str]:
     st = (rec.get("state") or "?").strip().upper() or "?"
     return st, canonical_county(rec.get("county")) or UNKNOWN
@@ -3507,6 +3549,11 @@ class Cube:
     phone_rows: Counter = field(default_factory=Counter)
     phone_source: Counter = field(default_factory=Counter)
     unknown_sources: Counter = field(default_factory=Counter)
+    # second headline: the same app/pos/chk counts, split by row_kind(): kind -> county -> column -> n
+    k_rows: Counter = field(default_factory=Counter)
+    k_app: dict = field(default_factory=lambda: defaultdict(lambda: defaultdict(Counter)))
+    k_pos: dict = field(default_factory=lambda: defaultdict(lambda: defaultdict(Counter)))
+    k_chk: dict = field(default_factory=lambda: defaultdict(lambda: defaultdict(Counter)))
     n: int = 0
 
     def add(self, rec: dict) -> None:
@@ -3537,6 +3584,14 @@ class Cube:
             self.pos[key][c] += 1
         for c in chk & app:
             self.chk[key][c] += 1
+        kind = row_kind(rec)
+        self.k_rows[kind] += 1
+        for c in app:
+            self.k_app[kind][key][c] += 1
+        for c in pos & app:
+            self.k_pos[kind][key][c] += 1
+        for c in chk & app:
+            self.k_chk[kind][key][c] += 1
         # jail_booking_new is written by match_cross_county(), which permanently skips a hit
         # landing in the SAME county as the roster that produced it ("same-county lane's job",
         # enrichment_jail_bookings.py) -- so this hit's OWN county_key(rec) (the home county the
@@ -3792,16 +3847,7 @@ def roll_up(cube: Cube, matrix: dict, code_counties: dict[str, set], screens: Op
             if scr and spec.kind == "signal" and (spec.scope in ("county", "state", "feed")
                                                   or col in SL.COUNTY_ROSTER_ROW_COLUMNS):
                 ran = True
-            if spec.kind == "field":
-                # a fill column gis_fill screens: a row whose county parcel record is blank for it carries a
-                # 'screened, none found' verdict (checked), which closes the row like a hit
-                target = chk if col in GIS_FILL_VERDICT_COLS else pos
-            elif spec.scope in ("county", "state", "feed"):
-                target = app if ran else 0
-            elif scr and col in SL.COUNTY_ROSTER_ROW_COLUMNS:
-                target = app
-            else:
-                target = chk
+            target = cell_target(spec, col, app, pos, chk, ran, scr)
             if spec.statewide and dict(spec.statewide).get(st):
                 built = "ran" if ran else "code"
             elif ran:
@@ -4007,6 +4053,65 @@ def write_csvs(out_dir: Path, stamp: str, cube: Cube, roll: dict, baseline: dict
     return paths
 
 
+def by_row_kind(cube: Cube, roll: dict) -> dict:
+    """The matrix's cells split by the kind of row they sit on. Same credit rule as the cell
+    (cell_target, with the cell's own ran/screened), so the kinds add up to the first headline.
+    achievable leaves out cells the matrix classes as walled, declined or no source known."""
+    out = {}
+    for kind in ROW_KINDS:
+        tot = Counter()
+        cols: dict[str, Counter] = defaultdict(Counter)
+        for (st, co, col), c in roll["cells"].items():
+            app = cube.k_app[kind][(st, co)][col]
+            if not app:
+                continue
+            tot["cells"] += app
+            if str(c.get("class") or "").startswith(NOT_ACHIEVABLE_CLASSES):
+                tot["not_achievable"] += app
+                continue
+            tgt = min(app, cell_target(SPECS[col], col, app, cube.k_pos[kind][(st, co)][col],
+                                       cube.k_chk[kind][(st, co)][col], c["ran"], c.get("screened", False)))
+            tot["achievable"] += app
+            tot["filled"] += tgt
+            cols[col]["achievable"] += app
+            cols[col]["remaining"] += app - tgt
+        out[kind] = dict(label=ROW_KIND_LABELS[kind], rows=cube.k_rows[kind], cells=tot["cells"],
+                         not_achievable=tot["not_achievable"], achievable=tot["achievable"],
+                         filled=tot["filled"], filled_pct=pct(tot["filled"], tot["achievable"]),
+                         remaining=tot["achievable"] - tot["filled"],
+                         columns={c: dict(v) for c, v in sorted(cols.items())})
+    return out
+
+
+def property_closing_rate(now: dict, prev: Optional[dict]) -> dict:
+    """Cells per day by which the remaining count on PROPERTY rows fell between two matrices.
+    now / prev are the summary blocks of two gap_matrix_*.json files. None when the earlier
+    matrix has no row-kind split (any matrix written before 2026-12-22) or the two were
+    generated less than an hour apart."""
+    cur = ((now.get("row_kinds") or {}).get("property") or {})
+    old = (((prev or {}).get("row_kinds") or {}).get("property") or {})
+    if not cur or not old:
+        return dict(per_day=None, note="no earlier matrix with a row-kind split to compare against")
+    fmt = "%Y-%m-%dT%H:%M:%SZ"
+    days = (datetime.strptime(now["generated_at"], fmt)
+            - datetime.strptime(prev["generated_at"], fmt)).total_seconds() / 86400
+    if days < 1 / 24:
+        return dict(per_day=None, note="the two matrices were generated less than an hour apart")
+    fell = old["remaining"] - cur["remaining"]
+    per_day = fell / days
+    return dict(per_day=round(per_day), days_between=round(days, 2), previous_generated_at=prev["generated_at"],
+                previous_remaining=old["remaining"], remaining=cur["remaining"],
+                achievable_added=cur["achievable"] - old["achievable"],
+                days_to_zero=round(cur["remaining"] / per_day, 1) if per_day > 0 else None,
+                note="remaining fell" if fell > 0 else "remaining did not fall")
+
+
+def previous_matrix(out_dir: Path, stamp: str) -> Optional[Path]:
+    """The newest gap_matrix_<date>.json in out_dir dated before `stamp`."""
+    older = sorted(p for p in out_dir.glob("gap_matrix_????-??-??.json") if p.stem[-10:] < stamp)
+    return older[-1] if older else None
+
+
 def summarize(cube: Cube, roll: dict, baseline: dict, ledger_counts: dict, samples: Optional[dict]) -> dict:
     cells = roll["cells"]
     per_col = {}
@@ -4062,6 +4167,7 @@ def summarize(cube: Cube, roll: dict, baseline: dict, ledger_counts: dict, sampl
         baseline_unknown_rows={st: int(float(baseline.get((st, UNKNOWN), {}).get("Rows") or 0)) for st in ("NC", "SC")}
         if baseline else {},
         columns=per_col,
+        row_kinds=by_row_kind(cube, roll),
         gap_class_counts=dict(cls_counts), gap_class_rows=dict(cls_rows), cell_class_counts=dict(cell_counts),
         ledger_entries_by_county=ledger_counts,
         median_hit_rate_where_ran={f"{c}|{s}": round(v, 5) for (c, s), v in roll["median_rates"].items()},
@@ -4133,6 +4239,9 @@ def main(argv: Optional[list[str]] = None) -> int:
                          "ignored when older than screen_ledger.MAX_AGE_DAYS")
     ap.add_argument("--limit", type=int, default=0)
     ap.add_argument("--no-verifiers", action="store_true")
+    ap.add_argument("--previous", default="",
+                    help="an earlier gap_matrix_<date>.json to measure the property-row closing rate "
+                         "against (default: the newest one in --out-dir dated before --date)")
     a = ap.parse_args(argv)
     stamp = a.date
     today = date.fromisoformat(stamp)
@@ -4163,6 +4272,14 @@ def main(argv: Optional[list[str]] = None) -> int:
     _, ledger_counts = load_ledger_index()
     samples = json.loads(Path(a.samples).read_text()) if a.samples and Path(a.samples).exists() else None
     summary = summarize(cube, roll, baseline, ledger_counts, samples)
+    prev_path = Path(a.previous) if a.previous else previous_matrix(out, stamp)
+    prev_summary = None
+    if prev_path and prev_path.exists():
+        try:
+            prev_summary = json.loads(prev_path.read_text()).get("summary")
+        except (OSError, ValueError):
+            prev_summary = None
+    summary["property_closing_rate"] = property_closing_rate(summary, prev_summary)
     corr = correctness(cube)
     paths = write_csvs(out, stamp, cube, roll, baseline, a.baseline_label)
     cell_head = ["state", "county", "column", "applicable", "hits", "checked", "target", "target_pct", "ran",
@@ -4241,6 +4358,34 @@ def render_readme(doc: dict, roll: dict, cube: Cube) -> str:
             f" -- **{sl.get('stale_days'):,} days stale, used anyway** (it is completed work, just not current; "
             "re-run the pipeline to refresh it)." if sl.get("stale_days") else ".")) if sl else
         "none for this board (written beside run_health.json from the next run on).") + "\n")
+    rk = s.get("row_kinds") or {}
+    if rk:
+        L.append("## Second headline: the same cells, by kind of row\n")
+        L.append("The numbers above count every row for every column that applies to it. A court filing with a "
+                 "name and a case number but no property is counted for comps, bedrooms and lot size. This table "
+                 "splits the same cells by the kind of row they sit on; the three lines add up to the total. "
+                 "`achievable` leaves out cells classed walled, declined or no source known. `filled` is the "
+                 "matrix's own credit (a value is present, or the row was checked).\n")
+        tot = Counter()
+        rows = []
+        for k in ROW_KINDS:
+            v = rk.get(k) or {}
+            for f in ("rows", "achievable", "filled", "remaining"):
+                tot[f] += v.get(f, 0)
+            rows.append([ROW_KIND_LABELS[k], f"{v.get('rows', 0):,}", f"{v.get('achievable', 0):,}",
+                         f"{v.get('filled', 0):,}", v.get("filled_pct", 0), f"{v.get('remaining', 0):,}"])
+        rows.append(["all rows", f"{tot['rows']:,}", f"{tot['achievable']:,}", f"{tot['filled']:,}",
+                     pct(tot["filled"], tot["achievable"]), f"{tot['remaining']:,}"])
+        L.append(_tbl(["kind of row", "rows", "achievable cells", "filled", "filled %", "remaining"], rows))
+        cr = s.get("property_closing_rate") or {}
+        if cr.get("per_day") is not None:
+            L.append(f"\nProperty rows, against the matrix of {cr['previous_generated_at']} ({cr['days_between']} days "
+                     f"earlier): remaining went from {cr['previous_remaining']:,} to {cr['remaining']:,}, "
+                     f"**{cr['per_day']:,} cells a day**" + (
+                         f", {cr['days_to_zero']:,} days to zero at that rate" if cr.get("days_to_zero") else "")
+                     + f". Achievable cells on property rows changed by {cr['achievable_added']:,} in the same time.\n")
+        else:
+            L.append(f"\nProperty-row closing rate: not available ({cr.get('note') or 'no earlier matrix'}).\n")
     L.append("Two views. **Fill** (the 10/1 numbers): the share of a county's rows that carry a value or a hit. "
              "**Check depth**: for each column and county, is it applicable, is a source known, is it built, did "
              "it run, what share of applicable rows were checked, and what share of hits carry a verdict. A signal "
