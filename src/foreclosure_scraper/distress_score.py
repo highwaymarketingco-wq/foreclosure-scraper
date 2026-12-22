@@ -740,6 +740,7 @@ def tax_one_year_late(li: Listing, today: Optional[date] = None) -> bool:
     return bool(st) and st[0] == "one_year_late"
 
 
+VACANT_LOT_BESIDE_TAX_ONLY = "vacant lot beside tax signals only: not a HOT stack"
 #: Signals that are all one tax story (vacant-lot rule in _score_group).
 _TAX_ONLY_SIGNALS = frozenset({"tax_lien", "tax_lien_chronic", "tax_sale", "tax_sale_overage",
                                "recorded_debt", "upset_bid"})
@@ -1456,6 +1457,8 @@ def _derive_base_tier(ds: dict, eq_ok: bool, eq_evidenced: Optional[bool]) -> st
             tier = "WARM"                          # F18: unknown or missing title risk is not HOT-eligible
     if stayed and tier == "HOT":
         tier = "WARM"                              # F3: a stayed foreclosure will not be sold on schedule
+    if ds.get("hot_blocked") and tier == "HOT":
+        tier = "WARM"                              # vacant lot beside tax signals only (2026-12-22)
     return tier
 
 
@@ -1885,14 +1888,15 @@ def _score_group(active: list[Listing], prior_prices: dict, today: date) -> dict
         uncounted: list[str] = []
     else:
         uncounted = list(weak)
-    # Owner decision 2026-12-22 (evening): vacant land does not complete a stack beside tax
-    # signals alone. A tax sale or tax balance plus recorded debt on a vacant lot is a
-    # foreclosure-lane row, not a title lead; the lot is listed but is not a second category.
-    if (set(counted) == {"FINANCIAL", "PROPERTY"}
-            and {n for n, _w, _e in by_cat["PROPERTY"]} == {"vacant_lot"}
-            and {n for n, _w, _e in by_cat["FINANCIAL"]} <= _TAX_ONLY_SIGNALS):
-        counted = [c for c in counted if c != "PROPERTY"]
-        uncounted = uncounted + ["PROPERTY"]
+    # Owner decision 2026-12-22 (evening): vacant land beside tax signals alone cannot make a
+    # row HOT. A tax sale or tax balance plus recorded debt on a vacant lot is a foreclosure-lane
+    # row, not a title lead. ONLY the HOT test is affected: the stack count, and so the WARM
+    # test, are unchanged (a first, wider version dropped 4,023 WARM rows to COLD and was
+    # narrowed the same evening). Whether tax + vacant land deserves WARM is the owner's to rule.
+    hot_blocked = (VACANT_LOT_BESIDE_TAX_ONLY
+                   if (set(counted) == {"FINANCIAL", "PROPERTY"}
+                       and {n for n, _w, _e in by_cat["PROPERTY"]} == {"vacant_lot"}
+                       and {n for n, _w, _e in by_cat["FINANCIAL"]} <= _TAX_ONLY_SIGNALS) else None)
     stack = len(counted) if counted else (1 if categories else 0)
     stack_capped = None
     # F5: a stack needs at least one category of real weight; two 8-point attributes are not a stack
@@ -1994,6 +1998,8 @@ def _score_group(active: list[Listing], prior_prices: dict, today: date) -> dict
         ds["title_status"] = title_status
     if uncounted:
         ds["uncounted_categories"] = uncounted
+    if hot_blocked:
+        ds["hot_blocked"] = hot_blocked
     if stack_capped:
         ds["stack_capped"] = stack_capped
     if stale_reason:

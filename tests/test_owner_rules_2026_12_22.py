@@ -324,10 +324,15 @@ def test_a_one_year_row_naming_an_estate_is_never_relabelled():
     assert guard.label_for(li, TODAY) is None
 
 
-def test_a_vacant_lot_does_not_complete_a_stack_beside_tax_signals_alone():
-    lot = tax_row([2023, 2024, 2025], vacant_lot={"is_vacant": True})
-    ds_ = _score_group([lot], {}, TODAY)
-    if "vacant_lot" in ds_["signals"]:                       # the fixture's block is read as a lot
-        assert ds_["stack"] == 1 and "PROPERTY" in ds_["uncounted_categories"] and ds_["tier"] != "HOT"
-    code = tax_row([2023, 2024, 2025], code_enforcement={"has_open": True})
-    assert _score_group([code], {}, TODAY)["stack"] == 2     # a code case still counts
+def test_a_vacant_lot_beside_tax_signals_alone_cannot_be_hot_but_keeps_its_stack():
+    from foreclosure_scraper.distress_score import VACANT_LOT_BESIDE_TAX_ONLY, _derive_base_tier
+    lot = _score_group([tax_row([2023, 2024, 2025], vacant_lot={"is_vacant": True})], {}, TODAY)
+    assert "vacant_lot" in lot["signals"]
+    assert lot["stack"] == 2 and "uncounted_categories" not in lot        # the WARM test is unchanged
+    assert lot["hot_blocked"] == VACANT_LOT_BESIDE_TAX_ONLY
+    # the same stack with every HOT condition met is WARM, and without the block it would be HOT
+    full = dict(lot, contactable=True, record_linked=True)
+    assert _derive_base_tier(full, True, True) == "WARM"
+    assert _derive_base_tier({k: v for k, v in full.items() if k != "hot_blocked"}, True, True) == "HOT"
+    code = _score_group([tax_row([2023, 2024, 2025], code_enforcement={"has_open": True})], {}, TODAY)
+    assert code["stack"] == 2 and "hot_blocked" not in code                # a code case still counts
