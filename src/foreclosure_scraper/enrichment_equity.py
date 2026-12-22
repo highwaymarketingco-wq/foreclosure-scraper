@@ -198,6 +198,33 @@ _EVIDENCED_PAYOFF_SOURCES = ("recorded_deed_of_trust", "amount_owed:judgment",
 _NON_MORTGAGE_PAYOFF_SOURCES = ("amount_owed:tax_owed", "amount_owed:estimated_tax")
 
 
+def as_is_value_implausible(as_is_value, pct_as_is, assessed_value) -> Optional[str]:
+    """None when as_is_value looks trustworthy enough to rank an equity figure off of;
+    otherwise a short reason string. Two checks, both cheap and board-measurable, added
+    2026-12-22 as a guard before as-is equity (value_as_is/pct_as_is) could go live:
+
+      * as_is_value under a quarter of the county's own assessed_value -- the anchor
+        calc.py picked for as_is_value disagreeing this badly with the county record
+        it (or enrichment) had on hand is a red flag on the anchor, not a real distress
+        signal; a county card misread or a stale/wrong county match is far likelier
+        than a house legitimately worth 4x its tax assessment.
+      * pct_as_is worse than -100% (payoff + liens more than double as_is_value) --
+        past that point a typo in payoff/liens or a bad as_is_value is far likelier
+        than genuine debt, and publishing a number that extreme does active harm
+        (an operator reads "catastrophically underwater" and drops a lead that may
+        just have a bad anchor).
+
+    Deliberately does NOT look at the ARV-based value/pct -- this guards only the
+    as-is figure, which is the one this project is making primary.
+    """
+    if assessed_value and assessed_value > 0 and as_is_value is not None:
+        if as_is_value < 0.25 * assessed_value:
+            return "as_is_value is under a quarter of assessed_value"
+    if pct_as_is is not None and pct_as_is < -1.0:
+        return "pct_as_is worse than -100%"
+    return None
+
+
 def equity_is_evidenced(eq) -> bool:
     """True when raw['equity'] rests on a fact about the debt, not on an assumed payoff."""
     if not isinstance(eq, dict) or eq.get("pct") is None:
@@ -646,14 +673,24 @@ def enrich_equity(listings: list[Listing]) -> dict:
         # below is the one function every reader should call.
         as_is_value = calc.get("as_is_value")
         value_as_is = pct_as_is = None
+        as_is_conflict_reason = None
         if as_is_value and as_is_value > 0:
             value_as_is = round(as_is_value - payoff - seniors, -2)
             pct_as_is = round(value_as_is / as_is_value, 3)
+            as_is_conflict_reason = as_is_value_implausible(as_is_value, pct_as_is, li.assessed_value)
+            if as_is_conflict_reason:
+                # Unreliable anchor: don't publish a band off it (equity_pct_for_ranking
+                # reads as_is_conflict and returns no pct at all, not even the ARV one --
+                # a conflict here says "don't trust this row's valuation", not "use the
+                # other number"). Keep value_as_is/pct_as_is None, same as "no as_is_value".
+                value_as_is = pct_as_is = None
         raw["equity"] = {
             "value": equity,
             "pct": round(equity / arv, 3),
             "value_as_is": value_as_is,
             "pct_as_is": pct_as_is,
+            "as_is_conflict": bool(as_is_conflict_reason),
+            "as_is_conflict_reason": as_is_conflict_reason,
             "arv_used": round(arv, -2),
             "arv_source": arv_source,
             "payoff_estimate": round(payoff, -2),

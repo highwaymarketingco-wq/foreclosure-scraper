@@ -432,8 +432,16 @@ def equity_pct_for_ranking(eq) -> tuple[float | None, bool]:
     when as_is_value was not available (no calc, or calc published no as_is_value) to
     compute pct_as_is from. Lives here, not in enrichment_equity.py, purely to avoid a
     circular import (enrichment_equity already imports arv_trust from this module). Does
-    NOT itself apply the ARV trust gate; callers already do that before this ever runs."""
+    NOT itself apply the ARV trust gate; callers already do that before this ever runs.
+
+    as_is_conflict (added 2026-12-22, enrichment_equity.as_is_value_implausible): the as-is
+    anchor failed its own sanity check (under a quarter of assessed_value, or an as-is equity
+    worse than -100%). That says "don't trust this row's valuation", not "use the ARV figure
+    instead" -- so this returns no pct at all, same as a row with no equity data, rather than
+    silently falling back to the exact figure the as-is switch was meant to stop ranking on."""
     if not isinstance(eq, dict):
+        return None, False
+    if eq.get("as_is_conflict"):
         return None, False
     pct_as_is = eq.get("pct_as_is")
     if pct_as_is is not None:
@@ -1127,6 +1135,11 @@ def _risk_score(li: Listing, c: "_calc.Calc | None" = None) -> tuple[int, str]:
         elif eq_pct >= 0.40:
             score += 6
             notes.append(f"high real equity ({eq_pct * 100:.0f}%, {basis})")
+    elif isinstance(eq, dict) and eq.get("as_is_conflict"):
+        # The as-is anchor failed its own sanity check -- say so and score neither
+        # the engine figure nor the legacy flags (both stay unscored, see docstring
+        # above): "don't trust this row's valuation" is the whole story here.
+        notes.append(f"equity unknown — value conflict ({eq.get('as_is_conflict_reason')})")
     else:
         if "high_equity" in flag_set:
             score += 6

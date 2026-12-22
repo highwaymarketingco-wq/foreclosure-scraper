@@ -64,7 +64,7 @@ from .enrichment_equity import (
 )
 from .signal_freshness import (
     bankruptcy_lapsed, code_enforcement_open, has_real_probate, incarceration_active, to_date,
-    incarceration_held_reason,
+    incarceration_held_reason, owner_names_a_death,
 )
 from .valuation.grading import ARV_TRUST_BLOCKS_DERIVED, arv_trust, equity_pct_for_ranking
 from .verification.core import block_suppressed, qualifiers, suppressed_scorer_signals
@@ -629,7 +629,9 @@ def tax_not_yet_late(li: Listing, today: Optional[date] = None) -> bool:
 #: numbers and their legal caveat live in tax_calendar.
 from .tax_calendar import TAX_CAUTION_YEARS, TAX_LEAD_MIN_COMPLETED_YEARS  # noqa: E402
 from .tax_calendar import levy_year_is_delinquent as _cal_late  # noqa: E402
+from .tax_calendar import YEAR_RULE_STATES, year_is_completed as _year_is_completed  # noqa: E402
 TAX_CAUTION_TEXT = "check equity and occupancy"
+INCARCERATION_LOCATING_ONLY = "incarceration: county agrees; a locating fact, not a score"
 TAX_LABELS = {"not_due": "tax_bill_not_due", "one_year_late": "tax_one_year_late"}
 #: tax_lien / tax_sale and the two types a tax_lien row is moved to while it is not a lead
 #: (models.ListingType; scripts/tax_label_sync.py). The last two are in no signal table.
@@ -675,9 +677,21 @@ def tax_years_standing(li: Listing, today: Optional[date] = None) -> Optional[tu
     if tax_not_yet_late(li, today):
         return "not_due", 0
     st = _tax_year_status(raw, li.state, li.county, today)
+    if str(li.state or "").upper() not in YEAR_RULE_STATES:
+        # South Carolina (owner decision 2026-12-22, afternoon): stages, not years. The stage is
+        # another module's field; here the row is simply outside the year rule and keeps its
+        # credit. The late-year count is still reported for the row's own information.
+        n_sc = int((st or {}).get("years_delinquent") or 0)
+        return "stage_rule_state", (n_sc or None)
     if not st:
         return "years_unknown", None
     n = int(st.get("years_delinquent") or 0)
+    listed = [y for y in (st.get("delinquent_years") or []) if isinstance(y, int)]
+    if listed and len(listed) == n:
+        # count by the board's completed-year convention (tax_calendar.NC_COMPLETED_YEAR_AFTER)
+        n = sum(1 for y in listed if _year_is_completed(y, li.state, today))
+        if n == 0:
+            return "years_unknown", None      # late, but no year is completed yet: not judged
     if n >= TAX_CAUTION_YEARS:
         return "5_plus_years", n
     if n >= TAX_LEAD_MIN_COMPLETED_YEARS:
@@ -705,6 +719,10 @@ def tax_one_year_late(li: Listing, today: Optional[date] = None) -> bool:
 
 
 TAX_HELD_ONE_YEAR = "tax: one completed late year, a tax lead needs two (watch list)"
+#: A title fact or a foreclosure stage on the parcel: the year rule does not apply beside one.
+YEAR_GATE_EXEMPT = frozenset({"estate_lead", "probate", "probate_notice", "probate_deed", "life_estate",
+                              "lis_pendens", "foreclosure_sale", "sheriff_sale", "court_sale",
+                              "upset_bid", "hoa_sale", "tax_sale_overage", "partition"})
 
 
 def one_year_rule_on() -> bool:
@@ -903,7 +921,8 @@ def _resolved_by_name(r: dict) -> bool:
 
 class _Collected:
     """Everything one listing contributes to its parcel group."""
-    __slots__ = ("signals", "stale", "events", "stay", "big_old", "tax_standing", "tax_arrears", "held")
+    __slots__ = ("signals", "stale", "events", "stay", "big_old", "tax_standing", "tax_arrears", "held",
+                 "year_gated")
 
     def __init__(self) -> None:
         self.signals: list[tuple[str, str, int, str]] = []    # (name, category, weight, evidence)
@@ -914,6 +933,7 @@ class _Collected:
         self.tax_standing: Optional[tuple] = None              # tax_years_standing() of a tax row
         self.tax_arrears: Optional[float] = None               # its stored tax balance
         self.held: list[str] = []                              # signals present but not scored, and why
+        self.year_gated: list[tuple] = []                      # a one-year tax signal, pending the scope guard
 
 
 def _stay_block(r: dict, today: date) -> Optional[dict]:
@@ -1027,7 +1047,9 @@ def _collect(li: Listing, prior_price: Optional[float], today: date) -> _Collect
             elif name in ("tax_lien", "tax_sale") and not sale_upcoming and tax_prior_cycle_only(li):
                 pass        # Pickens: prior cycle's list only, not on the current one
             elif name in ("tax_lien", "tax_sale") and not sale_upcoming and tax_one_year_late(li, today):
-                c.held.append(TAX_HELD_ONE_YEAR)   # a watch-list row, no tax-lead score (owner, 2026-12-22)
+                # a watch-list row: no tax-lead score unless the parcel has a title fact or a
+                # foreclosure stage (scope guard, decided in _score_group)
+                c.year_gated.append((name, cat, w, ev))
             else:
                 sig.append((name, cat, w, ev))
                 if days is not None and days >= 0 and name in _LANE_KINDS and days <= _LANE_WINDOW_DAYS:
@@ -1147,12 +1169,12 @@ def _collect(li: Listing, prior_price: Optional[float], today: date) -> _Collect
     # ends a jail-sourced flag only, never a NC DAC / SC DOC / BOP one (incarceration_active)
     if incarceration_active(r.get("incarceration"), r.get("jail_booking"), today,
                             jail_verdict_suppresses="incarceration:jail" in drop):
+        # Owner decision, afternoon of 2026-12-22 (docs/DPA_LEAD_RULES.md 1.0 item 3): prison and
+        # jail records are not a scoring signal in either lane, only a way to locate a person.
+        # The county test still says whether the match is shown as more than "name only".
         _why = incarceration_held_reason(r.get("incarceration"), r.get("jail_booking"), li.county,
                                          li.state, r.get("owner_mailing"))
-        if _why:
-            c.held.append(_why)
-        else:
-            sig.append(("incarceration", "LEGAL", 8, NO))  # name match, county agrees or middle name corroborated
+        c.held.append(_why or INCARCERATION_LOCATING_ONLY)
 
     # ---- life events -----------------------------------------------------------------
     # has_real_probate (audit 2026-10-01): raw['probate'] is an always-written "notice seen"
@@ -1485,9 +1507,12 @@ def retract_equity_rank(li: Listing) -> bool:
     return True
 
 
-def _equity_info(li: Listing) -> tuple[Optional[str], bool]:
-    """(band, evidenced): the seller's REAL equity (ARV − payoff − liens) banded, and whether
-    the payoff behind it is a recorded fact (F4).
+def _equity_info(li: Listing) -> tuple[Optional[str], bool, bool]:
+    """(band, evidenced, value_conflict): the seller's REAL equity (as-is − payoff − liens,
+    preferring the as-is anchor over ARV -- see equity_pct_for_ranking) banded, whether the
+    payoff behind it is a recorded fact (F4), and whether the as-is anchor itself failed its
+    own sanity check (enrichment_equity.as_is_value_implausible) -- in which case band is
+    always None: a value conflict publishes no band at all, not even the ROI fallback.
 
     Falls back to flip-ROI only when equity could not be computed; the ROI fallback is
     never evidenced (it is ARV minus costs over cash in, not a fact about the debt).
@@ -1531,12 +1556,17 @@ def _equity_info(li: Listing) -> tuple[Optional[str], bool]:
     if isinstance(calc, dict):
         if arv_trust(calc.get("arv_flags"), calc.get("arv_expected"),
                      calc.get("arv_withheld")) in ARV_TRUST_BLOCKS_DERIVED:
-            return None, False
+            return None, False, False
     if valuation_ran_without_arv(li):
-        return None, False
+        return None, False, False
     eqb = raw.get("equity") or {}
     if eqb.get("withheld"):
-        return None, False
+        return None, False, False
+    if eqb.get("as_is_conflict"):
+        # The as-is anchor failed its own sanity check (enrichment_equity.
+        # as_is_value_implausible). "Don't trust this row's valuation" -- not "fall
+        # back to ROI", which is just as ARV-derived as the figure we are distrusting.
+        return None, False, True
     pct, _is_as_is = equity_pct_for_ranking(eqb)
     if pct is not None:
         evidenced = eqb["evidenced"] if isinstance(eqb.get("evidenced"), bool) else equity_is_evidenced(eqb)
@@ -1546,18 +1576,18 @@ def _equity_info(li: Listing) -> tuple[Optional[str], bool]:
             # computed from that label, so a stale checkpoint cannot open HOT on it
             evidenced = False
         if pct >= 0.40:
-            return "high", evidenced
+            return "high", evidenced, False
         if pct >= 0.15:
-            return "med", evidenced
-        return "low", evidenced   # includes underwater (negative pct)
+            return "med", evidenced, False
+        return "low", evidenced, False   # includes underwater (negative pct)
     roi = (raw.get("calc") or {}).get("roi_pct")
     if roi is None:
-        return None, False
+        return None, False, False
     if roi >= 50:
-        return "high", False
+        return "high", False, False
     if roi >= 20:
-        return "med", False
-    return "low", False
+        return "med", False, False
+    return "low", False, False
 
 
 def _equity_band(li: Listing) -> Optional[str]:
@@ -1750,12 +1780,14 @@ def _score_group(active: list[Listing], prior_prices: dict, today: date) -> dict
     stay: Optional[dict] = None
     big_old = False
     held: list[str] = []
+    year_gated: list[tuple] = []
     tax_standing: Optional[tuple] = None
     tax_arrears: Optional[float] = None
     for li in active:
         prior_price = prior_prices.get(li.dedupe_key()) if prior_prices else None
         col = _collect(li, prior_price, today)
         held.extend(col.held)
+        year_gated.extend(col.year_gated)
         # the parcel's late-year count is the largest any of its tax rows shows
         if col.tax_standing and (col.tax_standing[1] or 0) > ((tax_standing or (None, 0))[1] or 0):
             tax_standing, tax_arrears = col.tax_standing, col.tax_arrears
@@ -1766,6 +1798,15 @@ def _score_group(active: list[Listing], prior_prices: dict, today: date) -> dict
         big_old = big_old or col.big_old
 
     names = {n for n, _c, _w, _e in sigs}
+    # SCOPE GUARD for the year rule (docs/DPA_LEAD_RULES.md 1.2): it gates only a parcel whose
+    # sole reason is a plain tax balance. Beside a death or estate fact, or any foreclosure
+    # stage, the one-year tax signal counts as it did before the rule.
+    if year_gated:
+        if names & YEAR_GATE_EXEMPT or any(owner_names_a_death(li.owner_name) for li in active):
+            sigs.extend(year_gated)
+            names = {n for n, _c, _w, _e in sigs}
+        else:
+            held.append(TAX_HELD_ONE_YEAR)
     # A divorce is a modifier, never a qualifier: with no tax or title story on the parcel it
     # earns nothing (owner decision 2026-12-22; docs/DPA_LEAD_RULES.md 2.8, Part 7 item 12).
     if names & _DIVORCE_SIGNALS and not names & _STORY_SIGNALS:
@@ -1845,8 +1886,13 @@ def _score_group(active: list[Listing], prior_prices: dict, today: date) -> dict
     infos = [_equity_info(li) for li in active if (li.street_address or li.parcel_id)]
     pick = (next((i for i in infos if i[0] in ("high", "med") and i[1]), None)
             or next((i for i in infos if i[0] in ("high", "med")), None)
-            or next((i for i in infos if i[0]), (None, False)))
-    eq, eq_evidenced = pick
+            or next((i for i in infos if i[0]), (None, False, False)))
+    eq, eq_evidenced, _picked_conflict = pick
+    # Visibility, independent of which row's info got picked for the band itself (a
+    # conflicted row's info is never picked over a real band, since conflict always
+    # means band=None -- see _equity_info): did ANY row in this group have an as-is
+    # anchor we distrust? Additive, so it costs nothing on the (overwhelming) common case.
+    any_equity_conflict = any(i[2] for i in infos)
     # owner_mailing is usually a dict but some sources emit a bare string (F14): mailing_dict
     # turns that into {"mailing": text}, so those leads are contactable and can reach HOT.
     _oms = [mailing_dict((li.raw or {}).get("owner_mailing")) for li in active]
@@ -1895,6 +1941,8 @@ def _score_group(active: list[Listing], prior_prices: dict, today: date) -> dict
         ds["record_linked"] = False
     if eq is not None:
         ds["equity_evidenced"] = bool(eq_evidenced)
+    if any_equity_conflict:
+        ds["equity_value_conflict"] = True
     if sigs and not non_attribute:
         ds["non_attribute"] = False
     if lane == "foreclosure":
