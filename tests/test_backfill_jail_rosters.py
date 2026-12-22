@@ -518,6 +518,39 @@ def test_apply_checkpoints_per_batch_so_a_later_crash_keeps_the_earlier_write(mo
     assert "checkpoint: counties 1-1/2" in capsys.readouterr().out
 
 
+def test_apply_scans_the_board_once_per_batch_not_once_for_every_county(monkeypatch, board, capsys):
+    """STREAMING_FIX_MARKER regression (2026-12-22 owner-reported 24GB OOM on the Mac): --apply
+    used to build one scoped_by_county dict from a SINGLE board scan covering every usable
+    county before any batch ran, holding every targeted county's Listing rows in memory for
+    the whole run. The fix scans once PER CHECKPOINT BATCH instead, so at most
+    _CHECKPOINT_BATCH counties' rows are ever alive at a time. With _CHECKPOINT_BATCH forced to
+    1 and 2 counties selected, the board must be scanned twice (once per county's own batch),
+    not once -- the only way to see this directly without a live memory profiler."""
+    monkeypatch.setattr(bjr, "_CHECKPOINT_BATCH", 1)
+    _fake_zuercher(monkeypatch, {
+        "laurens-911-sc.zuercherportal.com": (200, LAURENS_ROSTER),
+        "oconee-so-sc.zuercherportal.com": (200, [_rec("Testcase, Alpha Beta")]),
+    })
+    _Writer(board).install(monkeypatch)
+
+    real_iter = bjr.iter_board_rows
+    calls = []
+
+    def counting_iter(*a, **kw):
+        calls.append(1)
+        return real_iter(*a, **kw)
+    monkeypatch.setattr(bjr, "iter_board_rows", counting_iter)
+
+    bjr.main(["--counties", "Laurens,Oconee", "--interval", "0",
+              "--board", str(board), "--apply"])
+
+    # 1 scan for scan_board()'s own dry-run report counts + 1 per batch (2 batches here) = 3.
+    # The fix is the "+1 per batch" part: before it, --apply added exactly 1 more call total
+    # (one up-front scoped_by_county scan covering every county), never 1 per batch.
+    assert len(calls) == 3
+    assert "checkpoint: counties 1-1/2" in capsys.readouterr().out
+
+
 def test_apply_with_no_roster_rows_never_loads_or_writes_the_board(monkeypatch, board, capsys):
     _fake_zuercher(monkeypatch, {"laurens-911-sc.zuercherportal.com": (200, [])})
     w = _Writer(board).install(monkeypatch)

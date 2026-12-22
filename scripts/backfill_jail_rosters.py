@@ -44,6 +44,14 @@ nothing. --apply scopes its board read to the counties being matched (see the
 checkpoint batch's own write, not the match+hydrate work before it (see the
 2026-12-22 fix at the same call site) -- it no longer needs to run as the
 ONLY board process, though a contended host still slows the write step down.
+
+MEMORY: --apply scans the board ONCE PER CHECKPOINT BATCH (15 counties at a
+time, see STREAMING_FIX_MARKER at its call site), never holding more than one
+batch's worth of validated Listing rows at once. The old "needs ~2.8GB"
+estimate (2026-11-05) is retired -- it described a since-removed single
+up-front scan that held every targeted county's rows for the whole run, and
+it was already 8.5x stale by 2026-12-22 (board growth + per-row raw payload
+growth from enrichers landed since) when it reached 24GB on a 24GB Mac.
 """
 from __future__ import annotations
 
@@ -544,28 +552,48 @@ async def _amain(args) -> int:
     # streaming backfill in this codebase); match+hydrate need no lock either. Only
     # patch_existing_rows()/_patch_parts_in_place() -- the actual write -- needs board_lock,
     # acquired and released PER BATCH so a slow hydrate never blocks another writer.
-    scoped_by_county: dict[tuple, list[Listing]] = {k: [] for k in usable}
-    scanned = 0
-    for rec in iter_board_rows(args.board):
-        scanned += 1
-        key = (rec.get("state"), (rec.get("county") or "").replace(" County", "").strip().title())
-        if key not in scoped_by_county:
-            continue
-        try:
-            scoped_by_county[key].append(Listing.model_validate(rec))
-        except Exception:
-            continue  # unparseable row -- not this script's job to fix, skip it
-    scoped_count = sum(len(v) for v in scoped_by_county.values())
-
+    #
+    # STREAMING_FIX_MARKER 2026-12-22 (owner-reported OOM): this used to build ONE
+    # scoped_by_county dict up front -- a single board scan that validated every row from
+    # EVERY usable county (84 counties max) into a full Listing before any batch ran, and
+    # never freed a county's rows once its batch had already been matched+written. On the
+    # real Mac board that reached 24GB RSS on a 24GB machine (pid 92230, 2026-12-22 01:33
+    # UTC) and pushed swap from 6GB to 10GB before the owner killed it -- 8.5x this script's
+    # own 2026-11-05 "~2.8GB" estimate, now stale as the board and its per-row raw payload
+    # (gis/vision/comps/etc. from enrichers landed since) have both grown. The lock-scope
+    # commit just above (3b836b5f8) only moved where board_lock sits; it changed nothing
+    # about this part -- confirmed via `git show 3b836b5f8`, scoped_by_county's construction
+    # is byte-for-byte what it was before, just previously indented one level deeper inside
+    # the old lock. tracemalloc measurement of just the scan+validate step (see
+    # tests/test_backfill_jail_rosters.py for the real-board measurement) is in this commit's
+    # message. Fix: scan the board ONCE PER BATCH instead of once for every county -- at most
+    # _CHECKPOINT_BATCH (15) counties' Listings are ever alive at a time, and they are freed
+    # (go out of scope) before the next batch's scan starts. Costs len(county_keys)/15 board
+    # scans instead of 1 (6 on the real 84-county ROSTERS list); iter_board_rows() streams at
+    # constant memory either way, so this trades a few extra seconds of I/O for a bounded peak.
     county_keys = list(usable.keys())  # fetch_rosters' own ROSTERS order, preserved in `usable`
     totals = Counter()
     touched_parts: set[tuple[str, int]] = set()
     not_found: set = set()
     unsafe_identity_skipped: list[str] = []
+    scanned = 0
+    scoped_count = 0
 
     for start in range(0, len(county_keys), _CHECKPOINT_BATCH):
         batch_keys = county_keys[start:start + _CHECKPOINT_BATCH]
-        scoped = [li for k in batch_keys for li in scoped_by_county[k]]
+        batch_key_set = set(batch_keys)
+        scoped: list[Listing] = []
+        for rec in iter_board_rows(args.board):
+            if start == 0:  # `scanned` reports board size once, not once per batch's own pass
+                scanned += 1
+            key = (rec.get("state"), (rec.get("county") or "").replace(" County", "").strip().title())
+            if key not in batch_key_set:
+                continue
+            try:
+                scoped.append(Listing.model_validate(rec))
+            except Exception:
+                continue  # unparseable row -- not this script's job to fix, skip it
+        scoped_count += len(scoped)
         if not scoped:
             continue
         before = {id(li): copy.deepcopy(li.raw) for li in scoped}

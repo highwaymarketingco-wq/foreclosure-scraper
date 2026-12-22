@@ -13,6 +13,20 @@ cd "$ROOT" || exit 1
 LOG="$ROOT/logs/jail_rosters_refresh.log"
 mkdir -p "$ROOT/logs"
 
+# MEMORY GUARD (2026-12-22): --apply used to build one scoped_by_county dict from a single
+# board scan covering every usable county before any batch ran, holding every targeted
+# county's rows in memory for the whole run -- hit 24GB RSS on this 24GB Mac (pid 92230,
+# 01:33 UTC) and pushed swap 6GB -> 10GB before the owner killed it. Fixed in
+# backfill_jail_rosters.py (scan once per checkpoint batch instead of once for all counties),
+# marked with the literal string STREAMING_FIX_MARKER. Refuse to launch if a rollback or a
+# stale checkout somehow lost that fix, rather than silently repeating the OOM -- a guard
+# here, not a crontab edit, since this is a launchd job, not cron, and the check belongs next
+# to the thing it protects.
+if ! grep -q "STREAMING_FIX_MARKER" "$ROOT/scripts/backfill_jail_rosters.py" 2>/dev/null; then
+  echo "=== jail_rosters_refresh $(date): REFUSING to start -- backfill_jail_rosters.py is missing the 2026-12-22 streaming fix (STREAMING_FIX_MARKER not found). Known to OOM the whole machine; fix it before running again. ===" >> "$LOG"
+  exit 1
+fi
+
 . "$ROOT/scripts/job_event.sh"
 job_event_begin jail_rosters
 trap 'job_event_finalize' EXIT INT TERM
