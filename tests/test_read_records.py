@@ -234,3 +234,10 @@ def test_cross_county_read_records_carry_the_comparison_and_pass_validation():
     assert [(r["county"], r["rows_compared"]) for r in got] == [("Lee", 3420), ("Greenville", 224777)]
     assert all(RR.valid(r) is None and r["columns"] == ["jail_booking_new"] for r in got)
     assert got[0]["evidence"]["comparison"] == "cross_county" and got[0]["evidence"]["rosters_read"] == 61
+
+
+def test_a_title_cased_county_is_stored_under_its_own_spelling():
+    assert rec(county="Mcdowell")["county"] == "McDowell"
+    assert rec(state="SC", county="Mccormick County")["county"] == "McCormick"
+    with pytest.raises(ValueError):
+        rec(county="Mcnowhere")

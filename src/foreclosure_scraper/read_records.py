@@ -45,6 +45,13 @@ EVIDENCE_TYPES = ("lane_pass", "log", "roll_file")
 COUNTY_READ_COLUMNS = frozenset({"multi_year_delinquent_tax", "two_year_delinquent",
                                  "tax_aging_surfaced", "jail_booking", "jail_booking_new"})
 _COUNTIES = {"NC": frozenset(NC_COUNTIES), "SC": frozenset(SC_COUNTIES)}
+_CANON = {st: {c.casefold(): c for c in cs} for st, cs in _COUNTIES.items()}
+
+
+def canonical_county(state: str, county: str) -> str:
+    """The county's own spelling ("Mcdowell" from a title-cased board value -> "McDowell")."""
+    c = str(county or "").replace(" County", "").strip()
+    return _CANON.get(state, {}).get(c.casefold(), c)
 
 
 def _ts(v: Any) -> Optional[datetime]:
@@ -91,7 +98,8 @@ def valid(rec: Any) -> Optional[str]:
 def make(columns: Iterable[str], state: str, county: str, source: str, *, rows_compared: Optional[int],
          evidence: dict, read_at: Optional[datetime] = None, source_rows: Optional[int] = None,
          valid_days: float = DEFAULT_VALID_DAYS) -> dict:
-    rec = {"columns": sorted(set(columns)), "state": state, "county": county, "source": source,
+    rec = {"columns": sorted(set(columns)), "state": state, "county": canonical_county(state, county),
+           "source": source,
            "read_at": (read_at or datetime.now(timezone.utc)).strftime("%Y-%m-%dT%H:%M:%SZ"),
            "rows_compared": rows_compared, "source_rows": source_rows, "valid_days": valid_days,
            "evidence": dict(evidence)}
