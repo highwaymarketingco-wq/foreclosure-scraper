@@ -82,6 +82,18 @@ def _vacuum_fits(snapshot: dict, margin: float) -> bool:
     return snapshot["free_bytes"] >= margin * snapshot["db_bytes"]
 
 
+def _exclusive_lock(root: Path, owner: str, wait: float):
+    """board_lock() with a real exclusive hold -- but not every deployed copy of
+    web_artifact.py has the `exclusive=` kwarg (2026-12-22: VM1's own copy predates
+    it, and is unconditionally exclusive already). Direct writes to the sqlite file
+    itself (VACUUM, checkpoint) need every other writer drained either way, so fall
+    back to the plain call where the newer signature is not there to ask for it."""
+    try:
+        return wa.board_lock(str(root), owner=owner, wait=wait, exclusive=True)
+    except TypeError:
+        return wa.board_lock(str(root), owner=owner, wait=wait)
+
+
 def run(db_path: Path, root: Path, apply: bool, vacuum_margin: float, wait: float,
         skip_vacuum: bool = False) -> dict:
     before = _disk_snapshot(db_path)
@@ -99,7 +111,8 @@ def run(db_path: Path, root: Path, apply: bool, vacuum_margin: float, wait: floa
 
     owner = f"board_db_maintenance_{int(time.time())}"
     try:
-        with wa.board_lock(str(root), owner=owner, wait=wait, exclusive=True):
+        lock_cm = _exclusive_lock(root, owner, wait)
+        with lock_cm:
             t_lock_start = time.time()
             with board_db.closing(board_db.connect(db_path)) as conn:
                 busy, log, checkpointed = conn.execute(
