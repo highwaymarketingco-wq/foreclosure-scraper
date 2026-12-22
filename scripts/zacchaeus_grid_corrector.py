@@ -67,10 +67,28 @@ def load_grid_rows(path: Path) -> list[dict]:
     return data
 
 
+# zacchaeus._row_to_listing() reads the short keys its own _GRID_JS produces live
+# (office/addr/sale/upset/notice_url); Hermes's captured-file format instead uses the
+# longer, more readable names below (confirmed against data/zacchaeus_grid_2026-12-22.json).
+# Remapped here rather than asking Hermes to match the scraper's internal shorthand.
+_HERMES_KEY_ALIASES = {
+    "tax_office": "office", "address": "addr", "sale_date": "sale",
+    "upset_deadline": "upset", "notice_link": "notice_url",
+}
+
+
+def _normalize_row(row: dict) -> dict:
+    out = dict(row)
+    for hermes_key, scraper_key in _HERMES_KEY_ALIASES.items():
+        if hermes_key in out and scraper_key not in out:
+            out[scraper_key] = out[hermes_key]
+    return out
+
+
 def fresh_listings(rows: list[dict]) -> list[Listing]:
     out = []
     for row in rows:
-        li = _row_to_listing(row, SLUG)
+        li = _row_to_listing(_normalize_row(row), SLUG)
         if li is not None:
             out.append(li)
     return out

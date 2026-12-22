@@ -121,3 +121,17 @@ def test_an_unchanged_listing_field_is_not_planned_as_a_field_update():
     con.close()
     assert len(plan["updates"]) == 1
     assert plan["updates"][0]["fields"] == {}
+
+
+def test_hermes_file_key_names_are_normalized_to_what_row_to_listing_reads():
+    # data/zacchaeus_grid_<date>.json (Hermes's capture format) uses tax_office/address/
+    # sale_date/upset_deadline/notice_link, not the scraper's own office/addr/sale/upset/
+    # notice_url shorthand -- confirmed against the real 2026-12-22 capture.
+    hermes_row = {"tax_office": "Guilford County", "parcel": "92526",
+                  "status": "Upset Bidding in Progress", "sale_date": "10/7/2026",
+                  "upset_deadline": "12/29/2026", "opening_bid": "$50,000",
+                  "current_bid": "$55,125", "address": "107 DUFFY AVE, GREENSBORO, NC 27403"}
+    [li] = C.fresh_listings([hermes_row])
+    assert li.county == "Guilford" and li.parcel_id == "92526"
+    assert li.street_address and "DUFFY" in li.street_address
+    assert li.opening_bid == 50000.0
