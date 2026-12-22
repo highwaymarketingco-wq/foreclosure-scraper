@@ -159,3 +159,37 @@ def test_a_county_and_town_office_sharing_one_parcel_gets_the_county_backfilled_
     assert plan["new_rows"] == []
     assert plan["duplicate_groups"] == []  # one existing row, not several -- no group to report
     assert {u["id"] for u in plan["updates"]} == {1}  # both fresh readings patch the same row
+
+
+def test_a_muni_only_reading_with_no_county_sibling_anywhere_is_unresolved_not_added():
+    # the real residual case: data/zacchaeus_grid_2026-12-22.json has a few "Town of X" /
+    # "City of X" rows whose county-office sibling was not in that particular fetch at all --
+    # these must never become a county-less board row, and never guess a county either.
+    muni_only_grid = {"tax_office": "City of Laurinburg", "parcel": "010073 20004",
+                       "status": "Upset Bidding in Progress", "sale_date": "12/9/2026",
+                       "upset_deadline": "12/21/2026", "opening_bid": "n/a",
+                       "current_bid": "$1,000", "address": ""}
+    fresh, pairs = C.fresh_listings([muni_only_grid])
+    assert pairs == [] and fresh[0].county is None
+    con = _conn([_board_row(county="Guilford", parcel_id="92526")])  # unrelated existing row
+    plan = C.plan_corrections(fresh, con)
+    con.close()
+    assert plan["new_rows"] == [] and plan["updates"] == []
+    assert plan["unresolved"] == [{"parcel_id": "010073 20004", "existing_matches": 0}]
+
+
+def test_a_county_less_reading_still_matches_if_exactly_one_board_row_already_has_the_parcel():
+    # the parcel is ALREADY on the board under a real county from an earlier run -- a later
+    # fetch's muni-only reading (missing sibling this time) should still patch it, using the
+    # board's own county, never a county-less duplicate.
+    muni_only_grid = {"tax_office": "City of Laurinburg", "parcel": "010013 29007",
+                       "status": "Upset Bidding in Progress", "sale_date": "12/9/2026",
+                       "upset_deadline": "12/21/2026", "opening_bid": "n/a",
+                       "current_bid": "$9,999", "address": ""}
+    fresh, _pairs = C.fresh_listings([muni_only_grid])
+    assert fresh[0].county is None
+    con = _conn([_board_row(county="Scotland", parcel_id="010013 29007")])
+    plan = C.plan_corrections(fresh, con)
+    con.close()
+    assert plan["unresolved"] == [] and plan["new_rows"] == []
+    assert len(plan["updates"]) == 1 and plan["updates"][0]["id"] == 1

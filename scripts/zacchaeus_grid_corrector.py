@@ -132,21 +132,39 @@ def _iso(v) -> str | None:
 
 
 def plan_corrections(fresh: list[Listing], conn: sqlite3.Connection) -> dict:
-    """Read-only: returns {updates: [...], new_rows: [...], duplicate_groups: [...]}."""
+    """Read-only: returns {updates: [...], new_rows: [...], duplicate_groups: [...],
+    unresolved: [...]}. unresolved holds a fresh row whose county is still None after
+    fresh_listings()'s pair-backfill (its muni-office sibling wasn't in THIS fetch either) and
+    that cannot be safely matched or added -- never appended as a county-less board row, and
+    never guessed onto a county it did not itself name."""
     updates = []
     new_rows = []
     duplicate_groups = []
+    unresolved = []
 
     cur = conn.execute(
         "SELECT id, county, parcel_id, doc FROM listings WHERE source=?", (SLUG,))
     by_key: dict[tuple, list[tuple]] = {}
+    by_parcel: dict[str, list[tuple]] = {}
     for lid, county, parcel_id, doc in cur:
-        key = ((county or "").strip().casefold(), _normalize_parcel(parcel_id))
+        pkey = _normalize_parcel(parcel_id)
+        key = ((county or "").strip().casefold(), pkey)
         by_key.setdefault(key, []).append((lid, doc))
+        by_parcel.setdefault(pkey, []).append((lid, doc))
 
     for li in fresh:
-        key = ((li.county or "").strip().casefold(), _normalize_parcel(li.parcel_id))
-        cands = by_key.get(key, [])
+        if not li.county:
+            # no county at all (muni-office reading with no county-office sibling in this
+            # fetch): only safe to proceed if exactly one existing board row already carries
+            # this parcel under SOME county -- never invent one, never add a county-less row.
+            pcands = by_parcel.get(_normalize_parcel(li.parcel_id), [])
+            if len(pcands) != 1:
+                unresolved.append({"parcel_id": li.parcel_id, "existing_matches": len(pcands)})
+                continue
+            cands = pcands
+        else:
+            key = ((li.county or "").strip().casefold(), _normalize_parcel(li.parcel_id))
+            cands = by_key.get(key, [])
         if not cands:
             new_rows.append(li)
             continue
@@ -179,7 +197,8 @@ def plan_corrections(fresh: list[Listing], conn: sqlite3.Connection) -> dict:
                     "parcel_id": li.parcel_id,
                 })
 
-    return {"updates": updates, "new_rows": new_rows, "duplicate_groups": duplicate_groups}
+    return {"updates": updates, "new_rows": new_rows, "duplicate_groups": duplicate_groups,
+            "unresolved": unresolved}
 
 
 def main() -> None:
@@ -210,6 +229,10 @@ def main() -> None:
     print(f"existing rows to UPDATE: {len(plan['updates'])}")
     print(f"brand-new rows to ADD: {len(plan['new_rows'])}")
     print(f"duplicate-identity groups (reported, not merged): {len(plan['duplicate_groups'])}")
+    print(f"unresolved (no county, not added, needs the missing county-office reading): "
+          f"{len(plan['unresolved'])}")
+    for u in plan["unresolved"]:
+        print(f"  UNRESOLVED parcel={u['parcel_id']} existing_board_matches={u['existing_matches']}")
     for g in plan["duplicate_groups"]:
         print(f"  DUPLICATE: county={g['county']} parcel={g['parcel_id']} board_ids={g['board_ids']}")
 
