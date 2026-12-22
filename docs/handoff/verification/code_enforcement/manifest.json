@@ -8,12 +8,12 @@
   "unconfirmed": 38,
   "wall": 0
  },
- "generated_at": "2026-12-22T04:52:11Z",
+ "generated_at": "2026-12-22T05:23:45Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-22T04:52:11Z",
+  "at": "2026-12-22T05:23:44Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
@@ -25,13 +25,13 @@
    "requests": {
     "devsvcs.gastonianc.gov": 232,
     "gis.buncombecounty.org": 10,
-    "gis.gastoncountync.gov": 29,
-    "gis.rutherfordcountync.gov": 46,
+    "gis.gastoncountync.gov": 37,
+    "gis.rutherfordcountync.gov": 42,
+    "gis.transylvaniacounty.org": 13,
     "gisweb.hendersoncountync.gov": 1,
-    "portal-nc.tylertech.cloud": 41,
+    "portal-nc.tylertech.cloud": 36,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
-    "roster:cc.southernsoftware.com": 1,
     "roster:cherokee-so-sc.zuercherportal.com": 1,
     "roster:laurens-911-sc.zuercherportal.com": 1,
     "roster:legacyweb.randolphcountync.gov": 1,
@@ -44,7 +44,6 @@
     "roster:union-so-sc.zuercherportal.com": 1,
     "services.nconemap.gov": 49,
     "services1.arcgis.com": 45,
-    "services9.arcgis.com": 5,
     "tax.buncombenc.gov": 2,
     "vt.ncsbe.gov": 9,
     "www.courtlistener.com": 2
@@ -54,10 +53,10 @@
    "checked": 50,
    "unconfirmed": 50
   },
-  "seconds": 1167,
+  "seconds": 1162,
   "selection": {
-   "applies": 5648,
-   "due_new": 94,
+   "applies": 5652,
+   "due_new": 98,
    "due_retry": 44,
    "due_ttl": 1157,
    "due_version": 629,
@@ -76,14 +75,14 @@
    "bytes": 6630048,
    "file": "000.json",
    "rows": 5836,
-   "sha256": "9a987dad8d9673347efe8664f3306c43fd94eafe09feeb58baf449e0462aff6a"
+   "sha256": "306003ede49a62b61a963edd088ee7ac7430932d53bcaf66beeaf617fdfdff7f"
   },
   {
    "bucket": 1,
    "bytes": 6939305,
    "file": "001.json",
    "rows": 6091,
-   "sha256": "b796747e3fbb5520810a60ef1396705425c6b5e8c94c039286085f290a7dca97"
+   "sha256": "ea36fb3cc8f55737b89655bb2593e9147ececf4b7ae6ec1bd7c84017ed453c62"
   }
  ],
  "signal": "code_enforcement",
