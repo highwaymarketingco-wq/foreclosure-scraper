@@ -402,6 +402,116 @@ file's own docstring documents a real `/usr/bin/shlock` staleness bug that motiv
 mutex from scratch) -- those two callers keep today's full-exclusion behavior for now (safe, just
 without the new benefit). Committed `d1e6d6f17`, pushed.
 
+## VM1 / VM3 deploy note for the lock split (not yet done -- Mac only so far)
+
+Both VMs are already BOARD_DB-routed and have the identical bottleneck this fixes. This is a
+note for whoever deploys it there, once the Mac's hour of live numbers above looks clean. Do
+NOT run this until that hour is confirmed clean.
+
+**Files**: this is a normal git repo on both VMs -- no manual file copying. Pull commits
+`d1e6d6f17` (code) and `69527fb9d` (this doc) from `origin/main`. Before pulling, check for the
+same local/origin divergence this fleet has hit before (VM1 git-protocol-hang history, VM3's
+44-commit divergence) -- `git fetch && git log HEAD..origin/main --oneline` should show exactly
+those two commits with nothing else unexpected; if VM1 or VM3 has uncommitted local changes or
+its own ahead-of-origin commits, stop and reconcile by hand (scp + verify, not pull/rebase) the
+same way past Mac/VM divergence was fixed, rather than forcing a merge.
+
+**Before deploying** on each VM:
+- Confirm routing is really active: `BOARD_DB` env var set and `board_db.routes(docs)` True for
+  that VM's own checkout root (VM1: `/home/opc/foreclosure-scraper-db`, `BOARD_DB=/home/opc/
+  board.db`; VM3: its own routed checkout -- confirm its own path, do not assume VM1's).
+- Note current `write_seq` and whatever the VM's own queue-depth proxy is (VM3's `board_lock.sh`
+  is not routing-aware per the open item below, so there is no `.board.lock.shared` directory to
+  read there pre-deploy -- that is expected, not a bug).
+- Note which jobs on that VM wrap `with_board_lock.sh` (grep `scripts/*.sh` and that VM's
+  crontab the same way this note's "regular jobs" check did on the Mac) -- the answer will likely
+  differ from the Mac's, since VM1 and VM3 run a different job mix.
+
+**After deploying**:
+- Confirm `write_seq` keeps advancing (same check as the Mac's live validation above) and that
+  no job that used to succeed starts failing with `BoardLockBusy`/`BoardDbChangedSinceLoad` --
+  the latter specifically would mean a wrapped full-rewrite-class job on that VM is racing a
+  SHARED writer because the shell side was not ported there either (see the open item below);
+  that is a correctness-safe failure, not data loss, but it is new, so watch for it the first day.
+- Same caution as the Mac: this is a shared checkout other sessions may be using at the same
+  time on each VM -- commit and push only this change's files, never force-push, and if the
+  VM's own test suite has known pre-existing failures or hangs (check that VM's own memory/notes
+  first), do not treat those as caused by this change without the same stash-and-reproduce check
+  done here on the Mac.
+
+**Open item, not done anywhere yet**: the shell-side port (`scripts/board_lock.sh` /
+`with_board_lock.sh`) is still deferred on all three machines. VM3's `board_lock.sh` is
+additionally NOT routing-aware at all today (flagged separately, VM1/Mac correction above) --
+porting the shared/exclusive split there is a prerequisite for VM3's shell-wrapped jobs to get
+any benefit from this change; until then they keep full-exclusion behavior, same as the Mac's
+own still-wrapped jobs noted below.
+
+## board_lock.sh / with_board_lock.sh: what it does NOT get, and one fix that's safe without it
+  (2026-12-21 night, answering specific follow-up questions)
+
+Four things checked, each from the code and confirmed live on the Mac (not inferred):
+
+1. **A shell-held exclusive lock correctly blocks Python SHARED writers.** `with_board_lock.sh`
+   mkdirs the exact same directory (`logs/.board.lock`), in the same 6-line pid-file format,
+   that Python's own exclusive path writes -- `_bl_shared_blocked()` checks that real directory's
+   liveness the same way `_bl_stale_reason()` always has, so a live shell holder is seen and a
+   SHARED acquisition correctly waits/refuses (`BoardLockBusy`). Verified live: held the real
+   lock via the shell script, a separate Python process asking for a SHARED hold waited the full
+   `wait=5` and raised `BoardLockBusy` naming the shell holder by pid.
+   **The wrapper does NOT drain live SHARED holders before its own command starts** -- it has no
+   knowledge of `.board.lock.shared` at all, so it mkdirs `.board.lock` and proceeds immediately
+   regardless of what is concurrently registered there. Verified live: started a real Python
+   SHARED hold, then ran the shell acquire concurrently -- it won the mutex in ~1 second with the
+   SHARED holder still active and registered.
+   **Can this lose an update?** No silent loss either direction. Shell-exclusive-first blocks
+   Python-shared correctly (ordinary queuing, no regression). Python-shared-first means a
+   shell-wrapped full-rewrite-class job's inner `write_artifact()`/`full_rewrite()` call inherits
+   the lock (see #2) and skips straight past the pending-mark/drain step entirely -- but the
+   existing `BoardDbChangedSinceLoad` check (unrelated to this change, already in `full_rewrite`)
+   still fires if `write_seq` moved between that job's `load_board()` and its write, so it fails
+   loudly instead of silently overwriting. Net effect: a shell-wrapped full-rewrite/export job can
+   now, in principle, hit a `BoardDbChangedSinceLoad`/raised failure it would never have hit under
+   the old single-mutex world (an availability regression, new, real, but not data loss) if a
+   SHARED patch lands during its run. Not yet observed in practice; worth watching for on both
+   Mac and VMs per the deploy note above.
+
+2. **Reentrancy still works, no self-deadlock, no double registration.** The existing "inherited
+   lock" fast path (`os.environ.get(BOARD_LOCK_ENV) == str(d)`) is the very first check in
+   `board_lock()`, before the shared/exclusive branch is even reached -- unchanged by this work.
+   A wrapped job's inner Python `board_lock()` call (shared or exclusive, does not matter) takes
+   that same old path: registers as a child via `_bl_register_child`, yields, unregisters,
+   nothing else. Verified live: held the shell lock, ran an inner Python `board_lock()` call
+   inside it, confirmed zero new entries appeared in `.board.lock.shared` and the call completed
+   cleanly with no exception.
+
+3. **Which regular jobs still fully serialize today, and which are safe to un-wrap.** Checked the
+   live crontab and the 5 currently-running standalone loops (not the full list of ~20 scripts
+   anywhere in the repo that reference the lock, most of which are dormant/manual-trigger):
+   - **`sync_vm3_patch_exports`** (crontab, every 3h) -- wrapped in `with_board_lock.sh`, but its
+     own script (`sync_vm_patch_exports.py`) already calls `board_lock()` itself (ordinary,
+     patch-only, never `exclusive=True`) and accepts `--wait` directly. The wrapper was pure
+     redundant full exclusion on top of a job that only needed the new SHARED path. **Changed**:
+     dropped the wrapper from the crontab line (backed up to
+     `logs/crontab_backup_before_locksplit_20261221_190248.txt`), moved `--wait 1800` onto the
+     script's own flag. Verified the new crontab installed matches intent (diff showed exactly
+     that one line, `crontab -l` round-tripped identical).
+   - **`unattended_vm2_loop.sh`'s patch-apply step** (`unattended_apply_patches.py`, wrapped in
+     `with_board_lock.sh --wait 1800`) -- **not safe to drop as-is**. That script is one of the
+     "54 board-writing scripts [that] never took [the lock] themselves" `with_board_lock.sh`'s own
+     header describes -- it has no `board_lock()` call of its own and depends entirely on the
+     wrapper for both the lock and the token `patch_existing_rows()` fences on. Dropping the
+     wrapper today would leave it with no lock and no token at all. **Left wrapped, listed, not
+     changed** -- the real fix is giving it its own `board_lock()` call (ordinary, it only does
+     `patch_existing_rows()`), which is a small, separate code change, not done here.
+   - **"Hermes applies"**: not traceable from this repo. Hermes runs as its own agent/session, not
+     as a crontab entry or a script this checkout owns, so I cannot confirm from here whether it
+     wraps `with_board_lock.sh` around `unattended_apply_patches.py` (likely, by the pattern above)
+     or something else. Flagging this rather than guessing -- whoever runs Hermes's dispatch loop
+     would need to check its own invocation pattern against the same two questions asked above:
+     does the wrapped command self-lock, and if not, is dropping the wrapper safe.
+
+4. **Numbers**: see the dated entry below once the hour of monitoring finishes.
+
 ## Rollback
 
 Nothing destructive has happened to the file board -- `board_db.py setup` only read `docs/`.
