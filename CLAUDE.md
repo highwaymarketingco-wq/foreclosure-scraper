@@ -7,6 +7,29 @@ Publishes `docs/listings.json(.gz)` to a GitHub Pages dashboard.
 current state of play and is kept up to date deliberately so a cold session does
 not have to rediscover anything. This file is only the map.
 
+## Why this exists, and the spec — check these before judging any data
+
+This board feeds a distressed-property acquisition business run on Logan
+Fullmer's DPA method (book "Distressed Property Secrets", the bootcamps and the
+"Dirty Deeds" podcast). The owner has had all of it read in full. Do not
+rediscover what it already says.
+
+- **Before deciding whether a source, signal, row or score is right, read
+  [`docs/DPA_LEAD_RULES.md`](docs/DPA_LEAD_RULES.md) (what counts as a lead, by
+  distress type) and [`docs/DPA_OPERATING_PLAYBOOK.md`](docs/DPA_OPERATING_PLAYBOOK.md)
+  (triage checkpoints, call facts, routing).** Cite the rule in your finding.
+  Raw material: `~/Desktop/Desktop - SMBTeam’s MacBook Air/DPA_Materials/`.
+- Rules that have already been broken once: a tax lead is an owner **2 to 3 or
+  more completed delinquent years** behind, never a current-year bill that is
+  not yet due; value is **as-is, never ARV**; heirship and title problems are
+  where most deals are; a name-only match is not evidence about a person.
+- **Before starting any investigation or backfill, run
+  `scripts/check_done_ledger.py "<topic>"` and read `docs/DONE_LEDGER.md`.**
+  If it was done or ruled out, say so and stop. Add a ledger line when you
+  finish or rule something out.
+- A row on the board is a claim someone may act on. Accuracy beats volume:
+  a source that cannot be verified is labelled as such, not counted as a lead.
+
 ## Hard constraints — these are not negotiable
 
 - **FREE only.** No paid services. Free techniques that run a page's own
