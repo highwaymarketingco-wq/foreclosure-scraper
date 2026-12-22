@@ -1,0 +1,122 @@
+"""scripts/backfill_rod_generic_boardwide.py: raw['rod'] production for the NC ROD platform
+families cleared 2026-12-21 (nc_cott_v4, nc_lookup, nc_tyler), with the owner's same-day
+safety conditions -- county benching on a wall, family pause on 3 walls/24h, a 500/5000
+lookup checkpoint. No real network: every test fakes the board and the state file."""
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
+
+import backfill_rod_generic_boardwide as mod  # noqa: E402
+import rod_wall_state as ws  # noqa: E402
+
+_ROWS = [
+    {"state": "NC", "county": "Rutherford County", "owner_name": "SMITH JOHN",
+     "case_number": "24SP001", "raw": {}},
+    {"state": "NC", "county": "Rutherford", "owner_name": None, "defendant": "DOE JANE",
+     "case_number": "24SP002", "raw": {}},
+    {"state": "NC", "county": "Rutherford", "owner_name": "ALREADY DONE",
+     "case_number": "24SP003", "raw": {"rod": {"instrument_count": 1}}},
+    {"state": "NC", "county": "Rutherford", "owner_name": None, "defendant": None,
+     "case_number": "24SP004", "raw": {}},
+    {"state": "NC", "county": "Alamance", "owner_name": "OTHER COUNTY OWNER",
+     "case_number": "24SP005", "raw": {}},
+    {"state": "SC", "county": "Rutherford", "owner_name": "WRONG STATE",
+     "case_number": "24SP006", "raw": {}},
+]
+
+
+def _fake_iter(docs_path):
+    for r in _ROWS:
+        yield dict(r)
+
+
+def test_count_eligible_counts_owner_name_or_defendant_no_existing_rod(monkeypatch, tmp_path):
+    monkeypatch.setattr(mod, "iter_board_rows", _fake_iter)
+    n = mod.count_eligible(tmp_path, "nc_cott_v4")
+    # Rutherford+Alamance are nc_cott_v4 counties: SMITH JOHN (owner_name), DOE JANE
+    # (defendant fallback), OTHER COUNTY OWNER. Excluded: no-name row, already-done row,
+    # wrong-state row.
+    assert n == 3
+
+
+def test_count_eligible_excludes_benched_counties(monkeypatch, tmp_path):
+    monkeypatch.setattr(mod, "iter_board_rows", _fake_iter)
+    n = mod.count_eligible(tmp_path, "nc_cott_v4", benched={"Rutherford"})
+    assert n == 1  # only Alamance's OTHER COUNTY OWNER remains
+
+
+def test_eligible_rows_sets_owner_name_from_defendant_fallback(monkeypatch, tmp_path):
+    monkeypatch.setattr(mod, "iter_board_rows", _fake_iter)
+    rows = mod.eligible_rows(tmp_path, "nc_cott_v4", limit=10, benched=set())
+    owners = {li.owner_name for _, li in rows}
+    assert "DOE JANE" in owners  # came from defendant, not owner_name
+    assert "ALREADY DONE" not in owners
+    assert "WRONG STATE" not in owners
+
+
+def test_eligible_rows_respects_limit(monkeypatch, tmp_path):
+    monkeypatch.setattr(mod, "iter_board_rows", _fake_iter)
+    rows = mod.eligible_rows(tmp_path, "nc_cott_v4", limit=1, benched=set())
+    assert len(rows) == 1
+
+
+def test_main_family_flag_refuses_a_paused_family(monkeypatch, tmp_path, capsys):
+    state_path = tmp_path / "state.json"
+    ws.record_walls(state_path, "nc_cott_v4", ["A"])
+    ws.record_walls(state_path, "nc_cott_v4", ["B"])
+    ws.record_walls(state_path, "nc_cott_v4", ["C"])
+    monkeypatch.setattr(mod, "STATE_PATH", state_path)
+    monkeypatch.setattr(sys, "argv", ["prog", "--family", "nc_cott_v4"])
+    assert mod.main() == 1
+    assert "paused" in capsys.readouterr().out.lower()
+
+
+def test_main_family_flag_refuses_a_checkpointed_family(monkeypatch, tmp_path, capsys):
+    state_path = tmp_path / "state.json"
+    ws.add_lookups(state_path, "nc_tyler", 500)
+    monkeypatch.setattr(mod, "STATE_PATH", state_path)
+    monkeypatch.setattr(sys, "argv", ["prog", "--family", "nc_tyler"])
+    assert mod.main() == 1
+    assert "checkpoint" in capsys.readouterr().out.lower()
+
+
+def test_clear_checkpoint_removes_the_block(monkeypatch, tmp_path, capsys):
+    state_path = tmp_path / "state.json"
+    ws.add_lookups(state_path, "nc_tyler", 500)
+    monkeypatch.setattr(mod, "STATE_PATH", state_path)
+    monkeypatch.setattr(sys, "argv", ["prog", "--family", "nc_tyler", "--clear-checkpoint"])
+    assert mod.main() == 0
+    assert ws.status(state_path, "nc_tyler")["checkpoint"] is None
+
+
+def test_main_status_prints_without_touching_the_network(monkeypatch, tmp_path, capsys):
+    state_path = tmp_path / "state.json"
+    monkeypatch.setattr(mod, "STATE_PATH", state_path)
+    monkeypatch.setattr(sys, "argv", ["prog", "--status"])
+    assert mod.main() == 0
+    out = capsys.readouterr().out
+    assert "nc_cott_v4" in out and "nc_lookup" in out and "nc_tyler" in out
+
+
+def test_main_list_refuses_no_network_and_shows_benched(monkeypatch, tmp_path, capsys):
+    monkeypatch.setattr(mod, "iter_board_rows", _fake_iter)
+    state_path = tmp_path / "state.json"
+    ws.record_walls(state_path, "nc_cott_v4", ["Rutherford"])
+    monkeypatch.setattr(mod, "STATE_PATH", state_path)
+    monkeypatch.setattr(sys, "argv", ["prog", "--list"])
+    assert mod.main() == 0
+    out = capsys.readouterr().out
+    assert "nc_cott_v4" in out
+    assert "Rutherford" in out
+
+
+def test_main_auto_pick_returns_3_when_every_family_paused_or_empty(monkeypatch, tmp_path):
+    monkeypatch.setattr(mod, "iter_board_rows", lambda p: iter(()))
+    state_path = tmp_path / "state.json"
+    monkeypatch.setattr(mod, "STATE_PATH", state_path)
+    monkeypatch.setattr(sys, "argv", ["prog"])
+    assert mod.main() == 3
