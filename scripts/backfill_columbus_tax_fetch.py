@@ -98,15 +98,16 @@ def _load_existing_columbus_rows():
     conn = sqlite3.connect(DB)
     conn.execute("PRAGMA query_only = 1;")
     cur = conn.cursor()
-    cur.execute("SELECT dedupe_key, source, doc FROM listings WHERE state='NC' AND county='Columbus'")
+    cur.execute("SELECT dedupe_key, source, parcel_id, doc FROM listings WHERE state='NC' AND county='Columbus'")
     rows = cur.fetchall()
     conn.close()
     out = []
-    for dedupe_key, source, doc_json in rows:
+    for dedupe_key, source, existing_parcel_id, doc_json in rows:
         d = json.loads(doc_json)
         owner = d.get("owner_name")
         out.append({
             "dedupe_key": dedupe_key, "source": source, "owner": owner,
+            "parcel_id": existing_parcel_id,
             "owner_norm": normalize_name(owner),
             "addr_tokens": _addr_tokens(d.get("street_address")) | _addr_tokens(d.get("legal_description")),
         })
@@ -174,7 +175,13 @@ def parcel_id_for(parcel_map: str, account: str, map_account_counts: dict[str, i
     return f"{parcel_map}-{account}"
 
 
-def source_blocks(by_year: list[dict]) -> dict:
+def source_blocks(by_year: list[dict], parcel_id: str) -> dict:
+    """parcel_id must be the LANDING row's own identity (the new Listing's parcel_id, or the
+    existing row's parcel_id when patching) -- tax_binding.BLOCK_PARCEL_FIELDS['multi_year_
+    delinquent_tax'] = ('parcel_key',) compares this against the row's real parcel_id to decide
+    the block is the row's OWN record; an empty/wrong value here reads as 'no_evidence' and
+    scrub_unbound_tax() silently removes the block on the very next pass (found live: passing
+    '' here made 5850 of 9579 rows' multi_year_delinquent_tax vanish right after landing)."""
     years_set = {b["tax_year"] for b in by_year if b.get("tax_year") is not None}
     years = sorted(years_set)
     matured = tax_calendar.completed_delinquent_years(years, "NC", COUNTY)
@@ -189,7 +196,7 @@ def source_blocks(by_year: list[dict]) -> dict:
         "is_two_year_plus": len(matured) >= 2,
     }
     raw = {RAW_KEY: source_block}
-    multi_year = _build_multi_year_block("", by_year, COUNTY)
+    multi_year = _build_multi_year_block(parcel_id, by_year, COUNTY)
     if multi_year:
         raw["multi_year_delinquent_tax"] = multi_year
     raw["two_year_delinquent"] = _build_two_year_block(by_year, COUNTY)
@@ -246,7 +253,9 @@ def main() -> int:
                 break
         by_year = [{"tax_year": b.get("tax_year"), "amount_due": b.get("balance_due"),
                     "bill_number": b.get("bill_number")} for b in bills]
-        _, total_due, matured = source_blocks(by_year)
+        years_for_bucket = sorted({b["tax_year"] for b in by_year if b.get("tax_year") is not None})
+        matured = tax_calendar.completed_delinquent_years(years_for_bucket, "NC", COUNTY)
+        total_due = round(sum(b.get("amount_due") or 0 for b in by_year), 2)
         total_owed += total_due or 0.0
         buckets[bucket_of(len(matured))] += 1
 
@@ -254,7 +263,8 @@ def main() -> int:
         match = find_attach_match(owner, _addr_tokens(desc), existing_rows, owner_idx)
 
         if match:
-            attach_targets[match["dedupe_key"]].append((pmap, account, owner, by_year, match["source"]))
+            attach_targets[match["dedupe_key"]].append(
+                (pmap, account, owner, by_year, match["source"], match["parcel_id"]))
             if len(attach_examples) < 10:
                 attach_examples.append({
                     "map": pmap, "account": account, "owner": owner, "desc": desc,
@@ -264,7 +274,7 @@ def main() -> int:
         else:
             latest = max(bills, key=lambda b: b.get("tax_year") or 0)
             pid = parcel_id_for(pmap, account, map_account_counts)
-            raw, _, _ = source_blocks(by_year)
+            raw, _, _ = source_blocks(by_year, pid)
             raw[RAW_KEY]["columbus_map_number"] = pmap
             raw[RAW_KEY]["columbus_account"] = account
             li = Listing(
@@ -288,11 +298,12 @@ def main() -> int:
     for dedupe_key, entries in attach_targets.items():
         combined_by_year: list[dict] = []
         crosswalk = []
-        for pmap, account, owner, by_year, matched_source in entries:
+        existing_pid = entries[0][5]  # same dedupe_key -> same existing row -> same parcel_id
+        for pmap, account, owner, by_year, matched_source, _existing_pid in entries:
             combined_by_year.extend(by_year)
             crosswalk.append({"map_number": pmap, "account": account, "owner": owner})
             attach_pair_count += 1
-        raw, _, _ = source_blocks(combined_by_year)
+        raw, _, _ = source_blocks(combined_by_year, existing_pid)
         raw["columbus_map_account_crosswalk"] = crosswalk
         patches[dedupe_key] = {"raw": raw}
 
