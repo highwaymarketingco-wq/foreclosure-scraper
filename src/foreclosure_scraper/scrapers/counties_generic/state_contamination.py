@@ -355,7 +355,10 @@ def _to_listing(a: dict, reg: Registry) -> Optional[Listing]:
         zip_code=_clean(a.get(reg.zip_)) if reg.zip_ else None,
         latitude=lat, longitude=lon,
         parcel_id=record_id,
-        owner_name=owner, defendant=owner,
+        # defendant is a court-party field; a statewide contamination/dam-safety registry has
+        # no party concept, only an owner of record -- the owner=owner copy (DPA audit
+        # 2026-12-22) was pure duplication, same fix as arcgis_distress_layers.py.
+        owner_name=owner,
         foreclosure_process=reg.process,
         description=desc[:300],
         first_seen=now, last_seen=now,

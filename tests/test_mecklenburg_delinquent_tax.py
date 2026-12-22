@@ -84,7 +84,10 @@ def test_listing_shape_and_tax_year_from_the_file_date():
                            now=mod.datetime(2026, 10, 7))
     assert li.listing_type == ListingType.TAX_LIEN
     assert li.foreclosure_process == "tax"
-    assert li.owner_name == li.defendant == "TESTPERSON, ALEXANDRA Q"
+    # DPA audit 2026-12-22: defendant used to just repeat owner_name (pure duplication --
+    # a delinquent-tax roll has no court-party concept) and is now left unset.
+    assert li.owner_name == "TESTPERSON, ALEXANDRA Q"
+    assert li.defendant is None
     assert (li.street_address, li.city, li.zip_code) == ("1511 EXAMPLE AV", "CHARLOTTE", "28216")
     assert li.county == "Mecklenburg" and li.parcel_id is None
     block = li.raw["mecklenburg_delinquent_tax"]

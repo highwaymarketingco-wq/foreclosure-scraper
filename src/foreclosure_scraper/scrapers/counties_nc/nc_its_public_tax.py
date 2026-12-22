@@ -606,7 +606,10 @@ def aggregate(county: str, portal: ITSPortal, bills: list[dict], *,
             property_kind=PropertyKind.UNKNOWN,
             state="NC", county=county,
             parcel_id=parcel,
-            owner_name=owner, defendant=owner,
+            # defendant is a court-party field; a delinquent-tax roll has no party concept,
+            # only an owner of record -- the owner=owner copy (DPA audit 2026-12-22) was pure
+            # duplication, same fix as arcgis_distress_layers.py.
+            owner_name=owner,
             street_address=head.get("street"),
             city=head.get("city"), zip_code=head.get("zip"),
             legal_description=None if head.get("street") else head.get("situs_text"),

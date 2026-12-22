@@ -143,8 +143,10 @@ def _to_listing(owner, ident, amt, county, cfg) -> Listing:
         property_kind=PropertyKind.UNKNOWN,
         state="NC",
         county=county,
+        # defendant is a court-party field; a delinquent-tax PDF roll has no party concept,
+        # only an owner of record -- the owner=owner copy (DPA audit 2026-12-22) was pure
+        # duplication, same fix as arcgis_distress_layers.py.
         owner_name=owner,
-        defendant=owner,
         # Always set parcel_id — it's the county's unique identifier and the
         # dedup key. For Catawba it's a tax ACCOUNT # (not a GIS PIN), flagged
         # id_is_parcel=False in raw so GIS-by-parcel knows to skip it; without a
