@@ -666,6 +666,15 @@ YEAR_ENUMERATING_SOURCES = frozenset({
     # multi_year_delinquent_tax block), same evidentiary shape as the other FULL HISTORY
     # sources above.
     "counties_nc.nc_columbus_tax",
+    # counties_nc.burke_wildfire_tax, counties_nc.cleveland_wildfire_tax: added 2026-12-22.
+    # Live spot-check run from VM3 itself (never the Mac -- this client_id's CloudFront
+    # distribution blocks the Mac's datacenter IP and clears VM3's), 10 parcels per county
+    # picked at random across the year buckets, queried one at a time through the real
+    # production _post_page() with per-parcel Years facets, politely paced (one request
+    # every 4s). 20/20 agreed with the board on owner, every unpaid year, and the total
+    # owed. Raw responses saved to
+    # /home/opc/foreclosure-scraper/burke_cleveland_spotcheck_raw_20261222.jsonl on VM3.
+    "counties_nc.burke_wildfire_tax", "counties_nc.cleveland_wildfire_tax",
 })
 
 
