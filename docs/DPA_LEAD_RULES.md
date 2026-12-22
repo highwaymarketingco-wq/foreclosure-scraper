@@ -57,6 +57,12 @@ HUD, South Carolina voter data and North Carolina judicial-sale law are excluded
 
 ## 1. Owner decisions
 
+### 1.0 Decided later on 2026-12-22. These override anything below marked "pending" or "proposal".
+
+1. **South Carolina tax leads use stages, not years.** Not due (before 16 Jan) / penalty (16 Jan to 16 Mar) / in execution (17 Mar to the county's sale date) / sold, in redemption (sale date + 12 months) / held by the Forfeited Land Commission. The 2+ completed years rule applies to North Carolina only and is unchanged there. Section 1.3 is therefore decided, not pending.
+2. **Foreclosure is its own lane and is not "distress".** A row at or headed to a mortgage foreclosure sale or a tax sale (suit filed, order of sale, sale dated, sold, redemption, surplus) belongs to the foreclosure lane. Distressed property (the DPA lane) is upstream of any sale: unpaid tax without a sale, dead owner, heirs, title defects, dissolved entities. Two separate scores, never blended; a parcel may appear in both lanes; a score only shortlists and a person grades the lead. Section 6.4 is therefore decided.
+3. **Prison and jail records are not a scoring signal in either lane.** They are kept only as a way to locate a person (owner or heir), and only with a matching county (state rosters). Federal custody matches have no county and are never shown as more than "name only".
+
 ### 1.1 Decided on 2026-12-22. Do not reopen.
 
 **(a) The year rule for plain tax delinquency.**
