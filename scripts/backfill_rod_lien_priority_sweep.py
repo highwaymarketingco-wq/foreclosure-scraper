@@ -75,9 +75,12 @@ from foreclosure_scraper.rod.priority import compute_priority  # noqa: E402
 from foreclosure_scraper.rod.sc_chain import LookupBudget, run_search_status  # noqa: E402
 from foreclosure_scraper.rod.sc_polite import PoliteSession  # noqa: E402
 from rod_host_lock import rod_host_lock  # noqa: E402
+import rod_sweep_state as sweep_state  # noqa: E402
 from foreclosure_scraper.web_artifact import (  # noqa: E402
     _APPEND_SIG_FIELDS, board_lock, board_patch_size_state, patch_existing_rows,
 )
+
+STATE_PATH = REPO / "var" / "rod_lien_priority_sweep_state.json"
 
 #: already landed by scripts/backfill_rod_lien_priority.py, 2026-12-21.
 _ALREADY_DONE = {("SC", "Pickens"), ("SC", "Horry"), ("SC", "Spartanburg")}
@@ -142,11 +145,15 @@ def _has_rod(raw: dict) -> bool:
     return bool(raw.get("rod") or raw.get("liens"))
 
 
-def candidates(docs_dir: Path, targets: dict) -> dict[tuple[str, str], list[tuple[str, Listing]]]:
+def candidates(docs_dir: Path, targets: dict,
+               exclude_keys: set[str] | None = None) -> dict[tuple[str, str], list[tuple[str, Listing]]]:
     """ONE pass over the board collecting every row, for every target county, that already
     satisfies lien_priority's has_rod gate and has no raw['lien_priority'] yet. Same contract
     as scripts/backfill_rod_lien_priority.py's _candidates(), generalized to an arbitrary
-    (state, county) set instead of 3 hardcoded ones."""
+    (state, county) set instead of 3 hardcoded ones. exclude_keys drops rows already marked
+    truncated in rod_sweep_state.py -- they are not re-attempted here, only by a future
+    truncated-retry pass, so they must not keep inflating a county's "eligible" count."""
+    exclude_keys = exclude_keys or set()
     want: dict[str, set[str]] = {}
     by_lower: dict[str, dict[str, str]] = {}
     for (state, county) in targets:
@@ -169,7 +176,10 @@ def candidates(docs_dir: Path, targets: dict) -> dict[tuple[str, str], list[tupl
         li.raw = dict(raw)
         county = by_lower[state][c.lower()]
         li.county, li.state = county, state
-        out[(state, county)].append((li.dedupe_key(), li))
+        key = li.dedupe_key()
+        if key in exclude_keys:
+            continue
+        out[(state, county)].append((key, li))
     return out
 
 
@@ -186,14 +196,17 @@ def _raise_nc_cap(vendor_module, n: int) -> None:
 
 
 def process_county(state: str, county: str, vendor_module, cands: list[tuple[str, Listing]],
-                   checked_at: str) -> tuple[dict[str, dict], dict]:
+                   checked_at: str) -> tuple[dict[str, dict], dict, list[str]]:
     """Run every candidate row through this vendor's search_by_name_status; returns
-    (patches, c_totals). Never touches the board -- the caller holds the lock around the write."""
+    (patches, c_totals, truncated_keys). Never touches the board -- the caller holds the lock
+    around the write. truncated_keys is the caller's cue to mark those rows in
+    rod_sweep_state.py so they stop inflating this county's eligible count."""
     _raise_nc_cap(vendor_module, len(cands) + 10)
     fn = _status_fn(vendor_module, LookupBudget(cap=len(cands) + 10))
     c_totals = {"stamped": 0, "truncated": 0, "walled": 0, "capped": 0, "error": 0,
                "noname": 0, "no_owner": 0}
     patches: dict[str, dict] = {}
+    truncated_keys: list[str] = []
     for key, li in cands:
         name = _owner_name(li)
         if not name:
@@ -220,6 +233,7 @@ def process_county(state: str, county: str, vendor_module, cands: list[tuple[str
             continue
         if truncated:
             c_totals["truncated"] += 1
+            truncated_keys.append(key)
             continue
         docs.sort(key=lambda d: d.recorded_date or datetime.min, reverse=True)
         docs = docs[:MAX_DOCS]
@@ -241,7 +255,7 @@ def process_county(state: str, county: str, vendor_module, cands: list[tuple[str
             }
         patches[key] = {"raw": li.raw}
         c_totals["stamped"] += 1
-    return patches, c_totals
+    return patches, c_totals, truncated_keys
 
 
 def main() -> int:
@@ -254,17 +268,21 @@ def main() -> int:
 
     docs_dir = REPO / "docs"
     targets = build_targets()
+    exclude_keys = sweep_state.truncated_keys(STATE_PATH)
+    cooled = sweep_state.cooled_down_counties(STATE_PATH)
 
     print(f"scanning board once for {len(targets)} candidate counties...", flush=True)
     t0 = time.time()
-    rows_by_target = candidates(docs_dir, targets)
+    rows_by_target = candidates(docs_dir, targets, exclude_keys=exclude_keys)
     counts = {k: len(v) for k, v in rows_by_target.items() if v}
     print(f"board scan done in {round(time.time() - t0, 1)}s: "
-          f"{len(counts)} counties with eligible rows, {sum(counts.values())} rows total")
+          f"{len(counts)} counties with eligible rows, {sum(counts.values())} rows total "
+          f"({len(exclude_keys)} truncated rows excluded, {len(cooled)} counties cooling down)")
 
     if args.list:
         for (state, county), n in sorted(counts.items(), key=lambda kv: -kv[1]):
-            print(f"  {state} {county}: {n}")
+            tag = " [cooling down]" if (state, county) in cooled else ""
+            print(f"  {state} {county}: {n}{tag}")
         return 0
 
     if not counts:
@@ -277,8 +295,14 @@ def main() -> int:
         if target not in counts:
             print(f"REFUSING: {args.county} has no eligible rows (or is not a sweep target).")
             return 1
+        # explicit --county overrides the cooldown; the auto-pick below does not.
     else:
-        target = max(counts, key=lambda k: (counts[k], k))
+        pickable = {k: n for k, n in counts.items() if k not in cooled}
+        if not pickable:
+            print(f"REFUSING: every county with eligible rows ({len(counts)}) is cooling down "
+                  f"after a zero-progress pass. Re-run later, or force one with --county.")
+            return 1
+        target = max(pickable, key=lambda k: (pickable[k], k))
 
     state, county = target
     cands = rows_by_target[target]
@@ -295,13 +319,23 @@ def main() -> int:
     t1 = time.time()
     module_key = vendor_module.__name__.rsplit(".", 1)[-1]
     with rod_host_lock(REPO, module_key, owner="rod_lien_priority_sweep"):
-        patches, c_totals = process_county(state, county, vendor_module, cands, checked_at)
+        patches, c_totals, truncated = process_county(state, county, vendor_module, cands, checked_at)
     print(f"{state} {county}: rows_eligible={len(cands)} {c_totals} elapsed={round(time.time() - t1, 1)}s")
     print(f"patches staged: {len(patches)}")
 
     if args.dry_run:
         print("\nDRY RUN -- nothing written.")
         return 0
+
+    if truncated:
+        sweep_state.record_truncated(STATE_PATH, truncated)
+        print(f"{len(truncated)} rows marked truncated -- excluded from future passes "
+              f"until the truncated-retry pass handles them.")
+
+    if c_totals["stamped"] == 0:
+        sweep_state.record_zero_progress(STATE_PATH, state, county)
+        print(f"{state} {county}: zero rows stamped this pass -- cooling down for "
+              f"{sweep_state.COOLDOWN_H}h.")
 
     if not patches:
         print("nothing to write for this county.")
