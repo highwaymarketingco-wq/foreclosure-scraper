@@ -24,8 +24,10 @@ export PATH="$HOME/.local/bin:/opt/homebrew/bin:$PATH"
 JOB_EVENT_ROOT="$ROOT"
 job_event_begin dailyvision
 # One trap for the whole job: an exit that never reported an outcome is recorded as failed
-# (a killed run, on 8/27, 9/7, 9/10 and 9/17, left no trace at all), and the lock is released.
-trap 'job_event_finalize; board_lock_release' EXIT INT TERM
+# (a killed run, on 8/27, 9/7, 9/10 and 9/17, left no trace at all). Neither phase below is
+# pre-acquired by this wrapper any more (2026-12-22, see below), so there is nothing here
+# for the trap to release.
+trap 'job_event_finalize' EXIT INT TERM
 
 if ! command -v uv >/dev/null 2>&1; then
   echo "==> uv not found on PATH ($PATH) - cannot run daily-vision." | tee -a "$LOG"
@@ -35,64 +37,34 @@ fi
 # THE Tue/Fri SKIP THAT WAS HERE IS GONE (audit O2). It read FULL_RUN_DAYS="2 5" and exited 0
 # "because the weekly run_local.sh handles today", but the weekly job is a popup that does
 # nothing unless a human answers it within two hours (and it wrote no log), so Tue and Fri
-# refreshed NOTHING: 6 dead days since 8/29. The board lock already stops this job overlapping a
-# real full run (run_local.sh holds it 15 to 57 hours), so the skip bought no safety and cost
-# two refreshes a week.
+# refreshed NOTHING: 6 dead days since 8/29. A real full run_local.sh crawl (which still
+# holds the board lock for its own genuine 15-57h exclusive span) does not need a skip
+# here to stay safe from this job any more either: daily_api_refresh.py's/patch_vision_
+# gemini.py's own short final-write locks (below) simply wait and defer if it is busy, so
+# the skip bought no safety either way and cost two refreshes a week.
 
-# ONE BOARD WRITER AT A TIME, for daily_api_refresh.py ONLY (2026-12-22, see below).
+# NO WRAPPER-LEVEL BOARD LOCK HERE ANY MORE (2026-12-22). This used to
+# board_lock_acquire() the WHOLE job up front (90 min wait) so neither phase below would
+# race another board writer -- needed back when both daily_api_refresh.py and
+# patch_vision_gemini.py did load_board() -> mutate -> write_artifact(), a real multi-
+# minutes-to-hours exclusive span. On 2026-08-10 the lack of exactly this guard let this
+# job's 09:33 board get written back at 13:36, reverting the noon lrcpwa pass's 1,064
+# resolved parcels, 343 county values and 410 absentee tags -- the original reason this
+# existed.
 #
-# This replaces two weaker guards that used to sit here: a pgrep list (TOCTOU by
-# construction — a check before the critical section can always lose to a writer
-# that starts after it) and a private .daily-vision.lock that only ever excluded
-# ANOTHER COPY OF THIS SCRIPT. The second one is the important loss: this job
-# holds a loaded board for up to VISION_MAX_SECONDS=14400 (4h), and the private
-# lock did nothing to stop the noon lrcpwa pass and the 2pm SOS pass writing
-# inside that window. On 2026-08-10 this job wrote its 09:33 board back at 13:36
-# and reverted the noon pass's 1,064 resolved parcels, 343 county values and 410
-# absentee tags. Nothing errored.
-#
-# UNTIL 2026-12-22 this lock also covered patch_vision_gemini.py's ENTIRE run,
-# API calls included (it held it reentrant via FORECLOSURE_BOARD_LOCK_HELD).
-# That was fine when both scripts still did load_board() -> mutate ->
-# write_artifact() (a real exclusive span), but patch_vision_gemini.py's
-# 2026-09-30 streaming rewrite moved its write onto patch_existing_rows(), a
-# single indexed SQLite UPDATE the database itself serializes -- no exclusive
-# hold needed once board.db routes it (see web_artifact.patch_existing_rows()'s
-# own "board_db route: indexed UPDATEs, no board lock needed" branch). Nobody
-# removed the exclusive hold around vision's now-unrelated API-calling phase, so
-# every run still spent its 12-90+ minute vision pass sitting on the one lock
-# every OTHER board writer on this Mac needs -- found 2026-12-22 when a 503-storm
-# run held it 19 minutes before being killed by hand, and all ten of the Mac's
-# other loops saved nothing for that whole span; left alone it would have run up
-# to VISION_JOB_TIMEOUT (2.5h). Fixed below: the lock is released right after
-# daily_api_refresh.py (the one script here still on the old exclusive-span
-# pattern) finishes, before vision's API-calling phase starts. vision takes its
-# own lock internally now, only around its own final (indexed, short)
-# patch_existing_rows() write -- see patch_vision_gemini.py's own 2026-12-22 note.
-#
-# A lock left behind by a killed run is broken automatically — see
-# scripts/board_lock.sh. Max runtime 4h, though daily_api_refresh.py alone is
-# normally 12-33 minutes: a holder past that + 30 minutes is treated as hung and
-# its lock broken (audit O11).
-#
-# WAIT (2026-12-15): this used to pass 0 (fail-fast) here, so any board-writer active at
-# 9:30 skipped the whole day -- 13 of the last 14 days, any day of the week, not just the
-# already-documented Tue/Fri gap. Mined logs/job_events.jsonl's lock_skip history (674
-# events): real hold times are short (median 6 min, 90th pct 51 min) and NEVER seen past
-# 150 min in 581 samples. DAILY_LOCK_WAIT defaults to 5400s (90 min) -- comfortably past
-# the observed ceiling, and still well inside this job's own 4h runtime budget -- using the
-# same wait/poll mechanism backfill_incarceration already relies on for this exact reason
-# (board_lock_acquire's own poll loop, see scripts/board_lock.sh).
-if ! board_lock_acquire "$ROOT" "run_daily_vision.sh" "${DAILY_LOCK_WAIT:-5400}" "${DAILY_LOCK_MAX_RUNTIME:-14400}"; then
-  echo "==> $(board_lock_refusal_message 'daily-vision')." | tee -a "$LOG"
-  if [ "$BOARD_LOCK_REFUSAL" = "memory" ]; then job_event_end skipped_memory "" "$BOARD_MEM_REASON"
-  else job_event_end skipped_lock "" "$(board_lock_holder)"; fi
-  exit 0
-fi
-# The two python publishers COMMIT inside the lock but do not push (audit O7): this wrapper
-# releases the lock and pushes afterwards with a timeout and retries, so a stalled 150 MB push
-# can no longer hold the board while every other job skips.
-export BOARD_PUSH_DEFERRED=1
+# Both scripts have since moved off that pattern: patch_vision_gemini.py's 2026-09-30
+# streaming rewrite, and daily_api_refresh.py's 2026-12-22 one (see its own module
+# docstring), each now take their OWN short board_lock() only around their final,
+# indexed patch_existing_rows()/append_new_rows() write -- no exclusive hold needed at
+# all once board.db routes it (web_artifact.patch_existing_rows()'s own "board_db route:
+# indexed UPDATEs, no board lock needed" branch). A wrapper-level pre-acquire now only
+# adds a needless up-front wait (DAILY_LOCK_WAIT was 90 min) before either phase's
+# network calls could even start -- exactly the "must never be skipped for a quarter"
+# failure job_events.jsonl showed (24 of 86 recorded runs were skipped_lock, never
+# reaching daily_api_refresh.py's own fetch phase at all). Each phase below now waits
+# briefly and defers its OWN short write if the board is briefly busy (see
+# daily_api_refresh.py's board_lock(..., wait=300.0) and patch_vision_gemini.py's own),
+# and logs a clear, grep-able reason either way -- see the RESULT: line check below.
 
 # Local Ollama removed (redundant vs the 4 cloud pools; too slow/weak on 8GB).
 # Re-enable by installing Ollama + `ollama pull qwen2.5vl:3b` and unsetting this.
@@ -177,11 +149,12 @@ export VISION_ERROR_RATE_MIN_ATTEMPTS="${VISION_ERROR_RATE_MIN_ATTEMPTS:-20}"
 export VISION_MAX_SECONDS="${VISION_MAX_SECONDS:-5400}"
 export PYTHONUNBUFFERED=1
 
-# Daily API refresh FIRST: re-pull the browserless JSON sources (Fannie REO,
-# HUD, VA, foreclosure.com, CourtListener…) and merge, so day-old REO that has
-# sold drops out and its deep-link stops 404'ing, and fresh inventory appears.
-# Runs before vision so vision scores the now-current set. Non-fatal: if it
-# fails we still run vision on yesterday's data.
+# Daily API refresh FIRST: re-pull the browserless JSON sources (Fannie REO, Freddie,
+# VA, USDA, foreclosure.com, SC Public Index's Charleston lane, ...; national.hud_homestore
+# permanently excluded, owner 2026-12-22) and stamp freshness (last_seen / no_longer_listed),
+# so day-old REO that has sold drops out and its deep-link stops 404'ing, and fresh
+# inventory appears. Runs before vision so vision scores the now-current set. Non-fatal: if
+# it fails we still run vision on yesterday's data.
 echo "==> daily api refresh (fresh Fannie/REO links, kills 404s) $(date)" | tee -a "$LOG"
 API_START_LINE=$(wc -l < "$LOG" | tr -d ' ')
 job_run "${API_TIMEOUT:-5400}" uv run python scripts/daily_api_refresh.py >>"$LOG" 2>&1
@@ -191,30 +164,22 @@ if [ "$API_RC" -ne 0 ]; then
   echo "==> !! api refresh FAILED rc=$API_RC (continuing to vision on existing data)" | tee -a "$LOG"
   FAIL_NOTE="api_rc=$API_RC"
 fi
-# Fail LOUDLY (audit O6) when the count guard fired, a scorer failed, or more than 4 of the 14
-# refreshed sources were carried over. The API phase's log lines are the evidence.
+# Fail LOUDLY when the run-level error-rate guard aborted, or the final short write was
+# deferred (board busy) or never happened. daily_api_refresh.py's own RESULT: line is the
+# evidence (see its module docstring) -- these replace the pre-2026-12-22 checks for
+# "COUNT GUARD"/"SCORE_BOARD_FAILED"/"carryover (fresh<", none of which the rewritten
+# script prints any more (it no longer re-scores or carries a flat MISS_LIMIT).
 API_LOG=$(tail -n +"$((API_START_LINE + 1))" "$LOG")
-if printf '%s\n' "$API_LOG" | grep -q "COUNT GUARD"; then
-  echo "==> !! COUNT GUARD refused the API refresh's board write" | tee -a "$LOG"
-  FAIL_NOTE="$FAIL_NOTE count_guard"
+RESULT_LINE=$(printf '%s\n' "$API_LOG" | grep "^RESULT:" | tail -1)
+if printf '%s\n' "$RESULT_LINE" | grep -q "^RESULT: aborted"; then
+  echo "==> !! $RESULT_LINE" | tee -a "$LOG"
+  FAIL_NOTE="$FAIL_NOTE $(printf '%s\n' "$RESULT_LINE" | grep -o 'reason=[a-z_]*')"
+elif printf '%s\n' "$RESULT_LINE" | grep -q "^RESULT: deferred"; then
+  echo "==> $RESULT_LINE (not a failure -- board was briefly busy; freshness data recomputes next run)" | tee -a "$LOG"
+elif [ -z "$RESULT_LINE" ] && [ "$API_RC" -eq 0 ]; then
+  echo "==> !! api refresh exited 0 but printed no RESULT: line -- treat as unexplained" | tee -a "$LOG"
+  FAIL_NOTE="$FAIL_NOTE no_result_line"
 fi
-if printf '%s\n' "$API_LOG" | grep -q "SCORE_BOARD_FAILED"; then
-  echo "==> !! the scorer failed during the API refresh (tiers not refreshed)" | tee -a "$LOG"
-  FAIL_NOTE="$FAIL_NOTE score_board_failed"
-fi
-CARRIED=$(printf '%s\n' "$API_LOG" | grep "carryover (fresh<" | tail -1 | grep -o '[A-Za-z_.]*=[0-9]*' | wc -l | tr -d ' ')
-if [ "${CARRIED:-0}" -gt "${MAX_CARRIED_SOURCES:-4}" ]; then
-  echo "==> !! $CARRIED of 14 sources were carried over (limit ${MAX_CARRIED_SOURCES:-4}): the daily refresh is not refreshing" | tee -a "$LOG"
-  FAIL_NOTE="$FAIL_NOTE carried_over=$CARRIED"
-fi
-
-# daily_api_refresh.py committed its load_board->write_artifact span inside the lock;
-# release it HERE (2026-12-22), before vision starts, not after vision finishes. Vision's
-# API-calling phase (12-90+ min) must not sit on the one lock every other board writer on
-# this Mac needs -- see the comment above DAILY_LOCK_WAIT for the incident this fixes.
-# patch_vision_gemini.py takes its own lock internally now, only around its short final
-# write, so nothing here needs to pass FORECLOSURE_BOARD_LOCK_HELD down to it any more.
-board_lock_release
 
 echo "==> daily vision $(date)" | tee -a "$LOG"
 # FOUND 2026-11-23: every run for at least 4 days straight (11/19, 11/21-23) exited 2 --

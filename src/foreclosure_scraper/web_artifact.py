@@ -2483,6 +2483,9 @@ RAW_KEEP = {
     "relationship_signal": "*",       # probate / divorce / partition deed signal
     "refresh_misses": "*",            # daily-refresh consecutive-absence counter (drop after N)
     "last_refresh_seen": "*",         # date a refreshed source last confirmed this listing in inventory
+    "refresh_tracking_started": "*",  # date daily_api_refresh.py's freshness tracking first watched this row (2026-12-22)
+    "listing_status": "*",            # "no_longer_listed" once unconfirmed past its source's day threshold (kept, not deleted)
+    "delisted_since": "*",            # date listing_status was first set to "no_longer_listed"
     "carryover": "*",                 # Last-known-good replay marker
     "filed_date": "*",                # Generic file-date for lis pendens / liens
     "county_pin": "*",                # Case#-encoded venue county correction
