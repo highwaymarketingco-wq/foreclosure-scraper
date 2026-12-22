@@ -2235,6 +2235,11 @@ RAW_KEEP = {
     # existing-row patches were unaffected; only new appends lost them).
     "board_category": "*",
     "list_price": "*",
+    # 2026-12-22 lien_claim correction (sc_case_subtype.classify_sc_subtype): the
+    # national SC Public Index parser puts caution_flag at this same top level
+    # (alongside not_a_lead_reason above) for a condemnation subtype -- same
+    # survive-publish need, same append-time drop risk if left unregistered.
+    "caution_flag": "*",
     "outreach": "*",     # owner contact + letter/email/sms drafts + channels
     "crm": "*",          # lead status + notes (persisted across runs)
     "grade": "*",     # A-F per-dimension + overall

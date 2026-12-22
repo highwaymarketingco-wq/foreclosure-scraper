@@ -110,12 +110,20 @@ def test_listings_judgment_is_a_judgment_lien_lead():
     names = [s[0] for s in ds._signals_for(j)]
     assert "judgment_lien" in names and "distressed" not in names
     assert main._active_only(j, 120)  # dateless, kept by the prefix whitelist
-    for cn in ("2026CP1000101", "2026CP1000102", "2026CP1000103", "2026CP1000105"):
+    for cn in ("2026CP1000101", "2026CP1000102", "2026CP1000103"):
         li = lis[cn]
         assert li.source == "national.sc_public_index"
         assert li.listing_type == ListingType.LIS_PENDENS
         assert li.raw["sc_public_index"]["lane"] == mod.charleston_lane(
             li.raw["sc_public_index"]["subtype"])
+    # 2026-12-22 lien_claim correction: "Auto 210" (lane "other") is real court
+    # activity, but not a claim on the property -- classify_sc_subtype now
+    # catches this uniformly for Charleston too, not just the 44-county lane.
+    auto = lis["2026CP1000105"]
+    assert auto.source == "national.sc_public_index"
+    assert auto.listing_type == ListingType.UNKNOWN
+    assert auto.raw["sc_public_index"]["civil_case_subtype"] == "Auto 210"
+    assert auto.raw["not_a_lead_reason"] == "civil case, not a property matter"
 
 
 def test_unknown_layout_falls_back_to_the_positional_parser():

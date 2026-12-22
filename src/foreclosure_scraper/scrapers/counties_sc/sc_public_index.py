@@ -72,6 +72,7 @@ from tenacity import AsyncRetrying, retry_if_exception_type, stop_after_attempt,
 from ...base_scraper import BaseScraper
 from ...enrichment_lis_pendens_resolver import SC_COUNTY_BY_CODE
 from ...models import Listing, ListingType, PropertyKind
+from ...sc_case_subtype import JUDGMENT_LIEN_SOURCE, classify_sc_subtype
 
 log = structlog.get_logger()
 
@@ -169,16 +170,9 @@ _NON_OWNER_PARTY = re.compile(
     re.IGNORECASE,
 )
 
-# 2026-12-22 case-type mislabel fix: Common Pleas subtypes that are actually a
-# foreclosure or a judgment/lien signal worth keeping as a real lead (the rest
-# of Common Pleas -- debt collection, accident, personal injury, etc. -- is
-# real court activity but not a lis pendens or foreclosure-lane entry).
-_FORECLOSURE_RELEVANT_SUBTYPES = {
-    "foreclosure 420", "partition 440", "possession 450", "real prop/other 499",
-    "conf judgment 770", "foreign judgment 710", "transcript judg 740",
-    "magistrate judg 720", "judgment/gs judgment", "judgment/lien",
-}
-_FORECLOSURE_SUBTYPE = "foreclosure 420"
+# 2026-12-22: per-subtype listing-type mapping now lives in classify_sc_subtype
+# (sc_case_subtype.py), shared with scrapers/national/sc_public_index.py so the
+# two scrapers can never classify the same Case Sub-Type text differently.
 _MINOR_SETTLEMENT_SUBTYPE = "minor settlement"
 _COMMON_PLEAS = "common pleas"
 
@@ -531,27 +525,33 @@ def _parse_results(
         cp_county = _county_from_cp_case(case_number)
         listing_county = cp_county or queried_county
 
-        # Best-fit listing type, driven by subtype (2026-12-22): only a subtype in
-        # _FORECLOSURE_RELEVANT_SUBTYPES is the lis-pendens / foreclosure class of
-        # distress; every other Common Pleas civil subtype (debt collection,
-        # accident, personal injury, breach of contract...) is real court activity
-        # and a judgment against the owner is lien evidence for the title step, but
-        # it is not a lis pendens and not a foreclosure-lane entry -> lien_claim,
-        # the existing lower-weight signal for exactly that case (never completes a
-        # HOT stack alone, never feeds the lis_pendens lane).
-        subtype_key = (subtype_txt or "").strip().lower()
-        foreclosure_stage = None
-        if subtype_key in _FORECLOSURE_RELEVANT_SUBTYPES:
-            listing_type = ListingType.LIS_PENDENS
-            if subtype_key == _FORECLOSURE_SUBTYPE:
-                foreclosure_stage = "suit filed"
-        else:
-            listing_type = ListingType.LIEN_CLAIM
+        # Best-fit listing type, driven by subtype via the SAME shared mapping
+        # scrapers/national/sc_public_index.py uses (classify_sc_subtype,
+        # 2026-12-22) -- the two scrapers must never classify the same subtype
+        # text differently. A generic civil subtype (debt collection, accident,
+        # personal injury, breach of contract...) is real court activity, but
+        # LIEN_CLAIM is reserved for an actual lien on the property (mechanic's/
+        # contractor's/supplier's/HOA); the generic case is unscored UNKNOWN with
+        # the real subtype kept as civil_case_subtype, not silently dropped.
+        lane_info = classify_sc_subtype(subtype_txt, type_txt or court_system)
+        source = JUDGMENT_LIEN_SOURCE if lane_info.source_override else SLUG
+        # This scraper's own grid parse always captures subtype_txt, so
+        # lane_info.listing_type should never actually be None here; LIS_PENDENS
+        # mirrors this scraper's own pre-subtype default, kept only as a guard.
+        listing_type = lane_info.listing_type or ListingType.LIS_PENDENS
+        foreclosure_stage = lane_info.foreclosure_stage
+        extra_court: dict = {}
+        if lane_info.not_a_lead_reason:
+            extra_court["not_a_lead_reason"] = lane_info.not_a_lead_reason
+        if lane_info.caution_flag:
+            extra_court["caution_flag"] = True
+        if lane_info.civil_case_subtype:
+            extra_court["civil_case_subtype"] = lane_info.civil_case_subtype
 
         now = datetime.utcnow()
         out.append(
             Listing(
-                source=SLUG,
+                source=source,
                 source_url=_county_url(listing_county)
                 + f"CaseDetails.aspx?CaseNum={case_number}",
                 listing_type=listing_type,
@@ -596,6 +596,7 @@ def _parse_results(
                         "status": status_txt,
                         "queried_county": queried_county,
                         **({"foreclosure_stage": foreclosure_stage} if foreclosure_stage else {}),
+                        **extra_court,
                     }
                 },
             )

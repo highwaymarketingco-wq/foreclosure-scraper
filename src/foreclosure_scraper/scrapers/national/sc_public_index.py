@@ -82,6 +82,7 @@ from tenacity import AsyncRetrying, retry_if_exception_type, stop_after_attempt,
 
 from ...base_scraper import BaseScraper
 from ...models import Listing, ListingType, PropertyKind
+from ...sc_case_subtype import JUDGMENT_LIEN_SOURCE, classify_sc_subtype
 
 log = structlog.get_logger()
 
@@ -238,7 +239,9 @@ def _parse_search_results(html: str) -> list[dict[str, str]]:
 # parser are untouched; their rows carry none of these keys and convert exactly
 # as before.
 # --------------------------------------------------------------------------- #
-JUDGMENT_LIEN_SOURCE = "national.sc_public_index.judgment_lien"
+# JUDGMENT_LIEN_SOURCE now lives in sc_case_subtype (shared with the county
+# scraper, 2026-12-22) -- imported below, re-exported here so `mod.JUDGMENT_LIEN_SOURCE`
+# keeps working for every existing caller and test.
 
 #: The last Charleston pass's counts (cases per lane, 'other' cases not emitted,
 #: party rows dropped, the grid's header labels). Logged as
@@ -1354,46 +1357,39 @@ class SCPublicIndexScraper(BaseScraper):
                       "foreclosure_judgment_entered"):
                 if case.get(k):
                     block[k] = case[k]
-            judgment = case.get("lane") == "judgment"
-            unscored_civil = False
-            # 2026-12-22 (Hermes case-type capture): case["lane"] above is ONLY ever
-            # set by _parse_charleston_results — Charleston's own richer, already-
-            # scored treatment of partition/quiet_title/lis_pendens stays untouched.
-            # This 44-county lane previously had no subtype at all, so every CP hit
-            # became a scored LIS_PENDENS lead with no way to tell a real foreclosure
-            # from a debt-collection suit or a car-accident judgment. Narrower mapping
-            # per the operator's own framing: only a literal Foreclosure 420 subtype
-            # is a scored foreclosure filing; a judgment subtype is lien evidence (the
-            # same JUDGMENT_LIEN_SOURCE/DISTRESSED path Charleston's judgment lane
-            # already uses); every other civil subtype (debt collection, accident,
-            # personal injury, partition, possession, quiet title...) is real court
-            # activity but not scored here.
-            if not case.get("lane") and case.get("subtype"):
-                derived_lane = charleston_lane(case.get("subtype", ""), case.get("case_type", ""))
-                if derived_lane == "judgment":
-                    judgment = True
-                elif derived_lane != "foreclosure":
-                    unscored_civil = True
+            # 2026-12-22 (Hermes case-type capture, then the operator's lien_claim
+            # correction): one shared mapping, classify_sc_subtype, drives listing_type
+            # for BOTH lanes identically -- Charleston's own case["lane"] bookkeeping
+            # (still used for stats/search-planning elsewhere in this module) is no
+            # longer what decides the final listing_type here, so Charleston's "other"
+            # cases (a car-accident judgment, a debt-collection suit) stop being scored
+            # as a plain LIS_PENDENS lead the same way the 44-county lane's did before
+            # this subtype capture existed. A row with no subtype/case_type at all
+            # (lane_info.listing_type is None) keeps today's blanket LIS_PENDENS -- no
+            # regression for a county/layout this can't read yet.
+            lane_info = classify_sc_subtype(case.get("subtype"), case.get("case_type"))
+            judgment = lane_info.source_override == JUDGMENT_LIEN_SOURCE
+            final_listing_type = lane_info.listing_type or ListingType.LIS_PENDENS
             extra_raw: dict = {}
+            if lane_info.not_a_lead_reason:
+                extra_raw["not_a_lead_reason"] = lane_info.not_a_lead_reason
+            if lane_info.caution_flag:
+                extra_raw["caution_flag"] = True
+            if lane_info.civil_case_subtype:
+                block["civil_case_subtype"] = lane_info.civil_case_subtype
             if case.get("foreclosure_judgment_entered"):
                 # The judgment of foreclosure is entered and the Master's sale is probably
                 # still ahead (top-level key registered in RAW_KEEP); its date is the case's
                 # disposition date, kept in the sc_public_index block.
                 extra_raw["foreclosure_judgment_entered"] = True
                 block["foreclosure_judgment_date"] = case.get("date_disposed") or None
-            elif (case.get("subtype") or "").strip().lower() == "foreclosure 420":
-                # Mirrors counties_sc.sc_public_index's own Foreclosure-420 stamp:
-                # a suit has been filed, not yet a judgment of foreclosure.
-                block["foreclosure_stage"] = "suit filed"
+            elif lane_info.foreclosure_stage:
+                block["foreclosure_stage"] = lane_info.foreclosure_stage
 
             li = Listing(
                 source=JUDGMENT_LIEN_SOURCE if judgment else self.slug,
                 source_url="https://publicindex.sccourts.org/",
-                listing_type=(
-                    ListingType.DISTRESSED if judgment
-                    else ListingType.LIEN_CLAIM if unscored_civil
-                    else ListingType.LIS_PENDENS
-                ),
+                listing_type=final_listing_type,
                 property_kind=PropertyKind.UNKNOWN,
                 state="SC",
                 county=county,

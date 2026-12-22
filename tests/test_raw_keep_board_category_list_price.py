@@ -15,6 +15,7 @@ from foreclosure_scraper.web_artifact import RAW_KEEP, _to_dict
 def test_raw_keep_registers_board_category_and_list_price():
     assert RAW_KEEP.get("board_category") == "*"
     assert RAW_KEEP.get("list_price") == "*"
+    assert RAW_KEEP.get("caution_flag") == "*"
 
 
 def test_appended_row_keeps_board_category_and_list_price():

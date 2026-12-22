@@ -96,24 +96,63 @@ def test_foreclosure_subtype_enters_foreclosure_lane_as_suit_filed():
 
 
 def test_other_foreclosure_relevant_subtype_stays_lis_pendens_without_stage():
+    """2026-12-22 lien_claim correction: a judgment subtype is lien evidence --
+    the same JUDGMENT_LIEN_SOURCE/DISTRESSED path the national parser's
+    Charleston judgment lane uses -- not a plain LIS_PENDENS entry."""
     html = f"<table id='ContentPlaceHolder1_SearchResults'>{_GRID_HEAD}" + \
         _row("2026CP4200004", "Smith John", "Transcript Judg 740") + "</table>"
     listings = _parse_results(html, "Spartanburg", "Common Pleas")
     assert len(listings) == 1
     li = listings[0]
-    assert li.listing_type == ListingType.LIS_PENDENS
+    assert li.listing_type == ListingType.DISTRESSED
+    assert li.source == JUDGMENT_LIEN_SOURCE
     assert "foreclosure_stage" not in li.raw["court"]
 
 
-def test_civil_non_foreclosure_subtype_becomes_lien_claim_not_lis_pendens():
+def test_civil_non_foreclosure_subtype_becomes_unknown_not_lien_claim():
+    """2026-12-22 operator correction: a pending debt suit (or accident, contract,
+    injury case) is real court activity against the defendant, but it is not a
+    claim of any kind on the property -- LIEN_CLAIM is reserved for an actual
+    lien on the property (mechanic's/contractor's/supplier's/HOA). The generic
+    bucket is UNKNOWN, unscored, with the real subtype preserved as a fact."""
     html = f"<table id='ContentPlaceHolder1_SearchResults'>{_GRID_HEAD}" + \
         _row("2026CP4200005", "Smith John", "Debt Collection 110") + "</table>"
     listings = _parse_results(html, "Spartanburg", "Common Pleas")
     assert len(listings) == 1
     li = listings[0]
-    assert li.listing_type == ListingType.LIEN_CLAIM
-    # The real subtype is kept as a typed fact even though it's not a lead signal.
+    assert li.listing_type == ListingType.UNKNOWN
+    assert li.raw["court"]["civil_case_subtype"] == "Debt Collection 110"
+    assert li.raw["court"]["not_a_lead_reason"] == "civil case, not a property matter"
+    # The real subtype is still kept verbatim too, same as before this change.
     assert li.raw["court"]["subtype"] == "Debt Collection 110"
+
+
+def test_mechanics_lien_subtype_stays_lien_claim():
+    html = f"<table id='ContentPlaceHolder1_SearchResults'>{_GRID_HEAD}" + \
+        _row("2026CP4200020", "Smith John", "Mechanic's Lien 460") + "</table>"
+    listings = _parse_results(html, "Spartanburg", "Common Pleas")
+    assert len(listings) == 1
+    assert listings[0].listing_type == ListingType.LIEN_CLAIM
+
+
+def test_condemnation_subtype_gets_caution_flag():
+    html = f"<table id='ContentPlaceHolder1_SearchResults'>{_GRID_HEAD}" + \
+        _row("2026CP4200021", "Smith John", "Condemnation 490") + "</table>"
+    listings = _parse_results(html, "Spartanburg", "Common Pleas")
+    assert len(listings) == 1
+    li = listings[0]
+    assert li.listing_type == ListingType.UNKNOWN
+    assert li.raw["court"]["caution_flag"] is True
+
+
+def test_forfeiture_subtype_unscored_with_its_own_reason():
+    html = f"<table id='ContentPlaceHolder1_SearchResults'>{_GRID_HEAD}" + \
+        _row("2026CP4200022", "Smith John", "Forfeiture 480") + "</table>"
+    listings = _parse_results(html, "Spartanburg", "Common Pleas")
+    assert len(listings) == 1
+    li = listings[0]
+    assert li.listing_type == ListingType.UNKNOWN
+    assert li.raw["court"]["not_a_lead_reason"] == "forfeiture case, not a property matter"
 
 
 def test_national_lane_drops_minor_named_case_before_to_listings():
@@ -208,7 +247,9 @@ def test_national_judgment_subtype_becomes_lien_evidence_not_lis_pendens():
     assert li.source == JUDGMENT_LIEN_SOURCE
 
 
-def test_national_other_civil_subtype_is_unscored_lien_claim():
+def test_national_other_civil_subtype_is_unscored_unknown():
+    """Same correction as the county scraper's test above -- the two must map
+    identically (classify_sc_subtype, shared)."""
     html = f"<table>{_NATIONAL_GRID_HEAD}<tr><td>pad</td></tr>" + \
         _national_row("2026CP4200014", "Smith John", "Debt Collection 110") + "</table>"
     cases = _parse_search_results(html)
@@ -218,8 +259,10 @@ def test_national_other_civil_subtype_is_unscored_lien_claim():
     listings = scraper._to_listings(cases)
     assert len(listings) == 1
     li = listings[0]
-    assert li.listing_type == ListingType.LIEN_CLAIM
+    assert li.listing_type == ListingType.UNKNOWN
     assert li.raw["sc_public_index"]["subtype"] == "Debt Collection 110"
+    assert li.raw["sc_public_index"]["civil_case_subtype"] == "Debt Collection 110"
+    assert li.raw["not_a_lead_reason"] == "civil case, not a property matter"
 
 
 def test_national_minor_settlement_subtype_never_becomes_a_board_row():
