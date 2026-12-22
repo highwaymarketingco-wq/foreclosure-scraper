@@ -8,36 +8,35 @@
   "unconfirmed": 38,
   "wall": 0
  },
- "generated_at": "2026-12-22T09:12:57Z",
+ "generated_at": "2026-12-22T09:47:05Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-22T09:12:56Z",
+  "at": "2026-12-22T09:47:04Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
   "recheck_only": false,
   "requests": {
    "errors": {
+    "gis.berkeleycountysc.gov": 9,
     "roster:legacyweb.randolphcountync.gov": 1
    },
    "requests": {
     "devsvcs.gastonianc.gov": 232,
-    "gis.berkeleycountysc.gov": 15,
-    "gis.buncombecounty.org": 89,
+    "gis.berkeleycountysc.gov": 9,
+    "gis.buncombecounty.org": 19,
     "gis.gastoncountync.gov": 50,
     "gis.rutherfordcountync.gov": 2,
-    "gis.sumter-sc.com": 13,
-    "gisweb.hendersoncountync.gov": 2,
+    "gis.sumter-sc.com": 3,
+    "gisweb.hendersoncountync.gov": 1,
     "laurenscountygis.org": 1,
-    "meckgis.mecklenburgcountync.gov": 31,
-    "portal-nc.tylertech.cloud": 42,
-    "registerofdeeds.buncombenc.gov": 128,
+    "meckgis.mecklenburgcountync.gov": 69,
+    "portal-nc.tylertech.cloud": 33,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
     "roster:cherokee-so-sc.zuercherportal.com": 1,
-    "roster:inmatesinjail.yorkcountygov.com": 1,
     "roster:laurens-911-sc.zuercherportal.com": 1,
     "roster:legacyweb.randolphcountync.gov": 1,
     "roster:lexingtonsheriffsc.policetocitizen.com": 1,
@@ -47,13 +46,11 @@
     "roster:pickens-so-sc.zuercherportal.com": 1,
     "roster:rowancountync.policetocitizen.com": 1,
     "roster:union-so-sc.zuercherportal.com": 1,
-    "roster:www.horrycountysc.gov": 1,
-    "roster:www2.co.davidson.nc.us": 1,
-    "services.nconemap.gov": 9,
-    "services1.arcgis.com": 45,
-    "services8.arcgis.com": 47,
+    "services.nconemap.gov": 8,
+    "services1.arcgis.com": 88,
+    "services5.arcgis.com": 38,
     "tax.buncombenc.gov": 2,
-    "vt.ncsbe.gov": 174,
+    "vt.ncsbe.gov": 9,
     "www.courtlistener.com": 2
    }
   },
@@ -61,14 +58,14 @@
    "checked": 50,
    "unconfirmed": 50
   },
-  "seconds": 1785,
+  "seconds": 1433,
   "selection": {
    "applies": 5652,
    "due_new": 98,
    "due_retry": 44,
-   "due_ttl": 1313,
+   "due_ttl": 1363,
    "due_version": 629,
-   "not_due_ttl": 3568,
+   "not_due_ttl": 3518,
    "same_property_queued": 3
   },
   "source": null,
@@ -83,14 +80,14 @@
    "bytes": 6630048,
    "file": "000.json",
    "rows": 5836,
-   "sha256": "a5e0200296c72c60d6d0d4184cbbe708c8883e3e0c053958008d28e9c3732dde"
+   "sha256": "9ae82f114cc7906c3497a16b4cf61b3cfc326f16d0b96bdc41fabf5c3bbd3ab6"
   },
   {
    "bucket": 1,
    "bytes": 6939305,
    "file": "001.json",
    "rows": 6091,
-   "sha256": "9009728ffd1931287f634a2e38be3a1090dc840b88594ff2a3f45ef39dcc38ad"
+   "sha256": "d19de2e0038466f36cdaad1be9166b40ffa9cb0d5de2986f0dd3f95e5bd14909"
   }
  ],
  "signal": "code_enforcement",

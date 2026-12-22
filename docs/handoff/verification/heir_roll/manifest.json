@@ -8,36 +8,35 @@
   "unconfirmed": 1175,
   "wall": 0
  },
- "generated_at": "2026-12-22T09:13:11Z",
+ "generated_at": "2026-12-22T09:47:17Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-22T09:13:07Z",
+  "at": "2026-12-22T09:47:15Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
   "recheck_only": false,
   "requests": {
    "errors": {
+    "gis.berkeleycountysc.gov": 9,
     "roster:legacyweb.randolphcountync.gov": 1
    },
    "requests": {
     "devsvcs.gastonianc.gov": 232,
-    "gis.berkeleycountysc.gov": 15,
-    "gis.buncombecounty.org": 89,
+    "gis.berkeleycountysc.gov": 9,
+    "gis.buncombecounty.org": 19,
     "gis.gastoncountync.gov": 50,
     "gis.rutherfordcountync.gov": 2,
-    "gis.sumter-sc.com": 13,
-    "gisweb.hendersoncountync.gov": 2,
+    "gis.sumter-sc.com": 3,
+    "gisweb.hendersoncountync.gov": 1,
     "laurenscountygis.org": 1,
-    "meckgis.mecklenburgcountync.gov": 31,
-    "portal-nc.tylertech.cloud": 42,
-    "registerofdeeds.buncombenc.gov": 128,
+    "meckgis.mecklenburgcountync.gov": 69,
+    "portal-nc.tylertech.cloud": 33,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
     "roster:cherokee-so-sc.zuercherportal.com": 1,
-    "roster:inmatesinjail.yorkcountygov.com": 1,
     "roster:laurens-911-sc.zuercherportal.com": 1,
     "roster:legacyweb.randolphcountync.gov": 1,
     "roster:lexingtonsheriffsc.policetocitizen.com": 1,
@@ -47,30 +46,30 @@
     "roster:pickens-so-sc.zuercherportal.com": 1,
     "roster:rowancountync.policetocitizen.com": 1,
     "roster:union-so-sc.zuercherportal.com": 1,
-    "roster:www.horrycountysc.gov": 1,
-    "roster:www2.co.davidson.nc.us": 1,
-    "services.nconemap.gov": 9,
-    "services1.arcgis.com": 45,
-    "services8.arcgis.com": 47,
+    "services.nconemap.gov": 8,
+    "services1.arcgis.com": 88,
+    "services5.arcgis.com": 38,
     "tax.buncombenc.gov": 2,
-    "vt.ncsbe.gov": 174,
+    "vt.ncsbe.gov": 9,
     "www.courtlistener.com": 2
    }
   },
   "result": {
    "checked": 50,
-   "confirmed": 36,
-   "unconfirmed": 14
+   "confirmed": 33,
+   "deferred": 4,
+   "rechecked_after_deferral": 4,
+   "unconfirmed": 17
   },
-  "seconds": 1785,
+  "seconds": 1433,
   "selection": {
    "applies": 52165,
    "due_new": 6429,
-   "due_retry": 166,
+   "due_retry": 165,
    "due_retry_transient": 235,
-   "due_ttl": 11684,
-   "not_due_retry": 770,
-   "not_due_ttl": 32881
+   "due_ttl": 11648,
+   "not_due_retry": 771,
+   "not_due_ttl": 32917
   },
   "source": null,
   "tier": null
@@ -81,59 +80,59 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 5530478,
+   "bytes": 5530796,
    "file": "000.json",
    "rows": 5770,
-   "sha256": "9b6b341668fb8435cba35e41d187fbad79c0c94bebee6e8f74fa6b4744c4cf7c"
+   "sha256": "09e2e132263d8b8af5297621ee00a6db1ae40379a6a630170bf3c42dad135d88"
   },
   {
    "bucket": 1,
-   "bytes": 5463081,
+   "bytes": 5464266,
    "file": "001.json",
    "rows": 5686,
-   "sha256": "328356976d7df0e6a904f05f09810a10799668810d1918cbd0ac4d6e8eecb867"
+   "sha256": "89aacc3e4363b1008454d8ad75788afbae0c92b6b0d60d51eb9504173eded746"
   },
   {
    "bucket": 2,
-   "bytes": 5538349,
+   "bytes": 5538773,
    "file": "002.json",
    "rows": 5782,
-   "sha256": "64b7d5787bb16348e365b6b89d1d5a64fb2e1975b89d1ae139eeb24d43fe9a37"
+   "sha256": "7dba8e2c4d8bcf239133436c606535ce10d5e09d0eabf380d628fecfd869048c"
   },
   {
    "bucket": 3,
-   "bytes": 5422181,
+   "bytes": 5422820,
    "file": "003.json",
    "rows": 5653,
-   "sha256": "b2f252e67a9b62052595395f9cdd85fa5414b895c190022577a6e2a2d7b52407"
+   "sha256": "964c39c32b5655753dcbd57b82f4211c1bfabc4b76d46d772a3aa580839fed70"
   },
   {
    "bucket": 4,
-   "bytes": 5581916,
+   "bytes": 5582573,
    "file": "004.json",
    "rows": 5826,
-   "sha256": "15497e94c7efab72a83823796e6a0571306ecf55208d43249fd3ad61d0612612"
+   "sha256": "e174247afa8b737e4fc6a0f97c73158db5fa92b2cd896d8efe250e562a60cc56"
   },
   {
    "bucket": 5,
-   "bytes": 5487220,
+   "bytes": 5487437,
    "file": "005.json",
    "rows": 5717,
-   "sha256": "df928231b551c10cbe76413aacd2458668e6f99a7e1a23a763e585bd81ba557e"
+   "sha256": "38665b7d6cf49ca7e86e9352c5537ce25cb308e9589de1e48ad77be8735da5e7"
   },
   {
    "bucket": 6,
-   "bytes": 5448827,
+   "bytes": 5449616,
    "file": "006.json",
    "rows": 5682,
-   "sha256": "9558d2c8f6616b25eb6f8a879e604776b27b0419e1a7ef12acb6ef5c985e4100"
+   "sha256": "0cb4d98aa6f648ce3264910e891f82d4f67d15baa7044faf1908640aeaef380d"
   },
   {
    "bucket": 7,
-   "bytes": 5434218,
+   "bytes": 5434854,
    "file": "007.json",
    "rows": 5672,
-   "sha256": "5ded8dba7562495a935ccf759b746bf99cfb7d6365c2360c257f13bce39f976d"
+   "sha256": "6b4f606b90573368ffcec6a101acadee3770825f7813a05f2c0d556b331b7f36"
   }
  ],
  "signal": "heir_roll",
