@@ -394,7 +394,15 @@ def main(argv=None) -> int:
             new_ds, new_ver = li.raw.get("distress_stack"), li.raw.get("verification")
             ot = (old_ds or {}).get("tier") if isinstance(old_ds, dict) else None
             nt = (new_ds or {}).get("tier") if isinstance(new_ds, dict) else None
-            moves[(ot or "none", nt or "none")] += 1
+            # A held row keeps its stored score, so it is not a move: it is counted as staying where
+            # it is, and is left out of the moves file and the per-rule table (2026-12-22: reading
+            # "new HOT" from the plan before the holds overstated HOT by the 8 under-$100 rows).
+            why = None
+            if not (new_ds is None and old_ds is not None):
+                why = held_reason(old_ds, new_ds, new_ver, today) or (NAME_ONLY_HOLD if id(li) in name_held else None)
+                if not why and nt == "HOT" and ot != "HOT" and id(li) in hot_block:
+                    why = HOT_HOLD + hot_block[id(li)]
+            moves[(ot or "none", (ot if why else nt) or "none")] += 1
             same_score = core(new_ds) == core(old_ds)
             dated = isinstance(old_ds, dict) and bool(old_ds.get(SCORED_ON))
             old_sig = set((old_ds or {}).get("signals") or []) if isinstance(old_ds, dict) else set()
@@ -408,9 +416,11 @@ def main(argv=None) -> int:
             if "divorce" in old_sig - new_sig:
                 rules.append("divorce: " + next((h.split(": ", 1)[1] for h in held_now if h.startswith("divorce:")),
                                                  "outside the 5-year window, or not the owner's own case"))
+            if why:
+                rules = []
             for r_ in rules:
                 rule_moves[(r_, ot or "none", nt or "none")] += 1
-            if moves_fh and (rules or nt == "HOT" or ot == "HOT" or (ot and nt and ot != nt)):
+            if moves_fh and not why and (rules or nt == "HOT" or ot == "HOT" or (ot and nt and ot != nt)):
                 moves_fh.write(json.dumps({
                     "id": lid, "key": key_of[lid], "source": li.source, "state": li.state, "county": li.county,
                     "parcel": li.parcel_id, "type": getattr(li.listing_type, "value", li.listing_type),
@@ -422,9 +432,6 @@ def main(argv=None) -> int:
             if new_ds is None and old_ds is not None:
                 c["left alone: every row on the parcel is sold (the scorer removes the stack)"] += 1
                 continue
-            why = held_reason(old_ds, new_ds, new_ver, today) or (NAME_ONLY_HOLD if id(li) in name_held else None)
-            if not why and nt == "HOT" and ot != "HOT" and id(li) in hot_block:
-                why = HOT_HOLD + hot_block[id(li)]
             if why:
                 c["held, stored score kept: " + why] += 1
                 if held_fh:
