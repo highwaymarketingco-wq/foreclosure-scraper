@@ -33,6 +33,7 @@ from datetime import date
 
 from .models import Listing
 from .valuation.amortize import _as_date, estimate_current_balance
+from .valuation.calc import RETAIL_PRICE_SOURCES
 from .valuation.grading import ARV_TRUST_BLOCKS_DERIVED, arv_trust
 
 log = structlog.get_logger()
@@ -452,8 +453,14 @@ def _payoff(li: Listing, arv: float) -> tuple[Optional[float], str, str]:
     #     book+page or parcel id leaking into the bid field yields a
     #     billion-dollar "payoff", so reject anything implying >3x ARV (a real
     #     foreclosure debt is well under ARV — that's the whole point of equity).
+    #     2026-12-22: opening_bid is a SELLER'S OWN ASKING PRICE, not a debt, on
+    #     RETAIL_PRICE_SOURCES (valuation/calc.py) -- a seller ask is never the
+    #     debt being foreclosed, so it must never reach this proxy. judgment_amount
+    #     is always a real court figure regardless of source and stays eligible.
     try:
-        proxy = li.judgment_amount or li.opening_bid
+        proxy = li.judgment_amount
+        if not proxy and li.source not in RETAIL_PRICE_SOURCES:
+            proxy = li.opening_bid
     except AttributeError:
         proxy = None
     if proxy:

@@ -26,19 +26,18 @@ from typing import Optional
 import structlog
 
 from .models import Listing
+from .valuation.calc import RETAIL_PRICE_SOURCES
 
 log = structlog.get_logger()
 
 # Sources where opening_bid is a RETAIL asking price, not a foreclosure floor.
-# Mirrors valuation/calc.RETAIL_PRICE_SOURCES plus the bank-REO list portals,
-# so a discount band is never computed off an asking price (which would fake a
-# huge "discount" vs its own ARV).
-_RETAIL_SOURCES = {
-    "national.homeharvest",
-    "national.realtor_foreclosures",
-    "national.fannie_homepath",
-    "national.hudhomestore",
-}
+# 2026-12-22: this used to be its own hand-kept set and had drifted from
+# valuation/calc.RETAIL_PRICE_SOURCES (missing national.distressed, which IS a
+# seller-ask source there — the gap let 3,800+ national.distressed rows get a
+# discount_to_arv band computed off their list price as if it were an auction
+# floor). Importing the name directly, instead of a second copy of the set,
+# is what the comment above always claimed and never enforced.
+_RETAIL_SOURCES = RETAIL_PRICE_SOURCES
 
 
 def _discount_to_arv(li: Listing) -> Optional[dict]:

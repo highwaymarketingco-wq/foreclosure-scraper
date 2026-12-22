@@ -3,8 +3,10 @@ from __future__ import annotations
 
 from datetime import date
 
+from foreclosure_scraper.enrichment_derived_signals import _RETAIL_SOURCES
 from foreclosure_scraper.enrichment_equity import enrich_equity
 from foreclosure_scraper.valuation import amortize, calc
+from foreclosure_scraper.valuation.calc import RETAIL_PRICE_SOURCES
 from foreclosure_scraper.models import Listing, ListingType
 from foreclosure_scraper.distress_score import _equity_band
 
@@ -187,6 +189,39 @@ def test_senior_liens_cut_max_bid_on_junior_foreclosure():
     jr = calc.compute(junior)
     assert jr.max_bid_70 == clean.max_bid_70 - 80000
     assert any("senior lien" in n.lower() for n in jr.notes)
+
+
+# ---- retail-source gating (2026-12-22) ------------------------------------
+def test_retail_sources_never_drift_from_calc():
+    # enrichment_derived_signals._RETAIL_SOURCES must be the SAME set as
+    # valuation/calc.RETAIL_PRICE_SOURCES, not a hand-kept copy that can drift
+    # (it had drifted: missing national.distressed, which let 3,800+ existing
+    # board rows get a discount_to_arv band computed off a list price).
+    assert _RETAIL_SOURCES == RETAIL_PRICE_SOURCES
+
+
+def test_equity_proxy_never_reads_seller_ask_as_debt():
+    # Real case (Iredell/national.distressed-shaped): a $214,000 list price on
+    # a $245,000-ARV house must never become a "foreclosure debt" of $214,000 —
+    # it's the seller's own ask, not a judgment or auction bid.
+    li = Listing(source="national.distressed", source_url="u",
+                 listing_type=ListingType.DISTRESSED, state="NC", county="Gaston",
+                 opening_bid=214000,
+                 raw={"calc": {"arv_expected": 245000}})
+    enrich_equity([li])
+    assert "equity" not in li.raw  # no payoff source at all -> unknown, not a fake 13%
+
+    # Control: the same opening_bid on a non-retail source (a real SC public
+    # index foreclosure case, not in RETAIL_PRICE_SOURCES) still reaches the
+    # proxy -- this isn't a blanket kill of path 2b, only of the seller-ask case.
+    real_auction = Listing(source="counties_sc.sc_public_index", source_url="u",
+                            listing_type=ListingType.FORECLOSURE_SALE, state="SC", county="Spartanburg",
+                            opening_bid=214000,
+                            raw={"calc": {"arv_expected": 245000}})
+    enrich_equity([real_auction])
+    eq = real_auction.raw["equity"]
+    assert eq["payoff_source"] == "foreclosure_proxy:opening_bid"
+    assert eq["value"] == 245000 - 214000
 
 
 def test_high_arv_confidence_now_scores():
