@@ -322,3 +322,12 @@ def test_a_one_year_row_naming_an_estate_is_never_relabelled():
     assert guard.label_for(li, TODAY) == ("tax_one_year_late", 1)
     li.owner_name = "DOE JOHN Q HEIRS"
     assert guard.label_for(li, TODAY) is None
+
+
+def test_a_vacant_lot_does_not_complete_a_stack_beside_tax_signals_alone():
+    lot = tax_row([2023, 2024, 2025], vacant_lot={"is_vacant": True})
+    ds_ = _score_group([lot], {}, TODAY)
+    if "vacant_lot" in ds_["signals"]:                       # the fixture's block is read as a lot
+        assert ds_["stack"] == 1 and "PROPERTY" in ds_["uncounted_categories"] and ds_["tier"] != "HOT"
+    code = tax_row([2023, 2024, 2025], code_enforcement={"has_open": True})
+    assert _score_group([code], {}, TODAY)["stack"] == 2     # a code case still counts

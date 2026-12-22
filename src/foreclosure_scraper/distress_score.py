@@ -659,6 +659,13 @@ YEAR_ENUMERATING_SOURCES = frozenset({
     "counties_sc.greenville_delinquent_tax", "counties_sc.greenville_tax_distress",
     "counties_sc.greenwood_corebtpay_delinquent_tax", "counties_sc.pickens_delinquent_parcels",
     "counties_sc.qpaybill_delinquent_roll",
+    # counties_nc.nc_columbus_tax: added 2026-12-22. Hermes (whose lane the live
+    # secure.webtaxpay.com page is) cross-checked 10 accounts from the bulk file this backfill
+    # landed against the county's own tax-card pages live; all 10 agreed on every unpaid year.
+    # The bulk file itself lists each unpaid bill-year per account (own_parcel-bound
+    # multi_year_delinquent_tax block), same evidentiary shape as the other FULL HISTORY
+    # sources above.
+    "counties_nc.nc_columbus_tax",
 })
 
 
@@ -724,6 +731,9 @@ def tax_one_year_late(li: Listing, today: Optional[date] = None) -> bool:
     return bool(st) and st[0] == "one_year_late"
 
 
+#: Signals that are all one tax story (vacant-lot rule in _score_group).
+_TAX_ONLY_SIGNALS = frozenset({"tax_lien", "tax_lien_chronic", "tax_sale", "tax_sale_overage",
+                               "recorded_debt", "upset_bid"})
 TAX_HELD_ONE_YEAR = "tax: one completed late year, a tax lead needs two (watch list)"
 #: A title fact or a foreclosure stage on the parcel: the year rule does not apply beside one.
 YEAR_GATE_EXEMPT = frozenset({"estate_lead", "probate", "probate_notice", "probate_deed", "life_estate",
@@ -1866,6 +1876,14 @@ def _score_group(active: list[Listing], prior_prices: dict, today: date) -> dict
         uncounted: list[str] = []
     else:
         uncounted = list(weak)
+    # Owner decision 2026-12-22 (evening): vacant land does not complete a stack beside tax
+    # signals alone. A tax sale or tax balance plus recorded debt on a vacant lot is a
+    # foreclosure-lane row, not a title lead; the lot is listed but is not a second category.
+    if (set(counted) == {"FINANCIAL", "PROPERTY"}
+            and {n for n, _w, _e in by_cat["PROPERTY"]} == {"vacant_lot"}
+            and {n for n, _w, _e in by_cat["FINANCIAL"]} <= _TAX_ONLY_SIGNALS):
+        counted = [c for c in counted if c != "PROPERTY"]
+        uncounted = uncounted + ["PROPERTY"]
     stack = len(counted) if counted else (1 if categories else 0)
     stack_capped = None
     # F5: a stack needs at least one category of real weight; two 8-point attributes are not a stack
