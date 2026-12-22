@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import asyncio
 import re
+from datetime import datetime, timezone
 from typing import Optional
 
 import httpx
@@ -387,6 +388,21 @@ def _clean_mailing(mailing: str) -> str:
     return out.strip()
 
 
+def _valid_mailing_street(mailing: str) -> bool:
+    """A mailing address is only deliverable with a street number or a PO Box.
+
+    Found live (2026-12-22, Columbus NC): a GIS record with a blank mailadd and
+    a garbage mcity/mzip ("EVERGREEN NC", "1") produced a mailing string of just
+    city+state+zip with no street line at all -- not a real address, but it
+    passed through unblocked because nothing checked for a street component."""
+    if not mailing:
+        return False
+    s = mailing.strip().upper()
+    if re.match(r"^P\.?\s*O\.?\s*BOX\b", s):
+        return True
+    return bool(re.match(r"^\d", s))
+
+
 def _pid_variants(parcel_id: str) -> list[str]:
     """Ordered, de-duped LIKE candidates for a parcel id.
 
@@ -445,6 +461,45 @@ def _pid_variants(parcel_id: str) -> list[str]:
     # dashless AND without the card/unit placeholder (Buncombe's tax_relief).
     _add(re.sub(r"[^A-Za-z0-9]", "", suffix_stripped))
     return out
+
+
+_ENTITY_MARKERS = {
+    "LLC", "LLP", "LP", "LLLP", "INC", "CORP", "CORPORATION", "COMPANY", "TRUST",
+    "TRUSTEE", "CHURCH", "SCHOOL", "DEPARTMENT", "CITY", "COUNTY", "STATE", "TOWN",
+    "AUTHORITY", "ASSOCIATION", "FOUNDATION", "MANAGEMENT", "PROPERTIES",
+    "PARTNERSHIP", "BANK", "MINISTRIES", "BAPTIST", "METHODIST", "LTD",
+}
+
+
+def _is_entity_name(name: str) -> bool:
+    words = set(re.sub(r"[^A-Z0-9 &]", "", (name or "").upper()).split())
+    return bool(words & _ENTITY_MARKERS)
+
+
+def _surname(name: str) -> str:
+    """The first word of a tax-roll/GIS owner name is its surname, given this
+    package's observed format ('SURNAME FIRSTNAME MIDDLE' or 'SURNAME, FIRSTNAME')."""
+    s = re.sub(r"[^A-Z ]", "", (name or "").upper().replace(",", " ")).strip()
+    words = s.split()
+    return words[0] if words else ""
+
+
+def owner_of_record_differs(tax_owner: Optional[str], record_owner: Optional[str]) -> Optional[dict]:
+    """A fact only -- never fed to scoring here. Compares the lead's own tax-roll
+    owner_name against the parcel record's owner (county GIS / NC OneMap), by
+    surname, since billing and deed records lag each other after a sale, death
+    or estate transition. 'same_surname' covers an exact-name match too (the
+    strongest case of "same"). 'entity' when either side names a company,
+    trust, church, or government body rather than a person -- surname
+    comparison does not apply."""
+    if not tax_owner or not record_owner:
+        return None
+    if _is_entity_name(record_owner) or _is_entity_name(tax_owner):
+        return {"class": "entity"}
+    ta, ra = _surname(tax_owner), _surname(record_owner)
+    if not ta or not ra:
+        return None
+    return {"class": "same_surname" if ta == ra else "different_surname"}
 
 
 def _is_absentee(prop_addr: Optional[str], mailing: Optional[str]) -> bool:
@@ -927,14 +982,26 @@ async def _match_attrs(http: httpx.AsyncClient, li: Listing, spec: dict) -> Opti
                 key = max(words, key=len)  # most distinctive street word
                 rows = await _scan(http, spec,
                                    f"UPPER({mfield}) LIKE '%{key.upper()}%'{cc}")
+                # An exact situs match is always preferred over an approximate one
+                # ("NEAR 224 X ST" — a neighboring-parcel estimate some GIS layers
+                # emit when no parcel sits exactly on the address) when both satisfy
+                # the same check: found live (2026-12-22, Columbus NC) a "NEAR 224
+                # BATTEN BURNEY LN" record (blank mailing address) outranking the
+                # real "224 BATTEN BURNEY LN" record (a complete, exact match)
+                # purely because it happened to come first in query order.
+                strict_hits, loose_hits = [], []
                 for row in rows:
                     rs = _norm(_join(row, spec["situs"]))
                     if _has_house_number(num, rs) and all(w in rs for w in words):
-                        return row
-                for row in rows:  # looser: number + the key word
-                    rs = _norm(_join(row, spec["situs"]))
-                    if _has_house_number(num, rs) and key in rs:
-                        return row
+                        strict_hits.append((row, rs))
+                    elif _has_house_number(num, rs) and key in rs:
+                        loose_hits.append((row, rs))
+                for hits in (strict_hits, loose_hits):
+                    exact = [row for row, rs in hits if not rs.startswith("near ")]
+                    if exact:
+                        return exact[0]
+                    if hits:
+                        return hits[0][0]
     return None
 
 
@@ -945,6 +1012,8 @@ def _build_result(li: Listing, spec: dict, attrs: dict) -> Optional[dict]:
     else:
         mailing = _join(attrs, spec["mail"])
     mailing = _clean_mailing(mailing)
+    if mailing and not _valid_mailing_street(mailing):
+        mailing = None
     situs = _join(attrs, spec["situs"]) if spec.get("situs") else None
     parcel = str(attrs.get(spec["parcel"]) or "").strip() or None
     mail_state = (attrs.get(spec.get("mail_state", "")) or "").strip().upper() if spec.get("mail_state") else None
@@ -1246,7 +1315,22 @@ async def enrich_owner_mailing(listings: list[Listing], max_concurrency: int = 1
                     if dist.get("condition_distressed"):
                         li.raw["distressed"] = True
                         counts["condition_distress"] = counts.get("condition_distress", 0) + 1
+                # Never overwrite the lead's own tax-roll owner_name. The parcel
+                # record's own owner (this GIS hit) is kept separately, since
+                # billing and deed records lag each other -- a mailer must be
+                # addressed to the parcel record's owner, not the tax roll's.
+                res["name"] = res.get("owner")
                 li.raw["owner_mailing"] = res
+                record_owner = res.get("owner")
+                if record_owner:
+                    li.raw["parcel_record_owner"] = {
+                        "name": record_owner, "mailing": res.get("mailing"),
+                        "source": res.get("source"),
+                        "as_of": datetime.now(timezone.utc).date().isoformat(),
+                    }
+                    differs = owner_of_record_differs(li.owner_name, record_owner)
+                    if differs:
+                        li.raw["owner_of_record_differs"] = differs
                 if res.get("parcel_id") and not li.parcel_id:
                     li.parcel_id = res["parcel_id"]
                 counts["resolved"] += 1
