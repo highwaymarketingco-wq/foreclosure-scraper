@@ -15,7 +15,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 
 import backfill_lien_stack_boardwide as mod  # noqa: E402
 from backfill_lien_stack_boardwide import (  # noqa: E402
-    _already_screened, process_chunk, screen_listings,
+    _already_screened, _is_eligible, process_chunk, screen_listings,
 )
 from foreclosure_scraper.models import Listing, ListingType  # noqa: E402
 from foreclosure_scraper.web_artifact import (  # noqa: E402
@@ -31,9 +31,9 @@ def _lien_row(name, county="Gaston", amt=25000.0, raw_extra=None):
                     defendant=name, judgment_amount=amt, raw=raw)
 
 
-def _subject(owner, county="Gaston", raw_extra=None):
+def _subject(owner, county="Gaston", raw_extra=None, state="SC"):
     return Listing(source="x", source_url="u", listing_type=ListingType.FORECLOSURE_SALE,
-                   state="SC", county=county, defendant=owner, raw=dict(raw_extra or {}))
+                   state=state, county=county, defendant=owner, raw=dict(raw_extra or {}))
 
 
 def _keys(listings):
@@ -61,7 +61,7 @@ def test_match_gets_stamped_matched_true_and_liens_patch():
 
 
 def test_no_tax_lien_rows_still_stamps_screened_none_found():
-    subj = _subject("JANE DOE")
+    subj = _subject("JANE MARIE DOE")  # 3+ tokens: must clear the 2026-12-22 eligibility gate
     listings = [subj]
     patches, stats = screen_listings(listings, _keys(listings))
 
@@ -91,14 +91,16 @@ def test_fully_screened_chunk_skips_enrich_lien_stack_entirely(monkeypatch):
     import backfill_lien_stack_boardwide as mod
     monkeypatch.setattr(mod, "enrich_lien_stack", lambda listings: calls.append(1))
 
-    already = _subject("JANE DOE",
+    # 3+ tokens: eligible, so this exercises the ALREADY-SCREENED short-circuit specifically,
+    # not the separate ineligible-row short-circuit added 2026-12-22.
+    already = _subject("JANE MARIE DOE",
                         raw_extra={"lien_stack_screened": {"checked_at": "x", "matched": False,
                                                             "version": 1}})
     listings = [already]
     patches, stats = screen_listings(listings, _keys(listings))
 
     assert patches == {}
-    assert stats == {"loaded": 1, "needing": 0, "matched": 0, "stamped": 0}
+    assert stats == {"loaded": 1, "eligible": 1, "needing": 0, "matched": 0, "stamped": 0}
     assert calls == []  # the whole point: a fully-screened chunk costs nothing on a re-run
 
 
@@ -113,6 +115,63 @@ def test_liens_from_other_enrichers_does_not_count_as_screened():
 def test_already_screened_detection_uses_only_its_own_stamp():
     assert _already_screened({"lien_stack_screened": {"matched": False}}) is True
     assert _already_screened({}) is False
+
+
+# ===========================================================================
+# eligibility scoping (2026-12-22 owner directive): chunk 1 of the real VM3 run stamped
+# 43,362 NC rows the SCDOR index can never match -- a real write (lock + patch export + Mac
+# sync) for a check that was never eligible to find anything. screen_listings() must now
+# skip an ineligible row entirely: no patch, no stamp, not counted.
+# ===========================================================================
+
+def test_is_eligible_requires_sc():
+    nc_row = _subject("JOHN ADAM SMITH", state="NC")
+    assert _is_eligible(nc_row) is False
+
+
+def test_is_eligible_requires_three_plus_name_tokens():
+    two_token = _subject("JANE DOE")
+    assert _is_eligible(two_token) is False
+
+
+def test_is_eligible_rejects_a_business_name():
+    business = _subject("ACME HOLDINGS LLC")
+    assert _is_eligible(business) is False
+
+
+def test_is_eligible_true_for_sc_plus_usable_name():
+    real = _subject("JANE MARIE DOE")
+    assert _is_eligible(real) is True
+
+
+def test_is_eligible_falls_back_to_gis_owner_when_defendant_is_weak():
+    # Mirrors gap_matrix.py's own candidate order: gis.owner tried before defendant.
+    row = _subject("UNKNOWN", raw_extra={"gis": {"owner": "JANE MARIE DOE"}})
+    assert _is_eligible(row) is True
+
+
+def test_an_nc_row_is_never_stamped_not_even_screened_none_found():
+    nc_row = _subject("JOHN ADAM SMITH", state="NC")
+    listings = [nc_row]
+    patches, stats = screen_listings(listings, _keys(listings))
+
+    assert patches == {}
+    assert stats == {"loaded": 1, "eligible": 0, "needing": 0, "matched": 0, "stamped": 0}
+
+
+def test_a_mixed_chunk_only_screens_the_eligible_sc_row():
+    nc_row = _subject("JOHN ADAM SMITH", state="NC")
+    weak_name = _subject("JANE DOE")
+    eligible = _subject("JANE MARIE DOE")
+    listings = [nc_row, weak_name, eligible]
+    patches, stats = screen_listings(listings, _keys(listings))
+
+    assert stats["eligible"] == 1
+    assert stats["needing"] == 1
+    assert stats["stamped"] == 1
+    assert len(patches) == 1
+    key = next(iter(patches))
+    assert patches[key]["raw"]["lien_stack_screened"]["matched"] is False
 
 
 def test_screen_listings_patch_actually_lands_in_raw_on_a_real_board_db(monkeypatch, tmp_path):
@@ -158,7 +217,7 @@ def test_screen_listings_patch_actually_lands_in_raw_on_a_real_board_db(monkeypa
     assert any(x["source"] == "sc_state_tax_lien" for x in subj_row["raw"]["liens"])
 
 
-def _install_single_row_board(monkeypatch, tmp_path, owner="JANE DOE"):
+def _install_single_row_board(monkeypatch, tmp_path, owner="JANE MARIE DOE"):
     """process_chunk() streams via iter_board_rows() + _dedupe_key_of_rec(); fake both so no
     real listings.json.gz is needed, with one row that always needs screening."""
     rec = {"source": "x", "source_url": "u", "listing_type": "foreclosure_sale",

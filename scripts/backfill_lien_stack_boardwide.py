@@ -48,7 +48,9 @@ sys.path.insert(0, str(REPO / "src"))
 sys.path.insert(0, str(REPO / "scripts"))
 
 from foreclosure_scraper.board_stream import iter_board_rows  # noqa: E402
-from foreclosure_scraper.enrichment_lien_stack import enrich_lien_stack  # noqa: E402
+from foreclosure_scraper.enrichment_lien_stack import (  # noqa: E402
+    _is_business, _name_tokens, enrich_lien_stack,
+)
 from foreclosure_scraper.models import Listing  # noqa: E402
 from foreclosure_scraper.web_artifact import (  # noqa: E402
     BoardChangedSinceLoad, BoardLockBusy, board_lock, board_patch_size_state, patch_existing_rows,
@@ -67,30 +69,58 @@ def _already_screened(raw: dict) -> bool:
     return bool(raw.get("lien_stack_screened"))
 
 
+def _is_eligible(li: Listing) -> bool:
+    """SCOPED 2026-12-22 (owner directive, after chunk 1 stamped 43,362 NC rows the SCDOR
+    index can never match): the lien_index enrich_lien_stack() builds is keyed from
+    raw['sc_state_tax_lien'] rows -- SOUTH CAROLINA ONLY -- and its own subject-matching loop
+    already skips any owner name under 3 tokens or read as a business (mirrors the index's
+    own 3-token minimum, see enrichment_lien_stack.py). A row outside SC, or with no usable
+    owner name, was never eligible to be matched against that index -- screening and stamping
+    it anyway is a real write (board lock + patch export + Mac sync) for a check that could
+    never have found anything. Same predicate as gap_matrix.py's checked_columns() liens
+    credit gate (kept identical on purpose, so this script's own 'eligible' count and
+    gap_matrix's credited count agree): state must be SC, and the owner name (gis.owner else
+    defendant) must tokenize to 3+ tokens and not read as a business.
+    """
+    if (li.state or "").strip().upper() != "SC":
+        return False
+    raw = li.raw if isinstance(li.raw, dict) else {}
+    gis = raw.get("gis") or {}
+    toks: frozenset = frozenset()
+    for cand in (gis.get("owner"), li.defendant):
+        toks = _name_tokens(cand)
+        if toks:
+            break
+    return len(toks) >= 3 and not _is_business(toks)
+
+
 def _stamp_now() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def screen_listings(listings: list[Listing], keys: dict[int, str]) -> tuple[dict, dict]:
     """Pure (no I/O): run enrich_lien_stack() once over the WHOLE list (needed for index
-    correctness, see module docstring), then compute patches + stats for the rows not yet
-    stamped. `keys` maps id(listing) -> its dedupe_key, computed by the caller BEFORE this
-    call touches raw (mutation never changes identity fields, but the mapping must be built
-    first to stay unambiguous)."""
-    needing = [li for li in listings
+    correctness, see module docstring -- a lien-source row must stay in the same call as the
+    subjects it might match, even though it is never itself a stamping candidate), then
+    compute patches + stats for the SC-eligible rows (see _is_eligible()) not yet stamped. An
+    ineligible row (not SC, or no usable owner name) is left alone entirely: no patch, no
+    stamp, not counted below -- it stays unstamped on every future run too, which is the
+    point (nothing to gain by re-touching it). `keys` maps id(listing) -> its dedupe_key,
+    computed by the caller BEFORE this call touches raw."""
+    eligible = [li for li in listings if _is_eligible(li)]
+    needing = [li for li in eligible
                if not _already_screened(li.raw if isinstance(li.raw, dict) else {})]
     if not needing:
-        return {}, {"loaded": len(listings), "needing": 0, "matched": 0, "stamped": 0}
+        return {}, {"loaded": len(listings), "eligible": len(eligible), "needing": 0,
+                     "matched": 0, "stamped": 0}
 
-    enrich_lien_stack(listings)
+    enrich_lien_stack(listings)  # full chunk: lien-source rows must stay in scope
 
     now = _stamp_now()
     patches: dict[str, dict] = {}
     matched = 0
-    for li in listings:
+    for li in needing:
         raw = li.raw if isinstance(li.raw, dict) else {}
-        if _already_screened(raw):
-            continue
         has_real_lien = any(x.get("source") == "sc_state_tax_lien"
                              for x in (raw.get("liens") or []))
         if has_real_lien:
@@ -108,7 +138,7 @@ def screen_listings(listings: list[Listing], keys: dict[int, str]) -> tuple[dict
         if has_real_lien:
             raw_patch["liens"] = raw.get("liens")
         patches[keys[id(li)]] = {"raw": raw_patch}
-    return patches, {"loaded": len(listings), "needing": len(needing),
+    return patches, {"loaded": len(listings), "eligible": len(eligible), "needing": len(needing),
                       "matched": matched, "stamped": len(patches)}
 
 
