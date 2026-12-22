@@ -26,9 +26,25 @@ from pathlib import Path
 from foreclosure_scraper.scrapers.counties_nc.nc_ecourts_estates import (
     _row_to_listing,
     _HEIR_ROLE_RE,
+    _strip_court_suffix,
 )
 
 SLUG = "counties_nc.nc_ecourts_estates"
+
+
+def test_strip_court_suffix_drops_court_name():
+    assert _strip_court_suffix("Henderson District Court") == "Henderson"
+
+
+def test_strip_court_suffix_drops_bare_county_word():
+    # DPA audit 2026-12-22: 4 staged rows carried "<Name> County" with no court
+    # wording at all (e.g. "Harnett County", "Gaston County").
+    assert _strip_court_suffix("Harnett County") == "Harnett"
+    assert _strip_court_suffix("Gaston County") == "Gaston"
+
+
+def test_strip_court_suffix_passthrough_when_already_bare():
+    assert _strip_court_suffix("Harnett") == "Harnett"
 
 
 def _row(parties: list[dict], **overrides) -> dict:

@@ -166,10 +166,14 @@ _HEIR_ROLE_RE = re.compile(
 
 
 def _strip_court_suffix(loc: str) -> str:
-    """'Henderson District Court' -> 'Henderson'."""
+    """'Henderson District Court' -> 'Henderson'. Some rows carry a bare '<Name> County'
+    location instead of a court name (DPA audit 2026-12-22: 4 staged rows, e.g. 'Harnett
+    County', 'Gaston County'); stripped the same way so county never ends up "<X> County"
+    on the board."""
     if not loc:
         return ""
-    return re.sub(r"\s+((District|Superior)\s+Court|Clerk of Superior Court)\b.*$", "", loc).strip()
+    loc = re.sub(r"\s+((District|Superior)\s+Court|Clerk of Superior Court)\b.*$", "", loc).strip()
+    return re.sub(r"\s+County$", "", loc, flags=re.I).strip()
 
 
 def _clean_name(name: str) -> str:
