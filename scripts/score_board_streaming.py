@@ -1,0 +1,271 @@
+#!/usr/bin/env python3
+"""Score the board without the full pipeline: attach the verification verdicts and run the real
+scorer, one batch of whole parcel groups at a time, and write the result through the routed
+patch path. Dry run unless --apply; --sample-rows scores a random sample of parcel groups.
+
+WHY: only the full pipeline scores every row, and it has not run since October. Rows landed
+since then have no raw['distress_stack'] (no tier on the dashboard, hidden by its Distress
+filters), and verdicts in the ledgers reach a row only when verification.apply runs.
+
+HOW (board database only; the board is never loaded):
+  1. one light SQL pass reads id, state, county, parcel id, key and street address of every
+     row: enough to form the scorer's parcel groups (distress_score._parcel_key) and the
+     board-wide set of over-shared parcel keys (dedupe.suspicious_parcel_keys);
+  2. groups are taken in batches of about --batch-rows rows; each batch's full records are read
+     by id, verdicts are attached (verification.apply.apply_verification) and the batch is
+     scored by distress_score.score_board with the board-wide over-shared set, so every group
+     gets exactly what a whole-board pass would give it;
+  3. rows whose stack or verdict list changed are patched by key in that batch, under the board
+     lock, after their old values are appended to an undo file.
+
+LIMITS, counted in the output:
+  * price_cut needs the previous run's snapshot, which a scoring-only pass does not have, so
+    MLS rows cannot gain or keep that one signal here.
+  * the patch path addresses rows by key. Rows that share a key are patched together, which is
+    right when they get the same result (a parcel's rows share one stack) and is refused here
+    when they do not.
+  * a parcel whose rows are all sold has its stack removed by the scorer; a patch cannot delete
+    a key, so those rows are left alone and counted.
+
+    python scripts/score_board_streaming.py --sample-rows 5000            # dry run on a sample
+    python scripts/score_board_streaming.py --sample-rows 5000 --apply    # write the sample
+"""
+from __future__ import annotations
+
+import argparse
+import copy
+import json
+import random
+import re
+import resource
+import sys
+import time
+from collections import Counter, defaultdict
+from datetime import date
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(REPO / "src"))
+
+from foreclosure_scraper import board_db  # noqa: E402
+from foreclosure_scraper.dedupe import _norm_addr  # noqa: E402
+from foreclosure_scraper.distress_score import _PARCEL_JUNK, ScoreBoardError, _mls_fields, score_board  # noqa: E402
+from foreclosure_scraper.models import Listing, ListingType, PropertyKind  # noqa: E402
+from foreclosure_scraper.verification.apply import apply_verification  # noqa: E402
+from foreclosure_scraper.web_artifact import BoardLockBusy, board_lock, patch_existing_rows  # noqa: E402
+
+UNDO_DIR = REPO / "data" / "undo"
+
+
+def rss_mb() -> float:
+    r = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+    return r / (1024 * 1024) if sys.platform == "darwin" else r / 1024
+
+
+def group_key(state, county, parcel):
+    pid = _PARCEL_JUNK.sub("", str(parcel or "")).lower()
+    if len(pid) >= 4 and any(ch.isdigit() for ch in pid) and set(pid) != {"0"}:
+        c = re.sub(r"\s+county$", "", str(county or "").strip(), flags=re.I).lower() or "?"
+        return f"p:{str(state or '').upper()}:{c}:{pid}"
+    return None
+
+
+def plan(conn, min_addresses: int = 4, exclude_sources=()):
+    """(groups: list of id lists, key_of: id -> dedupe key, rows_per_key, suspicious keys)."""
+    addrs = defaultdict(set)
+    rows = []
+    for lid, st, co, pid, key, addr, src in conn.execute(
+            "SELECT id, state, county, parcel_id, dedupe_key, json_extract(doc,'$.street_address'), source FROM listings"):
+        rows.append((lid, st, co, pid, key, src))
+        a = _norm_addr(addr)
+        if a and key:
+            addrs[key].add(a)
+    suspicious = frozenset(k for k, v in addrs.items() if k.startswith("parcel:") and len(v) >= min_addresses)
+    del addrs
+    by_group, groups, key_of, per_key = defaultdict(list), [], {}, Counter()
+    skip_groups, skipped = set(), 0
+    for lid, st, co, pid, key, src in rows:
+        key_of[lid] = key
+        per_key[key] += 1
+        g = None if key in suspicious else group_key(st, co, pid)
+        if src in exclude_sources:           # the row and everything on its parcel is left out
+            skipped += 1
+            if g:
+                skip_groups.add(g)
+            continue
+        if g:
+            by_group[g].append(lid)
+        else:
+            groups.append([lid])
+    groups.extend(v for g, v in by_group.items() if g not in skip_groups)
+    plan.excluded_rows = skipped + sum(len(by_group[g]) for g in skip_groups if g in by_group)
+    return groups, key_of, per_key, suspicious
+
+
+def hydrate(d: dict):
+    fields = {k: v for k, v in d.items() if k in Listing.model_fields}
+    for ef, enum in (("listing_type", ListingType), ("property_kind", PropertyKind)):
+        if isinstance(fields.get(ef), str):
+            try:
+                fields[ef] = enum(fields[ef])
+            except ValueError:
+                fields.pop(ef, None)
+    try:
+        li = Listing.model_validate(fields)
+    except Exception:  # noqa: BLE001
+        return None
+    li.raw = d.get("raw") if isinstance(d.get("raw"), dict) else {}
+    return li
+
+
+def read_batch(conn, shared, ids):
+    out = []
+    for i in range(0, len(ids), 800):
+        part = ids[i:i + 800]
+        q = "SELECT id, doc, shared_refs FROM listings WHERE id IN (%s)" % ",".join("?" * len(part))
+        for lid, doc, refs in conn.execute(q, part):
+            out.append((lid, shared.inflate(json.loads(doc), refs)))
+    return out
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("--apply", action="store_true")
+    ap.add_argument("--sample-rows", type=int, default=0, help="score about this many rows (random parcel groups)")
+    ap.add_argument("--batch-rows", type=int, default=5000)
+    ap.add_argument("--seed", type=int, default=20261222)
+    ap.add_argument("--as-of", default="")
+    ap.add_argument("--no-verification", action="store_true")
+    ap.add_argument("--exclude-source", action="append", default=[], help="leave rows of this source out (repeatable)")
+    args = ap.parse_args(argv)
+    sys.stdout.reconfigure(line_buffering=True)
+    if not board_db.enabled():
+        print("REFUSED: this pass reads the board database (BOARD_DB); it is not routed here.")
+        return 2
+    if args.apply and not args.sample_rows:
+        print("REFUSED: --apply without --sample-rows. A whole-board apply has not been approved.")
+        return 2
+    today = date.fromisoformat(args.as_of) if args.as_of else date.today()
+    t0 = time.time()
+    conn = board_db.connect()
+    groups, key_of, per_key, suspicious = plan(conn, exclude_sources=frozenset(args.exclude_source))
+    if args.exclude_source:
+        print(f"left out by --exclude-source (with the other rows on their parcels): {plan.excluded_rows:,} rows")
+    total_rows = sum(len(g) for g in groups)
+    t_plan = time.time() - t0
+    print(f"plan: {total_rows:,} rows in {len(groups):,} parcel groups ({sum(1 for g in groups if len(g) > 1):,} with more "
+          f"than one row), {len(suspicious):,} over-shared parcel keys; {t_plan:.0f}s, peak memory {rss_mb():,.0f} MB")
+    if args.sample_rows:
+        random.Random(args.seed).shuffle(groups)
+        picked, n = [], 0
+        for g in groups:
+            if n >= args.sample_rows:
+                break
+            picked.append(g)
+            n += len(g)
+        groups = picked
+    shared = board_db._Shared(conn)
+    c: Counter = Counter()
+    moves: Counter = Counter()
+    undo_path = UNDO_DIR / f"score_board_streaming_{time.strftime('%Y%m%dT%H%M%S')}.jsonl"
+    t_score = t_write = 0.0
+    i = 0
+    while i < len(groups):
+        batch_ids = []
+        while i < len(groups) and len(batch_ids) < args.batch_rows:
+            batch_ids.extend(groups[i])
+            i += 1
+        t1 = time.time()
+        recs = read_batch(conn, shared, batch_ids)
+        lis, before = [], {}
+        for lid, rec in recs:
+            li = hydrate(rec)
+            if li is None:
+                c["could not be read as a listing"] += 1
+                continue
+            raw = li.raw
+            before[id(li)] = (lid, copy.deepcopy(raw.get("distress_stack")), copy.deepcopy(raw.get("verification")))
+            lis.append(li)
+        c["rows read"] += len(lis)
+        c["MLS rows (price_cut cannot be computed here)"] += sum(1 for li in lis if _mls_fields(li))
+        if not args.no_verification:
+            v = apply_verification(lis)
+            c["rows a verdict was attached to"] += int(v.get("rows") or 0)
+        try:
+            score_board(lis, previous_path=Path("/nonexistent/previous.json"), today=today, suspicious_keys=suspicious)
+        except ScoreBoardError as exc:
+            c["parcel groups the scorer failed on (scored COLD)"] += len(getattr(exc, "failures", []) or [1])
+        t_score += time.time() - t1
+
+        by_key = defaultdict(list)
+        for li in lis:
+            lid, old_ds, old_ver = before[id(li)]
+            new_ds, new_ver = li.raw.get("distress_stack"), li.raw.get("verification")
+            ot = (old_ds or {}).get("tier") if isinstance(old_ds, dict) else None
+            nt = (new_ds or {}).get("tier") if isinstance(new_ds, dict) else None
+            moves[(ot or "none", nt or "none")] += 1
+            if new_ds == old_ds and new_ver == old_ver:
+                c["unchanged"] += 1
+                continue
+            if new_ds is None and old_ds is not None:
+                c["left alone: every row on the parcel is sold (the scorer removes the stack)"] += 1
+                continue
+            c["changed"] += 1
+            c["changed: the stack"] += new_ds != old_ds
+            c["changed: the verdict list"] += new_ver != old_ver
+            upd = {"distress_stack": new_ds}
+            if new_ver != old_ver:
+                upd["verification"] = new_ver
+            by_key[key_of[lid]].append((upd, {"distress_stack": old_ds, "verification": old_ver}))
+        patches, undo = {}, []
+        in_batch = Counter(key_of[before[id(li)][0]] for li in lis)
+        for key, items in by_key.items():
+            if key is None:
+                c["left alone: no key"] += len(items)
+                continue
+            if per_key[key] > 1:
+                same = all(u == items[0][0] for u, _ in items)
+                if not (same and len(items) == per_key[key] == in_batch[key]):
+                    c["left alone: shares a key with rows that get a different result"] += len(items)
+                    continue
+                c["patched together with the rows sharing their key"] += len(items)
+            patches[key] = {"raw": items[0][0]}
+            undo.extend({"key": key, "raw": old} for _, old in items)
+        c["rows to patch"] += sum(per_key[k] for k in patches)
+        if args.apply and patches:
+            t2 = time.time()
+            UNDO_DIR.mkdir(parents=True, exist_ok=True)
+            with open(undo_path, "a") as fh:
+                for u in undo:
+                    fh.write(json.dumps(u, default=str) + "\n")
+            try:
+                with board_lock(REPO, owner="score_board_streaming", wait=1800, poll=10):
+                    res = patch_existing_rows(patches, {"score_board_streaming": f"{len(patches)} keys"}, docs_dir=REPO / "docs")
+            except BoardLockBusy as exc:
+                print(f"{exc}: stopped, nothing more written.")
+                return 1
+            c["rows written"] += int(res.get("applied") or 0)
+            c["refused by the patch path (weak key shared by several rows)"] += len(res.get("unsafe_identity_skipped") or [])
+            t_write += time.time() - t2
+    n = c["rows read"]
+    print(f"as of {today}. {'APPLIED' if args.apply else 'DRY RUN: nothing written'}.")
+    for k in sorted(c):
+        print(f"  {k}: {c[k]:,}")
+    print("tier, stored -> scored now:")
+    for (a, b), m in sorted(moves.items(), key=lambda x: -x[1]):
+        print(f"  {a} -> {b}: {m:,}")
+    rate = n / max(t_score, 1e-9) * 60
+    print(f"timing: plan {t_plan:.0f}s; read+verdicts+score {t_score:.0f}s for {n:,} rows ({rate:,.0f} rows/min)"
+          + (f"; write {t_write:.0f}s ({c['rows written'] / max(t_write, 1e-9) * 60:,.0f} rows/min)" if args.apply else "")
+          + f"; peak memory {rss_mb():,.0f} MB")
+    if total_rows and n:
+        print(f"whole board at this rate: {total_rows:,} rows, about {t_plan / 60 + total_rows / rate:,.0f} min to score"
+              + (f" and {total_rows * (c['rows to patch'] / n) / max(c['rows written'] / max(t_write, 1e-9) * 60, 1e-9):,.0f} min to write"
+                 if args.apply and c["rows written"] else ""))
+    if args.apply and c["rows written"]:
+        print(f"undo file: {undo_path}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

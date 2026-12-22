@@ -1,0 +1,46 @@
+"""The streaming scoring pass forms the scorer's own parcel groups from the database columns."""
+from __future__ import annotations
+
+import importlib.util
+import sqlite3
+from pathlib import Path
+
+from foreclosure_scraper.distress_score import _parcel_key
+from foreclosure_scraper.models import Listing
+
+_spec = importlib.util.spec_from_file_location(
+    "sbs", Path(__file__).resolve().parents[1] / "scripts" / "score_board_streaming.py")
+sbs = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(sbs)
+
+
+def test_group_key_is_the_scorers_parcel_key():
+    for st, co, pid in (("NC", "Wake County", "0123-45-6789"), ("sc", "Greenville", "0505010201004"),
+                        ("NC", "", "12 34"), ("NC", "Wake", "N/A"), ("NC", "Wake", "0000"), ("NC", "Wake", None)):
+        li = Listing(source="t", source_url="https://x", state=st, county=co, parcel_id=pid)
+        want = _parcel_key(li)
+        assert sbs.group_key(st, co, pid) == (want if want.startswith("p:") else None)
+
+
+def _db(rows):
+    conn = sqlite3.connect(":memory:")
+    conn.execute("CREATE TABLE listings (id INTEGER PRIMARY KEY, dedupe_key TEXT, state TEXT, county TEXT,"
+                 " source TEXT, parcel_id TEXT, shared_refs TEXT, doc TEXT, updated_at REAL)")
+    for i, (key, st, co, src, pid, addr) in enumerate(rows, 1):
+        conn.execute("INSERT INTO listings VALUES (?,?,?,?,?,?,NULL,?,0)",
+                     (i, key, st, co, src, pid, '{"street_address": "%s"}' % addr))
+    return conn
+
+
+def test_plan_groups_by_parcel_ungroups_an_over_shared_key_and_leaves_out_a_source():
+    rows = [("parcel:NC:wake:1111", "NC", "Wake", "a", "1111", "1 A St"),
+            ("parcel:NC:wake:1111", "NC", "Wake", "b", "1111", "1 A St"),
+            ("url:https://x", "NC", "Wake", "a", "", "9 Z St")]
+    rows += [("parcel:NC:pender:2222", "NC", "Pender", "a", "2222", f"{n} Lot Rd") for n in range(4)]
+    groups, key_of, per_key, suspicious = sbs.plan(_db(rows))
+    assert suspicious == frozenset({"parcel:NC:pender:2222"})
+    assert sorted(sorted(g) for g in groups) == [[1, 2], [3], [4], [5], [6], [7]]
+    assert per_key["parcel:NC:wake:1111"] == 2 and key_of[3] == "url:https://x"
+    groups, *_ = sbs.plan(_db(rows), exclude_sources=frozenset({"b"}))
+    assert sorted(sorted(g) for g in groups) == [[3], [4], [5], [6], [7]]      # row 2 and its parcel-mate
+    assert sbs.plan.excluded_rows == 2

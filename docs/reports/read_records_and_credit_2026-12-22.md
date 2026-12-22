@@ -5,12 +5,12 @@
 | Decision | Rows affected | Left with no signal at all | Recommended setting |
 |---|---|---|---|
 | Prison and jail matches need a second agreeing field | 35,341 lose the signal | 5,232 | Adopt. Every one rests on first and last name only; 0 of 14 read by hand were usable, and all 10 read that the rule keeps were real. |
-| Divorce must be filed after the owner acquired the property, and recently | 615 lose it with the after-acquisition rule alone; 908 with a 5-year limit added; 1,179 with 3 years; 1,320 with 2 years (of 1,795 scoring now) | 1 (5 years) to 4 (2 or 3 years) | After acquisition plus 5 years. The scorer already gives a filing within 3 years twice the weight of an older one, so a 5-year limit removes stale events without discarding recent ones. |
+| Divorce must be filed after the owner acquired the property, and recently | 668 lose it with the after-acquisition rule alone; 988 with a 5-year limit added; 1,286 with 3 years; 1,448 with 2 years (of 1,955 scoring now, on the narrowed name rule) | 1 (5 years) to 4 (2 or 3 years) | After acquisition plus 5 years. The scorer already gives a filing within 3 years twice the weight of an older one, so a 5-year limit removes stale events without discarding recent ones. |
 | Relabel Greenville and Greenwood current-year tax rows as "bill not yet due" | 259,869 marked; 89,431 Greenville rows go WARM to COLD | 250,954 | Relabel now, re-check after January 16, 2027 and restore the ones still unpaid. Needs the new type added first (five small changes, listed below). |
 
 Already fixed, not a decision: the divorce signal took its date from any case on the row (see
-"Divorce date fix" and "Divorce fix, second round" at the end). The divorce row of this table
-was measured before the name rule was narrowed; 1,932 rows score a divorce now, not 1,795.
+"Divorce date fix" and "Divorce fix, second round" at the end). The divorce row was re-measured
+on the narrowed name rule.
 
 
 ## Decision for the owner: the Greenville unpaid-tax rows (06:30 UTC)
@@ -773,3 +773,148 @@ the owner's own by the same test, and records `own_case_count` on the row. Test 
 fixed scorer, name helper and enricher were copied to VM1 and VM3 (their copies matched the
 Mac's pre-fix files; old copies kept in `~/bak_1222c`). A divorce backfill already running
 picks the change up at its next restart; I did not restart any.
+
+---
+
+# Unscored and stale rows, and a scoring pass that does not need the pipeline
+
+## 1. How much of the board has a score (central board, read only)
+
+`scripts/score_coverage_survey.py`. "Fresh score" below is the real scorer run on the row by
+itself: exact for a row alone on its parcel (99% of rows), approximate for the rest.
+
+| | Rows |
+|---|---|
+| Board | 1,009,099 |
+| No stored score or tier | 455,128 (45%) |
+| Stored score matches a fresh one | 501,916 |
+| Stored score, same tier but a different signal list | 33,805 |
+| Stored score with the wrong tier | 18,250 |
+| Stored score on a row stamped by an enrichment or check since the last full run (October 16) | 421,104 |
+
+A stored score carries no date, so "stale" is measured by comparing with a fresh score. The
+wrong-tier rows: 15,449 stored COLD that score WARM now, 2,737 stored WARM that score COLD, 41
+that score HOT now (8 from COLD, 33 from WARM), and 23 stored HOT that no longer are.
+
+**Unscored rows, by what a fresh score gives them:**
+
+| | All sources | Leaving out the two held tax sources |
+|---|---|---|
+| Unscored | 455,128 | 194,422 |
+| With at least one scoring signal | 407,176 | 185,855 |
+| Would be WARM | 93,084 | 3,465 |
+| Would be HOT | 0 | 0 |
+
+The two held sources are the Greenville and Greenwood current-year tax rows (260,706 of the
+unscored). 89,616 Greenville rows would score WARM on a bill that is not late yet, which is
+the owner's open decision.
+
+Signals on the unscored rows: tax lien 251,436; senior or disabled exemption 107,064;
+distressed 18,956; name-only prison or jail match 15,713; estate lead 14,142; life estate
+9,381; probate deed 6,385; judgment lien 6,235; vacant lot 4,325; divorce notice 1,913; lien
+claim 1,834; probate notice 1,726; divorce 1,537; code enforcement 1,082; lis pendens 996;
+foreclosure sale 195; tax sale 138; bank-owned 102.
+
+**By month first seen:**
+
+| First seen | Rows | Unscored | Unscored that would be WARM | Stored tier wrong |
+|---|---|---|---|---|
+| Before June 2026 | 1,484 | 871 | 1 | 109 |
+| June to September | 208,132 | 72 | 3 | 10,068 |
+| October | 261,451 | 27,351 | 252 | 7,430 |
+| November | 162,040 | 127,432 | 3,101 | 469 |
+| December | 375,992 | 299,402 | 89,727 | 174 |
+
+Nearly everything landed since the last full run is unscored; nearly all the wrong tiers are
+on rows from before it.
+
+**By source** (84 of 246 sources have unscored rows; the largest):
+
+| Source | Rows | Unscored | Would be WARM | Stored tier wrong |
+|---|---|---|---|---|
+| Greenville unpaid-tax layer (held) | 220,842 | 220,011 | 89,616 | 35 |
+| York homestead | 78,968 | 78,965 | 0 | 0 |
+| Greenwood tax roll (held) | 40,756 | 40,695 | 3 | 0 |
+| Lexington homestead | 28,453 | 28,099 | 69 | 0 |
+| Mecklenburg delinquent tax | 20,786 | 20,786 | 105 | 0 |
+| NC metro demolition permits | 13,858 | 13,846 | 27 | 0 |
+| SC heir and estate parcels | 17,218 | 11,158 | 162 | 1,612 |
+| NC public tax (ITS) | 25,949 | 7,690 | 2,296 | 571 |
+| NC eCourts judgment liens | 19,450 | 5,698 | 0 | 0 |
+| NC eCourts lis pendens | 21,078 | 5,551 | 0 | 7 |
+| qPayBill delinquent roll | 39,046 | 0 | 0 | 5,270 |
+| NC ptscloud delinquent tax | 29,753 | 288 | 37 | 2,388 |
+
+## 2. What the dashboard does with an unscored row
+
+- No tier badge.
+- In the default sort (live deadline first, then tier, then grade) it ranks with COLD.
+- Every option of the Distress filter ("HOT only", "HOT + WARM", "Stacked 2+ signals") drops
+  it, because the filter rejects any row with no stored score.
+
+So leads are hidden, but not many good ones outside the held sources: 3,465 unscored rows
+would be WARM (2,296 of them from one NC tax source) and none would be HOT. The larger
+effect is the stale side: 15,490 rows are shown COLD that would score WARM or HOT today.
+
+## 3. Scoring-only pass: design, sample and estimate
+
+`scripts/score_board_streaming.py` (dry run by default; `--apply` is refused without
+`--sample-rows`).
+
+1. One light database query reads id, state, county, parcel, key and street address of every
+   row. That is enough to form the scorer's own parcel groups and the board-wide list of
+   over-shared parcel keys. The board is never loaded.
+2. Parcel groups are taken in batches of about 5,000 rows. Each batch's records are read by
+   id, verdicts are attached with the pipeline's own function, and the batch is scored by the
+   pipeline's own scorer, so each group gets what a whole-board pass would give it.
+3. Rows whose score or verdict list changed are patched by key under the board lock, after
+   their old values are appended to an undo file.
+
+**Sample on VM3 (5,000 rows of random parcel groups, applied to VM3's board):**
+
+| | |
+|---|---|
+| Planning query | 16 seconds for 985,244 rows |
+| Read, verdicts and scoring | 8 seconds; about 37,000 rows a minute |
+| Writing | 3,699 rows in 16 seconds; about 13,500 rows a minute |
+| Peak memory | 2.0 GB |
+| Rows changed | 3,816 (score changed on 2,854; verdict list changed on 1,512) |
+| Rows a verdict was attached to | 1,534 |
+| Left alone: shares a key with rows that get a different result | 117 |
+| Second dry run after the apply | 0 rows left to patch |
+
+Tier movement in the sample:
+
+| Stored | Scored now | Rows |
+|---|---|---|
+| COLD | COLD | 2,267 |
+| none | COLD | 1,852 |
+| none | WARM | 434 |
+| WARM | WARM | 345 |
+| COLD | WARM | 53 |
+| WARM | COLD | 49 |
+
+The undo file for the sample is on VM3 in `data/undo/`. Nothing beyond the sample was written.
+
+**Whole-board estimate (VM3-class machine):** about 27 minutes to score and about 55 minutes
+to write, at 2 GB of memory. Roughly three quarters of rows would change, most of them by
+gaining a first score or a verdict list.
+
+**Limits to decide on before a whole-board run:**
+
+- **The held tax rows.** A whole-board pass today would give about 89,600 Greenville
+  current-year rows a WARM tier and make them visible under "HOT + WARM". The pass has an
+  option to leave sources out; a second sample with both held sources left out gave 24
+  unscored rows WARM out of 1,348, against 434 of 2,286 with them in.
+- **Rows that share a key.** The patch path writes by key. About 3% of rows (32,750 on VM3,
+  mostly rows keyed by a shared web address) share a key with rows on other parcels and are
+  left alone when their results differ. Scoring those needs a write by row id, which the
+  database layer does not offer yet.
+- **Price cuts.** That one signal needs the previous run's snapshot, which this pass does not
+  have. It touches only listing-service rows (22 of the 5,000).
+- **All-sold parcels.** The scorer removes the score there and a patch cannot delete a field;
+  those rows are left alone and counted (none in the sample).
+- **No date on a score.** Adding a scored-on date to each stored score would let staleness be
+  read directly next time. Not done: it changes the stored format.
+- The central board was not sampled, because the Mac is at its memory limit. The estimate
+  assumes it runs on a VM-class machine against that machine's board.
