@@ -2213,6 +2213,13 @@ def checked_columns(rec: dict, pos: set[str], verdicts: dict[str, Optional[str]]
     # was never touched by the current producer and must not count as checked.
     if isinstance(ta, dict) and ta and ta.get("source") != "default":
         out.add("tax_aging_surfaced")
+    # assessed_value (2026-12-22): the GIS attributes lane found this parcel in the county's layer
+    # (raw.gis_attrs.matched) and the county's record carries no value. That is the source's answer
+    # for this parcel, a checked negative. A query that found NO parcel is not credited: it can be a
+    # parcel-id format miss rather than an answer.
+    ga = raw.get("gis_attrs")
+    if isinstance(ga, dict) and ga.get("matched") is True:
+        out.add("assessed_value")
     # gis_fill.py screened this parcel in its county layer and the record is blank for the field: a dated
     # per-row 'screened, none found' verdict for the four fill columns it covers (roll_up counts it)
     from foreclosure_scraper import gis_fill as _gf
@@ -3790,7 +3797,8 @@ def classify_cell(spec: Spec, app: int, target: int, ran: bool, built: str, src:
     return "no source known"
 
 
-def roll_up(cube: Cube, matrix: dict, code_counties: dict[str, set], screens: Optional[dict] = None) -> dict:
+def roll_up(cube: Cube, matrix: dict, code_counties: dict[str, set], screens: Optional[dict] = None,
+            reads: Optional[dict] = None) -> dict:
     """screens: a screen ledger (foreclosure_scraper.screen_ledger, docs/screen_ledger.json) of the
     run that wrote the board. A county/state/feed-scope cell it records as screened RAN even with
     no hit on the board ('screened, none found'); a county-roster row column it records (the tax
@@ -3844,6 +3852,12 @@ def roll_up(cube: Cube, matrix: dict, code_counties: dict[str, set], screens: Op
             if col == "jail_booking_new":
                 ran = ran or cube.jbn_roster_hits.get(key, 0) > 0
             scr = bool(screens) and co != UNKNOWN and SL.screened(screens, col, st, co)
+            # a read record (foreclosure_scraper.read_records): dated proof that a standing lane
+            # read this county's whole source. Same effect as a screen-ledger entry, and only for
+            # the columns read_records allows.
+            read = (reads or {}).get((col, st, co))
+            if read is not None:
+                scr = True
             if scr and spec.kind == "signal" and (spec.scope in ("county", "state", "feed")
                                                   or col in SL.COUNTY_ROSTER_ROW_COLUMNS):
                 ran = True
@@ -3858,7 +3872,7 @@ def roll_up(cube: Cube, matrix: dict, code_counties: dict[str, set], screens: Op
                 built = "no"
             src = source_status(spec, st, crec, col) if co != UNKNOWN else ("unknown", "", "county unknown")
             cells[(st, co, col)] = dict(app=app, pos=pos, chk=chk, target=target, ran=ran, built=built, src=src,
-                                        screened=scr,
+                                        screened=scr, read_record=read,
                                         v_any=cube.v_any[key][col], v_dec=cube.v_dec[key][col],
                                         v_conf=cube.v_conf[key][col], v_applies=cube.v_applies[key][col],
                                         v_wall=cube.v_wall[key][col])
@@ -4241,6 +4255,8 @@ def main(argv: Optional[list[str]] = None) -> int:
                          "ignored when older than screen_ledger.MAX_AGE_DAYS")
     ap.add_argument("--limit", type=int, default=0)
     ap.add_argument("--no-verifiers", action="store_true")
+    ap.add_argument("--read-records", default=str(REPO / "docs" / "read_records"),
+                    help="folder of read records (*.jsonl) written by standing lanes ('' = none)")
     ap.add_argument("--as-of", default="",
                     help="the UTC time the board is from, YYYY-MM-DDTHH:MM:SSZ (default: now). Set it "
                          "when measuring an old board snapshot, so the closing rate uses the right dates")
@@ -4272,12 +4288,23 @@ def main(argv: Optional[list[str]] = None) -> int:
         age = f"{screens_stale_days}d" if screens_stale_days is not None else "unknown age"
         print(f"  screen ledger {a.screens} is stale (run_at {screens.get('run_at')}, {age} old "
               f"vs {SL.MAX_AGE_DAYS}d max): using anyway, flagged as stale", file=sys.stderr)
-    roll = roll_up(cube, matrix, code, screens)
+    from foreclosure_scraper import read_records as RR
+    rr_all, rr_bad = RR.load(a.read_records) if a.read_records else ([], [])
+    reads = RR.index(rr_all, today)
+    for b in rr_bad[:20]:
+        print(f"  read record skipped: {b}", file=sys.stderr)
+    roll = roll_up(cube, matrix, code, screens, reads)
     baseline = read_baseline(Path(a.baseline)) if a.baseline else {}
     _, ledger_counts = load_ledger_index()
     samples = json.loads(Path(a.samples).read_text()) if a.samples and Path(a.samples).exists() else None
     summary = summarize(cube, roll, baseline, ledger_counts, samples)
     summary["board_as_of"] = a.as_of or summary["generated_at"]
+    summary["read_records"] = dict(
+        accepted=len(rr_all), skipped=len(rr_bad), cells_covered=len(reads),
+        credited=[dict(column=c, state=st, county=co, read_at=r["read_at"], source=r["source"],
+                       evidence=r["evidence"].get("type"), rows_compared=r.get("rows_compared"),
+                       applicable=roll["cells"].get((st, co, c), {}).get("app", 0))
+                  for (c, st, co), r in sorted(reads.items())])
     prev_path = Path(a.previous) if a.previous else previous_matrix(out, stamp)
     prev_summary = None
     if prev_path and prev_path.exists():

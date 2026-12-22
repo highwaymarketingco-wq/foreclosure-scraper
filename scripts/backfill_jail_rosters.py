@@ -314,6 +314,28 @@ def reeval_preview(scan_entry: dict, index: dict, today=None) -> dict:
 
 # ---- rosters -----------------------------------------------------------------
 
+def roster_read_records(batch_keys, usable: dict, vendor_of: dict, scoped: list, now=None) -> list[dict]:
+    """One read record per county of this batch whose roster came back healthy: the county,
+    the roster vendor, when, how many board rows of that county were compared with it and how
+    many people the roster listed. A roster the size check judges unhealthy (a partial page,
+    an outage) gets none, so it credits nothing."""
+    from foreclosure_scraper import read_records as RR
+    per_county = Counter(((li.state or ""), (li.county or "").replace(" County", "").strip().title())
+                         for li in scoped)
+    out = []
+    for key in batch_keys:
+        idx = usable.get(key)
+        if not idx or not getattr(idx, "healthy", False):
+            continue
+        try:
+            out.append(RR.make(["jail_booking"], key[0], key[1], f"jail roster ({vendor_of.get(key, 'unknown')})",
+                               rows_compared=per_county.get(key, 0), source_rows=len(idx), read_at=now,
+                               valid_days=7, evidence={"type": "lane_pass", "lane": "backfill_jail_rosters"}))
+        except ValueError:
+            continue          # a roster for a jurisdiction the matrix does not track
+    return out
+
+
 def select_rosters(names: str | None) -> list[tuple]:
     if not names:
         return list(ROSTERS)
@@ -573,6 +595,8 @@ async def _amain(args) -> int:
     # constant memory either way, so this trades a few extra seconds of I/O for a bounded peak.
     county_keys = list(usable.keys())  # fetch_rosters' own ROSTERS order, preserved in `usable`
     totals = Counter()
+    read_records: list[dict] = []      # one per county whose roster was read and compared this pass
+    vendor_of = {(s_, c_): v_ for s_, c_, v_, _t in entries}
     touched_parts: set[tuple[str, int]] = set()
     not_found: set = set()
     unsafe_identity_skipped: list[str] = []
@@ -599,6 +623,7 @@ async def _amain(args) -> int:
         before = {id(li): copy.deepcopy(li.raw) for li in scoped}
         gate_stats: dict = {}
         matched = match_rosters(scoped, {k: usable[k] for k in batch_keys}, stats=gate_stats)
+        batch_records = roster_read_records(batch_keys, usable, vendor_of, scoped)
         # Gaston's grid has no booking date or charges; pull them for matched rows only.
         with polite_curl_cffi(gate):
             hydrated = await _hydrate_tyler_hits(matched)
@@ -631,6 +656,7 @@ async def _amain(args) -> int:
         patches = {li.dedupe_key(): {"raw": _raw_patch(li)}
                    for li in scoped if li.raw != before.get(id(li))}
         if not patches:
+            read_records.extend(batch_records)       # compared, nothing to change: still a read
             continue
         with board_lock(REPO, owner="backfill_jail_rosters", wait=1800, poll=10):
             if routed:
@@ -646,6 +672,17 @@ async def _amain(args) -> int:
         unsafe_identity_skipped.extend(result["unsafe_identity_skipped"])
         print(f"  checkpoint: counties {start + 1}-{start + len(batch_keys)}/"
               f"{len(county_keys)}: patched {result['applied']:,} row(s)")
+        read_records.extend(batch_records)           # only after this batch's save went through
+
+    if read_records:
+        # Proof for the gap matrix that these counties' rosters were read and compared with the
+        # board in this pass (foreclosure_scraper.read_records). Counts only, no names.
+        from foreclosure_scraper import read_records as RR
+        try:
+            held = RR.replace_latest(REPO / "docs" / "read_records" / "jail_rosters.jsonl", read_records)
+            print(f"read records: {len(read_records)} counties this pass, {held} held")
+        except (OSError, ValueError) as exc:         # never fail the pass over its own receipt
+            print(f"read records NOT written: {type(exc).__name__}: {exc}")
 
     print(f"\nscanned {scanned:,} board rows, {scoped_count:,} in the targeted counties; "
           f"flagged {totals['matched']:,} leads; hydrated {totals['hydrated']}; "

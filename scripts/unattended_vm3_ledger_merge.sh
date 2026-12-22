@@ -21,5 +21,14 @@ while true; do
   out="$("$ROOT/.venv/bin/python3.12" scripts/merge_vm1_ledger_signal.py tax_lien \
         --vm-host opc@137.131.50.151 --vm-checkout /home/opc/foreclosure-scraper --wait 1800 2>&1 | tail -3 | tr '\n' ' ' | cut -c1-500)"
   echo "$(date -u +%FT%TZ) rc=$? $out" >> "$LOG"
+  # read records the VM3 lanes wrote (proof of county reads, for the gap matrix); whole-file copy,
+  # the lane keeps one newest record per county so the file stays small
+  mkdir -p "$ROOT/docs/read_records"
+  if scp -q -i "$HOME/.ssh/oracle_vm_correct" -o ConnectTimeout=20 \
+       opc@137.131.50.151:/home/opc/foreclosure-scraper/docs/read_records/jail_rosters.jsonl \
+       "$ROOT/docs/read_records/.vm3_jail_rosters.tmp" 2>/dev/null; then
+    mv -f "$ROOT/docs/read_records/.vm3_jail_rosters.tmp" "$ROOT/docs/read_records/vm3_jail_rosters.jsonl"
+    echo "$(date -u +%FT%TZ) read records pulled: $(wc -l < "$ROOT/docs/read_records/vm3_jail_rosters.jsonl" | tr -d ' ') line(s)" >> "$LOG"
+  fi
   sleep "$INTERVAL_S"
 done
