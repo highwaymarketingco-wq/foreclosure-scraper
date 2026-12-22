@@ -87,6 +87,38 @@ def test_cleared_families_includes_nc_cchs_classic_with_its_env_flag():
     assert mod.CLEARED_FAMILIES["nc_cchs_classic"] == "FORECLOSURE_NC_CCHS_CLASSIC_ROD"
 
 
+def test_search_failed_re_extracts_county_from_a_real_log_line():
+    line = ('2026-12-22 01:44:25 [warning  ] nc_rod.search_failed           county=Stanly '
+            'error="ConnectTimeout: ..." platform=cchs_classic')
+    assert mod._SEARCH_FAILED_RE.findall(line) == ["Stanly"]
+
+
+def test_3_search_failed_lines_for_one_county_cross_the_host_unreachable_threshold(tmp_path, capsys):
+    buf = ("nc_rod.search_failed county=Stanly error=X\n"
+           "nc_rod.search_failed county=Stanly error=X\n"
+           "nc_rod.search_failed county=Durham error=X\n"
+           "nc_rod.search_failed county=Stanly error=X\n")
+    from collections import Counter
+    counts = Counter(mod._SEARCH_FAILED_RE.findall(buf))
+    unreachable = sorted(c for c, n in counts.items() if n >= mod.HOST_UNREACHABLE_THRESHOLD)
+    assert unreachable == ["Stanly"]  # Durham only failed once, below the threshold
+
+    state_path = tmp_path / "state.json"
+    wr = ws.record_walls(state_path, "nc_cchs_classic", unreachable, label="host unreachable")
+    st = ws.status(state_path, "nc_cchs_classic")
+    assert st["benched_labels"]["Stanly"] == "host unreachable"
+    assert "Durham" not in st["benched_counties"]
+
+
+def test_orange_is_structurally_unreachable_via_restricted_counties():
+    # nc_cchs_classic is the only family Orange appears under in ROD_CONFIG (per Hermes's
+    # 2026-12-22 probe); RESTRICTED_COUNTIES already allows only Surry for that family, so
+    # this driver was never reachable for Orange in the first place -- no extra guard needed,
+    # but this test pins that fact down so a future RESTRICTED_COUNTIES edit cannot reopen it.
+    assert "Orange" not in mod.RESTRICTED_COUNTIES.get("nc_cchs_classic", set())
+    assert mod.family_counties("nc_cchs_classic") == ["Surry"]
+
+
 def test_main_family_flag_refuses_a_paused_family(monkeypatch, tmp_path, capsys):
     state_path = tmp_path / "state.json"
     ws.record_walls(state_path, "nc_cott_v4", ["A"])

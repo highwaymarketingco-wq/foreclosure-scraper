@@ -15,7 +15,7 @@ import rod_sweep_state as ss  # noqa: E402
 def test_fresh_state_has_nothing_excluded_or_cooling_down(tmp_path):
     state_path = tmp_path / "state.json"
     assert ss.truncated_keys(state_path) == set()
-    assert ss.cooled_down_counties(state_path) == set()
+    assert ss.cooled_down_counties(state_path) == {}
 
 
 def test_record_truncated_adds_to_the_exclusion_set(tmp_path):

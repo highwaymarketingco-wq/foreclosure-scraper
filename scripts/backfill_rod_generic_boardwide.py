@@ -88,6 +88,7 @@ import os
 import re
 import sys
 import time
+from collections import Counter
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 
@@ -134,6 +135,20 @@ WALL_LABELS: dict[str, str] = {
 }
 
 _WALLED_RE = re.compile(r"nc_rod\.walled\b.*?\bcounty=(\S+)")
+
+#: nc_rod.search_failed fires on a caught exception during the live call (nc_platform.py's
+#: _search_locked) -- the same log line scripts/backfill_rod_lien_priority_sweep.py uses for
+#: its own per-row consecutive-error counter. This driver has no per-row hook into
+#: enrich_generic_rod()'s own async loop (it runs several counties concurrently inside one
+#: call), so it cannot stop a county's pass mid-flight the way the sweep does; instead it
+#: counts this county's search_failed lines across the whole chunk after the fact and benches
+#: any county at or past the threshold for the NEXT chunk. Not strictly "3 IN A ROW" (lines
+#: from concurrent counties interleave in whatever order asyncio scheduled them), but each
+#: chunk is capped at CHUNK_SIZE targets total, so 3+ failures for one specific county within
+#: one chunk is already a strong, rare signal -- added 2026-12-22 after NC Stanly burned ~20
+#: minutes of the sweep's own loop on a dead host before that script's version of this fix.
+_SEARCH_FAILED_RE = re.compile(r"nc_rod\.search_failed\b.*?\bcounty=(\S+)")
+HOST_UNREACHABLE_THRESHOLD = 3
 
 
 def family_counties(family: str) -> list[str]:
@@ -312,6 +327,15 @@ def main() -> int:
               f"(24h strikes={wr['strikes_24h']}, family_paused={wr['family_paused']})")
         if wr["family_paused"]:
             print(f"FAMILY PAUSED: {family} hit {wr['strikes_24h']} walled counties in 24h.")
+
+    failed_counts = Counter(_SEARCH_FAILED_RE.findall(buf.getvalue()))
+    unreachable_counties = sorted(c for c, n in failed_counts.items() if n >= HOST_UNREACHABLE_THRESHOLD)
+    if unreachable_counties:
+        wr2 = wall_state.record_walls(STATE_PATH, family, unreachable_counties, label="host unreachable")
+        print(f"{family}: host unreachable this pass: {unreachable_counties} "
+              f"(24h strikes={wr2['strikes_24h']}, family_paused={wr2['family_paused']})")
+        if wr2["family_paused"]:
+            print(f"FAMILY PAUSED: {family} hit {wr2['strikes_24h']} walled/unreachable counties in 24h.")
 
     searched = int(stats.get("searched") or 0)
     if searched:

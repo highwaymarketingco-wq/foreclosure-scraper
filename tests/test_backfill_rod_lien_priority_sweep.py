@@ -153,20 +153,21 @@ def test_process_county_counts_truncated_separately_from_stamped_and_no_owner():
         ([], "ok", True),   # k_trunc: too-broad query, not a real zero-liens result
         ([], "ok", False),  # k_stamp: genuine search, writes lien_priority
     ])
-    patches, totals, truncated = mod.process_county("NC", "Durham", fake, cands,
-                                                      "2026-12-21T00:00:00+00:00")
+    patches, totals, truncated, host_unreachable = mod.process_county(
+        "NC", "Durham", fake, cands, "2026-12-21T00:00:00+00:00")
     assert totals["stamped"] == 1
     assert totals["truncated"] == 1
     assert totals["no_owner"] == 1
     assert len(patches) == 1
     assert truncated == ["k_trunc"]
+    assert host_unreachable is False
 
 
 def test_process_county_writes_patches_nested_under_raw():
     target = ("NC", "Durham")
     cands = [_candidate_row("k_stamp", "JANE STAMPED DOE")]
     fake = _FakeAdapterModule([([], "ok", False)])
-    patches, _, _ = mod.process_county("NC", "Durham", fake, cands, "2026-12-21T00:00:00+00:00")
+    patches, _, _, _ = mod.process_county("NC", "Durham", fake, cands, "2026-12-21T00:00:00+00:00")
     patch = patches["k_stamp"]
     # Same correctness property this lane has already needed a dedicated regression test for
     # (scripts/backfill_rod_lien_priority.py, tests/test_backfill_lien_stack_boardwide.py):
@@ -175,6 +176,60 @@ def test_process_county_writes_patches_nested_under_raw():
     assert set(patch) == {"raw"}
     assert "lien_priority" in patch["raw"]
     assert "rod_docs" in patch["raw"]
+
+
+def test_process_county_stops_after_3_consecutive_errors(monkeypatch):
+    cands = [
+        _candidate_row("k1", "A"), _candidate_row("k2", "B"), _candidate_row("k3", "C"),
+        _candidate_row("k4", "NEVER REACHED"),
+    ]
+    fake = _FakeAdapterModule([
+        ([], "error", False), ([], "error", False), ([], "error", False),
+    ])
+    patches, totals, truncated, host_unreachable = mod.process_county(
+        "NC", "Durham", fake, cands, "2026-12-21T00:00:00+00:00")
+    assert host_unreachable is True
+    assert totals["error"] == 3
+    assert len(fake._responses) == 0  # k4 never attempted: fake had only 3 responses queued
+    assert patches == {}
+
+
+def test_process_county_a_good_result_resets_the_consecutive_error_streak(monkeypatch):
+    cands = [_candidate_row("k1", "A"), _candidate_row("k2", "B"), _candidate_row("k3", "C"),
+             _candidate_row("k4", "D")]
+    fake = _FakeAdapterModule([
+        ([], "error", False), ([], "error", False),
+        ([], "ok", False),                          # resets the streak
+        ([], "error", False),
+    ])
+    patches, totals, truncated, host_unreachable = mod.process_county(
+        "NC", "Durham", fake, cands, "2026-12-21T00:00:00+00:00")
+    assert host_unreachable is False  # only 1 consecutive error after the reset
+    assert totals["error"] == 3
+
+
+def test_main_host_unreachable_benches_with_a_distinct_label(monkeypatch, tmp_path, capsys):
+    target = ("NC", "Durham")
+    cands = [_candidate_row("k1", "A"), _candidate_row("k2", "B"), _candidate_row("k3", "C")]
+    fake = _FakeAdapterModule([([], "error", False)] * 3)
+    monkeypatch.setattr(mod, "STATE_PATH", tmp_path / "state.json")
+    monkeypatch.setattr(mod, "build_targets", lambda: {target: fake})
+    monkeypatch.setattr(mod, "candidates", lambda docs_dir, targets, exclude_keys=None: {target: cands})
+    monkeypatch.setattr(mod, "board_patch_size_state", lambda docs_dir: {"ok": True})
+    monkeypatch.setattr(sys, "argv", ["prog", "--county", "NC:Durham"])
+
+    assert mod.main() == 0
+    out = capsys.readouterr().out
+    assert "HOST UNREACHABLE" in out
+    assert "host unreachable" in out
+    st = mod.sweep_state.cooled_down_counties(tmp_path / "state.json")
+    assert st[("NC", "Durham")] == "host unreachable"
+
+
+def test_orange_is_hard_excluded_regardless_of_rod_config():
+    assert ("NC", "Orange") in mod._EXCLUDED
+    targets = mod.build_targets()
+    assert ("NC", "Orange") not in targets
 
 
 def test_main_list_prints_table_without_writing(monkeypatch, capsys, tmp_path):

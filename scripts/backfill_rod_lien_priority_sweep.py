@@ -92,7 +92,12 @@ _ALREADY_DONE = {("SC", "Pickens"), ("SC", "Horry"), ("SC", "Spartanburg")}
 #: see in time to help. It needs the browser-minted-token loop Hermes is building; the
 #: raw['rod'] backfill (backfill_rod_generic_boardwide.py) made the same call via
 #: RESTRICTED_COUNTIES, restricting nc_cchs_classic to Surry only.
-_EXCLUDED = {("NC", "Wake"), ("NC", "Brunswick"), ("SC", "Charleston"), ("NC", "Stanly")}
+#: NC Orange added 2026-12-22: its origin has been returning 525 to Hermes's lane since about
+#: 01:30 EST -- a HARD exclusion (not the 24h county_cooldown a zero-progress pass gets) since
+#: the owner wants it off both loops entirely until Hermes's report says it is back, not just
+#: for a day. Remove this line once that report lands.
+_EXCLUDED = {("NC", "Wake"), ("NC", "Brunswick"), ("SC", "Charleston"), ("NC", "Stanly"),
+             ("NC", "Orange")}
 #: no search_by_name_status_sync/ADAPTER/PLATFORM+make_searcher -- needs bespoke wiring, deferred.
 _NO_STATUS_FN = {"publicsearch", "anderson_acpass_rod", "greenwood_docsearch", "sc_recordroom"}
 #: ROD_CONFIG names an older wrapper module with no ADAPTER/make_searcher of its own; the
@@ -202,42 +207,69 @@ def _raise_nc_cap(vendor_module, n: int) -> None:
     os.environ[cap_env] = str(n)
 
 
+#: A plain error status is this family's catch-all for "the live call raised" (nc_platform.py's
+#: _search_locked logs the real exception to nc_rod.search_failed and discards the detail by
+#: the time search_by_name_status_sync returns -- see backfill_rod_generic_boardwide.py's own
+#: comment on the same loss). 3 of these IN A ROW, with nothing else in between, means the
+#: host itself is down, not a one-off bad row -- NC Stanly burned ~20 minutes retrying a dead
+#: IP one row at a time, 77s a timeout, before this existed. Any non-error outcome (a real
+#: result, walled, capped, noname) resets the streak: it is not this host being unreachable.
+CONSECUTIVE_ERROR_LIMIT = 3
+
+
 def process_county(state: str, county: str, vendor_module, cands: list[tuple[str, Listing]],
-                   checked_at: str) -> tuple[dict[str, dict], dict, list[str]]:
+                   checked_at: str) -> tuple[dict[str, dict], dict, list[str], bool]:
     """Run every candidate row through this vendor's search_by_name_status; returns
-    (patches, c_totals, truncated_keys). Never touches the board -- the caller holds the lock
-    around the write. truncated_keys is the caller's cue to mark those rows in
-    rod_sweep_state.py so they stop inflating this county's eligible count."""
+    (patches, c_totals, truncated_keys, host_unreachable). Never touches the board -- the
+    caller holds the lock around the write. truncated_keys is the caller's cue to mark those
+    rows in rod_sweep_state.py so they stop inflating this county's eligible count.
+    host_unreachable means CONSECUTIVE_ERROR_LIMIT errors landed back to back and this county's
+    remaining candidates were NOT attempted this pass -- the caller benches it immediately."""
     _raise_nc_cap(vendor_module, len(cands) + 10)
     fn = _status_fn(vendor_module, LookupBudget(cap=len(cands) + 10))
     c_totals = {"stamped": 0, "truncated": 0, "walled": 0, "capped": 0, "error": 0,
                "noname": 0, "no_owner": 0}
     patches: dict[str, dict] = {}
     truncated_keys: list[str] = []
+    consecutive_errors = 0
+    host_unreachable = False
     for key, li in cands:
         name = _owner_name(li)
         if not name:
             c_totals["no_owner"] += 1
+            consecutive_errors = 0
             continue
         try:
             docs, status, truncated = fn(state, county, name, max_docs=MAX_DOCS)
         except Exception as exc:  # noqa: BLE001 - one row never stops the sweep
             c_totals["error"] += 1
+            consecutive_errors += 1
             if c_totals["error"] <= 3:
                 print(f"  {county} {name!r}: EXC {type(exc).__name__}: {str(exc)[:120]}")
+            if consecutive_errors >= CONSECUTIVE_ERROR_LIMIT:
+                host_unreachable = True
+                break
             continue
         if status == "noname":
             c_totals["noname"] += 1
+            consecutive_errors = 0
             continue
         if status == "walled":
             c_totals["walled"] += 1
+            consecutive_errors = 0
             continue
         if status == "capped":
             c_totals["capped"] += 1
+            consecutive_errors = 0
             continue
         if status != "ok":
             c_totals["error"] += 1
+            consecutive_errors += 1
+            if consecutive_errors >= CONSECUTIVE_ERROR_LIMIT:
+                host_unreachable = True
+                break
             continue
+        consecutive_errors = 0
         if truncated:
             c_totals["truncated"] += 1
             truncated_keys.append(key)
@@ -262,7 +294,7 @@ def process_county(state: str, county: str, vendor_module, cands: list[tuple[str
             }
         patches[key] = {"raw": li.raw}
         c_totals["stamped"] += 1
-    return patches, c_totals, truncated_keys
+    return patches, c_totals, truncated_keys, host_unreachable
 
 
 def main() -> int:
@@ -288,7 +320,7 @@ def main() -> int:
 
     if args.list:
         for (state, county), n in sorted(counts.items(), key=lambda kv: -kv[1]):
-            tag = " [cooling down]" if (state, county) in cooled else ""
+            tag = f" [cooling down: {cooled[(state, county)]}]" if (state, county) in cooled else ""
             print(f"  {state} {county}: {n}{tag}")
         return 0
 
@@ -326,8 +358,10 @@ def main() -> int:
     t1 = time.time()
     module_key = vendor_module.__name__.rsplit(".", 1)[-1]
     with rod_host_lock(REPO, module_key, owner="rod_lien_priority_sweep"):
-        patches, c_totals, truncated = process_county(state, county, vendor_module, cands, checked_at)
-    print(f"{state} {county}: rows_eligible={len(cands)} {c_totals} elapsed={round(time.time() - t1, 1)}s")
+        patches, c_totals, truncated, host_unreachable = process_county(
+            state, county, vendor_module, cands, checked_at)
+    print(f"{state} {county}: rows_eligible={len(cands)} {c_totals} elapsed={round(time.time() - t1, 1)}s"
+          + (" HOST UNREACHABLE -- stopped early" if host_unreachable else ""))
     print(f"patches staged: {len(patches)}")
 
     if args.dry_run:
@@ -339,7 +373,11 @@ def main() -> int:
         print(f"{len(truncated)} rows marked truncated -- excluded from future passes "
               f"until the truncated-retry pass handles them.")
 
-    if c_totals["stamped"] == 0:
+    if host_unreachable:
+        sweep_state.record_host_unreachable(STATE_PATH, state, county)
+        print(f"{state} {county}: {CONSECUTIVE_ERROR_LIMIT}+ consecutive connection errors -- "
+              f"cooling down for {sweep_state.COOLDOWN_H}h, label 'host unreachable'.")
+    elif c_totals["stamped"] == 0:
         sweep_state.record_zero_progress(STATE_PATH, state, county)
         print(f"{state} {county}: zero rows stamped this pass -- cooling down for "
               f"{sweep_state.COOLDOWN_H}h.")
