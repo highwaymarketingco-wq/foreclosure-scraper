@@ -50,7 +50,9 @@ sys.path.insert(0, str(REPO / "src"))
 
 from foreclosure_scraper.board_stream import iter_board_rows  # noqa: E402
 from foreclosure_scraper.models import Listing  # noqa: E402
-from foreclosure_scraper.patch_identity import mark_idle, resting, unpatchable_keys  # noqa: E402
+from foreclosure_scraper.patch_identity import (  # noqa: E402
+    _APPEND_SIG_FIELDS, mark_idle, resting, unpatchable_keys,
+)
 from foreclosure_scraper.web_artifact import (  # noqa: E402
     BoardLockBusy, board_lock, board_patch_size_state, patch_existing_rows,
 )
@@ -110,15 +112,21 @@ def select(rows, now: datetime, max_rows: int, counties=READERS) -> tuple[dict, 
     counts: Counter = Counter()
     by_county: dict[tuple, list] = defaultdict(list)
     for rec in rows:
-        try:
-            li = Listing.model_validate(rec)
-            key = li.dedupe_key()
+        if not isinstance(rec, dict):
+            continue
+        try:        # keys are counted over every row (the save counts matches board-wide); light build
+            key = Listing.model_construct(**{k: rec.get(k) for k in _APPEND_SIG_FIELDS}).dedupe_key()
         except Exception:  # noqa: BLE001 - a row that cannot be keyed cannot be patched
-            if isinstance(rec, dict) and county_key(rec) in counties:
+            if county_key(rec) in counties:
                 why["could not be keyed"] += 1
             continue
         counts[key] += 1
         if not is_target(rec, now, counties):
+            continue
+        try:
+            li = Listing.model_validate(rec)
+        except Exception:  # noqa: BLE001
+            why["could not be read"] += 1
             continue
         why["targets"] += 1
         by_county[county_key(rec)].append((key, li))
@@ -184,6 +192,7 @@ async def look_up(targets: dict, interval: float, fetchers: dict, on_batch, batc
         stats[f"{ck[1]}: looked up"] += 1
         if res is not None:
             stats["card found"] += 1
+            stats[f"{ck[1]}: card found"] += 1
         if p["raw"][CHECK_KEY]["beds_baths"]:
             stats["bedrooms and bathrooms now present"] += 1
             stats[f"{ck[1]}: bedrooms and bathrooms"] += 1
@@ -197,6 +206,7 @@ async def look_up(targets: dict, interval: float, fetchers: dict, on_batch, batc
 
 
 def main(argv=None) -> int:
+    sys.stdout.reconfigure(line_buffering=True)      # progress visible in a redirected log
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--max-rows", type=int, default=800, help="rows looked up this run")
     ap.add_argument("--sample", type=int, default=0, help="look up this many rows and write nothing")
