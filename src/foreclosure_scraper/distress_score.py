@@ -57,7 +57,7 @@ import structlog
 
 from .mailing_shape import mailing_dict
 from .models import Listing
-from .name_normalize import party_middle_verdict
+from .name_normalize import caption_case_agrees, party_middle_verdict
 from .enrichment_equity import (
     equity_is_evidenced, is_countable_debt, valuation_ran_without_arv,
 )
@@ -245,15 +245,21 @@ def _divorce_signal(r: dict, today: Optional[date] = None, owner_name: Optional[
     dv = r.get("divorce")
     if not isinstance(dv, dict) or not dv.get("case_count"):
         return None
-    if party_middle_verdict(
-            owner_name, [c.get("parties") for c in (dv.get("cases") or []) if isinstance(c, dict)]) != "agrees":
+    cases = [c for c in (dv.get("cases") or []) if isinstance(c, dict)]
+    all_parties = [c.get("parties") for c in cases]
+    if party_middle_verdict(owner_name, all_parties) != "agrees":
         return None
     newest: Optional[date] = None
-    for c in dv.get("cases") or []:
-        if not isinstance(c, dict):
-            continue
+    for c in cases:
         role = str(c.get("role") or "").strip().lower()
         if role and role not in _DIVORCE_PARTY_ROLES:
+            continue
+        # Fixed 2026-12-22: the date used to come from the newest case of ANY person on the
+        # row. A common-name owner carries other people's cases too, so someone else's recent
+        # divorce dated the signal (370 of 2,370 scoring rows). Only the owner's own case
+        # counts: see name_normalize.caption_case_agrees, which also refuses an initial-only
+        # agreement when the row's cases name several people.
+        if not caption_case_agrees(owner_name, c.get("parties"), all_parties):
             continue
         # to_date reads ISO and the US MM/DD/YYYY form the NC eCourts hits carry; the
         # ISO-only parse that stood here scored every NC hit 0 without saying so (F6).

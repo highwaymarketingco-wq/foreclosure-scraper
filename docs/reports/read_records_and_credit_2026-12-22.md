@@ -1,5 +1,17 @@
 # Credit that rests on proof of a read, 2026-12-22
 
+## Three decisions for the owner (nothing below is applied)
+
+| Decision | Rows affected | Left with no signal at all | Recommended setting |
+|---|---|---|---|
+| Prison and jail matches need a second agreeing field | 35,341 lose the signal | 5,232 | Adopt. Every one rests on first and last name only; 0 of 14 read by hand were usable, and all 10 read that the rule keeps were real. |
+| Divorce must be filed after the owner acquired the property, and recently | 615 lose it with the after-acquisition rule alone; 908 with a 5-year limit added; 1,179 with 3 years; 1,320 with 2 years (of 1,795 scoring now) | 1 (5 years) to 4 (2 or 3 years) | After acquisition plus 5 years. The scorer already gives a filing within 3 years twice the weight of an older one, so a 5-year limit removes stale events without discarding recent ones. |
+| Relabel Greenville and Greenwood current-year tax rows as "bill not yet due" | 259,869 marked; 89,431 Greenville rows go WARM to COLD | 250,954 | Relabel now, re-check after January 16, 2027 and restore the ones still unpaid. Needs the new type added first (five small changes, listed below). |
+
+Already fixed, not a decision: the divorce signal took its date from any case on the row (see
+"Divorce date fix" at the end).
+
+
 ## Decision for the owner: the Greenville unpaid-tax rows (06:30 UTC)
 
 220,842 board rows (22% of the board) came from one county layer that listed parcels which had
@@ -500,7 +512,7 @@ not changed how either is scored.
 
 ---
 
-# Follow-up (09:10 UTC): VM balances, name-only matches board-wide, relabel examples
+# Follow-up: VM balances, name-only matches board-wide, relabel examples
 
 ## Greenwood balances on VM1 and VM3
 
@@ -638,3 +650,50 @@ What the "tax_bill_not_due" type needs so it does not appear under tax liens (no
 
 The row's identity key does not include the type, so a retype can go through the normal patch
 path. Still no apply step in the tool.
+
+---
+
+# Divorce date fix (applied to the scorer)
+
+**Bug:** the divorce signal checked whether any case on the row agreed on middle name, then
+used the newest filing date of any case on the row, including other people's.
+
+**Fix** (`distress_score._divorce_signal`, `name_normalize.caption_case_agrees`):
+
+- The date now comes only from a case that is the owner's own.
+- When a row's cases name more than one person with the owner's first and last name, a
+  matching initial is no longer enough. The case counts only if the owner's full middle name
+  equals the party's, or both sides of the case are named in the owner string (the two
+  co-owners divorcing each other).
+
+Tests: `tests/test_divorce_signal_own_case_date.py` (5). The first one fails under the old
+behaviour (checked).
+
+| Central board | Rows |
+|---|---|
+| Scored a divorce before | 2,392 |
+| Score a divorce after | 1,795 |
+| Lost: another person's case supplied the date | 372 |
+| Lost: several people on the row and only an initial agreed | 225 |
+| Gained | 0 |
+| Lost and now have no signal at all | 4 |
+
+The second group is larger than the single case that prompted it. Some of those 225 are
+probably the right person (an initial agreeing on a case that names the same surname as the
+owner), so that rule trades a few real matches for removing the wrong ones.
+
+Two limits:
+
+- This changes what the scorer computes. The tier and signals already stored on those 597
+  rows stay as they are until the rows are next re-scored; the full pipeline that does that
+  has not run since October.
+- The South Carolina divorce enricher makes the same any-case check when it stamps a row. I
+  have not changed it.
+
+# Coverage lanes (VM3)
+
+| Lane | Since | Result |
+|---|---|---|
+| Statewide parcel-layer fill (NC) | restart at 06:40 UTC, 9 passes | 4,050 rows screened and saved: 2,538 deed references, 1,764 legal descriptions, 68 assessed values, 3 acreages |
+| Assessor-card bedrooms (Rutherford) | start, 8 runs | 6,400 cards looked up, 3,241 rows gained bedrooms and bathrooms, 7,635 rows saved in all; 3,535 targets left |
+| Jail rosters with cross-county comparison | 6 passes | 138 new booking names compared against 688,748 owner rows; 7 rows saved from them; 2 to 8 rows updated per ordinary pass; read records held for 223 counties |

@@ -36,7 +36,7 @@ BOTH readings; a comma ('LAST, FIRST') is unambiguous and returns one.
 from __future__ import annotations
 
 import re
-from typing import NamedTuple, Optional
+from typing import NamedTuple, Optional, Any
 
 # Corporate / fiduciary markers. Presence of any of these makes the name an
 # ENTITY (matched by exact token-set equality, never by surname position).
@@ -355,6 +355,66 @@ def debtor_middle_verdict(owner: Optional[str], debtor_strings) -> str:
     before the shared positional check in `_party_split_verdict` fixes both.
     """
     return _party_split_verdict(owner, debtor_strings, _AND_SPLIT_RE)
+
+
+def _person_tokens(side: Any) -> list[str]:
+    return [t for t in re.sub(r"[^A-Za-z ]", " ", str(side or "")).upper().split() if t not in _FL_SUFFIXES]
+
+
+def owner_full_middle(owner: Optional[str]) -> str:
+    """The first-named owner's whole middle token ('CARROLL', or 'C' when the roll gives only an
+    initial, or ''). Same reading of the two board conventions as `owner_last_first_middle`."""
+    if not owner:
+        return ""
+    raw = re.split(r"[;]|<br\s*/?>", str(owner), maxsplit=1)[0]
+    raw = _FL_COUPLE.split(raw, maxsplit=1)[0]
+    if "," in raw:
+        toks = _person_tokens(raw.partition(",")[2])
+        return toks[1] if len(toks) > 1 else ""
+    toks = _person_tokens(raw)
+    if len(toks) < 3:
+        return ""
+    return toks[1] if re.search(r"[a-z]", raw) else toks[2]
+
+
+def _middles_compatible(a: str, b: str) -> bool:
+    """Could two middle tokens belong to one person? An initial fits any name it starts."""
+    if not a or not b:
+        return True
+    return a == b or (len(a) == 1 and b.startswith(a)) or (len(b) == 1 and a.startswith(b))
+
+
+def caption_case_agrees(owner: Optional[str], parties: Any, all_parties) -> bool:
+    """Is THIS court caption ('X vs. Y') the owner's own case, judged with every caption on the
+    row in view?
+
+    It must first agree on the middle initial (`party_middle_verdict`). Then, when the row's
+    captions name MORE THAN ONE person with the owner's first and last name (their middle names
+    cannot all belong to one person), an initial is not enough, because it fits several of
+    them: the caption counts only if the owner's FULL middle name equals the party's, or both
+    sides of the caption are named in the owner string (the two co-owners divorcing each
+    other). Measured 2026-12-22: an owner 'LOPEZ JOSE A ...' carried five different Jose
+    Lopezes' cases and three of them 'agreed' on the initial A."""
+    if party_middle_verdict(owner, [parties]) != "agrees":
+        return False
+    parts = owner_last_first_middle(owner)
+    last, first, _mid = parts
+    middles: list[str] = []
+    for ps in all_parties or ():
+        for side in _VS_SPLIT_RE.split(str(ps or "")):
+            t = _person_tokens(side)
+            if len(t) > 2 and t[0] == first and t[-1] == last:
+                middles.append(t[1])
+    several = any(not _middles_compatible(a, b) for i, a in enumerate(middles) for b in middles[i + 1:])
+    if not several:
+        return True
+    sides = [_person_tokens(x) for x in _VS_SPLIT_RE.split(str(parties or ""))]
+    full = owner_full_middle(owner)
+    if len(full) > 1 and any(len(t) > 2 and t[0] == first and t[-1] == last and t[1] == full for t in sides):
+        return True
+    own = set(_person_tokens(owner))
+    named = [t for t in sides if len(t) >= 2 and t[0] in own and t[-1] in own]
+    return len(sides) == 2 and len(named) == 2 and sides[0][0] != sides[1][0]
 
 
 def party_middle_conflict(owner: Optional[str], party_strings) -> bool:
