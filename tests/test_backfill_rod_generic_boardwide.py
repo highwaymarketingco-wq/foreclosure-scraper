@@ -64,6 +64,29 @@ def test_eligible_rows_respects_limit(monkeypatch, tmp_path):
     assert len(rows) == 1
 
 
+def test_family_counties_restricts_nc_cchs_classic_to_surry():
+    # real ROD_CONFIG, no monkeypatch: Orange and Stanly stay off this driver (Hermes's
+    # lane) even though ROD_CONFIG lists all three under nc_cchs_classic.
+    counties = mod.family_counties("nc_cchs_classic")
+    assert counties == ["Surry"]
+
+
+def test_family_counties_is_unrestricted_for_a_family_with_no_entry():
+    assert "RESTRICTED_COUNTIES" in dir(mod)
+    assert "nc_cott_v4" not in mod.RESTRICTED_COUNTIES
+
+
+def test_wall_labels_nc_cchs_classic_blocked_for_plain_http_others_walled():
+    assert mod.WALL_LABELS.get("nc_cchs_classic") == "blocked for plain HTTP"
+    assert mod.WALL_LABELS.get("nc_cott_v4", "walled") == "walled"
+    assert mod.WALL_LABELS.get("nc_lookup", "walled") == "walled"
+    assert mod.WALL_LABELS.get("nc_tyler", "walled") == "walled"
+
+
+def test_cleared_families_includes_nc_cchs_classic_with_its_env_flag():
+    assert mod.CLEARED_FAMILIES["nc_cchs_classic"] == "FORECLOSURE_NC_CCHS_CLASSIC_ROD"
+
+
 def test_main_family_flag_refuses_a_paused_family(monkeypatch, tmp_path, capsys):
     state_path = tmp_path / "state.json"
     ws.record_walls(state_path, "nc_cott_v4", ["A"])

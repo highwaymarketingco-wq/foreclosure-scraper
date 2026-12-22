@@ -1,8 +1,20 @@
 #!/usr/bin/env python3
 """Board-wide raw['rod'] production for the NC ROD platform families that the owner's
 2026-12-21 investigation found genuinely CAPTCHA/login-free on a real 30-row live sample:
-nc_cott_v4, nc_lookup, nc_tyler. (nc_ors held pending a bigger clean sample; nc_cchs_classic
-held -- Orange is genuinely walled today, going to the Hermes lane instead.)
+nc_cott_v4, nc_lookup, nc_tyler. nc_ors held pending a bigger clean sample. nc_cchs_classic is
+cleared too, as of 2026-12-22, but ONLY for Surry -- Hermes's probe
+(docs/reports/2026-12-22_nc_cchs_classic_probe.md) found Orange and Stanly's "wall" was never
+a real anti-bot wall, just this family's plain-requests session failing a TLS fingerprint
+check (Orange) or a moved/Cloudflare-fronted host (Stanly); Surry was 10/10 over plain HTTP,
+genuinely clean. Orange needs a curl_cffi-impersonating session and Stanly a browser-minted
+token -- both Hermes's lane (queued), so RESTRICTED_COUNTIES below keeps this driver off them
+even though ROD_CONFIG lists all three under nc_cchs_classic.
+
+WALL LABELING. Because nc_cchs_classic's "wall" on Orange/Stanly is really a client-fingerprint
+403, not a genuine CAPTCHA/anti-bot block, a wall event for this family is recorded with the
+label "blocked for plain HTTP" (WALL_LABELS below) instead of the generic "walled" the other
+three families use -- so scripts/rod_wall_state.py's bench/pause bookkeeping is unaffected, but
+anyone reading --status sees the real cause instead of a word that implies the wrong fix.
 
 WHY A NEW DRIVER, NOT JUST TURNING THE FLAG ON. enrichment_generic_rod.enrich_generic_rod()
 is wired into main.py's full pipeline, which has been dormant since October (merge_prior_board
@@ -29,10 +41,10 @@ being silently skipped for a field the row never had reason to carry.
 HOST SAFETY: scripts/rod_host_lock.py, keyed by vendor module name, held only around the
 chunk's real network call -- so scripts/backfill_rod_lien_priority_sweep.py's own loop (many
 of the same ROD_CONFIG counties, same hosts) never collides with this one. Only coordinates
-processes on the SAME machine; this is why every cleared family runs on this Mac, not split
-across VMs (see docs/HANDOFF.md item 141 -- VM1 is at 95% disk with 22 other processes
-running as of 2026-12-21, not a safe target for new work right now; there is no VM3 in this
-repo's infrastructure, only VM1 and VM2).
+processes on the SAME machine; every cleared family runs on this Mac for now (VM1 was at 95%
+disk with 22 other processes as of 2026-12-21, not a safe target; VM3 (docs/HANDOFF.md item
+146) is real and healthy and is the planned destination for nc_lookup once its 500-lookup
+hand-check passes -- see HANDOFF for the corrected VM count, three, not two).
 
 GENTLER THAN THE LIVE SAMPLE, PER OWNER DIRECTION 2026-12-21 (two of five families pushed
 back on a 30-row sample):
@@ -99,19 +111,37 @@ from foreclosure_scraper.web_artifact import (  # noqa: E402
     _APPEND_SIG_FIELDS, board_lock, board_patch_size_state, patch_existing_rows,
 )
 
-#: Cleared 2026-12-21 (clean 30-row live sample, zero walls/errors). nc_ors and
-#: nc_cchs_classic are deliberately left out -- see the module docstring.
+#: Cleared 2026-12-21 (clean 30-row live sample, zero walls/errors); nc_cchs_classic added
+#: 2026-12-22, Surry only (see RESTRICTED_COUNTIES and the module docstring). nc_ors is
+#: deliberately left out, pending a bigger clean sample.
 CLEARED_FAMILIES = {
     "nc_cott_v4": "FORECLOSURE_NC_COTT_ROD",
     "nc_lookup": "FORECLOSURE_NC_LOOKUP_ROD",
     "nc_tyler": "FORECLOSURE_NC_TYLER_ROD",
+    "nc_cchs_classic": "FORECLOSURE_NC_CCHS_CLASSIC_ROD",
+}
+
+#: Families cleared for only a subset of their ROD_CONFIG counties. Orange and Stanly stay
+#: off this driver (Hermes's lane) even though ROD_CONFIG lists them under nc_cchs_classic too.
+RESTRICTED_COUNTIES: dict[str, set[str]] = {
+    "nc_cchs_classic": {"Surry"},
+}
+
+#: A wall event's label in rod_wall_state, per family; "walled" (the implied default) for
+#: everything except nc_cchs_classic, whose wall is a client-fingerprint 403, not a real one.
+WALL_LABELS: dict[str, str] = {
+    "nc_cchs_classic": "blocked for plain HTTP",
 }
 
 _WALLED_RE = re.compile(r"nc_rod\.walled\b.*?\bcounty=(\S+)")
 
 
 def family_counties(family: str) -> list[str]:
-    return [c for (s, c), v in ROD_CONFIG.items() if s == "NC" and v[0] == family]
+    counties = [c for (s, c), v in ROD_CONFIG.items() if s == "NC" and v[0] == family]
+    restrict = RESTRICTED_COUNTIES.get(family)
+    if restrict is not None:
+        counties = [c for c in counties if c in restrict]
+    return counties
 
 
 def eligible_rows(docs_dir: Path, family: str, limit: int,
@@ -200,7 +230,11 @@ def main() -> int:
         families = [args.family] if args.family else sorted(CLEARED_FAMILIES)
         for family in families:
             st = wall_state.status(STATE_PATH, family)
-            print(f"  {family}: benched={sorted(st['benched_counties'])} "
+            benched = sorted(st["benched_counties"])
+            labels = st["benched_labels"]
+            benched_str = [f"{c} ({labels[c]})" if labels.get(c, "walled") != "walled" else c
+                           for c in benched]
+            print(f"  {family}: benched={benched_str} "
                   f"family_paused_until={st['family_paused_until']} "
                   f"lookups_done={st['lookups_done']} checkpoint={st['checkpoint']}")
         return 0
@@ -272,8 +306,9 @@ def main() -> int:
 
     walled_counties = sorted(set(_WALLED_RE.findall(buf.getvalue())))
     if walled_counties:
-        wr = wall_state.record_walls(STATE_PATH, family, walled_counties)
-        print(f"{family}: walled this pass: {walled_counties} "
+        label = WALL_LABELS.get(family, "walled")
+        wr = wall_state.record_walls(STATE_PATH, family, walled_counties, label=label)
+        print(f"{family}: {label} this pass: {walled_counties} "
               f"(24h strikes={wr['strikes_24h']}, family_paused={wr['family_paused']})")
         if wr["family_paused"]:
             print(f"FAMILY PAUSED: {family} hit {wr['strikes_24h']} walled counties in 24h.")

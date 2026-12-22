@@ -27,6 +27,34 @@ def test_record_walls_benches_the_county_for_24h(tmp_path):
     assert "Guilford" in st["benched_counties"]
 
 
+def test_record_walls_defaults_to_the_walled_label(tmp_path):
+    state_path = tmp_path / "state.json"
+    ws.record_walls(state_path, "nc_tyler", ["Durham"])
+    st = ws.status(state_path, "nc_tyler")
+    assert st["benched_labels"]["Durham"] == "walled"
+
+
+def test_record_walls_stores_a_custom_label_per_county(tmp_path):
+    state_path = tmp_path / "state.json"
+    ws.record_walls(state_path, "nc_cchs_classic", ["Surry"], label="blocked for plain HTTP")
+    st = ws.status(state_path, "nc_cchs_classic")
+    assert st["benched_labels"]["Surry"] == "blocked for plain HTTP"
+
+
+def test_a_pre_existing_state_file_without_wall_labels_still_loads(tmp_path):
+    """A state file written before wall_labels existed (just walled_counties/family_walls_24h/
+    etc.) must not crash status() -- _load() backfills the missing key."""
+    import json
+
+    state_path = tmp_path / "state.json"
+    state_path.write_text(json.dumps({
+        "walled_counties": {}, "family_walls_24h": {}, "family_paused_until": {},
+        "lookups_done": {}, "checkpoint": {},
+    }))
+    st = ws.status(state_path, "nc_tyler")
+    assert st["benched_labels"] == {}
+
+
 def test_three_walled_counties_in_24h_pauses_the_whole_family(tmp_path):
     state_path = tmp_path / "state.json"
     ws.record_walls(state_path, "nc_cchs_classic", ["Orange"])

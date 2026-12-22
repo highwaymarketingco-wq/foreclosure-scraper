@@ -1,15 +1,19 @@
 #!/bin/sh
 # Detached resumable raw['rod'] production loop for the NC ROD families cleared 2026-12-21
-# (nc_cott_v4, nc_lookup, nc_tyler). Stop: touch var/rod_generic_boardwide_loop.stop
-# (or kill $(cat var/rod_generic_boardwide_loop.pid)). Expires 2026-12-28.
+# (nc_cott_v4, nc_lookup, nc_tyler) plus nc_cchs_classic restricted to Surry, cleared
+# 2026-12-22 per Hermes's probe (docs/reports/2026-12-22_nc_cchs_classic_probe.md; Orange and
+# Stanly stay off this driver -- see RESTRICTED_COUNTIES in the CLI itself). Stop: touch
+# var/rod_generic_boardwide_loop.stop (or kill $(cat var/rod_generic_boardwide_loop.pid)).
+# Expires 2026-12-28.
 #
-# Runs all three families IN SEQUENCE on this one machine -- not the owner's original
-# 3-machine/3-stream ask, by deliberate, explained deviation: there is no VM3 in this repo's
-# infrastructure (only VM1 and VM2), and VM1 was at 95% disk with 22 other processes running
-# when checked 2026-12-21, not a safe target for new work. The owner's own fallback
-# ("if scp deployment needs more than the driver and its imports, run that family on the Mac
-# instead, serially") applies to all three, since a real deployment needs the whole repo plus
-# a board copy, not just the driver file.
+# Runs every family IN SEQUENCE on this one machine -- not the owner's original 3-machine/
+# 3-stream ask, by deliberate, explained deviation: VM1 was at 95% disk with 22 other
+# processes running when checked 2026-12-21, not a safe target for new work; VM3 is real and
+# healthy (docs/HANDOFF.md item 146) but is reserved for the planned nc_lookup migration, not
+# a second concurrent stream of this same loop. The owner's own fallback ("if scp deployment
+# needs more than the driver and its imports, run that family on the Mac instead, serially")
+# applies here, since a real deployment needs the whole repo plus a board copy, not just the
+# driver file.
 #
 # Each round calls scripts/backfill_rod_generic_boardwide.py --family <f> once per family:
 #   exit 0  -- processed a chunk (or nothing eligible this specific pass); move to next family.
@@ -22,7 +26,7 @@ CLI=scripts/backfill_rod_generic_boardwide.py
 LOG=logs/rod_generic_boardwide/loop.log
 STOP=var/rod_generic_boardwide_loop.stop
 EXPIRY=1798502400   # 2026-12-28 00:00 EST approx, same as the lien_priority sweep loop
-FAMILIES="nc_cott_v4 nc_lookup nc_tyler"
+FAMILIES="nc_cott_v4 nc_lookup nc_tyler nc_cchs_classic"
 mkdir -p var "$(dirname "$LOG")"
 echo $$ > var/rod_generic_boardwide_loop.pid
 trap 'rm -f var/rod_generic_boardwide_loop.pid' EXIT
