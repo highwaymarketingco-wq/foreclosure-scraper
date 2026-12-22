@@ -168,6 +168,26 @@ _CLOSED_AUCTION_STATUSES = {"cancelled", "dismissed", "redeemed", "completed", "
 # lost" without growing raw without bound on a row that flips a field every run.
 _VOLATILE_HISTORY_CAP = 5
 
+# Raw sub-blocks that carry volatile facts at LEAF granularity, not as a top-level
+# Listing field -- current_bid (raw['upset_bid']) and the owed amount/unpaid years
+# (raw['tax_owed']) have no top-level field at all, only these. _deep_merge_dict's
+# generic "b wins on leaf collision" is backwards for them in board_persist.py's
+# dominant fresh.merge(prior) call (self=fresh=a, other=prior=b): PRIOR's leaf value
+# wins whenever BOTH sides set it, so a current_bid that only ever appears inside this
+# block is frozen the same way a top-level field used to be. 2026-12-22 (Iredell row):
+# current_bid stuck at 23,100 while the live source already showed 25,000.
+#
+# Fixed as a LEAF-level recency correction, same-source only, applied AFTER the
+# generic _deep_merge_dict below -- not a whole-block replace: nc_upset_bids.py's own
+# _fold() merges two SAME-RUN, same-source parses of one page (table shape + text-block
+# shape) where one side has a real minimum_upset_bid and the other only a derived
+# estimate; a whole-block swap would pick whichever side merge() treats as "self" and
+# silently drop the other side's only-this-side key entirely
+# (test_fold_drops_the_derived_estimate_once_a_real_one_arrives caught exactly that).
+# _deep_merge_dict already fills in a key missing on one side correctly; only a key
+# BOTH sides set to a DIFFERING value needs recency, not a blind "other wins".
+_VOLATILE_RAW_BLOCKS = {"upset_bid", "tax_owed"}
+
 
 def _stash_volatile_history(out: "Listing", field_name: str, old_value) -> None:
     """Record a volatile field's about-to-be-superseded value so a bad newer read (a
@@ -563,6 +583,30 @@ class Listing(BaseModel):
         # otherwise overwrite anything written into out.raw during the field loop).
         for field_name, old_value in superseded:
             _stash_volatile_history(out, field_name, old_value)
+
+        # Volatile RAW blocks (same-source only): correct only the LEAVES both sides
+        # set to a DIFFERING value, using recency -- see _VOLATILE_RAW_BLOCKS above.
+        # A leaf present on only one side was already filled in correctly by the
+        # generic deep merge above; this only overrides a genuine same-source conflict.
+        if same_source_volatile:
+            newer_li, older_li = (
+                (self, other) if self.last_seen >= other.last_seen else (other, self))
+            newer_raw = newer_li.raw if isinstance(newer_li.raw, dict) else {}
+            older_raw = older_li.raw if isinstance(older_li.raw, dict) else {}
+            for block_key in _VOLATILE_RAW_BLOCKS:
+                newer_block = newer_raw.get(block_key)
+                older_block = older_raw.get(block_key)
+                if not (isinstance(newer_block, dict) and isinstance(older_block, dict)):
+                    continue  # nothing to reconcile -- one side has no block at all
+                out_block = out.raw.get(block_key)
+                if not isinstance(out_block, dict):
+                    continue
+                for leaf_key in set(newer_block) | set(older_block):
+                    newer_val, older_val = newer_block.get(leaf_key), older_block.get(leaf_key)
+                    if newer_val is None or older_val is None or newer_val == older_val:
+                        continue  # one side silent on this leaf, or they agree: no conflict
+                    _stash_volatile_history(out, f"raw:{block_key}:{leaf_key}", older_val)
+                    out_block[leaf_key] = newer_val
 
         # Re-apply the ARV trust gate to whatever survived the merge. _deep_merge_dict
         # unions DICT KEYS: it can overwrite or add a key either side names, but a key

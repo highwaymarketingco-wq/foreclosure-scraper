@@ -417,6 +417,84 @@ def test_volatile_field_history_is_capped():
     assert len(row.raw["_volatile_history"]["sale_date"]) <= 5
 
 
+# ---- volatile RAW blocks (2026-12-22 follow-up) ----
+#
+# current_bid and the owed-amount/unpaid-years fields have NO top-level Listing field
+# at all -- they live only inside raw['upset_bid'] / raw['tax_owed']. _deep_merge_dict's
+# generic "b wins on leaf collision" is backwards for these in board_persist.py's
+# dominant fresh.merge(prior) call (self=fresh=a, other=prior=b -- prior's leaf wins),
+# so they froze the same way a top-level field did. Real case: an Iredell row's
+# current_bid stuck at 23,100 while the live source already showed 25,000.
+
+def test_iredell_style_current_bid_updates_to_the_newer_scrape():
+    older = _li(source="zacchaeus", last_seen=datetime(2026, 12, 10),
+                raw={"upset_bid": {"current_bid": 23_100, "deadline_iso": "2026-12-20"}})
+    newer = _li(source="zacchaeus", last_seen=datetime(2026, 12, 16),
+                raw={"upset_bid": {"current_bid": 25_000, "deadline_iso": "2026-12-20"}})
+    # the bug's own mechanism: the STALE row ends up as `self` (board_persist.py's
+    # fresh.merge(prior) puts prior as `other`=b, whose leaf used to win)
+    merged = older.merge(newer)
+    assert merged.raw["upset_bid"]["current_bid"] == 25_000
+    merged2 = newer.merge(older)
+    assert merged2.raw["upset_bid"]["current_bid"] == 25_000
+
+
+def test_tax_owed_block_updates_to_the_newer_scrape():
+    older = _li(source="nc_ptscloud_delinquent_tax", last_seen=datetime(2026, 11, 1),
+                raw={"tax_owed": {"balance": 4_200.0, "year": 2024, "years_delinquent": 1}})
+    newer = _li(source="nc_ptscloud_delinquent_tax", last_seen=datetime(2026, 12, 16),
+                raw={"tax_owed": {"balance": 5_650.0, "year": 2025, "years_delinquent": 2}})
+    merged = older.merge(newer)
+    assert merged.raw["tax_owed"]["balance"] == 5_650.0
+    assert merged.raw["tax_owed"]["years_delinquent"] == 2
+
+
+def test_volatile_raw_block_requires_same_source():
+    """Cross-source: a different source's last_seen says nothing about whether IT
+    re-checked this block -- keep the existing fill-only (deep-merge leaf) behavior."""
+    self_row = _li(source="zacchaeus", last_seen=datetime(2026, 12, 10),
+                    raw={"upset_bid": {"current_bid": 23_100}})
+    other_row = _li(source="nc_upset_bids", last_seen=datetime(2026, 12, 16),
+                     raw={"upset_bid": {"current_bid": 99_999}})
+    merged = self_row.merge(other_row)
+    # unaffected by the atomic-block rule; falls through to _deep_merge_dict's own
+    # "other's leaf wins" behavior -- documented and tested separately.
+    assert merged.raw["upset_bid"]["current_bid"] == 99_999
+
+
+def test_volatile_raw_block_newer_missing_does_not_erase():
+    older = _li(source="zacchaeus", last_seen=datetime(2026, 12, 10),
+                raw={"upset_bid": {"current_bid": 23_100}})
+    newer_blank = _li(source="zacchaeus", last_seen=datetime(2026, 12, 16), raw={})
+    merged = older.merge(newer_blank)
+    assert merged.raw["upset_bid"]["current_bid"] == 23_100
+
+
+def test_volatile_raw_block_history_keeps_superseded_leaf():
+    older = _li(source="zacchaeus", last_seen=datetime(2026, 12, 10),
+                raw={"upset_bid": {"current_bid": 23_100}})
+    newer = _li(source="zacchaeus", last_seen=datetime(2026, 12, 16),
+                raw={"upset_bid": {"current_bid": 25_000}})
+    merged = older.merge(newer)
+    hist = merged.raw["_volatile_history"]["raw:upset_bid:current_bid"]
+    assert hist[-1]["value"] == 23_100
+
+
+def test_volatile_raw_block_other_side_only_leaf_is_filled_not_overridden():
+    """A leaf only ONE side sets at all (not a same-source conflict) is filled in by
+    the existing deep merge, same as before this fix -- e.g. nc_upset_bids.py's own
+    _fold() merges a table-shape parse (has the real minimum_upset_bid) with a
+    text-block parse of the SAME page (only a derived estimate) -- a whole-block swap
+    would silently drop whichever side merge() didn't pick as newer."""
+    has_real = _li(source="national.nc_upset_bids", last_seen=datetime(2026, 12, 10),
+                    raw={"upset_bid": {"minimum_upset_bid": 48_620.25}})
+    has_estimate_only = _li(source="national.nc_upset_bids", last_seen=datetime(2026, 12, 10),
+                             raw={"upset_bid": {"minimum_upset_bid_estimated": 50_000.0}})
+    merged = has_estimate_only.merge(has_real)
+    assert merged.raw["upset_bid"]["minimum_upset_bid"] == 48_620.25
+    assert merged.raw["upset_bid"]["minimum_upset_bid_estimated"] == 50_000.0
+
+
 def test_non_volatile_field_unaffected_by_recency():
     """owner_name is an identity-adjacent field, not in the volatile set -- it must
     keep first-non-null-wins regardless of last_seen, even same-source."""
