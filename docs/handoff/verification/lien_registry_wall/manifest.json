@@ -3,17 +3,17 @@
  "counts": {
   "confirmed": 0,
   "refuted": 0,
-  "rows": 36610,
+  "rows": 36660,
   "stale": 0,
   "unconfirmed": 0,
-  "wall": 36610
+  "wall": 36660
  },
- "generated_at": "2026-12-22T08:01:33Z",
+ "generated_at": "2026-12-22T08:33:20Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-22T08:01:30Z",
+  "at": "2026-12-22T08:33:17Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
@@ -24,82 +24,79 @@
    },
    "requests": {
     "devsvcs.gastonianc.gov": 232,
-    "gis.buncombecounty.org": 15,
+    "gis.buncombecounty.org": 19,
     "gis.gastoncountync.gov": 50,
-    "gis.lincolncountync.gov": 1,
-    "gis.morgantonnc.gov": 1,
-    "gis.rutherfordcountync.gov": 2,
-    "gisweb.hendersoncountync.gov": 5,
-    "laurenscountygis.org": 19,
-    "mapping.mitchellcountync.gov": 3,
-    "maps.spartanburgcounty.org": 1,
+    "gis.nhcgov.com": 6,
+    "gis.rutherfordcountync.gov": 10,
+    "gis.sumter-sc.com": 17,
+    "gisweb.hendersoncountync.gov": 7,
+    "laurenscountygis.org": 22,
     "portal-nc.tylertech.cloud": 40,
-    "registerofdeeds.buncombenc.gov": 10,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
     "roster:cherokee-so-sc.zuercherportal.com": 1,
-    "roster:guilfordcountysheriff.policetocitizen.com": 1,
     "roster:laurens-911-sc.zuercherportal.com": 1,
     "roster:legacyweb.randolphcountync.gov": 1,
     "roster:lexingtonsheriffsc.policetocitizen.com": 1,
     "roster:morgantonpdnc.policetocitizen.com": 1,
     "roster:oconee-so-sc.zuercherportal.com": 1,
     "roster:onlineservices.cabarruscounty.us": 1,
+    "roster:p2c.iredellcountync.gov": 1,
     "roster:pickens-so-sc.zuercherportal.com": 1,
     "roster:rowancountync.policetocitizen.com": 1,
     "roster:union-so-sc.zuercherportal.com": 1,
-    "services.nconemap.gov": 9,
-    "services1.arcgis.com": 94,
-    "services9.arcgis.com": 1,
+    "roster:webapp01.richmondnc.com": 1,
+    "services.nconemap.gov": 8,
+    "services1.arcgis.com": 92,
     "tax.buncombenc.gov": 2,
     "vt.ncsbe.gov": 9,
-    "www.courtlistener.com": 2
+    "www.courtlistener.com": 35
    }
   },
   "result": {
    "checked": 50,
    "wall": 50
   },
-  "seconds": 1087,
+  "seconds": 1173,
   "selection": {
    "applies": 66624,
-   "due_new": 29374,
-   "not_due_ttl": 37250
+   "due_new": 29324,
+   "not_due_ttl": 37300
   },
   "source": null,
   "tier": null
  },
- "rows": 36610,
+ "rows": 36660,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 8299297,
+   "bytes": 8308870,
    "file": "000.json",
-   "rows": 9268,
-   "sha256": "1996289fbb89e299418bd253b06932cca3a2669a856b7e1943716dca5c6a8db7"
+   "rows": 9279,
+   "sha256": "e47a15b1b74f31c684aaa5f74f18d1927a3fbdade7c6055f93c073d0def48fbd"
   },
   {
    "bucket": 1,
-   "bytes": 8261127,
+   "bytes": 8271660,
    "file": "001.json",
-   "rows": 9228,
-   "sha256": "366c73118de85a4b43946aa271f6b6960f06e60294f99ba4571fc31d3030f1af"
+   "rows": 9240,
+   "sha256": "7cdd69706ce70d3c9b03a1360cc14d04077e6937db6a69ede2694fef4678bfa1"
   },
   {
    "bucket": 2,
-   "bytes": 8012000,
+   "bytes": 8019985,
    "file": "002.json",
-   "rows": 8948,
-   "sha256": "7d5e4ecece110d81f433e6bed5dd7d510d5c8d9684633b0d49f94070fca418ce"
+   "rows": 8957,
+   "sha256": "7b8da5b788334c425e02cc3ae523eb6fa53699238325150ad8aa2f01ae4b5556"
   },
   {
    "bucket": 3,
-   "bytes": 8210988,
+   "bytes": 8226772,
    "file": "003.json",
-   "rows": 9166,
-   "sha256": "67cc9c5a4d5265c0af7ff3fc838de62df4aaeb325d106ddbffa0c12c7eee9e78"
+   "rows": 9184,
+   "sha256": "30a2e34fe8f21961883ad2e77b06864f55753e7d5840bc1ca781d5755acc8f8b"
   }
  ],
  "signal": "lien_registry_wall",
