@@ -461,8 +461,28 @@ async def fetch_bill_history(client: httpx.AsyncClient, map_no: str) -> dict:
 # orchestration
 # ---------------------------------------------------------------------------
 
+# A row the county's search answered with no bills at all. Without this stamp such a row
+# stayed a target and was queried again on every round and every later run (found
+# 2026-12-21 on VM1: the same rows at the head of every 1,500-query round).
+CHECK_KEY = "greenville_tax_check"
+_RECHECK_DAYS = int(os.environ.get("GREENVILLE_TAX_RECHECK_DAYS", "90"))
+
+
+def _checked_recently(li: Listing, now: Optional[datetime] = None) -> bool:
+    chk = li.raw.get(CHECK_KEY) if isinstance(li.raw, dict) else None
+    if not isinstance(chk, dict):
+        return False
+    try:
+        at = datetime.fromisoformat(str(chk.get("checked_at") or "").rstrip("Z"))
+    except ValueError:
+        return False
+    return ((now or datetime.utcnow()) - at).days < _RECHECK_DAYS
+
+
 def _already_done(li: Listing) -> bool:
-    return isinstance(li.raw, dict) and isinstance(li.raw.get(SOURCE_KEY), dict)
+    if isinstance(li.raw, dict) and isinstance(li.raw.get(SOURCE_KEY), dict):
+        return True
+    return _checked_recently(li)
 
 
 def _is_greenville_sc(li: Listing) -> bool:
@@ -528,6 +548,12 @@ async def enrich_greenville_tax(listings: Iterable[Listing]) -> dict[str, Any]:
                 bills = parsed.get("bills") or []
                 if not bills:
                     stats["not_found"] += 1
+                    if not isinstance(li.raw, dict):
+                        li.raw = {}
+                    li.raw[CHECK_KEY] = {
+                        "map_number": map_no, "result": "no_bills",
+                        "checked_at": datetime.utcnow().isoformat(timespec="seconds") + "Z",
+                    }
                     return
                 stats["found"] += 1
                 if not isinstance(li.raw, dict):

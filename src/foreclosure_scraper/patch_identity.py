@@ -99,18 +99,24 @@ def parse_shard(text: str | None) -> tuple[int, int] | None:
     return i, n
 
 
-def machine_shard(repo: Path, cli_value: str | None = None) -> tuple[int, int] | None:
-    """This machine's shard: the command line, else $BOARD_SHARD, else the one-line file
-    <repo>/var/board_shard. The file is per machine and not in git, so every way a lane is
-    launched on that machine (cron, a supervisor, by hand) gets the same part."""
+def machine_shard(repo: Path, cli_value: str | None = None,
+                  lane: str | None = None) -> tuple[int, int] | None:
+    """This machine's shard for `lane`: the command line, else $BOARD_SHARD, else the
+    one-line file <repo>/var/board_shard.<lane>, else <repo>/var/board_shard. The files are
+    per machine and not in git, so every way a lane is launched on that machine (cron, a
+    supervisor, by hand) gets the same part. Shards are per lane because each lane runs on
+    its own set of machines."""
     if cli_value:
         return parse_shard(cli_value)
     env = os.environ.get("BOARD_SHARD")
     if env:
         return parse_shard(env)
-    f = Path(repo) / "var" / "board_shard"
-    if f.is_file():
-        return parse_shard(f.read_text().splitlines()[0] if f.read_text().strip() else "")
+    names = ([f"board_shard.{lane}"] if lane else []) + ["board_shard"]
+    for name in names:
+        f = Path(repo) / "var" / name
+        if f.is_file():
+            lines = f.read_text().splitlines()
+            return parse_shard(lines[0] if lines else "")
     return None
 
 

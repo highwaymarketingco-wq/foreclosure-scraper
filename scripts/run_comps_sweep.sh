@@ -43,8 +43,16 @@ mkdir -p logs
 # bigger than any county already in this list and missing from it entirely until now.
 COUNTIES=("Greenville:SC" "Mecklenburg:NC" "Wake:NC" "Buncombe:NC" "York:SC" "Spartanburg:SC" "")
 
+# A machine whose comps sweep must not run (the central board already holds these rows, or
+# the source refuses this machine) carries var/stop_comps_sweep; the file's text says why.
+STOP_FILE="var/stop_comps_sweep"
+
 i=0
 while [ "$i" -lt "$ITERATIONS" ]; do
+  if [ -e "$STOP_FILE" ]; then
+    echo "=== $(date -u +%FT%TZ) run_comps_sweep.sh: $STOP_FILE present, not running: $(head -1 "$STOP_FILE") ===" >> "$LOG"
+    exit 0
+  fi
   idx=$(( i % ${#COUNTIES[@]} ))
   c="${COUNTIES[$idx]}"
   ts="$(date -u +%FT%TZ)"

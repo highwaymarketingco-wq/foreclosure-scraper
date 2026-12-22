@@ -110,6 +110,10 @@ def test_machine_shard_order_cli_then_env_then_file(tmp_path, monkeypatch):
     monkeypatch.setenv("BOARD_SHARD", "0/3")
     assert machine_shard(tmp_path) == (0, 3)
     assert machine_shard(tmp_path, "2/3") == (2, 3)
+    monkeypatch.delenv("BOARD_SHARD")
+    (tmp_path / "var" / "board_shard.gis_attrs").write_text("0/2\n")
+    assert machine_shard(tmp_path, lane="gis_attrs") == (0, 2)     # the lane's own file wins
+    assert machine_shard(tmp_path, lane="comps") == (1, 2)         # other lanes: the shared file
 
 
 def test_two_machines_never_take_the_same_gis_row(tmp_path):
@@ -132,3 +136,28 @@ def test_two_machines_never_take_the_same_gis_row(tmp_path):
     assert not (vm3 & done_by_vm1)
     # every row is either taken by one machine or was already done
     assert vm1 | vm3 | done_by_vm1 == set(KEYS)
+
+
+@pytest.mark.parametrize("script,marker,argv", [
+    ("backfill_incarceration.py", "backfill_incarceration_SC.idle", ["--state", "SC", "--allow-large"]),
+    ("backfill_bop_federal.py", "backfill_bop_federal.idle", ["--allow-large"]),
+    ("backfill_tax_aging.py", "backfill_tax_aging.idle", []),
+    ("backfill_qpaybill_multiyear_sweep.py", "backfill_qpaybill_multiyear_sweep.idle", ["--allow-large"]),
+])
+def test_a_resting_lane_exits_before_reading_the_board(tmp_path, monkeypatch, capsys,
+                                                       script, marker, argv):
+    """After an empty pass the loop's next runs must cost nothing: no board read, no lookup."""
+    spec = importlib.util.spec_from_file_location(
+        "resting_" + script[:-3], Path(__file__).resolve().parent.parent / "scripts" / script)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+
+    def boom(*_a, **_k):
+        raise AssertionError("a resting lane read the board")
+
+    monkeypatch.setattr(mod, "REPO", tmp_path)
+    monkeypatch.setattr(mod, "iter_board_rows", boom, raising=False)
+    mark_idle(tmp_path / "logs" / marker, idle=True)
+    monkeypatch.setattr("sys.argv", [script, *argv])
+    assert mod.main() == 0
+    assert "resting" in capsys.readouterr().out

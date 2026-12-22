@@ -180,7 +180,18 @@ def _county_key(rec: dict) -> tuple[str, str]:
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--rest-hours", type=float, default=12.0,
+                    help="after a pass that staged no patch, later runs exit at once for this "
+                         "many hours (0 = never rest). This pass only re-derives fields from "
+                         "data already on the board, so nothing changes until other lanes add "
+                         "tax data.")
     args = ap.parse_args()
+
+    from foreclosure_scraper.patch_identity import mark_idle, resting
+    idle_marker = REPO / "logs" / "backfill_tax_aging.idle"
+    if not args.dry_run and args.rest_hours > 0 and resting(idle_marker, args.rest_hours):
+        print(f"resting: the last pass staged no patch ({idle_marker.name})")
+        return 0
 
     from foreclosure_scraper.board_stream import iter_board_rows
     from foreclosure_scraper.enrichment_tax_owed import enrich_tax_owed
@@ -326,6 +337,7 @@ def main() -> int:
             _flush(force=True)
             print(f"\npatches staged: {len(patches):,} (dropped as dedupe_key collisions: "
                   f"{collisions:,}) | applied: {applied_total:,}")
+            mark_idle(idle_marker, idle=not patches)
     return 0
 
 

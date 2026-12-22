@@ -92,7 +92,16 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--allow-large", action="store_true")
+    ap.add_argument("--rest-hours", type=float, default=12.0,
+                    help="after a pass that staged no patch, later runs exit at once for this "
+                         "many hours (0 = never rest)")
     args = ap.parse_args()
+
+    from foreclosure_scraper.patch_identity import mark_idle, resting
+    idle_marker = REPO / "logs" / "backfill_qpaybill_multiyear_sweep.idle"
+    if not args.dry_run and args.rest_hours > 0 and resting(idle_marker, args.rest_hours):
+        print(f"resting: the last pass staged no patch ({idle_marker.name})")
+        return 0
 
     docs = REPO / "docs"
     candidates, before = _collect_candidates(docs)
@@ -103,6 +112,8 @@ def main() -> int:
               f"{dict(sorted(SHARED_WEAK_KEY_SKIPPED.items()))}")
     if not candidates:
         print("\nnothing to do.")
+        if not args.dry_run:
+            mark_idle(idle_marker, idle=True)
         return 0
 
     listings = list(candidates.values())
@@ -126,7 +137,9 @@ def main() -> int:
         return 0
     if not patches:
         print("\nnothing to do.")
+        mark_idle(idle_marker, idle=True)
         return 0
+    mark_idle(idle_marker, idle=False)
 
     size_state = board_patch_size_state(docs)
     _allow_large = args.allow_large or os.environ.get(

@@ -50,7 +50,7 @@ os.environ.setdefault("GREENVILLE_TAX", "1")
 
 from foreclosure_scraper.board_stream import iter_board_rows  # noqa: E402
 from foreclosure_scraper.enrichment_greenville_tax import (  # noqa: E402
-    SOURCE_KEY, enrich_greenville_tax,
+    CHECK_KEY, SOURCE_KEY, enrich_greenville_tax,
 )
 from foreclosure_scraper.models import Listing  # noqa: E402
 from foreclosure_scraper.web_artifact import BoardLockBusy, board_lock, patch_existing_rows  # noqa: E402
@@ -60,7 +60,7 @@ _LIGHT_FIELDS = ("state", "county", "parcel_id", "street_address", "zip_code",
 # tax_owed/multi_year_delinquent_tax are shared keys several county modules write to (not
 # exported as named constants from this module) -- same literal-string convention
 # enrichment_greenville_tax.py's own docstring uses to describe them.
-_WATCH_KEYS = (SOURCE_KEY, "tax_owed", "multi_year_delinquent_tax")
+_WATCH_KEYS = (SOURCE_KEY, CHECK_KEY, "tax_owed", "multi_year_delinquent_tax")
 
 
 def _dedupe_key(li) -> Optional[str]:
@@ -68,6 +68,12 @@ def _dedupe_key(li) -> Optional[str]:
         return li.dedupe_key()
     except Exception:  # noqa: BLE001 - a row too malformed to key is simply skipped
         return None
+
+
+def savable_rows(board: list, keys: list, key_counts: dict) -> list:
+    """The rows worth querying: a row with no key, or a key another Greenville row shares, is
+    dropped at staging below, so querying it only repeats on the next run."""
+    return [li for li, k in zip(board, keys) if k is not None and key_counts.get(k, 0) == 1]
 
 
 def main() -> int:
@@ -105,9 +111,14 @@ def main() -> int:
 
     print(f"Greenville/SC rows on board: {len(board):,}")
 
+    workable = savable_rows(board, keys, key_counts)
+    if len(workable) != len(board):
+        print(f"left out {len(board) - len(workable):,} rows that share a key or have none "
+              f"(their result could not be saved)")
+
     total_stats: dict = {}
     for rnd in range(args.rounds):
-        stats = asyncio.run(enrich_greenville_tax(board))
+        stats = asyncio.run(enrich_greenville_tax(workable))
         print(f"  round {rnd + 1}/{args.rounds}: {stats}")
         for k, v in stats.items():
             total_stats[k] = total_stats.get(k, 0) + v

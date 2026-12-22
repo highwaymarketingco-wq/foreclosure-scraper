@@ -111,14 +111,14 @@ def main() -> int:
     ap.add_argument("--shard", default=None,
                     help="'i/n': work only the rows whose key hashes to i modulo n, so copies "
                          "of this lane on other machines (each with its own board) never look "
-                         "up the same row. Default: $BOARD_SHARD, else the file var/board_shard, "
-                         "else every row.")
+                         "up the same row. Default: $BOARD_SHARD, else the file var/board_shard.gis_attrs, "
+                         "else every row. Applies to --max-rows runs.")
     ap.add_argument("--done-elsewhere", default=str(REPO / "var" / "gis_attrs_done_elsewhere.txt"),
                     help="file of dedupe keys, one per line, that another machine has already "
                          "queried; they are skipped here. Missing file = none.")
     args = ap.parse_args()
 
-    shard = machine_shard(REPO, args.shard)
+    shard = machine_shard(REPO, args.shard, lane="gis_attrs")
     done_elsewhere = load_key_file(args.done_elsewhere)
     print(f"shard: {'%d/%d' % shard if shard else 'none (every row)'}; "
           f"rows another machine already queried: {len(done_elsewhere):,}")
