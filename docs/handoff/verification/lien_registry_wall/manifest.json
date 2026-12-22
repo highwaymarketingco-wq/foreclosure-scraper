@@ -3,17 +3,17 @@
  "counts": {
   "confirmed": 0,
   "refuted": 0,
-  "rows": 36660,
+  "rows": 36710,
   "stale": 0,
   "unconfirmed": 0,
-  "wall": 36660
+  "wall": 36710
  },
- "generated_at": "2026-12-22T08:33:20Z",
+ "generated_at": "2026-12-22T09:13:14Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-22T08:33:17Z",
+  "at": "2026-12-22T09:13:11Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
@@ -24,79 +24,83 @@
    },
    "requests": {
     "devsvcs.gastonianc.gov": 232,
-    "gis.buncombecounty.org": 19,
+    "gis.berkeleycountysc.gov": 15,
+    "gis.buncombecounty.org": 89,
     "gis.gastoncountync.gov": 50,
-    "gis.nhcgov.com": 6,
-    "gis.rutherfordcountync.gov": 10,
-    "gis.sumter-sc.com": 17,
-    "gisweb.hendersoncountync.gov": 7,
-    "laurenscountygis.org": 22,
-    "portal-nc.tylertech.cloud": 40,
+    "gis.rutherfordcountync.gov": 2,
+    "gis.sumter-sc.com": 13,
+    "gisweb.hendersoncountync.gov": 2,
+    "laurenscountygis.org": 1,
+    "meckgis.mecklenburgcountync.gov": 31,
+    "portal-nc.tylertech.cloud": 42,
+    "registerofdeeds.buncombenc.gov": 128,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
     "roster:cherokee-so-sc.zuercherportal.com": 1,
+    "roster:inmatesinjail.yorkcountygov.com": 1,
     "roster:laurens-911-sc.zuercherportal.com": 1,
     "roster:legacyweb.randolphcountync.gov": 1,
     "roster:lexingtonsheriffsc.policetocitizen.com": 1,
     "roster:morgantonpdnc.policetocitizen.com": 1,
     "roster:oconee-so-sc.zuercherportal.com": 1,
     "roster:onlineservices.cabarruscounty.us": 1,
-    "roster:p2c.iredellcountync.gov": 1,
     "roster:pickens-so-sc.zuercherportal.com": 1,
     "roster:rowancountync.policetocitizen.com": 1,
     "roster:union-so-sc.zuercherportal.com": 1,
-    "roster:webapp01.richmondnc.com": 1,
-    "services.nconemap.gov": 8,
-    "services1.arcgis.com": 92,
+    "roster:www.horrycountysc.gov": 1,
+    "roster:www2.co.davidson.nc.us": 1,
+    "services.nconemap.gov": 9,
+    "services1.arcgis.com": 45,
+    "services8.arcgis.com": 47,
     "tax.buncombenc.gov": 2,
-    "vt.ncsbe.gov": 9,
-    "www.courtlistener.com": 35
+    "vt.ncsbe.gov": 174,
+    "www.courtlistener.com": 2
    }
   },
   "result": {
    "checked": 50,
    "wall": 50
   },
-  "seconds": 1173,
+  "seconds": 1785,
   "selection": {
    "applies": 66624,
-   "due_new": 29324,
-   "not_due_ttl": 37300
+   "due_new": 29274,
+   "not_due_ttl": 37350
   },
   "source": null,
   "tier": null
  },
- "rows": 36660,
+ "rows": 36710,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 8308870,
+   "bytes": 8324029,
    "file": "000.json",
-   "rows": 9279,
-   "sha256": "e47a15b1b74f31c684aaa5f74f18d1927a3fbdade7c6055f93c073d0def48fbd"
+   "rows": 9296,
+   "sha256": "e922c0e2b8868169acbfaa643199b7c6f23349f80852f0e32e7661270e94c011"
   },
   {
    "bucket": 1,
-   "bytes": 8271660,
+   "bytes": 8282359,
    "file": "001.json",
-   "rows": 9240,
-   "sha256": "7cdd69706ce70d3c9b03a1360cc14d04077e6937db6a69ede2694fef4678bfa1"
+   "rows": 9252,
+   "sha256": "7b371ebb3167258e0572f8feebe66dc5ffc9d98e0ca975c97188d1240f731179"
   },
   {
    "bucket": 2,
-   "bytes": 8019985,
+   "bytes": 8031599,
    "file": "002.json",
-   "rows": 8957,
-   "sha256": "7b8da5b788334c425e02cc3ae523eb6fa53699238325150ad8aa2f01ae4b5556"
+   "rows": 8970,
+   "sha256": "b145a426ad6e50eee49d434a43080db9cef31ccfabb2a082106f0500dac38b8c"
   },
   {
    "bucket": 3,
-   "bytes": 8226772,
+   "bytes": 8233994,
    "file": "003.json",
-   "rows": 9184,
-   "sha256": "30a2e34fe8f21961883ad2e77b06864f55753e7d5840bc1ca781d5755acc8f8b"
+   "rows": 9192,
+   "sha256": "16fe72f0a580bbe4b9da4c1275dce7cdceaf858d135eaa39350d92c958ba412f"
   }
  ],
  "signal": "lien_registry_wall",
