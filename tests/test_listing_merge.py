@@ -314,3 +314,115 @@ def test_merge_regate_no_equity_key_is_a_noop():
             street_address="1 Main St", raw={"calc": _contradicted_calc()})
     merged = a.merge(b)
     assert "equity" not in merged.raw or merged.raw["equity"] is None
+
+
+# ---- volatile-field recency (2026-12-22) ----
+#
+# Pre-fix: the generic field loop only ever asked "null or not" -- once a volatile
+# fact (sale_date, a deadline, a bid, status) was set once by ANY merge, a later,
+# genuinely different value for that field could never win, because the field was
+# already non-null. Real case: Guilford parcel 92526, source zacchaeus --
+# first_seen 2026-09-15, last_seen 2026-12-16, sale_date stuck at 10/19 through a
+# 12/16 re-scrape that actually read 10/7 off the live source, because
+# scripts/ingest_lawfirms_zacchaeus_finkel.py's `dedupe(target_rows + new_rows)`
+# put the stale existing row first, making it `self` in dedupe.py's two-live-rows
+# `a.merge(b)` fallback -- self's non-null sale_date could never be displaced.
+
+def test_guilford_92526_sale_date_updates_to_the_newer_scrape():
+    """The exact reported case: an older row (stale sale_date, earlier last_seen)
+    merged with a newer same-source row (updated sale_date, later last_seen) --
+    regardless of which one is `self` -- must end up with the NEWER date."""
+    old_scrape = _li(source="zacchaeus", parcel_id="92526", county="guilford", state="NC",
+                      first_seen=datetime(2026, 9, 15),
+                      last_seen=datetime(2026, 9, 15),
+                      sale_date=datetime(2026, 10, 19))
+    new_scrape = _li(source="zacchaeus", parcel_id="92526", county="guilford", state="NC",
+                      first_seen=datetime(2026, 9, 15),
+                      last_seen=datetime(2026, 12, 16),
+                      sale_date=datetime(2026, 10, 7))
+    # the bug's own mechanism: the STALE row ends up as `self`
+    merged = old_scrape.merge(new_scrape)
+    assert merged.sale_date == datetime(2026, 10, 7)
+    # order-independent: the newer row as `self` must also win (it already did
+    # pre-fix, since self's own non-null value was never displaced -- confirm the
+    # fix doesn't break that direction)
+    merged2 = new_scrape.merge(old_scrape)
+    assert merged2.sale_date == datetime(2026, 10, 7)
+
+
+def test_volatile_field_recency_requires_same_source():
+    """A different, unranked source's last_seen says nothing about whether IT
+    re-checked this field -- cross-source merges keep the existing fill-only rule
+    (self wins when non-null) rather than trusting an arbitrary other source."""
+    self_row = _li(source="zacchaeus", sale_date=datetime(2026, 10, 19),
+                    last_seen=datetime(2026, 9, 15))
+    other_row = _li(source="nc_upset_bids", sale_date=datetime(2026, 10, 7),
+                     last_seen=datetime(2026, 12, 16))
+    merged = self_row.merge(other_row)
+    assert merged.sale_date == datetime(2026, 10, 19)  # self kept, not overridden
+
+
+def test_volatile_field_newer_null_does_not_erase_older_value():
+    """A source that doesn't re-report a field every pass is not announcing
+    'it's gone' -- a later, null read must not erase an earlier real value."""
+    older = _li(source="zacchaeus", sale_date=datetime(2026, 10, 19),
+                last_seen=datetime(2026, 9, 15))
+    newer_blank = _li(source="zacchaeus", sale_date=None,
+                       last_seen=datetime(2026, 12, 16))
+    merged = older.merge(newer_blank)
+    assert merged.sale_date == datetime(2026, 10, 19)
+
+
+def test_volatile_field_newer_null_erases_when_closed():
+    """Exception: when the newer read explicitly reports the case closed, a null
+    sale_date genuinely means 'no longer applicable', not 'we forgot to check'."""
+    older = _li(source="zacchaeus", sale_date=datetime(2026, 10, 19),
+                last_seen=datetime(2026, 9, 15))
+    newer_closed = _li(source="zacchaeus", sale_date=None, auction_status="cancelled",
+                        last_seen=datetime(2026, 12, 16))
+    merged = older.merge(newer_closed)
+    assert merged.sale_date is None
+
+
+def test_volatile_field_non_terminal_status_does_not_erase():
+    """A status like 'postponed' is not terminal -- the sale can still happen, so
+    its date must survive a newer, null read."""
+    older = _li(source="zacchaeus", sale_date=datetime(2026, 10, 19),
+                last_seen=datetime(2026, 9, 15))
+    newer_postponed = _li(source="zacchaeus", sale_date=None, auction_status="postponed",
+                           last_seen=datetime(2026, 12, 16))
+    merged = older.merge(newer_postponed)
+    assert merged.sale_date == datetime(2026, 10, 19)
+
+
+def test_volatile_field_history_keeps_superseded_value():
+    """'nothing is lost': the superseded value lands in raw['_volatile_history']."""
+    old_scrape = _li(source="zacchaeus", sale_date=datetime(2026, 10, 19),
+                      last_seen=datetime(2026, 9, 15))
+    new_scrape = _li(source="zacchaeus", sale_date=datetime(2026, 10, 7),
+                      last_seen=datetime(2026, 12, 16))
+    merged = old_scrape.merge(new_scrape)
+    hist = merged.raw["_volatile_history"]["sale_date"]
+    assert hist[-1]["value"] == datetime(2026, 10, 19).isoformat()
+
+
+def test_volatile_field_history_is_capped():
+    """A field that flips every run does not grow raw without bound."""
+    row = _li(source="zacchaeus", sale_date=datetime(2026, 1, 1),
+              last_seen=datetime(2026, 1, 1))
+    for day in range(2, 10):
+        nxt = _li(source="zacchaeus", sale_date=datetime(2026, 1, day),
+                  last_seen=datetime(2026, 1, day))
+        row = row.merge(nxt)
+    assert len(row.raw["_volatile_history"]["sale_date"]) <= 5
+
+
+def test_non_volatile_field_unaffected_by_recency():
+    """owner_name is an identity-adjacent field, not in the volatile set -- it must
+    keep first-non-null-wins regardless of last_seen, even same-source."""
+    self_row = _li(source="zacchaeus", owner_name="Jane Doe",
+                    last_seen=datetime(2026, 9, 15))
+    newer_other = _li(source="zacchaeus", owner_name="John Smith",
+                       last_seen=datetime(2026, 12, 16))
+    merged = self_row.merge(newer_other)
+    assert merged.owner_name == "Jane Doe"  # unchanged: not a volatile field

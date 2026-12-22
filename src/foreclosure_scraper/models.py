@@ -139,6 +139,50 @@ def _normalize_parcel(parcel: str | None) -> str:
     return s
 
 
+# Fields a later observation can genuinely SUPERSEDE -- unlike an identity field
+# (parcel, address, owner-as-deeded), which must never flip just because two rows of
+# the same property merged in an inconvenient order. 2026-12-22 (Guilford parcel 92526,
+# source zacchaeus): sale_date stayed frozen at 10/19 -- the first value any scrape ever
+# wrote for this row, 2026-09-15 -- through a 2026-12-16 re-scrape that genuinely read
+# 10/7 off the live source, because the generic field loop below only ever asks
+# "null or not", never "which read is newer": once a volatile fact is set once, a
+# later DIFFERING value from the same source could never win, only a later NULL could
+# lose to it. Confirmed mechanism: scripts/ingest_lawfirms_zacchaeus_finkel.py calls
+# `dedupe(target_rows + new_rows)` -- the stale existing row comes first in that list,
+# so dedupe.py's own two-live-rows fallback (`a.merge(b)`) made it `self`, and self's
+# already-non-null sale_date can never be displaced by this method's existing rule.
+_VOLATILE_FIELDS = {
+    "sale_date", "upset_bid_deadline", "opening_bid", "auction_status",
+    "redemption_deadline",
+}
+
+# auction_status values (grep -rhoE 'auction_status\s*=\s*[\'"][a-z_]+[\'"]') that mean the
+# matter is genuinely over, not just "not reported this pass" -- the only case where a
+# newer NULL in another volatile field is allowed to erase an older value (a closed case's
+# sale_date going null means "no longer applicable", not "we forgot to check this time").
+# Deliberately conservative: a status like "bidding_closed" or "postponed" does not qualify
+# -- the sale can still happen, so its date must not be erased.
+_CLOSED_AUCTION_STATUSES = {"cancelled", "dismissed", "redeemed", "completed", "presumed_withdrawn"}
+
+# How many superseded values to keep per field in raw["_volatile_history"] -- "nothing is
+# lost" without growing raw without bound on a row that flips a field every run.
+_VOLATILE_HISTORY_CAP = 5
+
+
+def _stash_volatile_history(out: "Listing", field_name: str, old_value) -> None:
+    """Record a volatile field's about-to-be-superseded value so a bad newer read (a
+    parsing glitch, a source's own typo) is recoverable instead of silently gone."""
+    if old_value is None:
+        return
+    raw = out.raw if isinstance(out.raw, dict) else {}
+    entry = old_value.isoformat() if hasattr(old_value, "isoformat") else old_value
+    hist = raw.setdefault("_volatile_history", {}).setdefault(field_name, [])
+    if not hist or hist[-1].get("value") != entry:
+        hist.append({"value": entry, "replaced_at": datetime.utcnow().isoformat() + "Z"})
+    del hist[:-_VOLATILE_HISTORY_CAP]
+    out.raw = raw
+
+
 def _deep_merge_dict(a: dict, b: dict) -> dict:
     """Recursive dict merge. b's values win on leaf collisions, but
     nested dicts are merged (not overwritten).
@@ -466,14 +510,46 @@ class Listing(BaseModel):
                 return True
             return False
 
+        # Same-source volatile-field recency: only when self and other are the SAME
+        # source do we trust last_seen as "which one actually re-observed this field
+        # more recently" -- a different, unranked source's last_seen says nothing about
+        # whether IT re-checked this particular fact, so cross-source fields keep the
+        # existing fill-only rule below unchanged.
+        same_source_volatile = self.source == other.source
+        # (field_name, superseded_value) pairs -- applied to out.raw AFTER the deep-merge
+        # below, which otherwise overwrites out.raw wholesale with self.raw/other.raw and
+        # would wipe out any history stashed into out.raw during this loop.
+        superseded: list[tuple[str, object]] = []
+
         for field_name in self.model_fields:
             if field_name in {"first_seen", "last_seen", "raw",
                               "source", "source_url"}:
                 continue
             current = getattr(out, field_name)
             new = getattr(other, field_name)
-            if _is_falsy_for_merge(field_name, current) and \
-                    not _is_falsy_for_merge(field_name, new):
+            current_falsy = _is_falsy_for_merge(field_name, current)
+            new_falsy = _is_falsy_for_merge(field_name, new)
+
+            if field_name in _VOLATILE_FIELDS and same_source_volatile:
+                newer, older = (self, other) if self.last_seen >= other.last_seen else (other, self)
+                newer_val, older_val = getattr(newer, field_name), getattr(older, field_name)
+                newer_falsy = _is_falsy_for_merge(field_name, newer_val)
+                older_falsy = _is_falsy_for_merge(field_name, older_val)
+                if not newer_falsy:
+                    if newer_val != current and not current_falsy:
+                        superseded.append((field_name, current))
+                    setattr(out, field_name, newer_val)
+                elif not older_falsy:
+                    # Newer read is null: a source that doesn't re-report this field every
+                    # pass is not announcing "it's gone" -- UNLESS it just reported the
+                    # case closed, in which case null genuinely means no-longer-applicable.
+                    newer_status = getattr(newer, "auction_status", None)
+                    erase = (field_name != "auction_status"
+                             and newer_status in _CLOSED_AUCTION_STATUSES)
+                    setattr(out, field_name, None if erase else older_val)
+                continue
+
+            if current_falsy and not new_falsy:
                 setattr(out, field_name, new)
 
         # Provenance: keep earliest first_seen, latest last_seen
@@ -482,6 +558,11 @@ class Listing(BaseModel):
 
         # Deep-merge raw (preserves nested subkeys instead of clobbering)
         out.raw = _deep_merge_dict(self.raw, other.raw)
+
+        # Stash volatile-field history now (after the raw deep-merge above, which would
+        # otherwise overwrite anything written into out.raw during the field loop).
+        for field_name, old_value in superseded:
+            _stash_volatile_history(out, field_name, old_value)
 
         # Re-apply the ARV trust gate to whatever survived the merge. _deep_merge_dict
         # unions DICT KEYS: it can overwrite or add a key either side names, but a key
