@@ -36,5 +36,15 @@ for _i in 1 2 3 4 5 6 7 8 9 10 11 12; do
   sleep 5
 done
 if [ "$free_kb" -lt "$need_kb" ]; then echo "$(ts) WARN: disk too full to copy back ($((free_kb/1024))MB free); dashboard stays served from RAM"; exit 1; fi
-cp "$RAM" "$DASH/dashboard_board.disk.db" && mv -Tf "$DASH/dashboard_board.disk.db" "$LIVE" && rm -f "$RAM" || { echo "$(ts) FAIL: copy back; dashboard stays served from RAM"; exit 1; }
-echo "$(ts) OK board_rows=$read_rows index_rows=$rows free_after=$(df -h --output=avail "$DASH" | tail -1)"
+cp "$RAM" "$DASH/dashboard_board.disk.db" || { echo "$(ts) FAIL: copy back; dashboard stays served from RAM"; rm -f "$DASH/dashboard_board.disk.db"; exit 1; }
+# Warm the disk copy BEFORE it goes live (2026-12-22). The list query with no lens walks the
+# whole table: 0.9s with the file in memory, 139s without, and Caddy gives up at 25s, so the
+# first visitor after each swap got a 504. The RAM copy keeps serving while this runs. Memory
+# held for a file follows the file through the rename. A failed warm is logged, not fatal.
+cached_before=$(fincore -n -o RES "$DASH/dashboard_board.disk.db" 2>/dev/null | tr -d ' ')
+warm=$("$PY" "$ROOT/scripts/vm1_dashboard_warm.py" "$DASH/dashboard_board.disk.db" 2>&1 | tail -1)
+cached_after=$(fincore -n -o RES "$DASH/dashboard_board.disk.db" 2>/dev/null | tr -d ' ')
+mv -Tf "$DASH/dashboard_board.disk.db" "$LIVE" && rm -f "$RAM" || { echo "$(ts) FAIL: copy back; dashboard stays served from RAM"; exit 1; }
+# timed check through the real API, the same request an outside monitor sends
+first=$(curl -s -o /dev/null -m 60 -w '%{http_code} %{time_total}s' 'http://127.0.0.1:8080/api/listings?limit=25' 2>/dev/null)
+echo "$(ts) OK board_rows=$read_rows index_rows=$rows free_after=$(df -h --output=avail "$DASH" | tail -1) cached_before_warm=$cached_before cached_after_warm=$cached_after first_request_after_swap=[$first] warm=$warm"
