@@ -259,7 +259,11 @@ def main() -> int:
             print("REFUSING: --clear-checkpoint needs --family.")
             return 1
         state = wall_state._load(STATE_PATH)
-        state["checkpoint"].pop(args.family, None)
+        cleared = state["checkpoint"].pop(args.family, None)
+        if cleared:
+            ever = state["checkpoint_cleared_ever"].setdefault(args.family, [])
+            if cleared not in ever:
+                ever.append(cleared)
         wall_state._save(STATE_PATH, state)
         print(f"{args.family}: checkpoint cleared.")
         return 0

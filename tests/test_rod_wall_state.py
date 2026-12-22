@@ -122,6 +122,52 @@ def test_add_lookups_crosses_the_5000_hard_stop_checkpoint(tmp_path):
     assert st["checkpoint"] == "stop_5000"
 
 
+def test_a_checkpoint_recorded_as_cleared_ever_does_not_recross(tmp_path):
+    # 2026-12-22: clearing a checkpoint (popping state["checkpoint"]) is not enough on its
+    # own -- lookups_done only grows, so the very next add_lookups() call saw total still
+    # >= 500 and re-set handcheck_500 immediately. checkpoint_cleared_ever is what a real
+    # clear must also update so this doesn't recross once a family is past the threshold.
+    import json
+
+    state_path = tmp_path / "state.json"
+    ws.add_lookups(state_path, "nc_cott_v4", 500)
+    assert ws.status(state_path, "nc_cott_v4")["checkpoint"] == "handcheck_500"
+
+    state = json.loads(state_path.read_text())
+    state["checkpoint"].pop("nc_cott_v4", None)
+    state.setdefault("checkpoint_cleared_ever", {})["nc_cott_v4"] = ["handcheck_500"]
+    state_path.write_text(json.dumps(state))
+
+    r = ws.add_lookups(state_path, "nc_cott_v4", 100)  # total now 600, still >= 500
+    assert r["crossed"] is None
+    assert ws.status(state_path, "nc_cott_v4")["checkpoint"] is None
+
+
+def test_stop_5000_also_does_not_recross_once_cleared_ever(tmp_path):
+    # Realistic incremental growth (each threshold crossed and cleared in its own call,
+    # as real chunks of tens of lookups do) -- not one jump past both at once, which only
+    # ever records the later-overwriting checkpoint name into a single clear.
+    import json
+
+    state_path = tmp_path / "state.json"
+    ws.add_lookups(state_path, "nc_lookup", 500)  # crosses handcheck_500
+    state = json.loads(state_path.read_text())
+    state["checkpoint"].pop("nc_lookup", None)
+    state.setdefault("checkpoint_cleared_ever", {})["nc_lookup"] = ["handcheck_500"]
+    state_path.write_text(json.dumps(state))
+
+    ws.add_lookups(state_path, "nc_lookup", 4500)  # total 5000, crosses stop_5000
+    assert ws.status(state_path, "nc_lookup")["checkpoint"] == "stop_5000"
+    state = json.loads(state_path.read_text())
+    state["checkpoint"].pop("nc_lookup", None)
+    state["checkpoint_cleared_ever"]["nc_lookup"].append("stop_5000")
+    state_path.write_text(json.dumps(state))
+
+    r = ws.add_lookups(state_path, "nc_lookup", 10)  # total 5010, still >= both thresholds
+    assert r["crossed"] is None
+    assert ws.status(state_path, "nc_lookup")["checkpoint"] is None
+
+
 def test_clearing_the_checkpoint_lets_status_report_none_again(tmp_path):
     import json
 

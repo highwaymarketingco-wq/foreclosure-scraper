@@ -18,6 +18,25 @@ alongside (not inside) walled_counties so the bench/pause/prune logic never has 
 its type. Added 2026-12-22 for nc_cchs_classic, whose "wall" turned out to be a client-TLS-
 fingerprint 403 on a plain requests session, not a real CAPTCHA/anti-bot block; the caller
 passes label="blocked for plain HTTP" for that family so --status shows the real cause.
+
+CHECKPOINTS ARE ONE-TIME, NOT RECURRING. Found live 2026-12-22: nc_cott_v4 and nc_lookup were
+each hand-checked and cleared at lookups_done=540, then both re-tripped handcheck_500 on the
+very next chunk at 600 -- add_lookups()'s crossing test was `total >= HANDCHECK_AT and
+checkpoint != "handcheck_500"`, which is level-triggered: once --clear-checkpoint pops the
+checkpoint, the NEXT add_lookups() call sees total still >= 500 and checkpoint back to None,
+so it re-fires immediately. That makes the "hand-check once at 500, then run" design actually
+mean "hand-check every single chunk forever past 500", silently, since nothing distinguished
+a genuinely new crossing from a stale one. `checkpoint_cleared_ever` (family -> list of
+checkpoint names cleared at least once) fixes this: add_lookups() now also requires the
+checkpoint not already be in that list before re-setting it, and the CLI's --clear-checkpoint
+records into it. stop_5000 gets the same one-time treatment for the same reason (it is the
+same level-triggered pattern on a different threshold).
+
+KNOWN LIMITATION: a single add_lookups() call large enough to cross both thresholds at once
+(n >= 4500 in one call -- not realistic under today's CHUNK_SIZE, which runs in the tens) only
+records the later-overwriting checkpoint name when cleared, so handcheck_500 could recross
+once more after stop_5000 is cleared in that scenario. Not fixed: real chunks never jump that
+far in one call.
 """
 from __future__ import annotations
 
@@ -54,9 +73,11 @@ def _locked(state_path: Path):
 def _load(state_path: Path) -> dict:
     if not state_path.exists():
         return {"walled_counties": {}, "wall_labels": {}, "family_walls_24h": {},
-                "family_paused_until": {}, "lookups_done": {}, "checkpoint": {}}
+                "family_paused_until": {}, "lookups_done": {}, "checkpoint": {},
+                "checkpoint_cleared_ever": {}}
     state = json.loads(state_path.read_text())
     state.setdefault("wall_labels", {})
+    state.setdefault("checkpoint_cleared_ever", {})
     return state
 
 
@@ -131,10 +152,12 @@ def add_lookups(state_path: Path, family: str, n: int) -> dict:
         state["lookups_done"][family] = total
         crossed = None
         done = state["checkpoint"].get(family)
-        if total >= HANDCHECK_AT and done != "handcheck_500" and done != "stop_5000":
+        cleared_ever = set(state["checkpoint_cleared_ever"].get(family, []))
+        if (total >= HANDCHECK_AT and done != "handcheck_500" and done != "stop_5000"
+                and "handcheck_500" not in cleared_ever):
             crossed = "handcheck_500"
             state["checkpoint"][family] = "handcheck_500"
-        if total >= HARD_STOP_AT and done != "stop_5000":
+        if total >= HARD_STOP_AT and done != "stop_5000" and "stop_5000" not in cleared_ever:
             crossed = "stop_5000"
             state["checkpoint"][family] = "stop_5000"
         _save(state_path, state)

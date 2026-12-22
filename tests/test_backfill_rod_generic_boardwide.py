@@ -187,6 +187,22 @@ def test_clear_checkpoint_removes_the_block(monkeypatch, tmp_path, capsys):
     assert ws.status(state_path, "nc_tyler")["checkpoint"] is None
 
 
+def test_clear_checkpoint_stops_it_recrossing_on_the_next_chunk(monkeypatch, tmp_path):
+    # 2026-12-22 live bug: nc_cott_v4 and nc_lookup were each hand-checked and cleared at
+    # 540, then both re-tripped handcheck_500 on the very next chunk at 600 -- clearing
+    # popped the block but total stayed >= 500, so the next add_lookups() call re-set it.
+    # --clear-checkpoint must record the clear so it sticks past the next increment.
+    state_path = tmp_path / "state.json"
+    ws.add_lookups(state_path, "nc_cott_v4", 540)
+    assert ws.status(state_path, "nc_cott_v4")["checkpoint"] == "handcheck_500"
+    monkeypatch.setattr(mod, "STATE_PATH", state_path)
+    monkeypatch.setattr(sys, "argv", ["prog", "--family", "nc_cott_v4", "--clear-checkpoint"])
+    assert mod.main() == 0
+    r = ws.add_lookups(state_path, "nc_cott_v4", 60)  # total now 600, still >= 500
+    assert r["crossed"] is None
+    assert ws.status(state_path, "nc_cott_v4")["checkpoint"] is None
+
+
 def test_main_status_prints_without_touching_the_network(monkeypatch, tmp_path, capsys):
     state_path = tmp_path / "state.json"
     monkeypatch.setattr(mod, "STATE_PATH", state_path)
