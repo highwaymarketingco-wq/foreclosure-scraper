@@ -38,10 +38,12 @@ DEFAULT_VALID_DAYS = 30
 EVIDENCE_TYPES = ("lane_pass", "log", "roll_file")
 #: Columns a county read can settle. The three tax columns: a row not on a complete delinquent
 #: roll is not delinquent on it. jail_booking: a row whose owner is not on the county's roster
-#: is not in that jail. jail_booking_new is NOT here: it needs every other county's new bookings
-#: compared with this county's owners, which a roster read does not do.
+#: is not in that jail. jail_booking_new is different: it needs this county's owners compared with
+#: the new bookings on every OTHER county's roster, which reading a roster does not do. It is
+#: accepted only from a lane pass that says it ran that comparison (evidence.comparison ==
+#: "cross_county") and how many healthy rosters it had (evidence.rosters_read >= 1).
 COUNTY_READ_COLUMNS = frozenset({"multi_year_delinquent_tax", "two_year_delinquent",
-                                 "tax_aging_surfaced", "jail_booking"})
+                                 "tax_aging_surfaced", "jail_booking", "jail_booking_new"})
 _COUNTIES = {"NC": frozenset(NC_COUNTIES), "SC": frozenset(SC_COUNTIES)}
 
 
@@ -69,6 +71,10 @@ def valid(rec: Any) -> Optional[str]:
     ev = rec.get("evidence")
     if not isinstance(ev, dict) or ev.get("type") not in EVIDENCE_TYPES:
         return "evidence.type must be one of " + ", ".join(EVIDENCE_TYPES)
+    if "jail_booking_new" in cols and not (
+            ev["type"] == "lane_pass" and ev.get("comparison") == "cross_county"
+            and isinstance(ev.get("rosters_read"), int) and ev["rosters_read"] >= 1):
+        return "jail_booking_new needs a lane pass that ran the cross-county comparison"
     if ev["type"] == "lane_pass":
         if not str(ev.get("lane") or "").strip():
             return "a lane_pass record names its lane"

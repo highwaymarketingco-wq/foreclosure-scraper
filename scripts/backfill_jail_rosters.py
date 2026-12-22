@@ -86,6 +86,7 @@ from foreclosure_scraper.enrichment_jail_bookings import (  # noqa: E402
     _pick_hit,
     _plain_county,
     _roster_candidates,
+    match_cross_county,
     match_rosters,
 )
 from foreclosure_scraper.jail_matching import spelling_variants, variant_candidate  # noqa: E402
@@ -313,6 +314,57 @@ def reeval_preview(scan_entry: dict, index: dict, today=None) -> dict:
 
 
 # ---- rosters -----------------------------------------------------------------
+
+def new_booking_keys(usable: dict) -> set[tuple]:
+    """(state, last, first) of every booking the roster history says is new this pass."""
+    return {(state, last, first)
+            for (state, _county), idx in usable.items()
+            for (last, first), hit in idx.items() if hit.get("is_new_booking")}
+
+
+def cross_county_candidates(rows, new_keys: set[tuple]) -> tuple[list[dict], Counter]:
+    """One streamed pass over the board for the cross-county comparison.
+
+    -> (rows whose owner has the same state, last and first name as a new booking,
+        Counter of person-owner rows compared per (state, county)).
+    Uses the pipeline's own name parsing (_owner_of, _name_parts, _norm_key), so a row is a
+    candidate here exactly when match_cross_county's own index would find it. Bounded memory:
+    only the candidate rows are kept.
+    """
+    from foreclosure_scraper.models import Listing
+    cands: list[dict] = []
+    compared: Counter = Counter()
+    for rec in rows:
+        if not isinstance(rec, dict) or rec.get("state") not in ("NC", "SC"):
+            continue
+        try:
+            li = Listing.model_construct(**rec)
+            parts = _name_parts(_owner_of(li) or "")
+        except Exception:  # noqa: BLE001 - an unreadable row is skipped, as in the matcher
+            continue
+        if not parts:
+            continue
+        compared[(rec["state"], _plain_county(li))] += 1
+        if (rec["state"], *_norm_key(*parts)) in new_keys:
+            cands.append(rec)
+    return cands, compared
+
+
+def cross_county_read_records(compared: Counter, rosters_read: int, new_bookings: int, now=None) -> list[dict]:
+    """One read record per county whose owners were compared with this pass's new bookings."""
+    from foreclosure_scraper import read_records as RR
+    out = []
+    for (state, county), n in sorted(compared.items()):
+        try:
+            out.append(RR.make(["jail_booking_new"], state, county,
+                               f"new bookings on {rosters_read} county jail rosters",
+                               rows_compared=n, source_rows=new_bookings, read_at=now, valid_days=7,
+                               evidence={"type": "lane_pass", "lane": "backfill_jail_rosters",
+                                         "comparison": "cross_county", "rosters_read": rosters_read}))
+        except ValueError:
+            continue          # rows with no county, or one the matrix does not track
+    return out
+
 
 def roster_read_records(batch_keys, usable: dict, vendor_of: dict, scoped: list, now=None) -> list[dict]:
     """One read record per county of this batch whose roster came back healthy: the county,
@@ -674,12 +726,56 @@ async def _amain(args) -> int:
               f"{len(county_keys)}: patched {result['applied']:,} row(s)")
         read_records.extend(batch_records)           # only after this batch's save went through
 
+    # CROSS-COUNTY COMPARISON (2026-12-22). Each roster's "new booking" marks are used up by the
+    # fetch above: the roster history records them, so the next pass no longer sees them as new.
+    # The full pipeline compares them with every owner on the board (match_cross_county, which
+    # writes raw.jail_booking_new); this lane never did, so since it took over the hourly reads
+    # every cross-county detection was lost. Same matcher, unchanged, on the few rows whose owner
+    # shares a name with a new booking.
+    healthy = sum(1 for idx in usable.values() if getattr(idx, "healthy", False))
+    new_keys = new_booking_keys(usable)
+    cands, compared = cross_county_candidates(iter_board_rows(args.board), new_keys)
+    cross_listings = []
+    for rec in cands:
+        try:
+            cross_listings.append(Listing.model_validate(rec))
+        except Exception:
+            continue
+    flagged = match_cross_county(cross_listings, usable)
+    cross_ok = True
+    cross_patches = {li.dedupe_key(): {"raw": {"jail_booking_new": li.raw["jail_booking_new"]}}
+                     for li in flagged}
+    cross_applied = 0
+    if cross_patches:
+        try:
+            with board_lock(REPO, owner="backfill_jail_rosters", wait=1800, poll=10):
+                if routed:
+                    r = patch_existing_rows(cross_patches, {"backfill_jail_rosters_cross_county": len(cross_patches)},
+                                            docs_dir=REPO / "docs")
+                else:
+                    r = _patch_parts_in_place(REPO / "docs", cross_patches, dry_run=False)
+                    touched_parts.update(r["touched_parts"])
+            cross_applied = r["applied"]
+        except Exception as exc:  # noqa: BLE001 - the same-county work above is already saved
+            cross_ok = False
+            print(f"cross-county save FAILED: {type(exc).__name__}: {exc}")
+    print(f"cross-county: {len(new_keys):,} new booking name(s) on {healthy} healthy roster(s); "
+          f"{sum(compared.values()):,} person-owner rows compared in {len(compared)} counties; "
+          f"{len(cands):,} same-name row(s); {len(flagged):,} with an agreeing middle name; "
+          f"{cross_applied:,} saved")
+    # Credit only a pass that had most of its rosters: a comparison against a handful is thin.
+    if cross_ok and healthy * 2 >= len(usable):
+        read_records.extend(cross_county_read_records(compared, healthy, len(new_keys)))
+    totals["applied"] += cross_applied
+
     if read_records:
         # Proof for the gap matrix that these counties' rosters were read and compared with the
         # board in this pass (foreclosure_scraper.read_records). Counts only, no names.
         from foreclosure_scraper import read_records as RR
         try:
-            held = RR.replace_latest(REPO / "docs" / "read_records" / "jail_rosters.jsonl", read_records)
+            # beside the board this run read (docs/ in production; a test's own folder in a test)
+            held = RR.replace_latest(Path(args.board).parent / "read_records" / "jail_rosters.jsonl",
+                                     read_records)
             print(f"read records: {len(read_records)} counties this pass, {held} held")
         except (OSError, ValueError) as exc:         # never fail the pass over its own receipt
             print(f"read records NOT written: {type(exc).__name__}: {exc}")

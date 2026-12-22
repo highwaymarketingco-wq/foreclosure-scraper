@@ -547,7 +547,8 @@ def test_apply_scans_the_board_once_per_batch_not_once_for_every_county(monkeypa
     # 1 scan for scan_board()'s own dry-run report counts + 1 per batch (2 batches here) = 3.
     # The fix is the "+1 per batch" part: before it, --apply added exactly 1 more call total
     # (one up-front scoped_by_county scan covering every county), never 1 per batch.
-    assert len(calls) == 3
+    # + 1 for the cross-county comparison's own streamed pass at the end (2026-12-22) = 4.
+    assert len(calls) == 4
     assert "checkpoint: counties 1-1/2" in capsys.readouterr().out
 
 

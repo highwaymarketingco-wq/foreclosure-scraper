@@ -36,7 +36,10 @@ def test_a_lane_pass_record_is_accepted_and_round_trips(tmp_path):
 
 
 @pytest.mark.parametrize("kw, why", [
-    (dict(columns=["jail_booking_new"]), "columns"),          # a roster read does not settle it
+    (dict(columns=["jail_booking_new"]), "cross-county"),     # a roster read does not settle it
+    (dict(columns=["jail_booking_new"], evidence={"type": "log", "ref": "some.log"}), "cross-county"),
+    (dict(columns=["jail_booking_new"], evidence={**LANE, "comparison": "cross_county", "rosters_read": 0}),
+     "cross-county"),
     (dict(columns=["comps"]), "columns"),
     (dict(county="Atlantis"), "county"),
     (dict(source=""), "source"),
@@ -164,3 +167,70 @@ def test_jail_lane_writes_a_record_only_for_a_healthy_roster():
     assert [(r["county"], r["rows_compared"], r["source_rows"]) for r in got] == [("Lee", 5, 131)]
     assert got[0]["columns"] == ["jail_booking"] and got[0]["evidence"]["lane"] == "backfill_jail_rosters"
     assert RR.valid(got[0]) is None
+
+
+CROSS = {"type": "lane_pass", "lane": "backfill_jail_rosters", "comparison": "cross_county", "rosters_read": 60}
+
+
+def test_jail_booking_new_is_credited_only_by_a_cross_county_pass():
+    cube = _cube()
+    r = rec(columns=["jail_booking_new"], evidence=CROSS, rows_compared=6)
+    cells = gm.roll_up(cube, {}, {}, None, RR.index([r], date(2026, 12, 22)))["cells"]
+    assert cells[("NC", "Lee", "jail_booking_new")]["target"] == 6
+    assert cells[("NC", "Lee", "jail_booking")]["target"] == 0      # and it says nothing about the roster column
+
+
+class _Idx(dict):
+    healthy = True
+
+
+def _roster_fixture(mod, name="John Quincy Doe", new=True):
+    last, first = mod._norm_key(*mod._name_parts(name))
+    idx = _Idx({(last, first): {"is_new_booking": new, "first": "JOHN", "middle": "QUINCY", "last": "DOE",
+                                "arrest_date": "2026-12-21", "charge": "x"}})
+    return {("NC", "Guilford"): idx}, ("NC", last, first)
+
+
+def _owner_row(i, county, owner="John Quincy Doe"):
+    return {"source": "s", "source_url": f"https://x/{i}", "listing_type": "tax_lien", "state": "NC",
+            "county": county, "parcel_id": f"77{i}", "defendant": owner, "raw": {}}
+
+
+def test_cross_county_pass_finds_the_same_name_rows_and_counts_what_it_compared():
+    mod = _jail_script()
+    usable, key = _roster_fixture(mod)
+    assert mod.new_booking_keys(usable) == {key}
+    rows = [_owner_row(1, "Lee"), _owner_row(2, "Guilford"), _owner_row(3, "Lee", "Mary Ann Smith"),
+            {**_owner_row(4, "Lee"), "defendant": None},             # no owner: not compared
+            {**_owner_row(5, "Lee"), "state": "GA"}]
+    cands, compared = mod.cross_county_candidates(iter(rows), {key})
+    assert sorted(r["parcel_id"] for r in cands) == ["771", "772"]
+    assert compared == {("NC", "Lee"): 2, ("NC", "Guilford"): 1}
+    flagged = mod.match_cross_county([mod_listing(r) for r in cands], usable)
+    # the Lee owner is flagged (booked in another county, middle name agrees); the Guilford one
+    # is the same-county lane's job
+    assert [li.county for li in flagged] == ["Lee"]
+    assert flagged[0].raw["jail_booking_new"]["county"] == "Guilford"
+
+
+def mod_listing(rec):
+    from foreclosure_scraper.models import Listing
+    return Listing.model_validate(rec)
+
+
+def test_no_new_booking_means_no_candidates_but_the_rows_were_still_compared():
+    mod = _jail_script()
+    usable, key = _roster_fixture(mod, new=False)
+    assert mod.new_booking_keys(usable) == set()
+    cands, compared = mod.cross_county_candidates(iter([_owner_row(1, "Lee")]), set())
+    assert cands == [] and compared == {("NC", "Lee"): 1}
+
+
+def test_cross_county_read_records_carry_the_comparison_and_pass_validation():
+    mod = _jail_script()
+    from collections import Counter
+    got = mod.cross_county_read_records(Counter({("NC", "Lee"): 3420, ("NC", ""): 7, ("SC", "Greenville"): 224777}),
+                                        rosters_read=61, new_bookings=140, now=AT)
+    assert [(r["county"], r["rows_compared"]) for r in got] == [("Lee", 3420), ("Greenville", 224777)]
+    assert all(RR.valid(r) is None and r["columns"] == ["jail_booking_new"] for r in got)
+    assert got[0]["evidence"]["comparison"] == "cross_county" and got[0]["evidence"]["rosters_read"] == 61
