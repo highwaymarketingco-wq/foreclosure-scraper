@@ -2,7 +2,9 @@
 # Unattended Greenville SC comps backfill loop: extract -> ship to VM2 -> match -> apply.
 # Runs without Claude supervision until EXPIRY or a stop condition. Started by hand
 # (nohup + caffeinate); not installed in crontab. Never bypasses the board lock --
-# every apply goes through scripts/with_board_lock.sh.
+# 2026-12-21: unattended_apply_patches.py now takes board_lock() itself (ordinary,
+# since it only ever calls patch_existing_rows()), so it runs directly, no longer
+# wrapped in scripts/with_board_lock.sh.
 set -uo pipefail
 
 ROOT="/Users/cashhigh/foreclosure-scraper"
@@ -99,9 +101,9 @@ while true; do
 
   ssh -i "$SSH_KEY" -o ConnectTimeout=15 "$VM2_HOST" "rm -f /tmp/cand_$RID.json /tmp/patches_$RID.json" >> "$LOG" 2>&1
 
-  log "round $RID: applying via with_board_lock.sh"
-  if BOARD_PATCH_ALLOW_LARGE=1 "$ROOT/scripts/with_board_lock.sh" "unattended_vm2_$RID" --wait 1800 -- \
-      "$ROOT/.venv/bin/python3.12" "$ROOT/scripts/unattended_apply_patches.py" "$PATCHES" "unattended_vm2_$RID" >> "$LOG" 2>&1; then
+  log "round $RID: applying"
+  if BOARD_PATCH_ALLOW_LARGE=1 "$ROOT/.venv/bin/python3.12" "$ROOT/scripts/unattended_apply_patches.py" \
+      "$PATCHES" "unattended_vm2_$RID" >> "$LOG" 2>&1; then
     log "round $RID: APPLIED"
     FAIL_COUNT=0
   else

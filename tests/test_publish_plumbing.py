@@ -28,7 +28,10 @@ from pathlib import Path
 
 import pytest
 
+import shutil
+
 from foreclosure_scraper.models import Listing, ListingType
+from foreclosure_scraper import board_db
 from foreclosure_scraper import board_parts as bp
 from foreclosure_scraper.web_artifact import (
     BOARD_LOCK_ENV,
@@ -37,6 +40,7 @@ from foreclosure_scraper.web_artifact import (
     _SLIM_PART_PREFIX,
     board_lock,
     board_lock_dir,
+    board_lock_shared_dir,
     load_board,
     read_board_records,
     write_artifact,
@@ -256,6 +260,98 @@ def test_shell_lock_breaks_a_dead_pid_lock(tmp_path):
     (root / "logs" / ".board.lock" / "pid").write_text("99998\nzombie\n")
     r = _sh(_shell_lock_script(tmp_path), root, "survivor", "0")
     assert "ACQUIRED" in r.stdout, r.stdout + r.stderr
+
+
+# ---------------------------------------------------------------------------
+# 1b. THE SHELL DRAIN (2026-12-21) — web_artifact.board_lock() lets an ordinary
+# routed Python writer take a cheap SHARED hold instead of the real mutex, but
+# board_lock.sh only ever takes the real mutex (there is no shared mode on the
+# shell side). Without a drain, a shell-wrapped full-rewrite/export could win
+# the mutex and start while a SHARED writer's patch is still landing. These
+# tests need a ROUTED root (board_db.routes() True) because an unrouted one
+# never populates logs/.board.lock.shared at all -- there is nothing to drain.
+# ---------------------------------------------------------------------------
+
+def _routed_root(tmp_path: Path, monkeypatch) -> Path:
+    monkeypatch.delenv(board_db.ENV, raising=False)
+    board_db._BOUND_CACHE.clear()
+    board_db._SEEN_SEQ.clear()
+    root = tmp_path / "repo"
+    docs = root / "docs"
+    write_artifact([_lead(0)], {"notes": "seed"}, docs_dir=docs)
+    db = tmp_path / "board.db"
+    monkeypatch.setenv(board_db.ENV, str(db))
+    board_db.import_from_docs(docs, db)
+    assert board_db.routes(docs)
+    return root
+
+
+def _py_shared_hold_script(tmp_path: Path) -> Path:
+    """A separate Python process that takes an ORDINARY (shared, on a routed
+    root) board_lock() hold for N seconds, same as any real patch/append
+    caller -- no exclusive=True, matching the ~310 real call sites."""
+    p = tmp_path / "hold_shared.py"
+    p.write_text(
+        "import sys, time\n"
+        f"sys.path.insert(0, {str(REPO / 'src')!r})\n"
+        "from foreclosure_scraper.web_artifact import board_lock\n"
+        "with board_lock(sys.argv[1], owner='pytest-shared'):\n"
+        "    print('SHARED_ACQUIRED', flush=True); time.sleep(float(sys.argv[2]))\n"
+        "print('SHARED_RELEASED', flush=True)\n"
+    )
+    return p
+
+
+def _wait_for_shared(root: Path, timeout: float = 15.0) -> None:
+    shared = board_lock_shared_dir(root)
+    end = time.monotonic() + timeout
+    while time.monotonic() < end:
+        if shared.is_dir() and any(shared.iterdir()):
+            return
+        time.sleep(0.05)
+    raise TimeoutError(f"no shared holder registered under {shared} in {timeout}s")
+
+
+def test_shell_drain_waits_for_a_live_shared_holder_then_proceeds(tmp_path, monkeypatch):
+    root = _routed_root(tmp_path, monkeypatch)
+    hold_py = _py_shared_hold_script(tmp_path)
+    shared = subprocess.Popen([sys.executable, str(hold_py), str(root), "3"],
+                              stdout=subprocess.PIPE, text=True, env=_clean_env())
+    try:
+        _wait_for_shared(root)
+        t0 = time.monotonic()
+        r = _sh(_shell_lock_script(tmp_path), root, "drainer", "0")
+        elapsed = time.monotonic() - t0
+        assert "ACQUIRED" in r.stdout, r.stdout + r.stderr
+        assert elapsed >= 2.0, (
+            f"shell won the mutex after only {elapsed:.1f}s -- it did not wait "
+            f"for the live shared holder's ~3s hold to drain"
+        )
+        out, _ = shared.communicate(timeout=10)
+        assert "SHARED_RELEASED" in out, out
+    finally:
+        if shared.poll() is None:
+            shared.terminate()
+            shared.wait(timeout=10)
+
+
+def test_shell_drain_times_out_and_refuses_cleanly(tmp_path, monkeypatch):
+    root = _routed_root(tmp_path, monkeypatch)
+    hold_py = _py_shared_hold_script(tmp_path)
+    shared = subprocess.Popen([sys.executable, str(hold_py), str(root), "8"],
+                              stdout=subprocess.PIPE, text=True, env=_clean_env())
+    try:
+        _wait_for_shared(root)
+        env = _clean_env()
+        env["BOARD_LOCK_SHARED_DRAIN_WAIT"] = "1"
+        r = _sh(_shell_lock_script(tmp_path), root, "impatient_drainer", "0", env=env)
+        assert "DECLINED" in r.stdout, r.stdout + r.stderr
+        # the mutex it won while draining must be released, not left half-held
+        assert not board_lock_dir(root).exists(), (
+            "a drain timeout must release the mutex it had already won"
+        )
+    finally:
+        shared.wait(timeout=15)
 
 
 def _clean_env() -> dict:

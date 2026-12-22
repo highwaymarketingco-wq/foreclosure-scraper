@@ -40,6 +40,17 @@
 #               wrapper holding the lock can run a Python writer that also asks
 #               for it. The child sees its own path and proceeds without
 #               acquiring, and never releases what it did not take.
+#   drain     = 2026-12-21: web_artifact.py board_lock() now lets an ordinary
+#               routed Python writer take a cheap SHARED hold in
+#               logs/.board.lock.shared/<pid>.<token> instead of this real
+#               mutex. This script still only ever takes the real mutex (there
+#               is no shared mode here), so once it wins the mkdir below it
+#               waits for that directory to have no live-pid entries before
+#               running its command -- the same drain the Python exclusive
+#               path does, same liveness test (kill -0), just after the mkdir
+#               instead of threaded through a pending-mark. A timeout here
+#               releases the lock we just won and refuses, the same as "busy":
+#               a wrapped full-rewrite/export never gets to start half-drained.
 #   fence     = FORECLOSURE_BOARD_LOCK_TOKEN is exported too; write_artifact
 #               refuses if the token on disk is no longer the caller's, which is
 #               what stops a hung holder whose lock was broken from writing.
@@ -51,6 +62,7 @@
 # RETURN CODES of board_lock_acquire:
 #   0  yours (or an ancestor already holds it)
 #   1  a live writer has it            (BOARD_LOCK_REFUSAL=busy)
+#   1  shared writers would not drain  (BOARD_LOCK_REFUSAL=shared_drain_timeout)
 #   2  the memory gate refused          (BOARD_LOCK_REFUSAL=memory)
 #
 # tests/test_publish_plumbing.py drives this file and the Python implementation
@@ -89,6 +101,34 @@ _bl_note() {
 
 _bl_mtime() {
   stat -f %m "$1" 2>/dev/null || stat -c %Y "$1" 2>/dev/null
+}
+
+_bl_shared_dir() {
+  printf '%s/logs/.board.lock.shared' "$1"
+}
+
+# _bl_drain_shared <repo-root> <wait-seconds> — 0 once logs/.board.lock.shared has
+# no live-pid entries (or does not exist), pruning dead ones as it goes. 1 if
+# `wait` elapses with live entries still registered.
+_bl_drain_shared() {
+  _bdsdir=$(_bl_shared_dir "$1")
+  [ -d "$_bdsdir" ] || return 0
+  _bdsend=$(( $(_bl_now) + ${2:-120} ))
+  while :; do
+    _bdslive=0
+    for _bdse in "$_bdsdir"/*; do
+      [ -e "$_bdse" ] || continue
+      _bdsepid=${_bdse##*/}; _bdsepid=${_bdsepid%%.*}
+      if kill -0 "$_bdsepid" 2>/dev/null; then
+        _bdslive=$(( _bdslive + 1 ))
+      else
+        rm -f "$_bdse" 2>/dev/null
+      fi
+    done
+    [ "$_bdslive" -eq 0 ] && return 0
+    [ "$(_bl_now)" -ge "$_bdsend" ] && return 1
+    sleep 1
+  done
 }
 
 # _bl_stale_reason <lockdir> — prints dead_owner | expired | unreadable, or nothing
@@ -251,6 +291,12 @@ board_lock_acquire() {
       export FORECLOSURE_BOARD_LOCK_HELD FORECLOSURE_BOARD_LOCK_TOKEN
       BOARD_LOCK_REENTRANT=0
       _bl_heartbeat_start "$BOARD_LOCK_DIR" "$$" "$_blowner" "$_blstart" "$_blmax" "$BOARD_LOCK_TOKEN"
+      if ! _bl_drain_shared "$_blroot" "${BOARD_LOCK_SHARED_DRAIN_WAIT:-120}"; then
+        _bl_note shared_drain_timeout "owner=$_blowner" "wait_s=${BOARD_LOCK_SHARED_DRAIN_WAIT:-120}"
+        board_lock_release
+        BOARD_LOCK_REFUSAL="shared_drain_timeout"
+        return 1
+      fi
       return 0
     fi
 
@@ -324,8 +370,9 @@ board_lock_holder() {
 # for both refusal reasons.
 board_lock_refusal_message() {
   case "$BOARD_LOCK_REFUSAL" in
-    memory) printf 'memory gate refused (%s) - skipping %s' "${BOARD_MEM_REASON:-pressure}" "$1" ;;
-    lost)   printf 'the inherited board lock was broken as stale - skipping %s' "$1" ;;
-    *)      printf 'board-writer active (%s) - skipping %s' "$(board_lock_holder)" "$1" ;;
+    memory)              printf 'memory gate refused (%s) - skipping %s' "${BOARD_MEM_REASON:-pressure}" "$1" ;;
+    lost)                printf 'the inherited board lock was broken as stale - skipping %s' "$1" ;;
+    shared_drain_timeout) printf 'shared writers did not drain in time - skipping %s' "$1" ;;
+    *)                   printf 'board-writer active (%s) - skipping %s' "$(board_lock_holder)" "$1" ;;
   esac
 }

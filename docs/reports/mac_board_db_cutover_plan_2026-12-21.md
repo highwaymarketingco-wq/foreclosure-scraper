@@ -404,19 +404,44 @@ without the new benefit). Committed `d1e6d6f17`, pushed.
 
 ## VM1 / VM3 deploy note for the lock split (not yet done -- Mac only so far)
 
-Both VMs are already BOARD_DB-routed and have the identical bottleneck this fixes. This is a
-note for whoever deploys it there, once the Mac's hour of live numbers above looks clean. Do
-NOT run this until that hour is confirmed clean.
+**Corrected 2026-12-21 night**: the version of this note below that said to `git pull`/rebase
+on the VMs was wrong and must not be used. VM1 and VM3 are separate git histories from the Mac's
+with no reliable push/pull path between them (VM1's git-protocol-hang history; VM3 has no push
+creds by design and a 44-commit local/origin divergence that is never meant to resolve via
+pull). Pulling or rebasing on either VM risks exactly the kind of history collision this fleet
+has already hit and had to hand-fix. Deploy by `scp` of the exact changed files instead, verify
+with checksums before and after, run that VM's own tests, then commit locally on that VM's own
+history -- never touch that VM's relationship to `origin/main`.
 
-**Files**: this is a normal git repo on both VMs -- no manual file copying. Pull commits
-`d1e6d6f17` (code) and `69527fb9d` (this doc) from `origin/main`. Before pulling, check for the
-same local/origin divergence this fleet has hit before (VM1 git-protocol-hang history, VM3's
-44-commit divergence) -- `git fetch && git log HEAD..origin/main --oneline` should show exactly
-those two commits with nothing else unexpected; if VM1 or VM3 has uncommitted local changes or
-its own ahead-of-origin commits, stop and reconcile by hand (scp + verify, not pull/rebase) the
-same way past Mac/VM divergence was fixed, rather than forcing a merge.
+Both VMs are already BOARD_DB-routed and have the identical queuing bottleneck this fixes. This
+is a note for whoever deploys it there, once the Mac's hour of live numbers above looks clean.
+Do NOT run this until that hour is confirmed clean.
 
-**Before deploying** on each VM:
+**Files to scp** (the lock-split core only -- the Mac-specific `unattended_apply_patches.py`/
+`unattended_vm2_loop.sh` changes below are Mac-only and do not apply to either VM):
+- `src/foreclosure_scraper/web_artifact.py` (`board_lock()` shared/exclusive split,
+  `git_commit_lock()`)
+- `src/foreclosure_scraper/board_db.py` (`files_lock()`)
+- `scripts/board_lock.sh` (shell-side exclusive-lock drain of live SHARED holders)
+
+**Per file, on the Mac first**:
+```
+shasum -a 256 src/foreclosure_scraper/web_artifact.py src/foreclosure_scraper/board_db.py \
+  scripts/board_lock.sh > /tmp/locksplit_mac.sha256
+scp src/foreclosure_scraper/web_artifact.py src/foreclosure_scraper/board_db.py \
+  scripts/board_lock.sh <vm-host>:/tmp/locksplit_incoming/
+```
+**On the VM**, before overwriting anything: copy the VM's own three files aside
+(`cp -p <path> <path>.pre_locksplit`) so a bad deploy can be reverted with one `mv` per file,
+then move the scp'd files into place and checksum them:
+```
+shasum -a 256 <vm-root>/src/foreclosure_scraper/web_artifact.py \
+  <vm-root>/src/foreclosure_scraper/board_db.py <vm-root>/scripts/board_lock.sh
+```
+Compare that output to `/tmp/locksplit_mac.sha256` by eye -- all three hashes must match the
+Mac's exactly. A mismatch means the transfer is corrupt or partial; do not proceed, re-copy.
+
+**Before deploying**, on each VM:
 - Confirm routing is really active: `BOARD_DB` env var set and `board_db.routes(docs)` True for
   that VM's own checkout root (VM1: `/home/opc/foreclosure-scraper-db`, `BOARD_DB=/home/opc/
   board.db`; VM3: its own routed checkout -- confirm its own path, do not assume VM1's).
@@ -427,24 +452,40 @@ same way past Mac/VM divergence was fixed, rather than forcing a merge.
   crontab the same way this note's "regular jobs" check did on the Mac) -- the answer will likely
   differ from the Mac's, since VM1 and VM3 run a different job mix.
 
+**Run that VM's own tests** against the copied-in files before trusting them -- do not rely on
+the Mac's test run as a stand-in for the VM's own Python version/venv:
+```
+cd <vm-root> && PYTHONPATH="$(pwd)/src" .venv/bin/python3 -m pytest \
+  tests/test_board_db.py tests/test_publish_plumbing.py -q
+```
+If that VM's suite has its own known pre-existing failures/hangs (check that VM's own
+memory/notes first), confirm only that nothing NEW fails relative to that baseline.
+
+**Commit locally on the VM's own history** -- never attempt to push this commit to `origin/main`
+from VM1 (git-protocol-hang risk) or VM3 (no push creds by design):
+```
+cd <vm-root> && git add src/foreclosure_scraper/web_artifact.py \
+  src/foreclosure_scraper/board_db.py scripts/board_lock.sh
+git commit -m "board_lock(): shared/exclusive split + shell drain (scp'd from Mac 2026-12-21)"
+```
+
 **After deploying**:
 - Confirm `write_seq` keeps advancing (same check as the Mac's live validation above) and that
   no job that used to succeed starts failing with `BoardLockBusy`/`BoardDbChangedSinceLoad` --
   the latter specifically would mean a wrapped full-rewrite-class job on that VM is racing a
-  SHARED writer because the shell side was not ported there either (see the open item below);
-  that is a correctness-safe failure, not data loss, but it is new, so watch for it the first day.
+  SHARED writer; that is a correctness-safe failure, not data loss, but it is new, so watch for
+  it the first day.
 - Same caution as the Mac: this is a shared checkout other sessions may be using at the same
-  time on each VM -- commit and push only this change's files, never force-push, and if the
-  VM's own test suite has known pre-existing failures or hangs (check that VM's own memory/notes
-  first), do not treat those as caused by this change without the same stash-and-reproduce check
-  done here on the Mac.
+  time on each VM -- never force-push (and never push this commit to origin at all, per above),
+  and do not attribute a pre-existing test failure or hang to this change without the same
+  stash-and-reproduce check done here on the Mac.
 
-**Open item, not done anywhere yet**: the shell-side port (`scripts/board_lock.sh` /
-`with_board_lock.sh`) is still deferred on all three machines. VM3's `board_lock.sh` is
-additionally NOT routing-aware at all today (flagged separately, VM1/Mac correction above) --
-porting the shared/exclusive split there is a prerequisite for VM3's shell-wrapped jobs to get
-any benefit from this change; until then they keep full-exclusion behavior, same as the Mac's
-own still-wrapped jobs noted below.
+**Resolved 2026-12-21 night**: `scripts/board_lock.sh` now drains live SHARED holders before an
+exclusive job proceeds (see the section below), so this is no longer an open gap on whichever
+machine gets the three files above. VM3's `board_lock.sh` is additionally NOT routing-aware at
+all today (flagged separately, VM1/Mac correction above) -- its shell side only ever took the
+real mutex and never registered SHARED holders, so the new drain logic is a safe no-op there
+until VM3's own board_lock.sh gets the same routing-awareness the Mac/VM1 copy already has.
 
 ## board_lock.sh / with_board_lock.sh: what it does NOT get, and one fix that's safe without it
   (2026-12-21 night, answering specific follow-up questions)
@@ -511,6 +552,68 @@ Four things checked, each from the code and confirmed live on the Mac (not infer
      does the wrapped command self-lock, and if not, is dropping the wrapper safe.
 
 4. **Numbers**: see the dated entry below once the hour of monitoring finishes.
+
+## Second follow-up: shell drain, unattended_apply_patches.py self-lock, Hermes audit
+  (2026-12-21/22 night)
+
+**1. Shell drain, closed the small way (not a full port).** `scripts/board_lock.sh` now waits
+for live SHARED holders to clear before an exclusive job's command runs, using the same
+liveness test (`kill -0` on the pid in each `.board.lock.shared/<pid>.<token>` entry, stale
+entries removed) the Python side already uses: a new `_bl_drain_shared()` (~20 lines), one call
+site in `board_lock_acquire()`'s successful-mkdir branch, one new refusal case
+(`shared_drain_timeout`, env-tunable via `BOARD_LOCK_SHARED_DRAIN_WAIT`, default 120s) that
+releases the mutex it just won and refuses cleanly rather than hanging forever. This closes the
+#1 availability gap above: a shell-wrapped full-rewrite/export job no longer skips past the
+drain SHARED/exclusive callers already get in Python.
+Verified live, both directions, against the real repo's lock files (no board writes involved):
+a shell acquire with a live 3s-held SHARED holder registered correctly waited ~2-7s (not a
+near-instant false success) before winning the mutex; a shell acquire given a shorter drain
+budget than the holder's remaining hold correctly refused with `shared_drain_timeout` and left
+`logs/.board.lock` gone (not half-held). Equivalent pytest coverage added in
+`tests/test_publish_plumbing.py` (`test_shell_drain_waits_for_a_live_shared_holder_then_proceeds`,
+`test_shell_drain_times_out_and_refuses_cleanly`) -- both pass, full file still green (38/38).
+
+**2. `scripts/unattended_apply_patches.py` now takes its own `board_lock()`.** Previously one of
+the "54 scripts that never took the lock themselves" -- it refused to run without
+`FORECLOSURE_BOARD_LOCK_HELD` set by `with_board_lock.sh` and had no lock logic of its own. Now
+wraps its single `patch_existing_rows()` call in an ordinary (non-exclusive) `board_lock()` hold,
+with the caller able to override `wait` (default 1800s, matching the old wrapper's flag). The
+outer wrapper is dropped from `scripts/unattended_vm2_loop.sh`'s apply step -- it now runs the
+script directly, keeping `BOARD_PATCH_ALLOW_LARGE=1`. New test file
+`tests/test_unattended_apply_patches.py` (3 tests, all pass): applies correctly with no external
+lock pre-held; a live external exclusive holder genuinely blocks it (`BoardLockBusy`), proving
+the lock call is real and not a no-op; on a BOARD_DB-routed board it takes the cheap SHARED path
+(no mutex directory ever created).
+**Not yet restarted**: `unattended_vm2_loop.sh` is a long-running bash process (observed earlier
+today) that already read and parsed its own script body before this edit landed on disk --
+editing the file does not change the behavior of that already-running process. The fix is live
+in the committed script for the loop's *next* start, but the currently-running instance (if
+still running) is still invoking the old wrapped form until it is restarted. I have not killed
+or restarted that loop myself -- restarting a live unattended backfill loop outside its own
+natural stop condition is the owner's/your call, not mine to make unasked.
+
+**3. Hermes-script audit (backfill_sc_sos_entity_http.py, backfill_wake_rod.py, their loop
+scripts).** Same two questions as the crontab audit above, applied to the files you named:
+- `scripts/backfill_sc_sos_entity_http.py`'s `apply` phase (driven by
+  `scripts/sc_sos_backfill_loop.sh`, which wraps each batch in `with_board_lock.sh --wait 1800`):
+  **no self-lock**. `cmd_apply` only checks `FORECLOSURE_BOARD_LOCK_HELD` is set and refuses
+  otherwise -- same "depends entirely on the wrapper" shape as `unattended_apply_patches.py` was
+  before this change. **Not safe to drop as-is.**
+- `scripts/backfill_wake_rod.py`'s `cmd_apply_batch` (driven by `cmd_apply`, which itself
+  `subprocess.run`s `with_board_lock.sh --wait <lock_wait> --` around each batch, and by
+  `scripts/wake_rod_driver.py`): **no self-lock either**, and no env-var guard at all -- it
+  would run (and corrupt-risk, since `patch_existing_rows()`'s own safety here depends on being
+  inside a real hold) with no lock if ever invoked outside the wrapper. **Not safe to drop.**
+- Neither of these is in the live crontab or among the 5 currently-running standalone loops
+  checked above, so this is lower urgency than `unattended_apply_patches.py` was, but both need
+  the same fix (their own `board_lock()` call) before their wrappers can be dropped. Not done
+  here -- flagging for a follow-up pass, same pattern as #2 above.
+- "Hermes" itself remains not traceable from this checkout (see item 3 above, unchanged) --
+  these two scripts are what you named as living in this repo; if Hermes's own dispatch loop
+  invokes something else, that still needs checking from wherever Hermes runs.
+
+**Crontab**: unchanged since the first follow-up's one line (`sync_vm3_patch_exports`,
+backed up to `logs/crontab_backup_before_locksplit_20261221_190248.txt`).
 
 ## Rollback
 
