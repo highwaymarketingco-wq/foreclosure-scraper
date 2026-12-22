@@ -451,6 +451,25 @@ Mac's exactly. A mismatch means the transfer is corrupt or partial; do not proce
 - Note which jobs on that VM wrap `with_board_lock.sh` (grep `scripts/*.sh` and that VM's
   crontab the same way this note's "regular jobs" check did on the Mac) -- the answer will likely
   differ from the Mac's, since VM1 and VM3 run a different job mix.
+- **Check the untracked `.board_db_path` marker file actually exists at that VM's checkout
+  root** (`db_path()`'s fallback when `BOARD_DB` is unset -- see the "Checkout-root marker"
+  note above). Found missing on BOTH VM1 (`/home/opc/foreclosure-scraper-db/.board_db_path`)
+  and VM3 (`/home/opc/foreclosure-scraper/.board_db_path`) on 2026-12-22: the code shipped in
+  deploys, but the marker file itself is untracked and was never copied over, so every one-off
+  command run on either VM without an explicit `BOARD_DB` export silently fell through to the
+  stale, disconnected `docs/listings.json` file instead of the real board -- a true "silently
+  broken producer" risk, not something any supervised loop hit (every standing loop/cron on
+  both VMs already exports `BOARD_DB` itself), but a real gap for anyone running a one-off
+  script by hand. On VM3 it caused one real incident: an obituary-match apply (146 patches)
+  landed in the stale file instead of the board, caught by direct verification, fixed by
+  reverting the store's `matched_at` state, restoring the stale file from its pre-write backup,
+  writing the marker (`/home/opc/foreclosure-scraper/.board_db_path` -> `/home/opc/board.db`),
+  and re-applying for real; a follow-on `BoardFilesChangedOutsideDb` (the manifest had been
+  rewritten by the stray write) was cleared with a forced `scripts/board_db.py export --force`
+  under the board lock, verified clean with `scripts/board_manifest.py --verify`. **Write the
+  marker file on any VM (or fresh checkout) before relying on routing there without always
+  passing `BOARD_DB` explicitly** -- one line, `echo /path/to/board.db > .board_db_path` at the
+  checkout root, confirmed by `board_db.routes(docs)` returning `True` with the env var unset.
 
 **Run that VM's own tests** against the copied-in files before trusting them -- do not rely on
 the Mac's test run as a stand-in for the VM's own Python version/venv:
