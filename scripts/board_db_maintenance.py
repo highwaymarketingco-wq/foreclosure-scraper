@@ -10,6 +10,15 @@
       in-flight writer to drain), run PRAGMA wal_checkpoint(TRUNCATE), then run
       VACUUM only if free disk is still at least --vacuum-margin times the
       database file's size afterward. Logs a disk snapshot before and after.
+      If the lock cannot be had within --wait, this skips cleanly (exit 0,
+      {"skipped": "lock busy", ...}) rather than queueing behind whatever
+      holds it -- the next scheduled run tries again.
+
+  ... --apply --skip-vacuum
+      Still run the checkpoint, but never VACUUM this time even if the margin
+      would allow it -- for a machine with other writers during the hours this
+      happens to run (VACUUM's exclusive hold is long; the margin rule alone
+      does not know about "now is a bad time", only "there is enough disk").
 
 WHY. In-place UPDATEs grow board.db even when the row count does not: a
 scoring-only pass with zero new rows grew it 9GB -> 11.2GB (+1.6GB WAL) on
@@ -70,7 +79,8 @@ def _vacuum_fits(snapshot: dict, margin: float) -> bool:
     return snapshot["free_bytes"] >= margin * snapshot["db_bytes"]
 
 
-def run(db_path: Path, root: Path, apply: bool, vacuum_margin: float, wait: float) -> dict:
+def run(db_path: Path, root: Path, apply: bool, vacuum_margin: float, wait: float,
+        skip_vacuum: bool = False) -> dict:
     before = _disk_snapshot(db_path)
     result: dict = {"db": str(db_path), "apply": apply, "before": before}
 
@@ -85,32 +95,41 @@ def run(db_path: Path, root: Path, apply: bool, vacuum_margin: float, wait: floa
         return result
 
     owner = f"board_db_maintenance_{int(time.time())}"
-    with wa.board_lock(str(root), owner=owner, wait=wait, exclusive=True):
-        with board_db.closing(board_db.connect(db_path)) as conn:
-            busy, log, checkpointed = conn.execute(
-                "PRAGMA wal_checkpoint(TRUNCATE)").fetchone()
-        result["checkpoint"] = {"busy": busy, "log": log, "checkpointed": checkpointed}
+    try:
+        with wa.board_lock(str(root), owner=owner, wait=wait, exclusive=True):
+            t_lock_start = time.time()
+            with board_db.closing(board_db.connect(db_path)) as conn:
+                busy, log, checkpointed = conn.execute(
+                    "PRAGMA wal_checkpoint(TRUNCATE)").fetchone()
+            result["checkpoint"] = {"busy": busy, "log": log, "checkpointed": checkpointed}
 
-        after_checkpoint = _disk_snapshot(db_path)
-        result["after_checkpoint"] = after_checkpoint
+            after_checkpoint = _disk_snapshot(db_path)
+            result["after_checkpoint"] = after_checkpoint
 
-        eligible = _vacuum_fits(after_checkpoint, vacuum_margin)
-        result["vacuum_eligible"] = eligible
-        if eligible:
-            t0 = time.time()
-            try:
-                with board_db.closing(board_db.connect(db_path)) as conn:
-                    conn.execute("VACUUM")
-                result["vacuum_seconds"] = round(time.time() - t0, 1)
-            except sqlite3.OperationalError as e:
-                # A reader (e.g. a dashboard process) with its own open connection can
-                # make VACUUM's exclusive sqlite-level lock time out even though the
-                # board lock excludes every other WRITER; report rather than crash.
-                result["vacuum_failed"] = str(e)
-        else:
-            result["vacuum_skipped"] = (
-                f"free {after_checkpoint['free_bytes']:,} < "
-                f"{vacuum_margin:g}x db {after_checkpoint['db_bytes']:,}")
+            eligible = _vacuum_fits(after_checkpoint, vacuum_margin)
+            result["vacuum_eligible"] = eligible
+            if skip_vacuum:
+                result["vacuum_skipped"] = "skip_vacuum requested"
+            elif eligible:
+                t0 = time.time()
+                try:
+                    with board_db.closing(board_db.connect(db_path)) as conn:
+                        conn.execute("VACUUM")
+                    result["vacuum_seconds"] = round(time.time() - t0, 1)
+                except sqlite3.OperationalError as e:
+                    # A reader (e.g. a dashboard process) with its own open connection can
+                    # make VACUUM's exclusive sqlite-level lock time out even though the
+                    # board lock excludes every other WRITER; report rather than crash.
+                    result["vacuum_failed"] = str(e)
+            else:
+                result["vacuum_skipped"] = (
+                    f"free {after_checkpoint['free_bytes']:,} < "
+                    f"{vacuum_margin:g}x db {after_checkpoint['db_bytes']:,}")
+            result["lock_held_seconds"] = round(time.time() - t_lock_start, 1)
+    except wa.BoardLockBusy as e:
+        result["skipped"] = "lock busy"
+        result["detail"] = str(e)
+        return result
 
     result["after"] = _disk_snapshot(db_path)
     return result
@@ -125,8 +144,10 @@ def main(argv=None) -> int:
                     help=f"only VACUUM when free disk is at least this many times the "
                          f"database file's size (default {DEFAULT_VACUUM_MARGIN:g})")
     ap.add_argument("--wait", type=float, default=DEFAULT_WAIT_S,
-                    help=f"seconds to wait for the exclusive lock to drain "
-                         f"(default {DEFAULT_WAIT_S:g})")
+                    help=f"seconds to wait for the exclusive lock to drain before skipping "
+                         f"this run cleanly rather than queueing (default {DEFAULT_WAIT_S:g})")
+    ap.add_argument("--skip-vacuum", action="store_true",
+                    help="still checkpoint, but never VACUUM this run even if eligible")
     a = ap.parse_args(argv)
 
     db_path = board_db.db_path()
@@ -135,7 +156,7 @@ def main(argv=None) -> int:
     if not db_path.exists():
         sys.exit(f"{db_path} does not exist")
 
-    result = run(db_path, ROOT, a.apply, a.vacuum_margin, a.wait)
+    result = run(db_path, ROOT, a.apply, a.vacuum_margin, a.wait, a.skip_vacuum)
     print(json.dumps(result, indent=2))
     return 0
 
