@@ -518,3 +518,35 @@ def test_sweep_keeps_going_when_an_unpaid_bill_is_seen(monkeypatch):
                                       max_requests=100))
     assert stats["requests"] == 5 and stats["season_empty"] is False
     assert stats["unpaid_seen"] == 1
+
+
+# --- 2026-12-22: the same bill summed many times -----------------------------------------------
+def test_distinct_bills_keeps_one_of_each_bill():
+    from foreclosure_scraper.scrapers.counties_sc.greenwood_corebtpay_delinquent_tax import distinct_bills
+    b = {"account": "686751929900026", "tax_year": 2026, "amount": 77983.38, "status_text": "Unpaid"}
+    other_year = {**b, "account": "686751929900025", "tax_year": 2025, "amount": 100.0}
+    got = distinct_bills([b, dict(b), other_year, dict(b)])
+    assert got == [b, other_year]
+    # a second bill of the same year with a different amount is a different bill and is kept
+    assert len(distinct_bills([b, {**b, "amount": 5.0}])) == 2
+
+
+def test_balance_fix_resums_distinct_bills_and_only_touches_amounts_equal_to_the_old_total():
+    import importlib.util
+    from pathlib import Path
+    spec = importlib.util.spec_from_file_location(
+        "fgb", Path(__file__).resolve().parents[1] / "scripts" / "fix_greenwood_corebtpay_balance.py")
+    fgb = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(fgb)
+    bill = {"account": "A26", "year": 2026, "amount": 100.0, "status": "Unpaid"}
+    raw = {"greenwood_corebtpay_delinquent_tax": {"bills": [bill] * 11, "total_due": 1100.0, "years": [2026]},
+           "tax_owed": {"balance": 1100.0, "year": 2026, "not_yet_late_amount": 1100.0, "years_delinquent": 0},
+           "grade": {"overall": "C"}}
+    new, old = fgb.corrected(raw)
+    blk = new["greenwood_corebtpay_delinquent_tax"]
+    assert blk["bills"] == [bill] and blk["total_due"] == 100.0
+    assert blk["balance_corrected"]["was"] == 1100.0 and blk["balance_corrected"]["bills_listed"] == 11
+    assert new["tax_owed"] == {"balance": 100.0, "year": 2026, "not_yet_late_amount": 100.0, "years_delinquent": 0}
+    assert old["tax_owed"]["balance"] == 1100.0 and "grade" not in new       # nothing else is touched
+    clean = {"greenwood_corebtpay_delinquent_tax": {"bills": [bill], "total_due": 100.0}}
+    assert fgb.corrected(clean) is None

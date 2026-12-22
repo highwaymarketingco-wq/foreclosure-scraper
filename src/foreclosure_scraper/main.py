@@ -621,6 +621,7 @@ def _coastal_county_source(li: Listing) -> bool:
 DATELESS_OK_SOURCES = {
     "counties_nc.nc_avalon_tax",           # Avalon/Catalis tax bills: standing balance, no sale date (wired 2026-12-09; WAF-walled until cleared)
     "counties_nc.nc_columbus_tax",         # webtaxpay unpaid bills: standing balance, no date (2026-12-04)
+    "counties_nc.nc_mitchell_tax",         # webtaxpay unpaid bills, dateless (2026-12-17)
     "counties_sc.sc_richland_probate",     # Richland Estate Inquiry: a filed estate is a standing condition, no sale date
     "national.usmarshals_realproperty",   # audit 2026-10-09: federal sale lists carry no filing date
     "national.tranzon",
@@ -1680,6 +1681,18 @@ async def run() -> int:
              pruned=len(active) - len(flip_able),
              removed_by_source=removed_by_source(active, flip_able))
     active = flip_able
+
+    # Ingest guard (2026-12-22): a tax row whose only unpaid bill is the current cycle's, before
+    # its due date, is not a delinquency (tax_ingest_guard; due dates in tax_calendar). Keeps on
+    # any error, like the filters above.
+    try:
+        from . import tax_ingest_guard as _tig
+        _kept, _held = _tig.withhold(active, where="pipeline")
+        log.info("orchestrator.tax_ingest_guard", kept=len(_kept), withheld=sum(_held["withheld"].values()),
+                 withheld_by_source=_held["withheld"], no_year_by_source=dict(list(_held["no_year"].items())[:20]))
+        active = _kept
+    except Exception:
+        log.error("tax_ingest_guard.failed", traceback=traceback.format_exc())
 
     # Silent-drop warning: a source that scraped rows OK (N>0) but where 0
     # survive the scope/active/flip filters never reaches the dashboard, yet

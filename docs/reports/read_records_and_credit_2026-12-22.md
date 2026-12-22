@@ -361,3 +361,139 @@ Expectation, stated plainly: the head of the queue is mostly parcels the statewi
 not hold, so the first hours will stamp "not found" far more often than they fill a value. The
 yield on the rest of the 25,100 is not known yet. At about 1,700 rows an hour the group takes
 roughly 15 hours.
+
+---
+
+# Prepared while the owner decides (07:20 UTC)
+
+No Greenville or Greenwood row was retyped, removed or re-scored. One data fix was applied
+(Greenwood balances, below).
+
+## 1. Ingest guard
+
+`src/foreclosure_scraper/tax_ingest_guard.py`. A tax_lien or tax_sale row from a property-tax
+source is withheld at ingest when every unpaid year it names is not late yet. The due dates are
+the ones already in `tax_calendar` (one table: North Carolina late from January 6, South
+Carolina from the day after January 15, county overrides only with evidence). A row that names
+no year is kept and counted, never withheld. The count withheld, by source, is logged.
+
+- It runs in both ways a row reaches the board: the pipeline's filter chain and
+  `append_new_rows()`, which every standalone script uses.
+- A withheld row comes back by itself: the day after the due date the same source's still-unpaid
+  bill is late and the rule no longer matches.
+- Tests: `tests/test_tax_ingest_guard.py` (11), plus the 377 existing tests that touch the append
+  path, the Greenwood reader and the calendar, all passing.
+- Greenville layer: still switched off in code (commented out since 12/06). Greenwood: no
+  scheduled job or running process reads it on the Mac or any of the three VMs; if someone runs
+  it by hand before January 16 the guard withholds the 2026-only rows.
+
+## 2. Relabel tool, dry run
+
+`scripts/relabel_current_cycle_tax_rows.py`. It has no apply step (`--apply` is refused). The
+plan and undo file it wrote (one line per row: key, patch, undo) is local only, in
+`data/undo/`, because it holds row contents.
+
+| | Greenville | Greenwood |
+|---|---|---|
+| Rows from the source | 220,842 | 40,756 |
+| Would be marked "current-year bill unpaid" | 220,007 | 39,862 |
+| Left alone: a prior year is owing | 779 | 894 |
+| Left alone: no year recorded | 56 | 0 |
+| Marked rows that keep another signal | 7,551 | 1,333 |
+
+What changes on a marked row:
+
+- **Type:** tax lien to "tax_bill_not_due". That is a new type; adding it to the type list is
+  the one code change an apply would need. Not made.
+- **Score and tier**, recomputed by the real scorer with and without the tax claim:
+
+| | Rows |
+|---|---|
+| Greenville: WARM to COLD | 89,432 |
+| Greenville: COLD stays COLD (score falls by the tax claim's 20 points) | 130,394 |
+| Greenville: WARM stays WARM | 181 |
+| Greenwood: COLD stays COLD, score unchanged | 39,862 |
+
+  The scorer already gives the Greenwood rows no tax credit, because their own tax detail says
+  zero late years. Greenville's rows carry no such detail, which is why they still score as tax
+  liens. Signals lost: tax_lien and recorded_debt on 219,090 rows. Signals that remain: a prison
+  name match on 7,176 and a divorce match on 1,843.
+- **Grade:** unchanged. The A to F grade rates the deal (value, location, risk), not the tax
+  claim.
+- **Dashboard:** the dashboard API has no score or tier cut-off, so a marked row stays visible.
+  What changes is the type it is filed under and its tier.
+
+One caution: the tier stored on 259,805 of these rows differs from what today's scorer computes
+for the same row before any relabel. The stored tiers come from an older scoring run, so part
+of any visible change would come from re-scoring alone.
+
+Ten rows, before and after (parcel id, tier, score, signals):
+
+| County | Parcel | Before | After |
+|---|---|---|---|
+| Greenville | 0505010201004 | COLD 20: recorded_debt, tax_lien | COLD 0: none |
+| Greenwood | 6856121724000 | COLD 8: incarceration | COLD 8: incarceration |
+| Greenwood | 6885869289000 | COLD 0: none | COLD 0: none |
+| Greenwood | 6847814309000 | COLD 8: incarceration | COLD 8: incarceration |
+| Greenwood | 6845830938000 | COLD 0: none | COLD 0: none |
+| Greenwood | 6856152683000 | COLD 8: incarceration | COLD 8: incarceration |
+| Greenwood | 8912000 | COLD 0: none | COLD 0: none |
+| Greenwood | 6829321486000 | COLD 8: incarceration | COLD 8: incarceration |
+| Greenwood | 6865405734000 | COLD 0: none | COLD 0: none |
+| Greenwood | 6846855847000 | COLD 8: incarceration | COLD 8: incarceration |
+
+All ten would change type; the first is the typical Greenville case. The examples lean to
+Greenwood because of how the tool picks them; the counts above are the full picture.
+
+**Second mode (`--mode promote`), for after 2027-01-16.** It reads the plan and the tax
+verification ledger and sorts marked rows: confirmed still unpaid by a check made on or after
+the due date (restore to tax lien), checked after the due date and not confirmed (stay marked,
+or remove), or not yet checked. Run today it reports 256,969 with no verdict and 2,900 whose
+verdict predates the due date, so nothing would be restored yet, as expected.
+
+## 3. Greenwood balance defect: fixed and applied
+
+- **Cause:** the reader searches the county portal by name prefix and the same bill comes back
+  under several prefixes. The parcel's total summed every copy.
+- **Reader fix:** `distinct_bills()` keeps one of each (account, year, amount, status), with a
+  test.
+- **Extent:** 39,856 of the 40,756 Greenwood rows repeated a bill (236,253 bills listed, 41,844
+  distinct). Balances were overstated by $470,606,125.98 in total; one row showed $857,817 for a
+  $77,983 bill.
+- **Applied** to the central board through the routed patch path
+  (`scripts/fix_greenwood_corebtpay_balance.py --apply`): 39,856 rows corrected. A second dry
+  run finds none left. Only the bill list and the amounts that equalled the old total were
+  changed; an undo file with the old blocks is in `data/undo/` (local).
+- The VM boards (VM1, VM3) still hold the old balances. The same script corrects them when run
+  there; I have not run it on the VMs.
+
+## 4. The name matches on the Greenville rows, checked by hand
+
+First, the labels the system itself puts on them (all Greenville layer rows):
+
+| Match | Rows | How it was made |
+|---|---|---|
+| State prison | 5,852 | every one labelled "name only, low": first and last name, nothing else |
+| Federal prison, shown as in custody | 2,045 | every one "name only, low" |
+| Federal prison, released | 13,736 | every one "name only, low" (not counted as a signal) |
+| Divorce case found | 23,593 | 7,614 middle name agrees, 7,249 middle name conflicts, 8,730 cannot tell |
+
+Twenty-one rows read one by one (7 federal, 7 state prison, 7 divorce with a case and no
+conflict). No names are given here.
+
+- **Federal (7):** all first-and-last-name only. All seven people were released, between 1998
+  and 2021, from facilities in Sacramento, Chicago, New York, Phoenix, Long Beach, Philadelphia
+  and West Virginia. Nothing ties any of them to the Greenville owner. Usable: 0 of 7.
+- **State prison (7):** two were the federal match again. The other five are one-result
+  searches on common names with no middle name, age or address compared. One owner is a
+  revocable trust; one has owned the parcel since 1970. Corroborated: 0 of 7.
+- **Divorce (7):** the middle name agrees on 5, so those are probably the right person, and 2
+  cannot be told apart (one owner name matches three different people's cases). As a reason to
+  sell now, none holds up: the filings are from 1996 to 2017, and on 4 of the 7 the divorce was
+  filed before the owner bought the property.
+
+Reading: the prison matches on these rows should not keep a row on the board as a lead. They
+are what a first-and-last-name search returns on 220,000 ordinary homeowners. The divorce
+matches often find the right person but an old event; a date rule (filed within the last two
+or three years, and after the owner acquired the property) would remove most of them. I have
+not changed how either is scored.

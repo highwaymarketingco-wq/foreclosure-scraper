@@ -5999,6 +5999,13 @@ def append_new_rows(new_listings: list[Listing], summary: dict,
     docs.mkdir(parents=True, exist_ok=True)
     listings_path = docs / "listings.json"
 
+    # A tax row whose only unpaid bill is the current one, before its due date, is not a
+    # delinquency: withheld here for every standalone script that adds rows (tax_ingest_guard).
+    from . import tax_ingest_guard as _tig
+    new_listings, _held = _tig.withhold(new_listings, where="append_new_rows")
+    if _held.get("withheld") and isinstance(summary, dict):
+        summary["tax_not_yet_due_withheld"] = _held["withheld"]
+
     if _board_db.routes(docs):  # board_db route: one short transaction, no board lock needed
         return _board_db.append_new_rows(new_listings, summary, sig_fn=sig_fn,
                                          sig_fields=sig_fields)

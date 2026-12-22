@@ -490,6 +490,26 @@ def _parcel_prefix(account: str, tax_year: int) -> tuple[str, bool]:
     return account, False
 
 
+
+def distinct_bills(group: list[dict], year_key: str = "tax_year", status_key: str = "status_text") -> list[dict]:
+    """One entry per bill. The sweep searches the portal by name prefix and the same bill comes
+    back under several prefixes (an owner whose name matches more than one, a bill listed once
+    per name on the account), so a parcel's group held the same (account, year, amount, status)
+    up to a dozen times and `total_due` summed every copy. Found 2026-12-22: 39,856 of the
+    board's 40,756 Greenwood rows repeated a bill (236,253 listed, 41,844 distinct) and their
+    balances were overstated by $470.6M in total. First occurrence kept, order preserved.
+    Also used on a stored raw block's bills (year_key="year", status_key="status")."""
+    seen: set[tuple] = set()
+    out: list[dict] = []
+    for g in group:
+        k = (g.get("account"), g.get(year_key), g.get("amount"), g.get(status_key))
+        if k in seen:
+            continue
+        seen.add(k)
+        out.append(g)
+    return out
+
+
 def _aggregate(rows: Iterable[dict], detail_by_account: dict[str, dict]) -> list[Listing]:
     """One Listing per parcel (grouped by `_parcel_prefix`), balances summed
     across bill-years still unpaid — same shape as
@@ -517,7 +537,7 @@ def _aggregate(rows: Iterable[dict], detail_by_account: dict[str, dict]) -> list
     now = datetime.utcnow()
     out: list[Listing] = []
     for parcel_id, group in by_parcel.items():
-        group = sorted(group, key=lambda g: g["tax_year"], reverse=True)
+        group = sorted(distinct_bills(group), key=lambda g: g["tax_year"], reverse=True)
         latest = group[0]
         owner = latest["name"] or None
         bill = detail_by_account.get(latest["account"], {})
