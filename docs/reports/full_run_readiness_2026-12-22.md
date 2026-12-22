@@ -266,3 +266,109 @@ question and worth the owner's attention on their own.
 *(2026-12-22, follow-up pass — verified `5f5d707e9`'s merge status and scope,
 completed the test suite run, read and classified `enrich_board.py`'s
 enrichment steps.)*
+
+---
+
+## Follow-up (same day, later): the real run history, since July — section 2 corrected
+
+Read-only. Nothing changed or run. Built from `logs/local-run-*.log` (every
+one still on disk), `logs/launchd.out.log`/`launchd.err.log`, and the board's
+own `first_seen` clustering (queried directly via `board_db`), because
+**section 2's "last real attempt is 2026-07-26" is true only for the
+launchd-triggered weekly job specifically, and reads as "last real full run"
+overall — it is not.** `launchd.out.log` only captures runs launchd itself
+invoked (the Tue/Fri popup's "Run now"); every `local-run-*.log` with `FULL`
+or a plain `local run` banner that was started by hand (terminal invocation
+or `gui_run.sh`) never touches that file at all. Six such manual full runs
+happened after July 26, the last one four days before the report's claimed
+"last attempt."
+
+### Confirmed `main.py` runs, in order
+
+Each row's merge status is read from the run's own log: `orchestrator.board_persist`
+present (with `prior_count`/`fresh_count`/`merged_count`) means `merge_prior_board`
+returned and the merged board was staged — the write completed, independent of
+whether the rest of that run's pipeline (enrichment/scoring, further downstream)
+later died. `board_persist.failed` means it raised and nothing was written.
+
+| Started (local) | Trigger | Elapsed | Exit/health | Fetched→deduped (fresh) | Merge (prior→fresh→merged) | Merge completed? | Published? |
+|---|---|---:|---|---|---|---|---|
+| 2026-06-23 09:00 | launchd | 517m | exit=143 | — | — | unknown (log gone) | no |
+| 2026-06-26 09:30 | launchd | 497m | exit=0 | — | — | unknown (log gone) | **yes** |
+| 2026-06-30 09:30 | launchd | 574m | exit=137 | — | — | unknown (log gone) | no |
+| 2026-07-03 / 07-07 / 07-10 / 07-14 09:30 (×4) | launchd | — | **no exit ever logged** | — | — | unknown — logs no longer on disk, `launchd.out.log` shows each start immediately followed by the next scheduled start with no exit line between them (consistent with each being superseded/killed before it could log one, not with a clean finish) | no |
+| 2026-07-24 09:30 → 07-26 18:43 | launchd | 3433m (57.2h) | exit=0, COUNT-DROP, RC=2 | — | — | unknown (log gone — this is the run section 2 calls "the last real attempt"; its own `local-run-20260724T093002.log` no longer exists, so its merge step can't be directly confirmed either way) | no |
+| 2026-08-16 20:31 → 08-18 01:28 | manual | 2033m (33.9h) | exit=0 | 72,145 → 42,251 | 38,409 → 42,251 → 49,174 | **yes** | **yes** |
+| 2026-08-28 14:36 → 08-29 05:45 | manual (`FULL`) | 1329m (22.2h) | exit=0 | 68,380 → 30,308 | 94,384 → 30,308 → 78,301 | **yes** | **yes** |
+| 2026-08-29 22:23 → 08-30 08:52 | manual (`FULL`) | 922m (15.4h) | exit=137 (killed) | 85,534 → 39,858 | 94,384 → 39,858 → 87,920 | **yes, before the kill** | no |
+| 2026-09-08 20:43 → 09-09 07:00 | manual | 902m (15h) | exit=0, COUNT-DROP, RC=2 | 120,696 → 40,551 | 94,384 → 40,551 → 80,789 | **yes** | no |
+| 2026-09-22 15:53 → 09-23 04:50 | manual | 1056m (17.6h) | exit=0 | 195,089 → 121,367 | 183,808 → 121,367 → 223,689 | **yes** | **yes** — the run the source-hunt note found; the most recent run of any kind that both completed its merge and published |
+| 2026-09-24 01:27 → 09-25 00:55 | manual | 1751m (29.2h) | exit=137 (killed) | 202,893 → 126,488 | 192,805 → 126,488 → 223,940 | **yes, before the kill** | no |
+| *(nothing on disk or in any log between 2026-09-25 and 2026-12-10)* | | | | | | | |
+| 2026-12-10 18:38 → 20:50 | manual | 132m (2.2h) | exit=1 | 572,132 → 488,403 | — | **no — `BoardLoadTooLarge`: board source 6565 MB, over the 1200 MB ceiling** | no |
+| 2026-12-15 22:20–22:21 (×4) | manual | seconds | refused at start | — | — | n/a — blocked by the "board-writer active" guard before scraping began | no |
+| 2026-12-15 22:21:50 → 12-16 00:23 | manual | 121m (2h) | exit=1 | 606,459 → 529,997 | — | **no — `BoardLoadTooLarge`: board source 7206 MB, over the 1200 MB ceiling** | no |
+
+**Net: the last `main.py` run that both completed its merge and published is
+2026-09-22→09-23 — not July 26.** But the more important correction is what
+comes after it: the Sept 24–25 run died mid-pipeline (merge done, published
+never happened), and then **nothing attempted a full run again for eleven
+weeks** until Dec 10. Both December attempts got further than "declined" —
+they launched, scraped for ~2 hours each, and failed at the exact spot
+section 3(b)/3(d)'s `BoardLoadTooLarge` guard already named as a risk. That
+risk is no longer hypothetical: it has now concretely blocked two real,
+supervised attempts, at 6565 MB and 7206 MB respectively, both far over the
+1200 MB ceiling. **The board has had zero `main.py` full-pipeline passes
+(the whole-board `dedupe()` + `score_board()` + grandfather-guard sequence)
+applied to it since Sept 23 — everything it has gained since then (roughly
+224K rows then to ~1,023K rows now, per section 3(d)'s live check) came from
+the standalone per-source append/backfill scripts and unattended loops listed
+in section 1, never from a full run.** Item 1 of the Top 3 risks list
+understated this: it isn't that a full run today "would very plausibly take
+longer and fail the same way" as July — two of them already did, four months
+later, in December, for a documented reason (`BoardLoadTooLarge`), not a
+guess.
+
+### The foreign PTS Cloud record: which runs wrote it
+
+Per the dupes-and-noops session's note
+(`ptscloud_url_fallback_contamination_2026-12-22.md`, shared-notes folder):
+11,029 rows across 7 counties carry one single Guilford parcel's PTS Cloud tax
+block, foreign to their own county, because of a weak `url:`-keyed
+`dedupe_key()` collision that `url_key_conflict()` fails to catch when either
+side is missing owner_name/county. Querying those 11,029 rows' own top-level
+`first_seen` directly gives exactly the 17 distinct timestamps the note's
+count implies, clustering into four dates:
+
+| Date (first_seen) | Rows written with the foreign block | Is this a `main.py` run? |
+|---|---:|---|
+| 2026-09-22 15:37 (3 micro-timestamps) | 466 | **Yes** — lands inside the confirmed 2026-09-22→09-23 `main.py` run above (its own `orchestrator.collected` timestamp, 15:53, is minutes after these). |
+| 2026-09-28 09:14 | 1 | No — no `main.py` run exists on or near this date in any log; single row, likely incidental. |
+| 2026-10-06 17:57–17:58 (7 micro-timestamps) | 8,986 | **No** — there is no `local-run-*.log`, no `launchd.out.log` entry, and no `orchestrator.board_persist` anywhere for this date. The same date shows a 10,917-row first_seen spike for `nc_ptscloud_delinquent_tax` alone (full source histogram below) — almost the whole day's PTS Cloud volume is contaminated, consistent with a bulk re-ingest of just this one source. |
+| 2026-10-15 06:40–06:41 (6 micro-timestamps) | 1,576 | **No** — same profile as Oct 6: no run log, no `main.py` trace, a same-day 1,602-row PTS-Cloud-only first_seen spike. This is the date named in the task that prompted this follow-up. |
+
+(An 18th value, `raw.first_seen_run`, is uniform across all 11,029 rows at a
+single timestamp, `2026-10-16T19:51:41Z` — that field was evidently stamped
+retroactively in one pass, not per-run, so it is not usable as a run marker;
+the per-row top-level `first_seen` above is the real signal.)
+
+`counties_nc.nc_ptscloud_delinquent_tax`'s full first_seen histogram shows
+the same three real spikes (7,152 on 09-22; 10,917 on 10-06; 1,602 on 10-15)
+plus two more with no equivalent `main.py` evidence: 288 rows on 11-19, and
+9,065 rows on **12-16** — the same calendar day the second December attempt
+died at `BoardLoadTooLarge`, but before `board_persist` ever ran, so those
+9,065 rows cannot be from that attempt's own (nonexistent) merge. **None of
+the Oct 6 / Oct 15 / Nov 19 / Dec 16 batches came from a `main.py` full run —
+each landed through some other write path that bypasses
+`merge_prior_board`/`board_persist` entirely**, which is also, mechanically,
+why the weak-url collision guard never caught them: that guard runs inside
+the same merge step these never went through. The likeliest mechanism found
+by reading the code: `scripts/run_remaining.py` lists
+`counties_nc.nc_ptscloud_delinquent_tax` among its `SCRAPERS_TO_RUN`, but
+that script only ever dumps results to `/tmp/mega_batch_leads.json` — it
+does not itself touch the board, so each of these four events implies a
+separate, unlogged manual apply step after it ran, not a single reproducible
+script. Not root-caused further here — flagging for whoever owns the PTS
+Cloud repair, since it means the four undocumented dates are session-driven
+backfills with no surviving record of who ran them or how they were applied,
+not a scheduled job that can simply be found and fixed in one place.
