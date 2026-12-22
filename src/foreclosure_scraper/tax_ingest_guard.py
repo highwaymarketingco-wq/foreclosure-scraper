@@ -87,7 +87,9 @@ def unpaid_years(row: Any) -> list[int]:
 
 def verdict(row: Any, today: Optional[date] = None) -> str:
     """'not_tax' | 'other_lien' | 'no_year' | 'late' | 'not_yet_due'. Only 'not_yet_due' is withheld."""
-    if _ltype(row) not in TAX_TYPES:
+    # a row already relabelled (LABEL_TYPES) is still a tax row: its bill is judged the same way,
+    # so the scorer keeps giving a not-yet-due balance no credit after the type changes
+    if _ltype(row) not in TAX_TYPES + LABEL_TYPES:
         return "not_tax"
     from .verification.verifiers._tax_common import other_lien_listing
     if other_lien_listing(row):

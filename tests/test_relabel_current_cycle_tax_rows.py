@@ -25,8 +25,11 @@ def test_a_current_cycle_row_gets_a_mark_a_rescore_without_the_tax_claim_and_an_
     s = rl.simulate(gv(), DEC)
     assert s["mark"] == {"was_type": "tax_lien", "bill_years": [2026], "first_late_day": "2027-01-16",
                          "source": rl.SOURCES[0], "marked_at": "2026-12-22"}
-    assert "tax_lien" in s["before"]["signals"] and "tax_lien" not in s["after"]["signals"]
-    assert s["after"]["score"] < s["before"]["score"]
+    # Since 2026-12-22 the scorer itself gives a not-yet-due bill no tax credit (it reads the
+    # account-number year the intake guard reads), so "before" already has none. The relabel this
+    # dry-run tool planned was applied by scripts/tax_label_sync.py; the tool stays as a record.
+    assert "tax_lien" not in s["before"]["signals"] and "tax_lien" not in s["after"]["signals"]
+    assert s["after"]["score"] <= s["before"]["score"]
     assert s["patch"]["raw"][rl.MARK] == s["mark"] and s["patch"]["raw"]["distress_stack"] == s["after"]
     # the undo puts back exactly what the row holds now and removes the mark
     assert s["undo"]["raw"] == {rl.MARK: None, "distress_stack": {"tier": "WARM", "score": 28,

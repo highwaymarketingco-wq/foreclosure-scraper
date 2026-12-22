@@ -262,3 +262,22 @@ def test_a_divorce_alone_never_qualifies_a_parcel():
     # a one-year tax row is not a story either
     ds = _score_group([dv_row("2025-06-01", acquired="2012-02-01", tax_years=[2025])], {}, TODAY)
     assert "divorce" not in ds["signals"] and DIVORCE_HELD_NO_STORY in ds["held_signals"]
+
+
+def test_a_relabelled_not_due_row_gets_no_credit_for_its_tax_balance():
+    """Found on the first apply (2026-12-22): once a Greenville unpaid-tax row was retyped
+    tax_bill_not_due, the guard no longer read it as a tax row, so its 2026 bill was counted as a
+    recorded debt and 89,595 such rows came out WARM."""
+    def row(lt):
+        return Listing(source="counties_generic.arcgis_distress.greenville_unpaid_tax_parcels",
+                       source_url="http://x", listing_type=lt, state="SC", county="Greenville",
+                       parcel_id="0123000100100", street_address="1 Main St",
+                       raw={"arcgis_distress": {"ACCTNO": "202600011919477001"},
+                            "tax_owed": {"balance": 3420.47, "basis": "own_record"},
+                            "amount_owed": {"value": 3420.47, "source": "tax_owed"},
+                            "owner_mailing": {"mailing": "9 Far St, Elsewhere TX", "absentee": True}})
+    for lt in (ListingType.TAX_LIEN, ListingType.TAX_BILL_NOT_DUE):
+        li = row(lt)
+        assert names(li) & {"tax_lien", "recorded_debt"} == set(), lt
+        assert "recorded_debt" not in _facet_signals(li, TODAY)
+        assert _score_group([li], {}, TODAY)["tier"] == "COLD"

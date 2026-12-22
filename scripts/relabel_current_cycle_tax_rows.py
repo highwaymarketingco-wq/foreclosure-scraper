@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""DRY RUN ONLY. What marking the Greenville and Greenwood current-year tax rows as "current-year
+"""SUPERSEDED 2026-12-22 by scripts/tax_label_sync.py, which applied the owner's decision
+(tax lead = 2+ completed late years) on all three boards. Kept as the record of the dry run.
+
+DRY RUN ONLY. What marking the Greenville and Greenwood current-year tax rows as "current-year
 bill unpaid, not delinquent" would change, and how it would be undone.
 
 These rows are typed tax_lien but their only unpaid bill is the 2026 one, not due until January

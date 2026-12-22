@@ -271,6 +271,8 @@ def main(argv=None) -> int:
                     help="skip parcels whose rows were all scored today (continue an interrupted run)")
     ap.add_argument("--stop-at-minute", type=int, default=-1,
                     help="stop before a batch once the clock's minute reaches this (keeps clear of an hourly export)")
+    ap.add_argument("--pause-until-minute", type=int, default=-1,
+                    help="with --stop-at-minute: sleep from that minute until this one of the next hour, then go on")
     ap.add_argument("--min-free-gb", type=float, default=0.0, help="stop before a batch if the database's disk has less free")
     ap.add_argument("--exclude-source", action="append", default=[], help="leave rows of this source out (repeatable)")
     args = ap.parse_args(argv)
@@ -320,7 +322,12 @@ def main(argv=None) -> int:
             for lid_ in groups[i]:
                 gid_of[lid_] = i
             i += 1
-        if args.stop_at_minute >= 0 and time.gmtime().tm_min >= args.stop_at_minute:
+        # --pause-until-minute: wait out the hourly export instead of stopping, so a board too
+        # big to read inside one window still finishes (a re-run re-reads every row).
+        while args.pause_until_minute >= 0 and args.stop_at_minute >= 0 and (
+                time.gmtime().tm_min >= args.stop_at_minute or time.gmtime().tm_min < args.pause_until_minute):
+            time.sleep(30)
+        if args.pause_until_minute < 0 and args.stop_at_minute >= 0 and time.gmtime().tm_min >= args.stop_at_minute:
             print(f"STOPPED at minute {time.gmtime().tm_min} of the hour (--stop-at-minute {args.stop_at_minute}), before "
                   f"the hourly export. {c['rows read']:,} rows done; re-run to continue.")
             break
