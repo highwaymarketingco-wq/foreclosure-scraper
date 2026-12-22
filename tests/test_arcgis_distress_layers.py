@@ -183,6 +183,25 @@ def test_buncombe_row_maps_to_a_usable_lead():
     assert li.city is None and li.zip_code is None
 
 
+def test_defendant_is_never_set_from_the_owner_field():
+    # DPA audit 2026-12-22: this builder used to write owner_name=owner, defendant=owner --
+    # a tax-parcel ArcGIS layer has no court-party concept at all, only an owner of record,
+    # and the copy was pure duplication (471,931 board-wide rows where defendant just
+    # repeated owner_name, mostly from this one generic builder). owner_name must still be
+    # set; defendant must not be.
+    lay = next(x for x in M.LAYERS if x.slug == "buncombe_unpaid_bills")
+    li = M._to_listing({
+        "bill": "0003018081-2025-2025-0000-00", "pin": "9686-54-0826-00000",
+        "owner1_last_name": "ROBINSON", "owner1_first_name": "LORA",
+        "house_num": "42", "street_direction": None, "street_name": "DODE WHITAKER RD",
+        "street_type": None,
+        "address_line1": "28 DODE WHITAKER RD", "city": "FAIRVIEW", "state": "NC",
+        "postal_code": "28730", "total_value": 374100.0, "real_value": 374100.0,
+    }, lay)
+    assert li.owner_name == "ROBINSON, LORA"
+    assert li.defendant is None
+
+
 def test_buncombe_mailing_address_is_kept_separate_not_asserted_as_situs():
     """The mailing block still reaches the board (useful absentee/out-of-state signal)
     but under raw['owner_mailing'], never as street_address/city/zip_code. Live-verified

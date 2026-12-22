@@ -1424,7 +1424,11 @@ def _to_listing(a: dict, lay: Layer, photos: Optional[list[str]] = None) -> Opti
         zip_code=_clean(a.get(lay.zip_)) if lay.zip_ else None,
         parcel_id=parcel,
         **_own_coords(a, lay),
-        owner_name=owner, defendant=owner,
+        # defendant is a court-party field; a tax-parcel ArcGIS layer has no party concept at
+        # all, only an owner-of-record -- the owner=owner copy here (DPA audit 2026-12-22)
+        # was pure duplication, since outreach.py's own candidate order already tries
+        # owner_name before ever falling back to defendant.
+        owner_name=owner,
         tax_value=_num(a.get(lay.value)) if lay.value else None,
         foreclosure_process=lay.process,
         description=f"{lay.county} {lay.state} — {' | '.join(bits)}"[:300],
