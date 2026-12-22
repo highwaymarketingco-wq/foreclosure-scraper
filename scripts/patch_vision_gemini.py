@@ -226,23 +226,24 @@ def _collect_candidates(docs: Path):
 
 
 def main() -> int:
-    # THE LOCK, held across the streaming read -> vision -> patch -> publish.
+    # NO LOCK HERE (2026-12-22; was held across the whole streaming read -> vision ->
+    # patch span until today). That used to make sense: VISION_MAX_SECONDS defaulted to
+    # 14400 (4h; now 90 min), so a load_board()-era board loaded at 09:33 was still being
+    # written back at 13:36, and only an exclusive hold for the WHOLE span kept another
+    # writer from racing it. But the 2026-09-30 streaming rewrite moved the write onto
+    # patch_existing_rows() -- a single indexed SQLite UPDATE the database itself
+    # serializes once board.db routes it, needing no exclusive hold at all (see
+    # web_artifact.patch_existing_rows()'s "board_db route: indexed UPDATEs, no board lock
+    # needed" branch) -- and nobody then shortened what this function held the lock for to
+    # match. Every run kept sitting on the one lock every other board writer on this Mac
+    # needs for its ENTIRE vision-API-calling phase (12-90+ min), not just its short write.
+    # Found 2026-12-22: a 503-storm run held it 19 minutes before being killed by hand, and
+    # every other loop on the Mac saved nothing for that whole span.
     #
-    # This was the longest-held board in the system: VISION_MAX_SECONDS used to
-    # default to 14400 (4h; now 90 min, see enrichment_vision.vision_max_seconds),
-    # so a board loaded at 09:33 was still being written back at 13:36. The
-    # streaming rewrite does not change this lock-holding shape -- the lock still
-    # covers the whole pass -- but the board no longer needs to be fully
-    # materialized to do it.
-    #
-    # Reentrant: run_daily_vision.sh already holds this lock when it invokes
-    # this script, and passes it down through FORECLOSURE_BOARD_LOCK_HELD.
-    try:
-        with board_lock(REPO, owner="patch_vision_gemini.py"):
-            return asyncio.run(_run())
-    except BoardLockBusy as exc:
-        print(f"{exc} — skipping this vision pass.", flush=True)
-        return 0
+    # The read phase below takes no lock either (reads don't need it -- only writers do).
+    # _write_patches() near the end of _run() takes its own lock, scoped to just the final
+    # patch_existing_rows() call, matching every other backfill's shape.
+    return asyncio.run(_run())
 
 
 async def _run() -> int:
@@ -359,7 +360,27 @@ async def _run() -> int:
     summary = {"notes": (f"daily vision pass: {scored_now_estimate} of {total_rows} listings "
                          f"have a vision report (+{newly_gained} this run)")}
     try:
-        stats = patch_existing_rows(combined_patches, summary, docs_dir=DOCS)
+        # Scoped to just this call (2026-12-22) -- not the read/API-calling phase above.
+        # On this DB-routed board patch_existing_rows() needs no lock at all (see main()'s
+        # note), but every other backfill still takes a short hold around its own write for
+        # the same reason: it costs nothing when routed, and it still matters if routing is
+        # ever off or an exclusive-mode operation (load_board/write_artifact, this script's
+        # own maintenance VACUUM) is running concurrently and needs ordinary writers drained.
+        with board_lock(REPO, owner="patch_vision_gemini.py"):
+            stats = patch_existing_rows(combined_patches, summary, docs_dir=DOCS)
+    except BoardLockBusy as exc:
+        # Something is holding the EXCLUSIVE lock right now (an exclusive-mode operation,
+        # not an ordinary writer -- those don't block this). Cache what was computed instead
+        # of discarding it, same reasoning as the BoardLoadTooLarge branch below: the API
+        # quota this run spent computing `combined_patches` is real and should not be wasted
+        # because the write lost a short, one-off race.
+        _save_pending_cache(REPO, combined_patches)
+        print(f"[{time.strftime('%H:%M:%S')}] board lock busy ({exc}); cached "
+              f"{len(combined_patches)} already-computed vision result(s) instead of "
+              f"discarding them -- the next run (or a BOARD_PATCH_ALLOW_LARGE=1 one) will "
+              f"apply them with no further vision API calls. {newly_gained} of those were "
+              f"computed this run.", flush=True)
+        return 0
     except BoardLoadTooLarge as exc:
         # The write itself refused -- cost is proportional to the EXISTING board's total size,
         # not to len(combined_patches) (confirmed in BOARD_PATCH_MAX_SOURCE_MB's own comment and

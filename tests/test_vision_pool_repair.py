@@ -576,6 +576,61 @@ def test_yield_monitor_defaults_are_15_minute_window_after_20_minute_warmup():
     assert fired_at is not None and 20 <= fired_at <= 22, fired_at
 
 
+def test_error_rate_monitor_fires_once_min_attempts_reached():
+    """2026-12-22: a 503-storm run should stop within a handful of attempts, not
+    wait out _YieldMonitor's 15-20 minute windows."""
+    m = ev._ErrorRateMonitor(min_attempts=20, max_error_rate=0.85)
+    # Below min_attempts: never fires, however bad the rate.
+    assert m.update(total_attempts=19, total_ok=0) is None
+    # At min_attempts, 95% failing: fires.
+    why = m.update(total_attempts=20, total_ok=1)
+    assert why is not None and "19/20" in why
+
+
+def test_error_rate_monitor_tolerates_a_normal_failure_rate():
+    m = ev._ErrorRateMonitor(min_attempts=20, max_error_rate=0.85)
+    # A healthy pool with some ordinary 429/503 noise (20% failing) must not fire.
+    assert m.update(total_attempts=100, total_ok=80) is None
+
+
+def test_error_rate_stop_env_zero_disables_it(pool, monkeypatch):
+    """Mirrors test_yield_stop_env_zero_disables_both_rules: with the guard off, a
+    mostly-failing pool (helped along by 'recovering' lanes so every item eventually
+    scores) must run to completion rather than being cut short."""
+    monkeypatch.setenv("VISION_ERROR_RATE_STOP", "0")
+    monkeypatch.setenv("VISION_YIELD_STOP", "0")
+    monkeypatch.setenv("VISION_HEARTBEAT_SECONDS", "0.05")
+    monkeypatch.setenv("VISION_BACKEND_REOPEN_SECONDS", "0.01")
+    flaky = [_Lane(f"nvidia:flaky{i}", "recovering", delay=0.01, fail_first=2)
+             for i in range(4)]
+    pool(flaky)
+    listings = [_mk(i) for i in range(20)]
+    _run(listings, timeout=60)
+    assert ev._LAST_RUN["stop_reason"] is None
+    assert all(_scored(li) for li in listings), "the error-rate stop fired although disabled"
+
+
+def test_error_rate_stop_ends_a_near_total_failure_pool_quickly(pool, monkeypatch):
+    """2026-12-22: a pool where almost every call fails (a 503 storm) must end the
+    pass within a handful of attempts, not grind through the whole queue."""
+    monkeypatch.setenv("VISION_YIELD_STOP", "0")
+    monkeypatch.setenv("VISION_HEARTBEAT_SECONDS", "0.05")
+    monkeypatch.setenv("VISION_STOP_GRACE_SECONDS", "0.05")
+    monkeypatch.setenv("VISION_ERROR_RATE_MIN_ATTEMPTS", "3")
+    monkeypatch.setenv("VISION_MAX_ERROR_RATE", "0.85")
+    monkeypatch.setenv("VISION_BACKEND_REOPEN_SECONDS", "600")
+    dead = [_Lane(f"nvidia:bad{i}", "none", delay=0.01) for i in range(4)]
+    pool(dead)
+    listings = [_mk(i) for i in range(400)]
+    t0 = time.monotonic()
+    _run(listings, timeout=30)
+    assert time.monotonic() - t0 < 15
+    assert ev._LAST_RUN["stop_reason"] is not None
+    assert ev._LAST_RUN["stop_reason"].startswith("error_rate:")
+    assert ev._LAST_RUN["leftover"] > 0
+    assert sum(_scored(li) for li in listings) == 0
+
+
 def test_yield_stop_env_zero_disables_both_rules(pool, monkeypatch):
     monkeypatch.setenv("VISION_YIELD_STOP", "0")
     monkeypatch.setenv("VISION_HEARTBEAT_SECONDS", "0.05")

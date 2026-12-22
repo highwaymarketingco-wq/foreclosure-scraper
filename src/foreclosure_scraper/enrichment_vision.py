@@ -1951,6 +1951,44 @@ class _YieldMonitor:
         return None
 
 
+class _ErrorRateMonitor:
+    """Aggregate "most calls are failing" early stop (2026-12-22).
+
+    _YieldMonitor's LOW YIELD rule needed a 20-minute grace period before it could
+    fire at all -- right for a pool that is merely slow, wrong for one where almost
+    every call is already failing from the first heartbeat. Found 2026-12-22: a
+    503-storm run (every Gemini backend returning 503 UNAVAILABLE within seconds of
+    start) was killed by hand at 19 minutes; _YieldMonitor's rate rule could not
+    have fired before ~20 minutes either way, and the COLLAPSE rule needs
+    live_window_s (15 min) of the pool sitting at <= min_live, which a fast,
+    simultaneous, all-backend 503 storm does not necessarily produce (a backend
+    that 503s on every call but hasn't yet tripped its own breaker still counts as
+    "live"). This rule is independent of both: it looks at raw attempt/error
+    counts across every backend, needs only `min_attempts` samples (a handful of
+    heartbeats' worth, not a time window), and so can fire within the first few
+    minutes of a bad run.
+
+    update() is called once per heartbeat with the CURRENT totals (not a delta) and
+    returns a reason string once `min_attempts" has been reached across every
+    backend and the overall failure rate is at or above `max_error_rate`, else
+    None. VISION_ERROR_RATE_STOP=0 turns it off.
+    """
+
+    def __init__(self, *, min_attempts: int = 20, max_error_rate: float = 0.85):
+        self.min_attempts = max(1, min_attempts)
+        self.max_error_rate = max_error_rate
+
+    def update(self, total_attempts: int, total_ok: int) -> Optional[str]:
+        if total_attempts < self.min_attempts:
+            return None
+        total_errors = total_attempts - total_ok
+        rate = total_errors / total_attempts
+        if rate >= self.max_error_rate:
+            return (f"{total_errors}/{total_attempts} calls failed "
+                    f"({rate:.0%} >= {self.max_error_rate:.0%}) across every backend")
+        return None
+
+
 #: Summary of the most recent enrich_with_vision() call (stop reason, per-backend
 #: health table). Read by tests and by callers that want to log it; never required.
 _LAST_RUN: dict = {}
@@ -2615,6 +2653,11 @@ async def _enrich_with_vision_impl(listings: list[Listing], max_listings: int | 
             rate_window_s=float(os.environ.get("VISION_YIELD_WINDOW_S", "900")),
             grace_s=float(os.environ.get("VISION_YIELD_WARMUP_S", "1200")),
         )
+        error_rate_on = os.environ.get("VISION_ERROR_RATE_STOP", "1") != "0"
+        emon = _ErrorRateMonitor(
+            min_attempts=int(os.environ.get("VISION_ERROR_RATE_MIN_ATTEMPTS", "20")),
+            max_error_rate=float(os.environ.get("VISION_MAX_ERROR_RATE", "0.85")),
+        )
 
         def _live_backends() -> int:
             return sum(1 for i in api_idx if healths[i].up and workers_left.get(i, 0) > 0)
@@ -2641,7 +2684,15 @@ async def _enrich_with_vision_impl(listings: list[Listing], max_listings: int | 
                         stop["reason"], stop["at"] = f"yield: {why}", now
                         log.warning("vision.yield_stop", reason=why, scored=scored,
                                     queue=queue.qsize(), live_workers=live)
-                elif now - stop["at"] > stop_grace:
+                if stop["reason"] is None and error_rate_on:
+                    total_ok = sum(healths[i].ok for i in api_idx)
+                    total_err = sum(sum(healths[i].errors.values()) for i in api_idx)
+                    why = emon.update(total_ok + total_err, total_ok)
+                    if why:
+                        stop["reason"], stop["at"] = f"error_rate: {why}", now
+                        log.warning("vision.error_rate_stop", reason=why, scored=scored,
+                                    queue=queue.qsize(), live_workers=live)
+                if stop["reason"] is not None and now - stop["at"] > stop_grace:
                     for t in worker_tasks:
                         t.cancel()
                     return
