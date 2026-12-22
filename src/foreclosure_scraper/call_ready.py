@@ -457,6 +457,37 @@ def death_fact(row: Any) -> dict:
             "date_of_death_source": dod_source, "_names": names}
 
 
+def death_bound(row: Any, today: date) -> Optional[dict]:
+    """An outer edge on death, never a date of death: {kind, date}. "dead_on_or_before" comes
+    from an estate case's own filing date (raw['probate']['filing_date'] or
+    raw['nc_ecourts_estates']['filed_date_iso']/['filed_date']) -- the decedent was dead no
+    later than the day the case was opened. "stopped_paying_on_or_after" falls back to the
+    earliest completed-delinquent tax year from tax_fact(), and only fires when the row's
+    owner name already carries heir/estate wording (roll_markers or owner_kind == "estate"):
+    without that wording a missed tax payment says nothing about death. The filing bound is
+    checked first and wins when both are available. None when neither is. Per DPA Part A /
+    DPA_LEAD_RULES.md Part 7 #10, a bound is not proof of a date and must never be written to
+    date_of_death or treated as satisfying the two-independent-source rule."""
+    raw = _raw(row)
+    pb = raw.get("probate")
+    if isinstance(pb, dict):
+        filed = to_date(pb.get("filing_date"))
+        if filed:
+            return {"kind": "dead_on_or_before", "date": _iso(filed)}
+    ne = raw.get("nc_ecourts_estates")
+    if isinstance(ne, dict):
+        filed = to_date(ne.get("filed_date_iso") or ne.get("filed_date"))
+        if filed:
+            return {"kind": "dead_on_or_before", "date": _iso(filed)}
+    from .quiet_title.names import roll_markers
+    owner = _g(row, "owner_name")
+    if roll_markers(owner) or owner_kind(row) == "estate":
+        late_years = tax_fact(row, today).get("late_years") or []
+        if late_years:
+            return {"kind": "stopped_paying_on_or_after", "date": f"{min(late_years)}-01-01"}
+    return None
+
+
 def estate_fact(row: Any, today: date) -> dict:
     """An open estate's contact: {open: 'open'|'unknown'|'none', pr: bool, pr_address: bool,
     heirs: int (candidates with a publishable relation), seen_on}."""
@@ -465,11 +496,20 @@ def estate_fact(row: Any, today: date) -> dict:
     raw = _raw(row)
     pr = pr_addr = False
     case = False
-    for key in ("probate", "sc_probate_notice"):
+    for key in ("probate", "sc_probate_notice", "nc_ecourts_estates"):
         b = raw.get(key)
         if not isinstance(b, dict):
             continue
         if key == "probate" and not has_real_probate(b):
+            continue
+        if key == "nc_ecourts_estates":
+            # No case_number inside this block (it lives on the row itself, not raw); the
+            # block's own presence with a decedent or case_type is the case signal, and
+            # `executor` is this source's personal representative.
+            if b.get("decedent") or b.get("case_type"):
+                case = True
+            if b.get("executor"):
+                pr = True
             continue
         if str(b.get("personal_representative") or "").strip():
             pr = True
