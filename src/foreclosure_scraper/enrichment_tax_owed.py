@@ -47,7 +47,9 @@ import structlog
 
 from . import tax_calendar as _cal
 from .models import Listing
-from .tax_binding import VERIFIED_SOURCE, drop_derived_tax, scrub_unbound_tax, usable_id
+from .tax_binding import (
+    VERIFIED_SOURCE, _EXTRA_TAX_BLOCKS, drop_derived_tax, scrub_unbound_tax, usable_id,
+)
 from .verification.verifiers._tax_common import NON_PROPERTY_TAX_SOURCES
 
 log = structlog.get_logger()
@@ -290,8 +292,10 @@ def _find_years_delinquent(raw: dict) -> Optional[int]:
 #: blocks that are this module's (or tax_aging's) own outputs, never a source's year list
 _DERIVED_TAX_BLOCKS = frozenset({"tax_owed", "tax_aging_surfaced", "two_year_delinquent"})
 #: keys a source block lists its UNPAID levy years under (qpaybill_roll keeps the not-yet-late
-#: current year apart in all_unpaid_years; the others list every unpaid year in `years`)
-_UNPAID_YEAR_LIST_KEYS = ("all_unpaid_years", "years_unpaid", "years", "bill_years")
+#: current year apart in all_unpaid_years; the others list every unpaid year in `years`).
+#: "tax_years" is rutherford_wildfire's/avalon_wildfire's own key (confirmed grep: no other
+#: scraper in this codebase writes it) -- every Unpaid-filtered year that parcel's sweep saw.
+_UNPAID_YEAR_LIST_KEYS = ("all_unpaid_years", "years_unpaid", "years", "bill_years", "tax_years")
 #: per-bill lists and the year / amount keys their entries carry (catalis_roll, billtrax, greenwood,
 #: nc_ptscloud by_year)
 _BILL_LIST_KEYS = ("bills", "by_year")
@@ -300,9 +304,16 @@ _BILL_AMOUNT_KEYS = ("total_due", "total_due_now", "amount", "balance")
 
 
 def _is_tax_source_block(name: str) -> bool:
-    """A source's own tax block: tax-ish by name (the Pass B rule) or a county roll block
-    (qpaybill_roll, catalis_roll)."""
-    return name not in _DERIVED_TAX_BLOCKS and (any(k in name for k in _TAXISH) or name.endswith("_roll"))
+    """A source's own tax block: tax-ish by name (the Pass B rule), a county roll block
+    (qpaybill_roll, catalis_roll), or one of tax_binding's own _EXTRA_TAX_BLOCKS -- a block
+    with no tax word in its own name that still carries a county tax balance
+    (rutherford_wildfire, avalon_wildfire, ...). Confirmed live 2026-12-22: without this
+    third check, unpaid_levy_years() below could never see rutherford_wildfire's/
+    avalon_wildfire's own tax_years list (neither block name matches _TAXISH or "_roll"),
+    so every row sourced from either one read as "no year" however many years its own raw
+    block actually named."""
+    return name not in _DERIVED_TAX_BLOCKS and (
+        any(k in name for k in _TAXISH) or name.endswith("_roll") or name in _EXTRA_TAX_BLOCKS)
 
 
 #: Blocks read from a county's LIVE bill roll (what is unpaid today). On the same row they beat a

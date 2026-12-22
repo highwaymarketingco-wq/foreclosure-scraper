@@ -4,7 +4,7 @@ from __future__ import annotations
 from datetime import date, datetime
 
 from foreclosure_scraper.models import Listing, ListingType, PropertyKind
-from foreclosure_scraper.enrichment_tax_owed import enrich_tax_owed
+from foreclosure_scraper.enrichment_tax_owed import enrich_tax_owed, unpaid_levy_years
 
 
 def _li(source, parcel=None, county="Buncombe", state="NC", raw=None, **kw):
@@ -178,3 +178,26 @@ def test_georgetown_tax_sale_doc_has_no_amount_and_is_not_stamped():
     stats = enrich_tax_owed([li])
     assert stats["stamped"] == 0
     assert "tax_owed" not in li.raw
+
+
+def test_unpaid_levy_years_reads_rutherford_wildfires_own_tax_years():
+    """Confirmed live 2026-12-22: rutherford_wildfire's own block names every unpaid levy
+    year in tax_years, but neither the block name nor that key were ever recognised by
+    unpaid_levy_years() -- every row sourced from it read as having no year at all,
+    whatever its raw block actually said."""
+    raw = {"rutherford_wildfire": {"tax_years": [2022, 2023, 2024], "amount_owed": 500.0}}
+    assert unpaid_levy_years(raw) == [2022, 2023, 2024]
+
+
+def test_unpaid_levy_years_reads_avalon_wildfires_own_tax_years():
+    raw = {"avalon_wildfire": {"tax_years": [2024], "amount_owed": 80.7}}
+    assert unpaid_levy_years(raw) == [2024]
+
+
+def test_unpaid_levy_years_still_ignores_other_blocks_tax_years_free_text():
+    # A block that is not tax-ish by name, not a _roll, and not in _EXTRA_TAX_BLOCKS must
+    # stay invisible here even if it happens to carry a key named "tax_years" -- the fix is
+    # the two specific wildfire block names via tax_binding._EXTRA_TAX_BLOCKS, not a blanket
+    # "any block with this key" rule.
+    raw = {"some_unrelated_block": {"tax_years": [2020, 2021]}}
+    assert unpaid_levy_years(raw) == []
