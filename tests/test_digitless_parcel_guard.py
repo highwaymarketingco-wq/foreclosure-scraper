@@ -121,8 +121,24 @@ def test_zero_parcel_falls_through_to_address_dedupe_key():
 
 
 def test_county_spelling_variants_of_one_property_still_merge():
-    """The board carries McDowell/Mcdowell and Rutherford/Rutherfordton variants for
-    the same parcel. Those SHOULD collapse -- the guard must not block them."""
+    """The board carries McDowell/Mcdowell and 'Wake'/'Wake County' variants for the same
+    parcel. Those SHOULD collapse -- the guard must not block them."""
+    def pair(c1, c2):
+        return [Listing(source="counties_nc.rutherford_tax", source_url="http://x",
+                        street_address="135 GRACE ST", city="Marion", county=c1, state="NC",
+                        parcel_id="1201147"),
+                Listing(source="counties_generic.liensnc", source_url="http://x",
+                        street_address="135 GRACE ST", city="Marion", county=c2, state="NC",
+                        parcel_id="1201147")]
+    assert len(dedupe(pair("McDowell", "Mcdowell"))) == 1
+    assert len(dedupe(pair("McDowell", "McDowell County"))) == 1
+
+
+def test_a_city_written_as_the_county_no_longer_merges_on_the_parcel_number():
+    """'Rutherford' / 'Rutherfordton' used to collapse through the STATE-wide parcel signature.
+    That signature fused strangers across counties (731 of 731 Columbus parcels replayed on
+    2026-12-22) and is now county-scoped; a city name is not the county, so this pair stays two
+    rows. A prefix scan of the 2026-12-22 board finds no such pair."""
     rows = [
         Listing(source="counties_nc.rutherford_tax", source_url="http://x",
                 street_address="135 GRACE ST", city="Rutherfordton",
@@ -131,4 +147,4 @@ def test_county_spelling_variants_of_one_property_still_merge():
                 street_address="135 GRACE ST", city="Rutherfordton",
                 county="Rutherfordton", state="NC", parcel_id="1201147"),
     ]
-    assert len(dedupe(rows)) == 1
+    assert len(dedupe(rows)) == 2

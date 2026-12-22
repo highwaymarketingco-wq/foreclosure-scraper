@@ -6045,6 +6045,9 @@ def append_new_rows(new_listings: list[Listing], summary: dict,
         for sig in _sig_of(li):
             cand_sigs[sig].append(i)
     hit: dict[int, str] = {}
+    from .dedupe import OverlapLog, overlap_conflict
+    olog = OverlapLog()
+    released: set[int] = set()
 
     # --- ONE streaming pass over the existing board: dedupe-check + pop + encode + count ---
     # A board that does not exist yet at all (the very first write -- write_artifact() is
@@ -6069,7 +6072,13 @@ def append_new_rows(new_listings: list[Listing], summary: dict,
                 row_sigs = _sig_of(light)
             for sig in row_sigs:
                 for i in cand_sigs.get(sig, ()):
-                    hit.setdefault(i, src)
+                    if i in hit:
+                        continue
+                    if overlap_conflict(new_listings[i], rec, sig):
+                        released.add(i)        # two different house numbers: not this row
+                        continue
+                    hit[i] = src
+                    olog.matched(new_listings[i], rec, sig)
         by_state[str(rec.get("state") or "").strip() or "unknown"] += 1
         by_source[str(rec.get("source") or "").strip() or "unknown"] += 1
         raw = rec.get("raw")
@@ -6106,6 +6115,15 @@ def append_new_rows(new_listings: list[Listing], summary: dict,
         "added_by_source": dict(added_by_source), "skipped_by_source": dict(skipped_by_source),
         "total_after": total,
     }
+    olog.released = len(released - set(hit))
+    olog.into(stats)
+    if olog.cross_county:
+        log.warning("board.append_cross_county_match", n=olog.cross_county,
+                    by_county=stats["skipped_by_matched_county"])
+    if hit:
+        log.info("board.append_skipped_already_on_board", n=len(hit),
+                 by_matched_county=stats["skipped_by_matched_county"],
+                 attach_needed=olog.attach_total, released_by_house_number=olog.released)
     if not fresh_idx:
         return stats
 

@@ -334,14 +334,15 @@ def test_a_custom_sig_fn_excluding_the_state_wide_parcel_sig_is_used_instead_of_
     wa.write_artifact([wake], {"notes": "seed"}, docs_dir=docs)
     onslow = _lead(1, parcel_id="801-154", county="Onslow", street_address=None, zip_code=None)
 
-    # Default sig_fn: the state-wide "p" signature IS included, so this WOULD be flagged a dup.
-    stats_default = wa.append_new_rows([onslow], {"notes": "t"}, docs_dir=docs)
-    assert stats_default["added"] == 0 and stats_default["already_on_board"] == 1
-
-    # Custom sig_fn excluding "p": correctly treated as a new, unrelated-county lead.
-    onslow2 = _lead(2, parcel_id="801-154", county="Onslow", street_address=None, zip_code=None)
-    stats_custom = wa.append_new_rows([onslow2], {"notes": "t"}, docs_dir=docs, sig_fn=no_statewide_parcel)
+    # Custom sig_fn excluding "p": treated as a new, unrelated-county lead.
+    stats_custom = wa.append_new_rows([onslow], {"notes": "t"}, docs_dir=docs, sig_fn=no_statewide_parcel)
     assert stats_custom["added"] == 1 and stats_custom["already_on_board"] == 0
+
+    # Since 2026-12-22 the DEFAULT agrees: the "p" signature is scoped to the county, so the
+    # same parcel number in another county is no longer "already on the board".
+    pitt = _lead(2, parcel_id="801-154", county="Pitt", street_address=None, zip_code=None)
+    stats_default = wa.append_new_rows([pitt], {"notes": "t"}, docs_dir=docs)
+    assert stats_default["added"] == 1 and stats_default["already_on_board"] == 0
 
 
 def test_sig_fields_lets_a_custom_sig_fn_read_a_field_outside_append_sig_fields(tmp_path):

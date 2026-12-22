@@ -123,19 +123,25 @@ def _strong_sigs(li: Listing) -> set:
     if a.startswith(("lis pendens", "property in", "vacant")) or lt == "bankruptcy":
         a = ""
     pn = re.sub(r"[^a-z0-9]", "", (li.parcel_id or "").lower())
-    # Same digitless-parcel rejection as models._normalize_parcel. This signature is
-    # scoped to the STATE, not the county, so a bogus alpha "parcel" fuses strangers
-    # across the whole state -- 'ehurst' linked 122 Pinehurst properties.
+    # Same digitless-parcel rejection as models._normalize_parcel.
     if pn and not any(c.isdigit() for c in pn):
         pn = ""
-    if pn and len(pn) >= 4 and st:          # guard: whitespace/degenerate parcel -> no sig
-        out.add(("p", pn, st))
+    # Scoped to the COUNTY (2026-12-22). It was scoped to the state, and a short numeric parcel
+    # number is reused county to county: replayed against the board, 731 of 731 Columbus NC
+    # parcels that "matched" were another county's (Beaufort, Cleveland, Pitt ...), 285 of 1,969
+    # for Burke and 248 of 1,610 for Cleveland, so the append check discarded them as already on
+    # the board, and the merge passes fused Berkeley tax rows into Darlington and Sumter rows.
+    # A row with no county gets no parcel signature (its address and case signatures remain).
+    # The board writes a few counties as 'Wake County' / 'GEORGETOWN County' (95 rows): one name.
+    pcty = re.sub(r"county$", "", re.sub(r"[^a-z0-9]", "", (li.county or "").lower()))
+    if pn and len(pn) >= 4 and st and pcty:   # guard: whitespace/degenerate parcel -> no sig
+        out.add(("p", pn, st, pcty))
         # Buncombe (and similar) write the same PIN two ways: a 15-digit zero-padded form
         # (9678774126 -> 967877412600000) and the bare 10-digit. Emit the 10-digit form too so
         # the padded + bare copies of one parcel union-merge (they otherwise split, esp. on
         # bankruptcy rows that have no address signature to fall back on).
         if len(pn) == 15 and pn.endswith("00000"):
-            out.add(("p", pn[:10], st))
+            out.add(("p", pn[:10], st, pcty))
     # ---------------------------------------------------------------- source-parcel signature
     # (2026-10-18, regressions-roll-records-kept duplicate-row finding). A roll row whose top-
     # level parcel_id a resolver (parcel_alias, enrichment_gis_attrs) later overwrote with a
@@ -149,8 +155,7 @@ def _strong_sigs(li: Listing) -> set:
     # parcel_id=8795000000 (a resolved PIN), the other parcel_id=None, both
     # raw.nc_ptscloud_delinquent_tax.parcel=="1644", published as two permanent rows.
     # source_parcel()'s own ref is "ST|county|parcel" (placeholder_twins.parcel_ref): scoped to
-    # county same as the "p" signature, so this cannot fuse the same id across two counties any
-    # more than "p" can (the exact cross-county bug 'roll URL keys' already fixed once).
+    # county, as the "p" signature now is too, so neither can fuse one id across two counties.
     roll_pid = own_source_parcel_value(li.raw, li.source)
     if roll_pid:
         for ref, src in source_parcel(li.state, li.county, roll_pid, li.raw, li.source):
@@ -620,6 +625,79 @@ def identity_conflict(x: Identity, y: Identity, evidence: str = ADDRESS) -> Opti
     if evidence == ADDRESS and not x.hn:   # neither does, and only the address says "same"
         return "unnumbered"
     return None
+
+
+def overlap_evidence(sig) -> Optional[str]:
+    """What kind of evidence an append signature is: ADDRESS, PARCEL, CASE, URL, or None for a
+    signature this module does not define (a source's own record id, a caller's own)."""
+    if not isinstance(sig, tuple) or not sig:
+        return None
+    if sig[0] in ("k", "rk") and len(sig) > 1:      # ('k', dedupe_key) / ('rk', row_keys() key)
+        return _KEY_EVIDENCE.get(str(sig[1]).split(":", 1)[0])
+    return _SIG_EVIDENCE.get(sig[0])
+
+
+def overlap_conflict(cand, row, sig) -> Optional[str]:
+    """Why a candidate that shares `sig` with a board row is still NOT that row, or None when the
+    match stands. The one rule every "is this already on the board" check uses (run_scoped_
+    scrapers.board_overlap, web_artifact.append_new_rows, board_db.append_new_rows), so they
+    cannot disagree with each other or with dedupe()'s merge: on parcel or address evidence, two
+    DIFFERENT real house numbers are two properties (identity_conflict's 'house_number'), e.g. two
+    houses a county bills under one map number. `cand` / `row`: a Listing or a board row dict."""
+    if overlap_evidence(sig) not in (ADDRESS, PARCEL):
+        return None
+    try:
+        why = identity_conflict(identity(cand), identity(row), overlap_evidence(sig))
+    except Exception:  # noqa: BLE001 - a row too malformed to compare keeps the plain match
+        return None
+    return why if why == "house_number" else None
+
+
+def _cty(v) -> str:
+    return re.sub(r"county$", "", re.sub(r"[^a-z0-9]", "", str(v or "").lower()))
+
+
+class OverlapLog:
+    """What an append check matched, for the caller's stats and log. skipped_by_matched_county:
+    {(candidate source, candidate county, matched county): n}; a cross-county entry means a
+    signature fused two counties and is logged as a warning. attach_needed: a candidate matched a
+    row of ANOTHER source, so its data is not on the board and has to be attached to that row by
+    a deliberate step (the append never modifies an existing row). released: signature hits the
+    house-number rule refused, so the candidate lands."""
+    MAX_ATTACH = 5000
+
+    def __init__(self):
+        self.by_county: Counter = Counter()
+        self.attach_needed: list = []
+        self.attach_total = 0
+        self.released = 0
+        self.cross_county = 0
+
+    def matched(self, cand, row, sig, row_id=None) -> None:
+        g = (lambda o, k: o.get(k) if isinstance(o, dict) else getattr(o, k, None))
+        cs, rs = str(g(cand, "source") or "?"), str(g(row, "source") or "?")
+        cc, rc = str(g(cand, "county") or ""), str(g(row, "county") or "")
+        self.by_county[(cs, cc, rc)] += 1
+        a, b = _cty(cc), _cty(rc)
+        if a and b and not _same_county(a, b):
+            self.cross_county += 1
+        if cs != rs:
+            self.attach_total += 1
+            if len(self.attach_needed) < self.MAX_ATTACH:
+                self.attach_needed.append({
+                    "source": cs, "county": cc, "parcel_id": g(cand, "parcel_id"),
+                    "street_address": g(cand, "street_address"), "matched_source": rs,
+                    "matched_county": rc, "matched_id": row_id,
+                    "via": overlap_evidence(sig) or str(sig[0]) if isinstance(sig, tuple) and sig else None})
+
+    def into(self, stats: dict) -> dict:
+        stats["skipped_by_matched_county"] = {
+            f"{s} | {c or '-'} -> {m or '-'}": n for (s, c, m), n in sorted(self.by_county.items())}
+        stats["attach_needed"] = self.attach_needed
+        stats["attach_needed_total"] = self.attach_total
+        stats["released_by_house_number"] = self.released
+        stats["cross_county_matches"] = self.cross_county
+        return stats
 
 
 def _merge(a: Listing, b: Listing) -> Listing:

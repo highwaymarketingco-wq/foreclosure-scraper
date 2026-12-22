@@ -286,7 +286,7 @@ def _board_present(board_path: str) -> bool:
     return board_parts.resolve_source(board_path) is not None
 
 
-def board_overlap(candidates, rows: Iterable) -> dict[int, str]:
+def board_overlap(candidates, rows: Iterable, olog=None) -> dict[int, str]:
     """Which candidates are already on the board. ``rows`` is a stream of raw board dicts
     (``board_stream.iter_board_rows``) or of ``Listing`` objects (``apply_rows``); it is
     consumed ONCE. A dict row gets only a light ``model_construct`` of the identity fields, so
@@ -297,6 +297,7 @@ def board_overlap(candidates, rows: Iterable) -> dict[int, str]:
     ``dedupe._strong_sigs`` (parcel+state, case+address, address+zip, canonical street+county).
     """
     from foreclosure_scraper.models import Listing
+    from foreclosure_scraper.dedupe import overlap_conflict
     index: dict = collections.defaultdict(list)
     for i, li in enumerate(candidates):
         for sig in _sigs_of(li):
@@ -310,7 +311,16 @@ def board_overlap(candidates, rows: Iterable) -> dict[int, str]:
             light, src = row, str(getattr(row, "source", "") or "?")
         for sig in _sigs_of(light):
             for i in index.get(sig, ()):
-                hit.setdefault(i, src)
+                if i in hit:
+                    continue
+                # the shared rule (dedupe.overlap_conflict): a different real house number is a
+                # different property even under one parcel number, so the candidate is not on
+                # the board. `row`, not the light copy, so the rule can read the row's raw.
+                if overlap_conflict(candidates[i], row, sig):
+                    continue
+                hit[i] = src
+                if olog is not None:
+                    olog.matched(candidates[i], row, sig)
         if len(hit) == len(candidates):
             break
     return hit
@@ -490,8 +500,10 @@ def apply_rows_streaming(new_listings, *, docs_dir: Path | str | None = None, wr
     docs = Path(docs_dir) if docs_dir else DOCS
     board_path = docs / "listings.json.gz"
     hit: dict[int, str] = {}
+    from foreclosure_scraper.dedupe import OverlapLog
+    olog = OverlapLog()
     if _board_present(str(board_path)):
-        hit = board_overlap(new_listings, iter_board_rows(board_path))
+        hit = board_overlap(new_listings, iter_board_rows(board_path), olog)
     fresh = [li for i, li in enumerate(new_listings) if i not in hit]
     skipped = collections.Counter(li.source for i, li in enumerate(new_listings) if i in hit)
     try:
@@ -507,6 +519,10 @@ def apply_rows_streaming(new_listings, *, docs_dir: Path | str | None = None, wr
                    "already_on_board": len(hit), "written": False, "score": None,
                    "added_by_source": dict(collections.Counter(li.source for li in fresh)),
                    "skipped_by_source": dict(skipped), "total_after": None}
+    olog.into(stats)                 # skipped_by_matched_county, attach_needed, cross-county count
+    if olog.cross_county:
+        print(f"WARNING: {olog.cross_county} candidate(s) matched a row in ANOTHER county: "
+              f"{stats['skipped_by_matched_county']}", file=sys.stderr)
 
     if fresh:
         # OFFLINE enrichment of the NEW rows only -- identical to apply_rows()'s.
