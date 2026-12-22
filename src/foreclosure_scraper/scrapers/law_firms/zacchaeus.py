@@ -115,10 +115,34 @@ _NEXT_SEL = (
     ".dxbl-pager button[aria-label='Next page']"
 )
 
-# Status substrings that mark a DEAD lead (paid off or already sold) -> dropped.
-# Matched case-insensitively as substrings so the combined grid value
-# "Sale Confirmed / Deed Recorded" is caught.
+# Status substrings that mark a DEAD lead (paid off or already sold). Matched
+# case-insensitively as substrings so the combined grid value "Sale Confirmed /
+# Deed Recorded" is caught. These rows are NOT dropped (see _row_to_listing) --
+# Listing.merge()'s same-source volatile-field fix (commit 86b394637) lets a
+# terminal auction_status close an existing board row, but only recognizes
+# auction_status values already in models._CLOSED_AUCTION_STATUSES. "redeemed"
+# is already a member; "sale confirmed" and "deed recorded" are this site's own
+# wording for the same outcome as that vocabulary's "completed", so they are
+# translated via _DEAD_STATUS_TO_CLOSED before being written to the Listing.
 _DEAD_STATUS_MARKERS = ("redeemed", "sale confirmed", "deed recorded")
+
+_DEAD_STATUS_TO_CLOSED = {
+    "redeemed": "redeemed",
+    "sale confirmed": "completed",
+    "deed recorded": "completed",
+}
+
+
+def _closed_auction_status(status: str) -> str:
+    """The raw dead-status text, translated to models._CLOSED_AUCTION_STATUSES'
+    vocabulary so merge()'s erase-on-closed rule recognizes it. Preserves the
+    original text verbatim if no marker matched (should not happen -- callers
+    only call this after _is_dead() returned True)."""
+    s = status.lower()
+    for marker, closed in _DEAD_STATUS_TO_CLOSED.items():
+        if marker in s:
+            return closed
+    return status
 
 _ADDR_TAIL_RE = re.compile(
     r"^(.*?),\s*([A-Za-z .'-]+?),?\s+([A-Z]{2}),?\s+(\d{5})(?:-\d{4})?\s*$"
@@ -214,11 +238,17 @@ def _is_dead(status: str | None) -> bool:
 def _row_to_listing(row: dict, slug: str) -> Listing | None:
     """Convert one captured grid row dict into a Listing, or None to drop.
 
-    Drops rows that are missing a parcel AND an address (empty/placeholder
-    rows) and rows whose status marks them dead (paid off / already sold)."""
+    Drops only rows missing both a parcel AND an address (empty/placeholder
+    rows). A row whose status marks it dead (paid off / already sold) is NOT
+    dropped -- it is built normally but with auction_status translated to the
+    merge-recognized closed vocabulary (_closed_auction_status), so an
+    existing live board row for this parcel gets correctly closed instead of
+    silently orphaned at its last live reading. The caller (Zacchaeus.fetch())
+    is responsible for not treating a dead row as a brand-new lead when the
+    parcel was never on the board before -- that decision needs board state
+    this pure parsing function does not have."""
     status = (row.get("status") or "").strip() or None
-    if _is_dead(status):
-        return None
+    dead = _is_dead(status)
 
     county = _clean_county(row.get("office"))
     municipality = _municipality(row.get("office"))
@@ -275,6 +305,11 @@ def _row_to_listing(row: dict, slug: str) -> Listing | None:
         "current_bid": (row.get("current_bid") or "").strip() or None,
         "notice_url": (row.get("notice_url") or "").strip() or None,
         "maps_url": (row.get("maps_url") or "").strip() or None,
+        # True when this row's own status is terminal (dead). Lets a caller
+        # with board state (unlike this pure parsing function) skip treating
+        # it as a brand-new lead when the parcel was never on the board
+        # before -- see _row_to_listing's docstring.
+        "terminal": dead,
     }
 
     listing = Listing(
@@ -293,7 +328,7 @@ def _row_to_listing(row: dict, slug: str) -> Listing | None:
         sale_date=actionable_date,
         upset_bid_deadline=upset_dt,
         opening_bid=_clean_money(row.get("opening_bid")),
-        auction_status=status,
+        auction_status=_closed_auction_status(status) if dead else status,
         foreclosure_process="tax",
         description=(
             f"ZLS NC tax foreclosure — {county or ''} parcel {parcel or ''}"

@@ -118,12 +118,27 @@ def test_live_statuses_survive():
         assert not _is_dead(status)
 
 
-def test_dead_rows_are_dropped(rows, listings):
-    emitted = {li.auction_status for li in listings}
-    assert "Redeemed" not in emitted
-    assert "Sale Confirmed" not in emitted
-    assert "Sale Confirmed / Deed Recorded" not in emitted
-    assert len(listings) < len(rows)
+def test_dead_rows_are_emitted_with_a_closed_status_not_dropped(rows, listings):
+    """2026-12-22 fix: a dead row used to return None and vanish, orphaning
+    the matching board row at its last live reading (commit 86b394637's merge
+    fix can only close a row it still gets a fresh read of). Now it is built
+    normally with auction_status translated into models._CLOSED_AUCTION_STATUSES'
+    vocabulary, so merge() can recognize and close it."""
+    statuses_by_raw = {li.raw["zls"]["status"]: li.auction_status for li in listings}
+    assert statuses_by_raw["Redeemed"] == "redeemed"
+    assert statuses_by_raw["Sale Confirmed"] == "completed"
+    assert statuses_by_raw["Sale Confirmed / Deed Recorded"] == "completed"
+    # the empty pad row is still the only genuinely dropped row
+    assert len(listings) == len(rows) - 1
+
+
+def test_dead_rows_are_flagged_terminal_in_raw(listings):
+    terminal_raw_statuses = {li.raw["zls"]["status"] for li in listings
+                              if li.raw["zls"]["terminal"]}
+    assert terminal_raw_statuses == {"Redeemed", "Sale Confirmed",
+                                      "Sale Confirmed / Deed Recorded"}
+    live = [li for li in listings if not li.raw["zls"]["terminal"]]
+    assert live and all(li.auction_status not in ("redeemed", "completed") for li in live)
 
 
 def test_empty_pad_row_dropped():
