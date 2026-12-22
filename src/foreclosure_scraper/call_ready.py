@@ -366,11 +366,16 @@ def has_property(row: Any) -> bool:
 
 def death_fact(row: Any) -> dict:
     """Who says the owner of record died. {record: [kinds], weak: [kinds], tied: bool|None,
-    date_of_death, decedent_names: [..] (internal; never published)}.
+    date_of_death, date_of_death_source, decedent_names: [..] (internal; never published)}.
     record kinds: roll_wording (HEIRS / ESTATE OF / DECEASED on the owner of record or the roll's
     heir-estate block), probate_record, sc_probate_notice, deceased_owner_roll (McDowell), death_index
     (the probate_heir verifier confirmed), listing_type (an estate / probate notice row).
-    weak kinds: obituary, life_event_death, heir_summary (the heir-candidate pass's own signals)."""
+    weak kinds: obituary, life_event_death, heir_summary (the heir-candidate pass's own signals).
+    date_of_death_source names whichever block supplied the date (first found wins, in the order
+    the fields are checked below): "probate", "sc_probate_notice", or "obituary". An obituary is
+    one source, not proof -- DPA_LEAD_RULES.md Part 7 #10 requires two independent sources tied to
+    the deed-holder (date of birth or address linkage) before a row is labelled deceased-owner;
+    date_of_death_source == "obituary" is exactly the single, uncorroborated case that rule means."""
     from .quiet_title.names import roll_markers
     from .signal_freshness import has_real_probate
     raw = _raw(row)
@@ -378,6 +383,7 @@ def death_fact(row: Any) -> dict:
     weak: list[str] = []
     names: list[str] = []
     dod: Optional[date] = None
+    dod_source: Optional[str] = None
     owner = _g(row, "owner_name")
     if roll_markers(owner) or owner_kind(row) == "estate":
         rec_kinds.append("roll_wording")
@@ -392,13 +398,19 @@ def death_fact(row: Any) -> dict:
         rec_kinds.append("probate_record")
         if pb.get("decedent"):
             names.append(str(pb["decedent"]))
-        dod = dod or to_date(pb.get("date_of_death"))
+        if dod is None:
+            d = to_date(pb.get("date_of_death"))
+            if d:
+                dod, dod_source = d, "probate"
     sp = raw.get("sc_probate_notice")
     if isinstance(sp, dict) and (sp.get("case_number") or sp.get("estate")):
         rec_kinds.append("sc_probate_notice")
         if sp.get("estate"):
             names.append(str(sp["estate"]))
-        dod = dod or to_date(sp.get("date_of_death"))
+        if dod is None:
+            d = to_date(sp.get("date_of_death"))
+            if d:
+                dod, dod_source = d, "sc_probate_notice"
     mp = raw.get("mcdowell_probate")
     if isinstance(mp, dict) and (mp.get("deceased_owner") or mp.get("ownname")):
         rec_kinds.append("deceased_owner_roll")
@@ -412,6 +424,10 @@ def death_fact(row: Any) -> dict:
     if isinstance(ob, dict) and ob.get("decedent"):
         weak.append("obituary")
         names.append(str(ob["decedent"]))
+        if dod is None:
+            d = to_date(ob.get("death_date"))
+            if d:
+                dod, dod_source = d, "obituary"
     le = raw.get("life_event")
     if le == "death" or (isinstance(le, dict) and le.get("type") == "death"):
         weak.append("life_event_death")
@@ -438,7 +454,7 @@ def death_fact(row: Any) -> dict:
             if v is False:
                 tied = False
     return {"record": rec_kinds, "weak": weak, "tied": tied, "date_of_death": _iso(dod),
-            "_names": names}
+            "date_of_death_source": dod_source, "_names": names}
 
 
 def estate_fact(row: Any, today: date) -> dict:
