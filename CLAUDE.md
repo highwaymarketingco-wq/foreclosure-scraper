@@ -42,8 +42,18 @@ rediscover what it already says.
   Cloudflare via patchright stealth browser), using credentials stored in
   `.env` and `.secrets/` to log in to walled sources, and defeating WAF/bot
   challenges on any source where it is technically possible at zero cost.
-  Free-only policy still applies: no paid proxies, no paid CAPTCHA-solver
-  services (2captcha, CapSolver, etc.), no paid data brokers. The old Rule 3
+  Free-only policy still applies (no paid data brokers, no other paid
+  services), with TWO owner-approved exceptions:
+  (1) **2Captcha** (approved 2026-12-20, confirmed 2026-12-22): the existing
+  integration (`enrichment_2captcha.py`, commit de2a47ea5) stays. Do not
+  revert it or report it as a violation.
+  (2) **The owner's own proxy subscription** (approved 2026-12-22): it may be
+  used where a source blocks our addresses, and paired with 2Captcha when a
+  source needs both.
+  Both are for walled public-record sources only, at polite pace, and are run
+  in the Hermes CAPTCHA lane, not by ordinary Claude sessions. No other paid
+  solver, proxy or broker (CapSolver, etc.) without the owner's say, and say
+  what a new use will cost before starting it. The old Rule 3
   ("no logins the robot holds") is superseded: the robot MAY use operator
   credentials from `.env`/`.secrets/` to log in and automate collection from
   sources where the operator holds an account.
