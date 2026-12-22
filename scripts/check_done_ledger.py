@@ -81,6 +81,10 @@ def ledger_matches(rows: list[dict], county: str, state: str, subject: str) -> t
     return exact, general
 
 
+# A lane-table row whose outcome or status cell says it ended is not a running lane.
+ENDED_RX = re.compile(r"\b(retired|stopped|self-stopped|done|finished|not run)\b", re.I)
+
+
 def lane_matches(path: Path | None, county: str, subject: str) -> list[dict]:
     """Lanes in the lane table that name this subject, and this county or the whole board."""
     if not path or not path.exists():
@@ -90,7 +94,8 @@ def lane_matches(path: Path | None, county: str, subject: str) -> list[dict]:
     for line in path.read_text().splitlines():
         m = MACHINE_RX.match(line)
         if m:
-            machine = m.group(1)
+            # a heading that says the lane ended ("VM2: ... retired") describes no running lane
+            machine = "" if ENDED_RX.search(line) else m.group(1)
             continue
         if line.startswith("#"):
             machine = ""
@@ -103,6 +108,8 @@ def lane_matches(path: Path | None, county: str, subject: str) -> list[dict]:
             if header and len(cells) == len(header) and not set(line) <= set("|- :"):
                 rec = dict(zip(header, cells))
                 text = " ".join(rec.get(k, "") for k in ("lane", "county", "field"))
+                if ENDED_RX.search(rec.get("outcome", "") + " " + rec.get("status", "")):
+                    continue   # the table itself says this lane is over
                 if _lane_hit(text, want, county):
                     out.append({"machine": rec.get("machine", ""), "lane": rec.get("lane", "")[:80]})
             continue

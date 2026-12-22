@@ -195,3 +195,26 @@ def test_table_lane_matches_on_lane_county_field_only(tmp_path):
     f["lanes"].write_text("| Lane | Machine | County | Field | Mechanism |\n|---|---|---|---|---|\n"
                           "| Wake rollback | VM2 | Wake, NC | `rollback_exposure` | same as Greenville comps |\n")
     assert C.check("Greenville comps", **f)["running"] == []
+
+
+def test_table_lane_marked_retired_or_done_is_not_running(tmp_path):
+    lanes = tmp_path / "lanes.md"
+    lanes.write_text(
+        "| Lane | Machine | County | Field | Outcome |\n|---|---|---|---|---|\n"
+        "| Wake rollback_exposure | VM2 | Wake, NC | rollback_exposure | **Retired, not run as a loop** |\n"
+        "| backfill_rowan_multiyear_tax.py | VM3 | Rowan, NC | rowan_multiyear_tax | Done, loop self-stopped |\n"
+        "| backfill_gis_fill_boardwide.py | VM3 | Mecklenburg, NC | county_deed_ref | Launched, running |\n")
+    assert C.lane_matches(lanes, "Wake", "rollback_exposure") == []
+    assert C.lane_matches(lanes, "Rowan", "rowan_multiyear_tax") == []
+    assert len(C.lane_matches(lanes, "Mecklenburg", "county_deed_ref")) == 1
+
+
+def test_section_whose_heading_says_the_lane_ended_lists_nothing_running(tmp_path):
+    lanes = tmp_path / "lanes.md"
+    lanes.write_text(
+        "### VM2: Wake NC rollback_exposure — retired, not kept as a loop\n"
+        "The one-time script (`backfill_wake_rollback_exposure.py`) found 26 matches.\n"
+        "### VM3 (running)\n"
+        "`backfill_gis_fill_boardwide.py` rollback_exposure boardwide\n")
+    got = C.lane_matches(lanes, "Wake", "rollback_exposure")
+    assert [g["machine"] for g in got] == ["VM3"]

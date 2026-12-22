@@ -130,9 +130,16 @@ def is_owner_refreshable(li, min_age_days: float = OWNER_REFRESH_MIN_AGE_DAYS) -
 
 def _norm_for_compare(s) -> str:
     """Comparison-only normalization (never stored): uppercase, letters+spaces
-    only, collapsed whitespace. Enough to tell 'Smith, John' from 'SMITH JOHN'
-    apart from a genuinely different name without being a real name parser."""
-    return _WS_RE.sub(" ", _NONLETTER_RE.sub("", str(s or "").upper())).strip()
+    only, collapsed whitespace, words in sorted order. Enough to tell 'Smith, John'
+    from 'SMITH JOHN' apart from a genuinely different name without being a real
+    name parser.
+
+    Words are sorted (2026-12-21) because two county sources give the same owner
+    in a different word order ('WILSON GLEN HOMEOWNERS ASSOC INC' and 'INC WILSON
+    GLEN HOMEOWNERS ASSOC'). Read as two owners, each source overwrote the other
+    on every pass: 22,298 Mecklenburg rows were re-saved every seven minutes."""
+    words = _WS_RE.sub(" ", _NONLETTER_RE.sub("", str(s or "").upper())).split()
+    return " ".join(sorted(words))
 
 
 def stamp_owner_name(li, value: str) -> None:

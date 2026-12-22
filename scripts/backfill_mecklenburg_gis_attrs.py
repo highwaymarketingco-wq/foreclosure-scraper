@@ -48,7 +48,10 @@ from foreclosure_scraper.web_artifact import (  # noqa: E402
 COUNTY = "Mecklenburg"
 _TOP_FIELDS = ("assessed_value", "market_value", "tax_value", "living_sqft",
                "year_built", "acreage", "land_use", "owner_name", "street_address")
-_RAW_WATCH_KEYS = ("gis", "gis_attrs", "gis_attrs_full")
+# owner_name_as_of is the owner's freshness stamp. Left out of this tuple (as it was until
+# 2026-12-21), a refreshed owner was saved without its stamp, looked stale again on the next
+# pass, and was refreshed again: 22,298 rows re-saved every pass.
+_RAW_WATCH_KEYS = ("gis", "gis_attrs", "gis_attrs_full", "owner_name_as_of")
 
 
 def main() -> int:
@@ -59,7 +62,16 @@ def main() -> int:
                     help="process at most this many never-queried rows this run "
                          "(0 = all); lets a long run be chunked into safe, "
                          "independently-patched batches")
+    ap.add_argument("--rest-hours", type=float, default=6.0,
+                    help="after a capped pass that found no never-queried row, later runs "
+                         "exit at once for this many hours (0 = never rest)")
     args = ap.parse_args()
+
+    from foreclosure_scraper.patch_identity import mark_idle, resting
+    idle_marker = REPO / "logs" / "backfill_mecklenburg_gis_attrs.idle"
+    if not args.dry_run and args.rest_hours > 0 and resting(idle_marker, args.rest_hours):
+        print(f"resting: the last pass found no never-queried row ({idle_marker.name})")
+        return 0
 
     docs_dir = REPO / "docs"
     if not args.dry_run:
@@ -104,6 +116,12 @@ def main() -> int:
             continue
         raw = rec.get("raw") if isinstance(rec.get("raw"), dict) else {}
         never_queried = not (raw.get("gis") or {}).get("queried")
+        if args.max_rows and not never_queried:
+            # Already queried by an earlier batch: nothing left for a capped catch-up run to
+            # do with it (same rule as backfill_gis_attrs_boardwide.py). Loaded anyway, as
+            # they were until 2026-12-21, all 47,206 county rows went through the enricher
+            # on every pass, long after the last never-queried row was done.
+            continue
         if args.max_rows and never_queried:
             if not rec.get("parcel_id") and imprecise_point(rec, shared_points):
                 structurally_unresolvable += 1
@@ -133,6 +151,11 @@ def main() -> int:
              f"more never-queried rows left for a future batch, {structurally_unresolvable:,} "
              f"skipped -- fallback-point/geocode-imprecise with no parcel_id, enrich_gis_attrs() "
              f"would just skip them anyway)" if args.max_rows else ""))
+    if args.max_rows and not args.dry_run:
+        mark_idle(idle_marker, idle=not keyed)
+    if args.max_rows and not keyed:
+        print("no never-queried row left.")
+        return 0
     print("running enrich_gis_attrs()...")
 
     async def run():
