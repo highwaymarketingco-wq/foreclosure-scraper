@@ -51,6 +51,7 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--apply", action="store_true")
     ap.add_argument("--only", choices=sorted(ONLY), help="apply only this label (restores are always applied)")
+    ap.add_argument("--state", default="", help="only rows of this state (NC or SC); others are not read")
     ap.add_argument("--as-of", default="")
     ap.add_argument("--per-source-out", default="")
     ap.add_argument("--sample", type=int, default=0)
@@ -76,6 +77,9 @@ def main(argv=None) -> int:
             li = Listing.model_validate(rec)
         except Exception:  # noqa: BLE001
             c["could not be read as a listing: left"] += 1
+            continue
+        if args.state and str(li.state or "").upper() != args.state.upper():
+            c[f"other state: not in this run (--state {args.state})"] += 1
             continue
         cur = li.listing_type.value
         raw = li.raw if isinstance(li.raw, dict) else {}
