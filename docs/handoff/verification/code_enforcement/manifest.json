@@ -8,12 +8,12 @@
   "unconfirmed": 38,
   "wall": 0
  },
- "generated_at": "2026-12-22T03:25:09Z",
+ "generated_at": "2026-12-22T03:55:53Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-22T03:25:09Z",
+  "at": "2026-12-22T03:55:51Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
@@ -24,28 +24,29 @@
    },
    "requests": {
     "devsvcs.gastonianc.gov": 232,
-    "gis.buncombecounty.org": 11,
-    "gis.gastoncountync.gov": 36,
-    "gis.nhcgov.com": 90,
-    "gis.transylvaniacounty.org": 14,
+    "gis.buncombecounty.org": 15,
+    "gis.nhcgov.com": 77,
+    "gis.transylvaniacounty.org": 33,
     "gisweb.hendersoncountync.gov": 1,
-    "portal-nc.tylertech.cloud": 26,
-    "registerofdeeds.buncombenc.gov": 32,
+    "portal-nc.tylertech.cloud": 43,
+    "registerofdeeds.buncombenc.gov": 23,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
-    "roster:cc.southernsoftware.com": 2,
     "roster:cherokee-so-sc.zuercherportal.com": 1,
+    "roster:forsythsheriffnc.policetocitizen.com": 1,
     "roster:laurens-911-sc.zuercherportal.com": 1,
     "roster:legacyweb.randolphcountync.gov": 1,
     "roster:lexingtonsheriffsc.policetocitizen.com": 1,
     "roster:morgantonpdnc.policetocitizen.com": 1,
     "roster:oconee-so-sc.zuercherportal.com": 1,
     "roster:onlineservices.cabarruscounty.us": 1,
+    "roster:pasquotank-911-nc.zuercherportal.com": 1,
     "roster:pickens-so-sc.zuercherportal.com": 1,
     "roster:rowancountync.policetocitizen.com": 1,
     "roster:union-so-sc.zuercherportal.com": 1,
     "services.nconemap.gov": 49,
     "services1.arcgis.com": 45,
+    "services9.arcgis.com": 5,
     "tax.buncombenc.gov": 2,
     "vt.ncsbe.gov": 9,
     "www.courtlistener.com": 2
@@ -55,10 +56,10 @@
    "checked": 50,
    "unconfirmed": 50
   },
-  "seconds": 1325,
+  "seconds": 1372,
   "selection": {
-   "applies": 5638,
-   "due_new": 84,
+   "applies": 5640,
+   "due_new": 86,
    "due_retry": 44,
    "due_ttl": 1151,
    "due_version": 629,
@@ -77,14 +78,14 @@
    "bytes": 6630048,
    "file": "000.json",
    "rows": 5836,
-   "sha256": "bc7abb5bdfb9b4ca3176f862225490fb8857d3c7cfb0006c53349806be1a88fc"
+   "sha256": "851e239b3fc4ac8c97b143a226d86c3b751cb30ed93419e19b837b8cadd0fc55"
   },
   {
    "bucket": 1,
    "bytes": 6939305,
    "file": "001.json",
    "rows": 6091,
-   "sha256": "eb11928b1a9dbca956091366fb14d5c94b406b2a4b30138e534e311066e5c8ac"
+   "sha256": "b2f89e1648da1c840b472ccedc739ba27076f336153ca31e2a62dc057a16a92a"
   }
  ],
  "signal": "code_enforcement",

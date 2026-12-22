@@ -1,19 +1,19 @@
 {
  "buckets": 1,
  "counts": {
-  "confirmed": 53,
+  "confirmed": 52,
   "refuted": 1,
   "rows": 257,
-  "stale": 11,
+  "stale": 12,
   "unconfirmed": 190,
   "wall": 0
  },
- "generated_at": "2026-12-22T03:25:19Z",
+ "generated_at": "2026-12-22T03:56:03Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-22T03:25:19Z",
+  "at": "2026-12-22T03:56:03Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
@@ -24,43 +24,46 @@
    },
    "requests": {
     "devsvcs.gastonianc.gov": 232,
-    "gis.buncombecounty.org": 11,
-    "gis.gastoncountync.gov": 36,
-    "gis.nhcgov.com": 90,
-    "gis.transylvaniacounty.org": 14,
+    "gis.buncombecounty.org": 15,
+    "gis.nhcgov.com": 77,
+    "gis.transylvaniacounty.org": 33,
     "gisweb.hendersoncountync.gov": 1,
-    "portal-nc.tylertech.cloud": 26,
-    "registerofdeeds.buncombenc.gov": 32,
+    "portal-nc.tylertech.cloud": 43,
+    "registerofdeeds.buncombenc.gov": 23,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
-    "roster:cc.southernsoftware.com": 2,
     "roster:cherokee-so-sc.zuercherportal.com": 1,
+    "roster:forsythsheriffnc.policetocitizen.com": 1,
     "roster:laurens-911-sc.zuercherportal.com": 1,
     "roster:legacyweb.randolphcountync.gov": 1,
     "roster:lexingtonsheriffsc.policetocitizen.com": 1,
     "roster:morgantonpdnc.policetocitizen.com": 1,
     "roster:oconee-so-sc.zuercherportal.com": 1,
     "roster:onlineservices.cabarruscounty.us": 1,
+    "roster:pasquotank-911-nc.zuercherportal.com": 1,
     "roster:pickens-so-sc.zuercherportal.com": 1,
     "roster:rowancountync.policetocitizen.com": 1,
     "roster:union-so-sc.zuercherportal.com": 1,
     "services.nconemap.gov": 49,
     "services1.arcgis.com": 45,
+    "services9.arcgis.com": 5,
     "tax.buncombenc.gov": 2,
     "vt.ncsbe.gov": 9,
     "www.courtlistener.com": 2
    }
   },
   "result": {
-   "checked": 1,
-   "confirmed": 1
+   "checked": 13,
+   "confirmed": 8,
+   "stale": 3,
+   "unconfirmed": 2
   },
-  "seconds": 1325,
+  "seconds": 1372,
   "selection": {
    "applies": 208,
-   "due_ttl": 1,
+   "due_ttl": 13,
    "not_due_retry": 143,
-   "not_due_ttl": 64
+   "not_due_ttl": 52
   },
   "source": null,
   "tier": null
@@ -71,10 +74,10 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 470731,
+   "bytes": 472543,
    "file": "000.json",
    "rows": 257,
-   "sha256": "95c6318c1ae4cc115cb95f5bf611887860e397883836112631f37ad3d0161016"
+   "sha256": "1580193db0531d87fbf56b59bc85bb6540955dcedbf64aba89a93c7e1e7d5130"
   }
  ],
  "signal": "foreclosure_rod",
