@@ -37,8 +37,8 @@ Dividing 12.23M by 322,000 gives 38 days (29 January). That date is not supporta
 
 | Remaining property cells | Cells | Share |
 |---|---|---|
-| In 20 columns closing fast enough to finish within about 80 days | 5.13M | 42% |
-| In 9 columns that are closing but need more than 150 days at today's pace | 2.04M | 17% |
+| In 24 columns closing fast enough to finish within about 80 days | 5.13M | 42% |
+| In 5 columns that are closing but need more than 150 days at today's pace | 2.04M | 17% |
 | In 41 columns that did not move in four days | 5.06M | 41% |
 
 Projection from each column's own four-day rate, with nothing added:
@@ -53,7 +53,7 @@ Projection from each column's own four-day rate, with nothing added:
 
 Assumptions: each column keeps its four-day average rate until it is done; no new property rows; no cell changes class; the columns that are not moving stay that way. `repeat_tax_loss` and `comps` are nearly done and their rates will not transfer to anything else.
 
-Closing columns and days left at the four-day rate: comps 0, repeat_tax_loss 6, comps_tight 11, jail_booking 11, lot_size 27, divorce 28, atty_legal_description 36, atty_deed_ref 41, four deed-chain columns 54, liens 63, atty_taxpayer_of_record 76, nine owner-name columns 79.
+Closing columns and days left at the four-day rate: comps 0, repeat_tax_loss 6, comps_tight 11, jail_booking 11, lot_size 27, divorce 28, atty_legal_description 36, atty_deed_ref 41, lt_probate_notice 5, four deed-chain columns 54, liens 63, atty_taxpayer_of_record 76, nine owner-name columns 79.
 
 Closing but slow: code_enforcement 153 days, address 182, sqft 325, vacant_lot 548, atty_rod_lien_checked 768.
 
@@ -72,7 +72,7 @@ VM1 export volume: about 950 MB an hour before (448 MB and 505 MB in the two hal
 
 ## 3. Court-filing rows
 
-136,977 rows have no parcel id and no street address. 59,807 of them are NC eCourts filings (estates 21,759; lis pendens 20,919; judgment liens 19,444; divorce 6,345 belongs to the same family).
+136,977 rows have no parcel id and no street address. 68,467 of them are NC eCourts filings (estates 21,759; lis pendens 20,919; judgment liens 19,444; divorce 6,345).
 
 **What ties them to a property:** `enrichment_resolve_name_to_property.py`. It searches the county's parcel records for the name on the filing and attaches the parcel only on a strict match. It runs inside the full pipeline and three ingest scripts. None of those is running: the pipeline last ran in October and the catch-up script that calls it loads the whole board, which is no longer safe.
 
