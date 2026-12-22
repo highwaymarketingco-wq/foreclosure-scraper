@@ -126,6 +126,30 @@ def test_file_payment_history_as_a_single_dict_entry_is_read():
     assert entries == [{"date": "2025-05-05", "payer": "ACME TITLE CO", "amount": None}]
 
 
+def test_file_payment_history_real_shape_id_keyed_dict_confirmed_live_burke_2026_12_22():
+    """The real shape Burke actually returns: a dict keyed by an opaque PaymentKey id,
+    each value one payment. Payment.PayerName stayed null on this exact record even
+    though a real payment was made -- the payer's name only exists in FilePaymentHistory,
+    which is why both are read, not just the direct Payment fields."""
+    rec = _rec()
+    rec["Payment"] = dict(rec["Payment"], Date="2026-02-09T00:00:00", Amount=76.69,
+                          PayerName=None, Status="Unpaid")
+    rec["FilePaymentHistory"] = {
+        "4754488": {
+            "CountyCode": "BURKE", "BillKey": 3529853, "PaymentKey": 4754488,
+            "TransactionGroupNumber": 19326298, "TransactionCreateDate": "02092026 12:32:25",
+            "PaidBy": "L&D RESTAURANT GROUP OF BOONE LLC", "PaidAmount": 76.69,
+            "TransactionType": "PAYMENT", "TransactionStatus": "PROCESSED",
+            "CheckNumber": "80821302", "ProcessedBy": "HUTCHINS, DAWN",
+        }
+    }
+    entries = m._payment_entries(rec)
+    assert {"date": "2026-02-09T00:00:00", "payer": None, "amount": 76.69} in entries
+    assert {"date": "02092026 12:32:25", "payer": "L&D RESTAURANT GROUP OF BOONE LLC",
+            "amount": 76.69} in entries
+    assert len(entries) == 2
+
+
 def test_an_entry_with_neither_date_nor_payer_is_dropped_not_fabricated():
     rec = _rec()
     rec["Payment"] = dict(rec["Payment"], PaymentLog=[{"SomeUnknownField": "x"}])

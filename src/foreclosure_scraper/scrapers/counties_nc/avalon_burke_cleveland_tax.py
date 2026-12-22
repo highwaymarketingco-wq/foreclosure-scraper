@@ -136,14 +136,17 @@ _FLAG_DELINQUENT = "DELINQUENT"
 # payment history -- best-effort, see module docstring
 # --------------------------------------------------------------------------- #
 
-_DATE_KEYS = ("Date", "PaymentDate", "TransDate", "TransactionDate", "EffectiveDate", "PaidDate")
+_DATE_KEYS = ("Date", "PaymentDate", "TransDate", "TransactionDate", "TransactionCreateDate",
+              "EffectiveDate", "PaidDate")
 _PAYER_KEYS = ("PayerName", "PaidBy", "Payer", "ReceivedFrom", "Name", "RemitterName")
-_AMOUNT_KEYS = ("Amount", "PaymentAmount", "AmountPaid", "Total")
+_AMOUNT_KEYS = ("Amount", "PaymentAmount", "AmountPaid", "PaidAmount", "Total")
 #: plausible keys a populated FilePaymentHistory/PaymentLog might nest its entry list under,
-#: if it turns out to be a dict rather than a bare list (both seen as {} when EMPTY in the one
-#: real fixture this project has captured -- tests/fixtures/rutherford_wildfire_records_page1.json
-#: -- so neither shape is actually confirmed for a POPULATED one; this is an unverified guess,
-#: to be corrected the first time a live sweep below surfaces a real non-empty example).
+#: if it is a dict rather than a bare list (both seen as {} when EMPTY in the fixture, and NOW
+#: CONFIRMED LIVE 2026-12-22 from Burke: FilePaymentHistory itself is a dict keyed by an
+#: arbitrary PaymentKey id, each value one payment -- PaidBy/PaidAmount/TransactionCreateDate,
+#: all already covered by the key lists above -- which is the third shape _entries_from()
+#: checks for below, not one of these named containers. Keeping this list too in case some
+#: other county's PaymentLog nests its own list under one of these names instead.
 _LIST_CONTAINER_KEYS = ("Payments", "History", "Log", "Items", "Entries", "Records")
 
 
@@ -164,9 +167,13 @@ def _entry_from_dict(e: dict) -> dict | None:
 
 
 def _entries_from(value: Any) -> list[dict]:
-    """A FilePaymentHistory/PaymentLog value, in whichever of the two shapes this vendor
-    turns out to use once a real populated one is seen: a bare list of entry dicts, or a
-    dict that either IS one entry or nests a list of entries under a plausible key."""
+    """A FilePaymentHistory/PaymentLog value, in any of three shapes now seen or
+    anticipated: a bare list of entry dicts; a dict keyed by an arbitrary id (Burke's real
+    PaymentKey, confirmed live 2026-12-22) whose VALUES are the entry dicts; or a dict that
+    nests a list of entries under one of a few plausible container names. Checked in that
+    order: a dict only falls through to "is this itself one entry" once neither of the
+    other two readings finds anything, so a real id-keyed history (whose own keys never
+    match a date/payer field name) is never mistaken for a single entry with no date."""
     out: list[dict] = []
     if isinstance(value, list):
         for e in value:
@@ -174,32 +181,41 @@ def _entries_from(value: Any) -> list[dict]:
                 hit = _entry_from_dict(e)
                 if hit:
                     out.append(hit)
-    elif isinstance(value, dict):
-        nested = False
-        for k in _LIST_CONTAINER_KEYS:
-            v = value.get(k)
-            if isinstance(v, list):
-                nested = True
-                out.extend(_entries_from(v))
-        if not nested:
-            hit = _entry_from_dict(value)
+        return out
+    if not isinstance(value, dict) or not value:
+        return out
+    for k in _LIST_CONTAINER_KEYS:
+        v = value.get(k)
+        if isinstance(v, list):
+            out.extend(_entries_from(v))
+    if out:
+        return out
+    if all(isinstance(v, dict) for v in value.values()):
+        for v in value.values():
+            hit = _entry_from_dict(v)
             if hit:
                 out.append(hit)
+        return out
+    hit = _entry_from_dict(value)
+    if hit:
+        out.append(hit)
     return out
 
 
 def _payment_entries(rec: dict) -> list[dict]:
-    """Every real payment this bill's record names: ``Payment`` itself carries ``Date``/
-    ``PayerName``/``Amount``/``Status`` directly (confirmed live, the one real fixture this
-    project has: all null/0.0/Unpaid on a fully-unpaid bill, but the fields themselves are
-    real and present on every record, not guessed at) -- read FIRST and preferred, since it
-    is the one part of this shape actually confirmed to exist. ``FilePaymentHistory`` and
-    ``Payment.PaymentLog`` are read too, best-effort (see ``_entries_from``), in case the
-    vendor also logs a separate multi-payment history there on a partial-payment bill; the
-    SAME fixture shows ``{}`` (empty) for both on a bill with no payment at all, so even their
-    basic container SHAPE (list vs dict) is unconfirmed for a populated case. Never guesses a
-    field from a key it does not recognise -- an entry with neither a date nor a payer
-    resolves to nothing and is dropped, not fabricated."""
+    """Every real payment this bill's record names.
+
+    CONFIRMED LIVE 2026-12-22 (Burke, a real $76.69 part-payment on an otherwise-Unpaid
+    bill): ``Payment.Date``/``Amount`` ARE populated on a paid-against bill, but
+    ``Payment.PayerName`` stayed null on that same real record -- the payer's actual name
+    lives one level down, in ``FilePaymentHistory`` (a dict keyed by an opaque PaymentKey
+    id, each value one payment: ``PaidBy``/``PaidAmount``/``TransactionCreateDate``/
+    ``CheckNumber``/``ProcessedBy``). So both are read, and both matter: ``Payment`` for a
+    quick date/amount even when the payer never resolves, ``FilePaymentHistory`` for the
+    payer name itself, which is the actual "who paid, and does it match the owner" tell the
+    training material calls for. ``Payment.PaymentLog`` is also read (unseen populated so
+    far; kept defensive). Never guesses a field from a key it does not recognise -- an entry
+    with neither a date nor a payer resolves to nothing and is dropped, not fabricated."""
     out: list[dict] = []
     payment = rec.get("Payment") or {}
     direct = _entry_from_dict(payment)
