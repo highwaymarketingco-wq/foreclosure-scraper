@@ -1099,11 +1099,235 @@ match among their signals; none lists a divorce.
 | 80 | WARM | zillow_foreclosures | Lincoln NC | 3645584839 | 44 | distressed_condition, lis_pendens, recorded_debt | comps stale |
 | 81 | WARM | gannett_obituaries | Rutherford NC | 1602145 | 40 | probate_deed, probate_notice, recorded_debt | comps confirmed |
 
+## Holds, the HOT read, VM1 and the Mac (later on 2026-12-22)
+
+| Board | State | Unscored | COLD | WARM | HOT |
+|---|---|---|---|---|---|
+| VM3 | done, all holds applied | 193,456* → 261,454 | 453,159* → 641,432 | 76,905* → 82,211 | 125 → 147 |
+| VM1 (the dashboard's board) | done, all holds in the pass | 439,358 → 262,769 | 473,369 → 646,485 | 77,381 → 80,845 | 125 → 134 |
+| Mac (central) | about 80% written, stopped | 455,128 → 321,744 | 476,464 → 606,404 | 77,380 → 80,822 | 128 → 130 |
+
+Whole-board counts. On each board about 260,700 of the unscored rows are the two held tax
+sources, left out on purpose. *VM3's "before" figures cover only the 723,645 rows in scope
+(from the section above). To compare with its whole-board "after", add the left-out parcels:
+about 261,000 unscored rows, 400 COLD and 500 WARM.
+
+### The Mac is stopped, and its export failed once
+
+The Mac run was started twice when memory was at or above 60% free and no export was running.
+A watchdog stopped it both times when free memory touched 47% and 49%. It has written 598,551
+rows; about 61,000 in-scope rows are still unscored.
+
+At 08:35 local the two-hourly export refused to run: its disk guard wants 27.2 GB free and
+found 25.0 GB. Free space was 59 GB ninety minutes earlier. I could not find 34 GB of new
+files (the only large files written in that time are the board database and its log), so I
+cannot say the pass caused all of it, but the pass's writes are the only large disk activity I
+found and the database's write log had reached 1.6 GB. That log has since emptied; I compressed
+my undo files. Free space is 27.5 GB now, 0.3 GB over the guard. The export loop stops after
+three failed tries in a row (one so far; next try 10:35 local).
+
+I have not resumed the Mac run. It would add to the database while the guard is this close.
+To finish it: `scripts/score_board_streaming.py --whole-board --apply --resume` with the two
+`--exclude-source` flags reads only the parcels not yet scored today, about 7 minutes.
+
+### 1. Expired paid verdicts: re-check queue
+
+Each board holds the same class: VM3 1,606 rows, VM1 1,612, the Mac 1,264 so far. They are
+mostly the same parcels: 1,628 distinct ledger keys in all, none from the two held sources.
+
+The keys are in a queue on VM3 (`var/tax_recheck_keys.txt`), worked by the tax verification
+loop there, 200 keys a round, through `scripts/verification_recheck.py --keys-file`. A key the
+run did not reach gets one more turn; a second miss is listed in `.unanswered`. 36 keys have
+no ledger entry under the key the row gives, so they cannot be re-checked this way.
+
+973 keys were re-checked by 13:50 UTC: 835 paid, 114 not owed, 20 no answer, 4 still owed. So
+949 of 973 would have been shown as tax leads wrongly had the verdict simply expired.
+
+The re-check tool crashed on its first answered row every time it was used (it handed the
+sweep a priority value whose last element was not a tier). Fixed, with a test.
+
+### 2. Third hold: a tier that needs a name-only prison or jail match
+
+The pass scores the parcel again without the name-only match. If the tier is lower without
+it, the row keeps its stored score and is counted. VM3: 1,003 rows put back from the undo
+file, all WARM back to COLD, none HOT. VM1: 1,126 held in the pass. Mac: 1,102 so far.
+
+### 3. The 81 newly HOT rows on VM3, read one by one
+
+81 rows on 73 parcels. Read from the evidence stored on each row; I did not open county sites.
+
+| Verdict | Rows | Parcels | Where they are now on VM3 |
+|---|---|---|---|
+| stands | 27 | 26 | all 27 HOT |
+| doubtful | 49 | 42 | 33 back to WARM, 2 COLD, 1 unscored, 13 still HOT (see below) |
+| wrong | 5 | 5 | 4 COLD, 1 WARM |
+
+All 27 that stand are Rutherford wildfire-area tax rows: tax on the county's list, an estate
+confirmed on the tax roll on most, vacant by land use on some. None has a tax verdict from a
+check, so "stands" means nothing stored contradicts them, not that the tax is confirmed.
+
+Why the others do not stand (a row can have more than one reason):
+
+| Reason | Rows |
+|---|---|
+| dropped from its source list (not seen since October) | 39 |
+| state lien-registry row joined to the parcel by name, nothing to verify it against | 18 |
+| upset-bid window closed | 7 |
+| tax owed is under $100 and no check confirms it | 5 |
+| tax found paid or not owed by the county check (the "wrong" rows) | 5 |
+| name-only prison match among the signals | 3 |
+| sale date has passed | 3 |
+
+Duplicates: 7 parcels appear two or three times in the list (15 rows). Nothing deleted.
+
+The 13 doubtful rows still HOT on VM3 share a key with a row that had a different stored
+score (on most, the parcel's other row was already HOT before the pass). A write by key
+changes both rows, so they cannot be put back separately. This is the write-by-row-id gap in
+the follow-up note.
+
+| # | Verdict | Source | County | Parcel | Score | Signals | Reason | Tier on VM3 now |
+|---|---|---|---|---|---|---|---|---|
+| 1 | wrong | arcgis_distress.spartanburg_city_tax_sale | Spartanburg | 7-08-15-019.00 | 30 | distressed_condition, recorded_debt, tax_sale, vacant_lot | tax found stale by the county check | COLD |
+| 2 | wrong | buncombe_delinquent_tax | Buncombe | 966970693900000 | 36 | distressed_condition, recorded_debt, tax_lien | tax found stale by the county check; dropped from its source list (last seen 2026-10-06); sale date 2026-05-06 has passed | COLD |
+| 3 | wrong | buncombe_delinquent_tax | Buncombe | 969692593900000 | 38 | recorded_debt, tax_lien, vacant_lot | tax found refuted by the county check | COLD |
+| 4 | wrong | buncombe_delinquent_tax | Buncombe | 972391705200000 | 42 | tax_lien, vacant_lot | tax found refuted by the county check | COLD |
+| 5 | wrong | qpaybill_delinquent_roll | Spartanburg | 2-42-00-034.02 | 38 | recorded_debt, tax_sale, vacant_lot | tax found stale by the county check; dropped from its source list (last seen 2026-09-13) | WARM |
+| 6 | doubtful | distressed | Lincoln | 3623132332 | 50 | distressed, distressed_condition, estate_lead, probate_deed, recorded_debt | dropped from its source list (last seen 2026-10-06) | HOT |
+| 7 | doubtful | distressed | Pickens | 4183-00-55-5268 | 34 | distressed, distressed_condition, recorded_debt, tax_lien, tax_lien_chronic | dropped from its source list (last seen 2026-09-22) | WARM |
+| 8 | doubtful | foreclosure_dot_com | Anderson | 1221001015 | 38 | distressed_condition, foreclosure_sale, recorded_debt | dropped from its source list (last seen 2026-09-22) | WARM |
+| 9 | doubtful | foreclosure_dot_com | Spartanburg | 618634063646 | 52 | foreclosure_sale, recorded_debt, vacant_lot | dropped from its source list (last seen 2026-09-22) | WARM |
+| 10 | doubtful | gannett_obituaries | Rutherford | 1602145 | 40 | probate_deed, probate_notice, recorded_debt | dropped from its source list (last seen 2026-10-06) | WARM |
+| 11 | doubtful | mcdowell_probate | McDowell | 078101499315 | 36 | distressed_condition, estate_lead, probate_deed | dropped from its source list (last seen 2026-10-06) | WARM |
+| 12 | doubtful | nc_county_pdf_delinquent_tax | McDowell | 065800349904 | 52 | probate, probate_deed, tax_lien | dropped from its source list (last seen 2026-09-22); sale date 2026-06-12 has passed (parcel appears more than once in this list) | WARM |
+| 13 | doubtful | nc_county_pdf_delinquent_tax | McDowell | 065800349904 | 52 | probate, probate_deed, tax_lien | dropped from its source list (last seen 2026-10-06) (parcel appears more than once in this list) | WARM |
+| 14 | doubtful | nc_county_pdf_delinquent_tax | McDowell | 172300714173 | 48 | probate_deed, tax_lien | dropped from its source list (last seen 2026-10-06) | WARM |
+| 15 | doubtful | nc_heir_estate_parcels | Rutherford | 1578655824 | 50 | estate_lead, probate_deed, recorded_debt, vacant_lot | dropped from its source list (last seen 2026-08-16) | WARM |
+| 16 | doubtful | nc_heir_estate_parcels | Rutherford | 1663233488 | 48 | estate_lead, incarceration, probate_deed, recorded_debt | dropped from its source list (last seen 2026-09-22); name-only prison match among the signals | WARM |
+| 17 | doubtful | nc_upset_bids | Rutherford | 1529649770 | 48 | probate_deed, recorded_debt, tax_lien, tax_sale | upset-bid window closed (parcel appears more than once in this list) | HOT |
+| 18 | doubtful | nc_upset_bids | Rutherford | 1612917427 | 38 | recorded_debt, tax_lien, tax_sale, vacant_lot | upset-bid window closed (parcel appears more than once in this list) | WARM |
+| 19 | doubtful | qpaybill_delinquent_roll | Spartanburg | 7-12-15-092.00 | 36 | distressed_condition, recorded_debt, tax_sale | dropped from its source list (last seen 2026-09-13) | WARM |
+| 20 | doubtful | rutherford_wildfire_tax | Rutherford | 0644810264 | 38 | recorded_debt, tax_lien, tax_sale, vacant_lot | upset-bid window closed | HOT |
+| 21 | doubtful | rutherford_wildfire_tax | Rutherford | 1529649770 | 48 | probate_deed, recorded_debt, tax_lien, tax_sale | dropped from its source list (last seen 2026-10-06); upset-bid window closed (parcel appears more than once in this list) | HOT |
+| 22 | doubtful | rutherford_wildfire_tax | Rutherford | 1529649770 | 48 | probate_deed, recorded_debt, tax_lien, tax_sale | the parcel's other row in this list is doubtful (parcel appears more than once in this list) | HOT |
+| 23 | doubtful | rutherford_wildfire_tax | Rutherford | 1547731240 | 38 | recorded_debt, tax_lien, tax_sale, vacant_lot | dropped from its source list (last seen 2026-10-06); upset-bid window closed; tax owed is $16.26 (parcel appears more than once in this list) | HOT |
+| 24 | doubtful | rutherford_wildfire_tax | Rutherford | 1547731240 | 38 | recorded_debt, tax_lien, tax_sale, vacant_lot | the parcel's other row in this list is doubtful (parcel appears more than once in this list) | HOT |
+| 25 | doubtful | rutherford_wildfire_tax | Rutherford | 1549063741 | 46 | incarceration, recorded_debt, tax_lien, tax_sale, vacant_lot | dropped from its source list (last seen 2026-10-06) (parcel appears more than once in this list) | HOT |
+| 26 | doubtful | rutherford_wildfire_tax | Rutherford | 1549063741 | 46 | incarceration, recorded_debt, tax_lien, tax_sale, vacant_lot | the parcel's other row in this list is doubtful (parcel appears more than once in this list) | HOT |
+| 27 | doubtful | rutherford_wildfire_tax | Rutherford | 1612917427 | 38 | recorded_debt, tax_lien, tax_sale, vacant_lot | upset-bid window closed (parcel appears more than once in this list) | WARM |
+| 28 | doubtful | rutherford_wildfire_tax | Rutherford | 1620015083 | 58 | estate_lead, probate_deed, recorded_debt, tax_lien, vacant_lot | tax owed is $76.97 | HOT |
+| 29 | doubtful | rutherford_wildfire_tax | Rutherford | 1620019018 | 58 | estate_lead, probate_deed, recorded_debt, tax_lien, vacant_lot | tax owed is $33.23 | HOT |
+| 30 | doubtful | rutherford_wildfire_tax | Rutherford | 1646923900 | 38 | recorded_debt, tax_lien, tax_sale, vacant_lot | dropped from its source list (last seen 2026-10-06); upset-bid window closed; tax owed is $72.36 (parcel appears more than once in this list) | HOT |
+| 31 | doubtful | rutherford_wildfire_tax | Rutherford | 1646923900 | 38 | recorded_debt, tax_lien, tax_sale, vacant_lot | the parcel's other row in this list is doubtful (parcel appears more than once in this list) | HOT |
+| 32 | doubtful | rutherford_wildfire_tax | Rutherford | 1675357530 | 46 | incarceration, recorded_debt, tax_lien, tax_sale, vacant_lot | name-only prison match among the signals | not scored |
+| 33 | doubtful | sc_dew_lien_registry | Spartanburg | 1-07-04-050.00 | 38 | recorded_debt, tax_lien, vacant_lot | dropped from its source list (last seen 2026-09-13); state registry lien joined to the parcel by name; cannot be verified | WARM |
+| 34 | doubtful | sc_dew_lien_registry | Spartanburg | 1-17-00-033.15 | 38 | recorded_debt, tax_lien, vacant_lot | dropped from its source list (last seen 2026-09-13); state registry lien joined to the parcel by name; cannot be verified | WARM |
+| 35 | doubtful | sc_dew_lien_registry | Spartanburg | 2-15-00-007.10 | 38 | recorded_debt, tax_lien, vacant_lot | dropped from its source list (last seen 2026-09-13); state registry lien joined to the parcel by name; cannot be verified | WARM |
+| 36 | doubtful | sc_dew_lien_registry | Spartanburg | 2-44-00-630.00 | 36 | distressed_condition, incarceration, recorded_debt, tax_lien | dropped from its source list (last seen 2026-09-13); state registry lien joined to the parcel by name; cannot be verified; name-only prison match among the signals | WARM |
+| 37 | doubtful | sc_dew_lien_registry | Spartanburg | 2-52-00-001.23 | 28 | distressed_condition, recorded_debt, tax_lien | dropped from its source list (last seen 2026-09-13); state registry lien joined to the parcel by name; cannot be verified | WARM |
+| 38 | doubtful | sc_dew_lien_registry | Spartanburg | 3-33-03-012.03 | 38 | recorded_debt, tax_lien, vacant_lot | dropped from its source list (last seen 2026-09-13); state registry lien joined to the parcel by name; cannot be verified | WARM |
+| 39 | doubtful | sc_dew_lien_registry | Horry | 35209030350 | 30 | recorded_debt, tax_lien, vacant_lot | dropped from its source list (last seen 2026-09-13); state registry lien joined to the parcel by name; cannot be verified | COLD |
+| 40 | doubtful | sc_dew_lien_registry | Horry | 38409040003 | 42 | recorded_debt, tax_lien, vacant_lot | dropped from its source list (last seen 2026-09-13); state registry lien joined to the parcel by name; cannot be verified | WARM |
+| 41 | doubtful | sc_dew_lien_registry | Spartanburg | 5-16-00-078.01 | 36 | distressed_condition, recorded_debt, tax_lien | dropped from its source list (last seen 2026-09-13); state registry lien joined to the parcel by name; cannot be verified | WARM |
+| 42 | doubtful | sc_dew_lien_registry | Spartanburg | 5-20-11-097.00 | 38 | recorded_debt, tax_lien, vacant_lot | dropped from its source list (last seen 2026-09-13); state registry lien joined to the parcel by name; cannot be verified | WARM |
+| 43 | doubtful | sc_dew_lien_registry | Spartanburg | 5-30-00-088.47 | 30 | recorded_debt, tax_lien, vacant_lot | dropped from its source list (last seen 2026-09-13); state registry lien joined to the parcel by name; cannot be verified | WARM |
+| 44 | doubtful | sc_dew_lien_registry | Spartanburg | 5-37-00-019.27 | 42 | recorded_debt, tax_lien, vacant_lot | dropped from its source list (last seen 2026-09-13); state registry lien joined to the parcel by name; cannot be verified | WARM |
+| 45 | doubtful | sc_dew_lien_registry | Spartanburg | 5-37-11-003.00 | 30 | recorded_debt, tax_lien, vacant_lot | dropped from its source list (last seen 2026-09-13); state registry lien joined to the parcel by name; cannot be verified | WARM |
+| 46 | doubtful | sc_dew_lien_registry | Spartanburg | 5-41-00-026.00 | 38 | recorded_debt, tax_lien, vacant_lot | dropped from its source list (last seen 2026-09-13); state registry lien joined to the parcel by name; cannot be verified | WARM |
+| 47 | doubtful | sc_dew_lien_registry | Spartanburg | 7-10-09-007.00 | 28 | distressed_condition, recorded_debt, tax_lien | dropped from its source list (last seen 2026-09-13); state registry lien joined to the parcel by name; cannot be verified; tax owed is $24.20 | WARM |
+| 48 | doubtful | sc_dew_lien_registry | Spartanburg | 7-11-15-066.00 | 44 | recorded_debt, storm_damage, tax_lien | dropped from its source list (last seen 2026-09-13); state registry lien joined to the parcel by name; cannot be verified | WARM |
+| 49 | doubtful | sc_dew_lien_registry | Spartanburg | 7-17-11-035.00 | 36 | distressed_condition, recorded_debt, tax_lien | dropped from its source list (last seen 2026-09-13); state registry lien joined to the parcel by name; cannot be verified | WARM |
+| 50 | doubtful | sc_dew_lien_registry | Spartanburg | 9-07-00-070.42 | 30 | recorded_debt, tax_lien, vacant_lot | dropped from its source list (last seen 2026-09-13); state registry lien joined to the parcel by name; cannot be verified | WARM |
+| 51 | doubtful | state_contamination.nc_ust_incidents | Rutherford | 1211693 | 50 | probate_deed, recorded_debt, vacant_lot | dropped from its source list (last seen 2026-09-22) | WARM |
+| 52 | doubtful | usda_properties | Union | 027-00-00-008 000 | 35 | recorded_debt, reo | dropped from its source list (last seen 2026-09-22) | WARM |
+| 53 | doubtful | zillow_foreclosures | Lincoln | 3645584839 | 44 | distressed_condition, lis_pendens, recorded_debt | dropped from its source list (last seen 2026-09-22) | WARM |
+| 54 | doubtful | zillow_foreclosures | Pickens | 4180-00-49-9912 | 27 | recorded_debt, reo | sale date 2026-10-01 has passed | COLD |
+| 55 | stands | distressed | Rutherford | 0663737680 | 38 | distressed, distressed_condition, recorded_debt, tax_lien | tax on the source list, not confirmed by a check (parcel appears more than once in this list) | HOT |
+| 56 | stands | rutherford_wildfire_tax | Rutherford | 0652462402 | 66 | estate_lead, incarceration, probate_deed, recorded_debt, tax_lien, vacant_lot | estate confirmed on the roll; vacant by land use; tax on the source list, not confirmed by a check | HOT |
+| 57 | stands | rutherford_wildfire_tax | Rutherford | 0652951237 | 58 | estate_lead, probate_deed, recorded_debt, tax_lien, vacant_lot | estate confirmed on the roll; vacant by land use; tax on the source list, not confirmed by a check | HOT |
+| 58 | stands | rutherford_wildfire_tax | Rutherford | 0663737680 | 38 | distressed, distressed_condition, recorded_debt, tax_lien | tax on the source list, not confirmed by a check (parcel appears more than once in this list) | HOT |
+| 59 | stands | rutherford_wildfire_tax | Rutherford | 0663882661 | 38 | recorded_debt, tax_lien, tax_sale, vacant_lot | vacant by land use; tax on the source list, not confirmed by a check | HOT |
+| 60 | stands | rutherford_wildfire_tax | Rutherford | 1509971879 | 48 | estate_lead, probate_deed, recorded_debt, tax_lien | estate confirmed on the roll; tax on the source list, not confirmed by a check | HOT |
+| 61 | stands | rutherford_wildfire_tax | Rutherford | 1518298185 | 66 | distressed, distressed_condition, estate_lead, incarceration, probate_deed, recorded_debt, tax_lien | tax on the source list, not confirmed by a check | HOT |
+| 62 | stands | rutherford_wildfire_tax | Rutherford | 1549064633 | 46 | incarceration, recorded_debt, tax_lien, tax_sale, vacant_lot | vacant by land use; tax on the source list, not confirmed by a check | HOT |
+| 63 | stands | rutherford_wildfire_tax | Rutherford | 1557301459 | 48 | estate_lead, probate_deed, recorded_debt, tax_lien | estate confirmed on the roll; tax on the source list, not confirmed by a check | HOT |
+| 64 | stands | rutherford_wildfire_tax | Rutherford | 1576054362 | 38 | recorded_debt, tax_lien, tax_sale, vacant_lot | vacant by land use; tax on the source list, not confirmed by a check | HOT |
+| 65 | stands | rutherford_wildfire_tax | Rutherford | 1610443146 | 48 | estate_lead, probate_deed, recorded_debt, tax_lien | estate confirmed on the roll; tax on the source list, not confirmed by a check | HOT |
+| 66 | stands | rutherford_wildfire_tax | Rutherford | 1610524239 | 58 | estate_lead, probate_deed, recorded_debt, tax_lien, vacant_lot | estate confirmed on the roll; vacant by land use; tax on the source list, not confirmed by a check | HOT |
+| 67 | stands | rutherford_wildfire_tax | Rutherford | 1610556509 | 58 | estate_lead, probate_deed, recorded_debt, tax_lien, vacant_lot | estate confirmed on the roll; vacant by land use; tax on the source list, not confirmed by a check | HOT |
+| 68 | stands | rutherford_wildfire_tax | Rutherford | 1610730796 | 58 | estate_lead, probate_deed, recorded_debt, tax_lien, vacant_lot | estate confirmed on the roll; vacant by land use; tax on the source list, not confirmed by a check | HOT |
+| 69 | stands | rutherford_wildfire_tax | Rutherford | 1610932994 | 40 | estate_lead, probate_deed, recorded_debt, tax_lien | estate confirmed on the roll; tax on the source list, not confirmed by a check | HOT |
+| 70 | stands | rutherford_wildfire_tax | Rutherford | 1611451875 | 40 | estate_lead, probate_deed, recorded_debt, tax_lien | estate confirmed on the roll; tax on the source list, not confirmed by a check | HOT |
+| 71 | stands | rutherford_wildfire_tax | Rutherford | 1614206371 | 58 | estate_lead, probate_deed, recorded_debt, tax_lien, vacant_lot | estate confirmed on the roll; vacant by land use; tax on the source list, not confirmed by a check | HOT |
+| 72 | stands | rutherford_wildfire_tax | Rutherford | 1614206883 | 58 | estate_lead, probate_deed, recorded_debt, tax_lien, vacant_lot | estate confirmed on the roll; vacant by land use; tax on the source list, not confirmed by a check | HOT |
+| 73 | stands | rutherford_wildfire_tax | Rutherford | 1614369805 | 48 | estate_lead, probate_deed, recorded_debt, tax_lien | estate confirmed on the roll; tax on the source list, not confirmed by a check | HOT |
+| 74 | stands | rutherford_wildfire_tax | Rutherford | 1614520007 | 58 | estate_lead, probate_deed, recorded_debt, tax_lien, vacant_lot | estate confirmed on the roll; vacant by land use; tax on the source list, not confirmed by a check | HOT |
+| 75 | stands | rutherford_wildfire_tax | Rutherford | 1614722953 | 48 | estate_lead, probate_deed, recorded_debt, tax_lien | estate confirmed on the roll; tax on the source list, not confirmed by a check | HOT |
+| 76 | stands | rutherford_wildfire_tax | Rutherford | 1614756944 | 40 | estate_lead, probate_deed, recorded_debt, tax_lien | estate confirmed on the roll; tax on the source list, not confirmed by a check | HOT |
+| 77 | stands | rutherford_wildfire_tax | Rutherford | 1620638260 | 40 | estate_lead, probate_deed, recorded_debt, tax_lien | estate confirmed on the roll; tax on the source list, not confirmed by a check | HOT |
+| 78 | stands | rutherford_wildfire_tax | Rutherford | 1623543186 | 40 | estate_lead, probate_deed, recorded_debt, tax_lien | estate confirmed on the roll; tax on the source list, not confirmed by a check | HOT |
+| 79 | stands | rutherford_wildfire_tax | Rutherford | 1630009223 | 58 | estate_lead, probate_deed, recorded_debt, tax_lien, vacant_lot | estate confirmed on the roll; vacant by land use; tax on the source list, not confirmed by a check | HOT |
+| 80 | stands | rutherford_wildfire_tax | Rutherford | 1656020369 | 38 | recorded_debt, tax_lien, tax_sale, vacant_lot | vacant by land use; tax on the source list, not confirmed by a check | HOT |
+| 81 | stands | rutherford_wildfire_tax | Rutherford | 1666720143 | 58 | estate_lead, probate_deed, recorded_debt, tax_lien, vacant_lot | estate confirmed on the roll; vacant by land use; tax on the source list, not confirmed by a check | HOT |
+
+### 4. A fourth hold, from that read
+
+A row is not newly promoted to HOT when it, or another row on its parcel, has one of the
+reasons in the table above. Existing HOT rows are not demoted by it. Tested.
+
+The first version judged each row alone. On VM1 that let 11 rows through: the doubt sat on
+the parcel's other row. The hold is per parcel now.
+
+### 5. VM1
+
+Run in two rounds, 11:10 to 11:56 and 12:10 to 12:43 UTC, stopping for the hourly dashboard
+publish, which ran normally at 12:07 and 13:10. Disk went from 8.8 GB free to 7.6 GB; the
+floor was 6 GB.
+
+| Move | Rows |
+|---|---|
+| unscored → COLD | 173,156 |
+| unscored → WARM | 3,426 |
+| unscored → HOT | 7 |
+| COLD → WARM | 10,577 |
+| WARM → COLD | 10,528 |
+| WARM → HOT | 18 |
+| COLD → HOT | 2 |
+| HOT → COLD | 11 |
+| HOT → WARM | 7 |
+
+Held on VM1: 1,612 expired paid verdicts, 1,126 name-only, 89 price-cut, 45 HOT promotions
+(37 dropped from source, 4 upset window closed, 2 tax under $100, 1 sale passed, 1 paid).
+Left alone: 27,296 rows sharing a key with rows that score differently, 521 weak keys.
+
+The 18 rows that left HOT: 9 lost a foreclosure-sale signal, 3 a tax-sale signal, 1 a
+recorded debt, and 5 kept their signals but no longer pass the HOT tests (2 of those have tax
+found not owed). I did not read these 18 by hand.
+
+The 27 rows that became HOT are all second rows of 26 Rutherford parcels; on 25 of them the
+parcel's other row was already HOT. So VM1 gained about one new HOT parcel, not 27. By
+parcel: 15 stand, 11 are doubtful (9 tax under $100, 4 upset window closed, 2 name-only
+match). Those 11 rows could not be held, for the same shared-key reason as on VM3, and the
+parcel was already showing HOT through its other row.
+
+### 6. What cannot be separated without a write by row id
+
+| Board | Rows with a hold reason that could not be put back or held |
+|---|---|
+| VM3 | 50 (21 on a parcel already HOT); another 100 were put back because their scored rows shared one stored score |
+| VM1 | 11 (all on a parcel already HOT) |
+| Mac | none found so far; the per-parcel hold was in place for most of its run |
+
+### Coverage lanes on VM3 today
+
+| Lane | Count |
+|---|---|
+| Card bedrooms | finished: every target looked up, nothing left to do since 10:37 UTC |
+| Statewide fill | 15,382 rows written in 112 batches |
+| Jail | 1,133 row writes in 42 batches; I have not split matches from checked-date stamps |
+
 ## Not done yet
 
-VM1 and the central board are not touched. Two things worth deciding first:
-
-- 1,239 rows reached WARM with a name-only prison match among the new signals. If the owner
-  adopts the second-field rule they drop back.
-- The 1,606 held rows need a tax re-check; the January tax verification pass would cover the
-  South Carolina ones.
+- The Mac: finish the last fifth once disk has room (see the top of this section).
+- Stored HOT rows were not re-read. The same doubts (tiny tax balance, closed upset window)
+  sit on rows that were HOT before the pass; the fourth hold only stops new promotions.
+- The three owner decisions are unchanged and still dry-run.

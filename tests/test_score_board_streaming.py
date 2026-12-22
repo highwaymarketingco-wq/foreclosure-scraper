@@ -157,3 +157,20 @@ def test_reasons_a_row_is_not_newly_promoted_to_hot():
     inc = _tax_row(incarceration={"confidence": "name_only_low"})
     assert sbs.hot_block_reasons(inc, {"tier": "HOT", "signals": ["incarceration", "tax_lien"]}, today) == [
         "name-only prison or jail match among the signals"]
+
+
+def test_resume_leaves_out_only_parcels_whose_rows_were_all_scored_that_day():
+    rows = [("parcel:NC:wake:1111", "NC", "Wake", "a", "1111", "1 A St"),      # both rows dated: skipped
+            ("parcel:NC:wake:1111", "NC", "Wake", "b", "1111", "1 A St"),
+            ("parcel:NC:wake:2222", "NC", "Wake", "a", "2222", "2 B St"),      # one of two dated: kept
+            ("parcel:NC:wake:2222", "NC", "Wake", "b", "2222", "2 B St"),
+            ("parcel:NC:wake:3333", "NC", "Wake", "a", "3333", "3 C St")]      # dated another day: kept
+    conn = _db(rows)
+    for lid, on in ((1, "2026-12-22"), (2, "2026-12-22"), (3, "2026-12-22"), (5, "2026-12-21")):
+        conn.execute("UPDATE listings SET doc = json_set(doc, '$.raw', json(?)) WHERE id = ?",
+                     ('{"distress_stack": {"tier": "COLD", "scored_on": "%s"}}' % on, lid))
+    groups, *_ = sbs.plan(conn, skip_scored_on="2026-12-22")
+    assert sorted(sorted(g) for g in groups) == [[3, 4], [5]]
+    assert sbs.plan.already_scored == 2
+    groups, *_ = sbs.plan(conn)
+    assert sorted(sorted(g) for g in groups) == [[1, 2], [3, 4], [5]]

@@ -80,7 +80,15 @@ def main(argv=None) -> int:
         if len(lids) > 1 and not (len(olds) == len(lids) and all(o == olds[0] for o in olds)):
             # these rows cannot each get their own stored score back through a write by key
             n = sum(1 for o in olds if any(reason(lid, o)[0] for lid in lids))    # one stored score per row
-            if n:
+            real = [o for o in olds if isinstance(o, dict)]
+            if n and len(olds) == len(lids) and real and all(o == real[0] for o in real) and real[0].get("tier") != "HOT":
+                # Every row that had a score had the same one, and it was not HOT: the key goes
+                # back to it. A sibling that had no score gets the parcel's stored score too
+                # (the scorer gives every row of a parcel one score anyway).
+                c["to restore: rows sharing a key, back to the one stored score their parcel had"] += len(lids)
+                c["  of those, rows that had no stored score and take their sibling's"] += len(olds) - len(real)
+                patches[key] = {"raw": {"distress_stack": real[0]}}
+            elif n:
                 c["CANNOT restore (rows share a key and had different stored scores): rows with a hold reason"] += n
                 c["  of those, on a key where one row was already HOT in the stored scores"] += n * any(
                     isinstance(o, dict) and o.get("tier") == "HOT" for o in olds)

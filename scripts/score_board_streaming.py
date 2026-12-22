@@ -192,13 +192,19 @@ def group_key(state, county, parcel):
     return None
 
 
-def plan(conn, min_addresses: int = 4, exclude_sources=()):
-    """(groups: list of id lists, key_of: id -> dedupe key, rows_per_key, suspicious keys)."""
+def plan(conn, min_addresses: int = 4, exclude_sources=(), skip_scored_on: str | None = None):
+    """(groups: list of id lists, key_of: id -> dedupe key, rows_per_key, suspicious keys).
+    skip_scored_on: leave out every group whose rows all carry this scored-on date (a resumed
+    run then reads only what an interrupted run did not finish)."""
     addrs = defaultdict(set)
     rows = []
-    for lid, st, co, pid, key, addr, src in conn.execute(
-            "SELECT id, state, county, parcel_id, dedupe_key, json_extract(doc,'$.street_address'), source FROM listings"):
+    dated = set()
+    for lid, st, co, pid, key, addr, src, on in conn.execute(
+            "SELECT id, state, county, parcel_id, dedupe_key, json_extract(doc,'$.street_address'), source, "
+            "json_extract(doc,'$.raw.distress_stack.scored_on') FROM listings"):
         rows.append((lid, st, co, pid, key, src))
+        if skip_scored_on and on == skip_scored_on:
+            dated.add(lid)
         a = _norm_addr(addr)
         if a and key:
             addrs[key].add(a)
@@ -220,6 +226,11 @@ def plan(conn, min_addresses: int = 4, exclude_sources=()):
         else:
             groups.append([lid])
     groups.extend(v for g, v in by_group.items() if g not in skip_groups)
+    plan.already_scored = 0
+    if skip_scored_on:
+        n = sum(len(g) for g in groups)
+        groups = [g for g in groups if not all(x in dated for x in g)]
+        plan.already_scored = n - sum(len(g) for g in groups)
     plan.excluded_rows = skipped + sum(len(by_group[g]) for g in skip_groups if g in by_group)
     return groups, key_of, per_key, suspicious
 
@@ -261,6 +272,8 @@ def main(argv=None) -> int:
     ap.add_argument("--whole-board", action="store_true", help="allow --apply without a sample size")
     ap.add_argument("--moves-out", default="", help="write every row whose tier changed, and every HOT row, here (JSON lines)")
     ap.add_argument("--held-out", default="", help="write every held row here (JSON lines), e.g. to queue re-checks")
+    ap.add_argument("--resume", action="store_true",
+                    help="skip parcels whose rows were all scored today (continue an interrupted run)")
     ap.add_argument("--stop-at-minute", type=int, default=-1,
                     help="stop before a batch once the clock's minute reaches this (keeps clear of an hourly export)")
     ap.add_argument("--min-free-gb", type=float, default=0.0, help="stop before a batch if the database's disk has less free")
@@ -276,7 +289,11 @@ def main(argv=None) -> int:
     today = date.fromisoformat(args.as_of) if args.as_of else date.today()
     t0 = time.time()
     conn = board_db.connect()
-    groups, key_of, per_key, suspicious = plan(conn, exclude_sources=frozenset(args.exclude_source))
+    groups, key_of, per_key, suspicious = plan(conn, exclude_sources=frozenset(args.exclude_source),
+                                               skip_scored_on=today.isoformat() if args.resume else None)
+    if args.resume:
+        print(f"left out by --resume (every row on the parcel already carries today's scored-on date): "
+              f"{plan.already_scored:,} rows")
     if args.exclude_source:
         print(f"left out by --exclude-source (with the other rows on their parcels): {plan.excluded_rows:,} rows")
     total_rows = sum(len(g) for g in groups)
