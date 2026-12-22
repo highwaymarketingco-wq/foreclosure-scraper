@@ -121,7 +121,7 @@ from datetime import datetime, timezone
 import structlog
 
 from .divorce_caption import split_divorce_caption
-from .name_normalize import first_last_parts, is_entity, party_middle_verdict
+from .name_normalize import caption_case_agrees, first_last_parts, is_entity, party_middle_verdict
 
 try:
     from curl_cffi.requests import AsyncSession
@@ -488,7 +488,13 @@ def _apply(li, cases: list[dict], now: datetime) -> None:
     if cases:
         verdict = party_middle_verdict(li.owner_name, [c.get("parties") for c in cases])
         li.raw["divorce"]["match"] = verdict
-        if verdict == "agrees":
+        # Fixed 2026-12-22: `verdict` is over every case at once, so one agreeing initial
+        # among several same-name people's cases stamped the category. At least one case must
+        # be the owner's own (name_normalize.caption_case_agrees, the scorer's own test).
+        all_parties = [c.get("parties") for c in cases]
+        own_cases = sum(1 for p_ in all_parties if caption_case_agrees(li.owner_name, p_, all_parties))
+        li.raw["divorce"]["own_case_count"] = own_cases
+        if verdict == "agrees" and own_cases:
             ds = li.raw.get("distress_stack")
             if isinstance(ds, dict):
                 cats = ds.setdefault("categories", [])

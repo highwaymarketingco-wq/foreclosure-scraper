@@ -9,7 +9,8 @@
 | Relabel Greenville and Greenwood current-year tax rows as "bill not yet due" | 259,869 marked; 89,431 Greenville rows go WARM to COLD | 250,954 | Relabel now, re-check after January 16, 2027 and restore the ones still unpaid. Needs the new type added first (five small changes, listed below). |
 
 Already fixed, not a decision: the divorce signal took its date from any case on the row (see
-"Divorce date fix" at the end).
+"Divorce date fix" and "Divorce fix, second round" at the end). The divorce row of this table
+was measured before the name rule was narrowed; 1,932 rows score a divorce now, not 1,795.
 
 
 ## Decision for the owner: the Greenville unpaid-tax rows (06:30 UTC)
@@ -697,3 +698,78 @@ Two limits:
 | Statewide parcel-layer fill (NC) | restart at 06:40 UTC, 9 passes | 4,050 rows screened and saved: 2,538 deed references, 1,764 legal descriptions, 68 assessed values, 3 acreages |
 | Assessor-card bedrooms (Rutherford) | start, 8 runs | 6,400 cards looked up, 3,241 rows gained bedrooms and bathrooms, 7,635 rows saved in all; 3,535 targets left |
 | Jail rosters with cross-county comparison | 6 passes | 138 new booking names compared against 688,748 owner rows; 7 rows saved from them; 2 to 8 rows updated per ordinary pass; read records held for 223 counties |
+
+---
+
+# Divorce fix, second round: rule narrowed, stored scores corrected, enricher fixed
+
+## The several-people rule, read by hand
+
+The first version refused an initial-only match whenever a row's cases named more than one
+person with the owner's first and last name. Rows it removed, read one by one:
+
+- First draw, 12 rows: 2 clearly the right person (one a clerk's two spellings of the same
+  middle name against the same spouse; one where the co-owner is the other party in an
+  earlier case), 5 probably right (one candidate with the owner's initial among unrelated
+  others), 3 could not be told, 2 wrong.
+- More than a quarter were right, so the rule was narrowed.
+
+**Narrowed rule** (`name_normalize.caption_case_agrees`):
+
+1. The case must agree on the middle initial, as before.
+2. Where owner and party both carry a whole middle name, the names must be equal ("Keith" is
+   not "Kyle").
+3. Only people who fit the owner's middle name count as rivals. If two or more different
+   people fit, the case counts only when the whole middle name is equal or both co-owners are
+   the two parties. Two same-name parties facing the same spouse are one person.
+
+Second draw, 20 rows with several same-name people on them, under the narrowed rule:
+
+- 16 kept: 9 clearly the right person (whole middle name equal, or both co-owners are the
+  parties) and 7 probably right (the only person on the row with the owner's initial).
+- 4 removed: 2 clearly a different person (different whole middle name), 1 where two people
+  fit the initial and it cannot be told, 1 probably the right person lost to a spelling
+  difference in the middle name.
+
+## Re-measured on the central board
+
+| | Rows |
+|---|---|
+| Scored a divorce before any fix | 2,410 |
+| Score a divorce now | 1,932 |
+| Lost: another person's case supplied the date | 375 |
+| Lost: the name rule (two or more fit the initial, or whole middle names differ) | 103 |
+| Gained | 0 |
+
+(The first round's figures were 2,392 before and 1,795 after; the board gained divorce stamps
+in between, and the narrowed rule keeps 137 more rows.)
+
+## Stored scores corrected
+
+`scripts/rescore_divorce_date_fix.py`, dry run first, undo file, routed patch path.
+
+Of the 478 rows that lose the signal, only 69 had a stored score listing the divorce. 408 have
+never been scored at all and 1 has a stored score with no divorce in it, so nothing stored on
+those came from the bug and they were left alone.
+
+| | Central board | VM1 (dashboard) |
+|---|---|---|
+| Rows that lose the signal | 478 | 67 |
+| Stored score listed the divorce: re-scored | 69 | 64 |
+| Tier stays COLD | 28 | 23 |
+| Tier stays WARM | 35 | 33 |
+| WARM to COLD | 2 | 2 |
+| COLD to WARM | 4 | 6 |
+
+Each re-scored row got a fresh score for its whole parcel group from the real scorer. The
+COLD to WARM rows moved for reasons other than the divorce: their stored scores were from an
+older scoring run and other signals on the row have changed since. Undo files are in
+`data/undo/` on each machine.
+
+## Enricher
+
+`enrichment_sc_divorce._apply` now stamps the divorce category only when at least one case is
+the owner's own by the same test, and records `own_case_count` on the row. Test added. The
+fixed scorer, name helper and enricher were copied to VM1 and VM3 (their copies matched the
+Mac's pre-fix files; old copies kept in `~/bak_1222c`). A divorce backfill already running
+picks the change up at its next restart; I did not restart any.

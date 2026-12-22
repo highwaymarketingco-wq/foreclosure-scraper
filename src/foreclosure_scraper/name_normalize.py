@@ -388,30 +388,47 @@ def caption_case_agrees(owner: Optional[str], parties: Any, all_parties) -> bool
     """Is THIS court caption ('X vs. Y') the owner's own case, judged with every caption on the
     row in view?
 
-    It must first agree on the middle initial (`party_middle_verdict`). Then, when the row's
-    captions name MORE THAN ONE person with the owner's first and last name (their middle names
-    cannot all belong to one person), an initial is not enough, because it fits several of
-    them: the caption counts only if the owner's FULL middle name equals the party's, or both
-    sides of the caption are named in the owner string (the two co-owners divorcing each
-    other). Measured 2026-12-22: an owner 'LOPEZ JOSE A ...' carried five different Jose
-    Lopezes' cases and three of them 'agreed' on the initial A."""
+    1. It must agree on the middle initial (`party_middle_verdict`).
+    2. Where the owner and the party both carry a whole middle name, the names must be the same
+       ('ROBERT KEITH' is not 'Robert Kyle', though both are K).
+    3. If the row's captions show TWO OR MORE different people who fit the owner's middle name
+       (same first and last name, a fitting middle, different spouses), an initial cannot say
+       which one the owner is. Then the caption counts only if the whole middle name is equal
+       on both sides, or both sides of the caption are named in the owner string (the two
+       co-owners divorcing each other).
+
+    Two same-name parties are one person when their middle names fit each other or the other
+    side of their captions is the same person (a clerk's 'Charlene' / 'Charles' against the
+    same spouse). People on the row whose middle does NOT fit the owner's are irrelevant: they
+    were never candidates.
+
+    Measured 2026-12-22: an owner 'LOPEZ JOSE A ...' carried five Jose Lopezes' cases, three of
+    whom fit the initial A. A first version of rule 3 refused the initial whenever the row
+    named several people at all; 20 such rows read by hand were mostly the right person (one
+    candidate with the owner's initial among unrelated others), so it was narrowed to this."""
     if party_middle_verdict(owner, [parties]) != "agrees":
         return False
-    parts = owner_last_first_middle(owner)
-    last, first, _mid = parts
-    middles: list[str] = []
-    for ps in all_parties or ():
-        for side in _VS_SPLIT_RE.split(str(ps or "")):
-            t = _person_tokens(side)
-            if len(t) > 2 and t[0] == first and t[-1] == last:
-                middles.append(t[1])
-    several = any(not _middles_compatible(a, b) for i, a in enumerate(middles) for b in middles[i + 1:])
+    last, first, _mid = owner_last_first_middle(owner)
+    full = owner_full_middle(owner)
+
+    def same_name_sides(caption):
+        sides = [_person_tokens(x) for x in _VS_SPLIT_RE.split(str(caption or ""))]
+        for i, t in enumerate(sides):
+            if len(t) > 2 and t[0] == first and t[-1] == last and _middles_compatible(t[1], full):
+                other = sides[1 - i] if len(sides) == 2 else []
+                yield t[1], ((other[0], other[-1]) if len(other) >= 2 else None)
+
+    mine = list(same_name_sides(parties))
+    if not mine:
+        return False                                   # rule 2: only the initial fitted
+    cands = [c for ps in all_parties or () for c in same_name_sides(ps)]
+    several = any(not _middles_compatible(a[0], b[0]) and not (a[1] and a[1] == b[1])
+                  for i, a in enumerate(cands) for b in cands[i + 1:])
     if not several:
         return True
-    sides = [_person_tokens(x) for x in _VS_SPLIT_RE.split(str(parties or ""))]
-    full = owner_full_middle(owner)
-    if len(full) > 1 and any(len(t) > 2 and t[0] == first and t[-1] == last and t[1] == full for t in sides):
+    if len(full) > 1 and any(m == full for m, _ in mine):
         return True
+    sides = [_person_tokens(x) for x in _VS_SPLIT_RE.split(str(parties or ""))]
     own = set(_person_tokens(owner))
     named = [t for t in sides if len(t) >= 2 and t[0] in own and t[-1] in own]
     return len(sides) == 2 and len(named) == 2 and sides[0][0] != sides[1][0]
