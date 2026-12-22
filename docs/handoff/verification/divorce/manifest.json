@@ -8,34 +8,32 @@
   "unconfirmed": 0,
   "wall": 16897
  },
- "generated_at": "2026-12-22T06:09:49Z",
+ "generated_at": "2026-12-22T06:52:52Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-22T06:09:48Z",
+  "at": "2026-12-22T06:52:50Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
   "recheck_only": false,
   "requests": {
    "errors": {
-    "roster:apps.pittcountync.gov": 1,
-    "roster:legacyweb.randolphcountync.gov": 1,
-    "roster:lexingtonsheriffsc.policetocitizen.com": 1
+    "roster:legacyweb.randolphcountync.gov": 1
    },
    "requests": {
     "devsvcs.gastonianc.gov": 232,
-    "gis.buncombecounty.org": 10,
+    "gis.buncombecounty.org": 86,
     "gis.gastoncountync.gov": 50,
-    "gis.rutherfordcountync.gov": 36,
+    "gis.rutherfordcountync.gov": 40,
     "gisweb.hendersoncountync.gov": 1,
-    "portal-nc.tylertech.cloud": 28,
+    "portal-nc.tylertech.cloud": 44,
+    "registerofdeeds.buncombenc.gov": 196,
     "roster:anderson-so-sc.zuercherportal.com": 1,
-    "roster:apps.pittcountync.gov": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
+    "roster:cc.southernsoftware.com": 1,
     "roster:cherokee-so-sc.zuercherportal.com": 1,
-    "roster:hoke-so-nc.zuercherportal.com": 1,
     "roster:laurens-911-sc.zuercherportal.com": 1,
     "roster:legacyweb.randolphcountync.gov": 1,
     "roster:lexingtonsheriffsc.policetocitizen.com": 1,
@@ -45,15 +43,15 @@
     "roster:pickens-so-sc.zuercherportal.com": 1,
     "roster:rowancountync.policetocitizen.com": 1,
     "roster:union-so-sc.zuercherportal.com": 1,
-    "services.nconemap.gov": 50,
-    "services1.arcgis.com": 45,
-    "tax.buncombenc.gov": 2,
-    "vt.ncsbe.gov": 9,
-    "www.courtlistener.com": 2
+    "services.nconemap.gov": 52,
+    "services1.arcgis.com": 37,
+    "tax.buncombenc.gov": 38,
+    "vt.ncsbe.gov": 195,
+    "www.courtlistener.com": 29
    }
   },
   "result": {},
-  "seconds": 1291,
+  "seconds": 2081,
   "selection": {},
   "source": null,
   "tier": null

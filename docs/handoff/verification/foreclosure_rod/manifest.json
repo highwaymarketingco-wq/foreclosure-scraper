@@ -8,34 +8,32 @@
   "unconfirmed": 190,
   "wall": 0
  },
- "generated_at": "2026-12-22T06:09:52Z",
+ "generated_at": "2026-12-22T06:52:55Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-22T06:09:52Z",
+  "at": "2026-12-22T06:52:54Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
   "recheck_only": false,
   "requests": {
    "errors": {
-    "roster:apps.pittcountync.gov": 1,
-    "roster:legacyweb.randolphcountync.gov": 1,
-    "roster:lexingtonsheriffsc.policetocitizen.com": 1
+    "roster:legacyweb.randolphcountync.gov": 1
    },
    "requests": {
     "devsvcs.gastonianc.gov": 232,
-    "gis.buncombecounty.org": 10,
+    "gis.buncombecounty.org": 86,
     "gis.gastoncountync.gov": 50,
-    "gis.rutherfordcountync.gov": 36,
+    "gis.rutherfordcountync.gov": 40,
     "gisweb.hendersoncountync.gov": 1,
-    "portal-nc.tylertech.cloud": 28,
+    "portal-nc.tylertech.cloud": 44,
+    "registerofdeeds.buncombenc.gov": 196,
     "roster:anderson-so-sc.zuercherportal.com": 1,
-    "roster:apps.pittcountync.gov": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
+    "roster:cc.southernsoftware.com": 1,
     "roster:cherokee-so-sc.zuercherportal.com": 1,
-    "roster:hoke-so-nc.zuercherportal.com": 1,
     "roster:laurens-911-sc.zuercherportal.com": 1,
     "roster:legacyweb.randolphcountync.gov": 1,
     "roster:lexingtonsheriffsc.policetocitizen.com": 1,
@@ -45,19 +43,26 @@
     "roster:pickens-so-sc.zuercherportal.com": 1,
     "roster:rowancountync.policetocitizen.com": 1,
     "roster:union-so-sc.zuercherportal.com": 1,
-    "services.nconemap.gov": 50,
-    "services1.arcgis.com": 45,
-    "tax.buncombenc.gov": 2,
-    "vt.ncsbe.gov": 9,
-    "www.courtlistener.com": 2
+    "services.nconemap.gov": 52,
+    "services1.arcgis.com": 37,
+    "tax.buncombenc.gov": 38,
+    "vt.ncsbe.gov": 195,
+    "www.courtlistener.com": 29
    }
   },
-  "result": {},
-  "seconds": 1291,
+  "result": {
+   "checked": 50,
+   "confirmed": 22,
+   "stale": 2,
+   "unconfirmed": 26
+  },
+  "seconds": 2081,
   "selection": {
    "applies": 208,
-   "not_due_retry": 143,
-   "not_due_ttl": 65
+   "due_retry": 48,
+   "due_ttl": 41,
+   "not_due_retry": 95,
+   "not_due_ttl": 24
   },
   "source": null,
   "tier": null
@@ -68,10 +73,10 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 472905,
+   "bytes": 478860,
    "file": "000.json",
    "rows": 257,
-   "sha256": "1f009885149ce4f59ce8a1d82979d76b06277d9be135d808a8e04f2a08c8b1b6"
+   "sha256": "49c8bd5598c48bac8bf78ac0716301e0ab2106c3f3716055bd02048cfc09bc20"
   }
  ],
  "signal": "foreclosure_rod",
