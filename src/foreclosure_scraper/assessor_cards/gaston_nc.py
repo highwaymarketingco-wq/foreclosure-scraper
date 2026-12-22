@@ -7,8 +7,12 @@ DevNet Wedge HTML parcel page, which the Spatialest card omits).
 Flow (parcel key = Spatialest ParcelIdentifier / "PID", which usually != li.parcel_id):
   1. RESOLVE the PID:
        - if li.parcel_id is already an all-digit Spatialest PID -> use it
-       - else search  GET /api/v2/search?filters[query]={ADDRESS|PIN}  and match the
-         physical street address (PHYSSTRADD) to li.street_address.
+       - else search  GET /api/v2/search?filters[term]={ADDRESS|PIN}  (NOT filters[query] --
+         that key is silently ignored server-side and returns an unfiltered "more than 300
+         records" page every time, found live 2026-12-22, the reason this county yielded
+         zero cards despite the site answering 200 on every call) and match the physical
+         street address (PHYSSTRADD) to li.street_address. A query matching exactly one
+         record returns {"id": PID} with no "results" list at all.
   2. CARD:  GET /api/v1/recordcard/{PID}  (JSON) -> YEARBLT, AREA_GROSS (== heated/
      finished area for residential here), XBEDRM, XBATHS(+XHBATHS), TotalValue.
      This endpoint is CSRF-protected: it needs the laravel_session cookie set by the
@@ -129,10 +133,16 @@ async def _resolve_pid(c, li) -> str | None:
 
     for q in queries:
         try:
-            r = await c.get(_SEARCH, params={"filters[query]": q})
-            results = (r.json() or {}).get("results") or []
+            r = await c.get(_SEARCH, params={"filters[term]": q})
+            body = r.json() or {}
         except Exception:
             continue
+        # A query that matches exactly one record returns {"id": PID} directly, with
+        # no "results" list at all (found live: "1232 ANDERSON ST" -> {"id": 321395}).
+        single_id = body.get("id")
+        if single_id is not None and "results" not in body:
+            return str(single_id)
+        results = body.get("results") or []
         if not results:
             continue
         # Exact street-address match wins.
