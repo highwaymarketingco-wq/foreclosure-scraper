@@ -2235,6 +2235,12 @@ def checked_columns(rec: dict, pos: set[str], verdicts: dict[str, Optional[str]]
     sweep = raw.get("rod_lien_sweep")
     if isinstance(sweep, dict) and sweep.get("status") and sweep.get("checked_at"):
         out.add("liens")          # 'screened, none found' is a check; the stamp carries its window
+    lss = raw.get("lien_stack_screened")
+    if isinstance(lss, dict) and lss.get("checked_at"):
+        # scripts/backfill_lien_stack_boardwide.py (2026-12-21): the SCDOR state-tax-lien join
+        # (enrichment_lien_stack.py), a DIFFERENT mechanism from rod_lien_sweep's register-of-
+        # deeds sweep above -- its own stamp, 'screened, none found' is a check here too.
+        out.add("liens")
     # lien_priority and child_support are DERIVED signals a step further downstream than their
     # own applies= gate (has_rod / court_case): rod/enrich.py only ever computes lien_priority
     # when its OWN narrow vendor coverage (cchs/aumentum/cott/kofile counties, a subset of every

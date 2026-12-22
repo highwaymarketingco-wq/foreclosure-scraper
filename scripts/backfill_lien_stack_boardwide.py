@@ -1,0 +1,181 @@
+#!/usr/bin/env python3
+"""Board-wide run of the REAL enrich_lien_stack() (enrichment_lien_stack.py), screening every
+row that hasn't been checked against it yet, not just whatever counties a full pipeline pass
+happened to touch (no logged enrich_board_chunked.py run exists anywhere -- that function is
+wired into the pipeline, per its own import at the "lien_stack" step, but the pipeline itself
+hasn't had a complete run since October).
+
+WHY COUNTY-GROUPED CHUNKS, NOT ARBITRARY BATCHES. enrich_lien_stack() builds a lien_index by
+scanning EVERY listing passed to one call for raw['sc_state_tax_lien'], keyed (county,
+name-tokens), then matches every OTHER listing in that SAME call against the index. A county's
+tax-lien row and its matching subject row must be in the SAME call or the match is silently
+lost forever -- exactly the cross-chunk risk enrich_board_chunked.py's own module docstring
+discloses and narrows for its three population-level enrichers (score_board, board_quality,
+board_qa). This script reuses THAT file's own build_chunk_plan() (groups by (state, county),
+splits an oversized county by parcel-subkey without ever separating two rows that share one)
+rather than inventing a second, un-audited chunker for the same hazard.
+
+STAMP, AND WHY A NEW FIELD. gap_matrix.py's checked_columns() currently credits the 'liens'
+column only from raw['rod'], raw['liens'], or raw['rod_lien_sweep']. That last field is a
+DIFFERENT, already-owned mechanism (enrichment_register_lien_sweep.py / backfill_cchs_lien_
+sweep.py: a real register-of-deeds adverse-lien sweep) -- reusing it here would falsely claim a
+ROD sweep ran when only this SCDOR-tax-lien join did. So this script stamps a new, honestly
+named field, raw['lien_stack_screened'] = {"checked_at": iso, "matched": bool, "version": 1},
+on every row lien_stack considered (hit or not), and a companion change teaches gap_matrix.py's
+checked_columns() to also credit 'liens' from it -- same commit, so the credit side of this
+backfill isn't "built but unwired" the way the enrichment itself was before today.
+
+BOARD I/O: board_stream.iter_board_rows() (streaming) to plan and load each chunk, a single
+enrich_lien_stack() call per chunk (unchanged), then web_artifact.patch_existing_rows() for the
+rows that changed -- never load_board()/write_artifact() for the whole board.
+
+SELF-STOPPING: checks --stop-file before every chunk (touch it to stop a running loop cleanly);
+--max-chunks / --budget-s bound a single invocation for a sample run or a VM3 relaunch loop.
+
+    python scripts/backfill_lien_stack_boardwide.py --dry-run --max-rows 5000
+    python scripts/backfill_lien_stack_boardwide.py --allow-large
+"""
+from __future__ import annotations
+
+import argparse
+import sys
+import time
+from datetime import datetime, timezone
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(REPO / "src"))
+sys.path.insert(0, str(REPO / "scripts"))
+
+from foreclosure_scraper.board_stream import iter_board_rows  # noqa: E402
+from foreclosure_scraper.enrichment_lien_stack import enrich_lien_stack  # noqa: E402
+from foreclosure_scraper.models import Listing  # noqa: E402
+from foreclosure_scraper.web_artifact import (  # noqa: E402
+    board_lock, board_patch_size_state, patch_existing_rows,
+)
+from enrich_board_chunked import build_chunk_plan, _dedupe_key_of_rec  # noqa: E402
+
+STOP_FILE_DEFAULT = REPO / "docs" / "handoff" / "lien_stack_boardwide.stop"
+
+
+def _already_screened(raw: dict) -> bool:
+    # Deliberately NOT raw.get("liens") -- that field is also written by
+    # enrichment_dew_liens.py / enrichment_irs_lien.py for a DIFFERENT lien type;
+    # a row with one of those already present has not necessarily been through
+    # THIS (SCDOR state-tax-lien) join yet, and skipping it here would silently
+    # drop a real lien_stack match.
+    return bool(raw.get("lien_stack_screened"))
+
+
+def _stamp_now() -> str:
+    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def screen_listings(listings: list[Listing], keys: dict[int, str]) -> tuple[dict, dict]:
+    """Pure (no I/O): run enrich_lien_stack() once over the WHOLE list (needed for index
+    correctness, see module docstring), then compute patches + stats for the rows not yet
+    stamped. `keys` maps id(listing) -> its dedupe_key, computed by the caller BEFORE this
+    call touches raw (mutation never changes identity fields, but the mapping must be built
+    first to stay unambiguous)."""
+    needing = [li for li in listings
+               if not _already_screened(li.raw if isinstance(li.raw, dict) else {})]
+    if not needing:
+        return {}, {"loaded": len(listings), "needing": 0, "matched": 0, "stamped": 0}
+
+    enrich_lien_stack(listings)
+
+    now = _stamp_now()
+    patches: dict[str, dict] = {}
+    matched = 0
+    for li in listings:
+        raw = li.raw if isinstance(li.raw, dict) else {}
+        if _already_screened(raw):
+            continue
+        has_real_lien = any(x.get("source") == "sc_state_tax_lien"
+                             for x in (raw.get("liens") or []))
+        if has_real_lien:
+            matched += 1
+        stamp = {"checked_at": now, "matched": has_real_lien, "version": 1}
+        patch: dict = {"lien_stack_screened": stamp}
+        if has_real_lien:
+            patch["liens"] = raw.get("liens")
+        patches[keys[id(li)]] = patch
+    return patches, {"loaded": len(listings), "needing": len(needing),
+                      "matched": matched, "stamped": len(patches)}
+
+
+def process_chunk(docs: Path, chunk_keys: frozenset, dry_run: bool) -> dict:
+    listings: list[Listing] = []
+    keys: dict[int, str] = {}
+    for rec in iter_board_rows(docs / "listings.json.gz"):
+        key = _dedupe_key_of_rec(rec)
+        if key is None or key not in chunk_keys:
+            continue
+        li = Listing.model_validate(rec)
+        listings.append(li)
+        keys[id(li)] = key
+
+    patches, stats = screen_listings(listings, keys)
+    if dry_run or not patches:
+        stats["patched"] = 0
+        return stats
+
+    with board_lock(owner="backfill_lien_stack_boardwide"):
+        result = patch_existing_rows(patches, {"job": "lien_stack_boardwide"}, docs_dir=docs)
+    stats["patched"] = result.get("applied", len(patches))
+    return stats
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--allow-large", action="store_true")
+    ap.add_argument("--max-rows", type=int, default=None,
+                    help="cap rows scanned while planning chunks, for a bounded sample")
+    ap.add_argument("--max-chunks", type=int, default=None)
+    ap.add_argument("--budget-s", type=float, default=None)
+    ap.add_argument("--chunk-size", type=int, default=50000)
+    ap.add_argument("--stop-file", type=Path, default=STOP_FILE_DEFAULT)
+    args = ap.parse_args()
+
+    docs = REPO / "docs"
+    if not args.dry_run:
+        size_state = board_patch_size_state(docs)
+        if not size_state["ok"] and not args.allow_large:
+            print(f"REFUSING: {size_state['reason']}. Re-run with --allow-large.")
+            return 1
+
+    print(f"[{time.strftime('%H:%M:%S')}] building county-grouped chunk plan "
+          f"(chunk-size={args.chunk_size}, max-rows={args.max_rows})...", flush=True)
+    chunks, scanned, skipped = build_chunk_plan(docs, args.chunk_size, max_rows=args.max_rows)
+    print(f"[{time.strftime('%H:%M:%S')}] {len(chunks)} chunks, {scanned} rows scanned, "
+          f"{skipped} skipped (no dedupe key)", flush=True)
+
+    t0 = time.time()
+    totals = {"loaded": 0, "needing": 0, "matched": 0, "stamped": 0, "patched": 0}
+    done_chunks = 0
+    for i, chunk_keys in enumerate(chunks):
+        if args.stop_file.exists():
+            print(f"[{time.strftime('%H:%M:%S')}] stop file present, exiting after "
+                  f"{done_chunks} chunks", flush=True)
+            break
+        if args.max_chunks is not None and done_chunks >= args.max_chunks:
+            break
+        if args.budget_s is not None and (time.time() - t0) >= args.budget_s:
+            print(f"[{time.strftime('%H:%M:%S')}] budget exhausted after "
+                  f"{done_chunks} chunks", flush=True)
+            break
+        stats = process_chunk(docs, chunk_keys, args.dry_run)
+        for k in totals:
+            totals[k] += stats[k]
+        done_chunks += 1
+        print(f"[{time.strftime('%H:%M:%S')}] chunk {i + 1}/{len(chunks)}: {stats}", flush=True)
+
+    elapsed = time.time() - t0
+    print(f"[{time.strftime('%H:%M:%S')}] done: {done_chunks} chunks in {elapsed:.1f}s -- "
+          f"{totals}", flush=True)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

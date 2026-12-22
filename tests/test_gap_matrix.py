@@ -211,6 +211,30 @@ def test_sos_screen_counts_as_checked_but_never_as_a_positive_hit():
     assert "sos_dissolution" in gm.checked_columns(dissolved, pos2, {})
 
 
+def test_lien_stack_screened_is_a_liens_check_separate_from_rod_lien_sweep():
+    """2026-12-21: scripts/backfill_lien_stack_boardwide.py stamps raw['lien_stack_screened']
+    (SCDOR state-tax-lien join, enrichment_lien_stack.py) on every row it considers, hit or
+    not -- a DIFFERENT mechanism from raw['rod_lien_sweep'] (a real register-of-deeds sweep,
+    enrichment_register_lien_sweep.py). Both must independently count as a 'liens' check; a
+    row with only one of the two stamps is still checked, and a row with neither is not."""
+    screened_no_match = row(raw={"lien_stack_screened": {"checked_at": "2026-12-21T00:00:00",
+                                                           "matched": False, "version": 1}})
+    assert "liens" in gm.checked_columns(screened_no_match, set(), {})
+
+    screened_match = row(raw={"lien_stack_screened": {"checked_at": "2026-12-21T00:00:00",
+                                                        "matched": True, "version": 1},
+                               "liens": [{"type": "state_tax_lien", "amount": 1000.0,
+                                          "source": "sc_state_tax_lien"}]})
+    assert "liens" in gm.checked_columns(screened_match, set(), {})
+
+    unscreened = row(raw={})
+    assert "liens" not in gm.checked_columns(unscreened, set(), {})
+
+    rod_swept_only = row(raw={"rod_lien_sweep": {"status": "none_found",
+                                                  "checked_at": "2026-12-20T00:00:00"}})
+    assert "liens" in gm.checked_columns(rod_swept_only, set(), {})  # the pre-existing path, untouched
+
+
 def test_jail_booking_screen_counts_as_checked_but_never_as_a_positive_hit():
     """Found 2026-10-16 (gap-sweep wave 3): match_rosters()'s bulk-roster lane wrote
     nothing at all when a healthy roster matched nobody, so a county-scope "ran" check
