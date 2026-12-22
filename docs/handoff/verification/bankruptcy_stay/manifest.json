@@ -8,56 +8,36 @@
   "unconfirmed": 197,
   "wall": 0
  },
- "generated_at": "2026-12-22T16:45:04Z",
+ "generated_at": "2026-12-22T18:29:14Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-22T16:45:04Z",
+  "at": "2026-12-22T18:29:14Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
   "recheck_only": false,
   "requests": {
    "errors": {
-    "roster:legacyweb.randolphcountync.gov": 1
+    "www.courtlistener.com": 30
    },
    "requests": {
-    "devsvcs.gastonianc.gov": 224,
-    "gis.gastoncountync.gov": 77,
-    "gis.lincolncountync.gov": 1,
-    "gis.sumter-sc.com": 3,
-    "meckgis.mecklenburgcountync.gov": 12,
-    "portal-nc.tylertech.cloud": 27,
-    "roster:anderson-so-sc.zuercherportal.com": 1,
-    "roster:buncombecountyso.policetocitizen.com": 1,
-    "roster:cherokee-so-sc.zuercherportal.com": 1,
-    "roster:guilfordcountysheriff.policetocitizen.com": 1,
-    "roster:laurens-911-sc.zuercherportal.com": 1,
-    "roster:legacyweb.randolphcountync.gov": 1,
-    "roster:lexingtonsheriffsc.policetocitizen.com": 1,
-    "roster:morgantonpdnc.policetocitizen.com": 1,
-    "roster:oconee-so-sc.zuercherportal.com": 1,
-    "roster:onlineservices.cabarruscounty.us": 1,
-    "roster:pickens-so-sc.zuercherportal.com": 1,
-    "roster:rowancountync.policetocitizen.com": 1,
-    "roster:union-so-sc.zuercherportal.com": 1,
-    "services.nconemap.gov": 29,
-    "services1.arcgis.com": 50,
-    "services9.arcgis.com": 21,
-    "www.courtlistener.com": 16
+    "www.courtlistener.com": 105
    }
   },
   "result": {
-   "checked": 16,
-   "unconfirmed": 16
+   "checked": 44,
+   "deferred": 19,
+   "rechecked_after_deferral": 18,
+   "unconfirmed": 44
   },
-  "seconds": 1531,
+  "seconds": 5434,
   "selection": {
    "applies": 468,
-   "due_new": 9,
+   "due_retry": 37,
    "due_ttl": 7,
-   "not_due_retry": 141,
+   "not_due_retry": 113,
    "not_due_ttl": 311
   },
   "source": null,
@@ -69,10 +49,10 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 710168,
+   "bytes": 712684,
    "file": "000.json",
    "rows": 585,
-   "sha256": "bf5f2038d3ab4f0a38c3f8d3147d10f6e31d6f6142f419162b38882a927ff439"
+   "sha256": "6d4c0c19f295599dceaa7a8d5fd81bfde4236c2515b163c50967f6512b37d286"
   }
  ],
  "signal": "bankruptcy_stay",

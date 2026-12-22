@@ -8,60 +8,36 @@
   "unconfirmed": 1243,
   "wall": 0
  },
- "generated_at": "2026-12-22T16:45:21Z",
+ "generated_at": "2026-12-22T18:29:30Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-22T16:45:17Z",
+  "at": "2026-12-22T18:29:26Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
   "recheck_only": false,
   "requests": {
    "errors": {
-    "roster:legacyweb.randolphcountync.gov": 1
+    "www.courtlistener.com": 30
    },
    "requests": {
-    "devsvcs.gastonianc.gov": 224,
-    "gis.gastoncountync.gov": 77,
-    "gis.lincolncountync.gov": 1,
-    "gis.sumter-sc.com": 3,
-    "meckgis.mecklenburgcountync.gov": 12,
-    "portal-nc.tylertech.cloud": 27,
-    "roster:anderson-so-sc.zuercherportal.com": 1,
-    "roster:buncombecountyso.policetocitizen.com": 1,
-    "roster:cherokee-so-sc.zuercherportal.com": 1,
-    "roster:guilfordcountysheriff.policetocitizen.com": 1,
-    "roster:laurens-911-sc.zuercherportal.com": 1,
-    "roster:legacyweb.randolphcountync.gov": 1,
-    "roster:lexingtonsheriffsc.policetocitizen.com": 1,
-    "roster:morgantonpdnc.policetocitizen.com": 1,
-    "roster:oconee-so-sc.zuercherportal.com": 1,
-    "roster:onlineservices.cabarruscounty.us": 1,
-    "roster:pickens-so-sc.zuercherportal.com": 1,
-    "roster:rowancountync.policetocitizen.com": 1,
-    "roster:union-so-sc.zuercherportal.com": 1,
-    "services.nconemap.gov": 29,
-    "services1.arcgis.com": 50,
-    "services9.arcgis.com": 21,
-    "www.courtlistener.com": 16
+    "www.courtlistener.com": 105
    }
   },
   "result": {
-   "checked": 50,
-   "confirmed": 30,
-   "unconfirmed": 20
+   "budget_stop": 1
   },
-  "seconds": 1531,
+  "seconds": 5434,
   "selection": {
    "applies": 52165,
-   "due_new": 6251,
-   "due_retry": 164,
+   "due_new": 6201,
+   "due_retry": 172,
    "due_retry_transient": 235,
    "due_ttl": 11482,
-   "not_due_retry": 820,
-   "not_due_ttl": 33213
+   "not_due_retry": 832,
+   "not_due_ttl": 33243
   },
   "source": null,
   "tier": null
