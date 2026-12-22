@@ -32,26 +32,30 @@ os.environ.setdefault("BURKE_CLEVELAND_WILDFIRE_TAX", "1")
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
 
-from foreclosure_scraper import tax_ingest_guard  # noqa: E402
+from foreclosure_scraper import tax_calendar as _cal  # noqa: E402
 from foreclosure_scraper.scrapers.counties_nc import avalon_burke_cleveland_tax as m  # noqa: E402
 
 SCRAPERS = {"Burke": m.BurkeWildfireTax, "Cleveland": m.ClevelandWildfireTax}
 
 
 def bucket_report(rows) -> dict:
-    """not_due / one_year / two_to_four / five_plus / no_year, per tax_ingest_guard's own
-    verdict()/unpaid_years() -- the same definitions main.py's filter chain and
-    append_new_rows's caller use, so this report matches what would actually land."""
+    """not_due / one_year / two_to_four / five_plus, read from each row's OWN
+    raw['avalon_wildfire']['tax_years'] -- NOT from tax_ingest_guard.unpaid_years(), which
+    checked live 2026-12-22 returns [] for every one of these rows (same gap rutherford_
+    wildfire's identically-shaped block already has: unpaid_levy_years()'s block-name/key-
+    name matching never recognises 'avalon_wildfire'/'tax_years', and enrich_tax_owed's own
+    year-key list doesn't match this block's 'oldest_delinquent_year' either, so raw['tax_owed']
+    ['year'] stays None too). This does NOT mean a row is dropped -- tax_ingest_guard.withhold()
+    only drops a 'not_yet_due' verdict, and 'no_year' rows are kept, just without the one-year
+    watch-list relabel or a real bucket -- so this function reads the field that is actually
+    right, the same one distress_score consults for scoring, rather than the guard's gap."""
     buckets = Counter()
     for li in rows:
-        v = tax_ingest_guard.verdict(li)
-        if v == "not_yet_due":
+        blk = (li.raw or {}).get("avalon_wildfire", {}) if isinstance(li.raw, dict) else {}
+        years = blk.get("tax_years") or []
+        matured = len(_cal.completed_delinquent_years(years, li.state, li.county))
+        if matured == 0:
             buckets["not_due"] += 1
-            continue
-        years = tax_ingest_guard.unpaid_years(li)
-        matured = len(years)
-        if v == "no_year" or matured == 0:
-            buckets["no_year"] += 1
         elif matured == 1:
             buckets["one_year"] += 1
         elif matured <= 4:
