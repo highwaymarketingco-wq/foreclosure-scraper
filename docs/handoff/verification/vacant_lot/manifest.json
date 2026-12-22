@@ -1,77 +1,81 @@
 {
  "buckets": 1,
  "counts": {
-  "confirmed": 1479,
+  "confirmed": 1529,
   "refuted": 23,
-  "rows": 1550,
+  "rows": 1600,
   "stale": 48,
   "unconfirmed": 0,
   "wall": 0
  },
- "generated_at": "2026-12-22T21:25:37Z",
+ "generated_at": "2026-12-22T22:03:01Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-22T21:25:36Z",
+  "at": "2026-12-22T22:03:01Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
   "recheck_only": false,
   "requests": {
    "errors": {
-    "roster:legacyweb.randolphcountync.gov": 1,
-    "www.courtlistener.com": 9
+    "roster:74.218.167.200": 1,
+    "roster:legacyweb.randolphcountync.gov": 1
    },
    "requests": {
     "devsvcs.gastonianc.gov": 224,
-    "gis.buncombecounty.org": 6,
-    "gis.gastoncountync.gov": 78,
+    "gis.gastoncountync.gov": 74,
     "gis.lincolncountync.gov": 1,
-    "portal-nc.tylertech.cloud": 31,
-    "registerofdeeds.buncombenc.gov": 106,
-    "roster:": 1,
+    "portal-nc.tylertech.cloud": 32,
+    "registerofdeeds.buncombenc.gov": 105,
+    "roster:74.218.167.200": 1,
+    "roster:anderson-so-sc.zuercherportal.com": 1,
+    "roster:brunswick-so-nc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
-    "roster:cc.southernsoftware.com": 2,
+    "roster:cc.southernsoftware.com": 1,
     "roster:cherokee-so-sc.zuercherportal.com": 1,
+    "roster:dcn.leecountync.gov": 1,
     "roster:forsythsheriffnc.policetocitizen.com": 1,
-    "roster:guilfordcountysheriff.policetocitizen.com": 1,
-    "roster:inmatesinjail.yorkcountygov.com": 1,
+    "roster:laurens-911-sc.zuercherportal.com": 1,
     "roster:legacyweb.randolphcountync.gov": 1,
     "roster:lexingtonsheriffsc.policetocitizen.com": 1,
-    "roster:pasquotank-911-nc.zuercherportal.com": 1,
+    "roster:morgantonpdnc.policetocitizen.com": 1,
+    "roster:oconee-so-sc.zuercherportal.com": 1,
+    "roster:onlineservices.cabarruscounty.us": 1,
     "roster:pickens-so-sc.zuercherportal.com": 1,
-    "roster:www.fcso.org": 1,
-    "roster:www.stanlysheriff.us": 1,
+    "roster:rowancountync.policetocitizen.com": 1,
+    "roster:tepsweb.cityofgastonia.com": 1,
+    "roster:union-so-sc.zuercherportal.com": 1,
+    "roster:webapps.moorecountync.gov": 1,
     "services.nconemap.gov": 50,
     "services1.arcgis.com": 50,
-    "vt.ncsbe.gov": 27,
-    "www.courtlistener.com": 48
+    "www.courtlistener.com": 2
    }
   },
   "result": {
    "checked": 50,
    "confirmed": 50
   },
-  "seconds": 3699,
+  "seconds": 1431,
   "selection": {
    "applies": 37364,
-   "due_new": 35859,
-   "not_due_ttl": 1505
+   "due_new": 35809,
+   "not_due_ttl": 1555
   },
   "source": null,
   "tier": null
  },
- "rows": 1550,
+ "rows": 1600,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 1279447,
+   "bytes": 1319379,
    "file": "000.json",
-   "rows": 1550,
-   "sha256": "3cb62cb9f969b98e5f1ec618b59ac2696b431ade2d9bbae388602f61e8c59133"
+   "rows": 1600,
+   "sha256": "77bf9f249b9ff76a103358d597d12b6564b4d3a77fa98c70c2f8d7562dea6112"
   }
  ],
  "signal": "vacant_lot",
