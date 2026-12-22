@@ -1,19 +1,19 @@
 {
  "buckets": 1,
  "counts": {
-  "confirmed": 1030,
+  "confirmed": 1080,
   "refuted": 22,
-  "rows": 1100,
+  "rows": 1150,
   "stale": 48,
   "unconfirmed": 0,
   "wall": 0
  },
- "generated_at": "2026-12-22T12:29:14Z",
+ "generated_at": "2026-12-22T12:59:18Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-22T12:29:14Z",
+  "at": "2026-12-22T12:59:18Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
@@ -24,29 +24,28 @@
    },
    "requests": {
     "devsvcs.gastonianc.gov": 232,
+    "gis.berkeleycountysc.gov": 2,
     "gis.buncombecounty.org": 14,
     "gis.gastoncountync.gov": 50,
-    "gis.lincolncountync.gov": 5,
-    "gis.rutherfordcountync.gov": 4,
-    "gis.sumter-sc.com": 19,
+    "gis.lincolncountync.gov": 11,
+    "gis.nhcgov.com": 8,
+    "gis.rutherfordcountync.gov": 2,
+    "gis.sumter-sc.com": 3,
     "gisweb.hendersoncountync.gov": 1,
-    "laurenscountygis.org": 1,
-    "meckgis.mecklenburgcountync.gov": 86,
-    "portal-nc.tylertech.cloud": 35,
+    "laurenscountygis.org": 5,
+    "maps.wake.gov": 9,
+    "meckgis.mecklenburgcountync.gov": 74,
+    "portal-nc.tylertech.cloud": 31,
     "roster:anderson-so-sc.zuercherportal.com": 1,
-    "roster:buncombecountyso.policetocitizen.com": 1,
-    "roster:cherokee-so-sc.zuercherportal.com": 1,
-    "roster:laurens-911-sc.zuercherportal.com": 1,
+    "roster:kershaw-so-sc.zuercherportal.com": 1,
     "roster:legacyweb.randolphcountync.gov": 1,
     "roster:lexingtonsheriffsc.policetocitizen.com": 1,
-    "roster:morgantonpdnc.policetocitizen.com": 1,
-    "roster:oconee-so-sc.zuercherportal.com": 1,
-    "roster:onlineservices.cabarruscounty.us": 1,
+    "roster:mugshots.spartanburgsheriff.org": 1,
     "roster:pickens-so-sc.zuercherportal.com": 1,
-    "roster:rowancountync.policetocitizen.com": 1,
     "roster:union-so-sc.zuercherportal.com": 1,
+    "roster:www.horrycountysc.gov": 1,
     "services.nconemap.gov": 8,
-    "services1.arcgis.com": 89,
+    "services1.arcgis.com": 121,
     "tax.buncombenc.gov": 2,
     "vt.ncsbe.gov": 9,
     "www.courtlistener.com": 2
@@ -54,28 +53,27 @@
   },
   "result": {
    "checked": 50,
-   "confirmed": 47,
-   "refuted": 3
+   "confirmed": 50
   },
-  "seconds": 1225,
+  "seconds": 1237,
   "selection": {
    "applies": 37364,
-   "due_new": 36309,
-   "not_due_ttl": 1055
+   "due_new": 36259,
+   "not_due_ttl": 1105
   },
   "source": null,
   "tier": null
  },
- "rows": 1100,
+ "rows": 1150,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 919037,
+   "bytes": 959736,
    "file": "000.json",
-   "rows": 1100,
-   "sha256": "36da14819e66bd4c08632c47fcc2ff4aba68c6e74008d08a9a4307e9b53c8605"
+   "rows": 1150,
+   "sha256": "9e22e6023aa9f6144371b7dae763b3c42c268d036a6df7c5fa1a7be723d9b11f"
   }
  ],
  "signal": "vacant_lot",

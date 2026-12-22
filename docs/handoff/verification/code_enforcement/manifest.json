@@ -8,12 +8,12 @@
   "unconfirmed": 38,
   "wall": 0
  },
- "generated_at": "2026-12-22T12:28:54Z",
+ "generated_at": "2026-12-22T12:58:57Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-22T12:28:53Z",
+  "at": "2026-12-22T12:58:56Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
@@ -24,29 +24,28 @@
    },
    "requests": {
     "devsvcs.gastonianc.gov": 232,
+    "gis.berkeleycountysc.gov": 2,
     "gis.buncombecounty.org": 14,
     "gis.gastoncountync.gov": 50,
-    "gis.lincolncountync.gov": 5,
-    "gis.rutherfordcountync.gov": 4,
-    "gis.sumter-sc.com": 19,
+    "gis.lincolncountync.gov": 11,
+    "gis.nhcgov.com": 8,
+    "gis.rutherfordcountync.gov": 2,
+    "gis.sumter-sc.com": 3,
     "gisweb.hendersoncountync.gov": 1,
-    "laurenscountygis.org": 1,
-    "meckgis.mecklenburgcountync.gov": 86,
-    "portal-nc.tylertech.cloud": 35,
+    "laurenscountygis.org": 5,
+    "maps.wake.gov": 9,
+    "meckgis.mecklenburgcountync.gov": 74,
+    "portal-nc.tylertech.cloud": 31,
     "roster:anderson-so-sc.zuercherportal.com": 1,
-    "roster:buncombecountyso.policetocitizen.com": 1,
-    "roster:cherokee-so-sc.zuercherportal.com": 1,
-    "roster:laurens-911-sc.zuercherportal.com": 1,
+    "roster:kershaw-so-sc.zuercherportal.com": 1,
     "roster:legacyweb.randolphcountync.gov": 1,
     "roster:lexingtonsheriffsc.policetocitizen.com": 1,
-    "roster:morgantonpdnc.policetocitizen.com": 1,
-    "roster:oconee-so-sc.zuercherportal.com": 1,
-    "roster:onlineservices.cabarruscounty.us": 1,
+    "roster:mugshots.spartanburgsheriff.org": 1,
     "roster:pickens-so-sc.zuercherportal.com": 1,
-    "roster:rowancountync.policetocitizen.com": 1,
     "roster:union-so-sc.zuercherportal.com": 1,
+    "roster:www.horrycountysc.gov": 1,
     "services.nconemap.gov": 8,
-    "services1.arcgis.com": 89,
+    "services1.arcgis.com": 121,
     "tax.buncombenc.gov": 2,
     "vt.ncsbe.gov": 9,
     "www.courtlistener.com": 2
@@ -56,7 +55,7 @@
    "checked": 50,
    "unconfirmed": 50
   },
-  "seconds": 1225,
+  "seconds": 1237,
   "selection": {
    "applies": 5652,
    "due_new": 98,
@@ -78,14 +77,14 @@
    "bytes": 6630048,
    "file": "000.json",
    "rows": 5836,
-   "sha256": "7e7e2825f5590b9deb771dad67478be31e99abe6f5cff6e03764a61e7ab55813"
+   "sha256": "800c28f4d48eb4f9256d8fae2a661faee74789d0170320b9427e06a982716e28"
   },
   {
    "bucket": 1,
    "bytes": 6939305,
    "file": "001.json",
    "rows": 6091,
-   "sha256": "5750786bb90072f5b462a2b1b5d35b7766f09f1db5bc563a196399d841d1648f"
+   "sha256": "8381a5bc79bfc4c777211347447ccbd7f2030f0f02301039d1cd41eb47c85e95"
   }
  ],
  "signal": "code_enforcement",
