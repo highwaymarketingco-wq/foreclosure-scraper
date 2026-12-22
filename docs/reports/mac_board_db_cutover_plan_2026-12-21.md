@@ -551,7 +551,15 @@ Four things checked, each from the code and confirmed live on the Mac (not infer
      would need to check its own invocation pattern against the same two questions asked above:
      does the wrapped command self-lock, and if not, is dropping the wrapper safe.
 
-4. **Numbers**: see the dated entry below once the hour of monitoring finishes.
+4. **Numbers**: a ~64-minute background monitor (60s samples, 66 rows) finished clean. `write_seq`
+   283 -> 376 (delta 93 over 64 min, ~22/15min, steady the whole window, no stalls or plateaus).
+   Peak concurrent SHARED holders: 2 (cap is 4) -- 0 holders in 26 samples, 1 in 27, 2 in 12,
+   never near the cap. Exclusive mutex held in 16/65 samples (~25%), consistent with periodic
+   full-rewrite-class jobs (exports, verification merges) -- `write_seq` kept climbing the whole
+   time, so this was never blocking anything, just normal exclusive-job activity showing up in
+   the sample. Swap: 5983-6838 MB, avg 6519 MB across the full hour -- flat, no runaway growth;
+   matches this machine's known pre-existing chronic swap pressure (`memory_pressure` warnings
+   logged throughout, same as before this change), not something new from the lock split.
 
 ## Second follow-up: shell drain, unattended_apply_patches.py self-lock, Hermes audit
   (2026-12-21/22 night)
