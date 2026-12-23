@@ -291,7 +291,7 @@ def _user_prompt(li: Listing) -> str:
     parts = [
         f"PROPERTY: {li.street_address or '(no address)'}, {li.city or ''}, {li.state or ''} {li.zip_code or ''}".strip(),
         f"County: {li.county or '?'}",
-        f"Property kind: {li.property_kind.value if li.property_kind else 'unknown'}",
+        f"Property kind: {li.property_kind_value() if li.property_kind else 'unknown'}",
     ]
     if li.year_built:
         parts.append(f"Year built: {li.year_built}")

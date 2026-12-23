@@ -258,7 +258,7 @@ def enrich_data_quality(listings: list[Listing]) -> dict:
                 flags.append("approximate_address")
                 stats["approximate_address"] += 1
 
-            if not li.living_sqft and (li.property_kind and li.property_kind.value != "land"):
+            if not li.living_sqft and (li.property_kind and li.property_kind_value() != "land"):
                 flags.append("no_sqft")
                 stats["no_sqft"] += 1
 

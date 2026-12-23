@@ -407,3 +407,24 @@ def test_low_confidence_with_no_published_arv_says_so():
     assert s != NO_CAVEATS_SUMMARY
     assert "no ARV was derived" in s
     assert "proxy" not in s
+
+
+def test_model_construct_with_string_property_kind_does_not_silently_noop():
+    """2026-12-23: Listing.model_construct() -- used throughout this codebase
+    (backfill_comps.py and dozens of scripts/backfill_*.py) specifically to skip
+    validation/coercion -- leaves property_kind exactly as the raw board JSON stored
+    it: a plain str, not a PropertyKind member. enrich_data_quality() used to read
+    `li.property_kind.value` directly, which raised AttributeError on that plain
+    str; its own try/except caught it as one more "exception" in the stats and
+    moved on, so raw['data_quality'] was silently never written for every row built
+    this way. Guard: a model_construct()'d Listing with a raw string property_kind
+    must still get a real data_quality block, with zero exceptions."""
+    li = Listing.model_construct(
+        source="counties_nc.cleveland_wildfire_tax", source_url="http://x",
+        listing_type=ListingType.LIS_PENDENS, property_kind="land",
+        street_address="1 Main St", living_sqft=None, raw={},
+    )
+    stats = enrich_data_quality([li])
+    assert stats["exceptions"] == 0
+    assert isinstance(li.raw.get("data_quality"), dict)
+    assert "flags" in li.raw["data_quality"]

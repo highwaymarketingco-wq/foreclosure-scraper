@@ -441,6 +441,26 @@ class Listing(BaseModel):
     last_seen: datetime = Field(default_factory=datetime.utcnow)
     raw: dict[str, Any] = Field(default_factory=dict)
 
+    def property_kind_value(self) -> str:
+        """`property_kind` as a plain string, safe on ANY Listing construction path.
+
+        `Listing.model_construct()` -- used throughout this codebase (backfill_comps.py,
+        enrichment_data_quality.py's callers, dozens of scripts/backfill_*.py) specifically to
+        skip pydantic validation/coercion for speed -- leaves property_kind exactly as the raw
+        board JSON stored it: a plain str, not a PropertyKind member, so `.value` raises
+        AttributeError on it. Found 2026-12-23 when a scoped data_quality pass built via
+        model_construct() silently lost that field on every row (enrich_data_quality()'s own
+        try/except swallowed the AttributeError as an "exception", counted but never surfaced).
+        A few call sites already hand-rolled this same `hasattr(..., "value")` guard inline
+        (enrichment_buyer_match.py, enrichment_strategy_fit.py, validation.py) -- this is that
+        pattern, in one place, so it stops getting re-derived (or missed) call site by call
+        site.
+        """
+        pk = self.property_kind
+        if hasattr(pk, "value"):
+            return pk.value
+        return str(pk or "unknown")
+
     def dedupe_key(self) -> str:
         """Stable key used to de-duplicate across sources.
 
