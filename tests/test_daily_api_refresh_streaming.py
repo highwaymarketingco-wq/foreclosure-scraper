@@ -280,3 +280,43 @@ async def test_sc_public_index_charleston_only_never_touches_nodriver(monkeypatc
     assert calls == {"curl": 1, "nodriver": 0}
     assert len(listings) == 1
     assert listings[0].county == "Charleston"
+
+
+def _court(case, county="Charleston", **kw):
+    return Listing(source="national.sc_public_index", source_url="https://publicindex.sccourts.org/",
+                   listing_type=ListingType.LIS_PENDENS, state="SC", county=county,
+                   case_number=case, **kw)
+
+
+def test_a_front_page_link_is_not_an_identity():
+    assert dar._sid(_court("2026CP1000001"))[1] == "key"
+    assert dar._url_names_one_record("https://x.example/listing/123")
+    assert dar._url_names_one_record("https://x.example/?id=5")
+    assert not dar._url_names_one_record("https://publicindex.sccourts.org/")
+
+
+def test_court_rows_sharing_one_link_are_never_given_another_case_number():
+    """2026-12-23: 1,965 court rows in four counties were all given one fresh case's number."""
+    prior = [_court("2024CP1000772"), _court("2026CP1003340"), _court("2026CP0700011", county="Beaufort")]
+    fresh = [_court("2026CP1003340"), _court("2026CP1005984")]
+    fresh_by_id = dar._index_fresh(fresh)
+    assert len(fresh_by_id) == 2
+    patches, new_rows, would_delist, _ = dar._build_patches(
+        prior, fresh_by_id, apply_status=True, today="2026-12-23")
+    # only the case that is in the fresh pull is patched, and with its own number
+    assert set(patches) == {prior[1].dedupe_key()}
+    assert patches[prior[1].dedupe_key()]["case_number"] == "2026CP1003340"
+    # the case not in today's search window, and the other county's, are left alone
+    assert would_delist == {}
+    assert [r.case_number for r in new_rows] == ["2026CP1005984"]
+
+
+def test_fresh_rows_sharing_an_identity_fall_back_to_their_own_keys():
+    a = Listing(source="x.src", source_url="https://x.example/list", listing_type=ListingType.LIS_PENDENS,
+                state="SC", county="Charleston", case_number="A1")
+    b = a.model_copy(update={"case_number": "B2"})
+    idx = dar._index_fresh([a, b])
+    assert {k[1] for k in idx} == {"key"} and len(idx) == 2
+    patches, new_rows, _, _ = dar._build_patches([a], idx, apply_status=False, today="2026-12-23")
+    assert patches[a.dedupe_key()]["case_number"] == "A1"
+    assert [r.case_number for r in new_rows] == ["B2"]

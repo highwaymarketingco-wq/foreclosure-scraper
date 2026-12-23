@@ -221,6 +221,11 @@ async def _fetch_sc_public_index_charleston() -> tuple[list[Listing], str | None
     return listings, None
 
 
+#: Sources whose daily pull is a search window (one county, recent filings), so a prior
+#: row that is not in it must not be counted as a miss or ever marked no_longer_listed.
+SEARCH_WINDOW_SOURCES = ("national.sc_public_index",)
+
+
 def _sid(li: Listing):
     """Fresh<->prior identity -- the normalized ADDRESS is the only stable one (Fannie's
     propertyUuid rotates between pulls, so case_number/source_url both change for the SAME
@@ -229,9 +234,39 @@ def _sid(li: Listing):
     a = _normalize_addr(li.street_address or "")
     if a:
         return (li.source, "addr", a, (li.state or "").upper())
-    if li.source_url and li.source_url.strip():
+    if li.source_url and li.source_url.strip() and _url_names_one_record(li.source_url):
         return (li.source, "url", li.source_url.strip())
     return (li.source, "key", li.dedupe_key())
+
+
+def _url_names_one_record(url: str) -> bool:
+    """False for a site's front page (no path, no query): a link every record of a source
+    shares is not an identity. 2026-12-23: the SC court index gives every case the link
+    https://publicindex.sccourts.org/, so all 1,965 court rows (four counties) matched ONE
+    fresh Charleston case and were given its case number."""
+    from urllib.parse import urlsplit
+    try:
+        u = urlsplit(url.strip())
+    except ValueError:
+        return False
+    return bool(u.path.strip("/") or u.query)
+
+
+def _index_fresh(fresh: list[Listing]) -> dict:
+    """Fresh rows by identity. An identity that two DIFFERENT fresh records share (their
+    own keys differ) names neither, so each of those rows falls back to its own key: no
+    prior row can then be matched to, and patched from, the wrong record."""
+    groups: dict = {}
+    for li in fresh:
+        groups.setdefault(_sid(li), []).append(li)
+    out: dict = {}
+    for sid, rows in groups.items():
+        if len({r.dedupe_key() for r in rows}) <= 1:
+            out[sid] = rows[-1]
+        else:
+            for r in rows:
+                out[(r.source, "key", r.dedupe_key())] = r
+    return out
 
 
 def _build_patches(prior: list[Listing], fresh_by_id: dict, *, apply_status: bool,
@@ -260,6 +295,10 @@ def _build_patches(prior: list[Listing], fresh_by_id: dict, *, apply_status: boo
         key = li.dedupe_key()
         sid = _sid(li)
         fr = fresh_by_id.get(sid)
+        if fr is None and sid[1] != "key":
+            # the fresh side fell back to its own key (a shared identity): match on that
+            sid = (li.source, "key", key)
+            fr = fresh_by_id.get(sid)
         patch: dict = {}
         if fr is not None:
             matched.add(sid)
@@ -280,6 +319,10 @@ def _build_patches(prior: list[Listing], fresh_by_id: dict, *, apply_status: boo
                 raw_patch["listing_status"] = None  # relisted -- clear the flag
                 raw_patch["delisted_since"] = None
             patch["raw"] = raw_patch
+        elif (li.source or "").startswith(SEARCH_WINDOW_SOURCES):
+            # A court search returns one county's recent window, never the whole docket:
+            # a case missing from it is "not looked at", not "gone". No miss is counted.
+            continue
         else:
             tracking_started = raw.get("refresh_tracking_started")
             raw_patch = {"refresh_misses": int(raw.get("refresh_misses", 0) or 0) + 1}
@@ -397,7 +440,7 @@ async def _run(docs: Path, today: str, *, dry_run: bool, apply_status: bool,
               + ", ".join(f"{s}={by_src.get(s, 0)}" for s in sorted(thin)), flush=True)
     fresh = [li for li in fresh if li.source in healthy]
 
-    fresh_by_id = {_sid(li): li for li in fresh}
+    fresh_by_id = _index_fresh(fresh)
     patches, new_rows, would_delist, newly_tracked = _build_patches(
         prior, fresh_by_id, apply_status=apply_status, today=today, healthy=healthy)
 
