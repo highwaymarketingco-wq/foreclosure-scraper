@@ -164,7 +164,7 @@ def _owner_mailing(a: dict, owner: str, pin: str, situs: str | None) -> dict | N
         "owner": owner, "mailing": mailing, "situs": situs, "parcel_id": pin,
         "mail_state": state,
         # Unknown (None) when the parcel has no situs to compare against.
-        "absentee": absentee_decision(situs, mailing),
+        "absentee": absentee_decision(situs, mailing, state="NC"),
         "out_of_state": bool(state and state != "NC"),
         "source": "buncombe_elderly_gis",
     }

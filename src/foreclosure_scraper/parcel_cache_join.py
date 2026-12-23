@@ -92,7 +92,7 @@ def apply_hit(li: Listing, hit: dict, c: Counter) -> None:
             om["mailing"] = mailing
             om.setdefault("source", "parcel_cache")
             situs = hit.get("address") or li.street_address
-            om["absentee"] = _is_absentee(situs, mailing, li.city, li.zip_code)
+            om["absentee"] = _is_absentee(situs, mailing, li.city, li.zip_code, li.state)
             st = mail_state(mailing)
             if st:
                 om["mail_state"] = st

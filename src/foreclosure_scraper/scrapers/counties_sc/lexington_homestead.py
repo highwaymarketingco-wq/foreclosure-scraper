@@ -85,7 +85,7 @@ def _owner_mailing(a: dict, owner: str, tms: str, situs: str | None) -> dict | N
     return {
         "owner": owner, "mailing": mailing, "situs": situs, "parcel_id": tms,
         "mail_state": state,
-        "absentee": absentee_decision(situs, mailing, _s(a.get("PropAddr_City")), _s(a.get("PropAddr_Zip"))),
+        "absentee": absentee_decision(situs, mailing, _s(a.get("PropAddr_City")), _s(a.get("PropAddr_Zip")), "SC"),
         "out_of_state": bool(state and state != "SC"),
         "source": "lexington_homestead_gis",
     }
