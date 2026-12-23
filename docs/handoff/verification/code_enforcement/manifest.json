@@ -8,12 +8,12 @@
   "unconfirmed": 42,
   "wall": 0
  },
- "generated_at": "2026-12-23T06:07:56Z",
+ "generated_at": "2026-12-23T06:38:37Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-23T06:07:56Z",
+  "at": "2026-12-23T06:38:37Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
@@ -21,16 +21,15 @@
   "requests": {
    "errors": {
     "roster:74.218.167.200": 1,
-    "roster:legacyweb.randolphcountync.gov": 1,
-    "roster:lexingtonsheriffsc.policetocitizen.com": 1
+    "roster:legacyweb.randolphcountync.gov": 1
    },
    "requests": {
     "devsvcs.gastonianc.gov": 224,
     "gis.gastoncountync.gov": 50,
-    "gis.lincolncountync.gov": 12,
-    "gis.sumter-sc.com": 16,
-    "gisweb.hendersoncountync.gov": 2,
-    "portal-nc.tylertech.cloud": 26,
+    "gis.lincolncountync.gov": 36,
+    "gis.sumter-sc.com": 6,
+    "gisweb.hendersoncountync.gov": 1,
+    "portal-nc.tylertech.cloud": 30,
     "roster:74.218.167.200": 1,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
@@ -48,8 +47,7 @@
     "roster:rowancountync.policetocitizen.com": 1,
     "roster:union-so-sc.zuercherportal.com": 1,
     "services.nconemap.gov": 2,
-    "services1.arcgis.com": 114,
-    "services8.arcgis.com": 11,
+    "services1.arcgis.com": 137,
     "www.courtlistener.com": 2
    }
   },
@@ -57,7 +55,7 @@
    "checked": 50,
    "unconfirmed": 50
   },
-  "seconds": 1137,
+  "seconds": 1194,
   "selection": {
    "applies": 5652,
    "due_new": 40,
@@ -80,14 +78,14 @@
    "bytes": 6664544,
    "file": "000.json",
    "rows": 5870,
-   "sha256": "dac5b2e77b1d4ef6a0c9d5650da561c25083de50ff3ce81fd475a6adaf532d91"
+   "sha256": "5d3d984eb20cf2168261777818b4a50a078692715fa497e0142813213423b7b7"
   },
   {
    "bucket": 1,
    "bytes": 6965487,
    "file": "001.json",
    "rows": 6117,
-   "sha256": "79d0ce065c7976174785fe3a065d3b7b675ce1dde0c684acbd9ad643861057ba"
+   "sha256": "8f47ea54ab97331703a4eac93e63ac03af16857b92b1bc61be5b183b6440af6a"
   }
  ],
  "signal": "code_enforcement",

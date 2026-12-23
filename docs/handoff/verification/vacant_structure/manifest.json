@@ -8,12 +8,12 @@
   "unconfirmed": 19,
   "wall": 0
  },
- "generated_at": "2026-12-23T06:08:02Z",
+ "generated_at": "2026-12-23T06:38:44Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-23T06:08:02Z",
+  "at": "2026-12-23T06:38:44Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
@@ -21,16 +21,15 @@
   "requests": {
    "errors": {
     "roster:74.218.167.200": 1,
-    "roster:legacyweb.randolphcountync.gov": 1,
-    "roster:lexingtonsheriffsc.policetocitizen.com": 1
+    "roster:legacyweb.randolphcountync.gov": 1
    },
    "requests": {
     "devsvcs.gastonianc.gov": 224,
     "gis.gastoncountync.gov": 50,
-    "gis.lincolncountync.gov": 12,
-    "gis.sumter-sc.com": 16,
-    "gisweb.hendersoncountync.gov": 2,
-    "portal-nc.tylertech.cloud": 26,
+    "gis.lincolncountync.gov": 36,
+    "gis.sumter-sc.com": 6,
+    "gisweb.hendersoncountync.gov": 1,
+    "portal-nc.tylertech.cloud": 30,
     "roster:74.218.167.200": 1,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
@@ -48,21 +47,19 @@
     "roster:rowancountync.policetocitizen.com": 1,
     "roster:union-so-sc.zuercherportal.com": 1,
     "services.nconemap.gov": 2,
-    "services1.arcgis.com": 114,
-    "services8.arcgis.com": 11,
+    "services1.arcgis.com": 137,
     "www.courtlistener.com": 2
    }
   },
   "result": {
-   "checked": 11,
-   "unconfirmed": 11
+   "checked": 10,
+   "unconfirmed": 10
   },
-  "seconds": 1137,
+  "seconds": 1194,
   "selection": {
    "applies": 1745,
-   "due_retry": 1,
    "due_ttl": 10,
-   "not_due_retry": 18,
+   "not_due_retry": 19,
    "not_due_ttl": 1716
   },
   "source": null,
@@ -77,7 +74,7 @@
    "bytes": 1572355,
    "file": "000.json",
    "rows": 1745,
-   "sha256": "9bf48319b229aea82b7d47c6332913bff1775f75a2432e140f7a526fe6650ad7"
+   "sha256": "179fd33a8c2cf30153156ef08b9a7f8d2bae5ae1cbf85346b2736ed00e9685f6"
   }
  ],
  "signal": "vacant_structure",
