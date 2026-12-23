@@ -3,37 +3,39 @@
  "counts": {
   "confirmed": 0,
   "refuted": 0,
-  "rows": 14018,
+  "rows": 14068,
   "stale": 0,
   "unconfirmed": 0,
-  "wall": 14018
+  "wall": 14068
  },
- "generated_at": "2026-12-23T18:12:04Z",
+ "generated_at": "2026-12-23T19:55:13Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-23T18:12:04Z",
+  "at": "2026-12-23T19:55:13Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
   "recheck_only": false,
   "requests": {
    "errors": {
-    "gisportal.dorchestercounty.net": 74,
+    "gisportal.dorchestercounty.net": 76,
     "www.courtlistener.com": 2
    },
    "requests": {
     "devsvcs.gastonianc.gov": 236,
-    "gis.buncombecounty.org": 4,
+    "gis.buncombecounty.org": 20,
     "gis.cityofaikensc.gov": 8,
     "gis.lincolncountync.gov": 1,
     "gis.sumter-sc.com": 6,
-    "gisportal.dorchestercounty.net": 75,
+    "gisportal.dorchestercounty.net": 77,
     "gisweb.hendersoncountync.gov": 1,
-    "meckgis.mecklenburgcountync.gov": 118,
+    "meckgis.mecklenburgcountync.gov": 85,
     "services.nconemap.gov": 4,
-    "services1.arcgis.com": 65,
+    "services1.arcgis.com": 57,
+    "tax.buncombenc.gov": 36,
+    "vt.ncsbe.gov": 24,
     "www.courtlistener.com": 6
    }
   },
@@ -41,32 +43,32 @@
    "checked": 50,
    "wall": 50
   },
-  "seconds": 5466,
+  "seconds": 5529,
   "selection": {
    "applies": 9738,
-   "due_new": 2113,
-   "not_due_ttl": 7625
+   "due_new": 2063,
+   "not_due_ttl": 7675
   },
   "source": null,
   "tier": null
  },
- "rows": 14018,
+ "rows": 14068,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 5230177,
+   "bytes": 5249525,
    "file": "000.json",
-   "rows": 6921,
-   "sha256": "254559afe68ebedec1f957837cd0c5f20813be7b080370780792ad36b56e4526"
+   "rows": 6947,
+   "sha256": "d9e199fd465d8d733b38d76b897d00f33024a12ec8c8be656f4b26ea310e2f9d"
   },
   {
    "bucket": 1,
-   "bytes": 5359998,
+   "bytes": 5377858,
    "file": "001.json",
-   "rows": 7097,
-   "sha256": "dd7c8524efeb57994bf8b11ec534f25acd2a38418d8e71159b64929a3330c56f"
+   "rows": 7121,
+   "sha256": "bbc1389912bf233ccf1cfa61b25fd8be19bb83ef8dc3f7163e8554d6ac392164"
   }
  ],
  "signal": "court_wall",
