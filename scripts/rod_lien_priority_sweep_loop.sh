@@ -12,6 +12,7 @@ PY=.venv/bin/python
 CLI=scripts/backfill_rod_lien_priority_sweep.py
 LOG=logs/rod_lien_priority_sweep/loop.log
 STOP=var/rod_sweep_loop.stop
+PAUSE_APPLY=var/rod_name_only.pause_apply
 EXPIRY=1798502400   # 2026-12-28 00:00 EST approx
 mkdir -p var logs/rod_lien_priority_sweep
 echo $$ > var/rod_sweep_loop.pid
@@ -20,7 +21,9 @@ echo "$(date) loop start pid $$" >> $LOG
 while :; do
   [ -e "$STOP" ] && { echo "$(date) stop file" >> $LOG; break; }
   [ "$(date +%s)" -ge "$EXPIRY" ] && { echo "$(date) expired" >> $LOG; break; }
-  $PY $CLI --allow-large >> $LOG 2>&1
+  DRYRUN=""
+  [ -e "$PAUSE_APPLY" ] && DRYRUN="--dry-run"
+  $PY $CLI --allow-large $DRYRUN >> $LOG 2>&1
   rc=$?
   [ $rc -eq 3 ] && { echo "$(date) nothing left to do" >> $LOG; break; }
   [ $rc -ne 0 ] && { echo "$(date) exit $rc, pausing" >> $LOG; sleep 120; }

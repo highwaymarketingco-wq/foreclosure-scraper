@@ -26,6 +26,7 @@ PY=.venv/bin/python
 CLI=scripts/backfill_rod_generic_boardwide.py
 LOG=logs/rod_generic_boardwide_nclookup/loop.log
 STOP=var/rod_generic_boardwide_loop_nclookup.stop
+PAUSE_APPLY=var/rod_name_only.pause_apply
 EXPIRY=1798502400   # 2026-12-28 00:00 EST approx, same as the Mac's own loops
 FAMILIES="nc_lookup"
 mkdir -p var "$(dirname "$LOG")"
@@ -39,7 +40,9 @@ while :; do
   for f in $FAMILIES; do
     [ -e "$STOP" ] && break
     echo "$(date) --- $f ---" >> "$LOG"
-    $PY $CLI --family "$f" --allow-large >> "$LOG" 2>&1
+    DRYRUN=""
+    [ -e "$PAUSE_APPLY" ] && DRYRUN="--dry-run"
+    $PY $CLI --family "$f" --allow-large $DRYRUN >> "$LOG" 2>&1
     rc=$?
     if [ $rc -eq 0 ]; then
       any_ok=1

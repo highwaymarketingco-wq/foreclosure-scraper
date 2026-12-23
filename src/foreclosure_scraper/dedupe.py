@@ -5,6 +5,7 @@ import math
 import re
 from bisect import bisect_right
 from collections import Counter
+from datetime import date, datetime
 from typing import NamedTuple, Optional
 
 import structlog
@@ -514,15 +515,47 @@ _URL_RECORD_FIELDS = ("source", "listing_type", "city", "state", "zip_code", "co
 _URL_NAMING_FIELDS = ("case_number", "defendant", "plaintiff")
 
 
+_DATE_FIELDS = frozenset({"sale_date"})
+_NUMBER_FIELDS = frozenset({"opening_bid", "judgment_amount"})
+
+
+def _record_field_text(field: str, v) -> str:
+    """One field of a record as comparison text, the same whether the row is a Listing (typed:
+    a datetime, a float, an enum) or a stored board row (JSON: '2027-01-08T00:00:00', 250000,
+    'tax_sale'). Compared as raw str() those differ in FORMAT only ('2027-01-08 00:00:00' vs
+    '2027-01-08T00:00:00', 10.0 vs 10), and a link-only row with a sale date was re-added on
+    every pass as "not the same record" (2026-12-23, 12 Haywood copies in three passes).
+    None and '' are equal; text is lowercased with runs of whitespace collapsed."""
+    v = getattr(v, "value", v)
+    if v is None:
+        return ""
+    if field in _DATE_FIELDS:
+        if isinstance(v, str):
+            try:
+                v = datetime.fromisoformat(v.strip().replace("Z", "+00:00"))
+            except ValueError:
+                return " ".join(v.split()).lower()
+        if isinstance(v, datetime):
+            return v.replace(tzinfo=None).isoformat(timespec="seconds")
+        if isinstance(v, date):
+            return datetime(v.year, v.month, v.day).isoformat(timespec="seconds")
+    if field in _NUMBER_FIELDS and not isinstance(v, bool):
+        try:
+            n = float(str(v).replace(",", "").replace("$", "").strip()) if isinstance(v, str) else float(v)
+            if n == n and n not in (float("inf"), float("-inf")):
+                return repr(round(n, 2))
+        except (TypeError, ValueError):
+            pass
+    return " ".join(str(v).split()).lower()
+
+
 def url_same_record(a, b) -> bool:
     """Two rows of one URL with nothing naming them are the same record only when every
     as-scraped field agrees: the record fields, the street, the legal description and the
     description text."""
-    def norm(v):
-        v = getattr(v, "value", v)
-        return str(v if v is not None else "").strip().lower()
     fields = _URL_RECORD_FIELDS + ("street_address", "description")
-    return all(norm(_get(a, f)) == norm(_get(b, f)) for f in fields)
+    return all(_record_field_text(f, _get(a, f)) == _record_field_text(f, _get(b, f))
+               for f in fields)
 
 
 def url_bucket_key(key: str, li) -> str:
@@ -542,9 +575,7 @@ def url_bucket_key(key: str, li) -> str:
         return f"{key}\x01nokey\x01{id(li)}"
     parts = [key, owner, _owner_key(pid)]
     for f in _URL_RECORD_FIELDS:
-        v = _get(li, f)
-        v = getattr(v, "value", v)
-        parts.append(str(v if v is not None else "").strip().lower())
+        parts.append(_record_field_text(f, _get(li, f)))
     for f in ("latitude", "longitude"):
         v = _get(li, f)
         parts.append(f"{v:.4f}" if isinstance(v, (int, float)) and not isinstance(v, bool) else "")

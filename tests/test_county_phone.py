@@ -364,3 +364,58 @@ async def test_arcgis_200_with_error_body_is_not_silently_empty(monkeypatch, tmp
     stats = await cp.enrich_county_phone([li])
     assert "error" in stats["by_source"]["buncombe_accela"]
     assert stats["filled"] == 0
+
+
+# ---------------------------------------------------------------- join guard (2026-12-23)
+def test_an_id_that_is_not_the_countys_parcel_format_is_not_joined():
+    """Asheville's permit system publishes its own 4-6 digit parcel key; read as a Buncombe PIN
+    it matched another property's owner."""
+    for good in ("9649026151", "060502683700000", "0605026837"):
+        assert cp.id_fits_county_format(BUN_SPEC, good), good
+    for bad in ("7807", "50183", "231597", "16-11102", "", None, "96490261"):
+        assert not cp.id_fits_county_format(BUN_SPEC, bad), bad
+    assert cp.id_fits_county_format(LIN_SPEC, "0195049")        # no pattern set: unchanged
+
+
+def test_enrich_skips_a_permit_number_and_counts_it(monkeypatch):
+    li = _listing(owner_name="JOSEPH MINICOZZI", parcel_id="231597")
+    called = []
+
+    async def bulk(http, spec):
+        called.append(spec["source"])
+        return {"231597": {"phones": ["8285550100"], "owner": "NELSON LORDMAN"}}, "2026-12-23"
+
+    monkeypatch.setattr(cp, "_index_bulk", bulk)
+    out = cp.enrich_county_phone_sync([li])
+    assert out["skipped_id_format"] == 1 and not called
+    assert "owner_phone" not in (li.raw or {})
+
+
+def test_high_confidence_needs_the_owner_or_the_address_to_agree():
+    idx = cp._index_rows(BUN_ROWS, BUN_SPEC)
+    rec = idx["060502683700000"]
+    same_owner = cp._record(rec, BUN_SPEC, _listing(owner_name="DANIEL SAMPLE", parcel_id="060502683700000"), "d")
+    assert same_owner["confidence"] == "high"
+    other = _listing(owner_name="JOSEPH MINICOZZI", parcel_id="060502683700000")
+    other.street_address = "62 COURTLAND AVE"
+    r = cp._record(rec, BUN_SPEC, other, "d")
+    assert r["confidence"] == "unconfirmed" and r["owner_name_match"] is False and r["situs_match"] is False
+    at_address = _listing(owner_name="JOSEPH MINICOZZI", parcel_id="060502683700000")
+    at_address.street_address = "68 COURTLAND AVE"
+    r2 = cp._record({**rec, "mailing": "68 COURTLAND AVE ASHEVILLE NC 28801"}, BUN_SPEC, at_address, "d")
+    assert r2["confidence"] == "high" and r2["situs_match"] is True
+
+
+def test_call_ready_does_not_treat_an_unconfirmed_parcel_join_as_tied():
+    """The caller-facing phone state reads the new confidence value: 'unconfirmed' is not tied
+    and not dialable; 'high' on the same parcel match is still tied."""
+    from foreclosure_scraper import call_ready
+    base = {"state": "NC", "county": "Buncombe", "parcel_id": "9649026151",
+            "street_address": "62 COURTLAND AVE", "owner_name": "MINICOZZI JOSEPH",
+            "source": "counties_nc.asheville_str_permits"}
+    # no county owner or mailing on the block, so the binding check cannot decide by itself
+    op = {"phone": "(828) 555-0100", "source": "buncombe_accela", "match": "parcel_id"}
+    unconfirmed = call_ready.phone_fact({**base, "raw": {"owner_phone": {**op, "confidence": "unconfirmed"}}})
+    assert unconfirmed["link"] == "unlinked" and unconfirmed["verdict"] == "parcel_join_unconfirmed"
+    high = call_ready.phone_fact({**base, "raw": {"owner_phone": {**op, "confidence": "high"}}})
+    assert high["link"] == "tied"
