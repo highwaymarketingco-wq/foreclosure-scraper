@@ -302,3 +302,57 @@ def test_db_without_the_backfill_re_adds_which_is_why_the_step_exists(boards):
     _drop_fid_index()
     st = wa.append_new_rows([_bun(4411), _gvl("BD-1"), _spa(17)], {"notes": "a"}, docs_dir=db_docs)
     assert st["added"] == 3
+
+
+# ------------------------------------------------- link-only dated rows (2026-12-23)
+
+def _notice(doc="8075/Ross-FC", **kw):
+    """A sale notice with nothing but a document link: no owner, address, parcel or case."""
+    from datetime import datetime
+    base = dict(source="counties_nc.haywood_tax_foreclosures", state="NC", county="Haywood",
+                source_url=f"https://www.example.gov/DocumentCenter/View/{doc}",
+                listing_type=ListingType.TAX_SALE, sale_date=datetime(2027, 1, 8),
+                opening_bid=2500.0, description="Tax Foreclosure Sale January 8, 2027 at 10:00 a.m.")
+    base.update(kw)
+    return Listing(**base)
+
+
+def test_a_link_only_dated_row_is_added_once_on_both_routes(boards):
+    """The stored row is JSON ('2027-01-08T00:00:00', 2500.0) and the candidate is typed (a
+    datetime, a float). Compared as raw text they never agreed, so the same four Haywood notices
+    were re-added on every pass."""
+    file_docs, db_docs = boards
+    cands = [_notice(), _notice("8132/A-Russell")]
+    for docs in (file_docs, db_docs):
+        first = wa.append_new_rows(cands, {"notes": "a"}, docs_dir=docs)
+        assert first["added"] == 2
+        for n in range(3):
+            again = wa.append_new_rows([_notice(), _notice("8132/A-Russell")], {"notes": "b"}, docs_dir=docs)
+            assert again["added"] == 0 and again["already_on_board"] == 2, (docs, n, again)
+    # a real difference on the same link is still a second record
+    other = wa.append_new_rows([_notice(description="Tax Foreclosure Sale March 3, 2027")],
+                               {"notes": "c"}, docs_dir=db_docs)
+    assert other["added"] == 1
+
+
+@pytest.mark.parametrize("field,typed,stored", [
+    ("sale_date", __import__("datetime").datetime(2027, 1, 8), "2027-01-08T00:00:00"),
+    ("sale_date", __import__("datetime").datetime(2027, 1, 8), "2027-01-08 00:00:00"),
+    ("sale_date", __import__("datetime").datetime(2027, 1, 8), "2027-01-08"),
+    ("opening_bid", 10.0, 10), ("opening_bid", 10.0, "10"), ("judgment_amount", 2500.5, "2,500.50"),
+    ("sale_time", None, ""), ("city", "Waynesville", " waynesville "),
+    ("legal_description", "LOT 4  BLK 2", "Lot 4 Blk 2"), ("listing_type", ListingType.TAX_SALE, "tax_sale"),
+])
+def test_format_only_differences_are_the_same_record(field, typed, stored):
+    base = {"source": "s", "source_url": "https://x/doc", "state": "NC", "county": "Haywood"}
+    assert dedupe.url_same_record({**base, field: typed}, {**base, field: stored})
+    assert dedupe._record_field_text(field, typed) == dedupe._record_field_text(field, stored)
+
+
+def test_real_differences_are_still_two_records():
+    base = {"source": "s", "source_url": "https://x/doc", "state": "NC", "county": "Haywood"}
+    for field, a, b in (("sale_date", "2027-01-08T00:00:00", "2027-01-09T00:00:00"),
+                        ("sale_date", "2027-01-08T10:00:00", "2027-01-08T00:00:00"),
+                        ("opening_bid", 10.0, 10.5), ("sale_time", "10:00", None),
+                        ("city", "Canton", "Clyde")):
+        assert not dedupe.url_same_record({**base, field: a}, {**base, field: b}), field
