@@ -6318,7 +6318,43 @@ def _is_weak_identity_key(k: str) -> bool:
     return k.startswith("url:") or _is_weak_addr_key(k) or _is_weak_case_key(k)
 
 
+# A by-key patch that finds none of its rows is the signature of a key-rule change that left
+# stored keys behind (2026-12-23: SC SoS backfill re-sent 462 unfindable patches for hours
+# and nothing said so). One error line per call when the share is high; the fleet check greps
+# for the event name. Thresholds are deliberately low-noise: the VM patch sync's ordinary
+# misses are well under 1%.
+PATCH_NOT_FOUND_MIN = int(os.environ.get("BOARD_PATCH_NOT_FOUND_MIN", "5"))
+PATCH_NOT_FOUND_SHARE = float(os.environ.get("BOARD_PATCH_NOT_FOUND_SHARE", "0.10"))
+
+
+def _flag_not_found(stats: dict, patches: dict, summary: dict) -> dict:
+    try:
+        n, nf = int(stats.get("patches") or 0), int(stats.get("not_found") or 0)
+        if n and nf >= PATCH_NOT_FOUND_MIN and nf / n > PATCH_NOT_FOUND_SHARE:
+            forms = collections.Counter(str(k).split(":", 1)[0] for k in patches)
+            who = next((str(k) for k in (summary or {}) if k != "notes"), "") or \
+                str((summary or {}).get("notes") or "")[:60]
+            log.error("board.patch_not_found_high", patches=n, not_found=nf,
+                      share=round(nf / n, 3), applied=int(stats.get("applied") or 0),
+                      key_forms=dict(forms), writer=who,
+                      script=Path(sys.argv[0]).name if sys.argv and sys.argv[0] else "")
+            stats["not_found_high"] = True
+    except Exception:  # noqa: BLE001 - an alarm must never break a write that succeeded
+        pass
+    return stats
+
+
 def patch_existing_rows(patches: dict[str, dict], summary: dict,
+                        docs_dir: Path | str = "docs", *,
+                        allow_wide_keys: frozenset | set = frozenset()) -> dict:
+    """See _patch_existing_rows_impl (the real function, documented there). This wrapper only
+    adds the not-found alarm (board.patch_not_found_high) on the way out."""
+    return _flag_not_found(
+        _patch_existing_rows_impl(patches, summary, docs_dir, allow_wide_keys=allow_wide_keys),
+        patches, summary)
+
+
+def _patch_existing_rows_impl(patches: dict[str, dict], summary: dict,
                         docs_dir: Path | str = "docs", *,
                         allow_wide_keys: frozenset | set = frozenset()) -> dict:
     """Mutate a SMALL, known set of EXISTING board rows in place -- set specific fields on the
