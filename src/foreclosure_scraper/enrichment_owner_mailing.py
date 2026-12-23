@@ -22,7 +22,7 @@ from __future__ import annotations
 import asyncio
 import re
 from datetime import datetime, timezone
-from typing import Optional
+from typing import Any, Optional
 
 import httpx
 import structlog
@@ -992,6 +992,20 @@ def _county_clause(spec: dict, li: Listing) -> str:
     return out
 
 
+def _stamp_match(row: dict, field: str, value: Any) -> dict:
+    """Record which field actually resolved this match (a COUNTY_GIS spec's primary
+    `parcel` field, its `alt_parcel` field, or `"situs"`) and the value it matched on,
+    under a key no real ArcGIS layer uses. Without this, _build_result's `parcel_id`
+    always reports the PRIMARY field's value regardless of which path matched (by
+    design -- see _build_result), which makes an alt-field or situs match look like a
+    mismatch against li.parcel_id to anything auditing stored board state after the
+    fact (2026-12-23: this is exactly why Spartanburg/NC-OneMap altparno rows showed
+    up as ~29,485 apparent "wrong parcel" hits in a board-wide audit -- all legitimate
+    alt-field matches, confirmed live, but with no stored field recording that)."""
+    row["_matched_via"] = {"field": field, "value": value}
+    return row
+
+
 async def _match_attrs(http: httpx.AsyncClient, li: Listing, spec: dict) -> Optional[dict]:
     """Find the parcel record for a listing in one GIS layer (parcel match,
     then situs street-name match), county-filtered when the layer is statewide."""
@@ -1040,7 +1054,7 @@ async def _match_attrs(http: httpx.AsyncClient, li: Listing, spec: dict) -> Opti
                                         if r.get(spec["parcel"]) not in (None, "")}
                     if len(distinct_primary) > 1:
                         continue
-                    return rows[0]
+                    return _stamp_match(rows[0], pf, rows[0].get(pf))
                 # Primary parcel field: the LIKE query above only PROPOSES candidate rows --
                 # confirm by exact equality (see _pid_exact) before trusting one. Without
                 # this, a short/ambiguous id finds a coincidental substring hit in some
@@ -1048,7 +1062,7 @@ async def _match_attrs(http: httpx.AsyncClient, li: Listing, spec: dict) -> Opti
                 # bug, 2026-12-22/23: see the long comment on COUNTY_GIS["NC:Burke"]).
                 exact = [r for r in rows if _pid_exact(cands, r.get(pf))]
                 if exact:
-                    return exact[0]
+                    return _stamp_match(exact[0], pf, exact[0].get(pf))
     # 2) else match on situs street address. Query the street-NAME field broadly
     #    (the longest, most distinctive street word) so format differences don't
     #    block the hit, then verify house-number + street client-side.
@@ -1079,9 +1093,9 @@ async def _match_attrs(http: httpx.AsyncClient, li: Listing, spec: dict) -> Opti
                 for hits in (strict_hits, loose_hits):
                     exact = [row for row, rs in hits if not rs.startswith("near ")]
                     if exact:
-                        return exact[0]
+                        return _stamp_match(exact[0], "situs", _join(exact[0], spec["situs"]))
                     if hits:
-                        return hits[0][0]
+                        return _stamp_match(hits[0][0], "situs", _join(hits[0][0], spec["situs"]))
     return None
 
 
@@ -1128,11 +1142,21 @@ def _build_result(li: Listing, spec: dict, attrs: dict) -> Optional[dict]:
     # = mails from a different state. Prefer the GIS situs; fall back to the
     # listing's own street address (no-situs counties).
     prop_addr = situs or (li.street_address or None)
+    matched_via = attrs.get("_matched_via") if isinstance(attrs, dict) else None
     return {"owner": owner or None, "mailing": mailing or None, "situs": situs,
             "parcel_id": parcel, "mail_state": mail_state or None,
             "absentee": _is_absentee(prop_addr, mailing),
             "out_of_state": bool(mail_state and li.state and mail_state != li.state),
             "source": spec.get("source_label", "county_gis"),
+            # Which field actually resolved the match (spec["parcel"], spec["alt_parcel"],
+            # or "situs") and the value matched on -- "parcel_id" above is ALWAYS
+            # spec["parcel"]'s own value regardless of which path matched, so a row
+            # resolved via alt_parcel or situs can legitimately show a "parcel_id" that
+            # disagrees with li.parcel_id; these two fields are what makes that
+            # auditable from stored board state alone, without re-deriving it from code
+            # (see _stamp_match's docstring).
+            "matched_field": matched_via.get("field") if matched_via else None,
+            "matched_field_value": matched_via.get("value") if matched_via else None,
             "_specs": _extract_specs(attrs), "_value": value,
             "_distress": _extract_distress(attrs)}
 
