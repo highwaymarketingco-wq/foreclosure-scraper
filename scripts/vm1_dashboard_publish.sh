@@ -21,6 +21,26 @@ STALE_H=6   # central copy older than this many hours: WARN here and in SUPERVIS
 exec 9>/tmp/vm1_dashboard_publish.lock
 flock -n 9 || { echo "$(date -u +%FT%TZ) another run is active, skipping"; exit 75; }
 ts() { date -u +%FT%TZ; }
+# Keep the live index's pages in use while this run churns memory (2026-12-23): one list
+# request every 10 s from now until 3 minutes after this script ends. The one-minute keep-warm
+# alone let a 50 s request through at 01:06Z on 12/23 while a whole-board scoring pass was
+# reading the board; with a request every 10 s the same load stayed near 1 s in three test
+# builds. Anything over 5 s is logged, and the worst time of the run is logged at the end.
+PUB=$$
+(
+  worst=0; n=0; after=18
+  while :; do
+    r=$(curl -s -o /dev/null -m 120 -w '%{http_code} %{time_total}' 'http://127.0.0.1:8080/api/listings?limit=25')
+    secs=${r#* }; n=$((n+1))
+    worst=$(awk -v a="$worst" -v b="$secs" 'BEGIN{print (b>a)?b:a}')
+    if [ "${r% *}" != 200 ] || awk -v t="$secs" 'BEGIN{exit !(t>5)}'; then
+      echo "$(ts) SLOW during publish: list=[$r]" >> "$DASH/keepwarm.log"
+    fi
+    if ! kill -0 "$PUB" 2>/dev/null; then after=$((after-1)); [ "$after" -le 0 ] && break; fi
+    sleep 10
+  done
+  echo "$(ts) publish burst: $n requests every 10 s, worst ${worst}s" >> "$DASH/keepwarm.log"
+) 9>&- >/dev/null 2>&1 &
 avail_kb=$(awk '/MemAvailable/ {print $2}' /proc/meminfo)
 [ "$avail_kb" -gt 14000000 ] || { echo "$(ts) SKIP: only $((avail_kb/1024))MB RAM available"; exit 1; }
 # finish an interrupted earlier run: live name is a link to a RAM copy that still exists
@@ -65,7 +85,12 @@ for _i in 1 2 3 4 5 6 7 8 9 10 11 12; do
   sleep 5
 done
 if [ "$free_kb" -lt "$need_kb" ]; then echo "$(ts) WARN: disk too full to copy back ($((free_kb/1024))MB free); dashboard stays served from RAM"; exit 1; fi
-cp "$RAM" "$DASH/dashboard_board.disk.db" || { echo "$(ts) FAIL: copy back; dashboard stays served from RAM"; rm -f "$DASH/dashboard_board.disk.db"; exit 1; }
+# Copy without going through the page cache (2026-12-23), so 10 GB of new file does not compete
+# with the live index for memory; the warm step below then reads in only the part the site uses.
+# Falls back to a plain copy if the direct write is refused.
+{ dd if="$RAM" of="$DASH/dashboard_board.disk.db" bs=16M oflag=direct status=none \
+    && [ "$(stat -c %s "$DASH/dashboard_board.disk.db")" = "$(stat -c %s "$RAM")" ]; } \
+  || cp "$RAM" "$DASH/dashboard_board.disk.db" || { echo "$(ts) FAIL: copy back; dashboard stays served from RAM"; rm -f "$DASH/dashboard_board.disk.db"; exit 1; }
 # Warm the disk copy BEFORE it goes live (2026-12-22). The list query with no lens walks the
 # whole table: 0.9s with the file in memory, 139s without, and Caddy gives up at 25s, so the
 # first visitor after each swap got a 504. The RAM copy keeps serving while this runs. Memory
