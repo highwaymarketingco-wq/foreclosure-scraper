@@ -3,42 +3,42 @@
  "counts": {
   "confirmed": 0,
   "refuted": 0,
-  "rows": 13868,
+  "rows": 13918,
   "stale": 0,
   "unconfirmed": 0,
-  "wall": 13868
+  "wall": 13918
  },
- "generated_at": "2026-12-23T14:46:56Z",
+ "generated_at": "2026-12-23T15:23:31Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-23T14:46:56Z",
+  "at": "2026-12-23T15:23:29Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
   "recheck_only": false,
   "requests": {
    "errors": {
-    "gis.nhcgov.com": 2,
     "roster:74.218.167.200": 1,
     "roster:legacyweb.randolphcountync.gov": 1
    },
    "requests": {
     "devsvcs.gastonianc.gov": 236,
-    "gis.buncombecounty.org": 4,
-    "gis.cityofaikensc.gov": 95,
-    "gis.gastoncountync.gov": 56,
-    "gis.lincolncountync.gov": 7,
-    "gis.nhcgov.com": 4,
-    "gis.rutherfordcountync.gov": 19,
+    "gis.buncombecounty.org": 12,
+    "gis.cityofaikensc.gov": 104,
+    "gis.gastoncountync.gov": 60,
+    "gis.lincolncountync.gov": 9,
+    "gis.nhcgov.com": 19,
+    "gis.rutherfordcountync.gov": 16,
     "gis.sumter-sc.com": 6,
-    "gisweb.hendersoncountync.gov": 4,
-    "meckgis.mecklenburgcountync.gov": 35,
-    "portal-nc.tylertech.cloud": 34,
+    "gisweb.hendersoncountync.gov": 1,
+    "portal-nc.tylertech.cloud": 24,
+    "registerofdeeds.buncombenc.gov": 6,
     "roster:74.218.167.200": 1,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
+    "roster:cc.southernsoftware.com": 1,
     "roster:cherokee-so-sc.zuercherportal.com": 1,
     "roster:cumberlandsheriffnc.gov": 1,
     "roster:inmate.lancastercountysc.net": 1,
@@ -53,8 +53,7 @@
     "roster:rowancountync.policetocitizen.com": 1,
     "roster:union-so-sc.zuercherportal.com": 1,
     "services.nconemap.gov": 4,
-    "services1.arcgis.com": 66,
-    "services8.arcgis.com": 11,
+    "services1.arcgis.com": 65,
     "www.courtlistener.com": 2
    }
   },
@@ -62,32 +61,32 @@
    "checked": 50,
    "wall": 50
   },
-  "seconds": 1696,
+  "seconds": 1439,
   "selection": {
    "applies": 9738,
-   "due_new": 2263,
-   "not_due_ttl": 7475
+   "due_new": 2213,
+   "not_due_ttl": 7525
   },
   "source": null,
   "tier": null
  },
- "rows": 13868,
+ "rows": 13918,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 5178825,
+   "bytes": 5196666,
    "file": "000.json",
-   "rows": 6852,
-   "sha256": "b9cd3c83a42fe8acf915663414c8217caf9e8812dbbe73de1359042dc36b74b9"
+   "rows": 6876,
+   "sha256": "5fb4bcfa96da67eacf45dae5c1b3f5d92345c921ed138795d3b8fdb3c1f4857d"
   },
   {
    "bucket": 1,
-   "bytes": 5299741,
+   "bytes": 5319049,
    "file": "001.json",
-   "rows": 7016,
-   "sha256": "5a5797fb91ffd8997b00a93770cb8f8f89b65ecd7584cf62281c53530938bfa2"
+   "rows": 7042,
+   "sha256": "d1edf420a973c443fe5fdcdadd40a065832d9382de0b4f3ac4f3539a8c3e04e5"
   }
  ],
  "signal": "court_wall",

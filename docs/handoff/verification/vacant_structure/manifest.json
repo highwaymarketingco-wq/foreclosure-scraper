@@ -8,37 +8,37 @@
   "unconfirmed": 19,
   "wall": 0
  },
- "generated_at": "2026-12-23T14:46:56Z",
+ "generated_at": "2026-12-23T15:23:29Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-23T14:46:56Z",
+  "at": "2026-12-23T15:23:29Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
   "recheck_only": false,
   "requests": {
    "errors": {
-    "gis.nhcgov.com": 2,
     "roster:74.218.167.200": 1,
     "roster:legacyweb.randolphcountync.gov": 1
    },
    "requests": {
     "devsvcs.gastonianc.gov": 236,
-    "gis.buncombecounty.org": 4,
-    "gis.cityofaikensc.gov": 95,
-    "gis.gastoncountync.gov": 56,
-    "gis.lincolncountync.gov": 7,
-    "gis.nhcgov.com": 4,
-    "gis.rutherfordcountync.gov": 19,
+    "gis.buncombecounty.org": 12,
+    "gis.cityofaikensc.gov": 104,
+    "gis.gastoncountync.gov": 60,
+    "gis.lincolncountync.gov": 9,
+    "gis.nhcgov.com": 19,
+    "gis.rutherfordcountync.gov": 16,
     "gis.sumter-sc.com": 6,
-    "gisweb.hendersoncountync.gov": 4,
-    "meckgis.mecklenburgcountync.gov": 35,
-    "portal-nc.tylertech.cloud": 34,
+    "gisweb.hendersoncountync.gov": 1,
+    "portal-nc.tylertech.cloud": 24,
+    "registerofdeeds.buncombenc.gov": 6,
     "roster:74.218.167.200": 1,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
+    "roster:cc.southernsoftware.com": 1,
     "roster:cherokee-so-sc.zuercherportal.com": 1,
     "roster:cumberlandsheriffnc.gov": 1,
     "roster:inmate.lancastercountysc.net": 1,
@@ -53,8 +53,7 @@
     "roster:rowancountync.policetocitizen.com": 1,
     "roster:union-so-sc.zuercherportal.com": 1,
     "services.nconemap.gov": 4,
-    "services1.arcgis.com": 66,
-    "services8.arcgis.com": 11,
+    "services1.arcgis.com": 65,
     "www.courtlistener.com": 2
    }
   },
@@ -62,7 +61,7 @@
    "checked": 10,
    "unconfirmed": 10
   },
-  "seconds": 1696,
+  "seconds": 1439,
   "selection": {
    "applies": 1745,
    "due_ttl": 10,
@@ -81,7 +80,7 @@
    "bytes": 1572355,
    "file": "000.json",
    "rows": 1745,
-   "sha256": "bd49a7ea32a447b302f0add52d4f8b5dd8a8a7bfe2793f9a3afecc047ab5c7e3"
+   "sha256": "14c438ab3343e71e917d3276647c60e2344ac83d5fce5a8e870d0306501a7958"
   }
  ],
  "signal": "vacant_structure",
