@@ -63,6 +63,51 @@ def select_patchable(records: Iterable[dict], wanted_states: tuple[str, ...],
     return keyed, before, dropped
 
 
+def select_rows_by_id(rows: Iterable[tuple[int, str, dict]], wanted_states: tuple[str, ...],
+                      needed_raw_keys: tuple[str, ...], watch_keys: tuple[str, ...],
+                      ) -> tuple[dict[int, Listing], dict[int, dict], dict[int, str]]:
+    """select_patchable() for a writer that saves by ROW ID (web_artifact.patch_rows_by_id).
+
+    select_patchable() keeps ONE row per dedupe key, and its caller patches by key, so on a
+    key held by several rows (a parcel number carrying many addresses, 2026-12-23: 6,358
+    parcel keys) one row's owner is looked up and the result is stamped on every row of the
+    key. A fact about a person (a prison or jail match, a "checked, no match" stamp) then
+    lands on rows owned by somebody else. Here every wanted row is kept, under its own id,
+    and nothing is left out for sharing a key: by id, every row can be saved.
+
+    `rows` is board_db.iter_records_with_ids(). Returns (by_id, before, key_of): a light
+    Listing per row id carrying only `needed_raw_keys`, each row's `watch_keys` values as
+    they were, and the stored key read beside each id (the _expect_key of its patch).
+    """
+    by_id: dict[int, Listing] = {}
+    before: dict[int, dict] = {}
+    key_of: dict[int, str] = {}
+    for lid, key, rec in rows:
+        if not isinstance(rec, dict) or rec.get("state") not in wanted_states or not key:
+            continue
+        li = Listing.model_construct(**{k: rec.get(k) for k in _APPEND_SIG_FIELDS})
+        full_raw = rec.get("raw") if isinstance(rec.get("raw"), dict) else {}
+        li.raw = {k: full_raw[k] for k in needed_raw_keys if k in full_raw}
+        by_id[lid] = li
+        before[lid] = {k: li.raw.get(k) for k in watch_keys}
+        key_of[lid] = key
+    return by_id, before, key_of
+
+
+def changed_patches_by_id(by_id: dict[int, Listing], before: dict[int, dict],
+                          key_of: dict[int, str], watch_keys: tuple[str, ...],
+                          ) -> dict[int, dict]:
+    """The patch_rows_by_id() patches for the rows whose `watch_keys` changed: each row's own
+    values, under its own id, with the key it was read under."""
+    patches: dict[int, dict] = {}
+    for lid, li in by_id.items():
+        raw = li.raw if isinstance(li.raw, dict) else {}
+        changed = {k: raw.get(k) for k in watch_keys}
+        if changed != before[lid]:
+            patches[lid] = {"_expect_key": key_of[lid], "raw": changed}
+    return patches
+
+
 def mark_idle(marker: Path, idle: bool) -> None:
     """Record (or clear) that a pass found nothing left to look up."""
     marker = Path(marker)

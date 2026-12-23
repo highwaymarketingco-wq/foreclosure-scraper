@@ -28,9 +28,13 @@ sys.path.insert(0, str(REPO / "src"))
 from foreclosure_scraper.board_stream import iter_board_rows  # noqa: E402
 from foreclosure_scraper.enrichment_incarceration import enrich_incarceration  # noqa: E402
 from foreclosure_scraper.models import Listing  # noqa: E402,F401
-from foreclosure_scraper.patch_identity import mark_idle, resting, select_patchable  # noqa: E402
+from foreclosure_scraper import board_db  # noqa: E402
+from foreclosure_scraper.patch_identity import (  # noqa: E402
+    changed_patches_by_id, mark_idle, resting, select_patchable, select_rows_by_id,
+)
 from foreclosure_scraper.web_artifact import (  # noqa: E402
     _APPEND_SIG_FIELDS, board_lock, board_patch_size_state, patch_existing_rows,
+    patch_rows_by_id,
 )
 
 _LIGHT_FIELDS = _APPEND_SIG_FIELDS
@@ -84,11 +88,20 @@ def main() -> int:
     print(f"streaming board for {'/'.join(wanted_states)} rows...")
     # Rows whose key is weak and shared are left out before any lookup: their save is
     # always refused, so looking them up repeats on every pass.
-    keyed, before, dropped = select_patchable(
+    # Database board: every row is looked up for ITS OWN owner and saved under its own row
+    # id, so a person's match never lands on another owner's row sharing the key. File
+    # board (no row ids): the old one-row-per-key path.
+    by_row_id = board_db.routes(docs_dir)
+    key_of: dict = {}
+    if by_row_id:
+        keyed, before, key_of = select_rows_by_id(
+            board_db.iter_records_with_ids(), wanted_states, _NEEDED_RAW_KEYS, _WATCH_KEYS)
+    else:
+        keyed, before, dropped = select_patchable(
         iter_board_rows(docs_dir / "listings.json.gz"), wanted_states,
-        _NEEDED_RAW_KEYS, _WATCH_KEYS)
-    if dropped:
-        print(f"left out {dropped:,} rows whose key is shared (their save would be refused)")
+            _NEEDED_RAW_KEYS, _WATCH_KEYS)
+        if dropped:
+            print(f"left out {dropped:,} rows whose key is shared (their save would be refused)")
 
     print(f"NC/SC rows: {len(keyed):,}")
     print(f"running enrich_incarceration(max_queries={args.max_queries}, "
@@ -105,12 +118,15 @@ def main() -> int:
     if not args.dry_run:
         mark_idle(idle_marker, idle=not stats.get("selected"))
 
-    patches: dict[str, dict] = {}
-    for key, li in keyed.items():
-        raw = li.raw if isinstance(li.raw, dict) else {}
-        changed = {k: raw.get(k) for k in _WATCH_KEYS}
-        if changed != before[key]:
-            patches[key] = {"raw": changed}
+    patches: dict = {}
+    if by_row_id:
+        patches = changed_patches_by_id(keyed, before, key_of, _WATCH_KEYS)
+    else:
+        for key, li in keyed.items():
+            raw = li.raw if isinstance(li.raw, dict) else {}
+            changed = {k: raw.get(k) for k in _WATCH_KEYS}
+            if changed != before[key]:
+                patches[key] = {"raw": changed}
 
     print(f"rows changed (new match, check stamp, or stale-match clear): {len(patches):,}")
     new_matches = sum(1 for p in patches.values() if p["raw"].get("incarceration"))
@@ -125,9 +141,12 @@ def main() -> int:
         return 0
 
     with board_lock(REPO, owner="backfill_incarceration", wait=1800, poll=10):
-        pstats = patch_existing_rows(
-            patches, {"backfill_incarceration": len(patches)}, docs_dir=docs_dir)
-    print(f"patch_existing_rows: {pstats}")
+        if by_row_id:
+            pstats = patch_rows_by_id(patches, {"backfill_incarceration": len(patches)}, docs_dir=docs_dir)
+        else:
+            pstats = patch_existing_rows(
+                patches, {"backfill_incarceration": len(patches)}, docs_dir=docs_dir)
+    print(f"{'patch_rows_by_id' if by_row_id else 'patch_existing_rows'}: {pstats}")
     return 0
 
 

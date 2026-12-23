@@ -540,6 +540,24 @@ def iter_records(path: Path | str | None = None, *, chunk: int = 2000,
         yield from _iter_on(conn, chunk, strip)
 
 
+def iter_records_with_ids(*, chunk: int = 2000) -> Iterator[tuple[int, str, dict]]:
+    """(row id, stored dedupe_key, full row dict) for every board row, in id order. For a
+    writer that must save each row's own result by id (patch_rows_by_id needs the id and the
+    key read beside it). Chunked like iter_records(): flat memory, never blocks writers."""
+    conn = connect()
+    with closing(conn):
+        shared = _Shared(conn)
+        last = 0
+        while True:
+            rows = conn.execute("SELECT id, dedupe_key, doc, shared_refs FROM listings "
+                                "WHERE id>? ORDER BY id LIMIT ?", (last, chunk)).fetchall()
+            if not rows:
+                return
+            for lid, key, doc, refs in rows:
+                yield lid, key, shared.inflate(json.loads(doc), refs)
+            last = rows[-1][0]
+
+
 def _iter_on(conn, chunk: int, strip: tuple) -> Iterator[dict]:
     shared = _Shared(conn)
     last = 0
