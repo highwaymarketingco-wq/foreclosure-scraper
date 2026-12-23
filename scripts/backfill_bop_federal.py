@@ -37,7 +37,8 @@ from foreclosure_scraper.enrichment_bop_federal import enrich_bop_federal  # noq
 from foreclosure_scraper.models import Listing  # noqa: E402,F401
 from foreclosure_scraper import board_db  # noqa: E402
 from foreclosure_scraper.patch_identity import (  # noqa: E402
-    changed_patches_by_id, mark_idle, resting, select_patchable, select_rows_by_id,
+    changed_patches_by_id, mark_idle, owner_unconfirmed_for_person_lookup, resting,
+    select_patchable, select_rows_by_id,
 )
 from foreclosure_scraper.web_artifact import (  # noqa: E402
     _APPEND_SIG_FIELDS, board_lock, board_patch_size_state, patch_existing_rows,
@@ -89,11 +90,13 @@ def main() -> int:
     key_of: dict = {}
     if by_row_id:
         keyed, before, key_of = select_rows_by_id(
-            board_db.iter_records_with_ids(), ("NC", "SC"), _NEEDED_RAW_KEYS, _WATCH_KEYS)
+            board_db.iter_records_with_ids(), ("NC", "SC"), _NEEDED_RAW_KEYS, _WATCH_KEYS,
+            skip=owner_unconfirmed_for_person_lookup)
     else:
         keyed, before, dropped = select_patchable(
         iter_board_rows(docs_dir / "listings.json.gz"), ("NC", "SC"),
-            _NEEDED_RAW_KEYS, _WATCH_KEYS)
+            _NEEDED_RAW_KEYS, _WATCH_KEYS,
+            skip=owner_unconfirmed_for_person_lookup)
         if dropped:
             print(f"left out {dropped:,} rows whose key is shared (their save would be refused)")
 

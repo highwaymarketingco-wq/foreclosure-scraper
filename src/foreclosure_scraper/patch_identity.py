@@ -26,9 +26,34 @@ def unpatchable_keys(key_counts: Counter | dict) -> set[str]:
     return {k for k, n in key_counts.items() if n > 1 and _is_weak_identity_key(k)}
 
 
+#: Source families whose owner field is the owner AS OF AN OLD RECORD, not today's. A
+#: demolition permit names whoever owned the property when the permit was pulled (the
+#: Mecklenburg feed's `ownname`; 4,897 of its 9,577 rows are permits from 2015 or earlier),
+#: so a person lookup on that name says nothing about who owns the property now.
+_STALE_OWNER_SOURCE_MARKS = ("demolition_permit",)
+
+
+def owner_unconfirmed_for_person_lookup(rec: dict) -> bool:
+    """True for a row a PERSON lookup (prison, incarceration, jail) must skip: its source
+    family carries an as-of-the-record owner (_STALE_OWNER_SOURCE_MARKS) AND that owner has
+    not been confirmed against a current parcel record. Confirmed means the owner-mailing
+    pass wrote raw['parcel_record_owner'] and found no difference, or the same surname
+    (raw['owner_of_record_differs'] absent or class 'same_surname'). Every other source is
+    never skipped by this rule."""
+    source = str(rec.get("source") or "")
+    if not any(m in source for m in _STALE_OWNER_SOURCE_MARKS):
+        return False
+    raw = rec.get("raw") if isinstance(rec.get("raw"), dict) else {}
+    pro = raw.get("parcel_record_owner")
+    if not (isinstance(pro, dict) and pro.get("name")):
+        return True
+    differs = raw.get("owner_of_record_differs")
+    return isinstance(differs, dict) and differs.get("class") != "same_surname"
+
+
 def select_patchable(records: Iterable[dict], wanted_states: tuple[str, ...],
                      needed_raw_keys: tuple[str, ...], watch_keys: tuple[str, ...],
-                     ) -> tuple[dict[str, Listing], dict[str, dict], int]:
+                     skip=None) -> tuple[dict[str, Listing], dict[str, dict], int]:
     """Build the light rows a state-scoped backfill enriches, without the rows it could
     never save.
 
@@ -51,6 +76,8 @@ def select_patchable(records: Iterable[dict], wanted_states: tuple[str, ...],
         counts[key] += 1
         if rec.get("state") not in wanted_states:
             continue
+        if skip is not None and skip(rec):      # counted above: the key count is board-wide
+            continue
         full_raw = rec.get("raw") if isinstance(rec.get("raw"), dict) else {}
         li.raw = {k: full_raw[k] for k in needed_raw_keys if k in full_raw}
         keyed[key] = li
@@ -65,7 +92,7 @@ def select_patchable(records: Iterable[dict], wanted_states: tuple[str, ...],
 
 def select_rows_by_id(rows: Iterable[tuple[int, str, dict]], wanted_states: tuple[str, ...],
                       needed_raw_keys: tuple[str, ...], watch_keys: tuple[str, ...],
-                      ) -> tuple[dict[int, Listing], dict[int, dict], dict[int, str]]:
+                      skip=None) -> tuple[dict[int, Listing], dict[int, dict], dict[int, str]]:
     """select_patchable() for a writer that saves by ROW ID (web_artifact.patch_rows_by_id).
 
     select_patchable() keeps ONE row per dedupe key, and its caller patches by key, so on a
@@ -84,6 +111,8 @@ def select_rows_by_id(rows: Iterable[tuple[int, str, dict]], wanted_states: tupl
     key_of: dict[int, str] = {}
     for lid, key, rec in rows:
         if not isinstance(rec, dict) or rec.get("state") not in wanted_states or not key:
+            continue
+        if skip is not None and skip(rec):      # e.g. owner_unconfirmed_for_person_lookup
             continue
         li = Listing.model_construct(**{k: rec.get(k) for k in _APPEND_SIG_FIELDS})
         full_raw = rec.get("raw") if isinstance(rec.get("raw"), dict) else {}
