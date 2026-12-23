@@ -28,18 +28,18 @@ ts() { date -u +%FT%TZ; }
 # builds. Anything over 5 s is logged, and the worst time of the run is logged at the end.
 PUB=$$
 (
-  worst=0; n=0; after=18
+  worst=0; worst_at=none; n=0; after=18
   while :; do
     r=$(curl -s -o /dev/null -m 120 -w '%{http_code} %{time_total}' 'http://127.0.0.1:8080/api/listings?limit=25')
     secs=${r#* }; n=$((n+1))
-    worst=$(awk -v a="$worst" -v b="$secs" 'BEGIN{print (b>a)?b:a}')
+    if awk -v a="$worst" -v b="$secs" 'BEGIN{exit !(b>a)}'; then worst=$secs; worst_at=$(ts); fi
     if [ "${r% *}" != 200 ] || awk -v t="$secs" 'BEGIN{exit !(t>5)}'; then
       echo "$(ts) SLOW during publish: list=[$r]" >> "$DASH/keepwarm.log"
     fi
     if ! kill -0 "$PUB" 2>/dev/null; then after=$((after-1)); [ "$after" -le 0 ] && break; fi
     sleep 10
   done
-  echo "$(ts) publish burst: $n requests every 10 s, worst ${worst}s" >> "$DASH/keepwarm.log"
+  echo "$(ts) publish burst: $n requests every 10 s, worst ${worst}s (request ended $worst_at)" >> "$DASH/keepwarm.log"
 ) 9>&- >/dev/null 2>&1 &
 avail_kb=$(awk '/MemAvailable/ {print $2}' /proc/meminfo)
 [ "$avail_kb" -gt 14000000 ] || { echo "$(ts) SKIP: only $((avail_kb/1024))MB RAM available"; exit 1; }
