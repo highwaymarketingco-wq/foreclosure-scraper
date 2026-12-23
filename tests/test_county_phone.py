@@ -437,3 +437,13 @@ def test_situs_agreement_compares_the_whole_street_name():
     li.street_address = "20 RIDGE ST"
     assert cp._situs_agrees({"mailing": "20 RIDGE TOP ACRES RD"}, li) is False
     assert cp._situs_agrees({"situs": "20 Ridge Street"}, li) is True
+
+
+def test_a_two_letter_suffix_is_kept_and_compared():
+    from foreclosure_scraper.situs_match import same_street_address as same, street_parts
+    assert street_parts("283 WILLOW BREEZE LN") == ("283", ("WILLOW", "BREEZE"), "LN")
+    assert same("283 WILLOW BREEZE LN", "283 WILLOW BREEZE DR, LYMAN SC, 29365") is False
+    assert same("2 SLOW CREEK RD", "2 SLOW CREEK DR SIMPSONVILLE SC 29681") is False
+    assert same("1407 DOGWOOD ROAD", "1407 DOGWOOD RD WEST COLUMBIA SC 29172") is True
+    assert same("14 OAK CT", "14 Oak Court") is True
+    assert same("61 HARWOOD RD", "61 HARWOOD RD BARNARDSVILLE NC 28709") is True

@@ -30,7 +30,10 @@ def street_parts(address) -> Optional[tuple]:
     if not m:
         return None
     words = [_SUFFIX.get(w, w) for w in m.group(2).split() if w not in _DIRECTIONS]
-    while words and re.fullmatch(r"\d{5}(?:-?\d{4})?|[A-Z]{2}", words[-1]) and len(words) > 2:
+    # a trailing zip, and a trailing 2-letter state -- but never a 2-letter street suffix
+    # (LN, RD, DR, ST, CT, PL ...): dropping one made 'Willow Breeze Ln' equal 'Willow Breeze Dr'.
+    while len(words) > 2 and (re.fullmatch(r"\d{5}(?:-?\d{4})?", words[-1])
+                              or (re.fullmatch(r"[A-Z]{2}", words[-1]) and words[-1] not in _SUFFIXES)):
         words.pop()
     if not words:
         return None
