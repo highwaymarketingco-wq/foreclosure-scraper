@@ -98,8 +98,10 @@ while true; do
   # nothing checked in either county twice in a row: the pool is done (or a source is down); rest 6 hours
   if printf '%s\n%s\n' "$a" "$b" | grep -q "'checked': [1-9]"; then empty=0; else empty=$((empty + 1)); fi
   if [ "$empty" -ge 2 ]; then
-    echo "$(date -u +%FT%TZ) two rounds checked nothing, resting 6 h" >> "$LOG"
-    sleep 21600; empty=0
+    echo "$(date -u +%FT%TZ) two rounds checked nothing, resting up to 6 h (ends early when the re-check queue gets keys)" >> "$LOG"
+    # In 5-minute slices: keys appended to the re-check queue (scripts/feed_tax_recheck_queue.sh,
+    # after each Mac scoring pass) are picked up within minutes, not after the whole rest.
+    r=0; while [ "$r" -lt 72 ] && [ ! -s "$QUEUE" ] && [ ! -f "$STOP" ]; do sleep 300; r=$((r + 1)); done; empty=0
   else
     sleep 30
   fi
