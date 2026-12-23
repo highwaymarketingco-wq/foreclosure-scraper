@@ -1,0 +1,5017 @@
+[
+{
+"key": "addr:220 turtleback crossing dr|27516",
+"owner": "Alex Millager",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9798469100",
+"owner": "MORSE FAMILY LLC ",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:421 haven hill rd|27278",
+"owner": "D.R. Horton",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:422 copperline dr|27516",
+"owner": "Lisa Bailey",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9789396163",
+"owner": "JOLLY RAYMOND JR",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:102 cedars meadows ln|27517",
+"owner": "Kirsten Boucher",
+"reason": null
+},
+{
+"key": "addr:6 mabel watson|27516",
+"owner": "Ashland and Loren Thompson",
+"reason": null
+},
+{
+"key": "addr:411 coolidge st|27516",
+"owner": "John Birkholz",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:1009 pinhook ln|NC:orange",
+"owner": "Garman Homes, LLC",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:1014 pinhook ln|NC:orange",
+"owner": "Garman Homes, LLC",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:313 flat river run|27278",
+"owner": "D.R. Horton",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:316 flat river run|27278",
+"owner": "D.R. Horton",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:749 james j freeland memorial dr|27278",
+"owner": "D.R. Horton",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:425 haven hill rd|27278",
+"owner": "D.R. Horton",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:753 james j freeland memorial dr|27278",
+"owner": "D.R. Horton",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9883389903",
+"owner": "WILLIAMS LINWOOD",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:8326 allison rd|27231",
+"owner": "William Horner",
+"reason": null
+},
+{
+"key": "parcel:NC:orange:9869042342",
+"owner": "POPE CHARLES M ETAL",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:328 lightfoot ln|27278",
+"owner": "D.R. Horton",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:100 lightfoot ln|27278",
+"owner": "D.R. Horton",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:7127 walnut grove church rd|27243",
+"owner": "Theodore Stevens Jr",
+"reason": null
+},
+{
+"key": "addr:47 sec 3 sedgefield rev|27514",
+"owner": "Joseph and Emma Rossi",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:11 stonewall subdivision|27278",
+"owner": "Adrian Nicholas Crosby",
+"reason": null
+},
+{
+"key": "addr:2510 homestead rd|27516",
+"owner": "Patrick Nerz",
+"reason": null
+},
+{
+"key": "case:NC:orange:2637395",
+"owner": "Hoeken Design Build, LLC",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:3 remaining|27514",
+"owner": "Professional Village LLC",
+"reason": null
+},
+{
+"key": "addr:100 alabama ave|27510",
+"owner": "Andrew Chiles",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:104 alabama ave|27510",
+"owner": "PC CARR LLC",
+"reason": null
+},
+{
+"key": "parcel:NC:orange:9788916265",
+"owner": "BAUM JOSHUA",
+"reason": "deed_newer_than_parcel_record"
+},
+{
+"key": "parcel:NC:orange:9789731629",
+"owner": "GREEN HILL CONTRACTING LLC ",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9874072378",
+"owner": "SMITH LEE",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:102 barrington hill rd|27516",
+"owner": "Dena Bolton",
+"reason": null
+},
+{
+"key": "addr:lot 13 foxlair dr|27516",
+"owner": "Aaron & Jennifer Foreman",
+"reason": null
+},
+{
+"key": "addr:106 alabama ave|27510",
+"owner": "Andrew Chiles",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9835905154",
+"owner": "METCALF SANDRA F",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:1005 pinhook ln|NC:orange",
+"owner": "Garman Homes, LLC",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:2007 pollinator pl|NC:orange",
+"owner": "Garman Homes, LLC",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9879360784",
+"owner": "PAREDES JOSE MAGANA",
+"reason": "deed_newer_than_parcel_record"
+},
+{
+"key": "addr:101 glen lennox dr|27515",
+"owner": "GWENDOLYN OFFICE GLEN LENNOX LLC",
+"reason": null
+},
+{
+"key": "case:NC:orange:2635904",
+"owner": "Daniel Ricca",
+"reason": null
+},
+{
+"key": "addr:629 sugarberry rd|27514",
+"owner": "Jack Livingston",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:3240 hillcastle trl|27516",
+"owner": "Joshua Lowman",
+"reason": null
+},
+{
+"key": "addr:410 jade creek cir|27516",
+"owner": "KB Home Raleigh Durham Inc.",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:642 the preserve trl|27517",
+"owner": "The Drees Home Company",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9856058847",
+"owner": "EFLAND JOHN LINDSAY IV TRUSTEE",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:102 brookstone ct|27514",
+"owner": "Kerry & Joanne Watson",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:211 n nash sr|27278",
+"owner": "Sara Jones",
+"reason": null
+},
+{
+"key": "parcel:NC:orange:9873375858",
+"owner": "MELEGA WILLIAM V",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:115 gristmill ln|27514",
+"owner": "Valhalla Investments LLC",
+"reason": null
+},
+{
+"key": "addr:4701 brock dr|27541",
+"owner": "Giuditta Oddono",
+"reason": null
+},
+{
+"key": "addr:1021 pinhook ln|NC:orange",
+"owner": "Garman Homes, LLC",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9778486372",
+"owner": "KAMINSKI DAVID",
+"reason": "deed_newer_than_parcel_record"
+},
+{
+"key": "addr:101 stoneridge dr|27514",
+"owner": "Sarah Catherine Whalen",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:5612 hwy 86 n|27278",
+"owner": "David Terrell",
+"reason": null
+},
+{
+"key": "parcel:NC:orange:9832191231",
+"owner": "Jose Manuel Morales Cortes",
+"reason": null
+},
+{
+"key": "addr:7 story for sale condominium building consisting of 43 units and common area amenities|27516",
+"owner": "Travis Thompson",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:820 phelps rd|27278",
+"owner": "Nelly Jimemez Cruz",
+"reason": null
+},
+{
+"key": "case:NC:orange:2627175",
+"owner": "Hyrum Draughon and Mary Dodge",
+"reason": null
+},
+{
+"key": "addr:720 jade creek cir|27516",
+"owner": "KB Home Raleigh Durham Inc.",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9843405885",
+"owner": "SYKES HILDA",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:2617 nc 86 n|27278",
+"owner": "Christopher Conners",
+"reason": null
+},
+{
+"key": "addr:110 san juan|27516",
+"owner": "Brandon and Holli Gall",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9862160986",
+"owner": "BAICEANU DANIEL",
+"reason": "book_page_differs"
+},
+{
+"key": "parcel:NC:orange:9882462594",
+"owner": "Connor Rogerson & Amy Draughon",
+"reason": null
+},
+{
+"key": "addr:301 w barbee chapel rd|27514",
+"owner": "Helen Bode",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9842600226",
+"owner": "BUCK LEONARD J",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:103 lancaster dr|27517",
+"owner": "C.W. Cook",
+"reason": null
+},
+{
+"key": "parcel:NC:orange:9867119045",
+"owner": "GALLOWAY CRAIG B",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:656 cedar brook way|27516",
+"owner": "James Miller",
+"reason": null
+},
+{
+"key": "addr:920 carmichael st|27514",
+"owner": "Darrell Fulford",
+"reason": null
+},
+{
+"key": "addr:161 pinnacle dr|27516",
+"owner": "Tri Pointe Homes Holdings, Inc.",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:159 pinnacle dr|27516",
+"owner": "Tri Pointe Homes Holdings, Inc.",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:157 pinnacle dr|27516",
+"owner": "Tri Pointe Homes Holdings, Inc.",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:155 pinnacle dr|27516",
+"owner": "Tri Pointe Homes Holdings, Inc.",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:153 pinnacle dr|27516",
+"owner": "Tri Pointe Homes Holdings, Inc.",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:151 pinnacle dr|27516",
+"owner": "Tri Pointe Homes Holdings, Inc.",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:7411 rex rd|27516",
+"owner": "Michael Benkowitz",
+"reason": null
+},
+{
+"key": "addr:305 warren ct|27516",
+"owner": "Dwayne Washington",
+"reason": null
+},
+{
+"key": "addr:310 millstone dr|27278",
+"owner": "Millstone Suites LLC",
+"reason": null
+},
+{
+"key": "addr:612 tinkerbell rd|27517",
+"owner": "Shannon Atkinson",
+"reason": null
+},
+{
+"key": "addr:26202 rep terry gibb|27278",
+"owner": "Terry Gibb",
+"reason": null
+},
+{
+"key": "addr:135 perch ln|27278",
+"owner": "Kevin Currin",
+"reason": null
+},
+{
+"key": "addr:720 terry rd|27278",
+"owner": "Buildrite llc",
+"reason": null
+},
+{
+"key": "addr:3989 marklyn pl|27278",
+"owner": "Daniel Baiceanu",
+"reason": null
+},
+{
+"key": "addr:1008 pinhook ln|NC:orange",
+"owner": "Garman Homes, LLC",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:1014 nc 54 w|27516",
+"owner": "Juan bautista",
+"reason": null
+},
+{
+"key": "addr:willow ridge lot 8 block c section 3|27705",
+"owner": "Sarah Wessell and John Bley",
+"reason": null
+},
+{
+"key": "addr:2015 pollinator pl|NC:orange",
+"owner": "Garman Homes, LLC",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:2011 pollinator pl|NC:orange",
+"owner": "Garman Homes, LLC",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9899226164",
+"owner": "COLE JULIA E HRS",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:939 s third st|27302",
+"owner": "Grace Reformed Baptist Church",
+"reason": null
+},
+{
+"key": "parcel:NC:orange:9799255557",
+"owner": "KRG EASTGATE CHAPEL HILL LLC ",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:102 livingston pl|27516",
+"owner": "Julie Becker",
+"reason": null
+},
+{
+"key": "addr:111 meadowbrook dr|27514",
+"owner": "Alan Young",
+"reason": null
+},
+{
+"key": "addr:120 w corbin st|27278",
+"owner": "Lilyn Hester",
+"reason": null
+},
+{
+"key": "addr:405 westwood dr|27516",
+"owner": "Diane Kunz",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:2100 woodbury dr|27278",
+"owner": "Karl Kimball",
+"reason": null
+},
+{
+"key": "addr:609 morgan creek dr|27514",
+"owner": "Paul Hlad",
+"reason": null
+},
+{
+"key": "case:NC:orange:2607430",
+"owner": "Grayson Dare Homes, Inc.",
+"reason": null
+},
+{
+"key": "addr:320 flat river run|27278",
+"owner": "D.R. Horton",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:415 jade creek cir|27516",
+"owner": "KB Home Raleigh Durham Inc.",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:400 jade creek cir|27516",
+"owner": "KB Home Raleigh Durham Inc.",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:420 jade creek cir|27516",
+"owner": "KB Home Raleigh Durham Inc.",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:425 jade creek cir|27516",
+"owner": "KB Home Raleigh Durham Inc.",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:623 martin luther king jr blvd|27516",
+"owner": "Parker Louis, LLC",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9872123620",
+"owner": "BASMAJIAN STARR GARDNER",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:2008 pollinator pl|NC:orange",
+"owner": "Garman Homes, LLC",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:2004 pollinator pl|NC:orange",
+"owner": "Garman Homes, LLC",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:101 forest grove blvd|27516",
+"owner": "Travis Thompson",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:2100 granville towers ln|27516",
+"owner": "Granville Towers, LLC",
+"reason": null
+},
+{
+"key": "addr:5870 jackson rd|27572",
+"owner": "Gavin and Elizabeth Hicks",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:1828 martin luther king jr blvd|27514",
+"owner": "Chapel Hill North Station LLC",
+"reason": null
+},
+{
+"key": "addr:732 tinkerbell rd|27517",
+"owner": "Rosemary Haskell",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:2308 neville rd|27516",
+"owner": "Eric Donie",
+"reason": null
+},
+{
+"key": "addr:902 homestead rd|27516",
+"owner": "Parker Louis, LLC",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:6049 copper creek pl|27278",
+"owner": "Brandon James",
+"reason": null
+},
+{
+"key": "addr:2012 pollinator pl|NC:orange",
+"owner": "Garman Homes, LLC",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:9219 laurel springs dr|27516",
+"owner": "Michael Lynch",
+"reason": null
+},
+{
+"key": "addr:152 pinnacle dr|27516",
+"owner": "Tri Pointe Homes Holdings, Inc.",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:154 pinnacle dr|27516",
+"owner": "Tri Pointe Homes Holdings, Inc.",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:156 pinnacle dr|27516",
+"owner": "Tri Pointe Homes Holdings, Inc.",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:158 pinnacle dr|27516",
+"owner": "Tri Pointe Homes Holdings, Inc.",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:160 pinnacle dr|27516",
+"owner": "Tri Pointe Homes Holdings, Inc.",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:167 pinnacle dr|27516",
+"owner": "Tri Pointe Homes Holdings, Inc.",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:165 pinnacle dr|27516",
+"owner": "Tri Pointe Homes Holdings, Inc.",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:163 pinnacle dr|27516",
+"owner": "Tri Pointe Homes Holdings, Inc.",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:150 pinnacle dr|27516",
+"owner": "Tri Pointe Homes Holdings, Inc.",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:173 pinnacle dr|27516",
+"owner": "Tri Pointe Homes Holdings, Inc.",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:171 pinnacle dr|27516",
+"owner": "Tri Pointe Homes Holdings, Inc.",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:169 pinnacle dr|27516",
+"owner": "Tri Pointe Homes Holdings, Inc.",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:712 meg wag ln|27514",
+"owner": "Stephen & Chloe West",
+"reason": null
+},
+{
+"key": "addr:429 haven hill rd|27278",
+"owner": "D.R. Horton",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:207 flemington rd|27517",
+"owner": "Church of the Holy Family",
+"reason": null
+},
+{
+"key": "addr:300 village center dr|27516",
+"owner": "NR Edge MOB Property Owner LLC",
+"reason": null
+},
+{
+"key": "addr:lot 8 magpie ln|27278",
+"owner": "Robuck Homes Triangle, LLC",
+"reason": null
+},
+{
+"key": "addr:540 jade creek cir|27516",
+"owner": "KB Home Raleigh Durham Inc.",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9853423367",
+"owner": "HENDRY DOUGLAS R",
+"reason": null
+},
+{
+"key": "addr:928 pinehurst dr|27517",
+"owner": "Megan Duff",
+"reason": null
+},
+{
+"key": "parcel:NC:orange:9880426115",
+"owner": "SQUIRE TWO PROPERTIES LLC ",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:2003 pollinator pl|NC:orange",
+"owner": "Garman Homes, LLC",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9875911768",
+"owner": "MCSHANE JAMES A",
+"reason": "deed_newer_than_parcel_record"
+},
+{
+"key": "addr:5915 martin hills ln|27278",
+"owner": "JAM 1, LLC",
+"reason": null
+},
+{
+"key": "addr:300 barclay rd|27514",
+"owner": "NELC Properties",
+"reason": null
+},
+{
+"key": "addr:218 kinsale dr|27517",
+"owner": "Heather Bateman",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:2200 homestead rd|27516",
+"owner": "CASA",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:6 the oaks subdivision|27517",
+"owner": "Arick Levine",
+"reason": null
+},
+{
+"key": "addr:246 rockford ln|27516",
+"owner": "Hearthstone Luxury Homes, LLC",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:18 stonewall subdivision|27278",
+"owner": "Clyde Hance",
+"reason": null
+},
+{
+"key": "addr:214 spring ln|27514",
+"owner": "Brent Shields",
+"reason": null
+},
+{
+"key": "addr:6103 montgomery estates rd|27278",
+"owner": "Brian Diaz",
+"reason": null
+},
+{
+"key": "addr:609 caswell rd|27251",
+"owner": "John Padilla",
+"reason": null
+},
+{
+"key": "addr:321 erwin rd|27514",
+"owner": "Hoeken Design Build, LLC",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:555 jade creek cir|27516",
+"owner": "KB Home Raleigh Durham Inc.",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:7918 dairy ridge rd|27302",
+"owner": "Corey Freeman",
+"reason": null
+},
+{
+"key": "addr:216 silver creek trl|27514",
+"owner": "Kindall Palmer",
+"reason": null
+},
+{
+"key": "addr:190 clementine way|27516",
+"owner": "Griffith Capital, LLC",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:308 n english ln|27278",
+"owner": "Stephen Fegley",
+"reason": null
+},
+{
+"key": "addr:406 w margaret ln|27278",
+"owner": "Daniel Johnson",
+"reason": null
+},
+{
+"key": "addr:104 autumn ln|27516",
+"owner": "Hee Soo Russell",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:7008 bowater crossing|27278",
+"owner": "David Pearsall",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:142 clementine way|27516",
+"owner": "Griffith Capital, LLC",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:5730 buckhorn rd|27243",
+"owner": "Lynne Millies",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:lot 172 fox hill farm dr|27278",
+"owner": "Esequiel Espitia",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:1916 pollinator pl|NC:orange",
+"owner": "Garman Homes, LLC",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:309 rhododendron dr|27517",
+"owner": "Jessica Rose",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9821241315",
+"owner": "HARWARD EDWARD RANDY JR",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:300 manor ridge|27510",
+"owner": "Michael Albritton",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:105 thru 107|27516",
+"owner": "Lisa Bailey",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:400 kipling ln|27516",
+"owner": "Tri Pointe Homes Holdings, Inc.",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:402 kipling ln|27516",
+"owner": "Tri Pointe Homes Holdings, Inc.",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:406 kipling ln|27516",
+"owner": "Tri Pointe Homes Holdings, Inc.",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:404 kipling ln|27516",
+"owner": "Tri Pointe Homes Holdings, Inc.",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:412 kipling ln|27516",
+"owner": "Tri Pointe Homes Holdings, Inc.",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:414 kipling ln|27516",
+"owner": "Tri Pointe Homes Holdings, Inc.",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:408 kipling ln|27516",
+"owner": "Tri Pointe Homes Holdings, Inc.",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:410 kipling ln|27516",
+"owner": "Tri Pointe Homes Holdings, Inc.",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:321 hoover rd|27302",
+"owner": "Lilly Scott & Michael Tucker",
+"reason": null
+},
+{
+"key": "addr:251 oak summit pl|27516",
+"owner": "Tri Pointe Homes Holdings, Inc.",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:259 oak summit pl|27516",
+"owner": "Tri Pointe Homes Holdings, Inc.",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:257 oak summit pl|27516",
+"owner": "Tri Pointe Homes Holdings, Inc.",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:255 oak summit pl|27516",
+"owner": "Tri Pointe Homes Holdings, Inc.",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:253 oak summit pl|27516",
+"owner": "Tri Pointe Homes Holdings, Inc.",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:33 n cir dr|27516",
+"owner": "Michael Sullivan",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:207 glenhaven dr|27515",
+"owner": "David Richardson",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:400 jones ferry rd|27510",
+"owner": "OWASA",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:606 emory dr|27517",
+"owner": "Emily Peiffer",
+"reason": null
+},
+{
+"key": "addr:1915 pollinator pl|NC:orange",
+"owner": "Garman Homes, LLC",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9864978447",
+"owner": "MARTINSON CHARLES F",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:420 ridgefield rd|27517",
+"owner": "Patrick Morgan",
+"reason": null
+},
+{
+"key": "case:NC:orange:2572300",
+"owner": "Hearthstone Luxury Homes, LLC",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:1502 ephesus church rd|27517",
+"owner": "Jesse Beatty",
+"reason": null
+},
+{
+"key": "addr:227 abbot pl|27516",
+"owner": "Holly Diggs",
+"reason": null
+},
+{
+"key": "addr:329 erwin rd|27514",
+"owner": "Hoeken Design Build, LLC",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:134 cedar hills cir|27514",
+"owner": "Margaret Olsen",
+"reason": null
+},
+{
+"key": "case:NC:orange:2569269",
+"owner": "Douglas Hill",
+"reason": null
+},
+{
+"key": "addr:5817 kiger rd|27572",
+"owner": "Dana Massey",
+"reason": null
+},
+{
+"key": "addr:315 flat river run|27278",
+"owner": "D.R. Horton",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:757 james j freeland memorial dr|27278",
+"owner": "D.R. Horton",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:761 james j freeland memorial dr|27278",
+"owner": "D.R. Horton",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:513 locust rd|27278",
+"owner": "Gerson Morales",
+"reason": null
+},
+{
+"key": "addr:509 locust rd|27278",
+"owner": "Oliver Morales",
+"reason": null
+},
+{
+"key": "addr:9660 la mesa ln|27583",
+"owner": "Dustin Mahorney",
+"reason": null
+},
+{
+"key": "addr:1303 ferguson rd|27516",
+"owner": "Anthony Ventress",
+"reason": null
+},
+{
+"key": "addr:137 tupelo junction ph 3|NC:orange",
+"owner": "Garman Homes, LLC",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:7609 justin pl|27514",
+"owner": "Donna Benjamin",
+"reason": null
+},
+{
+"key": "addr:6506 moinear ln|27514",
+"owner": "Mindy Shamp",
+"reason": null
+},
+{
+"key": "addr:116 weaver mine trl|27517",
+"owner": "MILLER CUSTOM PROPERTIES LLC",
+"reason": null
+},
+{
+"key": "addr:104 pond hawk path|27278",
+"owner": "D.R. Horton",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:104 lightfoot ln|27278",
+"owner": "D.R. Horton",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:100 pond hawk path|27278",
+"owner": "D.R. Horton",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:1106 burning tree dr|27516",
+"owner": "Lauren Hornor",
+"reason": null
+},
+{
+"key": "parcel:NC:orange:9876071038",
+"owner": "KENYON DANA MASON",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:408 oak ave|27510",
+"owner": "Tricia Mesigian",
+"reason": null
+},
+{
+"key": "addr:501 hampton pointe b|27278",
+"owner": "Wal-Mart Real Estate Business Trust",
+"reason": null
+},
+{
+"key": "addr:lot 1 - shadyside ct|27278",
+"owner": "Hoeken Design Build, LLC",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:1100 granville towers ln|27514",
+"owner": "Michael Clark",
+"reason": null
+},
+{
+"key": "addr:105 riverbirch point|27510",
+"owner": "Paula Carr",
+"reason": null
+},
+{
+"key": "addr:565 jade creek cir|27516",
+"owner": "KB Home Raleigh Durham Inc.",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:98 stoneridge pl|27514",
+"owner": "Christopher Cox",
+"reason": null
+},
+{
+"key": "addr:136 tupelo junction ph 3|NC:orange",
+"owner": "Garman Homes, LLC",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9757242668",
+"owner": "CAMPBELL, JOHN M ETAL",
+"reason": null
+},
+{
+"key": "parcel:NC:orange:9871165630",
+"owner": "SOLOWAY GARETH A TRUSTEE",
+"reason": "deed_newer_than_parcel_record"
+},
+{
+"key": "addr:46 matilda pl|27516",
+"owner": "Griffith Capital, LLC",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:100 birchcrest pl|27516",
+"owner": "Elizabeth Wilkes",
+"reason": null
+},
+{
+"key": "addr:134 blanche way|27514",
+"owner": "Habitat for Humanity of Orange county, NC INC",
+"reason": null
+},
+{
+"key": "addr:102 laurel hill rd|27516",
+"owner": "Aaron and Mary Gard",
+"reason": null
+},
+{
+"key": "addr:132 blanche way|27514",
+"owner": "Habitat for Humanity of Orange county, NC INC",
+"reason": null
+},
+{
+"key": "addr:408 w corbin st|27278",
+"owner": "ANKIM LLC",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:101 ukiah ln|27514",
+"owner": "Joyce & James Snapper",
+"reason": null
+},
+{
+"key": "addr:108 graylyn dr|27516",
+"owner": "Aaron Westrick",
+"reason": null
+},
+{
+"key": "addr:128 blanche way|27514",
+"owner": "Habitat for Humanity of Orange county, NC INC",
+"reason": null
+},
+{
+"key": "addr:1969 dairyland rd|27516",
+"owner": "Ryan Bush",
+"reason": null
+},
+{
+"key": "addr:6784 bradshaw farm rd|27243",
+"owner": "Robert Pritchard",
+"reason": null
+},
+{
+"key": "addr:10 pine st|27516",
+"owner": "John Birkholz",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:119 jones ave|27278",
+"owner": "David Pierce",
+"reason": null
+},
+{
+"key": "addr:5 knob hill|27278",
+"owner": "Darcie Dearth & Ahmad Eied",
+"reason": null
+},
+{
+"key": "addr:103 blue granite ct|27514",
+"owner": "Paula Greeno",
+"reason": null
+},
+{
+"key": "addr:330 s church st|27278",
+"owner": "Tri-Arc Food Systems Inc",
+"reason": null
+},
+{
+"key": "case:NC:orange:2685492",
+"owner": "Manuel Lucero",
+"reason": null
+},
+{
+"key": "addr:116 stoneridge dr|27514",
+"owner": "Monte Sorgi",
+"reason": null
+},
+{
+"key": "addr:617 old school rd|27516",
+"owner": "Michael & Cheryl Cureton",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:2 land development bluffberry way|27278",
+"owner": "D.R. Horton",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:3061 efland cedar grove rd|27243",
+"owner": "Chris Smith",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:1008 panther ct|27278",
+"owner": "Windwood Services 2 LLC",
+"reason": null
+},
+{
+"key": "parcel:NC:orange:9885261474",
+"owner": "ROMERO ALEJANDRA GONZALEZ",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:8550 seawell school rd|27516",
+"owner": "Richard OBrien",
+"reason": null
+},
+{
+"key": "addr:6710 hebron church rd|27302",
+"owner": "William Phelan",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:2591 buckquarter farm rd|27278",
+"owner": "John Bourlon",
+"reason": null
+},
+{
+"key": "addr:235 jade creek cir|27516",
+"owner": "KB Home Raleigh Durham Inc.",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:245 jade creek cir|27516",
+"owner": "KB Home Raleigh Durham Inc.",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:445 jade creek cir|27516",
+"owner": "KB Home Raleigh Durham Inc.",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:726 williams cir|27516",
+"owner": "Eric Schoor",
+"reason": null
+},
+{
+"key": "addr:818 oasis dr|27516",
+"owner": "Scott Kross",
+"reason": null
+},
+{
+"key": "addr:591 carr store rd|27231",
+"owner": "Joshua Wiggins",
+"reason": null
+},
+{
+"key": "parcel:NC:orange:9779260123",
+"owner": "WALKER STEVEN G",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:505 eno st|27278",
+"owner": "Michael Howard",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:109 ledge ln|27514",
+"owner": "Edwin Poston",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:6056 w ten rd|27302",
+"owner": "Buckhorn I Mebane Property Owner, LLC",
+"reason": null
+},
+{
+"key": "addr:1712 legion rd|27517",
+"owner": "Longleaf Trace, LLC",
+"reason": null
+},
+{
+"key": "addr:507 dogwood dr|27516",
+"owner": "Judith Patterson",
+"reason": null
+},
+{
+"key": "addr:111 ridge ln|27514",
+"owner": "Ryan Smith",
+"reason": null
+},
+{
+"key": "addr:85680 carrboro pl|27510",
+"owner": "Jose Linares",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:100 s hillsborough ave|27278",
+"owner": "Kent Phelps",
+"reason": null
+},
+{
+"key": "addr:609 oakwood st|27302",
+"owner": "Royalcrest Builders, LLC",
+"reason": null
+},
+{
+"key": "addr:288 s eleventh st|27302",
+"owner": "Royalcrest Builders, LLC",
+"reason": null
+},
+{
+"key": "addr:284 s eleventh st|27302",
+"owner": "Royalcrest Builders, LLC",
+"reason": null
+},
+{
+"key": "addr:270 s eleventh st|27302",
+"owner": "Royalcrest Builders, LLC",
+"reason": null
+},
+{
+"key": "addr:266 s eleventh|27302",
+"owner": "Royalcrest Builders, LLC",
+"reason": null
+},
+{
+"key": "addr:262 s eleventh st|27302",
+"owner": "Royalcrest Builders, LLC",
+"reason": null
+},
+{
+"key": "addr:804 tinkerbell rd|27517",
+"owner": "Niels Lameijer",
+"reason": null
+},
+{
+"key": "addr:219 glenhill ln|27514",
+"owner": "Kelsey Brinkley",
+"reason": null
+},
+{
+"key": "addr:308 flat river fun|27278",
+"owner": "D.R. Horton",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:309 flat river run|27278",
+"owner": "D.R. Horton",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:312 flat river run|27278",
+"owner": "D.R. Horton",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:100 sea trl st|27278",
+"owner": "D.R. Horton",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:300 lightfoot ln|27278",
+"owner": "D.R. Horton",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:705 james j freeland memorial dr|27278",
+"owner": "D.R. Horton",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:104 sea trl st|27278",
+"owner": "D.R. Horton",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:205 glade st|27517",
+"owner": "Paul Haenke & Diana Alame",
+"reason": null
+},
+{
+"key": "addr:2 w university dr|27516",
+"owner": "Andrew Chen",
+"reason": null
+},
+{
+"key": "addr:1233 highland loop|27278",
+"owner": "Angela Wright",
+"reason": null
+},
+{
+"key": "parcel:NC:orange:0809010181",
+"owner": "MOORE FRANK W JR",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:2823 butler rd|27516",
+"owner": "Tom Tucker",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:500 walnut hill dr|27278",
+"owner": "Stacy Bledsoe",
+"reason": null
+},
+{
+"key": "addr:435 jade creek cir|27516",
+"owner": "KB Home Raleigh Durham Inc.",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:1701 nc hwy|27278",
+"owner": "GWC District Residential NC SPE, LLC",
+"reason": null
+},
+{
+"key": "addr:1026 pinhook ln|NC:orange",
+"owner": "Garman Homes, LLC",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:201 simpson st|27510",
+"owner": "Kevin Routhieaux",
+"reason": null
+},
+{
+"key": "addr:2580 shadetree rd|27278",
+"owner": "Frances Criffield",
+"reason": null
+},
+{
+"key": "addr:1516 e franklin st|27514",
+"owner": "ROIB RTP LLC",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9875637746",
+"owner": "EASTERLING FINE HOMES 2 LLC ",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:405 thomas burke dr|27278",
+"owner": "CR Heritage Communities, LLC",
+"reason": null
+},
+{
+"key": "addr:175 pinnacle dr|27516",
+"owner": "Tri Pointe Homes Holdings, Inc.",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:183 pinnacle dr|27516",
+"owner": "Tri Pointe Homes Holdings, Inc.",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:177 pinnacle dr|27516",
+"owner": "Tri Pointe Homes Holdings, Inc.",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:179 pinnacle dr|27516",
+"owner": "Tri Pointe Homes Holdings, Inc.",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:181 pinnacle dr|27516",
+"owner": "Tri Pointe Homes Holdings, Inc.",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:205 aurora rd|27278",
+"owner": "Michael Serfin",
+"reason": null
+},
+{
+"key": "parcel:NC:orange:9838286263",
+"owner": "THOMPSON ADDIE M B HEIRS",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9878632113l1",
+"owner": "PEARSON, WILLIAM L",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9865438921",
+"owner": "RAINEY, GILES HRS",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9861591263",
+"owner": "MONTGOMERY, C EUGENE",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9882942196",
+"owner": "SHACKELFORD, M L",
+"reason": null
+},
+{
+"key": "parcel:NC:orange:9829650213",
+"owner": "PARKER, DAVID ANTHONY",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9748494536",
+"owner": "UNKNOWN",
+"reason": null
+},
+{
+"key": "parcel:NC:orange:9836902119",
+"owner": "WALTON ACQUISITIONS LLC",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9892467888l1",
+"owner": "CLEMENTS, WYATT W JR",
+"reason": null
+},
+{
+"key": "parcel:NC:orange:9865432364",
+"owner": "MAYO JAMES W HRS ET AL",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9844766443",
+"owner": "COLEMAN, ALPHONZO",
+"reason": null
+},
+{
+"key": "parcel:NC:orange:9860471155",
+"owner": "CHAMBLE, PEGGIE H",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9858838475",
+"owner": "JONES, DANNY R",
+"reason": null
+},
+{
+"key": "parcel:NC:orange:9835133733l1",
+"owner": "LLOYD, JOHNNIE A",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9882740893l1",
+"owner": "CARDEN, MYRTLE M",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9854084252",
+"owner": "YOUNG, HAROLD E JR ET AL",
+"reason": null
+},
+{
+"key": "parcel:NC:orange:9880341963l7",
+"owner": "GARNER, JOHN",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:0806249638l2",
+"owner": "CATES, HELEN J",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9845204155",
+"owner": "ALBRIGHT, JAMES T",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9865621043",
+"owner": "BROOKS, CHARLES ETAL",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9867806829",
+"owner": "PEACE, MICHAEL JR",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9769070845l1",
+"owner": "OLIVER, ANNIE D",
+"reason": null
+},
+{
+"key": "parcel:NC:orange:9880933317",
+"owner": "PREFERRED PROPERTIES OF CHAPEL HILL INC",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9799774048",
+"owner": "TITLE X CORP",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9728798924l1",
+"owner": "COOK, JAMES",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9873402548",
+"owner": "WOODSEDGE PROPERTIES, LLC",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9758592417",
+"owner": "FARRINGTON, STANLEY WARREN",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9868777131",
+"owner": "TORAIN, MYRTLE HRS",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9844561498",
+"owner": "ALLISON, MARVIN HRS",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9837274087l1",
+"owner": "SHIELDS, TAMMY JANE",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9759972307l2",
+"owner": "PARKS, ROBERT EDELIN",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9868142090",
+"owner": "LATTA, JAMES T",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9872398582",
+"owner": "WOODSEDGE PROPERTIES LLC",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9739118280",
+"owner": "COX, TONA MARIE",
+"reason": "book_page_differs"
+},
+{
+"key": "parcel:NC:orange:9835649719",
+"owner": "VINCENT, KIMBERLY A",
+"reason": "book_page_differs"
+},
+{
+"key": "parcel:NC:orange:9882757179l1",
+"owner": "CARDEN, MYRTLE M",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9787217388l1",
+"owner": "DAVIS, WILLIE MAE",
+"reason": null
+},
+{
+"key": "parcel:NC:orange:9844586440",
+"owner": "COBB, ANTHONY EDWARD ET AL",
+"reason": null
+},
+{
+"key": "parcel:NC:orange:9865812306",
+"owner": "TRI CITY CONSTRUCTION LLC",
+"reason": null
+},
+{
+"key": "parcel:NC:orange:9825751803",
+"owner": "ALTO ASSET COMPANY 2 LLC",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9749919070",
+"owner": "BURCH, CLAUDEAN A",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9835830619",
+"owner": "WALLER, BETTY ETAL",
+"reason": "book_page_differs"
+},
+{
+"key": "parcel:NC:orange:9757386706",
+"owner": "PENNIX EVA L HRS",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9757284762",
+"owner": "PENNIX EVA L HRS",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9855663175l1",
+"owner": "KING, CHARLES L",
+"reason": null
+},
+{
+"key": "parcel:NC:orange:9865515863",
+"owner": "MILES, AKIL DONTE",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9896745818",
+"owner": "HALLIN, CHRISTER",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9868677491",
+"owner": "WADE, ANDREW M ETAL",
+"reason": null
+},
+{
+"key": "parcel:NC:orange:9825605624",
+"owner": "COLLINS, AGNES M HRS",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9874280182",
+"owner": "WOODS K CHARLES TRUSTEE",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9865801551",
+"owner": "DELON, KENNETH",
+"reason": null
+},
+{
+"key": "parcel:NC:orange:9874668474",
+"owner": "KNIGHT, RANDY A",
+"reason": null
+},
+{
+"key": "parcel:NC:orange:9865425766",
+"owner": "WELLS, ANGELA M",
+"reason": "book_page_differs"
+},
+{
+"key": "parcel:NC:orange:9767681261",
+"owner": "HOLMAN, DELIA",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9789284692",
+"owner": "JOHNSON, FAYE",
+"reason": null
+},
+{
+"key": "parcel:NC:orange:9860405659",
+"owner": "JONES, JOHN L",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9769109954",
+"owner": "JONES, GEORGE E TRUSTEE",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9749902858",
+"owner": "BURCH, CLAUDEAN A",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9749910300",
+"owner": "BURCH, CLAUDEAN A",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9866542371",
+"owner": "CRAWFORD, MARY W",
+"reason": null
+},
+{
+"key": "parcel:NC:orange:9835640796",
+"owner": "CRISP, BENNY HRS",
+"reason": null
+},
+{
+"key": "parcel:NC:orange:9884407023",
+"owner": "DURHAM FANNIE FRANCES HRS",
+"reason": null
+},
+{
+"key": "parcel:NC:orange:9834401465",
+"owner": "HURLEY, JACK LEONARD JR",
+"reason": null
+},
+{
+"key": "parcel:NC:orange:9865819897",
+"owner": "NICHOLS, ARTHUR HRS",
+"reason": null
+},
+{
+"key": "parcel:NC:orange:9836017738",
+"owner": "RILEY GARY RUSSELL JR",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9788059403",
+"owner": "WILLIAMS, CYNTHIA FAYE",
+"reason": null
+},
+{
+"key": "parcel:NC:orange:9778388931",
+"owner": "HARRIS, JULIAMAE RUTLEDGE",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9891560765",
+"owner": "ROBBINS, JAMES W II",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9749177125",
+"owner": "GOULD, TRACY A",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9825463384",
+"owner": "POOLE, BETTY D",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9873760161",
+"owner": "WHITE, LARRY WILLIAM JR",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9778466466014",
+"owner": "JOHNSON, FAYE R HRS",
+"reason": null
+},
+{
+"key": "parcel:NC:orange:9858672939",
+"owner": "DABBS RANDY LEE",
+"reason": null
+},
+{
+"key": "parcel:NC:orange:9844576528",
+"owner": "MCADOO, NORA",
+"reason": null
+},
+{
+"key": "parcel:NC:orange:9768055184",
+"owner": "FARRAR, DARRYLE",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9836462940",
+"owner": "FLORENCE, SHEILA",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9768411726",
+"owner": "DEGRAFFENREID, JAMES H JR ETAL",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9835810031",
+"owner": "MILLER, DANNY R",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9835318238",
+"owner": "DINKINS, MARY A",
+"reason": null
+},
+{
+"key": "parcel:NC:orange:9832824043",
+"owner": "BENJES, THOMAS M",
+"reason": null
+},
+{
+"key": "parcel:NC:orange:9855568014",
+"owner": "DEAN, JAMES LYNN",
+"reason": null
+},
+{
+"key": "parcel:NC:orange:9836458971",
+"owner": "WHITE, CLIFTON ET AL",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9858923337",
+"owner": "TERRELL, ANNE HRS",
+"reason": null
+},
+{
+"key": "parcel:NC:orange:9868232256",
+"owner": "COLLINS, BETSY",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9868232479",
+"owner": "COLLINS, BETSY",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9767672977",
+"owner": "HOLMAN, DELIA",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9767579829",
+"owner": "HOLMAN, DELIA",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9767574795",
+"owner": "HOLMAN, DELIA",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9990143148",
+"owner": "HICKS, MARK ALLEN JR",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9789380234",
+"owner": "JOHNSON, FAYE",
+"reason": null
+},
+{
+"key": "parcel:NC:orange:9838577825",
+"owner": "CORBETT, WALLACE JR ETAL",
+"reason": null
+},
+{
+"key": "parcel:NC:orange:9892289200",
+"owner": "EVERY, FAITH M",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9868122909",
+"owner": "LONG, STEVEN F ET AL",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9864853006",
+"owner": "MITCHELL, SANDRA K",
+"reason": "book_page_differs"
+},
+{
+"key": "parcel:NC:orange:9866086248",
+"owner": "HESTER, MOLLIE BELL WHITE HRS",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9867610937",
+"owner": "JOHNSON, THEODORE R ETAL",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9930604540",
+"owner": "BROWN, JOHN THOMAS HRS",
+"reason": null
+},
+{
+"key": "parcel:NC:orange:9880312307",
+"owner": "MCPEAK KENNETH O TRUSTEE",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9866276153",
+"owner": "BROOKS, BETTY W",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9866176415",
+"owner": "BROOKS, BETTY W",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9787836185",
+"owner": "HUNDLEY, LAURA L",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9823726475",
+"owner": "MCCABE, LAURA W HRS",
+"reason": null
+},
+{
+"key": "parcel:NC:orange:9788186904",
+"owner": "EDWIN L CALDWELL III LLC",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9822916257",
+"owner": "WILLIAMS, ALMA G",
+"reason": null
+},
+{
+"key": "parcel:NC:orange:9891581841",
+"owner": "JOHNSON, HAROLD G",
+"reason": null
+},
+{
+"key": "parcel:NC:orange:9825457187",
+"owner": "GALLAGHER, DIANE P",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9789797460",
+"owner": "THOMPSON, WILLIAM M HRS",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9769076503l1",
+"owner": "FARRAR, ANDREW",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9749711187",
+"owner": "MAYSE, BRIAN MONROE HRS",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9788164155",
+"owner": "DDIC PRODUCTIONS LLC",
+"reason": "book_page_differs"
+},
+{
+"key": "parcel:NC:orange:9788164172",
+"owner": "DDIC PRODUCTIONS LLC",
+"reason": "book_page_differs"
+},
+{
+"key": "parcel:NC:orange:0805650864",
+"owner": "BYRD, MARCENE B",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9883187218",
+"owner": "BRYANT, STEPHEN GARY JR",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9768063186",
+"owner": "ALSTON, BRENDA",
+"reason": "book_page_differs"
+},
+{
+"key": "parcel:NC:orange:9835164336",
+"owner": "MACE, CARL J",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9834830026",
+"owner": "HURLEY, JACK LEONARD JR ET AL",
+"reason": null
+},
+{
+"key": "parcel:NC:orange:9834635481",
+"owner": "HURLEY, JACK LEONARD JR ET AL",
+"reason": null
+},
+{
+"key": "parcel:NC:orange:9875601337",
+"owner": "WILLIAMS, ELIZABETH HRS",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9822227024",
+"owner": "MARTIN, PEARL H HRS",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9885597628",
+"owner": "VOSBURG, ANN M",
+"reason": null
+},
+{
+"key": "parcel:NC:orange:9845373200",
+"owner": "BERRY, SHERYLDEAN B",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9869760700",
+"owner": "LUNSFORD, H DILLON JR",
+"reason": "deed_newer_than_parcel_record"
+},
+{
+"key": "parcel:NC:orange:9788093581",
+"owner": "JACOBS, HIAWATHA HRS",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9788094564",
+"owner": "JACOBS, HIAWATHA H HRS",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9836259004",
+"owner": "BANE, TERRENCE ANDREW",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9874255854",
+"owner": "BROWN, PAUL W",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9865526202",
+"owner": "WADE, CHARLES C ETAL",
+"reason": null
+},
+{
+"key": "parcel:NC:orange:9799689198",
+"owner": "RUDRA PROPERTIES LLC",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9778839117",
+"owner": "SANFORD, RUTHENA HRS",
+"reason": null
+},
+{
+"key": "parcel:NC:orange:9892730743",
+"owner": "LOMAN, LINDA SWEATMAN",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9835857382",
+"owner": "OVERBEY, MICHAEL S",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9787228268",
+"owner": "SPARROW, WILLIAM S",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:0809253035",
+"owner": "SMITH, MELANIE M",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9847273729",
+"owner": "POOLE, HARRY LEE DAVID",
+"reason": "book_page_differs"
+},
+{
+"key": "parcel:NC:orange:9867926387",
+"owner": "PEARLEY, WILLIAM A",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9833485198",
+"owner": "CENTRAL BAPTIST CHURCH OF EFLAND",
+"reason": "book_page_differs"
+},
+{
+"key": "parcel:NC:orange:9873758359",
+"owner": "RAY, KENNETH B",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9787831451",
+"owner": "HUNDLEY, SHAUN R",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9864873836",
+"owner": "JOHNSON, MATTIE HRS",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9837751786",
+"owner": "PINNIX, RANDOLPH A",
+"reason": "book_page_differs"
+},
+{
+"key": "parcel:NC:orange:0803324967",
+"owner": "MIC HOLDING LLC",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9990204905",
+"owner": "CRABTREE, JEFFREY CARL",
+"reason": "book_page_differs"
+},
+{
+"key": "parcel:NC:orange:9825389467",
+"owner": "BOSS, BROOKE NICOLE",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9881062044",
+"owner": "TURNER, DAVID E",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9893214750l33",
+"owner": "ROSS, LINDA",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9779229635",
+"owner": "DONLEY CARRIE LYNN",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9854272077l6",
+"owner": "RODRIGUEZ, ALEX",
+"reason": null
+},
+{
+"key": "parcel:NC:orange:9920900132",
+"owner": "JOHNSON, SUSAN BYRD",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9834386851",
+"owner": "THOMPSON, ANITA M ETAL",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9865704803",
+"owner": "COMPTON REBECCA K ET AL",
+"reason": null
+},
+{
+"key": "parcel:NC:orange:9865625442",
+"owner": "MORTON, CALLIE HRS",
+"reason": null
+},
+{
+"key": "parcel:NC:orange:9835428342",
+"owner": "EVANS, DONNA M ET AL",
+"reason": null
+},
+{
+"key": "parcel:NC:orange:9778836166",
+"owner": "WILSON, JOYCE L",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9778949640",
+"owner": "BALDWIN SCOTT GROUP LLC",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9865622476",
+"owner": "MCPHERSON, PATRICIA J",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9865623445",
+"owner": "MCPHERSON, PATRICIA J",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9865623485",
+"owner": "MCPHERSON, PATRICIA J",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9870349696",
+"owner": "ALLEN, MICHAEL A ET AL",
+"reason": null
+},
+{
+"key": "parcel:NC:orange:9870441657",
+"owner": "ALLEN, MICHAEL A ET AL",
+"reason": null
+},
+{
+"key": "parcel:NC:orange:9759475283",
+"owner": "COLLAZO, RAMON",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9865712181",
+"owner": "UNKNOWN",
+"reason": null
+},
+{
+"key": "parcel:NC:orange:9864673844",
+"owner": "WHITTED, LESLIE MAUREEN",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9768588428",
+"owner": "MITCHELL, JOHN ELCE JR",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:0809569935",
+"owner": "NEW BETHEL UNITED METHODIST CHURCH",
+"reason": null
+},
+{
+"key": "parcel:NC:orange:9864569307",
+"owner": "GRADY, TIMOTHY LEE HRS",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9893574925",
+"owner": "JOHNSON, JOSEPH M HRS",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9799844415",
+"owner": "REYES, SANTOS GUADALUPE MEJIA",
+"reason": "book_page_differs"
+},
+{
+"key": "parcel:NC:orange:9865517514",
+"owner": "WHITTED, TRACY DENISE",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9769109078",
+"owner": "ALSTON, GREGORY C HRS",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9758784464",
+"owner": "BYNUM, SHELBY YVONNE",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9778947925",
+"owner": "PAGE, YVONNE W",
+"reason": null
+},
+{
+"key": "parcel:NC:orange:9866450638",
+"owner": "TORAIN, ANNIE FRANCES ET AL",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9758784886",
+"owner": "BYNUM, PHYLLIS J",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9769102570",
+"owner": "PARRISH, PRINCESS P HRS",
+"reason": null
+},
+{
+"key": "parcel:NC:orange:9835315156",
+"owner": "COOK, ROY",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9840206649",
+"owner": "DOTSON, MYRA M",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9874092177",
+"owner": "TERRELL, ANNE HRS",
+"reason": null
+},
+{
+"key": "parcel:NC:orange:9788806234",
+"owner": "LEACH HANNAH RYERSON TRUSTEE",
+"reason": null
+},
+{
+"key": "parcel:NC:orange:9865615972",
+"owner": "BATES, KATHLEEN",
+"reason": "book_page_differs"
+},
+{
+"key": "parcel:NC:orange:9865615893",
+"owner": "BATES, KATHLEEN",
+"reason": "book_page_differs"
+},
+{
+"key": "parcel:NC:orange:9864788571",
+"owner": "THOMPSON PRISCILLA TRUSTEE",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9778456797",
+"owner": "JOHNSON, ANGELA VERONICA",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9788805693",
+"owner": "HUNT WILLIAM LANIER HRS",
+"reason": null
+},
+{
+"key": "parcel:NC:orange:9885344432",
+"owner": "FOX HILL FARM LLC",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9821167125",
+"owner": "MORROW, HUBERT",
+"reason": null
+},
+{
+"key": "parcel:NC:orange:9870635517l1",
+"owner": "BURNETTE, CHARLES LEE",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9888960494l2",
+"owner": "WALKER, SUSAN G",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9841885823",
+"owner": "UNKNOWN",
+"reason": null
+},
+{
+"key": "parcel:NC:orange:9759003859",
+"owner": "MARTIN, SUSAN H",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9759936740",
+"owner": "PARRISH, MELVIN ET AL",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9759957657",
+"owner": "PARRISH, MELVIN ET AL",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9759952808",
+"owner": "PARRISH, MELVIN ET AL",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9847389380",
+"owner": "COVINGTON, CLASTINE POOLE",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9759014503",
+"owner": "MARTIN SUSAN H",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9874626398l1",
+"owner": "MANGUM, TERRY",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9845373200l1",
+"owner": "BRADSHER, HAROLD D",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9864689307",
+"owner": "MCPHERSON WILLIAM E JR TRUSTEE",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9799166422",
+"owner": "DALEY, H MARK JR ETAL",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9789606415",
+"owner": "HILL, MILDRED CHERRY HRS",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9831542295",
+"owner": "OWENS, JOE HRS",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9836469190",
+"owner": "WHITE, CLIFTON ET AL",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9777958483011",
+"owner": "DOMEYKO, JANINA",
+"reason": null
+},
+{
+"key": "parcel:NC:orange:9878890793l2",
+"owner": "LONG, EDGAR CHARLES",
+"reason": null
+},
+{
+"key": "parcel:NC:orange:9864616066l1",
+"owner": "STUART, TERESA A",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9768063075",
+"owner": "FEARRINGTON, KELVIN K",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9877435069",
+"owner": "RICHMOND, NANNIE L MCADAMS ET AL",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9866740730",
+"owner": "WHITTED, JAMES A",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9758309507",
+"owner": "CLARK, MONTY S",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9769171618l2",
+"owner": "WILLIAMS, EDDIE",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9837382271",
+"owner": "RAY, TAMMY J",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9759978685l1",
+"owner": "OLIVER, ANNIE D",
+"reason": null
+},
+{
+"key": "parcel:NC:orange:9747980589l58",
+"owner": "KLEIN, WILLIAM",
+"reason": null
+},
+{
+"key": "parcel:NC:orange:9871873305",
+"owner": "TAPP, HOMER HRS",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9836257402",
+"owner": "WADE, RANDY",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:0803327185",
+"owner": "POOLE, BETTY J",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9866602982",
+"owner": "WILKINS RANDY EDWARD II",
+"reason": null
+},
+{
+"key": "parcel:NC:orange:9873754481",
+"owner": "RAY, KENNETH B",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:0807530880",
+"owner": "MILLER, REBECCA JOY MILES",
+"reason": null
+},
+{
+"key": "parcel:NC:orange:9778425554",
+"owner": "TENNIS CLUB ESTATES ASSOCIATION INC",
+"reason": "book_page_differs"
+},
+{
+"key": "parcel:NC:orange:9748902417",
+"owner": "PATTERSON, THOMAS EARL",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9778425501",
+"owner": "TENNIS CLUB ESTATES ASSOCIATION INC",
+"reason": "book_page_differs"
+},
+{
+"key": "parcel:NC:orange:9883273683",
+"owner": "QUINN, E THOMAS JR",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9868041374",
+"owner": "TERRELL, ANNE HRS",
+"reason": null
+},
+{
+"key": "parcel:NC:orange:0805248837",
+"owner": "BYRD, MARCENE BIVINS",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9737176754",
+"owner": "BALDWIN, JOE W",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9789285268",
+"owner": "JOHNSON, FAYE",
+"reason": null
+},
+{
+"key": "parcel:NC:orange:9759284807",
+"owner": "ALLISON, WILLIE JR HRS",
+"reason": null
+},
+{
+"key": "parcel:NC:orange:9861339366",
+"owner": "BLACKNELL, DESBY H",
+"reason": null
+},
+{
+"key": "parcel:NC:orange:9799493621",
+"owner": "STALLINGS, KATHLEEN B",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9833278312",
+"owner": "HATCH, MICHAEL J",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9748574520",
+"owner": "COKE, JEFFREY A",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:0900258073",
+"owner": "CATES, CORY N",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9749715411",
+"owner": "MAYSE, BRIAN MONROE HRS",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9865515983",
+"owner": "JOHNSON, GERALDINE J",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9865525090",
+"owner": "JOHNSON, GERALDINE J",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9880162129",
+"owner": "SMITH, KARL R",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9837751019",
+"owner": "JONES, SECILY D ETAL",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9778524145",
+"owner": "COOPER, STEPHANYANNE E",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9769218122",
+"owner": "DAVIS, KENNETH EARL",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9777909387",
+"owner": "FEARRINGTON, TERESA ET AL",
+"reason": null
+},
+{
+"key": "parcel:NC:orange:9843386166",
+"owner": "CARDEN, JERRY",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9786290990",
+"owner": "THOMPSON, LILLIAN HRS",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9880602396",
+"owner": "TATE JEFFREY DEWAYNE ET AL",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9880262228",
+"owner": "SHEA, KYLE P",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9829915340",
+"owner": "BURNETTE, MARY T ETAL",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9847436935",
+"owner": "POWELL, THEODORE",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9865916961",
+"owner": "TILLMAN, PHYLLIS C TERRELL HRS",
+"reason": null
+},
+{
+"key": "parcel:NC:orange:9873774414",
+"owner": "MALCOM, DARRELL DAVID III",
+"reason": null
+},
+{
+"key": "parcel:NC:orange:9749026085",
+"owner": "RAY, SHELTON L",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9789734860",
+"owner": "NEWTON, WARREN",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9878636765",
+"owner": "PEARSON, PATRICIA B",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9847196173",
+"owner": "POOLE DWIGHT TRUSTEE",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9833942722",
+"owner": "DIXON, NATHANIEL LORENZO",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9789680930",
+"owner": "ADU, CONSTANCE D",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9758185545",
+"owner": "PURDIE SHIRLEY W TRUSTEE",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9825605534",
+"owner": "COLLINS, AGNES M HRS",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9855358720",
+"owner": "DUNAGIN, TIMOTHY D",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9759374424",
+"owner": "BROOKS, ROBERT D JR",
+"reason": "deed_newer_than_parcel_record"
+},
+{
+"key": "parcel:NC:orange:9778659055",
+"owner": "BROOKS ROBERT D JR",
+"reason": "deed_newer_than_parcel_record"
+},
+{
+"key": "parcel:NC:orange:9867624883",
+"owner": "SPENCER, VIRGINIA M",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9799393933",
+"owner": "HALL ALAN R",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9787215247",
+"owner": "SMITH, ANGELA A ETAL",
+"reason": null
+},
+{
+"key": "parcel:NC:orange:0804157840",
+"owner": "DAVIS ARTHUR B TRUSTEE",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9858925439",
+"owner": "TERRELL, ANNE HRS",
+"reason": null
+},
+{
+"key": "parcel:NC:orange:9787385615",
+"owner": "ARIS ROBERT M TRUSTEE",
+"reason": "book_page_differs"
+},
+{
+"key": "parcel:NC:orange:9799381443",
+"owner": "HOPKINS, JONATHAN",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9777652869",
+"owner": "ALSTON, KATRINA BARBEE HRS",
+"reason": null
+},
+{
+"key": "parcel:NC:orange:9729317772",
+"owner": "ROGERS, JAMES W",
+"reason": null
+},
+{
+"key": "parcel:NC:orange:9888052877",
+"owner": "WHALEY, SAMUAL C",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9757399266l1",
+"owner": "DOWNEY, HENRY N",
+"reason": null
+},
+{
+"key": "parcel:NC:orange:9866086248l1",
+"owner": "CURRIE, MARY H",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9788278230077l407",
+"owner": "NGUYEN, BACH THANH",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9788278230096l426",
+"owner": "SHARMA, RANJAN",
+"reason": null
+},
+{
+"key": "parcel:NC:orange:9823497289",
+"owner": "HOLTKAMP, LYNNE M",
+"reason": "book_page_differs"
+},
+{
+"key": "parcel:NC:orange:9834295368",
+"owner": "EVANS, MICHAEL ETAL",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9836137532l1",
+"owner": "HENDERSON, LISA",
+"reason": null
+},
+{
+"key": "parcel:NC:orange:9788352190",
+"owner": "SOCIAL SCIENCE CONFERENCES INC",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9788353035",
+"owner": "SOCIAL SCIENCE CONFERENCES INC",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9834399923l1",
+"owner": "SANCHEZ, GABRIEL SANTANDER",
+"reason": null
+},
+{
+"key": "parcel:NC:orange:9874626332l1",
+"owner": "MANGUM, TERRY",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9844488248",
+"owner": "ATWATER REALTOR LLC ",
+"reason": "deed_newer_than_parcel_record"
+},
+{
+"key": "parcel:NC:orange:9883813364l21",
+"owner": "MORENO, SILVIA ROJAS",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9821147750",
+"owner": "WATKINS, BRICE",
+"reason": null
+},
+{
+"key": "parcel:NC:orange:9862454300",
+"owner": "LEWIS JENNIFER B",
+"reason": null
+},
+{
+"key": "parcel:NC:orange:9940259835l1",
+"owner": "ANDREWS, MICHAEL",
+"reason": null
+},
+{
+"key": "parcel:NC:orange:9747980589l52",
+"owner": "STRICKLAND, KATHY JONES",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9747980589l49",
+"owner": "AYALA, MARIA",
+"reason": null
+},
+{
+"key": "parcel:NC:orange:9747980589l43",
+"owner": "SCOTT, CHARLES",
+"reason": null
+},
+{
+"key": "parcel:NC:orange:9788061015",
+"owner": "CHURCH OF, GOD",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9887607230l1",
+"owner": "MELTON, ROBERT EUGENE",
+"reason": null
+},
+{
+"key": "parcel:NC:orange:9893214750l38",
+"owner": "COPELAND, BETTY",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9882735868",
+"owner": "CRISP, CHARLES B",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9823398335",
+"owner": "DOLES, PATRICIA D",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9823380833",
+"owner": "DIXON, DALE TRUSTEE",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9864794064",
+"owner": "OBIE, JANICE E",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9838253645",
+"owner": "BRADSHAW, JIMMY L",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9893141205",
+"owner": "UNKNOWN",
+"reason": null
+},
+{
+"key": "parcel:NC:orange:9847927781",
+"owner": "WILLIAMS, BEULAH E HRS",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9748501715l1",
+"owner": "WHITE, GEORGE W",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9857122918",
+"owner": "HAYDEN, MATTIE L",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9835810031l1",
+"owner": "MILLER, DANNY RAY",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9893214750l16",
+"owner": "HARRISON, JAMES",
+"reason": null
+},
+{
+"key": "parcel:NC:orange:9759972307l1",
+"owner": "PARKS, ROBERT E",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9858622708l1",
+"owner": "COMPTON, ANITA",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9864694620",
+"owner": "BOWDEN, SAM",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9893214750l12",
+"owner": "CLAYTON, CHARLES",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9865638161",
+"owner": "TOPA CAROL A",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9799028061114",
+"owner": "SPECIAL MISSIONS INC",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9880341963l5",
+"owner": "BOGER, JOHN ROBERT JR",
+"reason": null
+},
+{
+"key": "parcel:NC:orange:9749374233",
+"owner": "COVINGTON, FORREST M JR",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9821583862",
+"owner": "GOODSON, WARREN",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:501 s greensboro st|27510",
+"owner": "ROGERS TRIEM INC",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:632 laurel hill rd|27514",
+"owner": "aldersgate united methodist church",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:hwy 70 e|27302",
+"owner": "HANCOR INC.",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:5419 us 70|27302",
+"owner": "BRADLEY'S GRADING AND SEPTIC",
+"reason": null
+},
+{
+"key": "addr:hwy 70 w|27278",
+"owner": "TERRELL'S SHELL",
+"reason": null
+},
+{
+"key": "addr:1744 fordham blvd|27516",
+"owner": "TALBERT'S FOOD MART #3 (OLD)",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:402 e main st|27510",
+"owner": "TALBERT'S LITTLE QUICK STOP",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:8028 hebron church rd|27302",
+"owner": "SCOTT, P.W. SITE # 1 TRACT 1",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:1710 ben wilson rd|27801",
+"owner": "SCOTT, P.W. SITE # 2 TRACT 2",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:350 s churton st|27278",
+"owner": "RAY MOTOR COMPANY",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:109 fraternity ct|27514",
+"owner": "PSI HOME ASSOCIATION",
+"reason": null
+},
+{
+"key": "addr:columbia st and franklin st|27514",
+"owner": "UNIVERSITY BAPTIST CHURCH",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:309 n greensboro st|27510",
+"owner": "FITCH LUMBER COMPANY",
+"reason": null
+},
+{
+"key": "addr:1001 raleigh rd|27514",
+"owner": "HILL, GEORGE WATTS ESTATE",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:1206 hillview rd|27514",
+"owner": "ANDREW MICHAEL RENTAL PROP.",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:622 greenwood rd|27514",
+"owner": "SPREEN, WILLIAM RES",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:6801 mt herman church rd|27278",
+"owner": "CAROLINA BUILDERS CORP.",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:1117 sourwood dr|27517",
+"owner": "ZIMMERMAN, FRED RESIDENCE",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:908 arrowhead rd|27514",
+"owner": "SMITH, W.J. RESIDENCE",
+"reason": null
+},
+{
+"key": "addr:6517 us 70|27302",
+"owner": "MACE GRADING COMPANY",
+"reason": null
+},
+{
+"key": "addr:614 morgan creek rd|27517",
+"owner": "BOAK, JEFFREY RESIDENCE",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:305 briarbridge valley rd|27516",
+"owner": "SILVER, DOROTHY RESIDENCE",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:1220 saint marys rd|27278",
+"owner": "HASSON, KEITH RESIDENCE",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:rfd-5 lynch store rd|27302",
+"owner": "HALL'S BODY SHOP",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:35 s cir dr|27516",
+"owner": "CORTES, JULIO RESIDENCE",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:386 saint mary's rd|27278",
+"owner": "MIDGETT-SNOW PROPERTIES",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:1223 brookfield dr|27516",
+"owner": "MILLER, JOHN RESIDENCE",
+"reason": null
+},
+{
+"key": "addr:43 rogerson dr|27517",
+"owner": "EGGLESTON, JOHN R.- RESIDENCE",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:340 carlton dr|27516",
+"owner": "DARNELL, BOYD RAY - RESIDENCE",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:726 bradley rd|27516",
+"owner": "BRITTON, CHARLES V. RESIDENCE",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:2110 markham dr|27514",
+"owner": "DEVLIN, ROBERT (FORMER) - RESIDENCE",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:314 w university dr|27516",
+"owner": "MALTBIE, ALLAN & KAY - RESIDENCE",
+"reason": null
+},
+{
+"key": "addr:1700 riverside dr|27278",
+"owner": "THOMPSON, GEORGE AND EULA - RESIDENCE -FORMER",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:112 carolina ave|27514",
+"owner": "KOON, J. H. - RESIDENCE",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:1224 palmer's grove church rd|27278",
+"owner": "BAKER, RONNIE F. RESIDENCE",
+"reason": null
+},
+{
+"key": "addr:519 senlac rd|2751-",
+"owner": "BROWNING, CHARLES W. RESIDENCE",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:303 e rosemary st|27358",
+"owner": "HOLY TRINITY LUTHERAN CHURCH",
+"reason": null
+},
+{
+"key": "addr:605 shady lawn rd|27514",
+"owner": "GARNEL, PIERRE - RESIDENCE",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:2515 efland - cedar grove rd|27243",
+"owner": "SESSOMS, ERIC & PAM",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:607 shady lawn rd|27514",
+"owner": "HERSHEY, RAE - RESIDENCE",
+"reason": null
+},
+{
+"key": "addr:411 e center st|27302",
+"owner": "FOUST OIL COMPANY",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:265 severin st|27517",
+"owner": "SPRUYT, JUNE S. - RESIDENCE",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:3712 ginger rd|27514",
+"owner": "TRAVIS, JOYCE KAY - RESIDENCE",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:424 whitehead cir|27514",
+"owner": "LONG, E.  RESIDENCE",
+"reason": null
+},
+{
+"key": "addr:58 oakwood dr|27517",
+"owner": "OETTINGER, ELMER - RESIDENCE",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:1414 jones ferry rd|27516",
+"owner": "WARSHAUER, DAVID - RESIDENCE",
+"reason": null
+},
+{
+"key": "addr:508 oak ave|27510",
+"owner": "WHITE, MARTHA - RESIDENCE",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:116 tuscarora dr|27278",
+"owner": "CLARK, MARVIN RESIDENCE",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:508 hooper ln|27515",
+"owner": "COATES, GLADYS H. - ESTATE",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:324 barclay rd|27514",
+"owner": "CHANLETT, ELISKA RESIDENCE",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:304 lone pine rd|27514",
+"owner": "HUNT, EMORY RESIDENCE",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:260 edgewood rd|27501",
+"owner": "LAVINDER, JAMES RESIDENCE",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:1519 smith level rd|27516",
+"owner": "HAFER, SUSAN RESIDENCE",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:1110 sourwood cir|27517",
+"owner": "KING, MARGARET RESIDENCE",
+"reason": null
+},
+{
+"key": "addr:110 watters rd|27510",
+"owner": "KURALT, BRENDA RESIDENCE",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:303 brookside dr|27514",
+"owner": "CAMPUS PROPERTIES, LLC",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:435 ridgefield dr|27517",
+"owner": "NONINI, DONALD RESIDENCE (FMR)",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9798006618",
+"owner": "CHRISTIAN MICHAEL S",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:6231 n.c route 49|27302",
+"owner": "BYRD\u2019S SERVICE AND GROCERY",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:1114 valley park dr|27514",
+"owner": "HARRISON, CORA RESIDENCE",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:11/13 old university sta rd|27516",
+"owner": "CHEEK, JOEL AND KATHY",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:15/17 old university sta rd|27516",
+"owner": "CHEEK, JOEL AND KATHY",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:31/33 perkins dr|NC:orange",
+"owner": "CHEEK, KENNETH AND CHARLOTTE",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:35/37 perkins dr|NC:orange",
+"owner": "CHEEK, KENNETH AND CHARLOTTE",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:10/12 old university sta rd|NC:orange",
+"owner": "FREEMAN, LARRY AND LYDIA",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:14/16 old university sta rd|27516",
+"owner": "FREEMAN, LARRY AND LYDIA",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:18/20 old university sta rd|27516",
+"owner": "FREEMAN, LARRY AND LYDIA",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:302 country club dr|27514",
+"owner": "Sloop, Andrew Residence",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:1306 homestead rd|27516",
+"owner": "Proctor, Karen Residence",
+"reason": null
+},
+{
+"key": "addr:1607 st mary rd|27278",
+"owner": "BREHLER, SCOTT J.",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:8313 nc 86 n|27231",
+"owner": "Popes Tire Service, Inc.",
+"reason": null
+},
+{
+"key": "parcel:NC:orange:9799121690",
+"owner": "CAMBRIDGE HARRIS FARMS LLC ",
+"reason": null
+},
+{
+"key": "parcel:NC:orange:9880865451",
+"owner": "CHAPEL HILL RESIDENTIAL RETIREMENT CENTER INC ",
+"reason": null
+},
+{
+"key": "addr:42 oakwood dr|NC:orange",
+"owner": "Stackhouse Properties, LLC",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9767777325",
+"owner": "FRANKFURT TAL",
+"reason": null
+},
+{
+"key": "addr:1900 u.s hwy 70a|27278",
+"owner": "Bankhead Property",
+"reason": null
+},
+{
+"key": "addr:115 oak st|27105",
+"owner": "Providence Property",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:703 hillsborough rd|27510",
+"owner": "clarence & margy mcfarling ust",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:210 w king st|27278",
+"owner": "ray, billie estate",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9769888176",
+"owner": "HARDEE STEVE DALE",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "addr:620 hampton pointe blvd|27533",
+"owner": "Eagles 5",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:nc00769",
+"owner": "John Pickard",
+"reason": null
+},
+{
+"key": "parcel:NC:orange:nc00772",
+"owner": "R & M Family Farm, LLC",
+"reason": null
+},
+{
+"key": "parcel:NC:orange:nc00775",
+"owner": "Orange-Alamance Water System, Inc.",
+"reason": null
+},
+{
+"key": "parcel:NC:orange:nc00776",
+"owner": "Kevin Sousa",
+"reason": null
+},
+{
+"key": "parcel:NC:orange:nc00777",
+"owner": "Eagles Nest Four, LLC",
+"reason": null
+},
+{
+"key": "parcel:NC:orange:nc00778",
+"owner": "NC United Methodist Camp & Retreat Ministries",
+"reason": null
+},
+{
+"key": "parcel:NC:orange:nc00779",
+"owner": "Orange Water and Sewer Authority",
+"reason": null
+},
+{
+"key": "parcel:NC:orange:nc00780",
+"owner": "William K Blackwood",
+"reason": null
+},
+{
+"key": "parcel:NC:orange:nc00781",
+"owner": "Lake Forest Association",
+"reason": null
+},
+{
+"key": "parcel:NC:orange:nc00783",
+"owner": "Myrlene Dicheck",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:nc03647",
+"owner": "Wilson C Lamb",
+"reason": null
+},
+{
+"key": "parcel:NC:orange:nc01537",
+"owner": "Lake Ellen Homeowners Association",
+"reason": null
+},
+{
+"key": "parcel:NC:orange:nc03651",
+"owner": "Melissa Russell",
+"reason": null
+},
+{
+"key": "parcel:NC:orange:nc03657",
+"owner": "Marvin E Franklin",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:nc03660",
+"owner": "Nancy R Rogers",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:nc03662",
+"owner": "Jaclyn G Theys-Heron",
+"reason": null
+},
+{
+"key": "parcel:NC:orange:nc03663",
+"owner": "RG Hillsborough Owner, LLC",
+"reason": null
+},
+{
+"key": "parcel:NC:orange:nc03665",
+"owner": "Mary H Ray",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:nc03666",
+"owner": "Carlton A Laws",
+"reason": null
+},
+{
+"key": "parcel:NC:orange:nc03668",
+"owner": "William L Rogers",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:nc04974",
+"owner": "Sunrise International Enterprise, LLC",
+"reason": null
+},
+{
+"key": "parcel:NC:orange:nc03669",
+"owner": "Meadowlands Owners Association, Inc.",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:nc03670",
+"owner": "Robert E Strayhorn",
+"reason": null
+},
+{
+"key": "parcel:NC:orange:nc04999",
+"owner": "Strayhorn Resorts, Inc.",
+"reason": null
+},
+{
+"key": "parcel:NC:orange:nc03671",
+"owner": "Colony Lake Homeowners Association, Inc.",
+"reason": null
+},
+{
+"key": "parcel:NC:orange:nc05979",
+"owner": "Miriam D Tripp",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:nc06013",
+"owner": "Anil K Mavilazhikathu",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:nc06156",
+"owner": "SHG, LLC",
+"reason": null
+},
+{
+"key": "parcel:NC:orange:nc06316",
+"owner": "David K Walker",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:nc06361",
+"owner": "Charles M Pope",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:nc06362",
+"owner": "Vicki K McKee",
+"reason": null
+},
+{
+"key": "parcel:NC:orange:nc06421",
+"owner": "MRE Propco, LP",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:nc06460",
+"owner": "MRE Propco, LP",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:nc06461",
+"owner": "Exeter Mebane Land, LLC",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:nc06462",
+"owner": "Exeter Mebane Land, LLC",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:nc06504",
+"owner": "Randy E Wilkins",
+"reason": null
+},
+{
+"key": "parcel:NC:orange:nc06633",
+"owner": "Allison E Taylor",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:nc06750",
+"owner": "Sunrise International Enterprise, LLC",
+"reason": null
+},
+{
+"key": "parcel:NC:orange:nc06751",
+"owner": "Mark A Deweese",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:nc06752",
+"owner": "Restore Community Development Corporation",
+"reason": null
+},
+{
+"key": "parcel:NC:orange:nc07089",
+"owner": "Tasvir Shah",
+"reason": null
+},
+{
+"key": "parcel:NC:orange:nc07090",
+"owner": "William L Rogers",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:nc07091",
+"owner": "William L Rogers",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:nc07203",
+"owner": "Evgenii Baibourine Trust",
+"reason": null
+},
+{
+"key": "parcel:NC:orange:nc07204",
+"owner": "Dwight E Compton",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:nc01553",
+"owner": "Sonya H Schofield",
+"reason": null
+},
+{
+"key": "parcel:NC:orange:nc07768",
+"owner": "Carter T Bennett",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:nc07769",
+"owner": "Darell D Bigner",
+"reason": null
+},
+{
+"key": "parcel:NC:orange:nc07876",
+"owner": "Betty Compton",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:nc07693",
+"owner": "Orange County Investor Partnership",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:nc07738",
+"owner": "Exeter Mebane Land, LLC",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:nc07739",
+"owner": "Exeter Mebane Land, LLC",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:nc07740",
+"owner": "Exeter Mebane Land, LLC",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:nc07751",
+"owner": "Heartwood Landowners Association, Inc.",
+"reason": null
+},
+{
+"key": "parcel:NC:orange:nc07994",
+"owner": "Darrell D Lingle",
+"reason": null
+},
+{
+"key": "parcel:NC:orange:nc08023",
+"owner": "Victor Collins",
+"reason": null
+},
+{
+"key": "parcel:NC:orange:742940",
+"owner": "BARNES, JERRY C",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9729812450",
+"owner": "SCHOPLER FAMILY LLC",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "parcel:NC:orange:9729819364",
+"owner": "SCHOPLER FAMILY LLC",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "case:NC:orange:26t000040670",
+"owner": "Fulcher, Harold Ryan",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "case:NC:orange:26m000182670",
+"owner": "Castevens, Jason; Castevens, M Cheek",
+"reason": null
+},
+{
+"key": "case:NC:orange:26m000185670",
+"owner": "Campbell, Mary",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "case:NC:orange:26m000204670",
+"owner": "Van De Water, Cole H.; Van De Water, Lydia D.",
+"reason": null
+},
+{
+"key": "case:NC:orange:26m000183670",
+"owner": "Castevens, Jason B",
+"reason": null
+},
+{
+"key": "case:NC:orange:26m000186670",
+"owner": "Liu, Winnie Chun Y.",
+"reason": null
+},
+{
+"key": "case:NC:orange:25cv003113670",
+"owner": "Smith , Charles",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "case:NC:orange:26cv000753670",
+"owner": "Daenen, Robert G",
+"reason": null
+},
+{
+"key": "case:NC:orange:26cv000484670",
+"owner": "Crone, Charlotte Cummings",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "case:NC:orange:26cv001183670",
+"owner": "Ward, Katie Cook",
+"reason": null
+},
+{
+"key": "case:NC:orange:26cv000739670",
+"owner": "Dixon, Drew Taylor",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "case:NC:orange:26cv001151670",
+"owner": "Smith, Veretta",
+"reason": null
+},
+{
+"key": "case:NC:orange:24cvd000176670",
+"owner": "SENIOR, BRENT",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "case:NC:orange:25cv002506670",
+"owner": "Torlage, Andrew Michael",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "case:NC:orange:26cv001166670",
+"owner": "Goodwin, Virginia  Stevens",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "case:NC:orange:26cv001272670",
+"owner": "Benitez, Cesar David",
+"reason": null
+},
+{
+"key": "case:NC:orange:26cv001168670",
+"owner": "Pohlabel, Christian",
+"reason": null
+},
+{
+"key": "case:NC:orange:26cv001063670",
+"owner": "Suazo, Crystal",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "case:NC:orange:26cv001850670",
+"owner": "Shores, Heather A",
+"reason": null
+},
+{
+"key": "case:NC:orange:26cv002106670",
+"owner": "Monteith, Steven Bryan",
+"reason": null
+},
+{
+"key": "case:NC:orange:26cv001302670",
+"owner": "Rogers, Kay D",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "case:NC:orange:26cv001962670",
+"owner": "Ferguson, Christina M.",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "case:NC:orange:26cv001120670",
+"owner": "Wall, Melanie",
+"reason": null
+},
+{
+"key": "case:NC:orange:26cv001920670",
+"owner": "Bourret, Robert",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "case:NC:orange:26m000190670",
+"owner": "Barker, Leola",
+"reason": null
+},
+{
+"key": "case:NC:orange:26m000216670",
+"owner": "Priii Trg Chapel Hill Owner Lp; Trinsic Residential Group",
+"reason": null
+},
+{
+"key": "case:NC:orange:26m000214670",
+"owner": "Tubat, Cesario, Jr.",
+"reason": null
+},
+{
+"key": "case:NC:orange:26t000044670",
+"owner": "WILLIAMS, RAY HOWARD",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "case:NC:orange:26t000045670",
+"owner": "Webster, Faith Lewis",
+"reason": null
+},
+{
+"key": "case:NC:orange:26m000188670",
+"owner": "Huntington, Celeste N",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "case:NC:orange:26m000210670",
+"owner": "Hands, Adrian Edgar; Hands, Padmini Srinivasan",
+"reason": null
+},
+{
+"key": "case:NC:orange:26t000050670",
+"owner": "Bennett, Terry Durham",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "case:NC:orange:26m000226670",
+"owner": "Patel, Dhara Ketan; Patel, Vimalkumar S",
+"reason": null
+},
+{
+"key": "case:NC:orange:26t000059670",
+"owner": "HART, BRANDON",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "case:NC:orange:26m000222670",
+"owner": "Potts, Robert C",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "case:NC:orange:26m000227670",
+"owner": "Bocanegra, Luz Garcia",
+"reason": null
+},
+{
+"key": "case:NC:orange:26m000231670",
+"owner": "Faucette, Larry D",
+"reason": null
+},
+{
+"key": "case:NC:orange:26m000257670",
+"owner": "Jessup, Robert M, Jr.",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "case:NC:orange:26m000260670",
+"owner": "Rallis, Adam; Schillings, Kristin",
+"reason": null
+},
+{
+"key": "case:NC:orange:26cv001759670",
+"owner": "LaBean, Thomas Henry",
+"reason": null
+},
+{
+"key": "case:NC:orange:26cv000385670",
+"owner": "Swartzwelder, Elizabeth Kaufman",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "case:NC:orange:26cv000848670",
+"owner": "Parker, James Clifton",
+"reason": null
+},
+{
+"key": "case:NC:orange:25cv002799670",
+"owner": "Sharma, Ishita",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "case:NC:orange:26cv001572670",
+"owner": "Wright, Robert P",
+"reason": null
+},
+{
+"key": "case:NC:orange:26cv000984670",
+"owner": "Daugherty, Heather",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "case:NC:orange:26cv001230670",
+"owner": "Sheldon, Tamara Dawn",
+"reason": null
+},
+{
+"key": "case:NC:orange:26cv001559670",
+"owner": "Stoner, Lee",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "case:NC:orange:26cv001481670",
+"owner": "Edwards, Michael",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "case:NC:orange:26cv001724670",
+"owner": "Wilson, Robert Edward, Jr.",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "case:NC:orange:26cv002099670",
+"owner": "Taylor, Jamie Nixola",
+"reason": null
+},
+{
+"key": "case:NC:orange:26cv001816670",
+"owner": "Cannady, Lissa M.",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "case:NC:orange:26cv001322670",
+"owner": "Cheek, Richard Weldon, Sr.",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "case:NC:orange:25cv002619670",
+"owner": "Uhlenberg, Annette Jazelle",
+"reason": null
+},
+{
+"key": "case:NC:orange:26cv000539670",
+"owner": "Johnson, Robert E.",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "case:NC:orange:26m000198670",
+"owner": "Kahn, Gary",
+"reason": null
+},
+{
+"key": "case:NC:orange:26m000197670",
+"owner": "Butts, Robert G",
+"reason": null
+},
+{
+"key": "case:NC:orange:26m000206670",
+"owner": "Senter, Liane C.; Spouse of Liane C. Senter, if any",
+"reason": null
+},
+{
+"key": "case:NC:orange:26m000224670",
+"owner": "Bowman Partners, LLC; Central Site Group, LLC",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "case:NC:orange:26m000228670",
+"owner": "Maldonado, Adaly Velasquez; Maltez-Velasquez, Claudia J",
+"reason": null
+},
+{
+"key": "case:NC:orange:25cv000476670",
+"owner": "Jarosz, Olivia Shelton",
+"reason": null
+},
+{
+"key": "case:NC:orange:26t000049670",
+"owner": "WILLIAMS, CHARLES BRONSON",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "case:NC:orange:26m000218670",
+"owner": "Matthews, Joseph T.; Matthews, Philomina T.",
+"reason": null
+},
+{
+"key": "case:NC:orange:26t000062670",
+"owner": "Hart, Brandon",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "case:NC:orange:26m000229670",
+"owner": "Koehler, Jennifer Upchurch; Koehler, Richard Douglas",
+"reason": null
+},
+{
+"key": "case:NC:orange:26m000234670",
+"owner": "CP VCH, LLC; Villages of Chapel Hill",
+"reason": null
+},
+{
+"key": "case:NC:orange:26m000240670",
+"owner": "Lea, James",
+"reason": null
+},
+{
+"key": "case:NC:orange:26cv002036670",
+"owner": "Richardson, James M, Jr.",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "case:NC:orange:26m000235670",
+"owner": "Wade, Charlene; Wade, Randy",
+"reason": null
+},
+{
+"key": "case:NC:orange:26m000252670",
+"owner": "Savino, Michael A.",
+"reason": null
+},
+{
+"key": "case:NC:orange:26m000256670",
+"owner": "Gousse, Anthony",
+"reason": null
+},
+{
+"key": "case:NC:orange:26m000259670",
+"owner": "Cotton, Vadnay B. B.",
+"reason": null
+},
+{
+"key": "case:NC:orange:26m000243670",
+"owner": "Barrett, Eugene J.; Barrett, Matthew; Ganley, Michael",
+"reason": null
+},
+{
+"key": "case:NC:orange:26m000246670",
+"owner": "Dodge, Patricia Taylor",
+"reason": null
+},
+{
+"key": "case:NC:orange:26m000196670",
+"owner": "Cottom, Tressie McMillan",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "case:NC:orange:26cv001118670",
+"owner": "White, Esteria  J",
+"reason": null
+},
+{
+"key": "case:NC:orange:26m000208670",
+"owner": "Burton, John; Kruger, Leandi",
+"reason": null
+},
+{
+"key": "case:NC:orange:24cvd000196670",
+"owner": "TURNER, LISA MICHELLE",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "case:NC:orange:26m000203670",
+"owner": "Nelson, Lionel",
+"reason": null
+},
+{
+"key": "case:NC:orange:26m000211670",
+"owner": "Hinuera Properties LLC; Loan Funder LLC, Series 112547; R.A.P. Ventures LLC",
+"reason": null
+},
+{
+"key": "case:NC:orange:26cv001915670",
+"owner": "Billings, Edward W.",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "case:NC:orange:26m000242670",
+"owner": "ACM Trinity, LLC; Banyan Trinity LLC; Bryten Real Estate Parners, LLC; Trinity Chapel Hill Investors LLC",
+"reason": null
+},
+{
+"key": "case:NC:orange:26cv000732670",
+"owner": "Howes, Bradley Terrence",
+"reason": null
+},
+{
+"key": "case:NC:orange:26cv001747670",
+"owner": "Zimmerman, Scott",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "case:NC:orange:26cv001656670",
+"owner": "Fedin, Aleksandr",
+"reason": null
+},
+{
+"key": "case:NC:orange:26m000220670",
+"owner": "Bowman Partners, LLC; Central Site Group, LLC",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "case:NC:orange:25cv002719670",
+"owner": "Wang, Annie",
+"reason": null
+},
+{
+"key": "case:NC:orange:26cv001358670",
+"owner": "Jones, Cynthia  D",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "case:NC:orange:26m000230670",
+"owner": "Faucette, Larry D; Faucette, Shelley R",
+"reason": null
+},
+{
+"key": "case:NC:orange:26m000236670",
+"owner": "Wade, Charlene; Wade, Randy",
+"reason": null
+},
+{
+"key": "case:NC:orange:26m000237670",
+"owner": "Weber, Ryan; Weber, Sara",
+"reason": null
+},
+{
+"key": "case:NC:orange:26m000248670",
+"owner": "Beechwood Obey Creek LLC",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "case:NC:orange:26m000249670",
+"owner": "Beechwood Chapel Hill LLC; BEECHWOOD OBEY CREEK LLC",
+"reason": null
+},
+{
+"key": "case:NC:orange:26m000253670",
+"owner": "Wong, Sing Wai",
+"reason": null
+},
+{
+"key": "url:https://www.ncnotices.com/Details.aspx?ID=1015627",
+"owner": "Sue D. Taylor",
+"reason": null
+},
+{
+"key": "url:https://www.ncnotices.com/Details.aspx?ID=1012560",
+"owner": "Gregory Bruce Young",
+"reason": null
+},
+{
+"key": "url:https://www.ncnotices.com/Details.aspx?ID=1015626",
+"owner": "Sue D. Taylor",
+"reason": null
+},
+{
+"key": "url:https://www.ncnotices.com/Details.aspx?ID=1012559",
+"owner": "Gregory Bruce Young",
+"reason": null
+},
+{
+"key": "case:NC:orange:26e000660670",
+"owner": "ELIZABETH McKINNEY WOODS",
+"reason": null
+},
+{
+"key": "url:https://www.ncnotices.com/Details.aspx?ID=1009095",
+"owner": "Sheila P. Eldred",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "url:https://www.ncnotices.com/Details.aspx?ID=1009091",
+"owner": "Timothy B. Eldred",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "url:https://www.ncnotices.com/Details.aspx?ID=1015625",
+"owner": "Sue D. Taylor",
+"reason": null
+},
+{
+"key": "url:https://www.ncnotices.com/Details.aspx?ID=1012558",
+"owner": "Gregory Bruce Young",
+"reason": null
+},
+{
+"key": "url:https://www.ncnotices.com/Details.aspx?ID=1009094",
+"owner": "Sheila P. Eldred",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "url:https://www.ncnotices.com/Details.aspx?ID=1009090",
+"owner": "Timothy B. Eldred",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "url:https://www.ncnotices.com/Details.aspx?ID=1005855",
+"owner": "Robert Lee Chapman",
+"reason": null
+},
+{
+"key": "url:https://www.ncnotices.com/Details.aspx?ID=1012557",
+"owner": "Gregory Bruce Young",
+"reason": null
+},
+{
+"key": "url:https://www.ncnotices.com/Details.aspx?ID=1009093",
+"owner": "Sheila P. Eldred",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "url:https://www.ncnotices.com/Details.aspx?ID=1009089",
+"owner": "Timothy B. Eldred",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "url:https://www.ncnotices.com/Details.aspx?ID=1005854",
+"owner": "Robert Lee Chapman",
+"reason": null
+},
+{
+"key": "case:NC:orange:26e000174670",
+"owner": "JAMES A. BUMPHUS",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "url:https://www.ncnotices.com/Details.aspx?ID=1002348",
+"owner": "Christopher Michael Spatola",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "case:NC:orange:26cv001616670",
+"owner": "Gray, Kevin Hobbs",
+"reason": null
+},
+{
+"key": "case:NC:orange:26cv002171670",
+"owner": "Heard, Nicole",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "case:NC:orange:26cv002168670",
+"owner": "NICHOLSON, ANNA",
+"reason": null
+},
+{
+"key": "case:NC:orange:26cv002762670",
+"owner": "Flinn, Alexander S; Johnston, Brian C.",
+"reason": null
+},
+{
+"key": "case:NC:orange:26cv002261670",
+"owner": "Robinson, Trevor",
+"reason": null
+},
+{
+"key": "case:NC:orange:26cv002118670",
+"owner": "Smith, Brian Andrew",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "case:NC:orange:26cv002702670",
+"owner": "Masuodi, Behrooz",
+"reason": null
+},
+{
+"key": "case:NC:orange:26cv002359670",
+"owner": "Palumbo, Philip Steven",
+"reason": null
+},
+{
+"key": "case:NC:orange:24cv003428670",
+"owner": "Gregory, Rudolph Stewart",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "case:NC:orange:26cv002120670",
+"owner": "Mathews, Paul",
+"reason": null
+},
+{
+"key": "case:NC:orange:26cv002090670",
+"owner": "Lewis, John B",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "case:NC:orange:26cv002028670",
+"owner": "Owens, Christopher  Donald",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "case:NC:orange:26cv001716670",
+"owner": "Ortega, Andrea  M",
+"reason": null
+},
+{
+"key": "case:NC:orange:26m000271670",
+"owner": "Rodriguez, Y Garcell; Vargas, Y Leon",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "case:NC:orange:26m000288670",
+"owner": "CATES, WILLIAM T",
+"reason": null
+},
+{
+"key": "case:NC:orange:26m000276670",
+"owner": "Thornton, Trudy P",
+"reason": null
+},
+{
+"key": "case:NC:orange:26m000277670",
+"owner": "Tucker, Julia",
+"reason": null
+},
+{
+"key": "case:NC:orange:26cv002054670",
+"owner": "Gardner, Cameron",
+"reason": null
+},
+{
+"key": "case:NC:orange:26m000292670",
+"owner": "Bethel Legacy Ventures LLC",
+"reason": null
+},
+{
+"key": "case:NC:orange:26m000294670",
+"owner": "RG Hillsborough Owner LLC; RPM Living, LLC",
+"reason": null
+},
+{
+"key": "case:NC:orange:26m000304670",
+"owner": "tatko, Sarah S; Tatko, Travis M",
+"reason": null
+},
+{
+"key": "case:NC:orange:26cv002695670",
+"owner": "Blue, Carolyn D",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "case:NC:orange:26cv002760670",
+"owner": "WILSON, CHERYL A",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "case:NC:orange:26m000299670",
+"owner": "Gatewood, Mildred K",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "case:NC:orange:26m000301670",
+"owner": "MELA, XAVIER; OWEN, PATRICIA R",
+"reason": null
+},
+{
+"key": "case:NC:orange:26m000302670",
+"owner": "MELA, XAVIER; OWEN, PATRICIA R",
+"reason": null
+},
+{
+"key": "case:NC:orange:25cv002267670",
+"owner": "Vernola, Alice",
+"reason": null
+},
+{
+"key": "case:NC:orange:26m000310670",
+"owner": "Nwafor, Obinali; Nwafor, Yolande Yvonne; Vaughn, Colette",
+"reason": null
+},
+{
+"key": "case:NC:orange:26m000309670",
+"owner": "Kolb, Nicholas P.",
+"reason": null
+},
+{
+"key": "case:NC:orange:26cv001796670",
+"owner": "McBride, James L",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "case:NC:orange:25cv002233670",
+"owner": "Finegan, Brian J, Jr.",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "case:NC:orange:26m000268670",
+"owner": "Smith, Angelia; Smith, Elbert",
+"reason": null
+},
+{
+"key": "case:NC:orange:26cv000749670",
+"owner": "Mathis, Nathaniel",
+"reason": null
+},
+{
+"key": "case:NC:orange:26cv001886670",
+"owner": "Neidholdt, Lindsay  C",
+"reason": null
+},
+{
+"key": "case:NC:orange:26m000263670",
+"owner": "ACM Trinity LLC; Banyan Trinity LLC; Trinity Chapel Hill Investors, LLC",
+"reason": null
+},
+{
+"key": "case:NC:orange:26cv002437670",
+"owner": "Brickey, Valerie V",
+"reason": null
+},
+{
+"key": "case:NC:orange:26m000286670",
+"owner": "Froelich, Mary E",
+"reason": null
+},
+{
+"key": "case:NC:orange:26m000255670",
+"owner": "Prokopetz, Sandra R.",
+"reason": null
+},
+{
+"key": "case:NC:orange:26m000280670",
+"owner": "Cocchiaro, Michael F",
+"reason": null
+},
+{
+"key": "case:NC:orange:26m000282670",
+"owner": "Andrews, Matthew Robert",
+"reason": null
+},
+{
+"key": "case:NC:orange:26cv002046670",
+"owner": "Mullins, Michael R.",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "case:NC:orange:26cv002035670",
+"owner": "McWilliam, Alexandra",
+"reason": null
+},
+{
+"key": "case:NC:orange:26cv002891670",
+"owner": "Zeplin, Shawn Youtsey",
+"reason": null
+},
+{
+"key": "case:NC:orange:26cv002366670",
+"owner": "Knudtson, Kelly",
+"reason": null
+},
+{
+"key": "case:NC:orange:26cv002733670",
+"owner": "Hong, Nicholas",
+"reason": null
+},
+{
+"key": "case:NC:orange:26cv001919670",
+"owner": "Broe, Jennifer",
+"reason": null
+},
+{
+"key": "case:NC:orange:26m000295670",
+"owner": "Diaz, Agustin L.; Magana, Saray Lazaro",
+"reason": null
+},
+{
+"key": "case:NC:orange:26cv002255670",
+"owner": "Moore, Timothy Ray",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "case:NC:orange:26cv002303670",
+"owner": "McMahon, Erin Lindsey",
+"reason": null
+},
+{
+"key": "case:NC:orange:26cv002758670",
+"owner": "Hughes, Megan Erin",
+"reason": null
+},
+{
+"key": "case:NC:orange:26m000298670",
+"owner": "Little, Tonya A",
+"reason": null
+},
+{
+"key": "case:NC:orange:26cv000059670",
+"owner": "Shiferaw, Yadiel",
+"reason": null
+},
+{
+"key": "case:NC:orange:26cv001963670",
+"owner": "Everton, Laura",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "case:NC:orange:26m000312670",
+"owner": "Van Buren, Mark D",
+"reason": null
+},
+{
+"key": "case:NC:orange:26cv000647670",
+"owner": "Dunn, Kimberly  A",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "case:NC:orange:26m000275670",
+"owner": "Kenion, John Thomas",
+"reason": null
+},
+{
+"key": "case:NC:orange:26m000274670",
+"owner": "Lang, Shawanda Evette",
+"reason": null
+},
+{
+"key": "case:NC:orange:26cv002345670",
+"owner": "Warren, Scott",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "case:NC:orange:26cv002382670",
+"owner": "Goodwin, William Marshall",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "case:NC:orange:26cv002541670",
+"owner": "Wild, William Hurley",
+"reason": null
+},
+{
+"key": "case:NC:orange:26cv001635670",
+"owner": "ZHAO, FEI",
+"reason": null
+},
+{
+"key": "case:NC:orange:26cv002296670",
+"owner": "Owen, Karl Michael",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "case:NC:orange:26cv002704670",
+"owner": "Andrews, Clarence",
+"reason": null
+},
+{
+"key": "case:NC:orange:26m000290670",
+"owner": "Falco, Danya",
+"reason": null
+},
+{
+"key": "case:NC:orange:25cv001412670",
+"owner": "McAdoo, Helen",
+"reason": null
+},
+{
+"key": "case:NC:orange:25cv001415670",
+"owner": "Parrish, Jennifer",
+"reason": null
+},
+{
+"key": "case:NC:orange:26cv002301670",
+"owner": "Kimrey, William S.",
+"reason": null
+},
+{
+"key": "case:NC:orange:26cv002113670",
+"owner": "Livesay, Gareth Robert",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "case:NC:orange:25cv002616670",
+"owner": "Johnson, Martha",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "case:NC:orange:26cv001712670",
+"owner": "Eller, Jennifer Holland",
+"reason": null
+},
+{
+"key": "case:NC:orange:26m000244670",
+"owner": "Misiti, Donna L",
+"reason": null
+},
+{
+"key": "case:NC:orange:26m000245670",
+"owner": "Nunez, Ansel",
+"reason": null
+},
+{
+"key": "case:NC:orange:26m000254670",
+"owner": "Tyarks, Dwight Andrew; Tyarks, Marcia",
+"reason": null
+},
+{
+"key": "case:NC:orange:26cv001181670",
+"owner": "Cobb, Yancey",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "case:NC:orange:26cv002112670",
+"owner": "Cox, Lynda C",
+"reason": null
+},
+{
+"key": "case:NC:orange:26m000278670",
+"owner": "Bost, Justin A; Stoycheva, Diana",
+"reason": null
+},
+{
+"key": "case:NC:orange:26cv002237670",
+"owner": "Hazen, George",
+"reason": null
+},
+{
+"key": "case:NC:orange:26cv002239670",
+"owner": "Bowen, Geoffrey Edward",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "case:NC:orange:26m000284670",
+"owner": "McVicker, Heather",
+"reason": null
+},
+{
+"key": "case:NC:orange:26cv002020670",
+"owner": "Muhammad, Muniyrah",
+"reason": null
+},
+{
+"key": "case:NC:orange:26cv002455670",
+"owner": "Quinn, Michael P",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "case:NC:orange:25cv003159670",
+"owner": "Boyd, Richard",
+"reason": null
+},
+{
+"key": "case:NC:orange:26cv002710670",
+"owner": "Barr, Jennifer",
+"reason": null
+},
+{
+"key": "case:NC:orange:26cv002863670",
+"owner": "Holmes, Thomas McAdams, Jr.",
+"reason": null
+},
+{
+"key": "case:NC:orange:26e000625670",
+"owner": "Nancy Thomson Trueblood",
+"reason": null
+},
+{
+"key": "case:NC:orange:26e000624670",
+"owner": "Christopher Michael Spatola",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "case:NC:orange:26e000611670",
+"owner": "CHARLES JAMES RUNKLE",
+"reason": null
+},
+{
+"key": "case:NC:orange:26e000612670",
+"owner": "Viki Lisa Vetrano",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "case:NC:orange:26e000614670",
+"owner": "Elizabeth Schaff Sloan",
+"reason": null
+},
+{
+"key": "case:NC:orange:26e000609670",
+"owner": "Magdalena Cervantes Monarrez",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "case:NC:orange:26e000607670",
+"owner": "James Stuart Downs",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "case:NC:orange:26e000601670",
+"owner": "Marilyn Ruth Monroe",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "case:NC:orange:26e000598670",
+"owner": "David Theron Marshburn",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "case:NC:orange:26e000595670",
+"owner": "Neil Barry De Marchi",
+"reason": null
+},
+{
+"key": "case:NC:orange:26e000590670",
+"owner": "Larry Wayne Veasey",
+"reason": null
+},
+{
+"key": "case:NC:orange:26e000574670",
+"owner": "Jerry Dean Copeland",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "case:NC:orange:26e000575670",
+"owner": "Timothy Joe Wade",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "case:NC:orange:26e000571670",
+"owner": "DELMAZINE McADOO",
+"reason": null
+},
+{
+"key": "case:NC:orange:26e000569670",
+"owner": "LEIGH DAVID LIPKIN",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "case:NC:orange:26e000562670",
+"owner": "Konrad Hugo Jarausch",
+"reason": null
+},
+{
+"key": "case:NC:orange:26e000561670",
+"owner": "Lillie Jane Collins Kirkland",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "case:NC:orange:26e000556670",
+"owner": "CURTIS LEE TYNDALL, III",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "case:NC:orange:26e000547670",
+"owner": "Kristen Gioia-Perone",
+"reason": null
+},
+{
+"key": "case:NC:orange:26e000550670",
+"owner": "GEORGE STEVEN SHIPP",
+"reason": null
+},
+{
+"key": "case:NC:orange:26e000540670",
+"owner": "Larry Wayne Ray",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "case:NC:orange:26e000541670",
+"owner": "John Wofford Tatum",
+"reason": null
+},
+{
+"key": "case:NC:orange:26e000542670",
+"owner": "DAVID MOORE, III",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "case:NC:orange:26e000538670",
+"owner": "Suzanne Menache",
+"reason": null
+},
+{
+"key": "case:NC:orange:26e000534670",
+"owner": "Sarah Elizabeth Smithson",
+"reason": null
+},
+{
+"key": "case:NC:orange:26e000533670",
+"owner": "Thomas Shaw",
+"reason": null
+},
+{
+"key": "case:NC:orange:26e000526670",
+"owner": "Barbara Luise Nettesheim",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "case:NC:orange:26e000725670",
+"owner": "Sandra Rycasky Prokopetz",
+"reason": null
+},
+{
+"key": "case:NC:orange:26e000728670",
+"owner": "Swannie Davis Haigler",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "case:NC:orange:26e000729670",
+"owner": "Betty Blanken",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "case:NC:orange:26e000720670",
+"owner": "Meredith Jo Mayer",
+"reason": null
+},
+{
+"key": "case:NC:orange:26e000710670",
+"owner": "Liang Yee Soo",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "case:NC:orange:26e000703670",
+"owner": "Wistar Bjorksten",
+"reason": null
+},
+{
+"key": "case:NC:orange:26e000704670",
+"owner": "Jeffrey Berman",
+"reason": null
+},
+{
+"key": "case:NC:orange:26e000707670",
+"owner": "Arlene H. Smart",
+"reason": null
+},
+{
+"key": "case:NC:orange:26e000701670",
+"owner": "Nancy Mearns Lee",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "case:NC:orange:26e000702670",
+"owner": "SARAH Louise Raines",
+"reason": null
+},
+{
+"key": "case:NC:orange:26e000698670",
+"owner": "James Lehmann",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "case:NC:orange:26e000693670",
+"owner": "James Santo Omodio",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "case:NC:orange:26e000694670",
+"owner": "Sally Maxwell Ivey a/k/a Sally Lynne Ivey",
+"reason": null
+},
+{
+"key": "case:NC:orange:26e000696670",
+"owner": "Louis Wijnberg",
+"reason": null
+},
+{
+"key": "case:NC:orange:26e000697670",
+"owner": "James Ronald Riner",
+"reason": null
+},
+{
+"key": "case:NC:orange:26e000682670",
+"owner": "Marlin Henry Dehoff",
+"reason": null
+},
+{
+"key": "case:NC:orange:26e000678670",
+"owner": "CHARLES WILLIAM RAINEY, Jr.",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "case:NC:orange:26e000672670",
+"owner": "Gregory Bruce Young",
+"reason": null
+},
+{
+"key": "case:NC:orange:26e000669670",
+"owner": "JOSEPH JOHN CASSARA",
+"reason": null
+},
+{
+"key": "case:NC:orange:26e000663670",
+"owner": "Thomas Ernest Braxton",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "case:NC:orange:26e000661670",
+"owner": "Gloria Brown",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "case:NC:orange:26e000648670",
+"owner": "Michael Ray Hatcher",
+"reason": null
+},
+{
+"key": "case:NC:orange:26e000649670",
+"owner": "KimSu Beauregard",
+"reason": null
+},
+{
+"key": "case:NC:orange:26e000652670",
+"owner": "Stephen Allan Rich",
+"reason": null
+},
+{
+"key": "case:NC:orange:26e000653670",
+"owner": "Sue D Taylor",
+"reason": null
+},
+{
+"key": "case:NC:orange:26e000646670",
+"owner": "Irma Dator Tejada",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "case:NC:orange:26e000643670",
+"owner": "JESSE GILBERT SWIFT, III",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "case:NC:orange:26e000640670",
+"owner": "Eunice M Brock",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "case:NC:orange:26e000638670",
+"owner": "Judith Ellen Watson",
+"reason": "owner_conveyed_since_last_deed"
+},
+{
+"key": "case:NC:orange:26e000636670",
+"owner": "JAMES E OVERBEY",
+"reason": null
+},
+{
+"key": "case:NC:orange:26e000628670",
+"owner": "Catherine Gutmann",
+"reason": null
+},
+{
+"key": "case:NC:orange:26e000630670",
+"owner": "Joseph Frederick Kirstein",
+"reason": "owner_conveyed_since_last_deed"
+}
+]

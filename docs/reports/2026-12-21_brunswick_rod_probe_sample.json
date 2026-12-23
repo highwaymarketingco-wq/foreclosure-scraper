@@ -1,0 +1,2226 @@
+[
+ {
+  "name": "BORDEAUX JANICE M",
+  "status": "ok",
+  "rod": {
+   "instrument_count": 1,
+   "kinds": {
+    "DEED": 1
+   },
+   "has_mortgage": false,
+   "has_adverse_lien": false,
+   "adverse_types": [],
+   "has_mechanic_lien": false,
+   "mechanic_lien_count": 0,
+   "has_hoa_lien": false,
+   "hoa_lien_count": 0,
+   "mortgage_count": 0,
+   "satisfaction_count": 0,
+   "open_mortgages_est": 0,
+   "instruments": [
+    {
+     "date": "2021-01-13",
+     "type": "DEED",
+     "grantor": "GARVEY, CHESTLEY D.",
+     "grantee": "BORDEAUX, JANICE M.",
+     "book": "4526",
+     "page": "1298"
+    }
+   ],
+   "source": "generic_rod",
+   "fetched_at": "2026-12-21T22:27:47.932818+00:00",
+   "platform": "brunswick_rod_http"
+  },
+  "query": "BORDEAUX JANICE",
+  "n_records": 1,
+  "searches": 8,
+  "matched": 1,
+  "truncated": false
+ },
+ {
+  "name": "BROOME PAMELA",
+  "status": "ok",
+  "rod": {
+   "instrument_count": 8,
+   "kinds": {
+    "DEED": 5,
+    "DEED OF TRUST": 1,
+    "DEED OF TRUST (D/T M I)": 1,
+    "DEED (DEED $2.50)": 1
+   },
+   "has_mortgage": true,
+   "has_adverse_lien": false,
+   "adverse_types": [],
+   "has_mechanic_lien": false,
+   "mechanic_lien_count": 0,
+   "has_hoa_lien": false,
+   "hoa_lien_count": 0,
+   "mortgage_count": 2,
+   "satisfaction_count": 0,
+   "open_mortgages_est": 2,
+   "instruments": [
+    {
+     "date": "2024-09-03",
+     "type": "DEED",
+     "grantor": "BROOME, PAMELA PRESCOTT",
+     "grantee": "BROOME, J. TOL",
+     "book": "5230",
+     "page": "1053"
+    },
+    {
+     "date": "2024-09-03",
+     "type": "DEED",
+     "grantor": "BROOME, JOHN TOL JR",
+     "grantee": "BROOME, PAMELA P. /TR",
+     "book": "5230",
+     "page": "1053"
+    },
+    {
+     "date": "2024-09-03",
+     "type": "DEED",
+     "grantor": "BROOME, JOHN TOL JR",
+     "grantee": "BROOME, PAMELA",
+     "book": "5230",
+     "page": "1053"
+    },
+    {
+     "date": "2021-11-19",
+     "type": "DEED OF TRUST",
+     "grantor": "BROOME, PAMELA PRESCOTT",
+     "grantee": "MERS",
+     "book": "4748",
+     "page": "570"
+    },
+    {
+     "date": "2021-11-19",
+     "type": "DEED",
+     "grantor": "MOE, JEFFREY THOMAS",
+     "grantee": "BROOME, PAMELA PRESCOTT",
+     "book": "4748",
+     "page": "561"
+    },
+    {
+     "date": "1989-12-05",
+     "type": "DEED",
+     "grantor": "MACRO INC",
+     "grantee": "BROOME, PAMELA K",
+     "book": "789",
+     "page": "139"
+    },
+    {
+     "date": "1989-09-07",
+     "type": "DEED OF TRUST (D/T M I)",
+     "grantor": "BROOME, PAMELA KAY",
+     "grantee": "COX TR, MICHAEL T",
+     "book": "780",
+     "page": "740"
+    },
+    {
+     "date": "1989-09-07",
+     "type": "DEED (DEED $2.50)",
+     "grantor": "MACRO INC",
+     "grantee": "BROOME, PAMELA K",
+     "book": "780",
+     "page": "738"
+    }
+   ],
+   "source": "generic_rod",
+   "fetched_at": "2026-12-21T22:27:49.851472+00:00",
+   "platform": "brunswick_rod_http"
+  },
+  "query": "BROOME PAMELA",
+  "n_records": 9,
+  "searches": 8,
+  "matched": 8,
+  "truncated": false
+ },
+ {
+  "name": "William & Diane Stubbs",
+  "status": "not_searched",
+  "reason": "truncated, no matching party"
+ },
+ {
+  "name": "NELSON DONNA S AND NELSON JON R",
+  "status": "ok",
+  "rod": {
+   "instrument_count": 2,
+   "kinds": {
+    "DEED": 2
+   },
+   "has_mortgage": false,
+   "has_adverse_lien": false,
+   "adverse_types": [],
+   "has_mechanic_lien": false,
+   "mechanic_lien_count": 0,
+   "has_hoa_lien": false,
+   "hoa_lien_count": 0,
+   "mortgage_count": 0,
+   "satisfaction_count": 0,
+   "open_mortgages_est": 0,
+   "instruments": [
+    {
+     "date": "2012-10-11",
+     "type": "DEED",
+     "grantor": "BANK OF AMERICA, N.A.",
+     "grantee": "NELSON, DONNA S.",
+     "book": "3323",
+     "page": "713"
+    },
+    {
+     "date": "2005-09-21",
+     "type": "DEED",
+     "grantor": "GRAGG, MARY C",
+     "grantee": "NELSON, DONNA S",
+     "book": "2241",
+     "page": "254"
+    }
+   ],
+   "source": "generic_rod",
+   "fetched_at": "2026-12-21T22:27:55.258380+00:00",
+   "platform": "brunswick_rod_http"
+  },
+  "query": "NELSON DONNA",
+  "n_records": 3,
+  "searches": 8,
+  "matched": 2,
+  "truncated": false
+ },
+ {
+  "name": "MILLER WILLIAM",
+  "status": "ok",
+  "rod": {
+   "instrument_count": 32,
+   "kinds": {
+    "NOTICE OF FORECL": 3,
+    "DEED OF TRUST (D/T)": 9,
+    "DEED": 19,
+    "DEED OF TRUST (D OF T)": 1
+   },
+   "has_mortgage": true,
+   "has_adverse_lien": false,
+   "adverse_types": [],
+   "has_mechanic_lien": false,
+   "mechanic_lien_count": 0,
+   "has_hoa_lien": false,
+   "hoa_lien_count": 0,
+   "mortgage_count": 10,
+   "satisfaction_count": 0,
+   "open_mortgages_est": 10,
+   "instruments": [
+    {
+     "date": "1985-05-03",
+     "type": "DEED OF TRUST (D/T)",
+     "grantor": "MILLER, WILLIAM B",
+     "grantee": "PETERSON TR, R GLENN",
+     "book": "604",
+     "page": "222"
+    },
+    {
+     "date": "1984-02-10",
+     "type": "DEED OF TRUST (D/T)",
+     "grantor": "MILLER, WILLIAM W",
+     "grantee": "JOHNSON TR, LEO JR",
+     "book": "557",
+     "page": "130"
+    },
+    {
+     "date": "1984-02-10",
+     "type": "DEED OF TRUST (D/T)",
+     "grantor": "MILLER, WILLIAM W",
+     "grantee": null,
+     "book": "596",
+     "page": "779"
+    },
+    {
+     "date": "1983-03-16",
+     "type": "DEED OF TRUST (D/T)",
+     "grantor": "MILLER, WILLIAM C JR",
+     "grantee": "MURRAY TR, OCIE F JR",
+     "book": "523",
+     "page": "403"
+    },
+    {
+     "date": "1978-04-17",
+     "type": "DEED OF TRUST (D/T)",
+     "grantor": "MILLER, WILLIAM B",
+     "grantee": "HUNOVAL TR, MATHIAS P",
+     "book": "396",
+     "page": "786"
+    },
+    {
+     "date": "1976-10-13",
+     "type": "DEED",
+     "grantor": "MILLER, WILLIAM E",
+     "grantee": "PEAL, W I III",
+     "book": "360",
+     "page": "741"
+    },
+    {
+     "date": "1976-07-28",
+     "type": "DEED OF TRUST (D/T)",
+     "grantor": "MILLER, WILLIAM B",
+     "grantee": "JACKSON TR, LEON G",
+     "book": "355",
+     "page": "544"
+    },
+    {
+     "date": "1975-12-23",
+     "type": "DEED OF TRUST (D/T)",
+     "grantor": "MILLER, WILLIAM B",
+     "grantee": "FRINK TR, S B",
+     "book": "342",
+     "page": "135"
+    },
+    {
+     "date": "1975-02-28",
+     "type": "DEED",
+     "grantor": "MILLER, WILLIAM B",
+     "grantee": "SHERILL, DAVID C",
+     "book": "326",
+     "page": "293"
+    },
+    {
+     "date": "1975-01-16",
+     "type": "DEED",
+     "grantor": "OLDE TOWNE INC",
+     "grantee": "MILLER, WILLIAM B",
+     "book": "324",
+     "page": "252"
+    },
+    {
+     "date": "1975-01-16",
+     "type": "DEED",
+     "grantor": "OLDE TOWNE INC",
+     "grantee": "MILLER, WILLIAM B",
+     "book": "324",
+     "page": "256"
+    },
+    {
+     "date": "1974-02-28",
+     "type": "DEED",
+     "grantor": "MILLER, WILLIAM E",
+     "grantee": "YATES, ARLENE S",
+     "book": "307",
+     "page": "386"
+    },
+    {
+     "date": "1974-02-19",
+     "type": "DEED",
+     "grantor": "MILLER, WILLIAM F",
+     "grantee": "SPILLERS, HILTON H",
+     "book": "306",
+     "page": "948"
+    },
+    {
+     "date": "1972-11-06",
+     "type": "DEED",
+     "grantor": "VOGEL, ELSI",
+     "grantee": "MILLER, WILLIAM E",
+     "book": "280",
+     "page": "682"
+    },
+    {
+     "date": "1972-11-06",
+     "type": "DEED",
+     "grantor": "DENNIS, FRANCES C",
+     "grantee": "MILLER, WILLIAM E",
+     "book": "280",
+     "page": "684"
+    },
+    {
+     "date": "1971-02-25",
+     "type": "DEED",
+     "grantor": "MILLER, WILLIAM WARREN",
+     "grantee": "MILLER, JACK DOUGLAS",
+     "book": "249",
+     "page": "798"
+    },
+    {
+     "date": "1971-02-11",
+     "type": "DEED",
+     "grantor": "MILLER, JACK DOUGLAS",
+     "grantee": "MILLER, WILLIAM WARREN",
+     "book": "249",
+     "page": "536"
+    },
+    {
+     "date": "1970-08-17",
+     "type": "DEED",
+     "grantor": "MILLER, WILLIAM E",
+     "grantee": "COOKE, ALICE M",
+     "book": "245",
+     "page": "50"
+    },
+    {
+     "date": "1970-02-19",
+     "type": "DEED",
+     "grantor": "NATIONAL DEVELOPMENT CORP",
+     "grantee": "MILLER, WILLIAM F",
+     "book": "238",
+     "page": "255"
+    },
+    {
+     "date": "1968-06-25",
+     "type": "DEED",
+     "grantor": "MILLER, WILLIAM E",
+     "grantee": "WALTON, SONIA R",
+     "book": "218",
+     "page": "255"
+    },
+    {
+     "date": "1967-08-03",
+     "type": "DEED",
+     "grantor": "PAIT, GLADYS S MILLER",
+     "grantee": "MILLER, WILLIAM WARREN",
+     "book": "206",
+     "page": "206"
+    },
+    {
+     "date": "1967-08-03",
+     "type": "DEED",
+     "grantor": "HARDEE, JOHN",
+     "grantee": "MILLER, WILLIAM WARREN",
+     "book": "206",
+     "page": "208"
+    },
+    {
+     "date": "1965-03-16",
+     "type": "DEED OF TRUST (D OF T)",
+     "grantor": "MILLER, WILLIAM L",
+     "grantee": "MCCLELLAND TR, R S",
+     "book": "183",
+     "page": "120"
+    },
+    {
+     "date": "1964-02-21",
+     "type": "DEED OF TRUST (D/T)",
+     "grantor": "MILLER, WILLIAM",
+     "grantee": "BURNS TR, R H JR",
+     "book": "173",
+     "page": "647"
+    },
+    {
+     "date": "1961-02-08",
+     "type": "DEED",
+     "grantor": "MILLER, WILLIAM L",
+     "grantee": "MILLER, DORETHA",
+     "book": "149",
+     "page": "354"
+    },
+    {
+     "date": "1956-09-27",
+     "type": "DEED OF TRUST (D/T)",
+     "grantor": "MILLER, WILLIAM L",
+     "grantee": "GRAHAM TR, F B",
+     "book": "129",
+     "page": "69"
+    },
+    {
+     "date": "1956-09-27",
+     "type": "DEED",
+     "grantor": "MILLER, EDWARD F",
+     "grantee": "MILLER, WILLIAM L",
+     "book": "128",
+     "page": "353"
+    },
+    {
+     "date": "1947-05-24",
+     "type": "DEED",
+     "grantor": "MILLER, WILLIAM",
+     "grantee": "TIDE WATER POWER CO",
+     "book": "89",
+     "page": "481"
+    },
+    {
+     "date": "1940-05-03",
+     "type": "DEED",
+     "grantor": "MILLER, WILLIAM",
+     "grantee": "SMITH, M. D.",
+     "book": "68",
+     "page": "559"
+    }
+   ],
+   "source": "generic_rod",
+   "fetched_at": "2026-12-21T22:27:57.205055+00:00",
+   "platform": "brunswick_rod_http",
+   "truncated": true
+  },
+  "query": "MILLER WILLIAM",
+  "n_records": 35,
+  "searches": 8,
+  "matched": 32,
+  "truncated": true
+ },
+ {
+  "name": "BETHUNE JENNIFER L",
+  "status": "ok",
+  "rod": {
+   "instrument_count": 4,
+   "kinds": {
+    "DEED": 4
+   },
+   "has_mortgage": false,
+   "has_adverse_lien": false,
+   "adverse_types": [],
+   "has_mechanic_lien": false,
+   "mechanic_lien_count": 0,
+   "has_hoa_lien": false,
+   "hoa_lien_count": 0,
+   "mortgage_count": 0,
+   "satisfaction_count": 0,
+   "open_mortgages_est": 0,
+   "instruments": [
+    {
+     "date": "2025-04-28",
+     "type": "DEED",
+     "grantor": "BETHUNE, JENNIFER BROWN",
+     "grantee": "BETHUNE, MICHAEL",
+     "book": "5343",
+     "page": "1264"
+    },
+    {
+     "date": "2015-12-31",
+     "type": "DEED",
+     "grantor": "BUTLER, JAMES V SR",
+     "grantee": "BETHUNE, JENNIFER L.",
+     "book": "3724",
+     "page": "876"
+    },
+    {
+     "date": "2015-09-18",
+     "type": "DEED",
+     "grantor": "STEPHENSON, ANN T.",
+     "grantee": "BETHUNE, JENNIFER BROWN",
+     "book": "3689",
+     "page": "209"
+    },
+    {
+     "date": "2015-04-24",
+     "type": "DEED",
+     "grantor": "BETHUNE, JENNIFER LEE",
+     "grantee": "BRASWELL HOLDINGS OF SOUTHPORT, LLC",
+     "book": "3636",
+     "page": "931"
+    }
+   ],
+   "source": "generic_rod",
+   "fetched_at": "2026-12-21T22:27:59.665594+00:00",
+   "platform": "brunswick_rod_http"
+  },
+  "query": "BETHUNE JENNIFER",
+  "n_records": 4,
+  "searches": 8,
+  "matched": 4,
+  "truncated": false
+ },
+ {
+  "name": "J & R GROUP LLC THE",
+  "status": "ok",
+  "rod": {
+   "instrument_count": 0,
+   "kinds": {},
+   "has_mortgage": false,
+   "has_adverse_lien": false,
+   "adverse_types": [],
+   "mortgage_count": 0,
+   "satisfaction_count": 0,
+   "open_mortgages_est": 0,
+   "instruments": [],
+   "source": "generic_rod",
+   "fetched_at": "2026-12-21T22:28:01.566128+00:00",
+   "screened_none_found": true,
+   "platform": "brunswick_rod_http"
+  },
+  "query": "J & R GROUP LLC THE",
+  "n_records": 2,
+  "searches": 8,
+  "matched": 0,
+  "truncated": false
+ },
+ {
+  "name": "HEWETT JAMES MEZZLE ETUX HEWETT NANCY MILLIGAN",
+  "status": "ok",
+  "rod": {
+   "instrument_count": 38,
+   "kinds": {
+    "SUBSTITUTE TRUST": 4,
+    "DEED OF TRUST": 7,
+    "DEED OF TRUST (D/T)": 2,
+    "DEED OF TRUST (MTG)": 2,
+    "DEED OF TRUST (MTG D)": 1,
+    "DEED OF TRUST (MTG DEED)": 2,
+    "DEED": 20
+   },
+   "has_mortgage": true,
+   "has_adverse_lien": false,
+   "adverse_types": [],
+   "has_mechanic_lien": false,
+   "mechanic_lien_count": 0,
+   "has_hoa_lien": false,
+   "hoa_lien_count": 0,
+   "mortgage_count": 14,
+   "satisfaction_count": 0,
+   "open_mortgages_est": 14,
+   "instruments": [
+    {
+     "date": "2024-10-24",
+     "type": "SUBSTITUTE TRUST",
+     "grantor": "HEWETT, JAMES",
+     "grantee": "CAPE FEAR TRUSTEE SERVICES, LLC /TR",
+     "book": "5255",
+     "page": "557"
+    },
+    {
+     "date": "2021-10-12",
+     "type": "DEED OF TRUST",
+     "grantor": "RAMIREZ, OMAR",
+     "grantee": "HEWETT, JAMES M.",
+     "book": "4723",
+     "page": "1055"
+    },
+    {
+     "date": "2020-10-07",
+     "type": "DEED OF TRUST",
+     "grantor": "BYRD, EVA M. CREIGHTON",
+     "grantee": "HEWETT, JAMES CALVIN",
+     "book": "4458",
+     "page": "502"
+    },
+    {
+     "date": "2019-04-16",
+     "type": "DEED OF TRUST",
+     "grantor": "BREEDEN, MELISSA WILDMAN",
+     "grantee": "HEWETT, JAMES BARRY /TR",
+     "book": "4179",
+     "page": "772"
+    },
+    {
+     "date": "2013-09-30",
+     "type": "DEED OF TRUST",
+     "grantor": "CABRERA, MARCO A",
+     "grantee": "HEWETT, JAMES M. /BNF",
+     "book": "3459",
+     "page": "204"
+    },
+    {
+     "date": "2010-01-19",
+     "type": "SUBSTITUTE TRUST",
+     "grantor": "HEWETT, JAMES P",
+     "grantee": "BOSEMAN & BOYETTE /TR",
+     "book": "3012",
+     "page": "1265"
+    },
+    {
+     "date": "2003-03-05",
+     "type": "SUBSTITUTE TRUST",
+     "grantor": "HEWETT, JAMES A",
+     "grantee": "INVESTORS TITLE, TR",
+     "book": "1710",
+     "page": "127"
+    },
+    {
+     "date": "2002-07-10",
+     "type": "SUBSTITUTE TRUST",
+     "grantor": "HEWETT, JAMES A",
+     "grantee": "PETTIT, WILLIAM WALT TR",
+     "book": "1605",
+     "page": "76"
+    },
+    {
+     "date": "1958-11-26",
+     "type": "DEED OF TRUST (D/T)",
+     "grantor": "HEWETT, JAMES I",
+     "grantee": "JOHNSTON TR, AUBREY C",
+     "book": "139",
+     "page": "615"
+    },
+    {
+     "date": "1957-10-02",
+     "type": "DEED OF TRUST (MTG)",
+     "grantor": "HEWETT, JAMES CURTIS",
+     "grantee": "R D WHITE & SONS",
+     "book": "126",
+     "page": "346"
+    },
+    {
+     "date": "1956-08-13",
+     "type": "DEED OF TRUST (MTG D)",
+     "grantor": "HEWETT, JAMES P",
+     "grantee": "SHALLOTTE MOTOR SALES INC",
+     "book": "96",
+     "page": "332"
+    },
+    {
+     "date": "1955-06-23",
+     "type": "DEED OF TRUST (MTG)",
+     "grantor": "HEWETT, JAMES P",
+     "grantee": "HEWETT, G R",
+     "book": "112",
+     "page": "527"
+    },
+    {
+     "date": "1954-02-08",
+     "type": "DEED OF TRUST (D/T)",
+     "grantor": "HEWETT, JAMES F",
+     "grantee": "FRINK TR, S B",
+     "book": "116",
+     "page": "381"
+    },
+    {
+     "date": "1954-01-18",
+     "type": "DEED OF TRUST (MTG DEED)",
+     "grantor": "HEWETT, JAMES P",
+     "grantee": "HEWETT, RUSSELL",
+     "book": "96",
+     "page": "267"
+    },
+    {
+     "date": "1954-01-13",
+     "type": "DEED OF TRUST (MTG DEED)",
+     "grantor": "HEWETT, JAMES P",
+     "grantee": "HEWETT, G R",
+     "book": "96",
+     "page": "266"
+    },
+    {
+     "date": "1951-10-15",
+     "type": "DEED OF TRUST",
+     "grantor": "HEWETT, JAMES B.",
+     "grantee": "MCLAMB, W. J. /BNF",
+     "book": "103",
+     "page": "463"
+    },
+    {
+     "date": "1951-04-23",
+     "type": "DEED OF TRUST",
+     "grantor": "HEWETT, JAMES",
+     "grantee": "MCCLELLAND, R. S. /TR",
+     "book": "103",
+     "page": "105"
+    },
+    {
+     "date": "1949-01-22",
+     "type": "DEED OF TRUST",
+     "grantor": "HEWETT, JAMES CURTIS",
+     "grantee": "COX, W. F. /BNF",
+     "book": "84",
+     "page": "451"
+    },
+    {
+     "date": "1945-11-05",
+     "type": "DEED",
+     "grantor": "BRUNSWICK CNTY",
+     "grantee": "HEWETT, JAMES P.",
+     "book": "82",
+     "page": "358"
+    },
+    {
+     "date": "1945-09-25",
+     "type": "DEED",
+     "grantor": "HEWETT, W. CHESTER",
+     "grantee": "HEWETT, JAMES S.",
+     "book": "79",
+     "page": "392"
+    },
+    {
+     "date": "1945-09-17",
+     "type": "DEED",
+     "grantor": "ESTATE OF ELIZABETH HEWETT",
+     "grantee": "HEWETT, JAMES",
+     "book": "79",
+     "page": "383"
+    },
+    {
+     "date": "1945-02-03",
+     "type": "DEED",
+     "grantor": "HEWETT, BLANCHE",
+     "grantee": "HEWETT, JAMES P.",
+     "book": "81",
+     "page": "141"
+    },
+    {
+     "date": "1945-01-09",
+     "type": "DEED",
+     "grantor": "HEWETT, JAMES P.",
+     "grantee": "HEWETT, HETTIE L.",
+     "book": "81",
+     "page": "49"
+    },
+    {
+     "date": "1945-01-09",
+     "type": "DEED",
+     "grantor": "HEWETT, JAMES H.",
+     "grantee": "HEWETT, JAMES P.",
+     "book": "81",
+     "page": "52"
+    },
+    {
+     "date": "1945-01-09",
+     "type": "DEED",
+     "grantor": "HEWETT, JAMES H. /HEIR",
+     "grantee": "HEWETT, JAMES P.",
+     "book": "81",
+     "page": "52"
+    },
+    {
+     "date": "1945-01-09",
+     "type": "DEED",
+     "grantor": "HEIR AT LAW OF THE ESTATE OF ROBERT D. HEWETT",
+     "grantee": "HEWETT, JAMES P.",
+     "book": "81",
+     "page": "52"
+    },
+    {
+     "date": "1943-10-19",
+     "type": "DEED",
+     "grantor": "LEWIS, G. O.",
+     "grantee": "HEWETT, JAMES STANFORD",
+     "book": "74",
+     "page": "583"
+    },
+    {
+     "date": "1942-09-14",
+     "type": "DEED",
+     "grantor": "HEWETT, JAMES THOMAS",
+     "grantee": "FULFORD, ISAIAH N.",
+     "book": "74",
+     "page": "269"
+    },
+    {
+     "date": "1942-09-14",
+     "type": "DEED",
+     "grantor": "HEWETT, JAMES T.",
+     "grantee": "FULFORD, ISAIAH N.",
+     "book": "74",
+     "page": "269"
+    },
+    {
+     "date": "1942-09-14",
+     "type": "DEED",
+     "grantor": "HEWETT, JAMES T.",
+     "grantee": "HEWETT, JAMES THOMAS",
+     "book": "74",
+     "page": "269"
+    },
+    {
+     "date": "1942-04-03",
+     "type": "DEED",
+     "grantor": "HEWETT, JAMES H.",
+     "grantee": "DAVIS, DAISY BELLE",
+     "book": "74",
+     "page": "158"
+    },
+    {
+     "date": "1942-04-03",
+     "type": "DEED",
+     "grantor": "HEWETT, JAMES H",
+     "grantee": "DAVIS, DAISY BELLE",
+     "book": "74",
+     "page": "158"
+    },
+    {
+     "date": "1942-04-03",
+     "type": "DEED",
+     "grantor": "HEWETT, JAMES H",
+     "grantee": "HEWETT, JAMES H.",
+     "book": "74",
+     "page": "158"
+    },
+    {
+     "date": "1940-09-04",
+     "type": "DEED",
+     "grantor": "HEWETT, STEPHEN L.",
+     "grantee": "HEWETT, JAMES THOMAS",
+     "book": "69",
+     "page": "294"
+    },
+    {
+     "date": "1940-09-04",
+     "type": "DEED",
+     "grantor": "HEWETT, F. C.",
+     "grantee": "HEWETT, JAMES T.",
+     "book": "69",
+     "page": "295"
+    },
+    {
+     "date": "1940-02-17",
+     "type": "DEED",
+     "grantor": "HEWETT, JAMES /HEIR",
+     "grantee": "BRYANT, HARRY",
+     "book": "68",
+     "page": "474"
+    },
+    {
+     "date": "1940-02-17",
+     "type": "DEED",
+     "grantor": "HEWETT, JAMES",
+     "grantee": "BRYANT, HARRY",
+     "book": "68",
+     "page": "474"
+    },
+    {
+     "date": "1936-01-17",
+     "type": "DEED",
+     "grantor": "HEWETT, JAMES S",
+     "grantee": "RUSS, JASPER A",
+     "book": "57",
+     "page": "427"
+    }
+   ],
+   "source": "generic_rod",
+   "fetched_at": "2026-12-21T22:28:11.948446+00:00",
+   "platform": "brunswick_rod_http",
+   "truncated": true
+  },
+  "query": "HEWETT JAMES",
+  "n_records": 38,
+  "searches": 8,
+  "matched": 38,
+  "truncated": true
+ },
+ {
+  "name": "Adams Homes AEC, LLC",
+  "status": "ok",
+  "rod": {
+   "instrument_count": 12,
+   "kinds": {
+    "DEED": 12
+   },
+   "has_mortgage": false,
+   "has_adverse_lien": false,
+   "adverse_types": [],
+   "has_mechanic_lien": false,
+   "mechanic_lien_count": 0,
+   "has_hoa_lien": false,
+   "hoa_lien_count": 0,
+   "mortgage_count": 0,
+   "satisfaction_count": 0,
+   "open_mortgages_est": 0,
+   "instruments": [
+    {
+     "date": "2025-01-15",
+     "type": "DEED",
+     "grantor": "ADAMS HOMES AEC, LLC",
+     "grantee": "KEMP, JAMES PETER",
+     "book": "5294",
+     "page": "956"
+    },
+    {
+     "date": "2025-01-13",
+     "type": "DEED",
+     "grantor": "ADAMS HOMES AEC, LLC",
+     "grantee": "BARNES, AMANDA",
+     "book": "5293",
+     "page": "761"
+    },
+    {
+     "date": "2025-01-10",
+     "type": "DEED",
+     "grantor": "ADAMS HOMES AEC, LLC",
+     "grantee": "HILKER, BRIAN",
+     "book": "5292",
+     "page": "1208"
+    },
+    {
+     "date": "2024-12-20",
+     "type": "DEED",
+     "grantor": "ADAMS HOMES AEC, LLC",
+     "grantee": "GAINEY, AMBER L.",
+     "book": "5285",
+     "page": "242"
+    },
+    {
+     "date": "2024-12-20",
+     "type": "DEED",
+     "grantor": "ADAMS HOMES AEC, LLC",
+     "grantee": "WHRITENOUR, KATHERINE L.",
+     "book": "5285",
+     "page": "645"
+    },
+    {
+     "date": "2024-11-26",
+     "type": "DEED",
+     "grantor": "ADAMS HOMES AEC, LLC",
+     "grantee": "FOX, SYDNEY",
+     "book": "5272",
+     "page": "1279"
+    },
+    {
+     "date": "2024-11-22",
+     "type": "DEED",
+     "grantor": "ADAMS HOMES AEC, LLC",
+     "grantee": "RUTLEDGE, MEREDITH",
+     "book": "5270",
+     "page": "1100"
+    },
+    {
+     "date": "2024-11-20",
+     "type": "DEED",
+     "grantor": "ADAMS HOMES AEC, LLC",
+     "grantee": "FILEMYR, TIFFANY",
+     "book": "5268",
+     "page": "1300"
+    },
+    {
+     "date": "2024-11-13",
+     "type": "DEED",
+     "grantor": "ADAMS HOMES AEC, LLC",
+     "grantee": "TALMADGE, BRIAN",
+     "book": "5265",
+     "page": "989"
+    },
+    {
+     "date": "2024-11-12",
+     "type": "DEED",
+     "grantor": "ADAMS HOMES AEC, LLC",
+     "grantee": "DAVIS, ALLISON",
+     "book": "5264",
+     "page": "1309"
+    },
+    {
+     "date": "2024-08-15",
+     "type": "DEED",
+     "grantor": "BOISVERT, ALAN J.",
+     "grantee": "ADAMS HOMES AEC, LLC",
+     "book": "5221",
+     "page": "1254"
+    },
+    {
+     "date": "2024-08-15",
+     "type": "DEED",
+     "grantor": "CLAUDE BARKER PROPERTIES, LLC",
+     "grantee": "ADAMS HOMES AEC, LLC",
+     "book": "5222",
+     "page": "4"
+    }
+   ],
+   "source": "generic_rod",
+   "fetched_at": "2026-12-21T22:28:14.676202+00:00",
+   "platform": "brunswick_rod_http",
+   "truncated": true
+  },
+  "query": "ADAMS HOMES AEC LLC",
+  "n_records": 20,
+  "searches": 8,
+  "matched": 12,
+  "truncated": true
+ },
+ {
+  "name": "BYRD JIMMY F AND BYRD EMMA",
+  "status": "ok",
+  "rod": {
+   "instrument_count": 5,
+   "kinds": {
+    "DEED": 4,
+    "DEED OF TRUST (D/T)": 1
+   },
+   "has_mortgage": true,
+   "has_adverse_lien": false,
+   "adverse_types": [],
+   "has_mechanic_lien": false,
+   "mechanic_lien_count": 0,
+   "has_hoa_lien": false,
+   "hoa_lien_count": 0,
+   "mortgage_count": 1,
+   "satisfaction_count": 0,
+   "open_mortgages_est": 1,
+   "instruments": [
+    {
+     "date": "2026-12-01",
+     "type": "DEED",
+     "grantor": "BYRD, JIMMY F.",
+     "grantee": "FAVORITO, JENNIFER",
+     "book": "5673",
+     "page": "1214"
+    },
+    {
+     "date": "1985-08-02",
+     "type": "DEED",
+     "grantor": "BYRD, JIMMY JR",
+     "grantee": "STRICKLAND, DEWEY",
+     "book": "615",
+     "page": "920"
+    },
+    {
+     "date": "1984-08-24",
+     "type": "DEED",
+     "grantor": "MCLAMB, BARBARA W",
+     "grantee": "BYRD, JIMMY",
+     "book": "579",
+     "page": "1058"
+    },
+    {
+     "date": "1984-08-10",
+     "type": "DEED OF TRUST (D/T)",
+     "grantor": "BYRD, JIMMY F",
+     "grantee": "MORGAN TR, THOMAS J",
+     "book": "578",
+     "page": "100"
+    },
+    {
+     "date": "1984-08-10",
+     "type": "DEED",
+     "grantor": "DAVIS, GUY J",
+     "grantee": "BYRD, JIMMY F",
+     "book": "578",
+     "page": "98"
+    }
+   ],
+   "source": "generic_rod",
+   "fetched_at": "2026-12-21T22:28:17.916551+00:00",
+   "platform": "brunswick_rod_http"
+  },
+  "query": "BYRD JIMMY",
+  "n_records": 5,
+  "searches": 8,
+  "matched": 5,
+  "truncated": false
+ },
+ {
+  "name": "POWELL LISA S",
+  "status": "ok",
+  "rod": {
+   "instrument_count": 51,
+   "kinds": {
+    "NOTICE OF FORECL": 10,
+    "SUBSTITUTE TRUST": 10,
+    "DEED": 20,
+    "DEED OF TRUST": 10,
+    "DEED OF TRUST (D/T INDV)": 1
+   },
+   "has_mortgage": true,
+   "has_adverse_lien": false,
+   "adverse_types": [],
+   "has_mechanic_lien": false,
+   "mechanic_lien_count": 0,
+   "has_hoa_lien": false,
+   "hoa_lien_count": 0,
+   "mortgage_count": 11,
+   "satisfaction_count": 0,
+   "open_mortgages_est": 11,
+   "instruments": [
+    {
+     "date": "2019-09-16",
+     "type": "SUBSTITUTE TRUST",
+     "grantor": "AMERIFUNDS SECURED INCOME FUND II, LLC",
+     "grantee": "POWELL, LISA W. /TR",
+     "book": "4244",
+     "page": "1339"
+    },
+    {
+     "date": "2019-08-07",
+     "type": "SUBSTITUTE TRUST",
+     "grantor": "VANDERBILT MTG & FIN, INC.",
+     "grantee": "POWELL, LISA W. /TR",
+     "book": "4227",
+     "page": "1230"
+    },
+    {
+     "date": "2018-11-26",
+     "type": "SUBSTITUTE TRUST",
+     "grantor": "MCMILLAN, JOYCE LUDD",
+     "grantee": "POWELL, LISA W. /TR",
+     "book": "4128",
+     "page": "53"
+    },
+    {
+     "date": "2018-06-06",
+     "type": "SUBSTITUTE TRUST",
+     "grantor": "HOLIDAY, CATHY",
+     "grantee": "POWELL, LISA W. /TR",
+     "book": "4064",
+     "page": "870"
+    },
+    {
+     "date": "2018-02-12",
+     "type": "SUBSTITUTE TRUST",
+     "grantor": "BELLAMY, TANGIE SHAREE",
+     "grantee": "POWELL, LISA W. /TR",
+     "book": "4016",
+     "page": "148"
+    },
+    {
+     "date": "2017-11-08",
+     "type": "DEED",
+     "grantor": "POWELL, LISA W. /TR",
+     "grantee": "VANDERBILT MTG & FIN, INC.",
+     "book": "3982",
+     "page": "1111"
+    },
+    {
+     "date": "2017-10-20",
+     "type": "SUBSTITUTE TRUST",
+     "grantor": "CABLE, CARLES",
+     "grantee": "POWELL, LISA W. /TR",
+     "book": "3974",
+     "page": "443"
+    },
+    {
+     "date": "2017-09-21",
+     "type": "DEED",
+     "grantor": "POWELL, LISA W. /TR",
+     "grantee": "VANDERBILT MTG AND FIN, INC.",
+     "book": "3962",
+     "page": "55"
+    },
+    {
+     "date": "2017-09-21",
+     "type": "DEED",
+     "grantor": "POWELL, LISA /TR",
+     "grantee": "VANDERBILT MTG AND FIN, INC.",
+     "book": "3962",
+     "page": "55"
+    },
+    {
+     "date": "2017-08-18",
+     "type": "SUBSTITUTE TRUST",
+     "grantor": "GALLAGHER, PATRICK D.",
+     "grantee": "POWELL, LISA W. /TR",
+     "book": "3947",
+     "page": "155"
+    },
+    {
+     "date": "2017-05-17",
+     "type": "SUBSTITUTE TRUST",
+     "grantor": "GALLOWAY, JAMES KERMIT JR",
+     "grantee": "POWELL, LISA W. /TR",
+     "book": "3908",
+     "page": "140"
+    },
+    {
+     "date": "2017-03-08",
+     "type": "SUBSTITUTE TRUST",
+     "grantor": "SHALLCROSS, ROBERT JESSE",
+     "grantee": "POWELL, LISA W. /TR",
+     "book": "3880",
+     "page": "557"
+    },
+    {
+     "date": "2016-06-08",
+     "type": "DEED",
+     "grantor": "POWELL, LISA W. /TR",
+     "grantee": "VANDERBILT MTG & FIN, INC.",
+     "book": "3775",
+     "page": "1082"
+    },
+    {
+     "date": "2016-06-08",
+     "type": "DEED",
+     "grantor": "POWELL, LISA W /TR",
+     "grantee": "VANDERBILT MTG & FIN, INC.",
+     "book": "3775",
+     "page": "1082"
+    },
+    {
+     "date": "2016-02-25",
+     "type": "SUBSTITUTE TRUST",
+     "grantor": "ATTEBERY, ARCHIE D. JR",
+     "grantee": "POWELL, LISA W. /TR",
+     "book": "3738",
+     "page": "1368"
+    },
+    {
+     "date": "2013-10-30",
+     "type": "DEED",
+     "grantor": "POWELL, LISA W.",
+     "grantee": "POWELL, DARLENE P.",
+     "book": "3469",
+     "page": "1148"
+    },
+    {
+     "date": "2013-10-30",
+     "type": "DEED",
+     "grantor": "POWELL, LISA W",
+     "grantee": "POWELL, DARLENE P.",
+     "book": "3469",
+     "page": "1148"
+    },
+    {
+     "date": "2009-01-07",
+     "type": "DEED",
+     "grantor": "POWELL, LISA W",
+     "grantee": "POWELLSWAIMCOOPER LLC",
+     "book": "2870",
+     "page": "1237"
+    },
+    {
+     "date": "2009-01-07",
+     "type": "DEED",
+     "grantor": "POWELL, LISA W",
+     "grantee": "POWELLSWAIMCOOPER LLC",
+     "book": "2870",
+     "page": "1239"
+    },
+    {
+     "date": "2008-12-23",
+     "type": "DEED OF TRUST",
+     "grantor": "COOPER, JENNIFER",
+     "grantee": "POWELL, LISA W /BNF",
+     "book": "2867",
+     "page": "561"
+    },
+    {
+     "date": "2007-11-09",
+     "type": "DEED",
+     "grantor": "BRUNSWICK HARBOR INC",
+     "grantee": "POWELL, LISA W",
+     "book": "2701",
+     "page": "934"
+    },
+    {
+     "date": "2006-06-16",
+     "type": "DEED",
+     "grantor": "RA WILLIAMS LLC",
+     "grantee": "POWELL, LISA",
+     "book": "2411",
+     "page": "1297"
+    },
+    {
+     "date": "2005-12-02",
+     "type": "DEED OF TRUST",
+     "grantor": "POWELL, LISA W",
+     "grantee": "MORTGAGE ELECTRONIC REGISTRATION SYSTEMS INC",
+     "book": "2291",
+     "page": "1154"
+    },
+    {
+     "date": "2005-10-07",
+     "type": "DEED",
+     "grantor": "POWELL, LISA WINFELDT",
+     "grantee": "REED, CHRISTINE B",
+     "book": "2255",
+     "page": "415"
+    },
+    {
+     "date": "2005-07-26",
+     "type": "DEED OF TRUST",
+     "grantor": "POWELL, LISA W",
+     "grantee": "MYERS, CHARLES L TR",
+     "book": "2198",
+     "page": "114"
+    },
+    {
+     "date": "2005-07-26",
+     "type": "DEED",
+     "grantor": "PERRY, ANGELA",
+     "grantee": "POWELL, LISA W",
+     "book": "2198",
+     "page": "112"
+    },
+    {
+     "date": "2005-03-01",
+     "type": "DEED",
+     "grantor": "BRUNSWICK HARBOR INC",
+     "grantee": "POWELL, LISA",
+     "book": "2098",
+     "page": "191"
+    },
+    {
+     "date": "2005-02-02",
+     "type": "DEED OF TRUST",
+     "grantor": "POWELL, LISA W",
+     "grantee": "MONTGOMERY, W SWOPE JR TR",
+     "book": "2083",
+     "page": "1243"
+    },
+    {
+     "date": "2005-02-02",
+     "type": "DEED",
+     "grantor": "NEWMAN, DEON A",
+     "grantee": "POWELL, LISA W",
+     "book": "2083",
+     "page": "1241"
+    },
+    {
+     "date": "2004-08-19",
+     "type": "DEED",
+     "grantor": "LEAVITT, DALLAS CARTER",
+     "grantee": "POWELL, LISA W",
+     "book": "1997",
+     "page": "444"
+    },
+    {
+     "date": "2003-11-18",
+     "type": "DEED",
+     "grantor": "POWELL, DARLENE P",
+     "grantee": "POWELL, LISA W",
+     "book": "1859",
+     "page": "764"
+    },
+    {
+     "date": "2003-08-28",
+     "type": "DEED OF TRUST",
+     "grantor": "POWELL, LISA",
+     "grantee": "COLLINS, ROBERT G TR",
+     "book": "1816",
+     "page": "46"
+    },
+    {
+     "date": "2003-01-14",
+     "type": "DEED OF TRUST",
+     "grantor": "POWELL, LISA S",
+     "grantee": "MABE, KENNETH W TR",
+     "book": "1685",
+     "page": "1270"
+    },
+    {
+     "date": "2003-01-10",
+     "type": "DEED OF TRUST",
+     "grantor": "POWELL, LISA",
+     "grantee": "POWELL & PAYNE, TR",
+     "book": "1684",
+     "page": "962"
+    },
+    {
+     "date": "2002-11-25",
+     "type": "DEED OF TRUST",
+     "grantor": "POWELL, LISA",
+     "grantee": "POWELL & PAYNE, TR",
+     "book": "1664",
+     "page": "1221"
+    },
+    {
+     "date": "2002-11-25",
+     "type": "DEED",
+     "grantor": "DAVENPORT, EDWARD",
+     "grantee": "POWELL, LISA WINDFELDT",
+     "book": "1664",
+     "page": "1218"
+    },
+    {
+     "date": "2000-11-08",
+     "type": "DEED OF TRUST",
+     "grantor": "POWELL, LISA S",
+     "grantee": "SHALLOTTE OAK ISLAND TITLE AGENCY, TR",
+     "book": "1414",
+     "page": "1127"
+    },
+    {
+     "date": "2000-11-08",
+     "type": "DEED",
+     "grantor": "VANDERBURG, BRAD R",
+     "grantee": "POWELL, LISA S",
+     "book": "1414",
+     "page": "1125"
+    },
+    {
+     "date": "1999-03-16",
+     "type": "DEED OF TRUST",
+     "grantor": "POWELL, LISA W",
+     "grantee": "HERRING, JERONE C TR",
+     "book": "1287",
+     "page": "225"
+    },
+    {
+     "date": "1996-09-17",
+     "type": "DEED OF TRUST (D/T INDV)",
+     "grantor": "POWELL, LISA W",
+     "grantee": "PAYNE TR, W JAMES",
+     "book": "1108",
+     "page": "215"
+    }
+   ],
+   "source": "generic_rod",
+   "fetched_at": "2026-12-21T22:28:19.876330+00:00",
+   "platform": "brunswick_rod_http",
+   "truncated": true
+  },
+  "query": "POWELL LISA",
+  "n_records": 51,
+  "searches": 8,
+  "matched": 51,
+  "truncated": true
+ },
+ {
+  "name": "POLSTON TWANIA",
+  "status": "ok",
+  "rod": {
+   "instrument_count": 1,
+   "kinds": {
+    "DEED": 1
+   },
+   "has_mortgage": false,
+   "has_adverse_lien": false,
+   "adverse_types": [],
+   "has_mechanic_lien": false,
+   "mechanic_lien_count": 0,
+   "has_hoa_lien": false,
+   "hoa_lien_count": 0,
+   "mortgage_count": 0,
+   "satisfaction_count": 0,
+   "open_mortgages_est": 0,
+   "instruments": [
+    {
+     "date": "2010-09-13",
+     "type": "DEED",
+     "grantor": "LOCKLEAR, FRANKLIN D",
+     "grantee": "POLSTON, TWANIA",
+     "book": "3082",
+     "page": "995"
+    }
+   ],
+   "source": "generic_rod",
+   "fetched_at": "2026-12-21T22:28:22.372333+00:00",
+   "platform": "brunswick_rod_http"
+  },
+  "query": "POLSTON TWANIA",
+  "n_records": 1,
+  "searches": 8,
+  "matched": 1,
+  "truncated": false
+ },
+ {
+  "name": "CRUZ SERGIO ETUX CRUZ CORINA",
+  "status": "ok",
+  "rod": {
+   "instrument_count": 14,
+   "kinds": {
+    "DEED": 9,
+    "DEED OF TRUST": 3,
+    "NOTICE OF FORECL": 1,
+    "SUBSTITUTE TRUST": 1
+   },
+   "has_mortgage": true,
+   "has_adverse_lien": false,
+   "adverse_types": [],
+   "has_mechanic_lien": false,
+   "mechanic_lien_count": 0,
+   "has_hoa_lien": false,
+   "hoa_lien_count": 0,
+   "mortgage_count": 3,
+   "satisfaction_count": 0,
+   "open_mortgages_est": 3,
+   "instruments": [
+    {
+     "date": "2024-07-25",
+     "type": "DEED",
+     "grantor": "SNOW CREEK GROUP, LLC",
+     "grantee": "CRUZ, SERGIO",
+     "book": "5212",
+     "page": "127"
+    },
+    {
+     "date": "2021-12-29",
+     "type": "DEED",
+     "grantor": "AVILA, INES MARIANA VAZQUEZ",
+     "grantee": "CRUZ, SERGIO GUADELOUPE",
+     "book": "4771",
+     "page": "785"
+    },
+    {
+     "date": "2019-03-13",
+     "type": "DEED",
+     "grantor": "CRUZ, SERGIO",
+     "grantee": "MARTIN, CHRISTINA ANN",
+     "book": "4165",
+     "page": "1389"
+    },
+    {
+     "date": "2019-01-18",
+     "type": "DEED",
+     "grantor": "BUSIELLO, LEON",
+     "grantee": "CRUZ, SERGIO",
+     "book": "4146",
+     "page": "1348"
+    },
+    {
+     "date": "2018-07-23",
+     "type": "DEED",
+     "grantor": "PATRONE, JOHN J. SR",
+     "grantee": "CRUZ, SERGIO",
+     "book": "4084",
+     "page": "401"
+    },
+    {
+     "date": "2015-08-19",
+     "type": "DEED",
+     "grantor": "T & D HOME BUYERS, LLC",
+     "grantee": "CRUZ, SERGIO",
+     "book": "3678",
+     "page": "600"
+    },
+    {
+     "date": "2014-08-21",
+     "type": "DEED OF TRUST",
+     "grantor": "CRUZ, SERGIO A.",
+     "grantee": "MALDONADO, CARLOS /BNF",
+     "book": "3558",
+     "page": "863"
+    },
+    {
+     "date": "2014-08-21",
+     "type": "DEED",
+     "grantor": "MALDONADO, CARLOS",
+     "grantee": "CRUZ, SERGIO A.",
+     "book": "3558",
+     "page": "859"
+    },
+    {
+     "date": "2009-10-08",
+     "type": "DEED",
+     "grantor": "CRUZ, SERGIO A",
+     "grantee": "BANK OF NEW YORK MELLON THE /TR",
+     "book": "2982",
+     "page": "290"
+    },
+    {
+     "date": "2009-06-29",
+     "type": "SUBSTITUTE TRUST",
+     "grantor": "CRUZ, SERGIO A",
+     "grantee": "BROCK & SCOTT PLLC /TR",
+     "book": "2947",
+     "page": "760"
+    },
+    {
+     "date": "2005-10-24",
+     "type": "DEED OF TRUST",
+     "grantor": "CRUZ, SERGIO A",
+     "grantee": "FIDELITY NATIONAL TITLE INS CO OF NEW YORK, TR",
+     "book": "2265",
+     "page": "743"
+    },
+    {
+     "date": "2005-10-24",
+     "type": "DEED OF TRUST",
+     "grantor": "CRUZ, SERGIO A",
+     "grantee": "BB&T COLLATERAL SERVICE CORP, TR",
+     "book": "2265",
+     "page": "764"
+    },
+    {
+     "date": "2005-10-24",
+     "type": "DEED",
+     "grantor": "STEVENS BUILDING CO",
+     "grantee": "CRUZ, SERGIO A",
+     "book": "2265",
+     "page": "741"
+    }
+   ],
+   "source": "generic_rod",
+   "fetched_at": "2026-12-21T22:28:25.058018+00:00",
+   "platform": "brunswick_rod_http"
+  },
+  "query": "CRUZ SERGIO",
+  "n_records": 15,
+  "searches": 8,
+  "matched": 14,
+  "truncated": false
+ },
+ {
+  "name": "Dayne Allen",
+  "status": "ok",
+  "rod": {
+   "instrument_count": 0,
+   "kinds": {},
+   "has_mortgage": false,
+   "has_adverse_lien": false,
+   "adverse_types": [],
+   "mortgage_count": 0,
+   "satisfaction_count": 0,
+   "open_mortgages_est": 0,
+   "instruments": [],
+   "source": "generic_rod",
+   "fetched_at": "2026-12-21T22:28:27.092139+00:00",
+   "screened_none_found": true,
+   "platform": "brunswick_rod_http"
+  },
+  "query": "ALLEN DAYNE",
+  "n_records": 0,
+  "searches": 8,
+  "matched": 0,
+  "truncated": false
+ },
+ {
+  "name": "TRIPP WILLIAM CRAIG",
+  "status": "ok",
+  "rod": {
+   "instrument_count": 33,
+   "kinds": {
+    "DEED OF TRUST": 1,
+    "SUBSTITUTE TRUST (SUB/TR)": 2,
+    "DEED": 19,
+    "DEED (QUIT CLAIM DEED)": 1,
+    "DEED OF TRUST (D OF T)": 4,
+    "DEED OF TRUST (D/T)": 6
+   },
+   "has_mortgage": true,
+   "has_adverse_lien": false,
+   "adverse_types": [],
+   "has_mechanic_lien": false,
+   "mechanic_lien_count": 0,
+   "has_hoa_lien": false,
+   "hoa_lien_count": 0,
+   "mortgage_count": 11,
+   "satisfaction_count": 0,
+   "open_mortgages_est": 11,
+   "instruments": [
+    {
+     "date": "2014-01-31",
+     "type": "DEED OF TRUST",
+     "grantor": "LONG, JEREMY",
+     "grantee": "TRIPP, WILLIAM E. /BNF",
+     "book": "3495",
+     "page": "1003"
+    },
+    {
+     "date": "1991-12-11",
+     "type": "SUBSTITUTE TRUST (SUB/TR)",
+     "grantor": "TRIPP, WILLIAM E SR",
+     "grantee": "FORD, DAVID P SUB TR",
+     "book": "864",
+     "page": "1033"
+    },
+    {
+     "date": "1991-12-11",
+     "type": "SUBSTITUTE TRUST (SUB/TR)",
+     "grantor": "TRIPP, WILLIAM E SR",
+     "grantee": "FORD, DAVID P SUB TR",
+     "book": "864",
+     "page": "1034"
+    },
+    {
+     "date": "1974-09-18",
+     "type": "DEED",
+     "grantor": "TRIPP, WILLIAM E",
+     "grantee": "WARD, BETTY R",
+     "book": "318",
+     "page": "288"
+    },
+    {
+     "date": "1973-12-10",
+     "type": "DEED (QUIT CLAIM DEED)",
+     "grantor": "TRIPP, WILLIAM CURTIS",
+     "grantee": "B F T INC",
+     "book": "303",
+     "page": "686"
+    },
+    {
+     "date": "1973-07-20",
+     "type": "DEED",
+     "grantor": "TRIPP, WILLIAM E",
+     "grantee": "POWELL, MICHAEL D",
+     "book": "295",
+     "page": "400"
+    },
+    {
+     "date": "1973-07-20",
+     "type": "DEED",
+     "grantor": "LEWIS, J D",
+     "grantee": "TRIPP, WILLIAM ELLIOTT",
+     "book": "295",
+     "page": "397"
+    },
+    {
+     "date": "1972-08-01",
+     "type": "DEED",
+     "grantor": "TRIPP, WILLIAM CURTIS",
+     "grantee": "JONES, BETTY JOE MCKEITHAN",
+     "book": "274",
+     "page": "613"
+    },
+    {
+     "date": "1971-08-13",
+     "type": "DEED",
+     "grantor": "TRIPP, WILLIAM C",
+     "grantee": "TODD, HENRY KELLY",
+     "book": "258",
+     "page": "97"
+    },
+    {
+     "date": "1970-09-01",
+     "type": "DEED",
+     "grantor": "TRIPP, WILLIAM C",
+     "grantee": "LONG, LISTON AULSBURE",
+     "book": "245",
+     "page": "325"
+    },
+    {
+     "date": "1970-02-25",
+     "type": "DEED",
+     "grantor": "BURGE REALTY INC",
+     "grantee": "TRIPP, WILLIAM C",
+     "book": "238",
+     "page": "345"
+    },
+    {
+     "date": "1970-01-22",
+     "type": "DEED",
+     "grantor": "OAK ISLAND SERVICE CORP",
+     "grantee": "TRIPP, WILLIAM C",
+     "book": "236",
+     "page": "643"
+    },
+    {
+     "date": "1970-01-07",
+     "type": "DEED",
+     "grantor": "TRIPP, WILLIAM CURTIS",
+     "grantee": "ONEAL, EDWARD W",
+     "book": "236",
+     "page": "275"
+    },
+    {
+     "date": "1969-07-28",
+     "type": "DEED OF TRUST (D OF T)",
+     "grantor": "TRIPP, WILLIAM E",
+     "grantee": "FRINK TR, S B",
+     "book": "223",
+     "page": "969"
+    },
+    {
+     "date": "1969-02-11",
+     "type": "DEED OF TRUST (D OF T)",
+     "grantor": "TRIPP, WILLIAM C",
+     "grantee": "SASSER TR, E RHONE",
+     "book": "221",
+     "page": "75"
+    },
+    {
+     "date": "1969-01-16",
+     "type": "DEED",
+     "grantor": "BURGE REALTY INC",
+     "grantee": "TRIPP, WILLIAM C",
+     "book": "226",
+     "page": "699"
+    },
+    {
+     "date": "1968-07-08",
+     "type": "DEED",
+     "grantor": "TRIPP, WILLIAM E",
+     "grantee": "LEWIS, JOHN DAWSON",
+     "book": "218",
+     "page": "544"
+    },
+    {
+     "date": "1968-07-08",
+     "type": "DEED",
+     "grantor": "BANKHEAD, REXIE B",
+     "grantee": "TRIPP, WILLIAM E",
+     "book": "218",
+     "page": "542"
+    },
+    {
+     "date": "1966-08-02",
+     "type": "DEED OF TRUST (D OF T)",
+     "grantor": "TRIPP, WILLIAM E",
+     "grantee": "FRINK TR, S B",
+     "book": "193",
+     "page": "101"
+    },
+    {
+     "date": "1965-03-26",
+     "type": "DEED",
+     "grantor": "TRIPP, C ELLIOT",
+     "grantee": "TRIPP, WILLIAM E",
+     "book": "172",
+     "page": "444"
+    },
+    {
+     "date": "1965-03-26",
+     "type": "DEED",
+     "grantor": "TRIPP, ELLIOT",
+     "grantee": "TRIPP, WILLIAM E",
+     "book": "172",
+     "page": "445"
+    },
+    {
+     "date": "1965-02-24",
+     "type": "DEED OF TRUST (D OF T)",
+     "grantor": "TRIPP, WILLIAM C",
+     "grantee": "ARNOLD TR, JOHN M",
+     "book": "183",
+     "page": "31"
+    },
+    {
+     "date": "1963-10-28",
+     "type": "DEED OF TRUST (D/T)",
+     "grantor": "TRIPP, WILLIAM C",
+     "grantee": "BOWERS TR, L R",
+     "book": "173",
+     "page": "45"
+    },
+    {
+     "date": "1961-12-29",
+     "type": "DEED OF TRUST (D/T)",
+     "grantor": "TRIPP, WILLIAM E",
+     "grantee": "SOUTHPORT SAVINGS & LOAN ASSN",
+     "book": "163",
+     "page": "255"
+    },
+    {
+     "date": "1961-09-11",
+     "type": "DEED",
+     "grantor": "LEWIS, J D",
+     "grantee": "TRIPP, WILLIAM E",
+     "book": "144",
+     "page": "373"
+    },
+    {
+     "date": "1961-04-27",
+     "type": "DEED OF TRUST (D/T)",
+     "grantor": "TRIPP, WILLIAM C",
+     "grantee": "FRINK TR, S B",
+     "book": "155",
+     "page": "529"
+    },
+    {
+     "date": "1959-05-28",
+     "type": "DEED OF TRUST (D/T)",
+     "grantor": "TRIPP, WILLIAM C",
+     "grantee": "FRINK TR, S B",
+     "book": "142",
+     "page": "735"
+    },
+    {
+     "date": "1958-09-03",
+     "type": "DEED OF TRUST (D/T)",
+     "grantor": "TRIPP, WILLIAM C",
+     "grantee": "FRINK TR, S B",
+     "book": "137",
+     "page": "721"
+    },
+    {
+     "date": "1958-05-29",
+     "type": "DEED OF TRUST (D/T)",
+     "grantor": "TRIPP, WILLIAM C",
+     "grantee": "FRINK TR, S B",
+     "book": "137",
+     "page": "405"
+    },
+    {
+     "date": "1958-04-18",
+     "type": "DEED",
+     "grantor": "CAISON, MARIE",
+     "grantee": "TRIPP, WILLIAM C",
+     "book": "134",
+     "page": "166"
+    },
+    {
+     "date": "1957-11-08",
+     "type": "DEED",
+     "grantor": "CAISON, MARIE",
+     "grantee": "TRIPP, WILLIAM C",
+     "book": "130",
+     "page": "232"
+    },
+    {
+     "date": "1956-11-28",
+     "type": "DEED",
+     "grantor": "TRIPP, WILLIAM E",
+     "grantee": "TRIPP, CHARLEY A",
+     "book": "128",
+     "page": "578"
+    },
+    {
+     "date": "1942-01-12",
+     "type": "DEED",
+     "grantor": "TRIPP, WILLIAM E.",
+     "grantee": "TRIPP, LUTHER C.",
+     "book": "75",
+     "page": "90"
+    }
+   ],
+   "source": "generic_rod",
+   "fetched_at": "2026-12-21T22:28:28.914276+00:00",
+   "platform": "brunswick_rod_http",
+   "truncated": true
+  },
+  "query": "TRIPP WILLIAM",
+  "n_records": 33,
+  "searches": 8,
+  "matched": 33,
+  "truncated": true
+ },
+ {
+  "name": "JONES JEFFREY A ET JONES PAULA H",
+  "status": "ok",
+  "rod": {
+   "instrument_count": 32,
+   "kinds": {
+    "DEED OF TRUST": 12,
+    "DEED": 15,
+    "DEED OF TRUST (D/T BENEFICIAL)": 1,
+    "DEED OF TRUST (D/T FGHEI)": 1,
+    "DEED OF TRUST (D/T CO FMI)": 1,
+    "DEED OF TRUST (D/T SS&L)": 1,
+    "DEED OF TRUST (D/T UCB)": 1
+   },
+   "has_mortgage": true,
+   "has_adverse_lien": false,
+   "adverse_types": [],
+   "has_mechanic_lien": false,
+   "mechanic_lien_count": 0,
+   "has_hoa_lien": false,
+   "hoa_lien_count": 0,
+   "mortgage_count": 17,
+   "satisfaction_count": 0,
+   "open_mortgages_est": 17,
+   "instruments": [
+    {
+     "date": "2022-07-27",
+     "type": "DEED OF TRUST",
+     "grantor": "REYNOLDS, JONATHAN",
+     "grantee": "JONES, JEFFREY W.",
+     "book": "4889",
+     "page": "88"
+    },
+    {
+     "date": "2022-07-27",
+     "type": "DEED OF TRUST",
+     "grantor": "REYNOLDS, JONATHAN",
+     "grantee": "JONES, JEFFREY W.",
+     "book": "4889",
+     "page": "95"
+    },
+    {
+     "date": "2022-07-27",
+     "type": "DEED OF TRUST",
+     "grantor": "REYNOLDS, JONATHAN",
+     "grantee": "JONES, JEFFREY W.",
+     "book": "4889",
+     "page": "102"
+    },
+    {
+     "date": "2022-07-27",
+     "type": "DEED OF TRUST",
+     "grantor": "REYNOLDS, JONATHAN",
+     "grantee": "JONES, JEFFREY W.",
+     "book": "4889",
+     "page": "112"
+    },
+    {
+     "date": "2020-04-17",
+     "type": "DEED",
+     "grantor": "JONES, JEFFREY S.",
+     "grantee": "LOTHE, MATTHEW OLIVER",
+     "book": "4347",
+     "page": "157"
+    },
+    {
+     "date": "2020-04-17",
+     "type": "DEED",
+     "grantor": "JONES, JEFFREY S",
+     "grantee": "LOTHE, MATTHEW OLIVER",
+     "book": "4347",
+     "page": "157"
+    },
+    {
+     "date": "2018-08-10",
+     "type": "DEED OF TRUST",
+     "grantor": "HALL, ROSCOE FOREST III",
+     "grantee": "JONES, JEFFREY D. /TR",
+     "book": "4092",
+     "page": "528"
+    },
+    {
+     "date": "2017-04-18",
+     "type": "DEED",
+     "grantor": "JONES, JEFFREY A.",
+     "grantee": "CARLISLE, DENISE MARIE",
+     "book": "3896",
+     "page": "1146"
+    },
+    {
+     "date": "2017-04-18",
+     "type": "DEED",
+     "grantor": "JONES, JEFFREY A",
+     "grantee": "CARLISLE, DENISE MARIE",
+     "book": "3896",
+     "page": "1146"
+    },
+    {
+     "date": "2016-01-26",
+     "type": "DEED",
+     "grantor": "TRUE HOMES, LLC",
+     "grantee": "JONES, JEFFREY L.",
+     "book": "3730",
+     "page": "1068"
+    },
+    {
+     "date": "2014-06-30",
+     "type": "DEED OF TRUST",
+     "grantor": "JONES, JEFFREY E",
+     "grantee": "BLAINE, JAMES C. /TR",
+     "book": "3541",
+     "page": "1312"
+    },
+    {
+     "date": "2014-06-30",
+     "type": "DEED OF TRUST",
+     "grantor": "JONES, JEFFREY",
+     "grantee": "BLAINE, JAMES C. /TR",
+     "book": "3541",
+     "page": "1312"
+    },
+    {
+     "date": "2014-06-30",
+     "type": "DEED OF TRUST",
+     "grantor": "JONES, JEFFREY E.",
+     "grantee": "BLAINE, JAMES C. /TR",
+     "book": "3541",
+     "page": "1312"
+    },
+    {
+     "date": "2014-06-30",
+     "type": "DEED",
+     "grantor": "PATRIOT HOMES, LLC",
+     "grantee": "JONES, JEFFREY E.",
+     "book": "3541",
+     "page": "1309"
+    },
+    {
+     "date": "2014-05-13",
+     "type": "DEED",
+     "grantor": "JONES, JEFFREY DEAN",
+     "grantee": "JONES, JEFFREY DEAN",
+     "book": "3526",
+     "page": "46"
+    },
+    {
+     "date": "2013-12-17",
+     "type": "DEED",
+     "grantor": "WATTS, SUE BANNER",
+     "grantee": "JONES, JEFFREY DEAN",
+     "book": "3485",
+     "page": "243"
+    },
+    {
+     "date": "2011-12-28",
+     "type": "DEED",
+     "grantor": "JONES, JEFFREY A",
+     "grantee": "JONES, IRENE E",
+     "book": "3224",
+     "page": "974"
+    },
+    {
+     "date": "2011-12-28",
+     "type": "DEED",
+     "grantor": "JONES, JEFFREY A /TR",
+     "grantee": "JONES, IRENE E",
+     "book": "3224",
+     "page": "974"
+    },
+    {
+     "date": "2011-12-28",
+     "type": "DEED OF TRUST",
+     "grantor": "JONES, JEFFREY A",
+     "grantee": "BNY MELLON NA /BNF",
+     "book": "3224",
+     "page": "1017"
+    },
+    {
+     "date": "2011-12-28",
+     "type": "DEED",
+     "grantor": "GODWIN, BEVERLY",
+     "grantee": "JONES, JEFFREY A",
+     "book": "3224",
+     "page": "974"
+    },
+    {
+     "date": "2008-07-18",
+     "type": "DEED",
+     "grantor": "JONES, BARBARA B",
+     "grantee": "JONES, JEFFREY A /TR",
+     "book": "2818",
+     "page": "1096"
+    },
+    {
+     "date": "2008-04-09",
+     "type": "DEED",
+     "grantor": "JONES, JEFFREY C /TR",
+     "grantee": "ROY ALLEN JOLLY TRUST",
+     "book": "2771",
+     "page": "719"
+    },
+    {
+     "date": "2005-05-03",
+     "type": "DEED OF TRUST",
+     "grantor": "GRAY, DEBORAH G",
+     "grantee": "JONES, JEFFREY R TR",
+     "book": "2136",
+     "page": "772"
+    },
+    {
+     "date": "2003-01-10",
+     "type": "DEED OF TRUST",
+     "grantor": "JONES, JEFFREY A",
+     "grantee": "CB SERVICES CORP, TR",
+     "book": "1684",
+     "page": "548"
+    },
+    {
+     "date": "1999-06-21",
+     "type": "DEED OF TRUST",
+     "grantor": "KOSCIEWICZ, AMIE N",
+     "grantee": "JONES, JEFFREY L TR",
+     "book": "1311",
+     "page": "821"
+    },
+    {
+     "date": "1997-12-08",
+     "type": "DEED OF TRUST (D/T BENEFICIAL)",
+     "grantor": "JONES, JEFFREY A",
+     "grantee": "BRUNK TR, DAVID L",
+     "book": "1187",
+     "page": "884"
+    },
+    {
+     "date": "1997-03-31",
+     "type": "DEED OF TRUST (D/T FGHEI)",
+     "grantor": "JONES, JEFFREY A",
+     "grantee": "BENNETT TR, ROBERT JR",
+     "book": "1138",
+     "page": "124"
+    },
+    {
+     "date": "1997-01-09",
+     "type": "DEED OF TRUST (D/T CO FMI)",
+     "grantor": "JONES, JEFFREY A",
+     "grantee": "OHARRA TR, ROBERT S",
+     "book": "1125",
+     "page": "148"
+    },
+    {
+     "date": "1997-01-09",
+     "type": "DEED",
+     "grantor": "JONES, IRENE E",
+     "grantee": "JONES, JEFFREY A",
+     "book": "1125",
+     "page": "146"
+    },
+    {
+     "date": "1988-12-20",
+     "type": "DEED OF TRUST (D/T SS&L)",
+     "grantor": "JONES, JEFFREY A",
+     "grantee": "TRUNNELL TR, ALBERT G JR",
+     "book": "755",
+     "page": "402"
+    },
+    {
+     "date": "1988-09-20",
+     "type": "DEED OF TRUST (D/T UCB)",
+     "grantor": "JONES, JEFFREY A",
+     "grantee": "LAUGHINGHOUSE TR, AL G",
+     "book": "746",
+     "page": "152"
+    },
+    {
+     "date": "1988-09-20",
+     "type": "DEED",
+     "grantor": "ANDERSON TR, MASON H",
+     "grantee": "JONES, JEFFREY A",
+     "book": "746",
+     "page": "150"
+    }
+   ],
+   "source": "generic_rod",
+   "fetched_at": "2026-12-21T22:28:31.582887+00:00",
+   "platform": "brunswick_rod_http",
+   "truncated": true
+  },
+  "query": "JONES JEFFREY",
+  "n_records": 39,
+  "searches": 8,
+  "matched": 32,
+  "truncated": true
+ }
+]

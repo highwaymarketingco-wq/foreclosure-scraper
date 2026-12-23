@@ -1,0 +1,783 @@
+[
+{
+"case": "26SP000157-110",
+"county": "Burke",
+"addr": "7864 Kinglet Road",
+"key": "addr:7864 kinglet rd|28612",
+"match": "existing_by_dedupe_key",
+"ids": [
+937185
+],
+"has_parcel": false
+},
+{
+"case": "25SP001317-090",
+"county": "Brunswick",
+"addr": "1562 Suzie Lane SE",
+"key": "addr:1562 suzie ln se|28422",
+"match": "existing_by_dedupe_key",
+"ids": [
+949883
+],
+"has_parcel": false
+},
+{
+"case": "26SP000128-660",
+"county": "Onslow",
+"addr": "151 Brookview Dr",
+"key": "addr:151 brookview dr|28540",
+"match": "existing_by_dedupe_key",
+"ids": [
+949884
+],
+"has_parcel": false
+},
+{
+"case": "26SP000250-090",
+"county": "Brunswick",
+"addr": "636 Seathwaite Ln SE",
+"key": "addr:636 seathwaite ln se|28451",
+"match": "existing_by_dedupe_key",
+"ids": [
+949885
+],
+"has_parcel": false
+},
+{
+"case": "26SP000347-090",
+"county": "Brunswick",
+"addr": "1114 Forest Glen Dr Ne",
+"key": "addr:1114 forest glen dr ne|28451",
+"match": "existing_by_dedupe_key",
+"ids": [
+967255
+],
+"has_parcel": false
+},
+{
+"case": "26SP000191-800",
+"county": "Rutherford",
+"addr": "374 Spindale Street",
+"key": "addr:374 spindale st|28160",
+"match": "existing_by_dedupe_key",
+"ids": [
+949886
+],
+"has_parcel": false
+},
+{
+"case": "26SP000072-660",
+"county": "Onslow",
+"addr": "1131 Lakeview Avenue",
+"key": "addr:1131 lakeview ave|28574",
+"match": "existing_by_dedupe_key",
+"ids": [
+949887
+],
+"has_parcel": false
+},
+{
+"case": "26SP000069-240",
+"county": "Craven",
+"addr": "106 Paula Ln",
+"key": "addr:106 paula ln|28562",
+"match": "existing_by_dedupe_key",
+"ids": [
+949888
+],
+"has_parcel": false
+},
+{
+"case": "26SP000344-090",
+"county": "Brunswick",
+"addr": "772 Buckeye Road NE",
+"key": "addr:772 buckeye rd ne|28451",
+"match": "existing_by_dedupe_key",
+"ids": [
+949889
+],
+"has_parcel": false
+},
+{
+"case": "26SP000583-350",
+"county": "Gaston",
+"addr": "1430 Eastway Dr",
+"key": "addr:1430 eastway dr|28034",
+"match": "existing_by_dedupe_key",
+"ids": [
+949890
+],
+"has_parcel": false
+},
+{
+"case": "26SP000447-350",
+"county": "Gaston",
+"addr": "2428 Loch Stone Drive",
+"key": "addr:2428 loch stone dr|28054",
+"match": "existing_by_dedupe_key",
+"ids": [
+949891
+],
+"has_parcel": false
+},
+{
+"case": "26SP000287-240",
+"county": "Craven",
+"addr": "112 Carolina Pines Blvd",
+"key": "addr:112 carolina pines blvd|28560",
+"match": "existing_by_dedupe_key",
+"ids": [
+949892
+],
+"has_parcel": false
+},
+{
+"case": "26SP000141-270",
+"county": "Dare",
+"addr": "5 Trout Run",
+"key": "addr:5 trout run|27949",
+"match": "existing_by_dedupe_key",
+"ids": [
+949893
+],
+"has_parcel": false
+},
+{
+"case": "26SP000077-640",
+"county": "New Hanover",
+"addr": "1505 Pointer Ln",
+"key": "addr:1505 pointer ln|28411",
+"match": "existing_by_dedupe_key",
+"ids": [
+949894
+],
+"has_parcel": false
+},
+{
+"case": "26SP000158-440",
+"county": "Henderson",
+"addr": "221 Woodrow Way",
+"key": "addr:221 woodrow way|28792",
+"match": "existing_by_dedupe_key",
+"ids": [
+949896
+],
+"has_parcel": false
+},
+{
+"case": "26SP000156-270",
+"county": "Dare",
+"addr": "200 Landing Ln",
+"key": "addr:200 landing ln|27954",
+"match": "existing_by_dedupe_key",
+"ids": [
+949897
+],
+"has_parcel": false
+},
+{
+"case": "19SP000170-800",
+"county": "Rutherford",
+"addr": "968 Bethany Church Road",
+"key": "addr:968 bethany church rd|28043",
+"match": "existing_by_dedupe_key",
+"ids": [
+949898
+],
+"has_parcel": false
+},
+{
+"case": "25SP001601-350",
+"county": "Gaston",
+"addr": "1006 Caldon Dr",
+"key": "addr:1006 caldon dr|28164",
+"match": "existing_by_dedupe_key",
+"ids": [
+949899
+],
+"has_parcel": false
+},
+{
+"case": "26SP000001-240",
+"county": "Craven",
+"addr": "9401 W NC 55 Hwy",
+"key": "addr:9401 w nc 55 hwy|28526",
+"match": "existing_by_dedupe_key",
+"ids": [
+949900
+],
+"has_parcel": false
+},
+{
+"case": "26SP000430-090",
+"county": "Brunswick",
+"addr": "556 Arbor Dr",
+"key": "addr:556 arbor dr|28422",
+"match": "existing_by_dedupe_key",
+"ids": [
+949901
+],
+"has_parcel": false
+},
+{
+"case": "24SP000139-090",
+"county": "Brunswick",
+"addr": "1104 Heartstone Court",
+"key": "addr:1104 heartstone ct|28451",
+"match": "existing_by_dedupe_key",
+"ids": [
+949902
+],
+"has_parcel": false
+},
+{
+"case": "26SP000054-260",
+"county": "Currituck",
+"addr": "1281 Waterlily Rd",
+"key": "addr:1281 waterlily rd|27923",
+"match": "existing_by_dedupe_key",
+"ids": [
+949903
+],
+"has_parcel": false
+},
+{
+"case": "26SP000192-660",
+"county": "Onslow",
+"addr": "603 Duke Ct",
+"key": "addr:603 duke ct|28546",
+"match": "existing_by_dedupe_key",
+"ids": [
+949881
+],
+"has_parcel": false
+},
+{
+"case": "23SP000011-660",
+"county": "Onslow",
+"addr": "662 Huffmantown Road",
+"key": "addr:662 huffmantown rd|28574",
+"match": "existing_by_dedupe_key",
+"ids": [
+949904
+],
+"has_parcel": false
+},
+{
+"case": "25SP001602-640",
+"county": "New Hanover",
+"addr": "6108 Dorsett Place",
+"key": "addr:6108 dorsett pl|28403",
+"match": "existing_by_dedupe_key",
+"ids": [
+949905
+],
+"has_parcel": false
+},
+{
+"case": "25SP000039-870",
+"county": "Transylvania",
+"addr": "164 Horseplay Ln",
+"key": "addr:164 horseplay ln|28747",
+"match": "existing_by_dedupe_key",
+"ids": [
+167036,
+967254
+],
+"has_parcel": false
+},
+{
+"case": "26SP000184-700",
+"county": "Pender",
+"addr": "1101 Dan Owen Dr",
+"key": "addr:1101 dan owen dr|28443",
+"match": "existing_by_dedupe_key",
+"ids": [
+949906
+],
+"has_parcel": false
+},
+{
+"case": "25SP001058-660",
+"county": "Onslow",
+"addr": "845 Nine Mile Road",
+"key": "addr:845 nine mile rd|28574",
+"match": "existing_by_dedupe_key",
+"ids": [
+949907
+],
+"has_parcel": false
+},
+{
+"case": "26SP000167-240",
+"county": "Craven",
+"addr": "212 Nunn St",
+"key": "addr:212 nunn st|28532",
+"match": "existing_by_dedupe_key",
+"ids": [
+949908
+],
+"has_parcel": false
+},
+{
+"case": "25SP001564-640",
+"county": "New Hanover",
+"addr": "808 Tanlaw Ct",
+"key": "addr:808 tanlaw ct|28412",
+"match": "existing_by_dedupe_key",
+"ids": [
+949909
+],
+"has_parcel": false
+},
+{
+"case": "26SP000051-660",
+"county": "Onslow",
+"addr": "3 Batchelors Trl",
+"key": "addr:3 batchelors trl|28546",
+"match": "existing_by_dedupe_key",
+"ids": [
+949910
+],
+"has_parcel": false
+},
+{
+"case": "26SP000085-090",
+"county": "Brunswick",
+"addr": "5324 Meagan Ln Ne",
+"key": "addr:5324 meagan ln ne|28479",
+"match": "existing_by_dedupe_key",
+"ids": [
+949911
+],
+"has_parcel": false
+},
+{
+"case": "26SP000270-240",
+"county": "Craven",
+"addr": "402 Frida Road",
+"key": "addr:402 frida rd|28560",
+"match": "existing_by_dedupe_key",
+"ids": [
+949912
+],
+"has_parcel": false
+},
+{
+"case": "23 SP 120",
+"county": "Craven",
+"addr": "176 Lariat Circle",
+"key": "addr:176 lariat cir|28562",
+"match": "existing_by_dedupe_key",
+"ids": [
+949913
+],
+"has_parcel": false
+},
+{
+"case": "26SP000302-090",
+"county": "Brunswick",
+"addr": "5445 Dogwood St NE",
+"key": "addr:5445 dogwood st ne|28479",
+"match": "existing_by_dedupe_key",
+"ids": [
+949914
+],
+"has_parcel": false
+},
+{
+"case": "26SP000113-270",
+"county": "Dare",
+"addr": "1019 N Virginia Dare Trl",
+"key": "addr:1019 n virginia dare trl|27948",
+"match": "existing_by_dedupe_key",
+"ids": [
+949915
+],
+"has_parcel": false
+},
+{
+"case": "26SP000036-700",
+"county": "Pender",
+"addr": "609 N Wright Street",
+"key": "addr:609 n wright st|28425",
+"match": "existing_by_dedupe_key",
+"ids": [
+949916
+],
+"has_parcel": false
+},
+{
+"case": "25SP000193-110",
+"county": "Burke",
+"addr": "114 Tarheel Avenue NE",
+"key": "addr:114 tarheel ave ne|28690",
+"match": "existing_by_dedupe_key",
+"ids": [
+949917
+],
+"has_parcel": false
+},
+{
+"case": "26SP000120-220",
+"county": "Cleveland",
+"addr": "110 Brookwood Drive",
+"key": "addr:110 brookwood dr|28073",
+"match": "existing_by_dedupe_key",
+"ids": [
+967252
+],
+"has_parcel": false
+},
+{
+"case": "26SP000206-090",
+"county": "Brunswick",
+"addr": "3860 Calico Court Northeast",
+"key": "addr:3860 calico ct ne|28451",
+"match": "existing_by_dedupe_key",
+"ids": [
+967256
+],
+"has_parcel": false
+},
+{
+"case": "26SP000116-060",
+"county": "Beaufort",
+"addr": "259 Clarks Neck Rd",
+"key": "addr:259 clarks neck rd|27889",
+"match": "existing_by_dedupe_key",
+"ids": [
+949918
+],
+"has_parcel": false
+},
+{
+"case": "26SP000286-660",
+"county": "Onslow",
+"addr": "335 James Hedrick Ct",
+"key": "addr:335 james hedrick ct|28540",
+"match": "existing_by_dedupe_key",
+"ids": [
+949919
+],
+"has_parcel": false
+},
+{
+"case": "26SP000356-090",
+"county": "Brunswick",
+"addr": "1607 Lightered Knot Ct SE",
+"key": "addr:1607 lightered knot ct se|28422",
+"match": "existing_by_dedupe_key",
+"ids": [
+949920
+],
+"has_parcel": false
+},
+{
+"case": "26SP000280-240",
+"county": "Craven",
+"addr": "1903 Caracara Drive",
+"key": "addr:1903 caracara dr|28560",
+"match": "existing_by_dedupe_key",
+"ids": [
+949921
+],
+"has_parcel": false
+},
+{
+"case": "26SP000375-660",
+"county": "Onslow",
+"addr": "512 Oak Lane",
+"key": "addr:512 oak ln|28540",
+"match": "existing_by_dedupe_key",
+"ids": [
+949922
+],
+"has_parcel": false
+},
+{
+"case": "26SP000410-660",
+"county": "Onslow",
+"addr": "127 Graytown Rd",
+"key": "addr:127 graytown rd|28540",
+"match": "existing_by_dedupe_key",
+"ids": [
+949880
+],
+"has_parcel": false
+},
+{
+"case": "26SP000529-660",
+"county": "Onslow",
+"addr": "227 Redberry Drive",
+"key": "addr:227 redberry dr|28574",
+"match": "new",
+"ids": [],
+"has_parcel": false
+},
+{
+"case": "26SP000075-580",
+"county": "McDowell",
+"addr": "215 Fox Run Road",
+"key": "addr:215 fox run rd|28749",
+"match": "new",
+"ids": [],
+"has_parcel": false
+},
+{
+"case": "26SP000080-240",
+"county": "Craven",
+"addr": "401 Simmons Street",
+"key": "addr:401 simmons st|28560",
+"match": "new",
+"ids": [],
+"has_parcel": false
+},
+{
+"case": "26SP000123-090",
+"county": "Brunswick",
+"addr": "5092 Lakewood Dr Sw",
+"key": "addr:5092 lakewood dr sw|28470",
+"match": "new",
+"ids": [],
+"has_parcel": false
+},
+{
+"case": "2025-CP-42-05309",
+"county": "Spartanburg",
+"addr": "322 Kaleb Mark Dr",
+"key": "addr:322 kaleb mark dr|29365",
+"match": "existing_by_case_number(same source)",
+"ids": [
+911743
+],
+"has_parcel": false
+},
+{
+"case": "2026-CP-07-00855",
+"county": "Beaufort",
+"addr": "6 Woodward Avenue",
+"key": "addr:6 woodward ave|29928",
+"match": "existing_by_dedupe_key",
+"ids": [
+949923
+],
+"has_parcel": false
+},
+{
+"case": "2022-CP-07-00734",
+"county": "Beaufort",
+"addr": "34 Chesterfield Dr",
+"key": "addr:34 chesterfield dr|29906",
+"match": "existing_by_dedupe_key",
+"ids": [
+949924
+],
+"has_parcel": false
+},
+{
+"case": "2026-CP-39-00459",
+"county": "Pickens",
+"addr": "108 Tallahatchie Trl",
+"key": "addr:108 tallahatchie trl|29657",
+"match": "new",
+"ids": [],
+"has_parcel": false
+},
+{
+"case": "2026-CP-39-00652",
+"county": "Pickens",
+"addr": "1115 C Crestview Rd",
+"key": "addr:1115 c crestview rd|29642",
+"match": "new",
+"ids": [],
+"has_parcel": false
+},
+{
+"case": "2026-CP-44-00074",
+"county": "Union",
+"addr": "134 Lybrand St",
+"key": "addr:134 lybrand st|29353",
+"match": "existing_by_dedupe_key",
+"ids": [
+949925
+],
+"has_parcel": false
+},
+{
+"case": "2026-CP-07-01319",
+"county": "Beaufort",
+"addr": "190 Beach Club Villa Drive",
+"key": "addr:190 beach club villa dr|29920",
+"match": "existing_by_dedupe_key",
+"ids": [
+949926
+],
+"has_parcel": false
+},
+{
+"case": "2026-CP-44-00288",
+"county": "Union",
+"addr": "302 Lawson Ave",
+"key": "addr:302 lawson ave|29379",
+"match": "existing_by_dedupe_key",
+"ids": [
+967257
+],
+"has_parcel": false
+},
+{
+"case": "2025CP4205452",
+"county": "Spartanburg",
+"addr": "200 Yorkshire Dr",
+"key": "addr:200 yorkshire dr|29301",
+"match": "existing_by_dedupe_key",
+"ids": [
+949927
+],
+"has_parcel": false
+},
+{
+"case": "2026-CP-11-00109",
+"county": "Cherokee",
+"addr": "508 Hetty Hill St",
+"key": "addr:508 hetty hill st|29340",
+"match": "existing_by_dedupe_key",
+"ids": [
+949928
+],
+"has_parcel": false
+},
+{
+"case": "2026-CP-11-00780",
+"county": "Cherokee",
+"addr": "949 N Logan St",
+"key": "addr:949 n logan st|29341",
+"match": "existing_by_dedupe_key",
+"ids": [
+967258
+],
+"has_parcel": false
+},
+{
+"case": "2026-CP-10-01771",
+"county": "Charleston",
+"addr": "4338 Oakwood Ave",
+"key": "addr:4338 oakwood ave|29405",
+"match": "existing_by_dedupe_key",
+"ids": [
+967260
+],
+"has_parcel": false
+},
+{
+"case": "2025-CP-10-06888",
+"county": "Charleston",
+"addr": "7954 Long Shadow Ln",
+"key": "addr:7954 long shadow ln|29406",
+"match": "existing_by_dedupe_key",
+"ids": [
+967261
+],
+"has_parcel": false
+},
+{
+"case": "2026-CP-10-00488",
+"county": "Charleston",
+"addr": "231 Coosawatchie St.",
+"key": "addr:231 coosawatchie st|29485",
+"match": "existing_by_dedupe_key",
+"ids": [
+949929
+],
+"has_parcel": false
+},
+{
+"case": "2026-CP-10-02776",
+"county": "Charleston",
+"addr": "1915 Hampton Ave",
+"key": "addr:1915 hampton ave|29405",
+"match": "existing_by_dedupe_key",
+"ids": [
+967262
+],
+"has_parcel": false
+},
+{
+"case": "2026-CP-10-02679",
+"county": "Charleston",
+"addr": "5341 Highway 174",
+"key": "addr:5341 hwy 174|29426",
+"match": "existing_by_dedupe_key",
+"ids": [
+967263
+],
+"has_parcel": false
+},
+{
+"case": "2026-CP-10-02495",
+"county": "Charleston",
+"addr": "1016 Berry Patch Cir",
+"key": "addr:1016 berry patch cir|29485",
+"match": "existing_by_dedupe_key",
+"ids": [
+967264
+],
+"has_parcel": false
+},
+{
+"case": "2026-CP-10-01114",
+"county": "Charleston",
+"addr": "3538 Galaxy Rd",
+"key": "addr:3538 galaxy rd|29456",
+"match": "existing_by_dedupe_key",
+"ids": [
+967265
+],
+"has_parcel": false
+},
+{
+"case": "2026-CP-30-00248",
+"county": "Laurens",
+"addr": "505 Hickory St",
+"key": "addr:505 hickory st|29325",
+"match": "existing_by_dedupe_key",
+"ids": [
+949930
+],
+"has_parcel": false
+},
+{
+"case": "2025-CP-42-04320",
+"county": "Spartanburg",
+"addr": "146 Nesbitt Road",
+"key": "addr:146 nesbitt rd|29385",
+"match": "existing_by_dedupe_key",
+"ids": [
+967266
+],
+"has_parcel": false
+},
+{
+"case": "2024-CP-04-01352",
+"county": "Anderson",
+"addr": "1023 Blythwood Drive",
+"key": "addr:1023 blythwood dr|29673",
+"match": "existing_by_dedupe_key",
+"ids": [
+949931
+],
+"has_parcel": false
+},
+{
+"case": "2025-CP-10-03642",
+"county": "Charleston",
+"addr": "7926 Riverbirch Lane",
+"key": "addr:7926 riverbirch ln|29418",
+"match": "existing_by_dedupe_key",
+"ids": [
+949932
+],
+"has_parcel": false
+}
+]

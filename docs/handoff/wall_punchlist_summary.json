@@ -1,228 +1,188 @@
 {
- "board_rows": 935194,
+ "board_rows": 1023153,
  "by_category": {
-  "uncovered": 173008,
-  "wall": 25305
+  "uncovered": 57974,
+  "wall": 17972
  },
  "format_version": 1,
  "kind": "wall_punchlist_summary",
  "ledger_problems": {},
  "ledgers": {
   "bankruptcy_stay": {
-   "entries": 572,
-   "generated_at": "2026-12-16T22:04:00Z"
+   "entries": 606,
+   "generated_at": "2026-12-23T15:23:22Z"
   },
   "code_enforcement": {
-   "entries": 11917,
-   "generated_at": "2026-12-16T22:04:01Z"
+   "entries": 11991,
+   "generated_at": "2026-12-23T15:23:23Z"
   },
   "comps": {
-   "entries": 39612,
-   "generated_at": "2026-12-16T22:04:03Z"
+   "entries": 49553,
+   "generated_at": "2026-12-23T15:23:29Z"
   },
   "court_wall": {
-   "entries": 9508,
-   "generated_at": "2026-12-16T22:04:04Z"
+   "entries": 13918,
+   "generated_at": "2026-12-23T15:23:31Z"
   },
   "divorce": {
-   "entries": 6250,
-   "generated_at": "2026-12-16T22:04:04Z"
+   "entries": 16897,
+   "generated_at": "2026-12-23T15:23:32Z"
   },
   "elderly_disabled": {
-   "entries": 30870,
-   "generated_at": "2026-12-16T22:04:06Z"
+   "entries": 43832,
+   "generated_at": "2026-12-23T15:23:36Z"
   },
   "foreclosure_rod": {
-   "entries": 245,
-   "generated_at": "2026-12-16T22:04:06Z"
+   "entries": 271,
+   "generated_at": "2026-12-23T15:23:36Z"
   },
   "foreclosure_sale_list": {
-   "entries": 419,
-   "generated_at": "2026-12-16T22:04:06Z"
+   "entries": 577,
+   "generated_at": "2026-12-23T15:23:36Z"
   },
   "heir_roll": {
-   "entries": 37417,
-   "generated_at": "2026-12-16T22:04:07Z"
+   "entries": 46326,
+   "generated_at": "2026-12-23T15:23:39Z"
   },
   "jail_booking": {
-   "entries": 1138,
-   "generated_at": "2026-12-16T22:04:08Z"
+   "entries": 1573,
+   "generated_at": "2026-12-23T15:23:39Z"
   },
   "lien_registry_wall": {
-   "entries": 25160,
-   "generated_at": "2026-12-16T22:04:08Z"
+   "entries": 39060,
+   "generated_at": "2026-12-23T15:23:42Z"
   },
   "nc_ecourts_case": {
-   "entries": 25976,
-   "generated_at": "2026-12-16T22:04:10Z"
+   "entries": 39193,
+   "generated_at": "2026-12-23T15:23:46Z"
   },
   "probate_heir": {
-   "entries": 1994,
-   "generated_at": "2026-12-16T22:04:10Z"
+   "entries": 2827,
+   "generated_at": "2026-12-23T15:23:47Z"
   },
   "tax_lien": {
-   "entries": 106396,
-   "generated_at": "2026-12-03T15:04:58Z"
+   "entries": 121970,
+   "generated_at": "2026-12-23T15:10:21Z"
   },
   "tax_lien_johnston_static": {
    "entries": 8,
    "generated_at": "2026-10-20T14:49:27Z"
   },
+  "vacant_lot": {
+   "entries": 3150,
+   "generated_at": "2026-12-23T15:23:47Z"
+  },
   "vacant_structure": {
-   "entries": 1741,
-   "generated_at": "2026-12-16T22:04:04Z"
+   "entries": 1745,
+   "generated_at": "2026-12-23T15:23:29Z"
   }
  },
- "listings": 198313,
+ "listings": 75946,
  "uncovered": {
   "by_scraper_source": {
-   "city_websites.charlotte_open_data": 3660,
-   "counties_generic.arcgis_distress.burke_storm_damage": 442,
-   "counties_generic.arcgis_distress.greensboro_code_housing": 603,
+   "city_websites.charlotte_open_data": 596,
+   "counties_generic.arcgis_distress.burke_storm_damage": 447,
+   "counties_generic.arcgis_distress.greensboro_code_housing": 600,
+   "counties_generic.arcgis_distress.greenville_city_demolition_permits": 298,
    "counties_generic.arcgis_distress.haywood_storm_damage": 413,
-   "counties_generic.arcgis_distress.new_hanover_demolition_permits": 1265,
-   "counties_generic.arcgis_distress.raleigh_structure_fires": 381,
+   "counties_generic.arcgis_distress.pickens_flood_damage": 283,
    "counties_generic.arcgis_distress.rocky_mount_blight_survey_2025": 383,
-   "counties_generic.arcgis_distress.spartanburg_infill_eligible": 1062,
-   "counties_generic.arcgis_distress.spartanburg_property_cleanup": 2048,
-   "counties_generic.epa_frs.acres": 1536,
-   "counties_generic.epa_frs.sems": 1966,
-   "counties_generic.state_contamination.nc_dam_safety": 7196,
-   "counties_generic.state_contamination.nc_inactive_hazardous": 1415,
-   "counties_generic.state_contamination.nc_ust_incidents": 36768,
-   "counties_nc.albemarle_observer_tax_lists": 5089,
-   "counties_nc.asheville_helene": 692,
-   "counties_nc.gaston_vacant": 14633,
-   "counties_nc.lincoln_vacant": 12410,
-   "counties_nc.nc_county_pdf_delinquent_tax": 3472,
-   "counties_nc.nc_heir_estate_parcels": 547,
-   "counties_nc.nc_metro_demolition_permits": 13841,
+   "counties_nc.albemarle_observer_tax_lists": 5691,
+   "counties_nc.burke_wildfire_tax": 1978,
+   "counties_nc.cleveland_wildfire_tax": 1588,
+   "counties_nc.cumberland_delinquent_tax": 3618,
+   "counties_nc.lincoln_vacant": 339,
+   "counties_nc.mcdowell_probate": 378,
+   "counties_nc.nc_columbus_tax": 10254,
+   "counties_nc.nc_county_pdf_delinquent_tax": 2170,
+   "counties_nc.nc_heir_estate_parcels": 537,
+   "counties_nc.nc_mitchell_tax": 470,
    "counties_nc.polk_tax": 1622,
-   "counties_nc.transylvania_vacant": 10921,
-   "counties_sc.charleston_delinquent_tax": 1757,
-   "counties_sc.charleston_energov_history": 2324,
-   "counties_sc.charleston_tax_sale_xlsx": 2393,
+   "counties_nc.union_delinquent_tax": 290,
+   "counties_sc.georgetown_civicengage": 353,
+   "counties_sc.greenville_mie_adverts": 302,
    "counties_sc.orangeburg_overage_claims": 410,
-   "counties_sc.sc_probate_notices.yourpickenscounty": 539,
-   "counties_sc.sc_public_index": 3600,
-   "counties_sc.sc_public_notices": 409,
-   "counties_sc.sc_ust_registry": 15466,
-   "counties_sc.spartanburg_condemned": 912,
-   "counties_sc.spartanburg_vacant": 4223,
+   "counties_sc.sc_dor_tax_lien": 398,
+   "counties_sc.sc_probate_notices.gaffneyledger": 358,
+   "counties_sc.sc_probate_notices.yourpickenscounty": 610,
+   "counties_sc.sc_public_index": 2817,
+   "counties_sc.sc_public_index_lis_pendens": 341,
+   "counties_sc.sc_public_notices": 630,
+   "counties_sc.sc_rod_walled": 425,
+   "counties_sc.terry_howe_auctions": 250,
    "courtlistener.recap": 730,
-   "national.distressed": 4590,
+   "national.craigslist_fsbo": 358,
+   "national.distressed": 6682,
    "national.hud_reac_inspection": 675,
-   "national.jail_bookings": 4021,
-   "national.landwatch": 550,
-   "national.usda_properties": 685,
-   "public_notices.echovita_obituaries": 419
+   "national.jail_bookings": 3785,
+   "national.landandfarm": 603,
+   "national.landwatch": 698,
+   "national.usda_properties": 790,
+   "public_notices.echovita_obituaries": 419,
+   "public_notices.funeral_home_rss": 264
   },
   "top_counties": {
-   "NC:cumberland": 2190,
-   "NC:durham": 3654,
-   "NC:forsyth": 2408,
-   "NC:gaston": 15920,
-   "NC:guilford": 7233,
-   "NC:lincoln": 14337,
-   "NC:mcdowell": 2956,
-   "NC:mecklenburg": 16886,
-   "NC:transylvania": 11398,
-   "NC:wake": 4220,
-   "SC:anderson": 2368,
-   "SC:charleston": 8189,
-   "SC:greenville": 2269,
-   "SC:pickens": 2350,
-   "SC:spartanburg": 11203
+   "NC:": 1116,
+   "NC:bertie": 1538,
+   "NC:burke": 2777,
+   "NC:cleveland": 1932,
+   "NC:columbus": 10286,
+   "NC:cumberland": 3939,
+   "NC:mcdowell": 2793,
+   "NC:pasquotank": 1587,
+   "NC:polk": 1949,
+   "NC:washington": 1623,
+   "SC:anderson": 1629,
+   "SC:cherokee": 1000,
+   "SC:horry": 1191,
+   "SC:pickens": 2234,
+   "SC:spartanburg": 1913
   }
  },
  "wall": {
   "by_scraper_source": {
-   "counties.column_legal_notices": 2368,
-   "counties.multi_year_delinquent_tax": 167,
-   "counties_generic.arcgis_distress.greenville_unpaid_tax_parcels": 328,
-   "counties_generic.arcgis_distress.pickens_flood_damage": 54,
-   "counties_generic.arcgis_distress.spartanburg_city_tax_sale": 23,
-   "counties_generic.arcgis_distress.spartanburg_infill_eligible": 1,
-   "counties_generic.arcgis_distress.spartanburg_property_cleanup": 22,
-   "counties_nc.nc_heir_estate_parcels": 14,
-   "counties_sc.anderson_master_in_equity": 1,
-   "counties_sc.cherokee_delinquent_tax": 118,
-   "counties_sc.greenville_delinquent_tax": 366,
-   "counties_sc.greenville_mie_adverts": 23,
-   "counties_sc.greenville_tax_distress": 94,
-   "counties_sc.oconee_flc_assignment": 29,
-   "counties_sc.oconee_forfeited_land": 31,
-   "counties_sc.pickens_delinquent_parcels": 249,
-   "counties_sc.pickens_master_in_equity": 2,
-   "counties_sc.qpaybill_delinquent_roll": 3241,
-   "counties_sc.sc_dew_lien_registry": 8388,
-   "counties_sc.sc_flc": 64,
-   "counties_sc.sc_public_index": 3672,
-   "counties_sc.sc_public_index_lis_pendens": 467,
-   "counties_sc.sc_public_notices": 1587,
-   "counties_sc.sc_rod_acclaim": 14,
-   "counties_sc.sc_state_tax_lien": 336,
-   "counties_sc.sc_ust_registry": 31,
-   "counties_sc.spartan_weekly_legals": 1,
-   "counties_sc.spartanburg_condemned": 221,
-   "counties_sc.spartanburg_delinquent_tax": 407,
-   "counties_sc.spartanburg_vacant": 111,
-   "counties_sc.terry_howe_auctions": 3,
-   "law_firms.bell_carrington": 1,
-   "law_firms.brock_scott": 54,
-   "law_firms.hutchens": 4,
-   "law_firms.mcmichael_taylor_gray": 1,
-   "national.distressed": 11,
-   "national.foreclosure_dot_com": 11,
-   "national.homeharvest": 1,
-   "national.hubzu": 2,
-   "national.landandfarm": 8,
-   "national.landwatch": 1,
-   "national.sc_public_index": 449,
-   "national.sc_public_index.judgment_lien": 1,
-   "national.servicelink_auction": 1,
-   "national.trulia": 1,
-   "national.usda_properties": 1,
-   "national.xome": 1,
-   "public_notices.gannett_obituaries": 1,
-   "public_notices.nc_notices_counties": 2291,
-   "public_notices.ncnotices": 30,
-   "reo.vrm_va_reo": 2
+   "counties.column_legal_notices": 2842,
+   "counties_sc.sc_dew_lien_registry": 8387,
+   "counties_sc.sc_public_index": 1314,
+   "counties_sc.sc_public_index_lis_pendens": 84,
+   "counties_sc.sc_public_notices": 2494,
+   "counties_sc.sc_state_tax_lien": 413,
+   "law_firms.brock_scott": 113,
+   "public_notices.nc_notices_counties": 2287,
+   "public_notices.ncnotices": 38
   },
   "by_signal": {
-   "court_wall": 10799,
-   "divorce": 5784,
-   "lien_registry_wall": 8722
+   "court_wall": 9172,
+   "lien_registry_wall": 8800
   },
   "by_wall_path": {
-   "brock_scott_waf": 47,
-   "divorce_sc_wall": 5784,
-   "nc_est": 4208,
-   "nc_sp": 482,
-   "sc_lien_registries": 8722,
-   "sc_notice_body": 1564,
-   "sc_publicindex": 4498
+   "brock_scott_waf": 108,
+   "nc_est": 4684,
+   "nc_sp": 484,
+   "sc_lien_registries": 8800,
+   "sc_notice_body": 2478,
+   "sc_publicindex": 1418
   },
   "by_wall_state": {
-   "not_yet_labelled": 9706,
-   "recorded": 15599
+   "not_yet_labelled": 10097,
+   "recorded": 7875
   },
   "top_counties": {
-   "NC:buncombe": 347,
-   "NC:guilford": 309,
-   "SC:anderson": 1378,
-   "SC:beaufort": 1234,
-   "SC:charleston": 3402,
-   "SC:cherokee": 923,
-   "SC:darlington": 493,
-   "SC:greenville": 849,
-   "SC:horry": 1854,
-   "SC:laurens": 1015,
-   "SC:oconee": 1018,
-   "SC:pickens": 1348,
-   "SC:spartanburg": 4000,
-   "SC:union": 385,
-   "SC:york": 515
+   "NC:buncombe": 350,
+   "NC:cabarrus": 363,
+   "NC:guilford": 387,
+   "NC:johnston": 327,
+   "SC:anderson": 751,
+   "SC:beaufort": 915,
+   "SC:charleston": 3497,
+   "SC:cherokee": 422,
+   "SC:greenwood": 323,
+   "SC:horry": 1682,
+   "SC:laurens": 403,
+   "SC:oconee": 442,
+   "SC:pickens": 573,
+   "SC:spartanburg": 1619,
+   "SC:york": 759
   }
  }
 }

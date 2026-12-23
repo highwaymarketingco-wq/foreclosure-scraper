@@ -1,0 +1,464 @@
+{
+ "solve_s": 19.5,
+ "bal_start": 18.76643,
+ "bal_end": 18.76344,
+ "results": [
+  {
+   "name": "GREAT SOUTHERN HOMES INC",
+   "parsed": "GREAT SOUTHERN HOMES INC",
+   "status": "ok",
+   "pages": 3,
+   "instruments": 72,
+   "name_match": 72,
+   "has_instrument_no": 72,
+   "lien_like": 1,
+   "sample": [
+    {
+     "no": "2026091010",
+     "type": "AGREEMENT",
+     "rec": "2026-08-11",
+     "bp": "020308/00950"
+    },
+    {
+     "no": "2025001095",
+     "type": "AGREEMENT",
+     "rec": "2025-04-22",
+     "bp": "019885/00704"
+    },
+    {
+     "no": "2026061626",
+     "type": "PARTIAL RELEASE",
+     "rec": "2026-06-03",
+     "bp": "020247/01759"
+    }
+   ],
+   "secs": 3.0
+  },
+  {
+   "name": "DEMAI, RICHARD B DEMAI, CHARLOTTE P",
+   "parsed": "DEMAI, RICHARD",
+   "status": "ok",
+   "pages": 2,
+   "instruments": 31,
+   "name_match": 31,
+   "has_instrument_no": 31,
+   "lien_like": 9,
+   "sample": [
+    {
+     "no": "2026018676",
+     "type": "SATISFACTION",
+     "rec": "2026-02-23",
+     "bp": "020151/00318"
+    },
+    {
+     "no": "002507-00578",
+     "type": "DEED OF TRUST",
+     "rec": "1977-05-31",
+     "bp": "002507/00578"
+    },
+    {
+     "no": "004619-00518",
+     "type": "DEED",
+     "rec": "1989-12-18",
+     "bp": "004619/00518"
+    }
+   ],
+   "secs": 2.4
+  },
+  {
+   "name": "John Simms",
+   "parsed": "SIMMS, JOHN",
+   "status": "ok",
+   "pages": 8,
+   "instruments": 75,
+   "name_match": 75,
+   "has_instrument_no": 75,
+   "lien_like": 30,
+   "sample": [
+    {
+     "no": "2026005266",
+     "type": "DEED",
+     "rec": "2026-01-16",
+     "bp": "020121/01907"
+    },
+    {
+     "no": "002303-00572",
+     "type": "DEED",
+     "rec": "1975-03-14",
+     "bp": "002303/00572"
+    },
+    {
+     "no": "008590-01623",
+     "type": "DEED",
+     "rec": "2000-05-22",
+     "bp": "008590/01623"
+    }
+   ],
+   "secs": 5.8
+  },
+  {
+   "name": "Tri Plaza LLC",
+   "parsed": "TRI PLAZA LLC",
+   "status": "ok",
+   "pages": 1,
+   "instruments": 1,
+   "name_match": 1,
+   "has_instrument_no": 1,
+   "lien_like": 0,
+   "sample": [
+    {
+     "no": "2025021493",
+     "type": "DEED",
+     "rec": "2025-06-10",
+     "bp": "019929/00035"
+    }
+   ],
+   "secs": 0.5
+  },
+  {
+   "name": "COMMUNITY ALTERNATIVE FOR SUPPORTIVE ABODES INC",
+   "parsed": "COMMUNITY ALTERNATIVE FOR SUPPORTIVE ABODES INC",
+   "status": "ok",
+   "pages": 1,
+   "instruments": 1,
+   "name_match": 1,
+   "has_instrument_no": 1,
+   "lien_like": 0,
+   "sample": [
+    {
+     "no": "013046-02625",
+     "type": "DEED",
+     "rec": "2008-04-11",
+     "bp": "013046/02625"
+    }
+   ],
+   "secs": 0.6
+  },
+  {
+   "name": "GARDENS AT WYNSLOW PARK APARTMENTS",
+   "parsed": "GARDENS, AT",
+   "status": "ok",
+   "pages": 0,
+   "instruments": 0,
+   "name_match": 0,
+   "has_instrument_no": 0,
+   "lien_like": 0,
+   "sample": [],
+   "secs": 1.4
+  },
+  {
+   "name": "ROBINSON, JAMES W",
+   "parsed": "ROBINSON, JAMES",
+   "status": "ok",
+   "pages": 15,
+   "instruments": 75,
+   "name_match": 75,
+   "has_instrument_no": 75,
+   "lien_like": 23,
+   "sample": [
+    {
+     "no": "2026090757",
+     "type": "QUIT CLAIM DEED",
+     "rec": "2026-08-11",
+     "bp": "020307/02238"
+    },
+    {
+     "no": "2026020868",
+     "type": "MODIFICATION",
+     "rec": "2026-02-27",
+     "bp": "020156/00262"
+    },
+    {
+     "no": "2026049749",
+     "type": "DEED",
+     "rec": "2026-05-05",
+     "bp": "020221/00538"
+    }
+   ],
+   "secs": 5.0
+  },
+  {
+   "name": "Lennar Carolinas, LLC",
+   "parsed": "LENNAR CAROLINAS LLC",
+   "status": "ok",
+   "pages": 0,
+   "instruments": 0,
+   "name_match": 0,
+   "has_instrument_no": 0,
+   "lien_like": 0,
+   "sample": [],
+   "secs": 4.5
+  },
+  {
+   "name": "Craig Ecenrode",
+   "parsed": "ECENRODE, CRAIG",
+   "status": "ok",
+   "pages": 0,
+   "instruments": 0,
+   "name_match": 0,
+   "has_instrument_no": 0,
+   "lien_like": 0,
+   "sample": [],
+   "secs": 0.4
+  },
+  {
+   "name": "DINAKARAN, SAJETH JOSHI, GAURI",
+   "parsed": "DINAKARAN, SAJETH",
+   "status": "ok",
+   "pages": 1,
+   "instruments": 2,
+   "name_match": 2,
+   "has_instrument_no": 2,
+   "lien_like": 1,
+   "sample": [
+    {
+     "no": "2026017700",
+     "type": "DEED",
+     "rec": "2026-02-20",
+     "bp": "020149/00324"
+    },
+    {
+     "no": "2026017701",
+     "type": "DEED OF TRUST",
+     "rec": "2026-02-20",
+     "bp": "020149/00327"
+    }
+   ],
+   "secs": 0.6
+  },
+  {
+   "name": "Flats at 540",
+   "parsed": "AT, FLATS",
+   "status": "ok",
+   "pages": 0,
+   "instruments": 0,
+   "name_match": 0,
+   "has_instrument_no": 0,
+   "lien_like": 0,
+   "sample": [],
+   "secs": 0.8
+  },
+  {
+   "name": "PERIMETER PARK OFFICES LP",
+   "parsed": "PERIMETER PARK OFFICES LP",
+   "status": "ok",
+   "pages": 1,
+   "instruments": 10,
+   "name_match": 10,
+   "has_instrument_no": 10,
+   "lien_like": 1,
+   "sample": [
+    {
+     "no": "018193-00201",
+     "type": "DEED",
+     "rec": "2020-11-18",
+     "bp": "018193/00201"
+    },
+    {
+     "no": "018193-00206",
+     "type": "DEED",
+     "rec": "2020-11-18",
+     "bp": "018193/00206"
+    },
+    {
+     "no": "018193-00211",
+     "type": "DEED",
+     "rec": "2020-11-18",
+     "bp": "018193/00211"
+    }
+   ],
+   "secs": 0.8
+  },
+  {
+   "name": "PAYSON, ELIOT K PAYSON, MARY S",
+   "parsed": "PAYSON, ELIOT",
+   "status": "ok",
+   "pages": 1,
+   "instruments": 13,
+   "name_match": 13,
+   "has_instrument_no": 13,
+   "lien_like": 4,
+   "sample": [
+    {
+     "no": "2026095556",
+     "type": "DEED",
+     "rec": "2026-08-21",
+     "bp": "020318/00220"
+    },
+    {
+     "no": "2026080271",
+     "type": "SATISFACTION",
+     "rec": "2026-07-16",
+     "bp": "020286/01298"
+    },
+    {
+     "no": "015053-01597",
+     "type": "DEED",
+     "rec": "2012-12-10",
+     "bp": "015053/01597"
+    }
+   ],
+   "secs": 1.0
+  },
+  {
+   "name": "Auston Grove Apartments",
+   "parsed": "APARTMENTS, AUSTON",
+   "status": "ok",
+   "pages": 0,
+   "instruments": 0,
+   "name_match": 0,
+   "has_instrument_no": 0,
+   "lien_like": 0,
+   "sample": [],
+   "secs": 0.4
+  },
+  {
+   "name": "TOLL SOUTHEAST LP COMPANY INC",
+   "parsed": "TOLL SOUTHEAST LP COMPANY INC",
+   "status": "ok",
+   "pages": 97,
+   "instruments": 75,
+   "name_match": 74,
+   "has_instrument_no": 75,
+   "lien_like": 0,
+   "sample": [
+    {
+     "no": "2026076042",
+     "type": "AGREEMENT",
+     "rec": "2026-07-07",
+     "bp": "020278/01685"
+    },
+    {
+     "no": "2026088526",
+     "type": "SEE INSTRUMENT",
+     "rec": "2026-08-04",
+     "bp": "020303/00696"
+    },
+    {
+     "no": "2025092984",
+     "type": "AGREEMENT",
+     "rec": "2025-12-03",
+     "bp": "020085/00483"
+    }
+   ],
+   "secs": 5.1
+  },
+  {
+   "name": "L AND L OF RALEIGH INC",
+   "parsed": "L AND L OF RALEIGH INC",
+   "status": "ok",
+   "pages": 41,
+   "instruments": 75,
+   "name_match": 73,
+   "has_instrument_no": 75,
+   "lien_like": 17,
+   "sample": [
+    {
+     "no": "2025006437",
+     "type": "SATISFACTION",
+     "rec": "2025-05-05",
+     "bp": "019897/01059"
+    },
+    {
+     "no": "2025018161",
+     "type": "SATISFACTION",
+     "rec": "2025-06-02",
+     "bp": "019922/00960"
+    },
+    {
+     "no": "2026103844",
+     "type": "SATISFACTION",
+     "rec": "2026-09-14",
+     "bp": "020335/00563"
+    }
+   ],
+   "secs": 3.6
+  },
+  {
+   "name": "Kildaire/Tryon L.L.C.",
+   "parsed": "C, KILDAIRE",
+   "status": "ok",
+   "pages": 0,
+   "instruments": 0,
+   "name_match": 0,
+   "has_instrument_no": 0,
+   "lien_like": 0,
+   "sample": [],
+   "secs": 2.6
+  },
+  {
+   "name": "THE WAVERLY APARTMENTS",
+   "parsed": "THE, WAVERLY",
+   "status": "ok",
+   "pages": 0,
+   "instruments": 0,
+   "name_match": 0,
+   "has_instrument_no": 0,
+   "lien_like": 0,
+   "sample": [],
+   "secs": 0.8
+  },
+  {
+   "name": "Tri Pointe Homes Holdings, Inc.",
+   "parsed": "TRI POINTE HOMES HOLDINGS INC",
+   "status": "ok",
+   "pages": 27,
+   "instruments": 75,
+   "name_match": 75,
+   "has_instrument_no": 75,
+   "lien_like": 0,
+   "sample": [
+    {
+     "no": "2026075699",
+     "type": "DECLARATION",
+     "rec": "2026-07-06",
+     "bp": "020277/02658"
+    },
+    {
+     "no": "2025012241",
+     "type": "DECLARATION",
+     "rec": "2025-05-19",
+     "bp": "019909/00543"
+    },
+    {
+     "no": "2026096926",
+     "type": "MEMORANDUM",
+     "rec": "2026-08-26",
+     "bp": "020320/02489"
+    }
+   ],
+   "secs": 3.3
+  },
+  {
+   "name": "Davidson Homes LLC",
+   "parsed": "DAVIDSON HOMES LLC",
+   "status": "ok",
+   "pages": 53,
+   "instruments": 75,
+   "name_match": 75,
+   "has_instrument_no": 75,
+   "lien_like": 0,
+   "sample": [
+    {
+     "no": "2026105325",
+     "type": "AMENDMENT",
+     "rec": "2026-09-17",
+     "bp": "020338/01022"
+    },
+    {
+     "no": "2025013105",
+     "type": "AMENDMENT",
+     "rec": "2025-05-21",
+     "bp": "019910/02668"
+    },
+    {
+     "no": "2026073312",
+     "type": "MEMORANDUM",
+     "rec": "2026-06-30",
+     "bp": "020272/01174"
+    }
+   ],
+   "secs": 4.5
+  }
+ ]
+}

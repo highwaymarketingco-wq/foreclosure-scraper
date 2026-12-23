@@ -1,0 +1,27 @@
+{"at": "2026-12-21T21:07:31.285663+00:00", "ok": 59, "not_searched": 1, "solves": 1, "balance_start": 18.64284, "balance_end": 18.63387, "spend_usd": 0.00897}
+{"at": "2026-12-21T23:21:10.645312+00:00", "ok": 163, "solves": 1, "balance_start": 18.4742, "balance_end": 18.43134, "spend_usd": 0.04286}
+{"at": "2026-12-21T23:21:12.617057+00:00", "ok": 196, "not_searched": 2, "solves": 1, "balance_start": 18.4742, "balance_end": 18.43134, "spend_usd": 0.04286}
+{"at": "2026-12-21T23:46:18.183007+00:00", "ok": 199, "solves": 1, "balance_start": 18.42835, "balance_end": 18.39754, "spend_usd": 0.03081}
+{"at": "2026-12-21T23:46:19.083021+00:00", "ok": 173, "not_searched": 1, "solves": 1, "balance_start": 18.42835, "balance_end": 18.39754, "spend_usd": 0.03081}
+{"at": "2026-12-22T00:11:29.832919+00:00", "error": 2, "ok": 144, "solves": 3, "balance_start": 18.39754, "balance_end": 18.35133, "spend_usd": 0.04621}
+{"at": "2026-12-22T00:11:47.676749+00:00", "error": 2, "ok": 127, "solves": 3, "balance_start": 18.39754, "balance_end": 18.35133, "spend_usd": 0.04621}
+{"at": "2026-12-22T00:36:52.085884+00:00", "ok": 196, "not_searched": 6, "error": 3, "solves": 4, "balance_start": 18.35133, "balance_end": 18.29261, "spend_usd": 0.05872}
+{"at": "2026-12-22T00:37:15.327780+00:00", "ok": 213, "error": 5, "not_searched": 2, "solves": 6, "balance_start": 18.35133, "balance_end": 18.29261, "spend_usd": 0.05872}
+{"at": "2026-12-22T01:02:21.653005+00:00", "ok": 242, "not_searched": 4, "solves": 1, "balance_start": 18.29261, "balance_end": 18.24241, "spend_usd": 0.0502}
+{"at": "2026-12-22T01:03:07.736034+00:00", "ok": 200, "error": 6, "not_searched": 3, "solves": 7, "balance_start": 18.29261, "balance_end": 18.24241, "spend_usd": 0.0502}
+{"at": "2026-12-22T01:28:15.392055+00:00", "ok": 240, "not_searched": 2, "error": 3, "solves": 4, "balance_start": 18.24241, "balance_end": 18.18369, "spend_usd": 0.05872}
+{"at": "2026-12-22T01:28:16.830311+00:00", "ok": 200, "error": 3, "not_searched": 2, "solves": 4, "balance_start": 18.23942, "balance_end": 18.18369, "spend_usd": 0.05573}
+{"at": "2026-12-22T01:48:53.071434+00:00", "ok": 298, "not_searched": 2, "solves": 1, "balance_start": 18.18369, "balance_end": 18.14989, "spend_usd": 0.0338}
+{"at": "2026-12-22T01:50:36.147964+00:00", "ok": 299, "not_searched": 1, "solves": 1, "balance_start": 18.18369, "balance_end": 18.1469, "spend_usd": 0.03679}
+{"at": "2026-12-22T02:14:15.008392+00:00", "ok": 300, "solves": 1, "balance_start": 18.1469, "balance_end": 18.09915, "spend_usd": 0.04775}
+{"at": "2026-12-22T02:15:59.860600+00:00", "ok": 259, "not_searched": 3, "error": 6, "solves": 7, "balance_start": 18.1469, "balance_end": 18.09915, "spend_usd": 0.04775}
+{"at": "2026-12-22T02:41:04.091794+00:00", "ok": 142, "error": 1, "not_searched": 2, "solves": 2, "balance_start": 18.09915, "balance_end": 18.05493, "spend_usd": 0.04422}
+{"at": "2026-12-22T02:41:07.086834+00:00", "ok": 142, "not_searched": 3, "solves": 1, "balance_start": 18.09915, "balance_end": 18.05493, "spend_usd": 0.04422}
+{"at": "2026-12-22T03:06:13.032559+00:00", "ok": 175, "not_searched": 4, "error": 3, "solves": 4, "balance_start": 18.05493, "balance_end": 18.01216, "spend_usd": 0.04277}
+{"at": "2026-12-22T03:06:13.979053+00:00", "error": 1, "ok": 197, "not_searched": 1, "solves": 2, "balance_start": 18.05493, "balance_end": 18.01216, "spend_usd": 0.04277}
+{"at": "2026-12-22T03:31:19.818008+00:00", "ok": 234, "solves": 1, "balance_start": 18.01216, "balance_end": 17.97791, "spend_usd": 0.03425}
+{"at": "2026-12-22T03:31:23.374837+00:00", "error": 1, "ok": 227, "not_searched": 3, "solves": 2, "balance_start": 18.01216, "balance_end": 17.97791, "spend_usd": 0.03425}
+{"at": "2026-12-22T03:56:32.784498+00:00", "ok": 224, "not_searched": 1, "solves": 1, "balance_start": 17.97791, "balance_end": 17.94411, "spend_usd": 0.0338}
+{"at": "2026-12-22T03:56:34.522165+00:00", "ok": 205, "not_searched": 2, "solves": 1, "balance_start": 17.97791, "balance_end": 17.94411, "spend_usd": 0.0338}
+{"at": "2026-12-22T04:21:48.320416+00:00", "ok": 192, "not_searched": 13, "solves": 1, "balance_start": 17.94411, "balance_end": 17.90832, "spend_usd": 0.03579}
+{"at": "2026-12-22T04:21:54.223508+00:00", "ok": 199, "not_searched": 12, "solves": 1, "balance_start": 17.94411, "balance_end": 17.90832, "spend_usd": 0.03579}

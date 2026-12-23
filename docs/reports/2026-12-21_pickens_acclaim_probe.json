@@ -1,0 +1,979 @@
+[
+ {
+  "defendant": "ESTATE OF JEFFREY DOMBROSKI",
+  "query": "DOMBROSKI JEFFREY",
+  "parcel": "4087-06-38-3309",
+  "n": 8,
+  "secs": 8.3,
+  "err": null,
+  "kinds": {
+   "MORTGAGE ASSIGNMENT": 3,
+   "TAX LIEN SATISFACTION": 1,
+   "SOUTH CAROLINA TAX LIEN": 1,
+   "MORTGAGE SATISFACTION": 1,
+   "MORTGAGE": 1,
+   "DEED": 1
+  },
+  "docs": [
+   {
+    "t": "MORTGAGE ASSIGNMENT",
+    "d": "2022-11-23",
+    "bp": "6251/56",
+    "amt": null,
+    "notes": "MTG 3945/331"
+   },
+   {
+    "t": "MORTGAGE ASSIGNMENT",
+    "d": "2019-08-20",
+    "bp": "5527/154",
+    "amt": null,
+    "notes": "MTG 3945/331"
+   },
+   {
+    "t": "TAX LIEN SATISFACTION",
+    "d": "2015-09-25",
+    "bp": "2015/2461",
+    "amt": null,
+    "notes": "$1,966.98 3-51871433-5"
+   },
+   {
+    "t": "SOUTH CAROLINA TAX LIEN",
+    "d": "2015-08-18",
+    "bp": "2015/2121",
+    "amt": null,
+    "notes": "$1,966.98 3-51871433-5"
+   },
+   {
+    "t": "MORTGAGE ASSIGNMENT",
+    "d": "2012-04-04",
+    "bp": "4443/238",
+    "amt": null,
+    "notes": "MTG 3945/331"
+   },
+   {
+    "t": "MORTGAGE SATISFACTION",
+    "d": "2009-01-13",
+    "bp": "3952/41",
+    "amt": null,
+    "notes": "MTG 726/169"
+   },
+   {
+    "t": "MORTGAGE",
+    "d": "2008-12-24",
+    "bp": "3945/331",
+    "amt": null,
+    "notes": "LOT 47 GREEN FOREST SUBDIVISION"
+   },
+   {
+    "t": "DEED",
+    "d": "1995-08-02",
+    "bp": "289/51",
+    "amt": null,
+    "notes": "L 47 GREEN FOREST SUBD"
+   }
+  ]
+ },
+ {
+  "defendant": "MELISSA A. ELY",
+  "query": "ELY MELISSA A",
+  "parcel": "4098-05-19-9231",
+  "n": 5,
+  "secs": 10.9,
+  "err": null,
+  "kinds": {
+   "D/CONTRACT OR BOND OF SALE": 1,
+   "MORTGAGE ASSIGNMENT": 1,
+   "MORTGAGE": 2,
+   "DEED": 1
+  },
+  "docs": [
+   {
+    "t": "D/CONTRACT OR BOND OF SALE",
+    "d": "2026-05-08",
+    "bp": "2953/252",
+    "amt": null,
+    "notes": "LOT 20 WEST BAGWELL ROAD ESTATES"
+   },
+   {
+    "t": "MORTGAGE ASSIGNMENT",
+    "d": "2026-01-15",
+    "bp": "6790/198",
+    "amt": null,
+    "notes": "MTG 6539/25"
+   },
+   {
+    "t": "MORTGAGE",
+    "d": "2025-09-11",
+    "bp": "6719/87",
+    "amt": null,
+    "notes": "LOT 81 GOLDEN SPRINGS PH III"
+   },
+   {
+    "t": "MORTGAGE",
+    "d": "2024-09-13",
+    "bp": "6539/25",
+    "amt": null,
+    "notes": "LOT 81 GOLDEN SPRINGS PH III"
+   },
+   {
+    "t": "DEED",
+    "d": "2024-09-13",
+    "bp": "2721/115",
+    "amt": null,
+    "notes": "LOT 81 GOLDEN SPRINGS PH III"
+   }
+  ]
+ },
+ {
+  "defendant": "TODD HOBBS",
+  "query": "HOBBS TODD",
+  "parcel": "5038-10-25-9770",
+  "n": 0,
+  "secs": 6.6,
+  "err": null,
+  "kinds": {},
+  "docs": []
+ },
+ {
+  "defendant": "THE TOPAZ GROUP, LLC",
+  "query": "THE TOPAZ GROUP, LLC",
+  "parcel": "5018-11-57-8000",
+  "n": 2,
+  "secs": 10.6,
+  "err": null,
+  "kinds": {
+   "MORTGAGE UCC CONTINUATION": 1,
+   "MORTGAGE UCC": 1
+  },
+  "docs": [
+   {
+    "t": "MORTGAGE UCC CONTINUATION",
+    "d": "2024-11-19",
+    "bp": "6571/170",
+    "amt": null,
+    "notes": "MTG 5611/131"
+   },
+   {
+    "t": "MORTGAGE UCC",
+    "d": "2020-02-19",
+    "bp": "5611/131",
+    "amt": null,
+    "notes": "121 S. PENDLETON ST EASLEY"
+   }
+  ]
+ },
+ {
+  "defendant": "CHLOE PERKINS",
+  "query": "PERKINS CHLOE",
+  "parcel": "4055-12-76-8397",
+  "n": 3,
+  "secs": 10.9,
+  "err": null,
+  "kinds": {
+   "MORTGAGE ASSIGNMENT": 1,
+   "DEED": 1,
+   "MORTGAGE": 1
+  },
+  "docs": [
+   {
+    "t": "MORTGAGE ASSIGNMENT",
+    "d": "2026-01-21",
+    "bp": "6792/150",
+    "amt": null,
+    "notes": "MTG 6489/241"
+   },
+   {
+    "t": "DEED",
+    "d": "2024-06-07",
+    "bp": "2682/147",
+    "amt": null,
+    "notes": "LOT 5 ARBORS SUBD"
+   },
+   {
+    "t": "MORTGAGE",
+    "d": "2024-06-07",
+    "bp": "6489/241",
+    "amt": null,
+    "notes": "LOT 5 ARBORS SUBD"
+   }
+  ]
+ },
+ {
+  "defendant": "MARION B CROOKS, III",
+  "query": "CROOKS MARION B",
+  "parcel": "4065-06-37-0754",
+  "n": 5,
+  "secs": 11.0,
+  "err": null,
+  "kinds": {
+   "DEED MEMORANDUM": 2,
+   "DEED": 1,
+   "DEED AGREEMENT": 1,
+   "POWER OF ATTORNEY": 1
+  },
+  "docs": [
+   {
+    "t": "DEED MEMORANDUM",
+    "d": "2026-12-11",
+    "bp": "3043/308",
+    "amt": null,
+    "notes": "CERTIFICATE OF TRUST"
+   },
+   {
+    "t": "DEED",
+    "d": "2026-12-11",
+    "bp": "3043/310",
+    "amt": null,
+    "notes": "(1.122)AC GASSAWAY ST"
+   },
+   {
+    "t": "DEED MEMORANDUM",
+    "d": "2020-08-27",
+    "bp": "2188/116",
+    "amt": null,
+    "notes": "CERTIFICATE OF TRUST"
+   },
+   {
+    "t": "DEED AGREEMENT",
+    "d": "2015-01-20",
+    "bp": "1656/193",
+    "amt": null,
+    "notes": "CERTIFICATE OF TRUST"
+   },
+   {
+    "t": "POWER OF ATTORNEY",
+    "d": "2014-12-22",
+    "bp": "1652/1",
+    "amt": null,
+    "notes": "DURABLE POWER OF ATTORNEY"
+   }
+  ]
+ },
+ {
+  "defendant": "MARY ELIZABETH MARLER",
+  "query": "MARLER MARY ELIZABETH",
+  "parcel": "4099-00-42-6070",
+  "n": 3,
+  "secs": 10.6,
+  "err": null,
+  "kinds": {
+   "DEED EASEMENT/ROW": 1,
+   "MORTGAGE": 1,
+   "DEED": 1
+  },
+  "docs": [
+   {
+    "t": "DEED EASEMENT/ROW",
+    "d": "2021-04-13",
+    "bp": "2261/42",
+    "amt": null,
+    "notes": "(0.59)AC TUPELO WAY"
+   },
+   {
+    "t": "MORTGAGE",
+    "d": "2020-12-10",
+    "bp": "5787/44",
+    "amt": null,
+    "notes": "LOT 24 CEDAR RIDGE PH 1"
+   },
+   {
+    "t": "DEED",
+    "d": "2020-12-10",
+    "bp": "2220/271",
+    "amt": null,
+    "notes": "LOT 24 CEDAR RIDGE PH 1"
+   }
+  ]
+ },
+ {
+  "defendant": "JOHN K. SHIVERS",
+  "query": "SHIVERS JOHN K",
+  "parcel": "5029-11-66-6731",
+  "n": 27,
+  "secs": 11.3,
+  "err": null,
+  "kinds": {
+   "DEED": 6,
+   "MORTGAGE": 3,
+   "OWNER BUILDER DISCLOSURE": 1,
+   "DEED EASEMENT/ROW": 2,
+   "MORTGAGE ASSIGNMENT": 7,
+   "DEED OF DISTRIBUTION": 2,
+   "POWER OF ATTORNEY": 2,
+   "DEED SATISFACTION": 1,
+   "D/PLEDGE": 1,
+   "MORTGAGE SATISFACTION": 1,
+   "PLAT": 1
+  },
+  "docs": [
+   {
+    "t": "DEED",
+    "d": "2026-11-02",
+    "bp": "3029/271",
+    "amt": null,
+    "notes": "LOTS 17 & 18 GRANT ST"
+   },
+   {
+    "t": "MORTGAGE",
+    "d": "2026-11-02",
+    "bp": "6960/120",
+    "amt": null,
+    "notes": "LOTS 17 & 18 GRANT ST"
+   },
+   {
+    "t": "OWNER BUILDER DISCLOSURE",
+    "d": "2025-02-18",
+    "bp": "2777/154",
+    "amt": null,
+    "notes": "130 SHIVERS LN LIBERTY"
+   },
+   {
+    "t": "DEED EASEMENT/ROW",
+    "d": "2025-01-28",
+    "bp": "2770/1",
+    "amt": null,
+    "notes": "(1.0)AC SHIVERS LN"
+   },
+   {
+    "t": "MORTGAGE ASSIGNMENT",
+    "d": "2025-01-27",
+    "bp": "6601/211",
+    "amt": null,
+    "notes": "MTG 3609/282"
+   },
+   {
+    "t": "DEED",
+    "d": "2024-09-25",
+    "bp": "2725/287",
+    "amt": null,
+    "notes": "(5.00)AC E/SIDE PORTER RD"
+   },
+   {
+    "t": "DEED EASEMENT/ROW",
+    "d": "2024-08-30",
+    "bp": "2715/158",
+    "amt": null,
+    "notes": "(1.0)AC SHIVERS LN"
+   },
+   {
+    "t": "DEED OF DISTRIBUTION",
+    "d": "2024-02-05",
+    "bp": "2636/324",
+    "amt": null,
+    "notes": "(5.000)AC PORTER RD"
+   }
+  ]
+ },
+ {
+  "defendant": "JOSEPH EDWARDS",
+  "query": "EDWARDS JOSEPH",
+  "parcel": "5121-00-43-4397",
+  "n": 24,
+  "secs": 10.7,
+  "err": null,
+  "kinds": {
+   "MORTGAGE ASSIGNMENT": 4,
+   "DEED": 6,
+   "MORTGAGE": 5,
+   "DEED EASEMENT/ROW": 1,
+   "MORTGAGE SATISFACTION": 5,
+   "SOUTH CAROLINA TAX LIEN": 2,
+   "POWER OF ATTORNEY": 1
+  },
+  "docs": [
+   {
+    "t": "MORTGAGE ASSIGNMENT",
+    "d": "2026-02-11",
+    "bp": "6802/269",
+    "amt": null,
+    "notes": "MTG 6702/234"
+   },
+   {
+    "t": "DEED",
+    "d": "2025-08-11",
+    "bp": "2845/285",
+    "amt": null,
+    "notes": "JAMESON RD"
+   },
+   {
+    "t": "MORTGAGE",
+    "d": "2025-08-11",
+    "bp": "6702/234",
+    "amt": null,
+    "notes": "JAMESON RD"
+   },
+   {
+    "t": "DEED EASEMENT/ROW",
+    "d": "2025-08-11",
+    "bp": "2845/291",
+    "amt": null,
+    "notes": "RIGHT OF WAY EASEMENT AGREEMENT JAMESON RD"
+   },
+   {
+    "t": "DEED",
+    "d": "2025-08-11",
+    "bp": "2845/294",
+    "amt": null,
+    "notes": "JAMESON RD"
+   },
+   {
+    "t": "DEED",
+    "d": "2020-01-16",
+    "bp": "2127/255",
+    "amt": null,
+    "notes": "LOT 8 PEACEFUL VALLEY SUBD"
+   },
+   {
+    "t": "MORTGAGE SATISFACTION",
+    "d": "2019-12-30",
+    "bp": "5589/150",
+    "amt": null,
+    "notes": "MTG 4543/256"
+   },
+   {
+    "t": "SOUTH CAROLINA TAX LIEN",
+    "d": "2018-12-19",
+    "bp": "2018/2345",
+    "amt": null,
+    "notes": "$1,305.70 421797"
+   }
+  ]
+ },
+ {
+  "defendant": "FRAC W. LAPAZ",
+  "query": "LAPAZ FRAC W",
+  "parcel": "5028-13-02-8536",
+  "n": 6,
+  "secs": 10.5,
+  "err": null,
+  "kinds": {
+   "MORTGAGE SATISFACTION": 1,
+   "DEED": 2,
+   "MORTGAGE ASSIGNMENT": 1,
+   "MORTGAGE": 2
+  },
+  "docs": [
+   {
+    "t": "MORTGAGE SATISFACTION",
+    "d": "2026-11-25",
+    "bp": "6970/228",
+    "amt": null,
+    "notes": "MTG 6225/295"
+   },
+   {
+    "t": "DEED",
+    "d": "2026-11-25",
+    "bp": "3038/118",
+    "amt": null,
+    "notes": "LOT 31 PINE SPRINGS"
+   },
+   {
+    "t": "MORTGAGE ASSIGNMENT",
+    "d": "2025-09-29",
+    "bp": "6729/338",
+    "amt": null,
+    "notes": "MTG 6225/295"
+   },
+   {
+    "t": "MORTGAGE",
+    "d": "2025-02-14",
+    "bp": "6609/291",
+    "amt": null,
+    "notes": "LOT 31 PINE SPRINGS"
+   },
+   {
+    "t": "DEED",
+    "d": "2022-09-27",
+    "bp": "2455/21",
+    "amt": null,
+    "notes": "LOT 31 PINE SPRINGS"
+   },
+   {
+    "t": "MORTGAGE",
+    "d": "2022-09-27",
+    "bp": "6225/295",
+    "amt": null,
+    "notes": "LOT 31 PINE SPRINGS"
+   }
+  ]
+ },
+ {
+  "defendant": "JS INVESTMENT HOLDINGS, LLC",
+  "query": "JS INVESTMENT HOLDINGS, LLC",
+  "parcel": "5029-10-26-6270",
+  "n": 0,
+  "secs": 6.6,
+  "err": null,
+  "kinds": {},
+  "docs": []
+ },
+ {
+  "defendant": "JAMES CARLYLE KAY",
+  "query": "KAY JAMES CARLYLE",
+  "parcel": "5006-00-24-2155",
+  "n": 22,
+  "secs": 10.9,
+  "err": null,
+  "kinds": {
+   "MORTGAGE SATISFACTION": 6,
+   "DEED OF DISTRIBUTION": 5,
+   "MORTGAGE ASSIGNMENT": 2,
+   "MORTGAGE": 6,
+   "DEED": 3
+  },
+  "docs": [
+   {
+    "t": "MORTGAGE SATISFACTION",
+    "d": "2026-09-22",
+    "bp": "6940/66",
+    "amt": null,
+    "notes": "MTG 6336/339"
+   },
+   {
+    "t": "MORTGAGE SATISFACTION",
+    "d": "2026-09-16",
+    "bp": "6937/252",
+    "amt": null,
+    "notes": "MTG 6337/1"
+   },
+   {
+    "t": "DEED OF DISTRIBUTION",
+    "d": "2026-07-24",
+    "bp": "2984/177",
+    "amt": null,
+    "notes": "(1.11)AC TRACT 1 SLAB BRIDGE RD"
+   },
+   {
+    "t": "MORTGAGE ASSIGNMENT",
+    "d": "2025-08-08",
+    "bp": "6701/327",
+    "amt": null,
+    "notes": "MTG 6336/339"
+   },
+   {
+    "t": "MORTGAGE SATISFACTION",
+    "d": "2023-07-12",
+    "bp": "6347/344",
+    "amt": null,
+    "notes": "MTG 4820/336"
+   },
+   {
+    "t": "MORTGAGE SATISFACTION",
+    "d": "2023-06-26",
+    "bp": "6340/291",
+    "amt": null,
+    "notes": "MTG 4820/320"
+   },
+   {
+    "t": "MORTGAGE",
+    "d": "2023-06-19",
+    "bp": "6336/339",
+    "amt": null,
+    "notes": "(1.11)AC TRACT 1 SLAB BRIDGE RD"
+   },
+   {
+    "t": "MORTGAGE",
+    "d": "2023-06-19",
+    "bp": "6337/1",
+    "amt": null,
+    "notes": "(1.11)AC TRACT 1 SLAB BRIDGE RD"
+   }
+  ]
+ },
+ {
+  "defendant": "MATTHEW D. AMARA",
+  "query": "AMARA MATTHEW D",
+  "parcel": "5028-07-59-9001",
+  "n": 5,
+  "secs": 10.5,
+  "err": null,
+  "kinds": {
+   "MORTGAGE SATISFACTION": 1,
+   "DEED": 2,
+   "MORTGAGE ASSIGNMENT": 1,
+   "MORTGAGE": 1
+  },
+  "docs": [
+   {
+    "t": "MORTGAGE SATISFACTION",
+    "d": "2026-12-15",
+    "bp": "6978/115",
+    "amt": null,
+    "notes": "MTG 6540/76"
+   },
+   {
+    "t": "DEED",
+    "d": "2026-11-12",
+    "bp": "3033/137",
+    "amt": null,
+    "notes": "LOT 39 B P WOODSIDE PROPERTY"
+   },
+   {
+    "t": "MORTGAGE ASSIGNMENT",
+    "d": "2025-12-04",
+    "bp": "6766/195",
+    "amt": null,
+    "notes": "MTG 6540/76"
+   },
+   {
+    "t": "DEED",
+    "d": "2024-09-16",
+    "bp": "2721/341",
+    "amt": null,
+    "notes": "LOT 39 MRS B P WOODSIDE PROPERTY"
+   },
+   {
+    "t": "MORTGAGE",
+    "d": "2024-09-16",
+    "bp": "6540/76",
+    "amt": null,
+    "notes": "LOT 39 MRS B P WOODSIDE PROPERTY"
+   }
+  ]
+ },
+ {
+  "defendant": "GRANT WELSH",
+  "query": "WELSH GRANT",
+  "parcel": "4191-05-19-2809",
+  "n": 8,
+  "secs": 10.5,
+  "err": null,
+  "kinds": {
+   "MORTGAGE SATISFACTION": 2,
+   "DEED": 2,
+   "MORTGAGE ASSIGNMENT": 2,
+   "MORTGAGE": 2
+  },
+  "docs": [
+   {
+    "t": "MORTGAGE SATISFACTION",
+    "d": "2026-11-12",
+    "bp": "6964/196",
+    "amt": null,
+    "notes": "MTG 6032/193"
+   },
+   {
+    "t": "DEED",
+    "d": "2026-11-12",
+    "bp": "3033/47",
+    "amt": null,
+    "notes": "LOT 3 TROTTER RD"
+   },
+   {
+    "t": "MORTGAGE ASSIGNMENT",
+    "d": "2026-04-07",
+    "bp": "6834/287",
+    "amt": null,
+    "notes": "MTG 6032/193"
+   },
+   {
+    "t": "MORTGAGE ASSIGNMENT",
+    "d": "2025-08-20",
+    "bp": "6707/130",
+    "amt": null,
+    "notes": "MTG 6032/193"
+   },
+   {
+    "t": "MORTGAGE SATISFACTION",
+    "d": "2021-11-05",
+    "bp": "6034/191",
+    "amt": null,
+    "notes": "MTG 5394/226"
+   },
+   {
+    "t": "MORTGAGE",
+    "d": "2021-11-02",
+    "bp": "6032/193",
+    "amt": null,
+    "notes": "LOT 3 TROTTER RD"
+   },
+   {
+    "t": "DEED",
+    "d": "2018-09-11",
+    "bp": "1989/70",
+    "amt": null,
+    "notes": "LOT 3"
+   },
+   {
+    "t": "MORTGAGE",
+    "d": "2018-09-11",
+    "bp": "5394/226",
+    "amt": null,
+    "notes": "LOT 3"
+   }
+  ]
+ },
+ {
+  "defendant": "ZSAQUESHIA BROWN",
+  "query": "BROWN ZSAQUESHIA",
+  "parcel": "5028-13-03-1527",
+  "n": 6,
+  "secs": 10.4,
+  "err": null,
+  "kinds": {
+   "TAX LIEN SATISFACTION": 2,
+   "SOUTH CAROLINA TAX LIEN": 2,
+   "DEED": 1,
+   "MORTGAGE": 1
+  },
+  "docs": [
+   {
+    "t": "TAX LIEN SATISFACTION",
+    "d": "2019-02-19",
+    "bp": "2019/369",
+    "amt": null,
+    "notes": "$609.51 3519514200"
+   },
+   {
+    "t": "SOUTH CAROLINA TAX LIEN",
+    "d": "2017-04-26",
+    "bp": "2017/975",
+    "amt": null,
+    "notes": "$609.51 3-51951420-0"
+   },
+   {
+    "t": "TAX LIEN SATISFACTION",
+    "d": "2016-11-23",
+    "bp": "2016/3165",
+    "amt": null,
+    "notes": "$380.55 3-51935710-0"
+   },
+   {
+    "t": "SOUTH CAROLINA TAX LIEN",
+    "d": "2016-11-17",
+    "bp": "2016/3055",
+    "amt": null,
+    "notes": "$380.55 3-51935710-0"
+   },
+   {
+    "t": "DEED",
+    "d": "2016-01-27",
+    "bp": "1742/300",
+    "amt": null,
+    "notes": "E/SC HWY 8 NR CITY OF EASLEY"
+   },
+   {
+    "t": "MORTGAGE",
+    "d": "2016-01-27",
+    "bp": "5009/315",
+    "amt": null,
+    "notes": "E/SC HWY 8 NR CITY OF EASLEY"
+   }
+  ]
+ },
+ {
+  "defendant": "ROBERT TODD MARPLE",
+  "query": "MARPLE ROBERT TODD",
+  "parcel": "5107-00-21-2885",
+  "n": 7,
+  "secs": 10.5,
+  "err": null,
+  "kinds": {
+   "MORTGAGE SATISFACTION": 2,
+   "DEED": 2,
+   "MORTGAGE ASSIGNMENT": 1,
+   "MORTGAGE": 2
+  },
+  "docs": [
+   {
+    "t": "MORTGAGE SATISFACTION",
+    "d": "2026-10-26",
+    "bp": "6955/280",
+    "amt": null,
+    "notes": "MTG 5918/35"
+   },
+   {
+    "t": "DEED",
+    "d": "2026-10-26",
+    "bp": "3025/319",
+    "amt": null,
+    "notes": "LOT 24 (1.74 AC) ROCKCREST RIDGE RD"
+   },
+   {
+    "t": "MORTGAGE ASSIGNMENT",
+    "d": "2024-10-22",
+    "bp": "6557/154",
+    "amt": null,
+    "notes": "MTG 5918/35"
+   },
+   {
+    "t": "MORTGAGE SATISFACTION",
+    "d": "2021-06-16",
+    "bp": "5930/227",
+    "amt": null,
+    "notes": "MTG 5253/344"
+   },
+   {
+    "t": "MORTGAGE",
+    "d": "2021-06-01",
+    "bp": "5918/35",
+    "amt": null,
+    "notes": "(1.74)AC LOT 24 ROCKCREST RIDGE RD"
+   },
+   {
+    "t": "DEED",
+    "d": "2017-09-25",
+    "bp": "1896/301",
+    "amt": null,
+    "notes": "LOT 24 (1.74 AC) ROCKCREST RIDGE RD"
+   },
+   {
+    "t": "MORTGAGE",
+    "d": "2017-09-25",
+    "bp": "5253/344",
+    "amt": null,
+    "notes": "LOT 24 (1.74 AC) ROCKCREST RIDGE RD"
+   }
+  ]
+ },
+ {
+  "defendant": "DEVIN PATTERSON",
+  "query": "PATTERSON DEVIN",
+  "parcel": "4180-00-49-9912",
+  "n": 7,
+  "secs": 10.5,
+  "err": null,
+  "kinds": {
+   "MORTGAGE SATISFACTION": 1,
+   "DEED": 4,
+   "MORTGAGE ASSIGNMENT": 1,
+   "MORTGAGE": 1
+  },
+  "docs": [
+   {
+    "t": "MORTGAGE SATISFACTION",
+    "d": "2026-10-26",
+    "bp": "6955/237",
+    "amt": null,
+    "notes": "MTG 6577/157"
+   },
+   {
+    "t": "DEED",
+    "d": "2026-10-26",
+    "bp": "3025/285",
+    "amt": null,
+    "notes": "(0.30)AC LOT 38 LAKEWOOD ESTATES ET AL"
+   },
+   {
+    "t": "MORTGAGE ASSIGNMENT",
+    "d": "2026-01-06",
+    "bp": "6784/221",
+    "amt": null,
+    "notes": "MTG 6577/157"
+   },
+   {
+    "t": "DEED",
+    "d": "2024-12-02",
+    "bp": "2749/296",
+    "amt": null,
+    "notes": "(0.09)AC P/O LOT 38 LAKEWOOD ESTATES"
+   },
+   {
+    "t": "DEED",
+    "d": "2024-12-02",
+    "bp": "2749/282",
+    "amt": null,
+    "notes": "(0.30)AC LOT 38 LAKEWOOD ESTATES ET AL"
+   },
+   {
+    "t": "MORTGAGE",
+    "d": "2024-12-02",
+    "bp": "6577/157",
+    "amt": null,
+    "notes": "(0.30)AC LOT 38 LAKEWOOD ESTATES ET AL"
+   },
+   {
+    "t": "DEED",
+    "d": "2024-12-02",
+    "bp": "2749/287",
+    "amt": null,
+    "notes": "(0.09)AC P/O LOT 38 LAKEWOOD ESTATES"
+   }
+  ]
+ },
+ {
+  "defendant": "MICHAEL DAVID MADAK",
+  "query": "MADAK MICHAEL DAVID",
+  "parcel": "5048-06-38-5310",
+  "n": 22,
+  "secs": 10.4,
+  "err": null,
+  "kinds": {
+   "MORTGAGE SATISFACTION": 3,
+   "MORTGAGE": 7,
+   "MORTGAGE MODIFICATION": 2,
+   "MORTGAGE ASSIGNMENT": 3,
+   "DEED": 5,
+   "HOMEOWNERS LIEN SATISFACTION": 1,
+   "LIEN": 1
+  },
+  "docs": [
+   {
+    "t": "MORTGAGE SATISFACTION",
+    "d": "2026-10-26",
+    "bp": "6955/283",
+    "amt": null,
+    "notes": "MTG 6122/25"
+   },
+   {
+    "t": "MORTGAGE",
+    "d": "2025-06-09",
+    "bp": "6668/79",
+    "amt": null,
+    "notes": "(1.30)AC TRACT A THOMPSON TRAIL"
+   },
+   {
+    "t": "MORTGAGE MODIFICATION",
+    "d": "2025-06-04",
+    "bp": "6666/241",
+    "amt": null,
+    "notes": "MTG 6122/25"
+   },
+   {
+    "t": "MORTGAGE",
+    "d": "2024-05-10",
+    "bp": "6473/159",
+    "amt": null,
+    "notes": "(1.30)AC THOMPSON TRL"
+   },
+   {
+    "t": "MORTGAGE",
+    "d": "2023-07-06",
+    "bp": "6345/250",
+    "amt": null,
+    "notes": "(1.30)AC TRACT A THOMPSON TRL"
+   },
+   {
+    "t": "MORTGAGE ASSIGNMENT",
+    "d": "2023-01-25",
+    "bp": "6273/265",
+    "amt": null,
+    "notes": "MTG 6122/225"
+   },
+   {
+    "t": "MORTGAGE SATISFACTION",
+    "d": "2022-04-05",
+    "bp": "6128/256",
+    "amt": null,
+    "notes": "MTG 5486/15"
+   },
+   {
+    "t": "DEED",
+    "d": "2022-03-28",
+    "bp": "2385/29",
+    "amt": null,
+    "notes": "(1.30)AC TRACT A THOMPSON TRAIL"
+   }
+  ]
+ },
+ {
+  "defendant": "KALEIGH DOMBROSKI",
+  "query": "DOMBROSKI KALEIGH",
+  "parcel": "4087-06-38-3309",
+  "n": 0,
+  "secs": 6.7,
+  "err": null,
+  "kinds": {},
+  "docs": []
+ }
+]

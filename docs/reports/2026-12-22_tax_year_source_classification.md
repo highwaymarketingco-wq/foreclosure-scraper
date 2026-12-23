@@ -45,11 +45,18 @@ here: counties_sc.york (not listed above, below the 1,000-row cutoff at the time
 | counties_sc.charleston_tax_sale_xlsx | 2,396 | single scalar |
 | counties_sc.charleston_delinquent_tax | 1,002 | single scalar |
 | counties_sc.horry_delinquent_xlsx | 627 | adopted from fleet-audit, not independently code-read |
-| counties_nc.rutherford_wildfire_tax | 84 | single scalar |
+| counties_nc.rutherford_wildfire_tax | 84 | single scalar -- **SUPERSEDED, 2026-12-22 evening: stale, predates the same-day 944bd00be fix; see note below** |
 | counties_sc.cherokee_delinquent_tax | 530 | below the 1,000-row cutoff. No year/balance field in its own code at all -- raw={sale_type, description, item_number} only. Its "known"/2+ rows on the board are a cross-reference artifact from an unrelated co-located source, not real Cherokee data. Excluded from YEAR_ENUMERATING_SOURCES correctly; fleet-audit confirmed it is being kept out. |
 
 Total moving from "known, 1 year" to "years unknown": ~70,600 rows (the table above minus Polk,
 which the 2026-12-22 fix moved the other direction).
+
+**Note, 2026-12-22 evening:** the rutherford_wildfire_tax row above is stale -- it predates the
+944bd00be fix, from the same day, that let `unpaid_levy_years()` see this source's own
+`tax_years` block; the Mac board now shows real varying `tax_years_late` (2-9) and `tax_caution`
+on 685/3,116 rows, so this source is really FULL HISTORY. It is held out of
+`YEAR_ENUMERATING_SOURCES` for an unrelated reason (no live spot-check yet), not because of this
+row's old framing.
 
 ## EXCLUDED (not property tax / not a year-count source)
 

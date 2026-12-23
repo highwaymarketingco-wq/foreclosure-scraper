@@ -1,0 +1,180 @@
+{
+ "solve_s": 3.5,
+ "bal_start": 18.76344,
+ "bal_end": 18.76344,
+ "results": [
+  {
+   "name": "GARDENS AT WYNSLOW PARK APARTMENTS",
+   "parsed": "GARDENS AT WYNSLOW PARK APARTMENTS",
+   "status": "ok",
+   "pages": 1,
+   "instruments": 3,
+   "name_match": 3,
+   "has_instrument_no": 3,
+   "lien_like": 0,
+   "sample": [
+    {
+     "no": "019036-00456",
+     "type": "AGREEMENT",
+     "rec": "2022-05-24",
+     "bp": "019036/00456"
+    },
+    {
+     "no": "019036-00456",
+     "type": "AGREEMENT",
+     "rec": "2022-05-24",
+     "bp": "019036/00456"
+    },
+    {
+     "no": "019036-00456",
+     "type": "AGREEMENT",
+     "rec": "2022-06-08",
+     "bp": "019036/00456"
+    }
+   ],
+   "secs": 0.7
+  },
+  {
+   "name": "Lennar Carolinas, LLC",
+   "parsed": "LENNAR CAROLINAS LLC",
+   "status": "ok",
+   "pages": 0,
+   "instruments": 0,
+   "name_match": 0,
+   "has_instrument_no": 0,
+   "lien_like": 0,
+   "sample": [],
+   "secs": 3.7
+  },
+  {
+   "name": "Craig Ecenrode",
+   "parsed": "CRAIG ECENRODE",
+   "status": "ok",
+   "pages": 0,
+   "instruments": 0,
+   "name_match": 0,
+   "has_instrument_no": 0,
+   "lien_like": 0,
+   "sample": [],
+   "secs": 0.3
+  },
+  {
+   "name": "Flats at 540",
+   "parsed": "FLATS AT 540",
+   "status": "ok",
+   "pages": 1,
+   "instruments": 7,
+   "name_match": 7,
+   "has_instrument_no": 7,
+   "lien_like": 0,
+   "sample": [
+    {
+     "no": "BM2017-02412",
+     "type": "MAP PLAT",
+     "rec": "2017-11-22",
+     "bp": "BM2017/02412"
+    },
+    {
+     "no": "BM2017-02413",
+     "type": "MAP PLAT",
+     "rec": "2017-11-22",
+     "bp": "BM2017/02413"
+    },
+    {
+     "no": "BM2018-00693",
+     "type": "MAP PLAT",
+     "rec": "2018-04-12",
+     "bp": "BM2018/00693"
+    }
+   ],
+   "secs": 0.9
+  },
+  {
+   "name": "Auston Grove Apartments",
+   "parsed": "AUSTON GROVE APARTMENTS",
+   "status": "ok",
+   "pages": 1,
+   "instruments": 2,
+   "name_match": 2,
+   "has_instrument_no": 2,
+   "lien_like": 0,
+   "sample": [
+    {
+     "no": "012725-00271",
+     "type": "MEMORANDUM",
+     "rec": "2007-08-28",
+     "bp": "012725/00271"
+    },
+    {
+     "no": "015775-02625",
+     "type": "EASEMENT",
+     "rec": "2014-09-09",
+     "bp": "015775/02625"
+    }
+   ],
+   "secs": 0.9
+  },
+  {
+   "name": "Kildaire/Tryon L.L.C.",
+   "parsed": "KILDAIRE TRYON LLC",
+   "status": "ok",
+   "pages": 4,
+   "instruments": 75,
+   "name_match": 72,
+   "has_instrument_no": 75,
+   "lien_like": 6,
+   "sample": [
+    {
+     "no": "008104-01561",
+     "type": "SEE INSTRUMENT",
+     "rec": "1998-07-16",
+     "bp": "008104/01561"
+    },
+    {
+     "no": "006470-00585",
+     "type": "DEED OF TRUST",
+     "rec": "1995-03-21",
+     "bp": "006470/00585"
+    },
+    {
+     "no": "007759-00427",
+     "type": "DECLARATION",
+     "rec": "1997-11-18",
+     "bp": "007759/00427"
+    }
+   ],
+   "secs": 3.1
+  },
+  {
+   "name": "THE WAVERLY APARTMENTS",
+   "parsed": "THE WAVERLY APARTMENTS",
+   "status": "ok",
+   "pages": 1,
+   "instruments": 21,
+   "name_match": 0,
+   "has_instrument_no": 21,
+   "lien_like": 3,
+   "sample": [
+    {
+     "no": "014728-00310",
+     "type": "DEED",
+     "rec": "2012-04-16",
+     "bp": "014728/00310"
+    },
+    {
+     "no": "014728-00314",
+     "type": "DEED OF TRUST",
+     "rec": "2012-04-16",
+     "bp": "014728/00314"
+    },
+    {
+     "no": "014728-00325",
+     "type": "LEASE",
+     "rec": "2012-04-16",
+     "bp": "014728/00325"
+    }
+   ],
+   "secs": 2.0
+  }
+ ]
+}

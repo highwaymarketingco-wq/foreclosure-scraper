@@ -1,0 +1,109 @@
+[
+{
+"name": "JHA holdings",
+"http": 200,
+"len": 128,
+"counts": [
+103,
+101
+],
+"head": "<SearchResponse><recordcount>103</recordcount><primarySortField>DATE</primarySortField><doccount>101",
+"getall_http": 200
+},
+{
+"name": "Dream Finders Homes",
+"http": 200,
+"len": 124,
+"counts": [
+0,
+0
+],
+"head": "<SearchResponse><recordcount>0</recordcount><primarySortField>DATE</primarySortField><doccount>0</do"
+},
+{
+"name": "Robert Brian Beachum",
+"http": 200,
+"len": 126,
+"counts": [
+30,
+28
+],
+"head": "<SearchResponse><recordcount>30</recordcount><primarySortField>DATE</primarySortField><doccount>28</",
+"getall_http": 200
+},
+{
+"name": "True Homes",
+"http": 200,
+"len": 124,
+"counts": [
+0,
+0
+],
+"head": "<SearchResponse><recordcount>0</recordcount><primarySortField>DATE</primarySortField><doccount>0</do"
+},
+{
+"name": "MARTIN ROGER A",
+"http": 200,
+"len": 126,
+"counts": [
+44,
+42
+],
+"head": "<SearchResponse><recordcount>44</recordcount><primarySortField>DATE</primarySortField><doccount>42</",
+"getall_http": 200
+},
+{
+"name": "MI Homes of Charlotte, LLC",
+"http": 200,
+"len": 126,
+"counts": [
+46,
+39
+],
+"head": "<SearchResponse><recordcount>46</recordcount><primarySortField>DATE</primarySortField><doccount>39</",
+"getall_http": 200
+},
+{
+"name": "IGLO INC",
+"http": 200,
+"len": 124,
+"counts": [
+5,
+5
+],
+"head": "<SearchResponse><recordcount>5</recordcount><primarySortField>DATE</primarySortField><doccount>5</do",
+"getall_http": 200
+},
+{
+"name": "BORGEMEISTER ALEXANDER W",
+"http": 200,
+"len": 124,
+"counts": [
+5,
+4
+],
+"head": "<SearchResponse><recordcount>5</recordcount><primarySortField>DATE</primarySortField><doccount>4</do",
+"getall_http": 200
+},
+{
+"name": "EDGEWATER ON LAKE TILLERY",
+"http": 400,
+"len": 11,
+"counts": [
+null,
+null
+],
+"head": "Bad Request"
+},
+{
+"name": "E H KING HEIRS LLC",
+"http": 200,
+"len": 126,
+"counts": [
+25,
+24
+],
+"head": "<SearchResponse><recordcount>25</recordcount><primarySortField>DATE</primarySortField><doccount>24</",
+"getall_http": 200
+}
+]

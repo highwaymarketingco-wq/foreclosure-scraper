@@ -929,7 +929,7 @@
    "place": "South Carolina, county property cards on qPublic: Allendale, Bamberg, Barnwell, Cherokee, Chester, Clarendon, Colleton, Darlington, Edgefield, Fairfield, Florence, Georgetown, Hampton, Jasper, Kershaw, Lancaster, Laurens, Lee, Marlboro, Newberry, Oconee, Orangeburg, Pickens, Spartanburg, Union, York",
    "name": "SC assessor property cards (heated square feet, beds, baths, sales) on qPublic",
    "kind": "A",
-   "wall": "Cloudflare 'Verify you are human' check on searches (a terms click also shows; that part is allowed).",
+   "wall": "Cloudflare managed challenge ('Just a moment...', cf-mitigated: challenge, HTTP 403) on every qPublic/Beacon URL; no reCAPTCHA or image CAPTCHA seen. Re-observed live 2026-12-17 for Orangeburg, Cherokee, Clarendon, Lee, Fairfield, Union: plain curl_cffi chrome got 403 on all six, and a stock browser still sat on 'Just a moment' after 14s. Whether the Scrapling StealthyFetcher render in qpublic_render.py clears it was NOT tested (would be a solve). (a terms click also shows; that part is allowed).",
    "url": "https://qpublic.schneidercorp.com/Application.aspx?App=CherokeeCountySC&Layer=Parcels&PageType=Search",
    "what": "Free SC map layers leave heated square feet and sale price blank. The county property card on qPublic has them as plain text. Without them our value estimates for SC lean on guesses.",
    "steps": [
@@ -2331,7 +2331,7 @@
    "place": "Beaufort, Aiken, Jasper, Clarendon, Kershaw, Hampton, Lexington and Orangeburg Counties, SC",
    "name": "SC deed searches behind a CAPTCHA, a Cloudflare check or a free account",
    "kind": "A",
-   "wall": "Beaufort: CAPTCHA on every search. Aiken: Cloudflare check on the county site. Jasper: CAPTCHA on the deed search. Clarendon: blocks automated reads (a person searches free). Kershaw and Hampton: free Neumo account login. Lexington: free CountyFusion guest account. Orangeburg: free county ROD account. Update 2026-10-11: Beaufort's ROD site certificate has expired; scripts cannot connect and browsers show a security warning first.",
+   "wall": "Beaufort: CAPTCHA on every search. Aiken: Cloudflare check on the county site. Jasper: real Google reCAPTCHA v2 modal ('Please complete the CAPTCHA to enter this site', static backdrop, sitekey 6LfblzYq...) shown on page load; STILL A CAPTCHA, re-observed live 2026-12-17. Clarendon: NO CAPTCHA and not blocked today; 2026-12-17 live check, plain curl_cffi (chrome impersonation) GET of the landing and search pages, plus the search POST and Search/GridResults, all returned HTTP 200 with real JSON rows and no challenge (Cloudflare only injects a passive JSD script). The old 'blocks automated reads' wording is stale. Kershaw and Hampton: free Neumo account login. Lexington: free CountyFusion guest account. Orangeburg: free county ROD account. Update 2026-10-11: Beaufort's ROD site certificate has expired; scripts cannot connect and browsers show a security warning first.",
    "url": "https://rod.beaufortcountysc.gov/searchng/",
    "what": "Deed chains and mortgages for SC leads in these counties.",
    "steps": [
@@ -2394,7 +2394,8 @@
    ],
    "short": "SC deeds behind a check",
    "loads": "crm",
-   "wall_class": "captcha"
+   "wall_class": "captcha",
+   "verified_2026_12_17": "Observed live, nothing solved. Jasper: reCAPTCHA v2 modal present in the served HTML on load (curl_cffi 200); a stock browser got a Cloudflare 'Sorry, you have been blocked' page (hard block, not a managed challenge), so the code comment 'Lexington-probate reCAPTCHA technique confirmed live 2026-11-09' could not be re-checked and the wall stands. Clarendon: open to plain HTTP today; the 2026-10-14 'nodriver clears the challenge' note describes a gate that did not appear in this check (the same stock browser was hard-blocked by Cloudflare at the IP/fingerprint level, but curl_cffi got through)."
   },
   {
    "id": "sc_rod_paid",

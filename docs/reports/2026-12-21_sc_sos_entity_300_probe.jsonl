@@ -1,0 +1,138 @@
+{"i": 0, "name": "PULTE HOME COMPANY LLC", "rows_covered": 255, "ok": true, "found": true, "status": "Good Standing", "quality": "exact", "distress": false, "dur": 75.1, "new_solves": 1}
+{"i": 1, "name": "LGI HOMES - SC LLC", "rows_covered": 2, "ok": true, "found": true, "status": "Good Standing", "quality": "exact", "distress": false, "dur": 4.07, "new_solves": 0}
+{"i": 2, "name": "STERLING CUSTOM HOMES LLC", "rows_covered": 2, "ok": true, "found": true, "status": "Good Standing", "quality": "exact", "distress": false, "dur": 4.26, "new_solves": 0}
+{"i": 3, "name": "RAVEN HILLS PROPERTY OWNERS ASSOC INC", "rows_covered": 1, "ok": true, "found": false, "status": null, "quality": "none", "distress": false, "dur": 4.03, "new_solves": 0}
+{"i": 4, "name": "NOVA HOMES LLC", "rows_covered": 8, "ok": true, "found": true, "status": "Good Standing", "quality": "exact_suffix", "distress": false, "dur": 4.39, "new_solves": 0}
+{"i": 5, "name": "HOOVER ARBORS LLC", "rows_covered": 1, "ok": true, "found": true, "status": "Good Standing", "quality": "exact", "distress": false, "dur": 3.9, "new_solves": 0}
+{"i": 6, "name": "GREAT SOUTHERN HOMES INC", "rows_covered": 9, "ok": true, "found": true, "status": "Good Standing", "quality": "exact", "distress": false, "dur": 4.06, "new_solves": 0}
+{"i": 7, "name": "DREAMFINDERS REAL ESTATE GROUP INC", "rows_covered": 6, "ok": true, "found": true, "status": "Good Standing", "quality": "exact", "distress": false, "dur": 4.63, "new_solves": 0}
+{"i": 8, "name": "PICKENS CO BOARD OF DISABILITIES SPEC", "rows_covered": 1, "ok": true, "found": false, "status": null, "quality": "none", "distress": false, "dur": 4.04, "new_solves": 0}
+{"i": 9, "name": "DOVI ETTEDGUI LLC", "rows_covered": 1, "ok": true, "found": false, "status": null, "quality": "none", "distress": false, "dur": 3.76, "new_solves": 0}
+{"i": 10, "name": "SPTG HF INC", "rows_covered": 1, "ok": true, "found": true, "status": "Good Standing", "quality": "exact", "distress": false, "dur": 4.44, "new_solves": 0}
+{"i": 11, "name": "D & G PROPERTY SERVICES LLC", "rows_covered": 1, "ok": true, "found": true, "status": "Good Standing", "quality": "exact", "distress": false, "dur": 4.07, "new_solves": 0}
+{"i": 12, "name": "DTP PROPERTIES LLC", "rows_covered": 1, "ok": true, "found": true, "status": "Good Standing", "quality": "exact", "distress": false, "dur": 4.31, "new_solves": 0}
+{"i": 13, "name": "GARRISON STEVEN KENNETH<br>CO TRUSTEES ET AL", "rows_covered": 1, "ok": false, "error": "search POST HTTP 500", "dur": 0.09, "new_solves": 0}
+{"i": 14, "name": "LENNAR CAROLINAS LLC", "rows_covered": 95, "ok": true, "found": true, "status": "Good Standing", "quality": "exact", "distress": false, "dur": 3.89, "new_solves": 0}
+{"i": 15, "name": "FIRST UNITED METHODIST CHURCH", "rows_covered": 4, "ok": true, "found": true, "status": "Good Standing", "quality": "exact", "distress": false, "dur": 3.86, "new_solves": 0}
+{"i": 16, "name": "BLUE RIDGE CLEMSON LLC", "rows_covered": 1, "ok": true, "found": true, "status": "Good Standing", "quality": "exact", "distress": false, "dur": 4.17, "new_solves": 0}
+{"i": 17, "name": "MOSSIE SMITH 621 LLC", "rows_covered": 1, "ok": true, "found": false, "status": null, "quality": "none", "distress": false, "dur": 3.75, "new_solves": 0}
+{"i": 18, "name": "BATH INC", "rows_covered": 21, "ok": true, "found": false, "status": null, "quality": "none", "distress": false, "dur": 0.93, "new_solves": 0}
+{"i": 19, "name": "BROOKLAND ENTERPRISES LLC", "rows_covered": 124, "ok": true, "found": true, "status": "Good Standing", "quality": "exact", "distress": false, "dur": 3.86, "new_solves": 0}
+{"i": 20, "name": "BROOKLYN ENTERPRISES LLC", "rows_covered": 1, "ok": true, "found": false, "status": null, "quality": "none", "distress": false, "dur": 4.64, "new_solves": 0}
+{"i": 21, "name": "COKER ESTATES LLC", "rows_covered": 1, "ok": true, "found": true, "status": "Good Standing", "quality": "exact", "distress": false, "dur": 4.56, "new_solves": 0}
+{"i": 22, "name": "LBT PARK LLC", "rows_covered": 1, "ok": true, "found": true, "status": "Good Standing", "quality": "exact", "distress": false, "dur": 3.91, "new_solves": 0}
+{"i": 23, "name": "A-1 STORAGE LLC", "rows_covered": 1, "ok": true, "found": false, "status": null, "quality": "none", "distress": false, "dur": 4.28, "new_solves": 0}
+{"i": 24, "name": "ACTION FINANCE CO INC P/U/C", "rows_covered": 1, "ok": true, "found": false, "status": null, "quality": "none", "distress": false, "dur": 4.21, "new_solves": 0}
+{"i": 25, "name": "ADVANCED PROPERTIES OF SC", "rows_covered": 1, "ok": true, "found": true, "status": "Good Standing", "quality": "exact", "distress": false, "dur": 4.57, "new_solves": 0}
+{"i": 26, "name": "D&D M7 LLC", "rows_covered": 1, "ok": true, "found": true, "status": "Dissolved", "quality": "exact", "distress": true, "dur": 36.8, "new_solves": 1}
+{"i": 27, "name": "AWC LAB CORP P/U/C", "rows_covered": 1, "ok": true, "found": false, "status": null, "quality": "none", "distress": false, "dur": 4.12, "new_solves": 0}
+{"i": 28, "name": "HOWARD LAND COMPANY LLC", "rows_covered": 1, "ok": true, "found": true, "status": "Good Standing", "quality": "exact", "distress": false, "dur": 4.04, "new_solves": 0}
+{"i": 29, "name": "CRAIG GROUP LLC", "rows_covered": 4, "ok": true, "found": true, "status": "Good Standing", "quality": "exact", "distress": false, "dur": 4.43, "new_solves": 0}
+{"i": 30, "name": "QUALITY HOUSING RENTALS LLC", "rows_covered": 1, "ok": true, "found": true, "status": "Good Standing", "quality": "exact", "distress": false, "dur": 4.43, "new_solves": 0}
+{"i": 31, "name": "DWK PROPERTIES LLC", "rows_covered": 1, "ok": true, "found": true, "status": "Good Standing", "quality": "exact", "distress": false, "dur": 4.54, "new_solves": 0}
+{"i": 32, "name": "BEST WAY MOTORS LLC", "rows_covered": 1, "ok": true, "found": true, "status": "Good Standing", "quality": "exact", "distress": false, "dur": 5.12, "new_solves": 0}
+{"i": 33, "name": "BIRD DOG HOLDINGS LLC", "rows_covered": 2, "ok": true, "found": true, "status": "Good Standing", "quality": "exact", "distress": false, "dur": 5.05, "new_solves": 0}
+{"i": 34, "name": "BROOKLAND ENTERPRISE LLC", "rows_covered": 8, "ok": true, "found": false, "status": null, "quality": "none", "distress": false, "dur": 4.04, "new_solves": 0}
+{"i": 35, "name": "CARNIVAL PROPERTIES LLC", "rows_covered": 1, "ok": true, "found": true, "status": "Good Standing", "quality": "exact", "distress": false, "dur": 6.49, "new_solves": 0}
+{"i": 36, "name": "CARLINA EASTERN PAMPLICO INC", "rows_covered": 1, "ok": true, "found": false, "status": null, "quality": "none", "distress": false, "dur": 4.46, "new_solves": 0}
+{"i": 37, "name": "DWK PROPERTIES LLC &", "rows_covered": 1, "ok": true, "found": false, "status": null, "quality": "none", "distress": false, "dur": 5.75, "new_solves": 0}
+{"i": 38, "name": "FB CONTRACTORS LLC", "rows_covered": 1, "ok": true, "found": false, "status": null, "quality": "none", "distress": false, "dur": 3.82, "new_solves": 0}
+{"i": 39, "name": "FLORENCE DEVELOPMENT LLC", "rows_covered": 1, "ok": true, "found": true, "status": "Good Standing", "quality": "ambiguous", "distress": false, "dur": 3.86, "new_solves": 0}
+{"i": 40, "name": "GRACE PARHAM LLC", "rows_covered": 4, "ok": true, "found": true, "status": "Good Standing", "quality": "exact", "distress": false, "dur": 3.85, "new_solves": 0}
+{"i": 41, "name": "AMC OF HORRY LLC", "rows_covered": 5, "ok": true, "found": false, "status": null, "quality": "none", "distress": false, "dur": 4.12, "new_solves": 0}
+{"i": 42, "name": "HANS JACOB LLC", "rows_covered": 9, "ok": true, "found": true, "status": "Good Standing", "quality": "exact", "distress": false, "dur": 3.76, "new_solves": 0}
+{"i": 43, "name": "SYM'S HOLDINGS LLC", "rows_covered": 1, "ok": true, "found": false, "status": null, "quality": "none", "distress": false, "dur": 4.43, "new_solves": 0}
+{"i": 44, "name": "MOORE S A & CO INC", "rows_covered": 4, "ok": true, "found": false, "status": null, "quality": "none", "distress": false, "dur": 3.96, "new_solves": 0}
+{"i": 45, "name": "1009 WAVERLY REALTY LLC", "rows_covered": 1, "ok": true, "found": true, "status": "Good Standing", "quality": "exact", "distress": false, "dur": 5.56, "new_solves": 0}
+{"i": 46, "name": "1000 EVANS REALTY LLC", "rows_covered": 1, "ok": true, "found": true, "status": "Good Standing", "quality": "exact", "distress": false, "dur": 4.54, "new_solves": 0}
+{"i": 47, "name": "OWLS NEST SC MGMT LLC", "rows_covered": 3, "ok": true, "found": false, "status": null, "quality": "none", "distress": false, "dur": 4.6, "new_solves": 0}
+{"i": 48, "name": "WLS HOTELS LLC", "rows_covered": 1, "ok": true, "found": true, "status": "Good Standing", "quality": "exact", "distress": false, "dur": 4.22, "new_solves": 0}
+{"i": 49, "name": "PJ TRUST", "rows_covered": 1, "ok": true, "found": false, "status": null, "quality": "none", "distress": false, "dur": 82.43, "new_solves": 1}
+{"i": 50, "name": "RACEWAY PROPERTIES LLC", "rows_covered": 10, "ok": true, "found": true, "status": "Good Standing", "quality": "exact", "distress": false, "dur": 6.39, "new_solves": 0}
+{"i": 51, "name": "RACEWAY PROPERTIES LLC ETAL", "rows_covered": 4, "ok": true, "found": false, "status": null, "quality": "none", "distress": false, "dur": 4.21, "new_solves": 0}
+{"i": 52, "name": "RAINWATER PROP LLC P/U/C", "rows_covered": 1, "ok": true, "found": false, "status": null, "quality": "none", "distress": false, "dur": 3.88, "new_solves": 0}
+{"i": 53, "name": "RAINWATER PROPERTIES LLC", "rows_covered": 20, "ok": true, "found": true, "status": "Good Standing", "quality": "exact_suffix", "distress": false, "dur": 4.13, "new_solves": 0}
+{"i": 54, "name": "RAINWATER PROPERTIES LLC PUC", "rows_covered": 19, "ok": true, "found": false, "status": null, "quality": "none", "distress": false, "dur": 4.07, "new_solves": 0}
+{"i": 55, "name": "RJTS PROPERTIES LLC", "rows_covered": 4, "ok": true, "found": true, "status": "Good Standing", "quality": "exact", "distress": false, "dur": 4.26, "new_solves": 0}
+{"i": 56, "name": "ROYAL PARK LLC", "rows_covered": 6, "ok": true, "found": true, "status": "Good Standing", "quality": "exact", "distress": false, "dur": 4.64, "new_solves": 0}
+{"i": 57, "name": "S A MOORE & CO INC P/U/C", "rows_covered": 1, "ok": true, "found": false, "status": null, "quality": "none", "distress": false, "dur": 3.96, "new_solves": 0}
+{"i": 58, "name": "SAMCO INC OF LAKE CITY P/U/C", "rows_covered": 1, "ok": true, "found": false, "status": null, "quality": "none", "distress": false, "dur": 4.2, "new_solves": 0}
+{"i": 59, "name": "SAMCO INC P/U/C", "rows_covered": 1, "ok": true, "found": false, "status": null, "quality": "none", "distress": false, "dur": 4.01, "new_solves": 0}
+{"i": 60, "name": "SAMPIT RIVER INVESTMENTS LLC", "rows_covered": 1, "ok": true, "found": true, "status": "Good Standing", "quality": "exact", "distress": false, "dur": 3.99, "new_solves": 0}
+{"i": 61, "name": "GFC LEASING CORP LLC", "rows_covered": 1, "ok": true, "found": true, "status": "Forfeited", "quality": "exact", "distress": true, "dur": 4.8, "new_solves": 0}
+{"i": 62, "name": "THREE JOE MECHANICAL INC &", "rows_covered": 1, "ok": true, "found": false, "status": null, "quality": "none", "distress": false, "dur": 4.51, "new_solves": 0}
+{"i": 63, "name": "NEW VISION TRUST CUSTODIAN", "rows_covered": 3, "ok": true, "found": false, "status": null, "quality": "none", "distress": false, "dur": 3.82, "new_solves": 0}
+{"i": 64, "name": "RWF CONSTRUCTION LLC", "rows_covered": 1, "ok": true, "found": false, "status": null, "quality": "none", "distress": false, "dur": 5.4, "new_solves": 0}
+{"i": 65, "name": "BENDEDKNEE LLC", "rows_covered": 1, "ok": true, "found": true, "status": "Good Standing", "quality": "exact", "distress": false, "dur": 4.35, "new_solves": 0}
+{"i": 66, "name": "PETROLEUM WORLD INC", "rows_covered": 35, "ok": true, "found": true, "status": "Merged Out of Existence", "quality": "ambiguous", "distress": false, "dur": 4.54, "new_solves": 0}
+{"i": 67, "name": "PPG INDUSTRIES INC", "rows_covered": 3, "ok": true, "found": true, "status": "Good Standing", "quality": "exact", "distress": false, "dur": 4.23, "new_solves": 0}
+{"i": 68, "name": "MILLIKEN RESEARCH CORPORATION", "rows_covered": 10, "ok": true, "found": true, "status": "Dissolved", "quality": "exact", "distress": true, "dur": 3.96, "new_solves": 0}
+{"i": 69, "name": "FLOWERS BAKING CO", "rows_covered": 3, "ok": true, "found": false, "status": null, "quality": "none", "distress": false, "dur": 5.13, "new_solves": 0}
+{"i": 70, "name": "R J R MECHANICAL INC", "rows_covered": 1, "ok": true, "found": true, "status": "Dissolved", "quality": "exact", "distress": true, "dur": 4.0, "new_solves": 0}
+{"i": 71, "name": "CHEMICAL LEAMAN TANK LINES INC", "rows_covered": 3, "ok": true, "found": true, "status": "Dissolved", "quality": "exact", "distress": true, "dur": 4.21, "new_solves": 0}
+{"i": 72, "name": "THOMAS &amp; HOWARD CO INC", "rows_covered": 3, "ok": true, "found": false, "status": null, "quality": "none", "distress": false, "dur": 3.86, "new_solves": 0}
+{"i": 73, "name": "SUNBELT GOLF PROPERTIES", "rows_covered": 1, "ok": true, "found": true, "status": "Forfeited", "quality": "exact", "distress": true, "dur": 79.18, "new_solves": 1}
+{"i": 74, "name": "CEMEX CONSTRUCTION MATERIALS ATLANTIC LLC SPARTANBURG", "rows_covered": 9, "ok": true, "found": false, "status": null, "quality": "none", "distress": false, "dur": 3.87, "new_solves": 0}
+{"i": 75, "name": "SPARTANBURG LUMBER &amp; MILLWORK CO", "rows_covered": 1, "ok": true, "found": false, "status": null, "quality": "none", "distress": false, "dur": 4.58, "new_solves": 0}
+{"i": 76, "name": "DRESSER INDUSTRIES INC", "rows_covered": 1, "ok": true, "found": true, "status": "Dissolved", "quality": "exact", "distress": true, "dur": 4.25, "new_solves": 0}
+{"i": 77, "name": "SOUTHEASTERN PAPER CO INC", "rows_covered": 1, "ok": true, "found": true, "status": "Good Standing", "quality": "exact", "distress": false, "dur": 4.59, "new_solves": 0}
+{"i": 78, "name": "BP OIL INC", "rows_covered": 51, "ok": true, "found": true, "status": "Dissolved", "quality": "exact", "distress": true, "dur": 6.14, "new_solves": 0}
+{"i": 79, "name": "WILLARD OIL CO INC", "rows_covered": 22, "ok": true, "found": true, "status": "Dissolved", "quality": "exact", "distress": true, "dur": 5.16, "new_solves": 0}
+{"i": 80, "name": "STANDARD OIL CO", "rows_covered": 2, "ok": true, "found": true, "status": "Dissolved", "quality": "ambiguous", "distress": true, "dur": 4.81, "new_solves": 0}
+{"i": 81, "name": "PUBLIX OIL CO INC", "rows_covered": 9, "ok": true, "found": false, "status": null, "quality": "none", "distress": false, "dur": 4.3, "new_solves": 0}
+{"i": 82, "name": "SERVICE OIL COMPANY", "rows_covered": 18, "ok": true, "found": true, "status": "Good Standing", "quality": "exact", "distress": false, "dur": 4.21, "new_solves": 0}
+{"i": 83, "name": "NAEGELE OUTDOOR ADVERTIZING INC", "rows_covered": 1, "ok": true, "found": false, "status": null, "quality": "none", "distress": false, "dur": 4.25, "new_solves": 0}
+{"i": 84, "name": "SPRINGS GLOBAL US INC", "rows_covered": 12, "ok": true, "found": true, "status": "Merged Out of Existence", "quality": "ambiguous", "distress": false, "dur": 4.57, "new_solves": 0}
+{"i": 85, "name": "PILOT TRAVEL CENTERS LLC", "rows_covered": 26, "ok": true, "found": true, "status": "Good Standing", "quality": "exact", "distress": false, "dur": 4.42, "new_solves": 0}
+{"i": 86, "name": "T + S FOOD SERVICE II LLC", "rows_covered": 1, "ok": true, "found": false, "status": null, "quality": "none", "distress": false, "dur": 3.86, "new_solves": 0}
+{"i": 87, "name": "RAMSEUR OIL COMPANY", "rows_covered": 4, "ok": true, "found": true, "status": "Forfeited", "quality": "exact", "distress": true, "dur": 4.12, "new_solves": 0}
+{"i": 88, "name": "BUDWEISER OF ANDERSON INC", "rows_covered": 1, "ok": true, "found": true, "status": "Dissolved", "quality": "exact", "distress": true, "dur": 3.91, "new_solves": 0}
+{"i": 89, "name": "KAYO OIL CO", "rows_covered": 13, "ok": true, "found": true, "status": "Dissolved", "quality": "exact", "distress": true, "dur": 5.4, "new_solves": 0}
+{"i": 90, "name": "HOME OIL CO INC", "rows_covered": 19, "ok": true, "found": true, "status": "Dissolved", "quality": "exact", "distress": true, "dur": 3.93, "new_solves": 0}
+{"i": 91, "name": "YATES OIL CO", "rows_covered": 3, "ok": true, "found": false, "status": null, "quality": "none", "distress": false, "dur": 3.7, "new_solves": 0}
+{"i": 92, "name": "ANDERSON COUNTY SCHOOL DISTRICT FIVE", "rows_covered": 2, "ok": true, "found": false, "status": null, "quality": "none", "distress": false, "dur": 4.18, "new_solves": 0}
+{"i": 93, "name": "MAYFAIR MILLS INC", "rows_covered": 3, "ok": true, "found": true, "status": "Forfeited", "quality": "exact", "distress": true, "dur": 3.9, "new_solves": 0}
+{"i": 94, "name": "O&#39;DELL OIL CO INC", "rows_covered": 30, "ok": false, "error": "search POST HTTP 500", "dur": 0.13, "new_solves": 0}
+{"i": 95, "name": "SMITH OIL CO OF PENDLETON INC", "rows_covered": 12, "ok": true, "found": false, "status": null, "quality": "none", "distress": false, "dur": 4.83, "new_solves": 0}
+{"i": 96, "name": "CAROLINA RUG CO INC", "rows_covered": 1, "ok": true, "found": true, "status": "Forfeited", "quality": "exact", "distress": true, "dur": 3.96, "new_solves": 0}
+{"i": 97, "name": "KENDALL CO", "rows_covered": 3, "ok": true, "found": false, "status": null, "quality": "none", "distress": false, "dur": 51.08, "new_solves": 1}
+{"i": 98, "name": "KEN MOORHEAD OIL INC", "rows_covered": 22, "ok": true, "found": true, "status": "Good Standing", "quality": "exact", "distress": false, "dur": 4.57, "new_solves": 0}
+{"i": 99, "name": "ORKIN EXT CO", "rows_covered": 1, "ok": true, "found": false, "status": null, "quality": "none", "distress": false, "dur": 4.59, "new_solves": 0}
+{"i": 100, "name": "ANDERSON AVIATION INC", "rows_covered": 1, "ok": true, "found": true, "status": "Good Standing", "quality": "exact", "distress": false, "dur": 4.07, "new_solves": 0}
+{"i": 101, "name": "TRANSFLO TERMINAL SERVICES INC", "rows_covered": 22, "ok": true, "found": true, "status": "Good Standing", "quality": "exact", "distress": false, "dur": 4.08, "new_solves": 0}
+{"i": 102, "name": "CRAIG OIL CO", "rows_covered": 7, "ok": true, "found": true, "status": "Forfeited", "quality": "exact", "distress": true, "dur": 4.16, "new_solves": 0}
+{"i": 103, "name": "DUKES FAMILY LAND INVESTMENTS LLC", "rows_covered": 2, "ok": true, "found": true, "status": "Good Standing", "quality": "exact", "distress": false, "dur": 3.98, "new_solves": 0}
+{"i": 104, "name": "TOC RETAIL INC", "rows_covered": 3, "ok": true, "found": true, "status": "Dissolved", "quality": "exact", "distress": true, "dur": 4.57, "new_solves": 0}
+{"i": 105, "name": "MARLETT MANAGEMENT LLC", "rows_covered": 1, "ok": true, "found": true, "status": "Good Standing", "quality": "exact", "distress": false, "dur": 4.68, "new_solves": 0}
+{"i": 106, "name": "CB CONSTRUCTION &<br>RENOVATIONS LLC", "rows_covered": 1, "ok": false, "error": "search POST HTTP 500", "dur": 0.12, "new_solves": 0}
+{"i": 107, "name": "SCHOOL DISTRICT OF OCONEE COUNTY", "rows_covered": 16, "ok": true, "found": false, "status": null, "quality": "none", "distress": false, "dur": 3.93, "new_solves": 0}
+{"i": 108, "name": "DUKE ENERGY CAROLINAS LLC", "rows_covered": 109, "ok": true, "found": true, "status": "Good Standing", "quality": "exact", "distress": false, "dur": 4.15, "new_solves": 0}
+{"i": 109, "name": "WEST UNION HARDWOOD INC", "rows_covered": 1, "ok": true, "found": true, "status": "Dissolved", "quality": "exact", "distress": true, "dur": 3.84, "new_solves": 0}
+{"i": 110, "name": "ACREE OIL CO INC", "rows_covered": 5, "ok": true, "found": true, "status": "Good Standing", "quality": "exact", "distress": false, "dur": 3.88, "new_solves": 0}
+{"i": 111, "name": "FEDERAL PAPER BOARD CO INC", "rows_covered": 2, "ok": true, "found": true, "status": "Dissolved", "quality": "ambiguous", "distress": true, "dur": 3.97, "new_solves": 0}
+{"i": 112, "name": "SOUTHEASTERN KUSAN INC", "rows_covered": 2, "ok": true, "found": true, "status": "Merged Out of Existence", "quality": "exact", "distress": false, "dur": 4.64, "new_solves": 0}
+{"i": 113, "name": "PEELER JERSEY FARMS INC", "rows_covered": 1, "ok": true, "found": true, "status": "Merged Out of Existence", "quality": "exact", "distress": false, "dur": 4.51, "new_solves": 0}
+{"i": 114, "name": "METROMEDIA COMMUNICATIONS CORP", "rows_covered": 1, "ok": true, "found": true, "status": "Dissolved", "quality": "exact", "distress": true, "dur": 4.75, "new_solves": 0}
+{"i": 115, "name": "ROBBINS OIL CO INC", "rows_covered": 7, "ok": true, "found": true, "status": "Dissolved", "quality": "exact", "distress": true, "dur": 4.24, "new_solves": 0}
+{"i": 116, "name": "PHILLIPS UTILITIES INC", "rows_covered": 1, "ok": true, "found": true, "status": "Dissolved", "quality": "exact", "distress": true, "dur": 4.08, "new_solves": 0}
+{"i": 117, "name": "CENTRAL TRANSPORT INC", "rows_covered": 1, "ok": true, "found": true, "status": "Good Standing", "quality": "ambiguous", "distress": false, "dur": 4.1, "new_solves": 0}
+{"i": 118, "name": "CHESTER OIL CO INC", "rows_covered": 6, "ok": true, "found": true, "status": "Forfeited", "quality": "exact", "distress": true, "dur": 4.05, "new_solves": 0}
+{"i": 119, "name": "MEADOR OIL CO", "rows_covered": 11, "ok": true, "found": true, "status": "Dissolved", "quality": "exact", "distress": true, "dur": 3.91, "new_solves": 0}
+{"i": 120, "name": "DG FARM AND LAND CO LLC", "rows_covered": 1, "ok": true, "found": true, "status": "Good Standing", "quality": "exact", "distress": false, "dur": 4.27, "new_solves": 0}
+{"i": 121, "name": "MASS MEDIA INC", "rows_covered": 1, "ok": true, "found": true, "status": "Good Standing", "quality": "exact", "distress": false, "dur": 4.38, "new_solves": 0}
+{"i": 122, "name": "ROBERTS REVOCABLE TRUST", "rows_covered": 2, "ok": false, "error": "no results table or empty marker after re-solve", "dur": 4.19, "new_solves": 1}
+{"i": 123, "name": "BOOGER BOTTOM LLC", "rows_covered": 6, "ok": false, "error": "no results table or empty marker after re-solve", "dur": 62.0, "new_solves": 2}
+{"i": 124, "name": "NATIONAL STRIPED BAS S ASSOC I", "rows_covered": 4, "ok": false, "error": "no results table or empty marker after re-solve", "dur": 8.18, "new_solves": 2}
+{"i": 125, "name": "FIRST BANK OF THE LAKE", "rows_covered": 2, "ok": false, "error": "no results table or empty marker after re-solve", "dur": 49.7, "new_solves": 2}
+{"i": 126, "name": "FIVE STAR AVIATION LLC", "rows_covered": 6, "ok": false, "error": "no results table or empty marker after re-solve", "dur": 12.28, "new_solves": 2}
+{"i": 127, "name": "FOREST CAPITAL LLC", "rows_covered": 2, "ok": false, "error": "no results table or empty marker after re-solve", "dur": 53.27, "new_solves": 2}
+{"i": 128, "name": "MY BEARDED REALTOR LLC", "rows_covered": 2, "ok": false, "error": "no results table or empty marker after re-solve", "dur": 12.42, "new_solves": 2}
+{"i": 129, "name": "OLD STAGE AIR INC", "rows_covered": 2, "ok": false, "error": "no results table or empty marker after re-solve", "dur": 18.82, "new_solves": 2}
+{"i": 130, "name": "STING LLC", "rows_covered": 2, "ok": false, "error": "no results table or empty marker after re-solve", "dur": 24.49, "new_solves": 2}
+{"i": 131, "name": "TRIPLE D CESSNA LLC", "rows_covered": 2, "ok": false, "error": "no results table or empty marker after re-solve", "dur": 22.01, "new_solves": 2}
+{"i": 132, "name": "VICTOR HARPOON LLC", "rows_covered": 2, "ok": false, "error": "no results table or empty marker after re-solve", "dur": 21.19, "new_solves": 2}
+{"i": 133, "name": "ZIPANG INVESTMENTS LLC", "rows_covered": 5, "ok": false, "error": "no results table or empty marker after re-solve", "dur": 8.45, "new_solves": 2}
+{"i": 134, "name": "FAST PAK LLC", "rows_covered": 2, "ok": false, "error": "no results table or empty marker after re-solve", "dur": 7.74, "new_solves": 2}
+{"i": 135, "name": "EARLE BROTHERS OCONEE INVESTMENTS LLC", "rows_covered": 3, "ok": false, "error": "no results table or empty marker after re-solve", "dur": 8.4, "new_solves": 2}
+{"i": 136, "name": "Steel Matters, Llc", "rows_covered": 1, "ok": false, "error": "no results table or empty marker after re-solve", "dur": 8.17, "new_solves": 2}
+{"i": 137, "name": "ROBERTA BARTON LAW LTD CO", "rows_covered": 1, "ok": false, "error": "no results table or empty marker after re-solve", "dur": 7.51, "new_solves": 2}
