@@ -43,6 +43,17 @@ from .http_client import client  # shared throttled transport (per-host rate lim
 # Re-export so existing importers keep working; the definition lives in a
 # leaf module so a mid-run edit can never leave it half-loaded.
 from .mailing_shape import mailing_dict  # noqa: F401  (re-export)
+# Same gate enrichment_gis_attrs.apply_gis_attrs() already applies to its own
+# point-in-polygon match (DAM MIS-JOIN GATE, 2026-12-22): a NO_SITUS_SOURCES row
+# with no real street_address has nothing of its own to bind a GIS match to --
+# _match_attrs's address path would land on whoever's parcel happens to be
+# nearest the registry's own coordinate, not this row's actual owner (2026-12-23
+# classification pass: 75 state_contamination rows in the owner_mailing mismatch
+# audit were every one of them this shape). Only skipped when the row DOES carry
+# a real street_address -- some NO_SITUS_SOURCES rows get one backfilled from a
+# non-GIS source later and are then safe to match on normally.
+from .enrichment_gis_attrs import NO_SITUS_SOURCES
+from .web_artifact import _is_valid_street_address
 
 log = structlog.get_logger()
 
@@ -1227,6 +1238,14 @@ def _from_bulk_roll(li: Listing) -> Optional[dict]:
 
 
 async def _resolve_one(http: httpx.AsyncClient, li: Listing) -> Optional[dict]:
+    # NO-SITUS GATE: a NO_SITUS_SOURCES row with no real street_address has
+    # nothing of its own to bind ANY match to (parcel-id LIKE, situs, or the
+    # bulk roll's address-keyed lookup) -- skip the row entirely rather than
+    # attach a plausible-looking but unrelated owner/mailing. See the import
+    # comment above for why (and enrichment_gis_attrs.NO_SITUS_SOURCES's own
+    # docstring for the registries this covers).
+    if li.source in NO_SITUS_SOURCES and not _is_valid_street_address(li.street_address):
+        return None
     # 0) local bulk assessor roll — offline exact-key hit, no request at all.
     res = _from_bulk_roll(li)
     if res:
