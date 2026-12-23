@@ -1,7 +1,7 @@
 """Relationship-signal rules of 2026-12-23 (hand-read tallies: shared note
 relationship_signal_hand_read_tallies_2026-12-22.md). Each rule has its own switch in
 distress_score so it can be dry-run alone."""
-from datetime import date
+from datetime import date, timedelta
 
 from foreclosure_scraper import distress_score as dsm
 from foreclosure_scraper.distress_score import _score_group
@@ -94,3 +94,58 @@ def test_out_of_state_is_kept_without_a_comparable_situs():
     without = _score_group([_abs_row("0 Pine Mountain Dr")], {}, TODAY)
     assert with_oos["out_of_state"] is True and with_oos["absentee"] is False
     assert with_oos["score"] == without["score"] + 4
+
+
+# ---------------------------------------------------------------- demolition permits: open or recent
+def _permit_row(latest, status="Complete"):
+    return Listing(source="counties_nc.nc_metro_demolition_permits", source_url="http://x",
+                   listing_type=ListingType.DISTRESSED, state="NC", county="Mecklenburg", parcel_id="06511308",
+                   street_address="340 HARRISON ST",
+                   raw={"demolition_permit": {"feed": "mecklenburg", "count": 1, "latest_date": latest,
+                                              "permits": [{"permit": "B1", "status": status, "date": latest}]}})
+
+
+def test_a_completed_old_permit_adds_no_score_and_says_the_parcel_may_be_vacant_land():
+    ds = _score_group([_permit_row("2011-06-20")], {}, TODAY)
+    assert "distressed" not in ds["signals"]
+    assert "demolition completed on 2011-06-20: parcel may be vacant land" in ds["held_signals"]
+
+
+def test_a_recent_or_open_permit_still_scores():
+    recent = (TODAY - timedelta(days=700)).isoformat()
+    assert "distressed" in _score_group([_permit_row(recent)], {}, TODAY)["signals"]
+    assert "distressed" not in _score_group([_permit_row((TODAY - timedelta(days=800)).isoformat())], {}, TODAY)["signals"]
+    assert "distressed" in _score_group([_permit_row("2011-06-20", status="Issued")], {}, TODAY)["signals"]
+
+
+def test_a_permit_with_no_date_does_not_score_and_other_distressed_sources_are_untouched():
+    row = _permit_row("2011-06-20"); row.raw["demolition_permit"] = {"permits": []}
+    assert "distressed" not in _score_group([row], {}, TODAY)["signals"]
+    other = Listing(source="counties_nc.somewhere_condemned", source_url="http://x", listing_type=ListingType.DISTRESSED,
+                    state="NC", county="Wake", parcel_id="P1", street_address="1 A St", raw={})
+    assert "distressed" in _score_group([other], {}, TODAY)["signals"]
+
+
+# ---------------------------------------------------------------- a permit row's mailing is the permit-time owner's
+def _permit_with_mailing(owner, record_owner=None, **om):
+    row = _permit_row("2011-06-20")
+    row.raw["owner_mailing"] = {"owner": owner, "mailing": "12 OAK ST LAS VEGAS NV 89119", "situs": "340 HARRISON ST",
+                                "absentee": True, "out_of_state": True, "source": "demolition_permits_mecklenburg", **om}
+    if record_owner:
+        row.raw["gis_attrs_full"] = {"full_owner_name": record_owner}
+    return row
+
+
+def test_a_permit_rows_mailing_feeds_nothing_unless_its_owner_is_the_parcel_records_owner():
+    ds = _score_group([_permit_with_mailing("BOB ESTES", "WATTS GARRETT CHRISTOPHER")], {}, TODAY)
+    assert (ds["absentee"], ds["out_of_state"], ds["contactable"]) == (False, False, False)
+    assert ds["mailing_set_aside"] == dsm.PERMIT_MAILING_SET_ASIDE
+    ds = _score_group([_permit_with_mailing("BOB ESTES")], {}, TODAY)                 # no parcel record owner on the row
+    assert ds["contactable"] is False
+    ds = _score_group([_permit_with_mailing("ESTES BOB", "BOB ESTES JR")], {}, TODAY)  # same owner: used
+    assert (ds["absentee"], ds["out_of_state"], ds["contactable"]) == (True, True, True) and "mailing_set_aside" not in ds
+
+
+def test_a_mailing_on_any_other_source_is_untouched_by_the_permit_rule():
+    ds = _score_group([_abs_row("1640 Falls Rd NW")], {}, TODAY)
+    assert ds["absentee"] is True and ds["contactable"] is True and "mailing_set_aside" not in ds
