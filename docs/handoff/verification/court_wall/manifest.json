@@ -3,17 +3,17 @@
  "counts": {
   "confirmed": 0,
   "refuted": 0,
-  "rows": 13068,
+  "rows": 13118,
   "stale": 0,
   "unconfirmed": 0,
-  "wall": 13068
+  "wall": 13118
  },
- "generated_at": "2026-12-23T05:36:45Z",
+ "generated_at": "2026-12-23T06:08:02Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-23T05:36:45Z",
+  "at": "2026-12-23T06:08:02Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
@@ -21,15 +21,16 @@
   "requests": {
    "errors": {
     "roster:74.218.167.200": 1,
-    "roster:legacyweb.randolphcountync.gov": 1
+    "roster:legacyweb.randolphcountync.gov": 1,
+    "roster:lexingtonsheriffsc.policetocitizen.com": 1
    },
    "requests": {
     "devsvcs.gastonianc.gov": 224,
     "gis.gastoncountync.gov": 50,
-    "gis.lincolncountync.gov": 9,
-    "gis.sumter-sc.com": 50,
-    "gisweb.hendersoncountync.gov": 1,
-    "portal-nc.tylertech.cloud": 27,
+    "gis.lincolncountync.gov": 12,
+    "gis.sumter-sc.com": 16,
+    "gisweb.hendersoncountync.gov": 2,
+    "portal-nc.tylertech.cloud": 26,
     "roster:74.218.167.200": 1,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
@@ -46,41 +47,42 @@
     "roster:pickens-so-sc.zuercherportal.com": 1,
     "roster:rowancountync.policetocitizen.com": 1,
     "roster:union-so-sc.zuercherportal.com": 1,
-    "roster:www.horrycountysc.gov": 1,
-    "services1.arcgis.com": 53,
-    "www.courtlistener.com": 12
+    "services.nconemap.gov": 2,
+    "services1.arcgis.com": 114,
+    "services8.arcgis.com": 11,
+    "www.courtlistener.com": 2
    }
   },
   "result": {
    "checked": 50,
    "wall": 50
   },
-  "seconds": 1079,
+  "seconds": 1137,
   "selection": {
    "applies": 9738,
-   "due_new": 3063,
-   "not_due_ttl": 6675
+   "due_new": 3013,
+   "not_due_ttl": 6725
   },
   "source": null,
   "tier": null
  },
- "rows": 13068,
+ "rows": 13118,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 4886872,
+   "bytes": 4904752,
    "file": "000.json",
-   "rows": 6460,
-   "sha256": "1b29b26de7d17b41d45bd72fe26a8577ca6681ba74effb784e526efa60047f1d"
+   "rows": 6484,
+   "sha256": "1c5b762b7b99941e7d755bd885f96c6f36c27fb0923af2e953253ad0e0307bd1"
   },
   {
    "bucket": 1,
-   "bytes": 4995891,
+   "bytes": 5015261,
    "file": "001.json",
-   "rows": 6608,
-   "sha256": "32f6fe4e5ebba3a6240eff53a9d084e8b9903907281c95f373e6bd80e0890c25"
+   "rows": 6634,
+   "sha256": "d8e3dfccdf49eaf93664c56b07878df9b5a8ca2364d4569e78e0388174035ace"
   }
  ],
  "signal": "court_wall",
