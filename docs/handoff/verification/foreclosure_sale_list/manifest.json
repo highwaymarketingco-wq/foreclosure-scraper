@@ -1,49 +1,49 @@
 {
  "buckets": 1,
  "counts": {
-  "confirmed": 471,
+  "confirmed": 472,
   "refuted": 0,
   "rows": 577,
   "stale": 26,
-  "unconfirmed": 80,
+  "unconfirmed": 79,
   "wall": 0
  },
- "generated_at": "2026-12-23T19:55:20Z",
+ "generated_at": "2026-12-23T21:40:44Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-23T19:55:20Z",
+  "at": "2026-12-23T21:40:44Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
   "recheck_only": false,
   "requests": {
    "errors": {
-    "gisportal.dorchestercounty.net": 76,
-    "www.courtlistener.com": 2
+    "gis.nhcgov.com": 1,
+    "gisportal.dorchestercounty.net": 70,
+    "www.courtlistener.com": 3
    },
    "requests": {
     "devsvcs.gastonianc.gov": 236,
-    "gis.buncombecounty.org": 20,
+    "gis.buncombecounty.org": 4,
     "gis.cityofaikensc.gov": 8,
     "gis.lincolncountync.gov": 1,
+    "gis.nhcgov.com": 6,
     "gis.sumter-sc.com": 6,
-    "gisportal.dorchestercounty.net": 77,
+    "gisportal.dorchestercounty.net": 71,
     "gisweb.hendersoncountync.gov": 1,
-    "meckgis.mecklenburgcountync.gov": 85,
+    "meckgis.mecklenburgcountync.gov": 118,
     "services.nconemap.gov": 4,
-    "services1.arcgis.com": 57,
-    "tax.buncombenc.gov": 36,
-    "vt.ncsbe.gov": 24,
-    "www.courtlistener.com": 6
+    "services1.arcgis.com": 65,
+    "www.courtlistener.com": 7
    }
   },
   "result": {
    "checked": 50,
    "unconfirmed": 50
   },
-  "seconds": 5529,
+  "seconds": 5519,
   "selection": {
    "applies": 575,
    "due_new": 1,
@@ -62,10 +62,10 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 715022,
+   "bytes": 715250,
    "file": "000.json",
    "rows": 577,
-   "sha256": "408bacb10da9625cac4bdf5ca5ed7e484e9cf0a2f3519803f37a2c7ddaef68ce"
+   "sha256": "9f6694d59f417e8f4953f5e3417f0eb06883c4def66eed3eed94878c3b17e560"
   }
  ],
  "signal": "foreclosure_sale_list",

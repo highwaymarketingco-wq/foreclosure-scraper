@@ -8,50 +8,50 @@
   "unconfirmed": 42,
   "wall": 0
  },
- "generated_at": "2026-12-23T19:55:07Z",
+ "generated_at": "2026-12-23T21:40:33Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-23T19:55:07Z",
+  "at": "2026-12-23T21:40:32Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
   "recheck_only": false,
   "requests": {
    "errors": {
-    "gisportal.dorchestercounty.net": 76,
-    "www.courtlistener.com": 2
+    "gis.nhcgov.com": 1,
+    "gisportal.dorchestercounty.net": 70,
+    "www.courtlistener.com": 3
    },
    "requests": {
     "devsvcs.gastonianc.gov": 236,
-    "gis.buncombecounty.org": 20,
+    "gis.buncombecounty.org": 4,
     "gis.cityofaikensc.gov": 8,
     "gis.lincolncountync.gov": 1,
+    "gis.nhcgov.com": 6,
     "gis.sumter-sc.com": 6,
-    "gisportal.dorchestercounty.net": 77,
+    "gisportal.dorchestercounty.net": 71,
     "gisweb.hendersoncountync.gov": 1,
-    "meckgis.mecklenburgcountync.gov": 85,
+    "meckgis.mecklenburgcountync.gov": 118,
     "services.nconemap.gov": 4,
-    "services1.arcgis.com": 57,
-    "tax.buncombenc.gov": 36,
-    "vt.ncsbe.gov": 24,
-    "www.courtlistener.com": 6
+    "services1.arcgis.com": 65,
+    "www.courtlistener.com": 7
    }
   },
   "result": {
    "checked": 50,
    "unconfirmed": 50
   },
-  "seconds": 5529,
+  "seconds": 5519,
   "selection": {
    "applies": 5658,
    "due_new": 40,
    "due_retry": 42,
-   "due_ttl": 2123,
+   "due_ttl": 2197,
    "due_version": 629,
    "not_due_retry": 4,
-   "not_due_ttl": 2820,
+   "not_due_ttl": 2746,
    "same_property_queued": 3
   },
   "source": null,
@@ -66,14 +66,14 @@
    "bytes": 6669333,
    "file": "000.json",
    "rows": 5872,
-   "sha256": "335cc85097b4314e08f8636230c17da213429bb1935bfd97102dd4fc59b3668d"
+   "sha256": "a920280c81269583e3d085e1e953709748fadc7c3505f7d60d85aa5fec8d2df8"
   },
   {
    "bucket": 1,
    "bytes": 6968500,
    "file": "001.json",
    "rows": 6119,
-   "sha256": "9bb470811f8fab750f681f3532cf6f805a7a5a1aab1db8d3b2a81ea89b2c3ca7"
+   "sha256": "74e6150d35e8cb16eab8eadef3ac8552bdeb57dbac25a838d4d1860fdfd27e97"
   }
  ],
  "signal": "code_enforcement",
