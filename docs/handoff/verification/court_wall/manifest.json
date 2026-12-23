@@ -3,63 +3,54 @@
  "counts": {
   "confirmed": 0,
   "refuted": 0,
-  "rows": 14168,
+  "rows": 14218,
   "stale": 0,
   "unconfirmed": 0,
-  "wall": 14168
+  "wall": 14218
  },
- "generated_at": "2026-12-23T23:14:02Z",
+ "generated_at": "2026-12-23T23:44:59Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-23T23:14:02Z",
+  "at": "2026-12-23T23:44:58Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
   "recheck_only": false,
   "requests": {
    "errors": {
-    "gisportal.dorchestercounty.net": 35,
+    "roster:74.218.167.200": 1,
+    "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:legacyweb.randolphcountync.gov": 1
    },
    "requests": {
+    "chesterfieldsc.wthgis.com": 103,
     "devsvcs.gastonianc.gov": 236,
-    "gis.buncombecounty.org": 11,
-    "gis.cityofaikensc.gov": 8,
+    "gis.buncombecounty.org": 4,
     "gis.gastoncountync.gov": 50,
     "gis.lincolncountync.gov": 1,
-    "gis.nhcgov.com": 13,
-    "gis.sumter-sc.com": 6,
-    "gisportal.dorchestercounty.net": 47,
-    "gisweb.hendersoncountync.gov": 1,
-    "meckgis.mecklenburgcountync.gov": 87,
-    "portal-nc.tylertech.cloud": 28,
-    "registerofdeeds.buncombenc.gov": 98,
-    "roster:": 1,
+    "gis.nhcgov.com": 18,
+    "maps.wake.gov": 3,
+    "meckgis.mecklenburgcountync.gov": 47,
+    "portal-nc.tylertech.cloud": 21,
+    "roster:74.218.167.200": 1,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
-    "roster:cc.southernsoftware.com": 2,
     "roster:cherokee-so-sc.zuercherportal.com": 1,
-    "roster:forsythsheriffnc.policetocitizen.com": 1,
-    "roster:guilfordcountysheriff.policetocitizen.com": 1,
-    "roster:inmatesinjail.yorkcountygov.com": 1,
+    "roster:cumberlandsheriffnc.gov": 1,
+    "roster:inmate.lancastercountysc.net": 1,
     "roster:laurens-911-sc.zuercherportal.com": 1,
     "roster:legacyweb.randolphcountync.gov": 1,
     "roster:lexingtonsheriffsc.policetocitizen.com": 1,
+    "roster:mecksheriffweb.mecklenburgcountync.gov": 1,
     "roster:morgantonpdnc.policetocitizen.com": 1,
     "roster:oconee-so-sc.zuercherportal.com": 1,
     "roster:onlineservices.cabarruscounty.us": 1,
-    "roster:pasquotank-911-nc.zuercherportal.com": 1,
     "roster:pickens-so-sc.zuercherportal.com": 1,
     "roster:rowancountync.policetocitizen.com": 1,
     "roster:union-so-sc.zuercherportal.com": 1,
-    "roster:www.fcso.org": 1,
-    "roster:www.gcsheriff.org": 1,
-    "roster:www2.dconc.gov": 1,
-    "services.nconemap.gov": 4,
-    "services1.arcgis.com": 65,
-    "vt.ncsbe.gov": 33,
+    "services1.arcgis.com": 50,
     "www.courtlistener.com": 2
    }
   },
@@ -67,32 +58,32 @@
    "checked": 50,
    "wall": 50
   },
-  "seconds": 4840,
+  "seconds": 1301,
   "selection": {
    "applies": 9738,
-   "due_new": 1963,
-   "not_due_ttl": 7775
+   "due_new": 1913,
+   "not_due_ttl": 7825
   },
   "source": null,
   "tier": null
  },
- "rows": 14168,
+ "rows": 14218,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 5285285,
+   "bytes": 5305400,
    "file": "000.json",
-   "rows": 6995,
-   "sha256": "df531d86eb951bba9f37dcedbc5be146214d834a7da2a01b9fe46eaaabf5265a"
+   "rows": 7022,
+   "sha256": "ff07aa22e5c5e0b622f3c0d7d2d1599683071028d3abb0d68d007797c6d74243"
   },
   {
    "bucket": 1,
-   "bytes": 5416598,
+   "bytes": 5433733,
    "file": "001.json",
-   "rows": 7173,
-   "sha256": "0f25e4e9771d73c75350f29976ccc1b422330a16037e8e8f7efe5ad143b7ac5a"
+   "rows": 7196,
+   "sha256": "b3ba9e7fd67787b20197c942a35746270c37d5407b971c05973168fda8134eda"
   }
  ],
  "signal": "court_wall",
