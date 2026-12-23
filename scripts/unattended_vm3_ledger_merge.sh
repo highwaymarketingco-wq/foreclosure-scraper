@@ -1,7 +1,6 @@
 #!/bin/bash
-# Mac: hourly, pull VM3's tax_lien verification ledger and merge it into the Mac's copy.
-# VM3 runs scripts/vm3_tax_lien_verify_loop.sh; nothing else carries its verdicts here.
-# The merge itself (scripts/merge_vm1_ledger_signal.py) takes the board lock only around its save.
+# Mac: hourly, two-way verification-ledger sync with VM3 and VM1 (scripts/ledger_two_way_sync.py),
+# then pull VM3's read records. The file keeps its old name: it began as the one-way VM3 pull.
 # Usage: nohup caffeinate -i bash scripts/unattended_vm3_ledger_merge.sh >/dev/null 2>&1 &
 # Stop: touch logs/unattended_vm3_ledger_merge.stop
 set -u
@@ -18,9 +17,20 @@ echo $$ > "$PIDFILE"; trap 'rm -f "$PIDFILE"' EXIT
 while true; do
   [ -f "$STOP" ] && { echo "$(date -u +%FT%TZ) stop file, exiting" >> "$LOG"; exit 0; }
   [ "$(date +%s)" -ge "$EXPIRE_EPOCH" ] && { echo "$(date -u +%FT%TZ) expired, exiting" >> "$LOG"; exit 0; }
-  out="$("$ROOT/.venv/bin/python3.12" scripts/merge_vm1_ledger_signal.py tax_lien \
-        --vm-host opc@137.131.50.151 --vm-checkout /home/opc/foreclosure-scraper --wait 1800 2>&1 | tail -3 | tr '\n' ' ' | cut -c1-500)"
-  echo "$(date -u +%FT%TZ) rc=$? $out" >> "$LOG"
+  # Two-way since 2026-12-23 (scripts/ledger_two_way_sync.py): every signal, VM3 and VM1, both
+  # directions. A round that includes VM1 can take up to ~95 minutes: it waits on the VM for the
+  # running sweep to release the ledger-writer lock. One summary line per VM goes to the log.
+  "$ROOT/.venv/bin/python3.12" scripts/ledger_two_way_sync.py > "$ROOT/logs/ledger_two_way_last.out" 2>&1
+  rc=$?
+  grep -a '^{' "$ROOT/logs/ledger_two_way_last.out" | "$ROOT/.venv/bin/python3.12" -c '
+import json, sys
+for ln in sys.stdin:
+    d = json.loads(ln); vm = d.get("vm_merge") or {}
+    print(d.get("vm"), "error:" + str(d["error"]) if d.get("error") else "",
+          "checked", d.get("checked"), "skipped", d.get("unchanged_skipped"),
+          "mac gained", d.get("mac_saved"), "vm gains", d.get("vm_needs"),
+          "problems", d.get("problems"), "vm merge", vm.get("total") or vm.get("error") or "none")
+' 2>&1 | cut -c1-700 | while IFS= read -r line; do echo "$(date -u +%FT%TZ) two-way rc=$rc $line" >> "$LOG"; done
   # read records the VM3 lanes wrote (proof of county reads, for the gap matrix); whole-file copy,
   # the lane keeps one newest record per county so the file stays small
   mkdir -p "$ROOT/docs/read_records"
