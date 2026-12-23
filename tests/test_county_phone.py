@@ -413,8 +413,8 @@ def test_call_ready_does_not_treat_an_unconfirmed_parcel_join_as_tied():
     base = {"state": "NC", "county": "Buncombe", "parcel_id": "9649026151",
             "street_address": "62 COURTLAND AVE", "owner_name": "MINICOZZI JOSEPH",
             "source": "counties_nc.asheville_str_permits"}
-    op = {"phone": "(828) 555-0100", "source": "buncombe_accela", "match": "parcel_id",
-          "county_owner": "NELSON LORDMAN", "county_mailing": "68 COURTLAND AVE ASHEVILLE NC"}
+    # no county owner or mailing on the block, so the binding check cannot decide by itself
+    op = {"phone": "(828) 555-0100", "source": "buncombe_accela", "match": "parcel_id"}
     unconfirmed = call_ready.phone_fact({**base, "raw": {"owner_phone": {**op, "confidence": "unconfirmed"}}})
     assert unconfirmed["link"] == "unlinked" and unconfirmed["verdict"] == "parcel_join_unconfirmed"
     high = call_ready.phone_fact({**base, "raw": {"owner_phone": {**op, "confidence": "high"}}})
