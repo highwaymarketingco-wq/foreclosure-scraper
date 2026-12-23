@@ -2478,7 +2478,10 @@ RAW_KEEP = {
     "owner_phone": "*",               # NC voter-file phone (name+address match) — DNC-gated, needs_dnc_scrub
     "free_phones": "*",               # TruePeopleSearch/FastPeopleSearch phones (free, bot-protected)
     "sc_voter_xref": "*",             # SC phone via NC voter file cross-reference (free, unambiguous match)
-    "rod": "*",                       # Gaston NC ROD lien existence (D/T mortgage + adverse liens) by owner name
+    "rod": "*",                       # deed-office instruments BOUND to the row (book and page, owner is the buyer)
+    "rod_unconfirmed": "*",           # 2026-12-23: a deed search by owner name is on file and is NOT confirmed
+                                       # for this parcel (rod_binding.py). Three scalars and a note; the
+                                       # candidates themselves (rod_candidates) stay unpublished.
     "divorce": "*",                   # SC Family-Court divorce / marital-dissolution match on owner party-name (FCCMS)
     "geo_imprecise": "*",             # out_of_bbox (geo nulled) | centroid_snap/county_centroid/county_centroid_no_addr (no real address, shared fallback point) | census_geocode (REAL resolved address, not a shared point — valuation/calc.py treats it as full precision, see its geo_imprecise_comps comment)
     "stale_case": "*",                # presumed_withdrawn lis-pendens — likely resolved, down-ranked from HOT
@@ -3685,6 +3688,9 @@ _SLIM_RAW: dict[str, str | tuple[str, ...]] = {
     "sc_state_tax_lien": ("owner", "balance", "source"),
     "sc_dor_tax_lien": ("lien_id", "name2", "balance", "date_filed", "date_satisfied",
                          "county_as_listed", "raw_address"),
+    # APPENDED LAST (2026-12-23). The "mortgage unconfirmed (name search)" marker. Mirrors the
+    # entry appended at the end of _LEAN_RAW in docs/dashboard.js.
+    "rod_unconfirmed": ("has_mortgage", "has_adverse_lien"),
 }
 
 

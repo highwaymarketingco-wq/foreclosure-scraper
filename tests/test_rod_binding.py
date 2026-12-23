@@ -180,3 +180,18 @@ def test_a_patch_without_withheld_fields_is_not_looked_up():
         raise AssertionError("no lookup expected")
     patches = {"k": {"raw": {"comps": {"n": 2}}}}
     assert sync.drop_withheld(patches, lookup) == (patches, Counter())
+
+
+def test_the_unconfirmed_marker_is_published_and_the_candidates_are_not():
+    from pathlib import Path
+    from foreclosure_scraper import web_artifact as wa
+    assert wa.RAW_KEEP["rod_unconfirmed"] == "*" and "rod_candidates" not in wa.RAW_KEEP
+    assert wa._SLIM_RAW["rod_unconfirmed"] == ("has_mortgage", "has_adverse_lien")
+    docs = Path(wa.__file__).resolve().parents[2] / "docs"
+    js = (docs / "dashboard.js").read_text()
+    assert 'rod_unconfirmed: ["has_mortgage", "has_adverse_lien"]' in js           # the phone projection
+    assert 'contact === "mortgage_unconfirmed"' in js
+    assert 'rodU.has_mortgage ? "unconfirmed"' in js                                 # the export says unconfirmed
+    assert 'rod.has_mortgage ? "yes" : (rodU' in js                                  # never "yes" from a name search
+    assert 'value="mortgage_unconfirmed"' in (docs / "index.html").read_text()
+    assert "rod_candidates" not in js

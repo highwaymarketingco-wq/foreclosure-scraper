@@ -564,6 +564,10 @@ const _LEAN_RAW = {
   sc_state_tax_lien: ["owner", "balance", "source"],
   sc_dor_tax_lien: ["lien_id", "name2", "balance", "date_filed", "date_satisfied",
                      "county_as_listed", "raw_address"],
+  // APPENDED LAST (2026-12-23). A deed search by owner name is on file and is not confirmed for
+  // this parcel: shown as "unconfirmed", never as a mortgage. Mirrors the entry appended at the
+  // end of _SLIM_RAW in web_artifact.py.
+  rod_unconfirmed: ["has_mortgage", "has_adverse_lien"],
 };
 const _LEAN_RAW_KEYS = Object.keys(_LEAN_RAW);
 const _LEAN_RAW_SCALARS = [
@@ -2843,6 +2847,8 @@ function applyFilters() {
       if (contact === "absentee" && !om.absentee) return false;
       if (contact === "out_of_state" && !om.out_of_state) return false;
       if (contact === "mortgage" && !(r.rod && r.rod.has_mortgage)) return false;
+      if (contact === "mortgage_unconfirmed" && !(r.rod_unconfirmed && r.rod_unconfirmed.has_mortgage
+          && !(r.rod && r.rod.has_mortgage))) return false;
       // life_events is an array in the fat board and an int count in the slim
       // one / the LEAN projection — `.length` alone would silently empty this
       // filter on mobile.
@@ -6773,6 +6779,8 @@ function exportCsv() {
     const op = r.owner_phone || {};
     const ds = r.distress_stack || {};
     const rod = r.rod || {};
+    // A name-only deed search says "unconfirmed" in the export; a bound instrument says "yes".
+    const rodU = r.rod_unconfirmed || {};
     const _sck = saleClock(l, Date.now());
     const dta = _sck.has ? _sck.days : "";
     // Was `citystatezip=${l.city} ${l.state}`, which searched a COUNTY on the
@@ -6801,7 +6809,8 @@ function exportCsv() {
       absentee: om.absentee ? "yes" : "", out_of_state: om.out_of_state ? "yes" : "",
       owner_phone: ownerPhoneBlock(op) ? "" : (op.phone || ""), phone_source: op.source || "",
       phone_needs_dnc: op.needs_dnc_scrub ? "yes" : "",
-      rod_mortgage: rod.has_mortgage ? "yes" : "", rod_adverse: rod.has_adverse_lien ? "yes" : "",
+      rod_mortgage: rod.has_mortgage ? "yes" : (rodU.has_mortgage ? "unconfirmed" : ""),
+      rod_adverse: rod.has_adverse_lien ? "yes" : (rodU.has_adverse_lien ? "unconfirmed" : ""),
       equity_band: ds.equity_band || "", senior_debt_risk: ds.surviving_senior_debt_risk ? "yes" : "",
       days_to_auction: dta, stale_case: r.stale_case ? "yes" : "",
       clock_status: clockSummary(l, clockOf(l)),
