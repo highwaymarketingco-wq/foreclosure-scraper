@@ -94,17 +94,31 @@ def _point(rec: dict):
         return None
 
 
-def _compute_shared_points(docs_dir: Path) -> set:
+def _compute_shared_points(docs_dir: Path) -> tuple[set, dict]:
+    """(fallback points shared by many rows, {dedupe key: row count} for keys held by 2+ rows).
+
+    SHARED KEYS (2026-12-23). This lane saves by dedupe key, and a patch for a key lands on
+    every row that holds it. Two rows of one key whose own deed chains differ therefore
+    overwrote each other on every pass: on VM1 each pass "changed" the same 494 rows (applied
+    1,000 = two rows a key), and 12,127 of the 14,973 patches waiting for the Mac were 266
+    keys saved about 45 times each. Rows of a shared key are now held to the end of the pass
+    and saved only when every row of the key came out with the same value."""
     from collections import Counter
     n: Counter = Counter()
+    keys: Counter = Counter()
     total = 0
     for rec in iter_board_rows(docs_dir / "listings.json.gz"):
         p = _point(rec)
         if p is not None:
             n[p] += 1
+        try:
+            keys[Listing.model_construct(**{k: rec.get(k) for k in _LIGHT_FIELDS}).dedupe_key()] += 1
+        except Exception:  # noqa: BLE001
+            pass
         total += 1
     print(f"pass 1: {total:,} rows scanned for (lat,lng) clustering")
-    return {p for p, c in n.items() if c >= FALLBACK_POINT_MIN_ROWS}
+    return ({p for p, c in n.items() if c >= FALLBACK_POINT_MIN_ROWS},
+            {k: c for k, c in keys.items() if c > 1})
 
 
 def main() -> int:
@@ -132,8 +146,9 @@ def main() -> int:
         if args.allow_large:
             os.environ["BOARD_PATCH_ALLOW_LARGE"] = "1"
 
-    shared_pts = _compute_shared_points(docs_dir)
-    print(f"shared fallback points: {len(shared_pts):,}")
+    shared_pts, shared_keys = _compute_shared_points(docs_dir)
+    print(f"shared fallback points: {len(shared_pts):,}; keys held by several rows: {len(shared_keys):,}")
+    held: dict[str, list] = {}      # shared key -> [(value now or None, digest before)] per row
 
     total_rows = 0
     before_count = 0
@@ -159,6 +174,9 @@ def main() -> int:
             has_now = isinstance(li.raw, dict) and isinstance(li.raw.get("deed_chain"), dict)
             if has_now:
                 after_count += 1
+            if key in shared_keys:      # decided at the end of the pass: see SHARED KEYS
+                held.setdefault(key, []).append((li.raw["deed_chain"] if has_now else None, had_before))
+                continue
             if has_now and not had_before:
                 new_count += 1
                 patches[key] = {"raw": {"deed_chain": li.raw["deed_chain"]}}
@@ -178,6 +196,10 @@ def main() -> int:
                     patches[key] = {"raw": {"deed_chain": li.raw["deed_chain"]}}
                 else:
                     unchanged_count += 1
+        save(patches)
+
+    def save(patches: dict) -> None:
+        nonlocal total_patched
         if not patches or args.dry_run:
             return
         # FIXED 2026-11-24: board_lock(wait=600) already retries internally for up to 600s,
@@ -261,6 +283,31 @@ def main() -> int:
             if not args.dry_run:
                 _save_resume_skip(total_rows)
     flush(batch)
+    # Shared keys: save a key only when every row holding it was seen this pass and all of
+    # them came out with the same value (or all with none); rows that disagree keep what
+    # they have, so they are not written over each other pass after pass.
+    shared_patches: dict[str, dict] = {}
+    shared_disagree = shared_unseen = shared_same = 0
+    for key, rows in held.items():
+        if len(rows) != shared_keys[key]:
+            shared_unseen += 1          # a resumed pass skipped some of its rows
+            continue
+        now = {_digest(v) if v is not None else "" for v, _ in rows}
+        if len(now) != 1:
+            shared_disagree += 1
+            continue
+        value, digest_now = rows[0][0], next(iter(now))
+        if all(b == digest_now for _, b in rows):
+            shared_same += 1
+            continue
+        if value is None:
+            cleared_count += 1
+        elif any(not b for _, b in rows):
+            new_count += 1
+        else:
+            changed_count += 1
+        shared_patches[key] = {"raw": {"deed_chain": value}}
+    save(shared_patches)
     if not args.dry_run:
         # reached the end clean -- reset to 0 so the next natural pass re-scans the whole
         # board (new/changed rows since this run), instead of resuming into "nothing left"
@@ -274,6 +321,9 @@ def main() -> int:
     print(f"  cleared (stale/contaminated, no genuine records this pass): {cleared_count:,}")
     print(f"  refreshed with a changed value: {changed_count:,}; "
           f"unchanged, not saved again: {unchanged_count:,}")
+    print(f"  keys held by several rows: saved (rows agree) {len(shared_patches):,}; already the same "
+          f"{shared_same:,}; left as they are because the rows disagree {shared_disagree:,}; "
+          f"not all rows seen this pass {shared_unseen:,}")
     if args.dry_run:
         print("DRY RUN -- nothing written.")
     else:
