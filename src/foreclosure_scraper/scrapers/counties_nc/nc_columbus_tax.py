@@ -73,7 +73,7 @@ SEARCH_TERMS = ["SMITH", "WILLIAMS", "JOHNSON", "JACOBS", "BROWN", "JONES", "DAV
 # enrichment_dorchester_two_year_delinquent.py, tax_binding.py's enrich_tax_aging).
 # ---------------------------------------------------------------------------
 
-def _build_multi_year_block(parcel_id: str, by_year: list[dict]) -> dict | None:
+def _build_multi_year_block(parcel_id: str, by_year: list[dict], county: str = "Columbus") -> dict | None:
     """raw['multi_year_delinquent_tax'] or None when the parcel doesn't clear the gate.
 
     Gate: at least MIN_YEARS distinct unpaid tax years AND at least one matured year
@@ -93,7 +93,7 @@ def _build_multi_year_block(parcel_id: str, by_year: list[dict]) -> dict | None:
     if len(years) < MIN_YEARS:
         return None
 
-    matured = tax_calendar.completed_delinquent_years(years, "NC", "Columbus")
+    matured = tax_calendar.completed_delinquent_years(years, "NC", county)
     if not matured:
         return None
 
@@ -132,7 +132,7 @@ def _build_multi_year_block(parcel_id: str, by_year: list[dict]) -> dict | None:
     }
 
 
-def _build_two_year_block(by_year: list[dict]) -> dict:
+def _build_two_year_block(by_year: list[dict], county: str = "Columbus") -> dict:
     """raw['two_year_delinquent'] — always written for every aggregated parcel.
 
     'years' is a COUNT of matured years (not a list), same shape as
@@ -145,7 +145,7 @@ def _build_two_year_block(by_year: list[dict]) -> dict:
             years_set.add(y)
 
     years = sorted(years_set)
-    matured = tax_calendar.completed_delinquent_years(years, "NC", "Columbus")
+    matured = tax_calendar.completed_delinquent_years(years, "NC", county)
 
     return {
         "is_two_year_plus": len(matured) >= 2,
@@ -155,7 +155,7 @@ def _build_two_year_block(by_year: list[dict]) -> dict:
     }
 
 
-def _build_tax_aging_surfaced(by_year: list[dict]) -> dict | None:
+def _build_tax_aging_surfaced(by_year: list[dict], county: str = "Columbus") -> dict | None:
     """raw['tax_aging_surfaced'] or None when years_delinquent < 1.
 
     Same shape tax_binding.py's enrich_tax_aging produces:
@@ -168,8 +168,8 @@ def _build_tax_aging_surfaced(by_year: list[dict]) -> dict | None:
             years_set.add(y)
 
     years = sorted(years_set)
-    matured = tax_calendar.completed_delinquent_years(years, "NC", "Columbus")
-    not_yet_late = tax_calendar.not_yet_late_years(years, "NC", "Columbus")
+    matured = tax_calendar.completed_delinquent_years(years, "NC", county)
+    not_yet_late = tax_calendar.not_yet_late_years(years, "NC", county)
 
     n = len(matured)
     if n < 1:
@@ -241,9 +241,9 @@ async def _pass_turnstile(page) -> bool:
     return False
 
 
-async def _search_all_pages(page, term: str) -> list[str]:
+async def _search_all_pages(page, term: str, entry_url: str = ENTRY_URL) -> list[str]:
     if "index.php" not in page.url:
-        await page.goto(ENTRY_URL, timeout=60000)
+        await page.goto(entry_url, timeout=60000)
     await page.select_option("select[name='search[status]']", "UNPAID")
     await page.fill("input[name='search[search_by_string]']", term)
     await page.click("input[type=submit]", no_wait_after=True)
@@ -275,6 +275,10 @@ class NCColumbusTax(BaseScraper):
     timeout_s = 1500.0
     expected_min_count = 500
     optional = True
+    ENTRY_URL = ENTRY_URL
+    SEARCH_TERMS = SEARCH_TERMS
+    COUNTY = "Columbus"
+    RAW_KEY = "nc_columbus_tax"
 
     async def fetch(self) -> Iterable[Listing]:
         """Pass the Turnstile with human-like input, then search UNPAID bills.
@@ -299,12 +303,12 @@ class NCColumbusTax(BaseScraper):
                 locale="en-US", timezone_id="America/New_York")
             page = await ctx.new_page()
             try:
-                await page.goto(ENTRY_URL, timeout=60000)
+                await page.goto(self.ENTRY_URL, timeout=60000)
                 if not await _pass_turnstile(page):
                     log.error("nc_columbus_tax.turnstile_not_passed", url=page.url)
                     return []
-                for term in SEARCH_TERMS:
-                    html_pages = await _search_all_pages(page, term)
+                for term in self.SEARCH_TERMS:
+                    html_pages = await _search_all_pages(page, term, self.ENTRY_URL)
                     for html in html_pages:
                         for bill in self._parse_bill_rows(html):
                             bill_num = bill["bill_number"]
@@ -385,12 +389,13 @@ class NCColumbusTax(BaseScraper):
                     "tax_year": b["tax_year"],
                     "amount_due": b["amount_due"],
                     "bill_number": b["bill_number"],
+                    "record_type": b.get("record_type"),  # R real estate, P personal property
                 })
 
             # Calculate summary stats
             years_set = {b["tax_year"] for b in by_year if b["tax_year"] is not None}
             years = sorted(years_set)
-            matured = tax_calendar.completed_delinquent_years(years, "NC", "Columbus")
+            matured = tax_calendar.completed_delinquent_years(years, "NC", self.COUNTY)
             total_due = round(sum(b["amount_due"] or 0 for b in parcel_bills), 2)
 
             # Build the source-specific raw block
@@ -402,25 +407,26 @@ class NCColumbusTax(BaseScraper):
                 "oldest_year": years[0] if years else None,
                 "total_due": total_due if total_due else None,
                 "is_two_year_plus": len(matured) >= 2,
+                "record_types": sorted({(b.get("record_type") or "?") for b in parcel_bills}),
             }
 
             # Build derived columns
-            raw: dict = {"nc_columbus_tax": source_block}
+            raw: dict = {self.RAW_KEY: source_block}
 
             # multi_year_delinquent_tax
-            multi_year = _build_multi_year_block(parcel_id, by_year)
+            multi_year = _build_multi_year_block(parcel_id, by_year, self.COUNTY)
             if multi_year:
                 raw["multi_year_delinquent_tax"] = multi_year
                 stats["multi_year"] += 1
 
             # two_year_delinquent (always written)
-            two_year = _build_two_year_block(by_year)
+            two_year = _build_two_year_block(by_year, self.COUNTY)
             raw["two_year_delinquent"] = two_year
             if two_year.get("is_two_year_plus"):
                 stats["two_year_plus"] += 1
 
             # tax_aging_surfaced
-            aging = _build_tax_aging_surfaced(by_year)
+            aging = _build_tax_aging_surfaced(by_year, self.COUNTY)
             if aging:
                 raw["tax_aging_surfaced"] = aging
                 stats["aging_surfaced"] += 1
@@ -430,11 +436,11 @@ class NCColumbusTax(BaseScraper):
 
             results.append(Listing(
                 source=self.slug,
-                source_url=ENTRY_URL,
+                source_url=self.ENTRY_URL,
                 listing_type=ListingType.TAX_LIEN,
                 property_kind=PropertyKind.UNKNOWN,
                 street_address=latest_bill.get("address"),
-                county="Columbus",
+                county=self.COUNTY,
                 state="NC",
                 parcel_id=parcel_id,
                 owner_name=latest_bill.get("owner_name"),
