@@ -106,6 +106,7 @@ from foreclosure_scraper.board_stream import iter_board_rows  # noqa: E402
 from foreclosure_scraper.enrichment_generic_rod import ROD_CONFIG, enrich_generic_rod  # noqa: E402
 from foreclosure_scraper.models import Listing  # noqa: E402
 from foreclosure_scraper.rod import nc_polite  # noqa: E402
+from foreclosure_scraper.rod_binding import name_search_done, name_search_patch  # noqa: E402
 from rod_host_lock import rod_host_lock  # noqa: E402
 import rod_wall_state as wall_state  # noqa: E402
 from foreclosure_scraper.web_artifact import (  # noqa: E402
@@ -196,7 +197,7 @@ def eligible_rows(docs_dir: Path, family: str, limit: int,
         if c.lower() not in counties:
             continue
         raw = rec.get("raw") if isinstance(rec.get("raw"), dict) else {}
-        if raw.get("rod"):
+        if name_search_done(raw):
             continue
         owner = rec.get("owner_name") or rec.get("defendant")
         if not owner:
@@ -222,7 +223,7 @@ def count_eligible(docs_dir: Path, family: str, benched: set[str] | None = None)
         if c.lower() not in counties:
             continue
         raw = rec.get("raw") if isinstance(rec.get("raw"), dict) else {}
-        if raw.get("rod"):
+        if name_search_done(raw):
             continue
         if rec.get("owner_name") or rec.get("defendant"):
             n += 1
@@ -387,8 +388,9 @@ def main() -> int:
 
     patches = {}
     for key, li in zip(keys, listings):
-        if isinstance(li.raw, dict) and li.raw.get("rod"):
-            patches[key] = {"raw": {"rod": li.raw["rod"]}}
+        p = name_search_patch(li.raw)         # candidates; raw['rod'] only when bound or cleared
+        if p:
+            patches[key] = {"raw": p}
     print(f"patches staged: {len(patches)}")
 
     if args.dry_run:

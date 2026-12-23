@@ -127,7 +127,8 @@ def test_generic_rod_stamps_a_clean_empty_answer_for_a_cott_county(monkeypatch):
     li = Listing(source="t", source_url="https://example.org/x", listing_type=ListingType.TAX_LIEN, state="NC",
                  county="Pitt", owner_name="ZZTEST ALICE")
     asyncio.run(G.enrich_generic_rod([li]))
-    assert li.raw["rod"]["screened_none_found"] is True and li.raw["rod"]["instrument_count"] == 0
+    c = li.raw["rod_candidates"]  # a name search is stored as a candidate (2026-12-23)
+    assert c["screened_none_found"] is True and c["instrument_count"] == 0 and "rod" not in li.raw
 
 
 # ---- the marriage enricher, lookups faked ---------------------------------------------------------

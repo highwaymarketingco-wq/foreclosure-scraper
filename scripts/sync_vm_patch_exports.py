@@ -39,6 +39,7 @@ import contextlib
 import json
 import subprocess
 import sys
+from collections import Counter
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
@@ -48,6 +49,7 @@ sys.path.insert(0, str(REPO / "src"))
 from foreclosure_scraper.web_artifact import (  # noqa: E402
     _APPEND_SIG_FIELDS, board_lock, patch_existing_rows,
 )
+from foreclosure_scraper.rod_binding import is_bound_only, is_name_search_block  # noqa: E402
 
 DEFAULT_VM_HOST = "opc@129.146.168.104"
 DEFAULT_SSH_KEY = str(Path.home() / ".ssh" / "oracle_vm_correct")
@@ -97,8 +99,79 @@ def mark_synced_on_vm(host: str, key: str, vm_dir: str, names: list[str]) -> Non
     _ssh(host, key, cmd)
 
 
+#: raw fields this machine has withdrawn into a `<field>_candidates` twin (2026-12-23): name-only
+#: deed blocks, address-matched storm records, unconfirmed phone, skip-trace and mailing blocks.
+#: A VM still holds the old field on its own board, and a VM patch that re-serialises a whole row
+#: (the comps sweep and the GIS-attributes writer did, 2026-12-17) carries it back. Add a field
+#: here when it is withdrawn to a twin.
+WITHHELD_FIELDS = ("rod", "storm_damage", "owner_phone", "skip_trace", "owner_mailing")
+
+
+def board_raws_for_key(docs: Path):
+    """lookup(dedupe_key) -> the raw dicts of this machine's rows with that key. On a board that
+    is not database-routed the rows cannot be read cheaply: the lookup then returns nothing, and
+    only the rule that needs no lookup (a whole name-search deed block) applies."""
+    from foreclosure_scraper import board_db
+    if not board_db.routes(docs):
+        return lambda key: []
+    conn = board_db.connect()
+
+    def lookup(key: str) -> list:
+        out = []
+        for (doc,) in conn.execute("SELECT doc FROM listings WHERE dedupe_key=?", (key,)):
+            raw = json.loads(doc).get("raw")
+            out.append(raw if isinstance(raw, dict) else {})
+        return out
+    return lookup
+
+
+def drop_withheld(patches: dict, lookup) -> tuple[dict, Counter]:
+    """`patches` without the raw fields that would put back something this machine withdrew.
+    Returns (patches, how many times each field was dropped).
+
+      raw.rod that is a whole name-search summary: always dropped (a name search is stored in
+        raw.rod_candidates; raw.rod holds only bound instruments).
+      any WITHHELD_FIELDS field: dropped when a row with that key here has `<field>_candidates`
+        and no `<field>` (it was withdrawn here). A bound-only raw.rod and an explicit None pass.
+
+    Everything else in the patch is kept; a patch left with nothing is dropped whole."""
+    out: dict = {}
+    dropped: Counter = Counter()
+    for key, upd in patches.items():
+        raw = upd.get("raw") if isinstance(upd, dict) else None
+        if not isinstance(raw, dict) or not any(f in raw for f in WITHHELD_FIELDS):
+            out[key] = upd
+            continue
+        here = None
+        kept = dict(raw)
+        for field in WITHHELD_FIELDS:
+            value = raw.get(field)
+            if value is None:
+                continue
+            if field == "rod":
+                if is_name_search_block(value):
+                    dropped["rod (whole name-search block)"] += 1
+                    del kept[field]
+                    continue
+                if is_bound_only(value):
+                    continue
+            if here is None:
+                here = lookup(key)
+            if any(r.get(f"{field}_candidates") is not None and r.get(field) is None for r in here):
+                dropped[f"{field} (withdrawn here)"] += 1
+                del kept[field]
+        rest = {k: v for k, v in upd.items() if k != "raw"}
+        if kept:
+            rest["raw"] = kept
+        if rest:
+            out[key] = rest
+    return out, dropped
+
+
 def apply_export(payload: dict, docs: Path, source_name: str) -> dict:
-    patches = payload.get("patches") or {}
+    patches, dropped = drop_withheld(payload.get("patches") or {}, board_raws_for_key(docs))
+    if dropped:
+        print(f"  {source_name}: withheld fields dropped from the VM patch: {dict(dropped)}")
     summary = dict(payload.get("summary") or {})
     summary["vm_patch_sync_source"] = source_name
     summary["vm_patch_sync_host"] = payload.get("host")
@@ -230,9 +303,12 @@ def main() -> int:
         totals["patches"] += len(payload.get("patches") or {})
         items.append((path.name, payload))
     if args.dry_run:
+        lookup = board_raws_for_key(docs)
         for name, payload in items:
+            _, dropped = drop_withheld(payload.get("patches") or {}, lookup)
             print(f"  {name}: {len(payload.get('patches') or {})} patch(es), "
-                  f"exported_at={payload.get('exported_at')} host={payload.get('host')}")
+                  f"exported_at={payload.get('exported_at')} host={payload.get('host')}"
+                  + (f" withheld fields that would be dropped: {dict(dropped)}" if dropped else ""))
     batches = merge_payloads(items) if args.merge else items
     if args.merge:
         print(f"merged {len(items)} file(s) into {len(batches)} board write(s)")

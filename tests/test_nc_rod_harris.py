@@ -168,11 +168,12 @@ def test_render_enricher(fake, monkeypatch):
     assert asyncio.run(enrich_nc_rod_render(leads))["disabled_counties"] == 1 and made == []
     monkeypatch.setenv(hz.ENV_FLAG, "1")
     stats = asyncio.run(enrich_nc_rod_render(leads))
-    rod = leads[0].raw["rod"]
+    rod = leads[0].raw["rod_candidates"]  # a name search is stored as a candidate (2026-12-23)
+    assert "rod" not in leads[0].raw
     assert rod["source"] == "nc_render:harris_rod_web_access" and rod["has_mortgage"] and rod["has_adverse_lien"]
-    assert leads[1].raw["rod"]["instrument_count"] == 0                    # a clean no-match is stamped
+    assert leads[1].raw["rod_candidates"]["instrument_count"] == 0                    # a clean no-match is stamped
     assert leads[2].raw["rod"] == {"source": "earlier"}                    # idempotent: skipped
-    assert "rod" not in leads[3].raw
+    assert "rod" not in leads[3].raw and "rod_candidates" not in leads[3].raw
     assert stats["searched"] == 2 and stats["with_instruments"] == 1 and len(made) == 2
     again = asyncio.run(enrich_nc_rod_render(leads))
     assert again["targets"] == 0

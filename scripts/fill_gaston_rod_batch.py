@@ -41,6 +41,7 @@ os.environ.setdefault("BOARD_PATCH_ALLOW_LARGE", "1")
 from foreclosure_scraper.board_stream import iter_board_rows  # noqa: E402
 from foreclosure_scraper.enrichment_gaston_rod import enrich_gaston_rod  # noqa: E402
 from foreclosure_scraper.models import Listing  # noqa: E402
+from foreclosure_scraper.rod_binding import name_search_done, name_search_patch  # noqa: E402
 from foreclosure_scraper.web_artifact import board_lock, patch_existing_rows  # noqa: E402
 
 
@@ -55,7 +56,7 @@ def _unchecked_gaston_rows(docs: Path):
         if county != "GASTON":
             continue
         raw = rec.get("raw")
-        if isinstance(raw, dict) and "rod" in raw:
+        if isinstance(raw, dict) and ("rod" in raw or name_search_done(raw)):
             continue
         try:
             yield Listing.model_validate(rec)
@@ -125,8 +126,9 @@ def main() -> int:
 
     patches: dict[str, dict] = {}
     for key, li in pre_keys.items():
-        if isinstance(li.raw, dict) and li.raw.get("rod"):
-            patches[key] = {"raw": {"rod": li.raw["rod"]}}
+        p = name_search_patch(li.raw)         # candidates; raw['rod'] only when bound or cleared
+        if p:
+            patches[key] = {"raw": p}
 
     print(f"rows with a real rod result to patch: {len(patches):,}")
     if args.dry_run or not patches:

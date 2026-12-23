@@ -77,7 +77,9 @@ def _free_and_clear(li: Listing) -> Optional[dict]:
         return None
     if _rod_name_order_suspect(li, rod):
         return None
-    # Need ROD data to make the claim — absence of ROD is NOT absence of mortgage
+    # Need ROD data to make the claim — absence of ROD is NOT absence of mortgage. A block that
+    # holds only the instruments bound to this parcel (rod_binding) carries no count: it says
+    # nothing about what else is recorded, so no mortgage claim comes from it.
     if not rod.get("instrument_count"):
         return None
     open_mtg = rod.get("open_mortgages_est", 0)

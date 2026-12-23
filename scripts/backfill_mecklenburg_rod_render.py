@@ -97,6 +97,7 @@ sys.path.insert(0, str(REPO / "src"))
 
 from foreclosure_scraper.board_stream import iter_board_rows  # noqa: E402
 from foreclosure_scraper.models import Listing  # noqa: E402
+from foreclosure_scraper.rod_binding import name_search_patch  # noqa: E402
 from foreclosure_scraper.web_artifact import (  # noqa: E402
     _APPEND_SIG_FIELDS, board_lock, board_patch_size_state, patch_existing_rows,
 )
@@ -219,8 +220,9 @@ def main() -> int:
 
         patches = {}
         for key, li in chunk:
-            if key is not None and isinstance(li.raw, dict) and "rod" in li.raw:
-                patches[key] = {"raw": {"rod": li.raw["rod"]}}
+            p = name_search_patch(li.raw) if key is not None else None
+            if p:                             # candidates; raw['rod'] only when bound or cleared
+                patches[key] = {"raw": p}
         print(f"  patches this batch: {len(patches)}")
 
         if not patches:

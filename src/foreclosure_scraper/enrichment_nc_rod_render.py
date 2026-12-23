@@ -28,6 +28,7 @@ import structlog
 from .enrichment_generic_rod import RENDER_ROD_CONFIG, platform_enabled
 from .models import Listing
 from .rod.classify import classify_rod_docs, imminent
+from .rod_binding import name_search_done, store_name_search
 from .rod.nc_chain import names_owner, parse_owner, to_rod_doc
 
 log = structlog.get_logger()
@@ -171,7 +172,7 @@ async def enrich_nc_rod_render(listings: Iterable[Listing]) -> dict:
         key = ((li.state or "").upper(), (li.county or "").strip())
         if key not in RENDER_ROD_CONFIG or not (li.owner_name or "").strip():
             continue
-        if isinstance(li.raw, dict) and li.raw.get("rod"):
+        if name_search_done(li.raw):
             continue                                     # idempotent: already has a lien read
         by_county.setdefault(key, []).append(li)
 
@@ -215,9 +216,7 @@ async def enrich_nc_rod_render(listings: Iterable[Listing]) -> dict:
             summ["fetched_at"] = now.isoformat()
             if res.truncated:
                 summ["truncated"] = True
-            if not isinstance(li.raw, dict):
-                li.raw = {}
-            li.raw["rod"] = summ
+            store_name_search(li, summ)          # candidates; raw['rod'] only what is bound
             stats["stamped"] += 1
             if mine:
                 stats["with_instruments"] += 1

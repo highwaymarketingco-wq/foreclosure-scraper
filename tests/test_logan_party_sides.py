@@ -100,7 +100,8 @@ def test_enricher_stamps_the_fixed_parser(monkeypatch):
     monkeypatch.setattr(sr, "search_by_name_render", fake_render)
     li = _lead({"source": "spartanburg_rod_render", "fetched_at": "2026-08-01T00:00:00+00:00"})
     asyncio.run(sr.enrich_spartanburg_rod([li]))
-    rod = li.raw["rod"]
+    rod = li.raw["rod_candidates"]  # a name search is stored as a candidate (2026-12-23)
+    assert li.raw["rod"] is None               # the older whole block is cleared, not left live
     assert rod["party_sides"] == sr.PARTY_SIDES
     deed = next(i for i in rod["instruments"] if i["book"] == "120-K")
     assert deed["grantor"] == SELLER and OWNER in deed["grantee"]

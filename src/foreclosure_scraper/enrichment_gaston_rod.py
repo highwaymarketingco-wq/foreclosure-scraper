@@ -43,6 +43,8 @@ import os
 import re
 import urllib.parse
 
+from .rod_binding import name_search_done, store_name_search
+
 _WALL_TITLE = re.compile(
     r"<title>[^<]*(?:Just a moment|Attention Required|Access Denied|log ?in|sign ?in)", re.I)
 _WALL_MARKER = re.compile(r"g-recaptcha|h-captcha|cf-browser-verification", re.I)
@@ -259,7 +261,7 @@ async def enrich_gaston_rod(listings, max_lookups: int | None = None) -> dict:
         return {"skipped": "disabled (FORECLOSURE_GASTON_ROD=0)"}
     targets = [li for li in listings
                if li.state == "NC" and (li.county or "").strip().upper().replace(" COUNTY", "") == "GASTON"
-               and li.owner_name and not (isinstance(li.raw, dict) and "rod" in li.raw)]
+               and li.owner_name and not (name_search_done(li.raw) or (isinstance(li.raw, dict) and "rod" in li.raw))]
     if max_lookups:
         targets = targets[:max_lookups]
     stats = {"targets": len(targets), "searched": 0, "with_instruments": 0,
@@ -306,9 +308,7 @@ async def enrich_gaston_rod(listings, max_lookups: int | None = None) -> dict:
             # every zero-hit search (the common case), so zero-hit lookups were
             # firing back to back with no pacing at all.
             summary = classify(rows)
-            if not isinstance(li.raw, dict):
-                li.raw = {}
-            li.raw["rod"] = summary
+            store_name_search(li, summary)       # candidates; raw['rod'] only what is bound
             if rows:
                 stats["with_instruments"] += 1
                 if summary["has_mortgage"]:

@@ -27,6 +27,7 @@ from .enrichment_marriage_license import _is_marriage_doc, _spouse_from_doc
 from .rod import aumentum
 from .rod.classify import classify_rod_docs, is_stale, refresh_windows
 from .name_normalize import first_last_parts
+from .rod_binding import store_name_search
 
 _COUNTIES = {"Buncombe"}
 _MORTGAGE = re.compile(r"DEED OF TRUST|MORTGAGE|SECURITY (DEED|AGREEMENT)|\bD\s*/?\s*T\b", re.I)
@@ -100,9 +101,7 @@ async def enrich_aumentum_rod(listings, max_lookups: int | None = None) -> dict:
         mine = [d for d in docs if _owner_doc(d, last, first)]
         summ = classify_rod_docs(mine, "aumentum_rod") if mine else dict(empty)
         summ["fetched_at"] = now.isoformat()
-        if not isinstance(li.raw, dict):
-            li.raw = {}
-        li.raw["rod"] = summ
+        store_name_search(li, summ)              # candidates; raw['rod'] only what is bound
         if mine:
             stats["with_instruments"] += 1
             if summ["has_mortgage"]:

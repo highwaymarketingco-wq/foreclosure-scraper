@@ -31,6 +31,7 @@ from datetime import datetime, timezone
 from .rod import cchs
 from .rod.classify import classify_rod_docs, is_stale, refresh_windows
 from .name_normalize import first_last_parts
+from .rod_binding import store_name_search
 
 _COUNTIES = {"Burke", "Cleveland", "Madison", "Henderson", "Lincoln", "Duplin"}
 # Match on the alpha-only normalized code (D/T -> DT, D OF TR -> DOFTR, TAX_LIEN -> TAXLIEN).
@@ -127,9 +128,7 @@ async def enrich_cchs_rod(listings, max_lookups: int | None = None) -> dict:
         mine = [d for d in docs if _owner_doc(d, last, first)]
         summ = classify_rod_docs(mine, "cchs_rod") if mine else dict(_EMPTY)
         summ["fetched_at"] = now.isoformat()
-        if not isinstance(li.raw, dict):
-            li.raw = {}
-        li.raw["rod"] = summ
+        store_name_search(li, summ)              # candidates; raw['rod'] only what is bound
         if mine:
             stats["with_instruments"] += 1
             if summ["has_mortgage"]:

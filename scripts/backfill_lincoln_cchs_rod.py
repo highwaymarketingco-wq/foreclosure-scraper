@@ -31,6 +31,7 @@ from foreclosure_scraper.board_stream import iter_board_rows  # noqa: E402
 from foreclosure_scraper.enrichment_cchs_rod import enrich_cchs_rod  # noqa: E402
 from foreclosure_scraper.models import Listing  # noqa: E402
 from foreclosure_scraper.rod.classify import is_stale  # noqa: E402
+from foreclosure_scraper.rod_binding import name_search_patch  # noqa: E402
 from foreclosure_scraper.web_artifact import (  # noqa: E402
     _APPEND_SIG_FIELDS, board_lock, board_patch_size_state, patch_existing_rows,
 )
@@ -110,8 +111,9 @@ def main() -> int:
 
         patches = {}
         for key, li in chunk:
-            if isinstance(li.raw, dict) and "rod" in li.raw:
-                patches[key] = {"raw": {"rod": li.raw["rod"]}}
+            p = name_search_patch(li.raw)     # candidates; raw['rod'] only when bound or cleared
+            if p:
+                patches[key] = {"raw": p}
         print(f"  patches this batch: {len(patches)}")
 
         if args.dry_run:

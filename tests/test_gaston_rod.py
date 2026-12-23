@@ -211,7 +211,8 @@ async def test_enrich_gaston_rod_records_a_real_match_end_to_end(monkeypatch):
     assert stats["searched"] == 1
     assert stats["with_instruments"] == 1
     assert stats["with_mortgage"] == 1
-    assert li.raw["rod"]["instrument_count"] == 2
+    assert "rod" not in li.raw          # a name search is a candidate, not a finding (2026-12-23)
+    assert li.raw["rod_candidates"]["instrument_count"] == 2
 
 
 @pytest.mark.asyncio
@@ -234,7 +235,8 @@ async def test_enrich_gaston_rod_stamps_a_genuine_empty_result_too(monkeypatch):
     assert "error" not in stats
     assert stats["searched"] == 1
     assert stats["with_instruments"] == 0
-    assert "rod" in li.raw, "a genuine zero-hit result must still be stamped, or it looks unchecked forever"
-    assert li.raw["rod"]["instrument_count"] == 0
-    assert li.raw["rod"]["has_mortgage"] is False
-    assert li.raw["rod"]["has_adverse_lien"] is False
+    assert "rod_candidates" in li.raw, "a genuine zero-hit result must still be stamped, or it looks unchecked forever"
+    assert "rod" not in li.raw
+    assert li.raw["rod_candidates"]["instrument_count"] == 0
+    assert li.raw["rod_candidates"]["has_mortgage"] is False
+    assert li.raw["rod_candidates"]["has_adverse_lien"] is False
