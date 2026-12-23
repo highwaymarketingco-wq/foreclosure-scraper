@@ -3,17 +3,17 @@
  "counts": {
   "confirmed": 0,
   "refuted": 0,
-  "rows": 12968,
+  "rows": 13018,
   "stale": 0,
   "unconfirmed": 0,
-  "wall": 12968
+  "wall": 13018
  },
- "generated_at": "2026-12-23T04:37:17Z",
+ "generated_at": "2026-12-23T05:07:42Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-23T04:37:17Z",
+  "at": "2026-12-23T05:07:41Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
@@ -21,15 +21,14 @@
   "requests": {
    "errors": {
     "roster:74.218.167.200": 1,
-    "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:legacyweb.randolphcountync.gov": 1
    },
    "requests": {
     "devsvcs.gastonianc.gov": 224,
-    "gis.berkeleycountysc.gov": 21,
+    "gis.berkeleycountysc.gov": 11,
     "gis.gastoncountync.gov": 50,
-    "gis.lincolncountync.gov": 1,
-    "gis.sumter-sc.com": 47,
+    "gis.lincolncountync.gov": 12,
+    "gis.sumter-sc.com": 50,
     "gisweb.hendersoncountync.gov": 1,
     "portal-nc.tylertech.cloud": 29,
     "roster:74.218.167.200": 1,
@@ -38,7 +37,6 @@
     "roster:cherokee-so-sc.zuercherportal.com": 1,
     "roster:cumberlandsheriffnc.gov": 1,
     "roster:inmate.lancastercountysc.net": 1,
-    "roster:jail.richlandcountysc.gov": 1,
     "roster:laurens-911-sc.zuercherportal.com": 1,
     "roster:legacyweb.randolphcountync.gov": 1,
     "roster:lexingtonsheriffsc.policetocitizen.com": 1,
@@ -48,8 +46,9 @@
     "roster:onlineservices.cabarruscounty.us": 1,
     "roster:pickens-so-sc.zuercherportal.com": 1,
     "roster:rowancountync.policetocitizen.com": 1,
+    "roster:tepsweb.cityofgastonia.com": 1,
     "roster:union-so-sc.zuercherportal.com": 1,
-    "services1.arcgis.com": 59,
+    "services1.arcgis.com": 53,
     "www.courtlistener.com": 2
    }
   },
@@ -57,32 +56,32 @@
    "checked": 50,
    "wall": 50
   },
-  "seconds": 1124,
+  "seconds": 1158,
   "selection": {
    "applies": 9738,
-   "due_new": 3163,
-   "not_due_ttl": 6575
+   "due_new": 3113,
+   "not_due_ttl": 6625
   },
   "source": null,
   "tier": null
  },
- "rows": 12968,
+ "rows": 13018,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 4844407,
+   "bytes": 4868247,
    "file": "000.json",
-   "rows": 6403,
-   "sha256": "2d4f6997a4aee9eae44f762472962dc750439df1bc79ddd620a71ede801cb44a"
+   "rows": 6435,
+   "sha256": "a8ef241f83c73617ac559ff7353a822b3ea514cbe0ff439cba58d653ed3909c0"
   },
   {
    "bucket": 1,
-   "bytes": 4963856,
+   "bytes": 4977266,
    "file": "001.json",
-   "rows": 6565,
-   "sha256": "7e2d3d1acac2129a295de58604044f4d38718a7655c78884f62275b623d0e9e9"
+   "rows": 6583,
+   "sha256": "817ba39869c62ce0342509786d4efa75b7cefabe599588622a880cb6d180f948"
   }
  ],
  "signal": "court_wall",
