@@ -595,6 +595,66 @@ def flip_outside_footprint(li: Listing) -> bool:
     return r.get("scope") == OUT_OF_FOOTPRINT and _ltype(li) in FLIP_TYPES
 
 
+#: A demolition permit is current distress only while it is open or recent. docs/DPA_LEAD_RULES.md
+#: lists demolition as a supporting fact and sets NO age; 24 months is our choice, pending the
+#: owner. A completed older permit adds no score and the parcel may be vacant land now
+#: (2026-12-23: 106 Mecklenburg parcels were WARM on a tax balance plus a permit completed
+#: between 2008 and 2024; the source reads every feed all-time).
+PERMIT_SOURCES = frozenset({"nc_metro_demolition_permits"})
+PERMIT_OPEN_STATUSES = frozenset({"issued", "active", "permit issued", "in plan check"})
+PERMIT_RECENT_DAYS = 730
+RULE_PERMIT_OPEN_OR_RECENT = True
+
+
+def permit_is_current(li: Listing, today: date) -> tuple[bool, str]:
+    """(scores, the fact to show when it does not). Open status, or latest permit date within
+    PERMIT_RECENT_DAYS. A permit block with no date and no open status does not score."""
+    r = li.raw if isinstance(li.raw, dict) else {}
+    dp = r.get("demolition_permit") if isinstance(r.get("demolition_permit"), dict) else {}
+    permits = [p for p in (dp.get("permits") or []) if isinstance(p, dict)]
+    if any(str(p.get("status") or "").strip().lower() in PERMIT_OPEN_STATUSES for p in permits):
+        return True, ""
+    latest = str(dp.get("latest_date") or max((str(p.get("date") or "") for p in permits), default=""))[:10]
+    try:
+        if (today - date.fromisoformat(latest)).days <= PERMIT_RECENT_DAYS:
+            return True, ""
+    except ValueError:
+        latest = ""
+    return False, (f"demolition completed on {latest}: parcel may be vacant land" if latest
+                   else "demolition permit with no date or open status: parcel may be vacant land")
+
+
+#: distress_stack["mailing_set_aside"]: a permit row's mailing block names the owner at permit
+#: time (2008 to 2025 on the metro feeds), so it says nothing about where today's owner lives.
+#: It feeds absentee, out-of-state and contactable only when that owner agrees with the parcel
+#: record's owner on the same row (parent decision 2026-12-23).
+PERMIT_MAILING_SET_ASIDE = "permit-time owner's mailing not used: owner not confirmed against the parcel record"
+RULE_PERMIT_MAILING_NEEDS_CONFIRMED_OWNER = True
+_NAME_NOISE = frozenset({"AND", "THE", "JR", "SR", "II", "III", "IV", "ETAL", "ET", "AL", "HEIRS", "ESTATE", "OF", "TRUSTEE"})
+
+
+def _name_tokens(s) -> frozenset:
+    return frozenset(t for t in re.sub(r"[^A-Z0-9 ]", " ", str(s or "").upper()).split()
+                     if len(t) > 1 and t not in _NAME_NOISE)
+
+
+def permit_mailing_usable(li: Listing, om: dict) -> bool:
+    """False for a permit-source row whose mailing owner is not the parcel record's owner."""
+    if not any(p in PERMIT_SOURCES for p in _slugs(li)):
+        return True
+    r = li.raw if isinstance(li.raw, dict) else {}
+    permit_owner = _name_tokens((om or {}).get("owner"))
+    if len(permit_owner) < 2:
+        return False
+    for blk, field in (("gis_attrs_full", "full_owner_name"), ("gis_attrs", "owner_name"),
+                       ("parcel_cache", "owner"), ("gis", "owner")):
+        b = r.get(blk)
+        rec = _name_tokens(b.get(field)) if isinstance(b, dict) else frozenset()
+        if len(rec) >= 2 and (rec <= permit_owner or permit_owner <= rec):
+            return True
+    return False
+
+
 def _context_only_distressed(li: Listing) -> bool:
     """True for a 'distressed'-typed record that says nothing about the owner's distress."""
     slug = str(li.source or "").rsplit(".", 1)[-1]
@@ -1126,6 +1186,12 @@ def _collect(li: Listing, prior_price: Optional[float], today: date) -> _Collect
         or (lt == "distressed" and override is None and _context_only_distressed(li))
         or (lt == "bankruptcy" and not has_property_address(li))   # F11: needs a property
     )
+    if (not skip_type and RULE_PERMIT_OPEN_OR_RECENT and lt == "distressed"
+            and any(p in PERMIT_SOURCES for p in slugs)):
+        _cur, _fact = permit_is_current(li, today)
+        if not _cur:
+            skip_type = True
+            c.held.append(_fact)
     if (not skip_type and lt in _COURT_JUDGMENT_TYPES and "ecourts" in str(li.source or "")
             and court_record_ended(r)):
         skip_type = True                       # the row's own court block says it ended
@@ -2049,6 +2115,12 @@ def _score_group(active: list[Listing], prior_prices: dict, today: date) -> dict
     # owner_mailing is usually a dict but some sources emit a bare string (F14): mailing_dict
     # turns that into {"mailing": text}, so those leads are contactable and can reach HOT.
     _oms = [mailing_dict((li.raw or {}).get("owner_mailing")) for li in active]
+    mailing_set_aside = False
+    if RULE_PERMIT_MAILING_NEEDS_CONFIRMED_OWNER:
+        for _i, (_li, _om) in enumerate(zip(active, _oms)):
+            if _om and not permit_mailing_usable(_li, _om):
+                _oms[_i] = {}
+                mailing_set_aside = True
     # Absentee means the owner mails from somewhere other than the property. That comparison
     # needs a situs with a real house number: against "0 Pine Mountain Dr" every mailing address
     # differs, so the flag is unknown there, not true. Out-of-state is kept: a mailing address in
@@ -2125,6 +2197,8 @@ def _score_group(active: list[Listing], prior_prices: dict, today: date) -> dict
         ds["stay"] = stay
     if big_old:
         ds["tax_big_old"] = "contact" if owner_contact_on_file(active) else "no_contact"
+    if mailing_set_aside:
+        ds["mailing_set_aside"] = PERMIT_MAILING_SET_ASIDE
     if absentee_set_aside:
         ds["absentee_unknown"] = ABSENTEE_UNKNOWN_NO_HOUSE_NUMBER
     if held:
