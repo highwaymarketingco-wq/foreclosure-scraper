@@ -250,6 +250,10 @@ def acquisition_date(r: dict) -> Optional[date]:
 DIVORCE_HELD_NO_ACQUISITION = "divorce: no acquisition date on the row"
 DIVORCE_HELD_BEFORE_ACQUISITION = "divorce: filed before the owner acquired the property"
 DIVORCE_HELD_NO_STORY = "divorce: no tax or title story on the parcel"
+RELATIONSHIP_HELD_NO_PROPERTY = "probate or divorce: the row has no parcel and no address; a locating fact, not a score"
+RELATIONSHIP_SIGNALS = frozenset({"probate", "probate_notice", "probate_deed", "divorce"})
+#: Switch, so the rule can be dry-run alone.
+RULE_RELATIONSHIP_NEEDS_A_PROPERTY = True
 
 
 def divorce_held_reason(r: dict, today: Optional[date] = None, owner_name: Optional[str] = None) -> Optional[str]:
@@ -1353,6 +1357,15 @@ def _collect(li: Listing, prior_price: Optional[float], today: date) -> _Collect
     if drop:
         c.signals = [x for x in c.signals if x[0] not in drop]
         c.events = [e for e in c.events if e[0] not in drop]
+    # A probate or divorce signal on a row with no parcel and no address locates a person, not a
+    # property: it does not score (15 of 15 court or notice based probate signals hand-read on
+    # 2026-12-22 carried no parcel). Mac dry run 2026-12-23: 62 WARM rows to COLD, no HOT row.
+    if (RULE_RELATIONSHIP_NEEDS_A_PROPERTY and not (li.parcel_id or "").strip()
+            and not (li.street_address or "").strip()
+            and any(x[0] in RELATIONSHIP_SIGNALS for x in c.signals)):
+        c.signals = [x for x in c.signals if x[0] not in RELATIONSHIP_SIGNALS]
+        c.events = [e for e in c.events if e[0] not in RELATIONSHIP_SIGNALS]
+        c.held.append(RELATIONSHIP_HELD_NO_PROPERTY)
     return c
 
 
