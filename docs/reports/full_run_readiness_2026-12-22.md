@@ -438,3 +438,30 @@ the boardwide/Mecklenburg GIS jobs) can never work it. Mac-only and VM3-synced j
 all confirmed reachable. Fixing deed_chain_v2 (per the owner's stated lean) by running
 it on the Mac directly, scoped to the affected rows, sidesteps this gap entirely
 without needing a new Mac→VM1 row-sync mechanism.
+
+## Appendix 2026-12-23: age of patch_existing_rows()'s identity-collision refusal, vs. the original Guilford broadcast bug
+
+`patch_existing_rows()`'s refusal to write a patch whose dedupe_key matches more than one
+board row (`unsafe_identity_skipped`) was added `88bdb1731` (2026-11-12), then refined from a
+crude `url:`-prefix heuristic to real multiplicity detection by `a22865767` (2026-11-23). The
+original Guilford/Rodriguez broadcast-contamination bug -- the one that put a foreign
+`nc_ptscloud_delinquent_tax` tax block onto 11,029 other rows, discovered and reset
+2026-12-22 -- is described in the source-hunt session's own repair script
+(`ptscloud_repair_script_2026-12-22.py`) as "a pre-2026-10-06 fallback-point-parcel broadcast
+bug," with the contamination event itself timestamped 2026-10-16T19:51:41Z.
+
+So the guard postdates the bug by about a month: it was not there to catch it the first
+time. Verdict on whether it would catch a repeat today: **partially**. If a future broadcast
+bug wrote through `patch_existing_rows()` with a shared/weak dedupe_key (the exact
+mechanism of the original bug), today's guard refuses it outright (confirmed live this
+session: Population A of this same incident's 11,028 affected rows all share one
+dedupe_key, from one generic `bcpwa.ncptscloud.com` bare-root URL, and
+`patch_existing_rows()` correctly refused to patch any of them as ambiguous). But the
+repair script's own docstring says the original contamination "arrived via a hand-run
+dump-apply path outside main.py" -- i.e. it did not go through `patch_existing_rows()` at
+all. A hand-run script that writes to board_db directly (or that uses
+`patch_rows_by_id()`, which trusts an `_expect_key` the caller supplies rather than
+re-deriving or checking it against other rows) still bypasses this specific guard
+entirely. The guard is real protection against a repeat of the specific failure mode
+(one dedupe_key broadcast to many rows via the normal patch path), not a general
+guarantee against every way a bad hand-run script could corrupt the board.
