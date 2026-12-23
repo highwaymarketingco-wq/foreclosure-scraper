@@ -174,8 +174,17 @@ def absentee_reason(prop_addr, mailing, city=None, zip_code=None, state=None) ->
     # '165 MILFORD DR GREER') is the same house written sloppily (owner decision 2026-12-23):
     # the suffix alone never makes an owner absentee. situs_match.same_street_address stays
     # strict on the suffix, because it CONFIRMS a join; this test only clears a flag.
-    if p[2] and extra:
-        return True, "street name differs"          # 'OAK ST' against 'OAK HILL ...'
+    if p[2] and extra and m[2]:
+        return True, "street name differs"          # 'OAK ST' against 'OAK HILL RD ...'
+    if p[2] and extra and not m[2]:
+        # The mailing has no suffix at all ('5 MISTY POND DURHAM NC 27713' for '5 MISTY POND CT'):
+        # the extra words are the city unless shown otherwise. Same house when the city or zip
+        # agrees; with nothing to compare it is unknown, never absentee.
+        if zd is False or cd is False:
+            return False, "same street line (mailing omits the suffix), city or zip agrees"
+        if zd and cd:
+            return True, "same street line in another city and zip"
+        return None, "mailing omits the street suffix and there is no city or zip to compare"
     if extra and m[2] and not p[2]:
         return None, "property street has no suffix and the mailing street is longer"
     if not extra and not m[3]:

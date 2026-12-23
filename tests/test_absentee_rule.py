@@ -111,3 +111,12 @@ def test_usable_mailings_and_the_street_field():
         assert mailing_usable(m)
     assert usable_mailing_line({"mailing": "C/O ACME REALTY", "street": "12 OAK ST", "city": "SHELBY"}) == "12 OAK ST SHELBY"
     assert usable_mailing_line({"mailing": "C/O ACME REALTY", "situs": "12 OAK ST"}) is None   # situs never rescues
+
+
+def test_a_mailing_that_omits_the_suffix_is_not_another_street():
+    # 2026-12-23: '5 Misty Pond Durham NC' was read as 'street name differs' and stamped absentee.
+    assert d("5 Misty Pond Ct", "5 Misty Pond Durham NC 27713", "Durham", "27713") is False
+    assert d("3629 Stratford Rd", "3629 Stratford Durham NC 27707", "Durham", None) is False
+    assert d("5 Misty Pond Ct", "5 Misty Pond Durham NC 27713") is None
+    assert d("412 Millbrook Rd", "412 Millhouse Rd Castle Hayne NC 28429", "Castle Hayne", "28429") is True
+    assert d("12 OAK ST", "12 OAK HILL RD SHELBY NC 28150", "Shelby", "28150") is True
