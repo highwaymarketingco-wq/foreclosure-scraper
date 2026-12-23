@@ -1,4 +1,5 @@
 import os as _os
+import socket as _socket
 
 # The checkout-root .board_db_path marker must never route a test at the real board database.
 _os.environ.setdefault("BOARD_DB_NO_MARKER", "1")
@@ -16,6 +17,64 @@ import pytest
 from foreclosure_scraper import enrichment_arcgis as _arcgis
 from foreclosure_scraper import jail_roster_history as _jail_history
 from foreclosure_scraper import web_artifact as _web_artifact
+
+
+class LiveSocketBlocked(OSError):
+    """A test tried to open a real network connection or DNS lookup."""
+
+
+_LOOPBACK_HOSTS = {"127.0.0.1", "::1", "localhost", ""}
+
+
+def _loopback_addr(addr) -> bool:
+    try:
+        return addr[0] in _LOOPBACK_HOSTS
+    except (TypeError, IndexError):
+        return False
+
+
+@pytest.fixture(autouse=True)
+def _block_live_sockets(monkeypatch):
+    """No test may open a real socket to anything but loopback (audit 2026-12-23: the cchs
+    chain() tests monkeypatched cchs.search_by_name, but chain() had been changed to call a new
+    helper instead -- the monkeypatch silently stopped applying and 3 of the 8 tests made real
+    requests against the live us5 host (up to 4 connections, 2 counties) with nobody noticing
+    until a genuine HTTP 403 showed up in test output. This makes that whole failure class
+    impossible regardless of what a future monkeypatch targets: any attempt at a real TCP/UDP
+    connect or name lookup fails loudly and immediately, no network required to see it fail.
+    RUN_LIVE=1 (the existing opt-in that gates this suite's few deliberate live smoke tests, e.g.
+    test_arcgis_webmap.py) disables this fixture so those can still reach the real site."""
+    if _os.environ.get("RUN_LIVE"):
+        yield
+        return
+
+    orig_connect = _socket.socket.connect
+    orig_connect_ex = _socket.socket.connect_ex
+    orig_gai = _socket.getaddrinfo
+
+    def _connect(self, addr, *a, **k):
+        if getattr(_socket, "AF_UNIX", None) is not None and self.family == _socket.AF_UNIX:
+            return orig_connect(self, addr, *a, **k)
+        if _loopback_addr(addr):
+            return orig_connect(self, addr, *a, **k)
+        raise LiveSocketBlocked(f"test tried a real network connection: {addr!r}")
+
+    def _connect_ex(self, addr, *a, **k):
+        if getattr(_socket, "AF_UNIX", None) is not None and self.family == _socket.AF_UNIX:
+            return orig_connect_ex(self, addr, *a, **k)
+        if _loopback_addr(addr):
+            return orig_connect_ex(self, addr, *a, **k)
+        raise LiveSocketBlocked(f"test tried a real network connection: {addr!r}")
+
+    def _gai(host, *a, **k):
+        if host in _LOOPBACK_HOSTS or host is None:
+            return orig_gai(host, *a, **k)
+        raise LiveSocketBlocked(f"test tried a real DNS lookup: {host!r}")
+
+    monkeypatch.setattr(_socket.socket, "connect", _connect)
+    monkeypatch.setattr(_socket.socket, "connect_ex", _connect_ex)
+    monkeypatch.setattr(_socket, "getaddrinfo", _gai)
+    yield
 
 
 @pytest.fixture(autouse=True)
