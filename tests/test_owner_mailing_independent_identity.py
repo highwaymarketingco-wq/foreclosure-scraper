@@ -44,6 +44,21 @@ def test_no_owner_or_address_field_at_all_is_false():
     assert OM.has_independent_identity(li) is False
 
 
+def test_a_name_stamped_owner_name_source_cannot_confirm_itself():
+    # 2026-12-23 blank-owner_name patch (queue item 2): the parcel-matched name gets
+    # written to li.owner_name (a top-level field this function never reads at all)
+    # plus a raw.owner_name_source stamp recording where it came from. Neither may
+    # ever be read back as "independent" evidence a later GIS match could confirm
+    # against -- that would let the fill confirm itself. owner_name_source is already
+    # in _PIPELINE_BLOCKS (committed before this patch existed), so this just proves
+    # the guard actually holds for the real stamp shape this patch writes.
+    li = _lead(raw={"owner_name_source": {"source": "parcel lookup",
+                                           "matched_field": "Record_Number",
+                                           "date": "2026-12-23"}})
+    li.owner_name = "SMITH, JOHN"
+    assert OM.has_independent_identity(li) is False
+
+
 def test_ust_incidents_with_house_numbered_address_counts():
     li = _lead(raw={"state_contamination": {"Address": "903-915 west union street",
                                              "IncidentName": "Old Gas Station"}})
