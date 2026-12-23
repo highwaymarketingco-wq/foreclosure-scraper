@@ -73,6 +73,10 @@ COUNTY_PHONE_SOURCES: dict[str, dict] = {
     "NC:Buncombe": {
         "source": "buncombe_accela",
         "mode": "bulk",
+        # Buncombe's parcel id: the 10-digit PIN or the 15-digit Accela card form. Asheville's
+        # permit system publishes its own 4-6 digit parcel key in the same field; joined as a
+        # PIN it found another property's owner (2026-12-23: 49 of 110 such phones).
+        "parcel_format": r"\d{10}|\d{15}",
         "url": "https://gis.buncombenc.gov/arcgis/rest/services/Accela/MapServer/6",
         # Layer has NO objectIdField -> ArcGIS paging REQUIRES orderByFields or every page
         # returns the same rows. ID is the table's own integer sequence.
@@ -412,6 +416,28 @@ def _county_key(li: Listing) -> str:
     return f"{li.state}:{cty}"
 
 
+def id_fits_county_format(spec: dict, parcel_id: Any) -> bool:
+    """True when `parcel_id` has the shape of THIS county's parcel id (spec['parcel_format'], a
+    full-match pattern over the normalised key). A source with no pattern accepts any id its
+    _key_variants() accepts. An id of another system (a permit number, a city's own parcel key)
+    is not joined at all."""
+    k = _pkey(parcel_id)
+    if not k:
+        return False
+    pat = spec.get("parcel_format")
+    return bool(re.fullmatch(pat, k)) if pat else True
+
+
+def _situs_agrees(rec: dict, li: Listing) -> bool:
+    """The county record's own property address (its situs, else its mailing) starts with the
+    lead's house number and street word."""
+    def head(v):
+        m = re.match(r"\s*(\d+)\s+([A-Za-z]+)", str(v or ""))
+        return (m.group(1), m.group(2).upper()) if m else None
+    mine = head(li.street_address)
+    return bool(mine) and mine in (head(rec.get("situs")), head(rec.get("mailing")))
+
+
 def _name_overlap(a: Optional[str], b: Optional[str]) -> bool:
     """Loose token overlap so we can *report* whether the county owner and the listing
     owner look like the same party. Informational only — the parcel is the join."""
@@ -432,7 +458,12 @@ def _record(rec: dict, spec: dict, li: Listing, fetched: str) -> dict:
         "needs_dnc_scrub": True,
         "match": ("parcel_id_base" if rec.get("_base_match")
                   else spec.get("match_label", "parcel_id")),
-        "confidence": "medium" if rec.get("_base_match") else "high",
+        # A parcel-id join alone is not "high": the county record must also name the lead's
+        # owner or sit at the lead's address. Otherwise the match is kept, marked unconfirmed.
+        "confidence": ("unconfirmed" if not (_name_overlap(rec.get("owner"), li.owner_name)
+                                             or _situs_agrees(rec, li))
+                       else "medium" if rec.get("_base_match") else "high"),
+        "situs_match": _situs_agrees(rec, li),
         # --- DNC/TCPA hygiene: published by the county, NOT consented by the owner. ---
         "county_published": True,
         "consent": "none",
@@ -535,17 +566,22 @@ async def enrich_county_phone(listings: list[Listing]) -> dict:
         return {"skipped": "disabled (FORECLOSURE_COUNTY_PHONE=0)"}
 
     buckets: dict[str, list[Listing]] = {}
+    skipped_format = 0
     for li in listings:
         if not li.parcel_id:
             continue
         key = _county_key(li)
         if key in COUNTY_PHONE_SOURCES:
+            if not id_fits_county_format(COUNTY_PHONE_SOURCES[key], li.parcel_id):
+                skipped_format += 1
+                continue
             buckets.setdefault(key, []).append(li)
     if not buckets:
-        return {"targets": 0}
+        return {"targets": 0, "skipped_id_format": skipped_format}
 
     stats: dict[str, Any] = {"targets": 0, "filled": 0, "alternates": 0,
-                             "confirmed_existing": 0, "by_source": {}}
+                             "confirmed_existing": 0, "by_source": {},
+                             "skipped_id_format": skipped_format}
     async with httpx.AsyncClient(timeout=httpx.Timeout(90.0),
                                  headers={"User-Agent": "foreclosure-scraper/1.0"}) as http:
         for ckey, leads in buckets.items():
