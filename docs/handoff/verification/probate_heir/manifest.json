@@ -8,12 +8,12 @@
   "unconfirmed": 1396,
   "wall": 0
  },
- "generated_at": "2026-12-23T13:33:56Z",
+ "generated_at": "2026-12-23T14:09:40Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-23T13:33:56Z",
+  "at": "2026-12-23T14:09:40Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
@@ -21,23 +21,25 @@
   "requests": {
    "errors": {
     "roster:74.218.167.200": 1,
+    "roster:buncombecountyso.policetocitizen.com": 1,
     "roster:legacyweb.randolphcountync.gov": 1
    },
    "requests": {
     "devsvcs.gastonianc.gov": 236,
+    "gis.buncombecounty.org": 3,
     "gis.gastoncountync.gov": 50,
-    "gis.lincolncountync.gov": 1,
+    "gis.lincolncountync.gov": 7,
+    "gis.rutherfordcountync.gov": 7,
     "gis.sumter-sc.com": 6,
     "gisweb.hendersoncountync.gov": 1,
-    "meckgis.mecklenburgcountync.gov": 151,
-    "portal-nc.tylertech.cloud": 33,
+    "meckgis.mecklenburgcountync.gov": 134,
+    "portal-nc.tylertech.cloud": 31,
     "roster:74.218.167.200": 1,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
     "roster:cherokee-so-sc.zuercherportal.com": 1,
     "roster:cumberlandsheriffnc.gov": 1,
     "roster:inmate.lancastercountysc.net": 1,
-    "roster:kershaw-so-sc.zuercherportal.com": 1,
     "roster:laurens-911-sc.zuercherportal.com": 1,
     "roster:legacyweb.randolphcountync.gov": 1,
     "roster:lexingtonsheriffsc.policetocitizen.com": 1,
@@ -48,12 +50,14 @@
     "roster:pickens-so-sc.zuercherportal.com": 1,
     "roster:rowancountync.policetocitizen.com": 1,
     "roster:union-so-sc.zuercherportal.com": 1,
-    "services1.arcgis.com": 142,
+    "services.nconemap.gov": 4,
+    "services1.arcgis.com": 89,
+    "services8.arcgis.com": 68,
     "www.courtlistener.com": 2
    }
   },
   "result": {},
-  "seconds": 1489,
+  "seconds": 1556,
   "selection": {
    "applies": 2592,
    "not_due_retry": 1163,
