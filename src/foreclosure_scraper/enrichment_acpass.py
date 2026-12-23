@@ -446,6 +446,9 @@ async def enrich(listings: list) -> dict:
     defendant/owner name but no parcel_id or street_address, searches ACPASS,
     and fills in the parcel_id, address, and market value.
     """
+    # Without this the cleanup at the end ("_session = None") made _session a local name and
+    # every run that reached it raised UnboundLocalError after resolving its rows.
+    global _session
     start = time.monotonic()
 
     stats = {
@@ -505,9 +508,10 @@ async def enrich(listings: list) -> dict:
                 if r.get("market_value"):
                     if not getattr(li, "market_value", None):
                         li.market_value = r["market_value"]
-                if r.get("sale_price"):
-                    if not getattr(li, "opening_bid", None):
-                        li.opening_bid = r["sale_price"]
+                # The last deed sale price is NOT an opening bid: it stays in
+                # raw["acpass_resolved"]["sale_price"] only. As opening_bid it was read as the
+                # debt being foreclosed (equity payoff proxy, calc bid) and, on tax rows, as
+                # the tax owed (2026-12-23, York: a $1 deed price read as $1 of tax).
                 if isinstance(getattr(li, "raw", None), dict):
                     li.raw["acpass_resolved"] = {
                         k: v for k, v in r.items() if k != "detail_url"
