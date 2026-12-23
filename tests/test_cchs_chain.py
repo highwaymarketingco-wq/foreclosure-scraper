@@ -134,11 +134,29 @@ def test_chain_reports_walled_status_distinctly_from_not_found(monkeypatch):
     assert out["status"] == "walled"
 
 
+class _NoopClient:
+    """Stand-in for http_client.client(): _search_by_name_detailed() primes cookies/session
+    state with a few plain client().get() calls BEFORE it ever reaches _get_search_text() --
+    monkeypatching _get_search_text() alone leaves those real network calls live (caught once,
+    the hard way: the autouse live-socket-blocking fixture in conftest.py turned what used to be
+    a silent real request into a loud ConnectError here, 2026-12-22). This stub makes the priming
+    loop a no-op so the test actually exercises only what it claims to."""
+    async def __aenter__(self):
+        return self
+
+    async def __aexit__(self, *a):
+        return False
+
+    async def get(self, *a, **k):
+        return None
+
+
 def test_search_by_name_detailed_surfaces_the_wall_reason_cchswall_carried(monkeypatch):
     async def raises_wall(host, url, xhr, what):
         raise cchs.CchsWall(f"{host} {what}: HTTP 403")
 
     monkeypatch.setattr(cchs, "_get_search_text", raises_wall)
+    monkeypatch.setattr(cchs, "client", lambda *a, **k: _NoopClient())
     import asyncio as _asyncio
     docs, walled = _asyncio.run(cchs._search_by_name_detailed("NC", "Burke", "ANYBODY"))
     assert docs == []
@@ -153,6 +171,7 @@ def test_search_by_name_detailed_leaves_walled_none_on_a_genuine_other_failure(m
         raise TimeoutError("boom")
 
     monkeypatch.setattr(cchs, "_get_search_text", raises_timeout)
+    monkeypatch.setattr(cchs, "client", lambda *a, **k: _NoopClient())
     import asyncio as _asyncio
     docs, walled = _asyncio.run(cchs._search_by_name_detailed("NC", "Burke", "ANYBODY"))
     assert docs == []
