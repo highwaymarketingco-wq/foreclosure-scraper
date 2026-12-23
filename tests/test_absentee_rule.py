@@ -21,6 +21,9 @@ SAME_HOUSE = [  # (situs, mailing, property city, property zip)
     ("154 OSCAR LN A", "154 A OSCAR LN PICKENS SC 29671", None, None),
     ("1041 WEST CIR, GASTONIA, NC 28054", "1041 WEST CIRCLE", "Gastonia", None),
     ("61 HARWOOD RD", "61 HARWOOD RD BARNARDSVILLE NC 28709", None, None),
+    ("1065 LOCKMAN LN", "C/O ELIZABETH GARRISON 1065 LOCKMAN LANE LINCOLNTON NC 28092", None, None),
+    ("20891 S NC HWY 109", "20891 S NC HWY 109 DENTON NC 27239", None, None),
+    ("617 37TH AVE N", "617 37TH AVE N MYRTLE BEACH SC 29577", None, None),
     ("208 W POPLAR BRANCH DR MONCKS CORNER, SC 29461", "208W POPLAR BRANCH DR MONCKS CORNER, SC 29461", "MONCKS CORNER", "29461"),
     ("SPRINGSIDE        300 SPRINGSIDE CIR", "300 SPRINGSIDE CIR ANDERSON SC 29625", None, None),
 ]
@@ -33,6 +36,8 @@ ELSEWHERE = [
     ("20 RIDGE ST", "20 RIDGE TOP ACRES RD ASHEVILLE NC 28806", None, None),
     ("152 BLUE TICK LN", "152 BLUE TICK LANE GASTONIA NC 28052", "Dallas", "28034"),   # other city AND zip
     ("123 MAIN ST", "PO BOX 9 RALEIGH NC 27601", "Shelby", "28150"),                    # box in another city and zip
+    ("443 MAPLEWOOD RD MONCKS CORNER, SC 29461", "113LOU ROSE LN MONCKS CORNER, SC 29461", "MONCKS CORNER", "29461"),
+    ("12 CASCADE RAPIDS CT", "BEDROCK LAND FINANCE LLC 3200 CHERRY CREEK SOUTH DR DENVER CO 80209", None, None),
 ]
 UNKNOWN = [
     ("0 Three Hills DR", "4850 Three Hills Dr Winston Salem NC 27105", None, None),    # rule A
@@ -69,3 +74,8 @@ def test_po_box_is_recognised():
 def test_the_scorer_gives_unknown_no_bonus():
     # distress_score reads bool(om.get("absentee")): None and False both earn nothing.
     assert not bool(d("123 MAIN ST", "PO BOX 42 SHELBY NC"))
+
+
+def test_a_po_box_in_another_state_is_absentee():
+    assert d("3811 ELMO RD", "PO BOX 401624 LAS VEGAS NV 89140-1624", None, None, "NC") is True
+    assert d("3811 ELMO RD", "PO BOX 12 NEWTON NC 28658", None, None, "NC") is None

@@ -34,6 +34,7 @@ _ZIP = re.compile(r"\b(\d{5})(?:-?\d{4})?\b")
 def _tokens(text: str) -> list[str]:
     s = re.sub(r"[.,;]", " ", str(text or "").upper())
     s = re.sub(r"(?<=\d)(?=[A-Z]\b)", " ", s)          # '208W POPLAR' -> '208 W POPLAR'
+    s = re.sub(r"(?<=\d)(?=(?!(?:ST|ND|RD|TH)\b)[A-Z]{2,})", " ", s)   # '113LOU ROSE LN', not '37TH'
     return s.split()
 
 
@@ -55,6 +56,9 @@ def _parse(text: str, *, cut_city: bool) -> Optional[tuple[str, list[str], Optio
         if w in _SUFFIXES and name and nxt not in _SUFFIXES:      # 'SPRING COVE RD': RD is the suffix
             suffix = w
             i += 1
+            if w == "HWY" and nxt and nxt.isdigit():   # 'S NC HWY 109': the number is the road
+                name.append(nxt)
+                i += 1
             break
         if w in _DIR and not (nxt in _SUFFIXES and not name):
             i += 1
@@ -81,63 +85,81 @@ def _zip_and_city_differ(mailing, city, zip_code) -> tuple[Optional[bool], Optio
     return zd, cd
 
 
-def absentee_decision(prop_addr, mailing, city=None, zip_code=None) -> Optional[bool]:
-    """True / False / None as in the module docstring. `city` and `zip_code` are the
-    PROPERTY's, when the row has them."""
+_STATES = frozenset("AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC "
+                    "ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY".split())
+
+
+def mail_state_of(mailing) -> Optional[str]:
+    """The state a mailing line ends in ('... LAS VEGAS NV 89140-1624'), or None."""
+    m = re.search(r"\b([A-Z]{2})[ ,]*(?:\d{5}(?:-?\d{4})?)?\s*$", str(mailing or "").upper())
+    return m.group(1) if m and m.group(1) in _STATES else None
+
+
+def absentee_reason(prop_addr, mailing, city=None, zip_code=None, state=None) -> tuple[Optional[bool], str]:
+    """(decision, why). `city`, `zip_code` and `state` are the PROPERTY's, when the row has them."""
     if not prop_addr or not mailing:
-        return None
+        return None, "no mailing or no property address"
+    zd, cd = _zip_and_city_differ(mailing, city, zip_code)
     if _PO_BOX.search(str(mailing)):
         # A box says nothing about where the owner lives, unless it sits in another city AND
         # another zip than the property (both known): then the owner collects mail elsewhere.
-        bz, bc = _zip_and_city_differ(mailing, city, zip_code)
-        return True if (bz and bc) else None
+        if zd and cd:
+            return True, "PO box in another city and zip"
+        ms = mail_state_of(mailing)
+        if state and ms and ms != str(state).upper()[:2]:
+            return True, "PO box in another state"
+        return None, "PO box"
     p = _parse(prop_addr, cut_city=True)
-    m = _parse(mailing, cut_city=False)
+    m = None
+    if p is not None:
+        # The street line can follow a name ('C/O E GARRISON 1065 LOCKMAN LANE ...', 'BEDROCK LAND
+        # FINANCE LLC 3200 CHERRY CREEK ...'): read the mailing from the property's own house
+        # number. A mailing that never shows that number is another address.
+        mt = _tokens(mailing)
+        k = next((n for n, t in enumerate(mt) if t.isdigit() and str(int(t)) == p[0]), None)
+        if k is None:
+            return (True, "house number differs") if any(t.isdigit() for t in mt) else (None, "mailing has no number at all")
+        m = _parse(" ".join(mt[k:]), cut_city=False)
     if p is None:
         # A situs with a subdivision prefix ('SPRINGSIDE  300 SPRINGSIDE CIR', Anderson) has no
         # leading number: when every word of it is in the mailing it is the same house.
-        # Otherwise rule A: no real house number on the property, so unknown.
         pt, mt = _tokens(prop_addr), set(_tokens(mailing))
         if len(pt) >= 2 and any(t.isdigit() and int(t) for t in pt) and all(t in mt for t in pt):
-            return False
-        return None
+            return False, "every word of the situs is in the mailing"
+        return None, "property has no real house number"
     if m is None:
-        return None
-    if p[0] != m[0]:
-        return True
+        return None, "mailing street line cannot be read"
     pname, mname = p[1], m[1]
     # the mailing has no cut after a suffix-less street, so its name runs on into the city:
     # the property's name must be the START of it
     if mname[:len(pname)] != pname:
-        return True
+        return True, "street name differs"
     extra = mname[len(pname):]
     if p[2] and m[2] and p[2] != m[2] and not extra:
-        return None                       # same name, conflicting suffix: cannot decide
-    if p[2] and extra and not m[2]:
-        return True                       # 'OAK ST' against 'OAK HILL ...'
-    if p[2] and m[2] and extra:
-        return True                       # 'JEFFERSON DAVIS HWY' against 'JEFFERSON DAVIS OLD HWY'
+        return None, "same number and street name, suffix conflicts"
+    if p[2] and extra:
+        return True, "street name differs"          # 'OAK ST' against 'OAK HILL ...'
     if extra and m[2] and not p[2]:
-        return None                       # '100 OAK' against '100 OAK HILL RD': cannot decide
+        return None, "property street has no suffix and the mailing street is longer"
     if not extra and not m[3]:
-        return False                      # the mailing is the street line alone: nothing to compare
-    tail_text = " ".join(extra + m[3])
-    mzips = set(_ZIP.findall(str(mailing)))
-    pzip = (_ZIP.search(str(zip_code or "")) or [None])
-    pzip = pzip[0][:5] if pzip and pzip[0] else None
-    pcity = re.sub(r"[^A-Z ]", "", str(city or "").upper()).strip()
-    mtext = re.sub(r"[^A-Z ]", " ", str(mailing).upper())
-    zip_cmp = (pzip in mzips) if (pzip and mzips) else None
-    city_cmp = (re.search(r"\b%s\b" % re.escape(pcity), mtext) is not None) if pcity else None
-    if zip_cmp or city_cmp:
-        return False
-    if zip_cmp is None and city_cmp is None:
+        return False, "same street line, mailing gives no city or zip"
+    if zd is False or cd is False:
+        return False, "same street line, city or zip agrees"
+    if zd is None and cd is None:
         # the property gives neither: not absentee when what follows the street is only a
         # city, state and zip (no second address on the line)
-        return False if not re.search(r"\d", _ZIP.sub("", tail_text)) else None
-    if zip_cmp is False and city_cmp is False:
-        return True
-    return None                           # one differs, the other is missing
+        tail_text = _ZIP.sub("", " ".join(extra + m[3]))
+        if re.search(r"\d", tail_text):
+            return None, "same street line, then a second address"
+        return False, "same street line, then only a city, state and zip"
+    if zd and cd:
+        return True, "same street line in another city and zip"
+    return None, "same street line; one of city or zip differs and the other is missing"
+
+
+def absentee_decision(prop_addr, mailing, city=None, zip_code=None, state=None) -> Optional[bool]:
+    """True / False / None as in the module docstring."""
+    return absentee_reason(prop_addr, mailing, city, zip_code, state)[0]
 
 
 def is_po_box(mailing) -> bool:

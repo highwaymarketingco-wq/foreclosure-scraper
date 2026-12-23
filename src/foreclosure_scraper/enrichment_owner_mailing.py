@@ -586,7 +586,8 @@ def owner_of_record_differs(tax_owner: Optional[str], record_owner: Optional[str
 
 
 def _is_absentee(prop_addr: Optional[str], mailing: Optional[str],
-                 city: Optional[str] = None, zip_code: Optional[str] = None) -> Optional[bool]:
+                 city: Optional[str] = None, zip_code: Optional[str] = None,
+                 state: Optional[str] = None) -> Optional[bool]:
     """Does the owner mail from somewhere other than the property? True / False / None.
 
     prop_addr is the GIS situs when available, else the listing's own street address. None
@@ -596,7 +597,7 @@ def _is_absentee(prop_addr: Optional[str], mailing: Optional[str],
     the property's city or zip when the row has one. It replaced a substring / word-subset
     test that read '1407 DOGWOOD ROAD' against '1407 DOGWOOD RD WEST COLUMBIA SC' as absentee."""
     from .absentee_rule import absentee_decision
-    return absentee_decision(prop_addr, mailing, city, zip_code)
+    return absentee_decision(prop_addr, mailing, city, zip_code, state)
 
 
 def _join(attrs: dict, fields: list[str], *, dedupe: bool = False) -> str:
@@ -1156,7 +1157,7 @@ def _build_result(li: Listing, spec: dict, attrs: dict) -> Optional[dict]:
     matched_via = attrs.get("_matched_via") if isinstance(attrs, dict) else None
     return {"owner": owner or None, "mailing": mailing or None, "situs": situs,
             "parcel_id": parcel, "mail_state": mail_state or None,
-            "absentee": _is_absentee(prop_addr, mailing, getattr(li, "city", None), getattr(li, "zip_code", None)),
+            "absentee": _is_absentee(prop_addr, mailing, getattr(li, "city", None), getattr(li, "zip_code", None), getattr(li, "state", None)),
             "out_of_state": bool(mail_state and li.state and mail_state != li.state),
             "source": spec.get("source_label", "county_gis"),
             # Which field actually resolved the match (spec["parcel"], spec["alt_parcel"],
@@ -1231,7 +1232,7 @@ def _from_bulk_roll(li: Listing) -> Optional[dict]:
     return {"owner": owner, "mailing": mailing, "situs": situs,
             "parcel_id": rec.get("parcel_raw") or rec.get("parcel_key") or None,
             "mail_state": mail_state,
-            "absentee": _is_absentee(prop_addr, mailing, getattr(li, "city", None), getattr(li, "zip_code", None)),
+            "absentee": _is_absentee(prop_addr, mailing, getattr(li, "city", None), getattr(li, "zip_code", None), getattr(li, "state", None)),
             "out_of_state": bool(mail_state and li.state and mail_state != li.state),
             "source": "sc_assessor_roll",
             "_specs": specs, "_value": rec.get("market_value"), "_distress": distress}
