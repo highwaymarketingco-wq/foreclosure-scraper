@@ -107,3 +107,4 @@ tmp/
 docs/handoff/greenwood_corebtpay_scrape_cache.json
 scripts/laptop_fetch_round*.json
 scripts/laptop_fetch_output_round*.json
+docs/listings_detail.json.gz
