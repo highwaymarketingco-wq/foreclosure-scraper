@@ -8,12 +8,12 @@
   "unconfirmed": 42,
   "wall": 0
  },
- "generated_at": "2026-12-23T02:37:14Z",
+ "generated_at": "2026-12-23T03:07:30Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-23T02:37:13Z",
+  "at": "2026-12-23T03:07:29Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
@@ -25,12 +25,12 @@
    },
    "requests": {
     "devsvcs.gastonianc.gov": 224,
-    "gis.berkeleycountysc.gov": 23,
-    "gis.gastoncountync.gov": 68,
+    "gis.berkeleycountysc.gov": 18,
+    "gis.gastoncountync.gov": 50,
     "gis.lincolncountync.gov": 1,
-    "gis.sumter-sc.com": 8,
+    "gis.sumter-sc.com": 51,
     "gisweb.hendersoncountync.gov": 1,
-    "portal-nc.tylertech.cloud": 31,
+    "portal-nc.tylertech.cloud": 43,
     "roster:74.218.167.200": 1,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
@@ -44,18 +44,21 @@
     "roster:morgantonpdnc.policetocitizen.com": 1,
     "roster:oconee-so-sc.zuercherportal.com": 1,
     "roster:onlineservices.cabarruscounty.us": 1,
+    "roster:p2c.lincolnsheriff.org": 1,
     "roster:pickens-so-sc.zuercherportal.com": 1,
     "roster:rowancountync.policetocitizen.com": 1,
+    "roster:tepsweb.cityofgastonia.com": 1,
     "roster:union-so-sc.zuercherportal.com": 1,
-    "services1.arcgis.com": 101,
-    "www.courtlistener.com": 3
+    "roster:www.fcso.org": 1,
+    "services1.arcgis.com": 50,
+    "www.courtlistener.com": 2
    }
   },
   "result": {
    "checked": 50,
    "unconfirmed": 50
   },
-  "seconds": 1120,
+  "seconds": 1122,
   "selection": {
    "applies": 5652,
    "due_new": 40,
@@ -78,14 +81,14 @@
    "bytes": 6664544,
    "file": "000.json",
    "rows": 5870,
-   "sha256": "a5514561bab5206fa680a3b8b4e3eaa0bf8891f331316753d1914e98fcccb378"
+   "sha256": "6b5c01bafc163209283720547a38ed56ee7cf3b9e22baa2d045861289d08f2a7"
   },
   {
    "bucket": 1,
    "bytes": 6965487,
    "file": "001.json",
    "rows": 6117,
-   "sha256": "32c444967777a7bf934b3bec29894260ef946937384b675b63c17a73b09354bb"
+   "sha256": "e31a9b96480136b9d7e7a60aa85d70174cbf1bcd07a01718b1387e1d932685e6"
   }
  ],
  "signal": "code_enforcement",
