@@ -71,6 +71,7 @@ takes the new branch.
 """
 from __future__ import annotations
 
+import asyncio
 import html
 import re
 from dataclasses import dataclass, field
@@ -673,3 +674,55 @@ async def sweep_loss_instruments(state: str, county: str, from_date: date, to_da
         res.problems.append(f"sweep aborted: {type(exc).__name__}: {str(exc)[:160]}")
     res.instruments = list({d.doc_key: d for d in res.instruments}.values())
     return res
+
+
+# ------------------------------------------------------------------------------------------------
+# chain() -- Burke/Cleveland deed chain, built on the shared nc_chain engine (owner directive
+# 2026-12-23; code only, no live request made while writing or testing this -- the live 10-row
+# trial is reserved for Hermes, see rod/strict_binding.py and the Columbus trial that prompted
+# the directive). Registers into enrichment_generic_rod.CHAIN_ONLY_CONFIG the same way every
+# other NC platform's chain() does, OFF by default until that live trial clears it.
+#
+# KNOWN LIMITATION: search_by_name() (above) catches every failure internally, CchsWall included,
+# and returns [] either way -- there is no way, from this public interface alone, to tell "the
+# host is walled" from "this owner has no recorded documents here." chain() below therefore
+# always reports SearchResult(status="ok", ...); a wall shows up as an ordinary "not_found"
+# result, not as "walled". A caller that needs the distinction (to stop a loop on a wall rather
+# than quietly treating every lead as a true miss) will need a lower-level integration against
+# _cchs_fetch()/CchsWall directly -- left as a follow-up rather than built here, since verifying
+# that path needs either a live wall response or a carefully constructed fixture, and the
+# correctness bar for "stops on a wall" deserves real verification, not a guess.
+# ------------------------------------------------------------------------------------------------
+
+def _rod_doc_to_index_record(doc: "RodDoc"):
+    from datetime import datetime as _dt
+    from .nc_chain import IndexRecord
+    recorded = doc.recorded_date.strftime("%Y-%m-%d") if isinstance(doc.recorded_date, _dt) else None
+    grantors = list(doc.raw.get("grantors") or ([doc.grantor] if doc.grantor else []))
+    grantees = list(doc.raw.get("grantees") or ([doc.grantee] if doc.grantee else []))
+    return IndexRecord(
+        recorded=recorded, book=doc.book, page=doc.page, instrument_no=doc.instrument_no,
+        doc_type=doc.doc_type or "", description=doc.notes, grantors=grantors, grantees=grantees,
+    )
+
+
+def chain(county: str, owner_name: str | None, *, state: str = "NC", depth: int = 3) -> dict:
+    from .nc_chain import OwnerName, SearchResult, build_chain
+
+    if (state or "").upper() != "NC" or (state, county) not in CCHS_COUNTIES:
+        return {"state": state, "county": county, "platform": "cchs", "status": "error",
+                "reason": f"{county}, {state} is not a cchs county"}
+
+    def search(owner: "OwnerName", side: str, thru: str | None) -> "SearchResult":
+        try:
+            docs = asyncio.run(search_by_name(state, county, owner.label or owner.last, max_docs=80))
+        except RuntimeError:
+            # a running event loop already owns this thread (shouldn't happen: the orchestrator
+            # dispatches chain() via asyncio.to_thread specifically so this thread has none) --
+            # fail closed to "error" rather than deadlock or silently return nothing.
+            return SearchResult(status="error", reason="chain() called from a thread with an active event loop")
+        records = [_rod_doc_to_index_record(d) for d in docs]
+        return SearchResult(records=records, status="ok", truncated=len(docs) >= 80)
+
+    return build_chain(platform="cchs", state="NC", county=county, owner_name=owner_name,
+                       search=search, depth=depth, source_url=search_url(state, county) or "")

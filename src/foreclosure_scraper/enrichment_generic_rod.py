@@ -105,6 +105,13 @@ ROD_CONFIG = {
 CHAIN_ONLY_CONFIG = {
     ("NC", "Buncombe"):      ("nc_cott_v4", "FORECLOSURE_NC_COTT_ROD", "0"),
     ("NC", "Polk"):          ("nc_cott_v4", "FORECLOSURE_NC_COTT_ROD", "0"),
+    # Courthouse Computer Systems (rod/cchs.py), code-only as of 2026-12-23: search_by_name()
+    # already runs live against these two counties (enrichment_cchs_rod.py, raw['rod']), but
+    # chain() (raw['rod_chain'], ownership-history walk) is new and untested live -- OFF until
+    # Hermes's reserved 10-row trial clears it (owner directive: this vendor's client-
+    # impersonation tier gets the same live-trial handling as the prior "Orange" lookup).
+    ("NC", "Burke"):         ("cchs", "FORECLOSURE_CCHS_CHAIN_ROD", "0"),
+    ("NC", "Cleveland"):     ("cchs", "FORECLOSURE_CCHS_CHAIN_ROD", "0"),
 }
 
 # SC platform adapters (2026-10-07; see docs/county_records/sc_rod_platform_clusters.md). Same
