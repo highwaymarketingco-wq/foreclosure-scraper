@@ -1,0 +1,9 @@
+# Proposal: a "repeat late payer" fact (not built)
+
+Status: proposal only, 2026-12-23. Nothing in the code implements this. It needs the owner's decision before any work.
+
+**What it would be.** The tax verifier returns "stale" when a county bill we listed as unpaid is now shown paid, and the payment came after the due date. Today that verdict removes the tax signal and nothing else is kept. The proposal is to keep one small fact on the parcel: how many separate tax years ended this way. A parcel where the owner paid late in two or more different years would be marked "repeat late payer". It would be a supporting fact shown on the row, the same standing as demolition or a prison match: it would not score on its own, would not count as a tax signal, and could never complete a HOT stack, because the debt it describes is paid. Its use is for a caller deciding whom to ring first among rows that already qualify for another reason.
+
+**Why it is only a proposal.** Three things are unsettled. First, the lead rules count completed delinquent years that are still owed (North Carolina) or the stage a parcel has reached (South Carolina); a paid year is neither, so this is a new kind of fact and the owner should say whether it belongs on the board at all. Second, the ledger keeps the latest verdict for each parcel and signal, not one per tax year, so counting years needs either a change to what the verifier stores or a second read of each county bill history; that cost has not been measured. Third, of 10 "stale" verdicts read by hand on 2026-12-23, all 10 were genuine late payments, but none was checked for a second late year, so how many parcels would qualify is unknown.
+
+**If the owner says yes, the first step** is a count, not code: read the bill history for a sample of 200 parcels with a "stale" verdict and report how many show two or more late years.
