@@ -1,8 +1,9 @@
 """Tests for rod/cchs.py's chain() (owner directive 2026-12-23: Burke/Cleveland deed-chain
 wrapper, code only -- no live request against the real site is made anywhere in this file or
-in building chain() itself; every search_by_name() call here is monkeypatched to a stub that
-returns hand-built RodDoc fixtures, never touching the network. The actual 10-row live trial is
-reserved for Hermes."""
+in building chain() itself; every _search_by_name_detailed()/_get_search_text() call here is
+monkeypatched to a stub that returns hand-built RodDoc fixtures or a synthetic CchsWall, never
+touching the network. The actual 10-row live trial is reserved for Hermes. Phase E item 5
+(2026-12-23) added the walled-vs-empty distinction tests below, also code+tests only."""
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -46,9 +47,9 @@ def test_no_owner_name_short_circuits(monkeypatch):
 
     async def stub(*a, **k):
         called.append(a)
-        return []
+        return [], None
 
-    monkeypatch.setattr(cchs, "search_by_name", stub)
+    monkeypatch.setattr(cchs, "_search_by_name_detailed", stub)
     out = cchs.chain("Burke", "", state="NC")
     assert out["status"] == "no_owner_name"
     assert called == []  # build_chain() never searches when there's no parseable owner
@@ -56,9 +57,9 @@ def test_no_owner_name_short_circuits(monkeypatch):
 
 def test_zero_records_found_is_not_found(monkeypatch):
     async def stub(state, county, name, max_docs=80):
-        return []
+        return [], None
 
-    monkeypatch.setattr(cchs, "search_by_name", stub)
+    monkeypatch.setattr(cchs, "_search_by_name_detailed", stub)
     out = cchs.chain("Burke", "NOBODY HERE", state="NC")
     assert out["status"] == "not_found"
     assert out["platform"] == "cchs"
@@ -70,12 +71,12 @@ def test_deed_into_owner_found_is_ok_with_prior_instrument(monkeypatch):
     async def stub(state, county, name, max_docs=80):
         last = (name or "").replace(",", "").split()[0] if name else ""
         if last == "SMITH":
-            return [_doc("DEED", "2024-03-15", "1200", "450", "JONES MARY", "SMITH JOHN")]
+            return [_doc("DEED", "2024-03-15", "1200", "450", "JONES MARY", "SMITH JOHN")], None
         if last == "JONES":
-            return [_doc("DEED", "2015-06-01", "900", "100", "WILLIAMS OLD OWNER", "JONES MARY")]
-        return []
+            return [_doc("DEED", "2015-06-01", "900", "100", "WILLIAMS OLD OWNER", "JONES MARY")], None
+        return [], None
 
-    monkeypatch.setattr(cchs, "search_by_name", stub)
+    monkeypatch.setattr(cchs, "_search_by_name_detailed", stub)
     out = cchs.chain("Burke", "SMITH JOHN", state="NC", depth=3)
     assert out["status"] == "ok"
     assert out["platform"] == "cchs"
@@ -105,13 +106,54 @@ def test_gate_accepts_when_description_corroborates():
     assert reason == "strict_name_and_description"
 
 
-def test_search_by_name_internal_failure_surfaces_as_empty_not_a_crash(monkeypatch):
-    """Documents the known limitation (see cchs.py's chain() docstring): search_by_name()
-    swallows CchsWall and every other exception internally and returns [] -- chain() cannot
-    distinguish a wall from a true zero-record search through this interface."""
-    async def stub(state, county, name, max_docs=80):
-        return []  # what search_by_name() actually returns on a CchsWall today
+def test_search_by_name_still_swallows_a_wall_to_empty_for_every_OTHER_caller(monkeypatch):
+    """search_by_name()'s own public contract is deliberately unchanged (enrichment_cchs_rod.py,
+    rod/enrich.py's generic dispatch, and this module's own __main__ block all call it directly
+    and expect a plain list, never an exception or a tuple) -- it still swallows a CchsWall to []
+    exactly like every other failure. Only chain() (via _search_by_name_detailed(), tested
+    below) gets the distinction. Mocks CchsWall being raised from inside the real fetch path,
+    not the network itself."""
+    async def raises_wall(host, url, xhr, what):
+        raise cchs.CchsWall(f"{host} {what}: HTTP 403")
 
-    monkeypatch.setattr(cchs, "search_by_name", stub)
+    monkeypatch.setattr(cchs, "_get_search_text", raises_wall)
+    import asyncio as _asyncio
+    docs = _asyncio.run(cchs.search_by_name("NC", "Burke", "ANYBODY"))
+    assert docs == []
+
+
+def test_chain_reports_walled_status_distinctly_from_not_found(monkeypatch):
+    """Phase E item 5 (owner directive 2026-12-23): chain() must tell a wall apart from a
+    genuine zero-record search. Fixed by routing chain()'s search() through
+    _search_by_name_detailed() instead of the public search_by_name()."""
+    async def stub(state, county, name, max_docs=80):
+        return [], "us5.courthousecomputersystems.com search_by_name county=Cleveland: HTTP 403"
+
+    monkeypatch.setattr(cchs, "_search_by_name_detailed", stub)
     out = cchs.chain("Cleveland", "ANYBODY", state="NC")
-    assert out["status"] == "not_found"  # NOT "walled" -- the gap is real, not a test bug
+    assert out["status"] == "walled"
+
+
+def test_search_by_name_detailed_surfaces_the_wall_reason_cchswall_carried(monkeypatch):
+    async def raises_wall(host, url, xhr, what):
+        raise cchs.CchsWall(f"{host} {what}: HTTP 403")
+
+    monkeypatch.setattr(cchs, "_get_search_text", raises_wall)
+    import asyncio as _asyncio
+    docs, walled = _asyncio.run(cchs._search_by_name_detailed("NC", "Burke", "ANYBODY"))
+    assert docs == []
+    assert walled is not None and "403" in walled
+
+
+def test_search_by_name_detailed_leaves_walled_none_on_a_genuine_other_failure(monkeypatch):
+    """A network blip, a parse miss, or any non-wall exception must still come back as
+    ([], None) -- only a CchsWall sets the second element, so chain() doesn't mistake an
+    ordinary transient failure for a wall worth stopping a loop over."""
+    async def raises_timeout(host, url, xhr, what):
+        raise TimeoutError("boom")
+
+    monkeypatch.setattr(cchs, "_get_search_text", raises_timeout)
+    import asyncio as _asyncio
+    docs, walled = _asyncio.run(cchs._search_by_name_detailed("NC", "Burke", "ANYBODY"))
+    assert docs == []
+    assert walled is None

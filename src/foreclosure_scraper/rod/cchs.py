@@ -357,39 +357,59 @@ async def discover_recent_sold_recordings(state: str, county: str, days_back: in
     return out[:max_docs]
 
 
-async def search_by_name(state: str, county: str, name: str, max_docs: int = 50) -> list[RodDoc]:
-    """All recorded docs for a grantor/grantee name (lien-stack / payoff tracing)."""
+async def _search_by_name_detailed(state: str, county: str, name: str,
+                                    max_docs: int = 50) -> tuple[list[RodDoc], str | None]:
+    """Core of search_by_name(), returning (docs, walled_reason). walled_reason is None on a
+    genuine empty/successful search and set to _wall_reason()'s text when the host itself
+    blocked the request (CchsWall) -- the distinction search_by_name() itself has always
+    thrown away (owner directive 2026-12-23, Phase E item 5: chain()'s own docstring used to
+    document this as a known limitation). Uses _get_search_text (the same wall-detecting
+    wrapper _cchs_fetch() uses) instead of the bare _search_or_post() the old implementation
+    called directly, so this path gets the identical plain/curl-cffi-impersonate escalation
+    and soft-200-challenge check, not a second, divergent copy of that logic."""
     cfg = CCHS_COUNTIES.get((state, county))
     if not cfg or not name:
-        return []
+        return [], None
     host, app, root = cfg
+    hostname = f"{host}.courthousecomputersystems.com"
     base = _base(host, app)
     xhr = {**_UA, "X-Requested-With": "XMLHttpRequest", "Referer": f"{base}/realestatesearch.asp"}
     last = name.strip().split()[0] if name.strip() else ""
     try:
         async with client(timeout=40.0, headers=_UA) as c:
-            for u in (f"https://{host}.courthousecomputersystems.com/{root}/",
+            for u in (f"https://{hostname}/{root}/",
                       f"{base}/application.asp?resize=true", f"{base}/realestatesearch.asp"):
                 await c.get(u, follow_redirects=True)
         q = {"cmd": "search", "last": last, "given": "", "searchtype": 1, "indextype": 1,
              "codetype": 0, "fromdate": "", "todate": "", "instrumenttypes": "",
              "resultstype": 1, "maxrecordcount": max_docs, "sortorder": 1,
              "sortfield": "docno", "rangetype": "name"}
-        # See _cchs_fetch: plain-first, auto-escalate (tier the host blocks flips
-        # between runs — see module docstring); _search_or_post also retries a
-        # plain HTTP 405 (us4's 2026-11-06 verb restriction) via POST.
-        search_text = await _search_or_post(f"{base}/SearchService.asp?{urlencode(q)}", xhr)
+        search_text = await _get_search_text(
+            hostname, f"{base}/SearchService.asp?{urlencode(q)}", xhr, f"search_by_name county={county}")
         m = re.search(r"<recordcount>(\d+)</recordcount>", search_text, re.I)
         count = int(m.group(1)) if m else 0
         if count <= 0:
-            return []
-        getall_text = await _search_or_post(
-            f"{base}/SearchService.asp?cmd=getall&start=0&offset={min(count, max_docs)}", xhr)
-        return _parse_rows(getall_text, state, county, sold=False)[:max_docs]
+            return [], None
+        getall_text = await _get_search_text(
+            hostname, f"{base}/SearchService.asp?cmd=getall&start=0&offset={min(count, max_docs)}",
+            xhr, f"search_by_name getall county={county}")
+        return _parse_rows(getall_text, state, county, sold=False)[:max_docs], None
+    except CchsWall as wall:
+        log.warning("cchs.search_by_name_walled", host=host, county=county, reason=str(wall))
+        return [], str(wall)
     except Exception as exc:  # noqa: BLE001
         log.warning("cchs.search_by_name_failed", host=host, county=county,
                     error=f"{type(exc).__name__}: {str(exc)[:160]}")
-        return []
+        return [], None
+
+
+async def search_by_name(state: str, county: str, name: str, max_docs: int = 50) -> list[RodDoc]:
+    """All recorded docs for a grantor/grantee name (lien-stack / payoff tracing). Unchanged
+    public contract: swallows a wall the same as every other failure, returning []. A caller
+    that needs to tell a wall apart from a genuine empty result (chain() below, for one) calls
+    _search_by_name_detailed() directly instead."""
+    docs, _walled = await _search_by_name_detailed(state, county, name, max_docs)
+    return docs
 
 
 # --------------------------------------------------------------------------- #
@@ -683,15 +703,11 @@ async def sweep_loss_instruments(state: str, county: str, from_date: date, to_da
 # the directive). Registers into enrichment_generic_rod.CHAIN_ONLY_CONFIG the same way every
 # other NC platform's chain() does, OFF by default until that live trial clears it.
 #
-# KNOWN LIMITATION: search_by_name() (above) catches every failure internally, CchsWall included,
-# and returns [] either way -- there is no way, from this public interface alone, to tell "the
-# host is walled" from "this owner has no recorded documents here." chain() below therefore
-# always reports SearchResult(status="ok", ...); a wall shows up as an ordinary "not_found"
-# result, not as "walled". A caller that needs the distinction (to stop a loop on a wall rather
-# than quietly treating every lead as a true miss) will need a lower-level integration against
-# _cchs_fetch()/CchsWall directly -- left as a follow-up rather than built here, since verifying
-# that path needs either a live wall response or a carefully constructed fixture, and the
-# correctness bar for "stops on a wall" deserves real verification, not a guess.
+# FIXED 2026-12-23 (Phase E item 5, code+tests only, no live request): chain() now calls
+# _search_by_name_detailed() directly instead of the public search_by_name(), so a CchsWall
+# surfaces as SearchResult(status="walled", ...) rather than an indistinguishable "not_found" --
+# a caller (a Columbus-style strict-binding loop, for instance) can now stop on a wall instead
+# of quietly treating every lead on a walled host as a true miss.
 # ------------------------------------------------------------------------------------------------
 
 def _rod_doc_to_index_record(doc: "RodDoc"):
@@ -715,12 +731,15 @@ def chain(county: str, owner_name: str | None, *, state: str = "NC", depth: int 
 
     def search(owner: "OwnerName", side: str, thru: str | None) -> "SearchResult":
         try:
-            docs = asyncio.run(search_by_name(state, county, owner.label or owner.last, max_docs=80))
+            docs, walled = asyncio.run(
+                _search_by_name_detailed(state, county, owner.label or owner.last, max_docs=80))
         except RuntimeError:
             # a running event loop already owns this thread (shouldn't happen: the orchestrator
             # dispatches chain() via asyncio.to_thread specifically so this thread has none) --
             # fail closed to "error" rather than deadlock or silently return nothing.
             return SearchResult(status="error", reason="chain() called from a thread with an active event loop")
+        if walled:
+            return SearchResult(status="walled", reason=walled)
         records = [_rod_doc_to_index_record(d) for d in docs]
         return SearchResult(records=records, status="ok", truncated=len(docs) >= 80)
 

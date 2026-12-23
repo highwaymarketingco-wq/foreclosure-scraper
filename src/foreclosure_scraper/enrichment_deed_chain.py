@@ -136,8 +136,15 @@ def _is_distress_sale(price: Optional[float], doc_type: str = "") -> bool:
     return False
 
 
-def _collect_records(li: Listing, fallback_point: bool = False) -> list[dict]:
-    """Gather all sale/deed records from every source on this listing.
+def _collect_records(li: Listing, fallback_point: bool = False) -> tuple[list[dict], list[dict]]:
+    """Gather all sale/deed records from every source on this listing. Returns (records,
+    candidates): `records` is what the chain is actually built from; `candidates` is name- or
+    case-matched material this function found but would not trust unconfirmed -- rod_docs and
+    relationship_signal entries (no binding concept exists for either), and rod_chain entries
+    whose own binding isn't book_page or sale_date. Candidates never enter the chain or
+    acquisition_date; the caller stores them on raw['deed_chain_candidates'] for a human or a
+    later enrichment pass to review, never the board's own chain fields. Owner directive
+    2026-12-23, following the 44%/397-row namesake-mismatch findings (rod/strict_binding.py).
 
     `fallback_point`: this row has no parcel id and no house-numbered address of its own, and its
     point is a flagged geocoder fallback (block_binding.imprecise_point() and not own_location()) --
@@ -149,9 +156,11 @@ def _collect_records(li: Listing, fallback_point: bool = False) -> list[dict]:
     withdraw_fallback_parcel) or by a source this module alone cannot re-check. Folding them into
     THIS row's own deed chain (audit 2026-10-18, block-binding-family-deed-sale) presents a
     stranger's sale as this row's acquisition history. rod_docs, rod_chain and relationship_signal
-    are matched by owner NAME or case, not by point, and stay regardless."""
+    are matched by owner NAME or case, not by point, and stay regardless (subject to the binding
+    gate above)."""
     raw = li.raw if isinstance(li.raw, dict) else {}
     records: list[dict] = []
+    candidates: list[dict] = []
 
     # 1. assessor_card.sales — richest source, has grantor + price + book/page
     ac = None if fallback_point else raw.get("assessor_card")
@@ -197,7 +206,10 @@ def _collect_records(li: Listing, fallback_point: bool = False) -> list[dict]:
                 "source": "gis.last_sale",
             })
 
-    # 4. rod_docs — ROD name-index documents
+    # 4. rod_docs — ROD name-index documents. No binding concept exists for this source (it
+    # predates rod_chain's binding tiers and is never cross-checked against the parcel's own
+    # gis/county record) -- every entry is unconfirmed by definition, so it always goes to
+    # candidates, never the chain.
     rod = raw.get("rod_docs")
     if isinstance(rod, list):
         for d in rod:
@@ -231,7 +243,7 @@ def _collect_records(li: Listing, fallback_point: bool = False) -> list[dict]:
                         "grantee": d.get("grantee"),
                         "grantors": draw.get("grantors"),
                     })
-                records.append(rec)
+                candidates.append(rec)
 
     # 6. county_deed_ref — NC OneMap deed-ref field (book/page/date, no price or parties).
     # Parcel-matched (looked up by parno), like gis.last_sale, so withheld at a fallback point.
@@ -250,8 +262,17 @@ def _collect_records(li: Listing, fallback_point: bool = False) -> list[dict]:
     # LISTS (unlike rod_docs' singular grantor/grantee); join them for the singular field
     # _summarize() keys its prior_owner lookup on, and keep the list too since _summarize() also
     # reads a plural "grantors" when building a distress_transfers entry.
+    #
+    # BINDING GATE (owner directive 2026-12-23): this chain's own raw['rod_chain']['binding']
+    # (set by enrichment_rod_chain.bind_chain()) says whether its last_deed is confirmed against
+    # the row's own gis/county record (book_page/sale_date) or found by name alone (name_only) --
+    # a board-wide hand-read found 46.9% (186/397) of name_only matches were a different person's
+    # deed. One binding status covers the whole chain (last_deed + prior_instruments, since the
+    # walk back is the SAME name-matched search), so it gates every entry from this source
+    # together: book_page/sale_date -> records, everything else -> candidates.
     rc = raw.get("rod_chain")
     if isinstance(rc, dict) and rc.get("status") == "ok":
+        rc_bound = (rc.get("binding") or {}).get("status") in ("book_page", "sale_date")
         rc_entries = []
         last_deed = rc.get("last_deed")
         if isinstance(last_deed, dict):
@@ -262,7 +283,7 @@ def _collect_records(li: Listing, fallback_point: bool = False) -> list[dict]:
         for e in rc_entries:
             grantors = e.get("grantors") if isinstance(e.get("grantors"), list) else None
             grantees = e.get("grantees") if isinstance(e.get("grantees"), list) else None
-            records.append({
+            rec = {
                 "date": _parse_date(e.get("recorded")),
                 "book": e.get("book"),
                 "page": e.get("page"),
@@ -271,15 +292,18 @@ def _collect_records(li: Listing, fallback_point: bool = False) -> list[dict]:
                 "grantee": "; ".join(grantees) if grantees else None,
                 "grantors": grantors,
                 "source": "rod_chain",
-            })
+            }
+            (records if rc_bound else candidates).append(rec)
 
     # 5. relationship_signal — probate/divorce deed patterns. Matched by case/person, not by
     # point, so it stays on a fallback-point row -- but only when it actually says something
     # (a signal with every field empty was only ever noise inflating chain_length to 1 with
-    # nothing in it; audit 2026-10-18, block-binding-family-deed-sale).
+    # nothing in it; audit 2026-10-18, block-binding-family-deed-sale). No binding concept exists
+    # for this source either (matched by case/person, never cross-checked against a deed) --
+    # always a candidate, never the chain (owner directive 2026-12-23).
     rs = raw.get("relationship_signal")
     if isinstance(rs, dict) and any(rs.get(f) for f in ("date", "signal", "grantor", "grantee")):
-        records.append({
+        candidates.append({
             "date": _parse_date(rs.get("date")),
             "doc_type": rs.get("signal"),
             "grantor": rs.get("grantor"),
@@ -287,7 +311,7 @@ def _collect_records(li: Listing, fallback_point: bool = False) -> list[dict]:
             "source": "relationship_signal",
         })
 
-    return records
+    return records, candidates
 
 
 def _build_chain(records: list[dict]) -> list[dict]:
@@ -444,12 +468,18 @@ def enrich_deed_chain(listings: Iterable[Listing], *, shared_pts: Optional[set] 
         fallback = imprecise_point(li, shared_pts) and not own_location(li)
         if fallback:
             skipped_fallback_point += 1
-        records = _collect_records(li, fallback)
+        records, candidates = _collect_records(li, fallback)
+        if isinstance(li.raw, dict):
+            if candidates:
+                li.raw["deed_chain_candidates"] = candidates
+            else:
+                li.raw.pop("deed_chain_candidates", None)
         if not records:
             # a stale deed_chain already on this row (built before this row's point was flagged
             # a fallback, or before this guard existed) is nothing but the shared point's OTHER
-            # parcel's history -- rod_docs/relationship_signal would have kept `records` non-empty
-            # if there were a real, name-matched basis for a chain.
+            # parcel's history -- a real name-matched basis for a chain would have landed in
+            # `candidates` above (bound entries only reach `records`), confirming there's nothing
+            # confirmed to build from either way.
             if fallback and isinstance(li.raw, dict) and li.raw.pop("deed_chain", None) is not None:
                 cleared_fallback_point += 1
             continue

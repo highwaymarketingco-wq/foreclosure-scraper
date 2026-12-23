@@ -42,11 +42,16 @@ def test_a_real_parcel_still_gets_its_own_deed_chain():
     assert li.raw["deed_chain"]["summary"]["chain_length"] == 1
 
 
-def test_name_matched_sources_still_build_a_chain_at_a_fallback_point():
+def test_name_matched_sources_still_surface_at_a_fallback_point_as_a_candidate():
+    # relationship_signal has no binding concept (owner directive 2026-12-23) and never
+    # enters the stored chain regardless of fallback_point -- it is still not dropped
+    # entirely by the fallback-point filter the way county_sales/gis.last_sale are, since
+    # it is name/case-matched rather than point-matched; it lands in deed_chain_candidates.
     li = _li(raw={"relationship_signal": {"date": "2024-05-01", "signal": "divorce_deed",
                                           "grantor": "ALPHA ANN", "grantee": "ALPHA BOB"}})
     enrich_deed_chain([li])
-    assert li.raw["deed_chain"]["summary"]["chain_length"] == 1
+    assert "deed_chain" not in li.raw
+    assert li.raw["deed_chain_candidates"][0]["source"] == "relationship_signal"
 
 
 def test_an_all_null_relationship_signal_builds_no_junk_record():
