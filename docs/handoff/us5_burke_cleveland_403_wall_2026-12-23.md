@@ -37,3 +37,13 @@ cookies, headers and body signature only. No lookups. Prior quiet period: 3h20m.
    SearchService.asp XHR. That is a browser/challenge-defeat step and was NOT attempted here.
 3. Open question to settle before building: which client tier t_4f8161ac used. A single impersonated GET of burkenc/realestatesearch.asp
    (after a landing GET for cookies) from VM3 would separate "fingerprint" from "IP/path rule". Not done, budget was 6.
+
+## Follow-up t_4f22089f (2026-12-23 07:11-07:20 UTC): fingerprint vs structural SETTLED -> structural
+Orange loop config (curl_cffi impersonate=chrome, one Session, GET root -> application.asp?resize=true -> realestatesearch.asp), from VM3, Burke:
+1. VM3 direct: root 200; application.asp 403 Cloudflare "Attention Required" block page.
+2. VM3 via DataImpulse proxy (us): root 200; application.asp 403, this time a "Just a moment" managed challenge.
+3. VM3 patchright (headless chromium, same proxy): landing already "Attention Required", application.asp and realestatesearch.asp 403.
+Extra: same curl_cffi call from the Mac (residential IP) to burkenc application.asp: 403 too (1 request). Orange root from VM3 with curl_cffi: 200 (plain curl got 403 earlier).
+Conclusion: not a TLS-fingerprint problem (Chrome impersonation fails from datacenter, proxy and residential IPs; a real browser fails too). Cloudflare rule on us5.courthousecomputersystems.com app paths. Orange differs by host configuration: county-domain host with different CF rules, passes impersonation; the Orange loop runs on the Mac, not VM3.
+Trial NOT run (0 Burke, 0 Cleveland lookups, no board write). Stopped at 3 further attempts. Orange unaffected (no 403s from loop).
+Working path would need: solving the Cloudflare managed challenge with a human-like headed browser on a clean residential IP (2Captcha Turnstile/CF challenge method), unproven; or a county-hosted alternative. Not attempted.
