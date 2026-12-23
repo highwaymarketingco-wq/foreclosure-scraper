@@ -10,9 +10,11 @@ only 211 Chestnut St held up after reading all 9 others by hand: the rest
 Blackwell Rd) are family compounds, heir-property clusters, or (135 E Main
 St) a real downtown commercial block -- genuine shared situs, not a default.
 
-Already run live (2026-12-22). Undo file: data/columbus_situs_cleanup_undo.json
-(10,140 entries; not under data/undo/ -- this script's own --undo-out default predates
-that convention). This copy is committed after the fact per the "any script that writes
+Already run live (2026-12-22). Undo file: data/undo/columbus_situs_cleanup_undo.json
+(10,140 entries). Originally written to data/columbus_situs_cleanup_undo.json by this
+script's own --undo-out default (which predates the data/undo/ convention); moved into
+data/undo/ on 2026-12-23 per operator direction, same content, same entry count, path
+only. This copy of the script is committed after the fact per the "any script that writes
 to the main board must be committed first" rule; it was not committed at the time it ran.
 
 Clears street_address (moving it to raw.bill_address_line first, so nothing
