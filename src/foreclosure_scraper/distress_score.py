@@ -251,6 +251,8 @@ def acquisition_date(r: dict) -> Optional[date]:
 DIVORCE_HELD_NO_ACQUISITION = "divorce: no acquisition date on the row"
 DIVORCE_HELD_BEFORE_ACQUISITION = "divorce: filed before the owner acquired the property"
 DIVORCE_HELD_NO_STORY = "divorce: no tax or title story on the parcel"
+DIVORCE_HELD_SUFFIX = "divorce: the party shares the owner's name but not the suffix (JR, SR ...)"
+RULE_DIVORCE_FULL_NAME = True
 PROBATE_HELD_NO_ROLL_DATA = "probate: heir-roll tag with no heir-roll data on the row"
 RULE_HEIR_TAG_NEEDS_ROLL_DATA = True
 RELATIONSHIP_HELD_NO_PROPERTY = "probate or divorce: the row has no parcel and no address; a locating fact, not a score"
@@ -271,8 +273,28 @@ def divorce_held_reason(r: dict, today: Optional[date] = None, owner_name: Optio
     return None
 
 
+def _suffix_agrees(owner_name: Optional[str], parties) -> bool:
+    """The owner and the caption's party of the same first and last name carry the same
+    generational suffix (JR, SR, II ...), or neither carries one. A father and son share every
+    other part of the name."""
+    from .name_normalize import _FL_SUFFIXES, owner_last_first_middle
+    parts = owner_last_first_middle(owner_name)
+    if not parts:
+        return False
+    last, first = parts[0], parts[1]
+    toks_of = lambda t: re.sub(r"[^A-Za-z ]", " ", str(t or "")).upper().split()  # noqa: E731
+    own = {t for t in toks_of(owner_name) if t in _FL_SUFFIXES}
+    for side in re.split(r"\bv(?:s|ersus)?\b\.?", str(parties or ""), flags=re.I):
+        toks = toks_of(side)
+        core = [t for t in toks if t not in _FL_SUFFIXES]
+        if len(core) >= 2 and core[0] == first and core[-1] == last:
+            if {t for t in toks if t in _FL_SUFFIXES} == own:
+                return True
+    return False
+
+
 def _divorce_signal(r: dict, today: Optional[date] = None, owner_name: Optional[str] = None, *,
-                    _dates_only: bool = False) -> Optional[tuple[str, str, int]]:
+                    _dates_only: bool = False, _suffix_rule: bool = True) -> Optional[tuple[str, str, int]]:
     """(name, category, weight) from raw['divorce'], or None. A case row with no
     role is kept (role unknown); a row whose role is not a party role is skipped.
 
@@ -309,6 +331,8 @@ def _divorce_signal(r: dict, today: Optional[date] = None, owner_name: Optional[
         # agreement when the row's cases name several people.
         if not caption_case_agrees(owner_name, c.get("parties"), all_parties):
             continue
+        if _suffix_rule and RULE_DIVORCE_FULL_NAME and not _suffix_agrees(owner_name, c.get("parties")):
+            continue                      # same name, different suffix: father and son
         # to_date reads ISO and the US MM/DD/YYYY form the NC eCourts hits carry; the
         # ISO-only parse that stood here scored every NC hit 0 without saying so (F6).
         d = to_date(c.get("filed_date"))
@@ -1294,6 +1318,8 @@ def _collect(li: Listing, prior_price: Optional[float], today: date) -> _Collect
     if dvs:
         sig.append((*dvs, NO))
     else:
+        if RULE_DIVORCE_FULL_NAME and _divorce_signal(r, today=today, owner_name=li.owner_name, _suffix_rule=False):
+            c.held.append(DIVORCE_HELD_SUFFIX)
         _why = divorce_held_reason(r, today=today, owner_name=li.owner_name)
         if _why:
             c.held.append(_why)

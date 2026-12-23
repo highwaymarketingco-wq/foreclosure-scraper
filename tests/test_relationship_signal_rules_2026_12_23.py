@@ -32,3 +32,25 @@ def test_the_heir_roll_tag_scores_only_with_heir_roll_data_on_the_row():
     assert "probate_deed" in _score_group([_row(tag, owner="DOE JOHN Q HEIRS")], {}, TODAY)["signals"]
     assert "probate_deed" in _score_group(
         [_row(tag, heir_estate={"owner_of_record": "DOE JOHN Q HEIRS"})], {}, TODAY)["signals"]
+
+
+def test_a_divorce_party_with_a_different_suffix_is_not_the_owner():
+    from foreclosure_scraper.enrichment_amount_owed import promote_tax_owed_amount_owed
+    from foreclosure_scraper.enrichment_tax_owed import enrich_tax_owed
+
+    def row(owner):
+        raw = {"divorce": {"case_count": 1, "cases": [{"filed_date": "2025-06-01", "role": "Defendant",
+                                                         "parties": "ROBERT K BYRD JR vs. JANE BYRD"}]},
+               "county_deed_ref": {"date": "2012-02-01"},
+               "qpaybill_roll": {"identification_no": "000-00-00-001", "balance_owed": 2400.0,
+                                 "years_unpaid": ["2024", "2025"], "all_unpaid_years": ["2024", "2025"]}}
+        li = Listing(source="counties_nc.nc_its_public_tax", source_url="http://x",
+                     listing_type=ListingType.TAX_LIEN, state="NC", county="Onslow",
+                     parcel_id="000-00-00-001", owner_name=owner, judgment_amount=2400.0, raw=raw)
+        enrich_tax_owed([li], today=TODAY)
+        promote_tax_owed_amount_owed([li])
+        return li
+
+    ds = _score_group([row("BYRD ROBERT K")], {}, TODAY)
+    assert "divorce" not in ds["signals"] and dsm.DIVORCE_HELD_SUFFIX in ds["held_signals"]
+    assert "divorce" in _score_group([row("BYRD ROBERT K JR")], {}, TODAY)["signals"]
