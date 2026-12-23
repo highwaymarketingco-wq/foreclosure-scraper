@@ -50,6 +50,16 @@ _UNIT_RE = re.compile(
 _ADDR_HOUSE_NO = re.compile(r"\s*#?\s*(\d+)")
 
 
+# HELD OFF 2026-12-23. When True, dedupe_key() refuses to build an address key from a road name
+# with no house number. It went live with the stored keys of ~12,200 existing rows still in
+# the old addr: form, so every writer that computes a row's key and patches by key got
+# not_found for them (SC SoS backfill, federal prison backfill, VM3 gis attrs). Turn it on
+# only together with the stored-key refresh on each machine (board_db.refresh_key_by_id).
+# The signature rule in dedupe._strong_sigs and the weak-key rule in web_artifact are NOT
+# held: they never change a stored key.
+KEY_NEEDS_HOUSE_NUMBER = False
+
+
 def addr_has_house_number(addr: str | None) -> bool:
     """An address names one property only with a real house number. A bare road name
     ("falls st", "mount vernon church rd") is shared by every lot on the road, and a
@@ -510,7 +520,8 @@ class Listing(BaseModel):
         # address branch (with or without zip)
         # A road name with no house number is not an identity (addr_has_house_number).
         if (self.street_address and self.street_address.strip()
-                and addr_has_house_number(self.street_address)):
+                and (not KEY_NEEDS_HOUSE_NUMBER
+                     or addr_has_house_number(self.street_address))):
             addr = _normalize_addr(self.street_address)
             if addr:
                 zip_part = (self.zip_code or "").strip()[:5]

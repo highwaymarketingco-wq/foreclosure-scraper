@@ -32,7 +32,18 @@ def test_record_url_is_stable_for_a_repeat_scrape_and_bare_without_an_id():
     assert record_url(PAGE, None, "") == PAGE
 
 
-def test_a_road_name_with_no_house_number_is_not_an_address_key():
+def test_the_house_number_key_rule_is_held_off_until_stored_keys_are_refreshed():
+    """2026-12-23: the rule changes what a row's key computes to, and stored keys of existing
+    rows were not refreshed, so by-key patches missed them. Off by default until they are."""
+    from foreclosure_scraper import models
+    assert models.KEY_NEEDS_HOUSE_NUMBER is False
+    a = L(street_address="FALLS ST", county="Cleveland", source_url="https://x.test/a")
+    assert a.dedupe_key() == "addr:falls st|NC:cleveland"
+
+
+def test_a_road_name_with_no_house_number_is_not_an_address_key(monkeypatch):
+    from foreclosure_scraper import models
+    monkeypatch.setattr(models, "KEY_NEEDS_HOUSE_NUMBER", True)
     a = L(street_address="FALLS ST", county="Cleveland", source_url="https://x.test/a")
     b = L(street_address="FALLS ST", county="Cleveland", source_url="https://x.test/b")
     assert not a.dedupe_key().startswith("addr:")
