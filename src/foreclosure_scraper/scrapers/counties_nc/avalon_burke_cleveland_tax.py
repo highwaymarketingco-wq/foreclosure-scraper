@@ -76,6 +76,7 @@ import datetime
 import json
 import math
 import os
+import re
 import time
 from pathlib import Path
 from typing import Any, Iterable
@@ -253,7 +254,35 @@ def _payment_entries(rec: dict) -> list[dict]:
 # records -> listings (per county)
 # --------------------------------------------------------------------------- #
 
-def _is_real_estate(rec: dict) -> bool:
+#: street-suffix word a real SitusAddress.Line1 is expected to carry, long or short form.
+#: Kept in sync by hand with owner_compare.py's scratchpad copy of the same table
+#: (2026-12-23 personal-property-tag fault); not imported from there since that module is
+#: a diagnostics scratchpad, not a committed dependency of the scraper.
+_STREET_SUFFIX_WORDS = frozenset("""
+    STREET ST AVENUE AVE BOULEVARD BLVD DRIVE DR LANE LN ROAD RD COURT CT CIRCLE CIR
+    PLACE PL TRAIL TRL TR PARKWAY PKWY HIGHWAY HWY TERRACE TER SQUARE SQ EXTENSION EXT
+    HEIGHTS HTS CROSSING XING JUNCTION JCT MOUNTAIN MTN LOOP WAY
+""".split())
+_YEAR_PREFIX_RE = re.compile(r"^\s*(19|20)\d{2}\s")
+
+
+def _looks_like_personal_property_tag(situs_line1: str | None) -> bool:
+    """True for a SitusAddress.Line1 shaped like a manufactured-home/vehicle tax tag
+    ("1983 FLEETWOOD / 00014 00070", "1987 CHEV / CAMARO") rather than a street address:
+    a model-year-shaped prefix with no recognizable street-suffix word anywhere in the
+    string. Confirmed live 2026-12-23 against stored Cleveland bill data
+    (data/avalon_cleveland_wildfire_bills.jsonl): 107 of 1,623 Cleveland parcels carry at
+    least one bill matching this shape, sharing a ParcelNumber with a real-estate bill on
+    84 of them (parcel 30538 is the canonical example -- a real-estate bill at "2736 LOUISE
+    DR" and a personal-property bill at "1983 FLEETWOOD / 00014 00070" for the SAME parcel,
+    same owner, same year, both currently summed into one tax_owed total)."""
+    if not situs_line1 or not _YEAR_PREFIX_RE.match(situs_line1):
+        return False
+    toks = re.sub(r"[^A-Z0-9 ]+", " ", situs_line1.upper()).split()
+    return not any(t in _STREET_SUFFIX_WORDS for t in toks)
+
+
+def _is_real_estate(rec: dict, county: str | None = None) -> bool:
     """True for a record this county's own data marks real estate, OR (confirmed live
     2026-12-22, Cleveland) one this deployment names no AbstractType for AT ALL -- every one
     of 985 sampled Cleveland records had AbstractType=None, 208/800 (26%) of them still real
@@ -264,9 +293,30 @@ def _is_real_estate(rec: dict) -> bool:
     ParcelNumber, exactly as before. Without this, every single Cleveland record was silently
     dropped (0 parcels from a real, non-empty, HTTP-200 sweep) despite genuine real-estate
     bills being present -- the caller's own ParcelNumber-non-empty check still does the real
-    gating when AbstractType can't."""
+    gating when AbstractType can't.
+
+    2026-12-23 ADDITION (personal-property-tag fault, found via owner_mailing comparison
+    work on Cleveland): the "personal property has no ParcelNumber" half of the claim above
+    does not hold universally -- live-confirmed via stored bill data that some Cleveland
+    manufactured-home/vehicle bills DO carry a real ParcelNumber, the SAME one as the land
+    parcel's own real-estate bill (county taxes the mobile home and the land it sits on
+    under one parcel number). Those records were passing this filter and polluting the
+    per-parcel aggregate's owner/situs/tax_owed. For a Cleveland record (AbstractType empty,
+    where the REI check above can't help), also reject one whose own SitusAddress.Line1
+    looks like a personal-property tag. Burke's unaffected: it never reaches this branch,
+    since its real AbstractType already resolves the REI check above."""
     at = (rec.get("AbstractType") or "").strip().upper()
-    return at == "REI" or not at
+    if at == "REI":
+        return True
+    if at:
+        return False
+    # AbstractType is empty/absent -- the pre-existing Cleveland fallback, now guarded
+    # against personal-property bills for the one county known to need it.
+    if county and county.strip().lower() == "cleveland":
+        situs_line1 = (rec.get("SitusAddress") or {}).get("Line1")
+        if _looks_like_personal_property_tag(situs_line1):
+            return False
+    return True
 
 
 def _records_to_listings(records: Iterable[dict], county: str, source_url: str, slug: str) -> list[Listing]:
@@ -278,7 +328,7 @@ def _records_to_listings(records: Iterable[dict], county: str, source_url: str, 
     for rec in records:
         if not isinstance(rec, dict):
             continue
-        if not _is_real_estate(rec):
+        if not _is_real_estate(rec, county):
             continue
         parcel = _clean(rec.get("ParcelNumber"))
         if not parcel:
@@ -546,7 +596,7 @@ async def _sweep_year(c, url: str, county: str, year: int, st: dict, on_page, bu
             if key:
                 seen.add(key)
             ys["fetched"] = int(ys.get("fetched") or 0) + 1
-            if _is_real_estate(rec) and _clean(rec.get("ParcelNumber")):
+            if _is_real_estate(rec, county) and _clean(rec.get("ParcelNumber")):
                 keep.append(rec)
         _append_bills(county, keep)
         skip += PAGE_SIZE

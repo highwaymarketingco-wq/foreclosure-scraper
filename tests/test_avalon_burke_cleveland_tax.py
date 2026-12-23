@@ -242,3 +242,48 @@ def test_has_payment_history_false_when_no_real_payment_named():
     blk = out[0].raw["avalon_wildfire"]
     assert blk["has_payment_history"] is False
     assert blk["payments"] == []
+
+
+# --------------------------------------------------------------------------- #
+# Cleveland personal-property-tag fault (2026-12-23) -- AbstractType is always
+# empty for Cleveland, so _is_real_estate's REI check can't gate personal-property
+# bills the way it does for Burke; the fix inspects SitusAddress.Line1 instead.
+# Fixture is a genuine stored response (data/avalon_cleveland_wildfire_bills.jsonl,
+# captured live 2026-12-08), not a fabricated shape: parcel 30538 carries two real
+# bills, same owner, same parcel number -- one for the land ("2736 LOUISE DR"),
+# one for the mobile home on it ("1983 FLEETWOOD / 00014 00070").
+# --------------------------------------------------------------------------- #
+
+_MIXED_RECORDS = json.loads(
+    (FIX / "cleveland_mixed_real_and_personal_property_bills.json").read_text()
+)["Records"]
+
+
+def test_looks_like_personal_property_tag():
+    assert m._looks_like_personal_property_tag("1983 FLEETWOOD / 00014 00070") is True
+    assert m._looks_like_personal_property_tag("2736 LOUISE DR") is False
+    assert m._looks_like_personal_property_tag(None) is False
+    # a real house number that happens to look year-shaped must not be excluded
+    assert m._looks_like_personal_property_tag("1987 ROCK SPRINGS RD") is False
+
+
+def test_cleveland_personal_property_bill_excluded_from_aggregate():
+    """The mobile-home bill (AmountDue=146.01) must not reach Cleveland's parcel
+    aggregate at all -- confirmed live 2026-12-23: before this fix, both bills summed
+    into one tax_owed (328.61), and whichever bill the aggregator visited last won
+    owner/situs for the whole parcel."""
+    out = m._records_to_listings(_MIXED_RECORDS, "Cleveland", "u", "counties_nc.cleveland_wildfire_tax")
+    assert len(out) == 1
+    blk = out[0].raw["avalon_wildfire"]
+    assert blk["amount_owed"] == 182.6
+    assert "LOUISE" in blk["situs_raw"]
+
+
+def test_burke_unaffected_same_records_different_county():
+    """Burke sets a real AbstractType so it never reaches the Cleveland-only branch --
+    same two records, parametrized as Burke, must behave as before this fix (both
+    summed, since AbstractType is empty here too and Burke's own real data always
+    carries a real AbstractType in production; this just proves the county gate)."""
+    out = m._records_to_listings(_MIXED_RECORDS, "Burke", "u", "counties_nc.burke_wildfire_tax")
+    assert len(out) == 1
+    assert out[0].raw["avalon_wildfire"]["amount_owed"] == 328.61

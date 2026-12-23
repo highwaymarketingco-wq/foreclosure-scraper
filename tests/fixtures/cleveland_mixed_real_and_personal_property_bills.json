@@ -1,0 +1,331 @@
+{
+  "Records": [
+    {
+      "SitusAddress": {
+        "Line1": "2736 LOUISE DR",
+        "Line2": null,
+        "Line3": null,
+        "City": null,
+        "State": null,
+        "Zip": null
+      },
+      "ParcelNumber": "30538",
+      "Acres": null,
+      "DiscountDateActive": false,
+      "ReceiptNumber": "5129460",
+      "ReportGroupDesc": "GROUP 100",
+      "OwnerID": "1284065",
+      "OwnerName1": "ALBEA DANIEL LESTER",
+      "OwnerName2": "",
+      "OwnerAddress": {
+        "Line1": "2453 CLEVELAND AVE",
+        "Line2": "",
+        "Line3": null,
+        "City": "GROVER",
+        "State": "NC",
+        "Zip": "28073"
+      },
+      "Description": "2736 LOUISE DR",
+      "InLandUse": "",
+      "ARStatus": "OPEN",
+      "CollectionStatus": "",
+      "DisplayCollectionStatus": false,
+      "CollectionStatusMessage": "",
+      "ExemptionCode": null,
+      "DistrictCode": "066",
+      "DistrictDescription": "LATTIMORE FIRE DIST(WATER",
+      "CountyOnlyFlag": "N",
+      "Values": {
+        "BaseTax": 163.63,
+        "Penalty": 0.0,
+        "Interest": 0.0,
+        "Assessed": 25768,
+        "Appraised": null,
+        "OriginalAmountDue": 163.63,
+        "AmountDue": 182.6
+      },
+      "LineItems": [
+        {
+          "TaxChargeDesc": "COUNTY GENERAL TAX",
+          "Rate": 0.00405,
+          "OriginalOwed": 104.36,
+          "CollectedToDate": 0.0,
+          "BalanceDue": 104.36
+        },
+        {
+          "TaxChargeDesc": "CONSOLIDATED SCHOOL DIST",
+          "Rate": 0.0014,
+          "OriginalOwed": 36.08,
+          "CollectedToDate": 0.0,
+          "BalanceDue": 36.08
+        },
+        {
+          "TaxChargeDesc": "COUNTY FIRE",
+          "Rate": 0.0007,
+          "OriginalOwed": 18.04,
+          "CollectedToDate": 0.0,
+          "BalanceDue": 18.04
+        },
+        {
+          "TaxChargeDesc": "CLEV CO WATER DISTRICT",
+          "Rate": 0.0002,
+          "OriginalOwed": 5.15,
+          "CollectedToDate": 0.0,
+          "BalanceDue": 5.15
+        },
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        {
+          "TaxChargeDesc": "OTHER CHARGES",
+          "Rate": 0.0,
+          "OriginalOwed": 18.97,
+          "CollectedToDate": 0.0,
+          "BalanceDue": 18.97
+        },
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "TypeOfID": "I",
+      "ParcelAdvertised": "",
+      "Client": "94aeb7e4-5fff-44a7-b769-1915d874aff2",
+      "IDHash": "9B972E57EE13DA1C2F7EE6C8BB54F638",
+      "Hash": "65ACDB64A9C4A7868462D8F3E1664B09245D078CAA0940648A5C6123443E2C9E",
+      "Version": 19,
+      "BillingID": "30538",
+      "LastUpdated": "2026-12-08T18:25:44.9493983Z",
+      "BillDate": "2025-07-24T00:00:00Z",
+      "ExpireDate": null,
+      "DueDate": "2026-01-05T00:00:00",
+      "Blacklist": null,
+      "PaymentCategory": 1,
+      "IDs": {
+        "ID1": {
+          "Name": "Bill Number",
+          "Value": "4417856",
+          "Private": false
+        },
+        "ID2": {
+          "Name": "Tax Year",
+          "Value": "2025",
+          "Private": false
+        },
+        "ID3": {
+          "Name": "Owner ID",
+          "Value": "1284065",
+          "Private": false
+        },
+        "ID4": {
+          "Name": "Report Group Desc",
+          "Value": "GROUP 100",
+          "Private": false
+        },
+        "ID5": null
+      },
+      "Year": 2025,
+      "Name": "ALBEA DANIEL LESTER",
+      "RecordType": "Property",
+      "Payment": {
+        "Date": null,
+        "PaymentStatus": "Unpaid",
+        "PaymentStatusOther": null,
+        "Status": "Unpaid",
+        "Amount": 0.0,
+        "AllowPayment": true,
+        "AllowPartialPayment": true,
+        "AllowPrePayment": false,
+        "AllowOverPayment": false,
+        "MinimumPartialPayment": 0.0,
+        "PayerName": null,
+        "PaymentLog": {}
+      },
+      "CartPaymentAmount": 182.6,
+      "RequiresAuthentication": false,
+      "Locked": false,
+      "RequiresGetDelinquents": true,
+      "isDelinquent": false,
+      "AuthenticationValues": {},
+      "NotificationsSent": null
+    },
+    {
+      "SitusAddress": {
+        "Line1": "1983 FLEETWOOD / 00014 00070",
+        "Line2": null,
+        "Line3": null,
+        "City": null,
+        "State": null,
+        "Zip": null
+      },
+      "ParcelNumber": "30538",
+      "Acres": null,
+      "DiscountDateActive": false,
+      "ReceiptNumber": "5129461",
+      "ReportGroupDesc": "GROUP 100",
+      "OwnerID": "1284065",
+      "OwnerName1": "ALBEA DANIEL LESTER",
+      "OwnerName2": "",
+      "OwnerAddress": {
+        "Line1": "2453 CLEVELAND AVE",
+        "Line2": "",
+        "Line3": null,
+        "City": "GROVER",
+        "State": "NC",
+        "Zip": "28073"
+      },
+      "Description": "1983 FLEETWOOD / 00014 00070",
+      "InLandUse": "",
+      "ARStatus": "OPEN",
+      "CollectionStatus": "",
+      "DisplayCollectionStatus": false,
+      "CollectionStatusMessage": "",
+      "ExemptionCode": null,
+      "DistrictCode": "066",
+      "DistrictDescription": "LATTIMORE FIRE DIST(WATER",
+      "CountyOnlyFlag": "N",
+      "Values": {
+        "BaseTax": 132.43,
+        "Penalty": 0.0,
+        "Interest": 0.0,
+        "Assessed": 7507,
+        "Appraised": null,
+        "OriginalAmountDue": 132.43,
+        "AmountDue": 146.01
+      },
+      "LineItems": [
+        {
+          "TaxChargeDesc": "COUNTY GENERAL TAX",
+          "Rate": 0.00405,
+          "OriginalOwed": 30.4,
+          "CollectedToDate": 0.0,
+          "BalanceDue": 30.4
+        },
+        {
+          "TaxChargeDesc": "CONSOLIDATED SCHOOL DIST",
+          "Rate": 0.0014,
+          "OriginalOwed": 10.51,
+          "CollectedToDate": 0.0,
+          "BalanceDue": 10.51
+        },
+        {
+          "TaxChargeDesc": "COUNTY FIRE",
+          "Rate": 0.0007,
+          "OriginalOwed": 5.25,
+          "CollectedToDate": 0.0,
+          "BalanceDue": 5.25
+        },
+        {
+          "TaxChargeDesc": "CLEV CO WATER DISTRICT",
+          "Rate": 0.0002,
+          "OriginalOwed": 1.5,
+          "CollectedToDate": 0.0,
+          "BalanceDue": 1.5
+        },
+        null,
+        {
+          "TaxChargeDesc": "SOLID WASTE FEE",
+          "Rate": 0.0,
+          "OriginalOwed": 80.0,
+          "CollectedToDate": 0.0,
+          "BalanceDue": 80.0
+        },
+        null,
+        null,
+        null,
+        null,
+        {
+          "TaxChargeDesc": "LATE LIST",
+          "Rate": 0.0,
+          "OriginalOwed": 4.77,
+          "CollectedToDate": 0.0,
+          "BalanceDue": 4.77
+        },
+        {
+          "TaxChargeDesc": "OTHER CHARGES",
+          "Rate": 0.0,
+          "OriginalOwed": 13.58,
+          "CollectedToDate": 0.0,
+          "BalanceDue": 13.58
+        },
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "TypeOfID": "I",
+      "ParcelAdvertised": "",
+      "Client": "94aeb7e4-5fff-44a7-b769-1915d874aff2",
+      "IDHash": "538345821498422E665C3284A4CE92B7",
+      "Hash": "65ACDB64A9C4A7868462D8F3E1664B09FBD3CDA4936A537F3023BD044B2D2ADC",
+      "Version": 16,
+      "BillingID": "30538",
+      "LastUpdated": "2026-12-08T18:25:44.9493983Z",
+      "BillDate": "2025-07-24T00:00:00Z",
+      "ExpireDate": null,
+      "DueDate": "2026-01-05T00:00:00",
+      "Blacklist": null,
+      "PaymentCategory": 1,
+      "IDs": {
+        "ID1": {
+          "Name": "Bill Number",
+          "Value": "4417856",
+          "Private": false
+        },
+        "ID2": {
+          "Name": "Tax Year",
+          "Value": "2025",
+          "Private": false
+        },
+        "ID3": {
+          "Name": "Owner ID",
+          "Value": "1284065",
+          "Private": false
+        },
+        "ID4": {
+          "Name": "Report Group Desc",
+          "Value": "GROUP 100",
+          "Private": false
+        },
+        "ID5": null
+      },
+      "Year": 2025,
+      "Name": "ALBEA DANIEL LESTER",
+      "RecordType": "Property",
+      "Payment": {
+        "Date": null,
+        "PaymentStatus": "Unpaid",
+        "PaymentStatusOther": null,
+        "Status": "Unpaid",
+        "Amount": 0.0,
+        "AllowPayment": true,
+        "AllowPartialPayment": true,
+        "AllowPrePayment": false,
+        "AllowOverPayment": false,
+        "MinimumPartialPayment": 0.0,
+        "PayerName": null,
+        "PaymentLog": {}
+      },
+      "CartPaymentAmount": 146.01,
+      "RequiresAuthentication": false,
+      "Locked": false,
+      "RequiresGetDelinquents": true,
+      "isDelinquent": false,
+      "AuthenticationValues": {},
+      "NotificationsSent": null
+    }
+  ],
+  "TotalRecords": 2
+}
