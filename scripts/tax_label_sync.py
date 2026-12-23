@@ -47,6 +47,15 @@ BUCKETS = ("not_due", "one_year_late", "2_to_4_years", "5_plus_years", "years_un
 ONLY = {"not_due": "tax_bill_not_due", "one_year": "tax_one_year_late"}
 
 
+def restore_blocked(cur: str, want: str, was: str, standing_kind: str) -> bool:
+    """With --restore-needs-years: a watch-list label goes back to the row's own type only when
+    the row's own record shows 2 or more completed unpaid years. An unknown year count (a rebuilt
+    record with no year list, or a row marked tax_data_unverified) keeps the label it has.
+    Used for the PTS Cloud re-sync of 2026-12-23: 5,022 rows restored, 2,415 kept."""
+    return (cur in guard.LABEL_TYPES and want == was
+            and standing_kind not in ("2_to_4_years", "5_plus_years"))
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--apply", action="store_true")
@@ -54,6 +63,8 @@ def main(argv=None) -> int:
     ap.add_argument("--state", default="", help="only rows of this state (NC or SC); others are not read")
     ap.add_argument("--as-of", default="")
     ap.add_argument("--per-source-out", default="")
+    ap.add_argument("--restore-needs-years", action="store_true",
+                    help="a label is taken off only when the row's own record shows 2 or more completed unpaid years")
     ap.add_argument("--sample", type=int, default=0)
     ap.add_argument("--sample-out", default="")
     ap.add_argument("--batch", type=int, default=2000)
@@ -97,6 +108,10 @@ def main(argv=None) -> int:
         want = lab[0] if lab else was
         if standing[0] in ds.TAX_LABELS and not lab:
             c[f"{standing[0]} by the year count, but left: found paid or not owed, or the scorer still credits it"] += 1
+        if args.restore_needs_years and restore_blocked(cur, want, was, standing[0]):
+            c[f"label kept: no 2+ year record on the row ({standing[0]}"
+              + (", tax data unverified)" if raw.get("tax_data_unverified") else ")")] += 1
+            continue
         if want == cur:
             continue
         if args.only and want in guard.LABEL_TYPES and want != ONLY[args.only]:
