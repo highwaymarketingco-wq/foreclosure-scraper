@@ -45,6 +45,7 @@ a hot lead you can't reach isn't actionable. Already-sold properties
 (sold_confirmed) are excluded. Pure computation over the board; no scraping.
 """
 from __future__ import annotations
+from .absentee_rule import usable_mailing_line
 
 import gzip
 import json
@@ -253,6 +254,7 @@ DIVORCE_HELD_BEFORE_ACQUISITION = "divorce: filed before the owner acquired the 
 DIVORCE_HELD_NO_STORY = "divorce: no tax or title story on the parcel"
 #: distress_stack["absentee_unknown"]: why a stored absentee flag was not used.
 ABSENTEE_UNKNOWN_NO_HOUSE_NUMBER = "owner address not comparable: lot has no street number"
+RULE_MAILING_MUST_BE_USABLE = True
 RULE_ABSENTEE_NEEDS_HOUSE_NUMBER = True
 
 
@@ -2161,8 +2163,16 @@ def _score_group(active: list[Listing], prior_prices: dict, today: date) -> dict
             for li, om in zip(active, _oms)]
     absentee = any(_abs)
     absentee_set_aside = (not absentee) and any(om.get("absentee") for om in _oms)
-    oos = any(om.get("out_of_state") for om in _oms)
-    mailable = any(om.get("mailing") for om in _oms)
+    # A mailing line counts only when mail can go there (absentee_rule.mailing_usable: a street
+    # number or a box). "TRYON 28782", a care-of line alone or a placeholder is not an address,
+    # so it makes a row neither contactable nor out of state.
+    if RULE_MAILING_MUST_BE_USABLE:
+        _usable = [bool(usable_mailing_line(om)) for om in _oms]
+        oos = any(om.get("out_of_state") and u for om, u in zip(_oms, _usable))
+        mailable = any(_usable)
+    else:
+        oos = any(om.get("out_of_state") for om in _oms)
+        mailable = any(om.get("mailing") for om in _oms)
     if absentee:
         score += 8
     if oos:

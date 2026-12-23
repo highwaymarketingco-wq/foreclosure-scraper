@@ -1045,7 +1045,7 @@ def test_f14_fullmer_reads_a_bare_string_mailing_without_crashing():
 # ===========================================================================
 # F16. WARM on absentee plus any 8-point attribute
 # ===========================================================================
-_ABS = {"mailing": "x", "absentee": True, "out_of_state": True, "situs": "12 Oak St"}
+_ABS = {"mailing": "410 Main St Greer SC 29650", "absentee": True, "out_of_state": True, "situs": "12 Oak St"}
 
 
 def test_f16_absentee_plus_an_8_point_attribute_is_no_longer_warm():
