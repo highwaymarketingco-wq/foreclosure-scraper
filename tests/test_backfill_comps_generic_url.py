@@ -193,9 +193,10 @@ def test_bare_root_rule_does_not_match_a_real_path_on_the_same_host():
         "https://bcpwa.ncptscloud.com/parcel/12345") is False
 
 
-def _comps_row(i, source_url, parcel_id=None, state="NC", county="Buncombe"):
+def _comps_row(i, source_url, parcel_id=None, state="NC", county="Buncombe", street_address=None):
     return {
-        "state": state, "county": county, "parcel_id": parcel_id, "street_address": None,
+        "state": state, "county": county, "parcel_id": parcel_id,
+        "street_address": street_address,
         "zip_code": None, "case_number": None, "source_url": source_url,
         "listing_type": "foreclosure", "city": None, "latitude": None, "longitude": None,
         "property_kind": None, "living_sqft": None, "bedrooms": None, "bathrooms": None,
@@ -210,8 +211,10 @@ def test_candidate_collection_skips_generic_url_rows_before_the_live_fetch(tmp_p
         _comps_row(1, "https://www.fema.gov/disaster/3637"),
         _comps_row(2, "https://www.fema.gov/disaster/3637"),
         _comps_row(3, "https://terryhowe.com/auctions/some-auction/"),
-        _comps_row(4, "https://www.landandfarm.com/property/real-looking-listing-12345/"),
-        {**_comps_row(5, "https://jailtracker.example.gov/omsweb/detail/999"),
+        _comps_row(4, "https://www.landandfarm.com/property/real-looking-listing-12345/",
+                   street_address="4 MAIN ST"),
+        {**_comps_row(5, "https://jailtracker.example.gov/omsweb/detail/999",
+                      street_address="5 MAIN ST"),
          "parcel_id": "1234567890"},
     ]
     monkeypatch.setattr(B, "iter_board_rows_with_detail", lambda path, keys: iter(rows))

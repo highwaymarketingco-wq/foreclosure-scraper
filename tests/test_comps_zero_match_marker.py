@@ -71,7 +71,7 @@ def test_enrich_with_comps_marks_a_genuine_zero_match_row(monkeypatch):
 
 def _row_with_raw(i: int, raw: dict) -> dict:
     return {
-        "state": "NC", "county": "Gaston", "parcel_id": f"P{i}", "street_address": None,
+        "state": "NC", "county": "Gaston", "parcel_id": f"P{i}", "street_address": f"{i} Main St",
         "zip_code": None, "case_number": None, "source_url": f"http://x/{i}",
         "listing_type": "foreclosure", "city": None, "latitude": None, "longitude": None,
         "property_kind": None, "living_sqft": None, "bedrooms": None, "bathrooms": None,

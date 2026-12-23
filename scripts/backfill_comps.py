@@ -224,6 +224,17 @@ def _parse_counties(spec: str) -> set[tuple[str, str]]:
     return out
 
 
+_COMPS_NOT_APPLICABLE_BOARD_CATEGORIES = frozenset(
+    {"personal_property_bill", "registry_site", "bank_owned", "listed_for_sale"}
+)
+# 2026-12-22: the source-hunt session started deliberately clearing raw.comps from rows
+# that can never have a comp (personal-property tax bills, registry sites like dams/tanks,
+# bank-owned and already-listed-for-sale rows) and from rows whose street_address was a bad
+# mailing/office line and got cleared. Re-selecting these as "missing" candidates would
+# refill data another session is intentionally keeping absent, so they are counted as
+# not-applicable here instead -- never a candidate, never part of the backlog.
+
+
 def select_candidates(records, want_counties, max_rows: int):
     """Rows still missing raw.comps that this run can both look up and save, up to
     `max_rows`.
@@ -235,12 +246,13 @@ def select_candidates(records, want_counties, max_rows: int):
     whose remaining rows were mostly such pairs they filled the whole batch (Spartanburg
     on VM3: 1,417 of 1,500 per pass; Mecklenburg, Wake and York: every candidate).
 
-    Returns (candidates, keys, before, scanned, skipped_generic_url, skipped_shared)."""
+    Returns (candidates, keys, before, scanned, skipped_generic_url, skipped_shared,
+    skipped_not_applicable)."""
     slots: list[Optional[tuple]] = []      # (listing, key, snapshot), None once left out
     slot_of: dict[str, int] = {}
     shared: set[str] = set()
     live = 0
-    scanned = skipped_generic_url = skipped_shared = 0
+    scanned = skipped_generic_url = skipped_shared = skipped_not_applicable = 0
     for rec in records:
         scanned += 1
         if live >= max_rows:
@@ -259,6 +271,11 @@ def select_candidates(records, want_counties, max_rows: int):
             # occupying --max-rows and blocking the scan from reaching fresh rows
             # further down the board (found 2026-12-18, Gaston NC sweep).
             continue  # already attempted -- not the backlog this script targets
+        if (raw.get("not_a_lead_reason")
+                or raw.get("board_category") in _COMPS_NOT_APPLICABLE_BOARD_CATEGORIES
+                or not (rec.get("street_address") or "").strip()):
+            skipped_not_applicable += 1
+            continue  # can never have a comp -- not the backlog this script targets
         li = Listing.model_construct(**{k: rec.get(k) for k in _LIGHT_FIELDS})
         key = _dedupe_key(li)
         if key is not None and key.startswith("url:") and _is_structurally_generic_url(key[4:]):
@@ -288,7 +305,7 @@ def select_candidates(records, want_counties, max_rows: int):
         live += 1
     kept = [s for s in slots if s is not None]
     return ([s[0] for s in kept], [s[1] for s in kept], [s[2] for s in kept],
-            scanned, skipped_generic_url, skipped_shared)
+            scanned, skipped_generic_url, skipped_shared, skipped_not_applicable)
 
 
 def main() -> int:
@@ -310,7 +327,8 @@ def main() -> int:
     # BOARD I/O (streamed, read-only) happens ONLY here, before any lock is needed --
     # discarded rows never become Listing objects. "comps" is the one lazy-detail key
     # we need merged in, to know which rows are genuinely missing it.
-    (candidates, keys, before, scanned, skipped_generic_url, skipped_shared) = select_candidates(
+    (candidates, keys, before, scanned, skipped_generic_url, skipped_shared,
+     skipped_not_applicable) = select_candidates(
         iter_board_rows_with_detail(docs / "listings.json.gz", keys=("comps",)),
         want_counties, args.max_rows)
 
@@ -324,7 +342,8 @@ def main() -> int:
     print(f"candidates (no raw.comps yet, within --max-rows {args.max_rows:,}): {len(candidates):,}"
           f" (skipped as a structurally-generic url: identity, no live fetch spent: "
           f"{skipped_generic_url:,}; left out because another candidate shares the key: "
-          f"{skipped_shared:,})")
+          f"{skipped_shared:,}; not applicable -- can never have a comp: "
+          f"{skipped_not_applicable:,})")
     if not candidates:
         print("nothing to do.")
         return 0
