@@ -913,6 +913,22 @@ def tax_prior_cycle_only(li: Listing) -> bool:
     return bool(isinstance(li.raw, dict) and li.raw.get("pickens_prior_cycle_only"))
 
 
+RULE_PAID_VERDICT_COVERS_EQUAL_AMOUNT = True
+RULE_JUDGMENT_LABEL_NEEDS_A_RECORD = False       # held: dry run reviewed first (2026-12-23)
+_COURT_OR_LIEN_TYPES = frozenset({"foreclosure_sale", "lis_pendens", "judgment_lien", "lien_claim",
+                                  "sheriff_sale", "auction", "hoa_sale", "upset_bid", "bankruptcy"})
+_COURT_OR_LIEN_BLOCKS = ("liens", "judgment_lien", "judgments", "liensnc", "court", "court_record", "nc_ecourts")
+
+
+def has_court_or_lien_record(li: Listing) -> bool:
+    """Is there anything on the row a judgment amount could come from: a court or lien row type,
+    or a court, lien or judgment block?"""
+    lt = li.listing_type.value if hasattr(li.listing_type, "value") else str(li.listing_type or "")
+    raw = li.raw if isinstance(li.raw, dict) else {}
+    return lt in _COURT_OR_LIEN_TYPES or bool(getattr(li, "case_number", None)) \
+        or any(raw.get(k) for k in _COURT_OR_LIEN_BLOCKS)
+
+
 def amount_is_this_tax_balance(li: Listing, amount_owed) -> bool:
     """amount_is_tax_balance, or an amount_owed whose value IS the row's tax_owed balance whatever
     its label (a merged roll balance some rows still carry as `judgment`). Used only where the tax
@@ -1303,6 +1319,18 @@ def _collect(li: Listing, prior_price: Optional[float], today: date) -> _Collect
         c.tax_arrears = float(_to["balance"])
     if _not_late:
         _ao_is_tax = amount_is_this_tax_balance(li, _ao)
+    if "recorded_debt:tax" in drop:
+        # A paid or not-owed tax verdict takes the tax balance out of the debt credit. The amount is
+        # that balance when it EQUALS the row's own tax balance, whatever it is labelled: 34 rows
+        # (2026-12-23) carried it as "judgment" on a row type the label test does not cover, and
+        # stayed scored on tax the county shows as paid.
+        if RULE_PAID_VERDICT_COVERS_EQUAL_AMOUNT and amount_is_this_tax_balance(li, _ao):
+            _ao_is_tax = True
+        # An amount labelled "judgment" on a row with no court, lien or judgment record is not a
+        # judgment: with a paid tax verdict on the row there is nothing left for it to be.
+        if RULE_JUDGMENT_LABEL_NEEDS_A_RECORD and isinstance(_ao, dict) and _ao.get("source") == "judgment" \
+                and not has_court_or_lien_record(li):
+            _ao_is_tax = True
     if "recorded_debt:tax" in drop or trivial_tax_roll(li) or _not_late:
         # the county says the tax balance behind this debt is not owed (refuted) or was paid
         # since (stale), or the whole balance is a trivial residue, or it is a bill that is not
