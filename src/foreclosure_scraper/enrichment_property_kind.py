@@ -185,6 +185,57 @@ def _implies_dwelling(source: str | None) -> bool:
     return not any(needle in src for needle in NON_DWELLING_REGISTRY_SOURCES)
 
 
+# GIS/assessor land_use text, mapped by EXACT phrase after normalizing (lowercase, trim,
+# collapse internal whitespace) -- deliberately no fuzzy/regex matching. Built from the
+# distinct land_use strings an earlier, looser regex pass actually found on zero-evidence
+# fallback-SFR rows (2026-12-22 tier-fix audit); every value below was read off the live
+# board, none invented. A string not listed here is left unmapped on purpose (see the four
+# examples below) rather than guessed at.
+_LAND_USE_RE_WS = re.compile(r"\s+")
+
+
+def _normalize_land_use(s: str) -> str:
+    return _LAND_USE_RE_WS.sub(" ", (s or "").strip().lower())
+
+
+LAND_USE_WHITELIST: dict[str, PropertyKind] = {
+    _normalize_land_use(k): v for k, v in {
+        "Vacant": PropertyKind.LAND,
+        "Undeveloped Land": PropertyKind.LAND,
+        "Vacant Residential": PropertyKind.LAND,
+        "Residential Subdivision Undeveloped Lot": PropertyKind.LAND,
+        "RESIDENTIAL VACANT": PropertyKind.LAND,
+        "Residential Vacant": PropertyKind.LAND,
+        "Other Undeveloped Land/Water": PropertyKind.LAND,
+        "Vacant Land": PropertyKind.LAND,
+        "Rural Home Site -  Vacant": PropertyKind.LAND,
+        "Undeveloped Farmland": PropertyKind.LAND,
+        "Vacant Rural": PropertyKind.LAND,
+        "Mobile Home Lot": PropertyKind.MOBILE,
+        "Mobile Home Subdivision": PropertyKind.MOBILE,
+        "02 - Mobile Home": PropertyKind.MOBILE,
+        "Commercial Vacant": PropertyKind.COMMERCIAL,
+        "General Commercial - Unimproved": PropertyKind.COMMERCIAL,
+        "Commercial -  Vacant": PropertyKind.COMMERCIAL,
+        # Deliberately NOT mapped -- each reads as a tax-assessment method or a zoning/
+        # business-use label, not a statement that no structure exists (a working farm or an
+        # occupied business can carry any of these): "Agricultural Market-Valued", "Farm Use
+        # Value", "Commercial Residual", "Farm & Garden Supplies".
+    }.items()
+}
+
+
+def _classify_from_land_use(li: Listing) -> Optional[PropertyKind]:
+    """GIS/assessor land_use text, exact-phrase match only (LAND_USE_WHITELIST). Runs after
+    every other real tier and the source-specific defaults, right before the final fallback --
+    this is itself a last-resort signal, meant to catch exactly what the fallback would
+    otherwise default to SINGLE_FAMILY, not to override earlier, stronger evidence."""
+    land_use = getattr(li, "land_use", None)
+    if not land_use:
+        return None
+    return LAND_USE_WHITELIST.get(_normalize_land_use(land_use))
+
+
 def _stamp_basis(li: Listing, basis: str) -> None:
     """raw["property_kind_basis"]: which tier actually decided li.property_kind, or
     "default_no_evidence" when nothing but the final fallback fired. Lets valuation/the
@@ -306,6 +357,16 @@ def enrich_property_kind(listings: list[Listing]) -> None:
                 li.property_kind = kind
                 _stamp_basis(li, "from_source")
                 counts["from_source"] += 1
+                continue
+
+            # Tier 4.5: GIS/assessor land_use text (exact-phrase whitelist). Last resort
+            # before the final fallback -- catches the specific vacant/mobile/commercial
+            # land_use strings that fallback would otherwise default to SINGLE_FAMILY.
+            kind = _classify_from_land_use(li)
+            if kind:
+                li.property_kind = kind
+                _stamp_basis(li, "from_land_use")
+                counts["from_land_use"] = counts.get("from_land_use", 0) + 1
                 continue
 
             # Absolute final fallback: SFR. Per user requirement no listing
