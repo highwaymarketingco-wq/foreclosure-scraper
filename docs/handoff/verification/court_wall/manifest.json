@@ -3,17 +3,17 @@
  "counts": {
   "confirmed": 0,
   "refuted": 0,
-  "rows": 13268,
+  "rows": 13318,
   "stale": 0,
   "unconfirmed": 0,
-  "wall": 13268
+  "wall": 13318
  },
- "generated_at": "2026-12-23T07:47:27Z",
+ "generated_at": "2026-12-23T08:21:28Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-23T07:47:26Z",
+  "at": "2026-12-23T08:21:28Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
@@ -24,12 +24,12 @@
     "roster:legacyweb.randolphcountync.gov": 1
    },
    "requests": {
-    "devsvcs.gastonianc.gov": 224,
+    "devsvcs.gastonianc.gov": 208,
     "gis.gastoncountync.gov": 50,
-    "gis.lincolncountync.gov": 131,
+    "gis.lincolncountync.gov": 116,
     "gis.sumter-sc.com": 6,
     "gisweb.hendersoncountync.gov": 1,
-    "portal-nc.tylertech.cloud": 27,
+    "portal-nc.tylertech.cloud": 33,
     "roster:74.218.167.200": 1,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
@@ -48,6 +48,7 @@
     "roster:union-so-sc.zuercherportal.com": 1,
     "services.nconemap.gov": 2,
     "services1.arcgis.com": 137,
+    "services3.arcgis.com": 3,
     "www.courtlistener.com": 2
    }
   },
@@ -55,32 +56,32 @@
    "checked": 50,
    "wall": 50
   },
-  "seconds": 1430,
+  "seconds": 1367,
   "selection": {
    "applies": 9738,
-   "due_new": 2863,
-   "not_due_ttl": 6875
+   "due_new": 2813,
+   "not_due_ttl": 6925
   },
   "source": null,
   "tier": null
  },
- "rows": 13268,
+ "rows": 13318,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 4959137,
+   "bytes": 4974037,
    "file": "000.json",
-   "rows": 6557,
-   "sha256": "b113cda5bfbac5619974d5f675ebb79ad209fd1c4c91664bc9a2869ac5493656"
+   "rows": 6577,
+   "sha256": "5874f35b40ac44110564887df2138225b10bd07bf1a7d3beadbfec5da891be61"
   },
   {
    "bucket": 1,
-   "bytes": 5072626,
+   "bytes": 5094976,
    "file": "001.json",
-   "rows": 6711,
-   "sha256": "1ce82f84623b6641b8068de96e71ca915ed7aa9fae729abdfe1e7b980005b70c"
+   "rows": 6741,
+   "sha256": "609a1f30d41567541649bedc147c543a7a63db24e2c3a102e43b7cec994d68ae"
   }
  ],
  "signal": "court_wall",

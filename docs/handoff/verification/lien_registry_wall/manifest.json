@@ -3,17 +3,17 @@
  "counts": {
   "confirmed": 0,
   "refuted": 0,
-  "rows": 38410,
+  "rows": 38460,
   "stale": 0,
   "unconfirmed": 0,
-  "wall": 38410
+  "wall": 38460
  },
- "generated_at": "2026-12-23T07:47:37Z",
+ "generated_at": "2026-12-23T08:21:41Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-23T07:47:35Z",
+  "at": "2026-12-23T08:21:38Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
@@ -24,12 +24,12 @@
     "roster:legacyweb.randolphcountync.gov": 1
    },
    "requests": {
-    "devsvcs.gastonianc.gov": 224,
+    "devsvcs.gastonianc.gov": 208,
     "gis.gastoncountync.gov": 50,
-    "gis.lincolncountync.gov": 131,
+    "gis.lincolncountync.gov": 116,
     "gis.sumter-sc.com": 6,
     "gisweb.hendersoncountync.gov": 1,
-    "portal-nc.tylertech.cloud": 27,
+    "portal-nc.tylertech.cloud": 33,
     "roster:74.218.167.200": 1,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
@@ -48,6 +48,7 @@
     "roster:union-so-sc.zuercherportal.com": 1,
     "services.nconemap.gov": 2,
     "services1.arcgis.com": 137,
+    "services3.arcgis.com": 3,
     "www.courtlistener.com": 2
    }
   },
@@ -55,75 +56,74 @@
    "checked": 50,
    "wall": 50
   },
-  "seconds": 1430,
+  "seconds": 1367,
   "selection": {
    "applies": 66624,
-   "due_new": 27573,
-   "not_due_ttl": 39051,
-   "same_property_queued": 2
+   "due_new": 27521,
+   "not_due_ttl": 39103
   },
   "source": null,
   "tier": null
  },
- "rows": 38410,
+ "rows": 38460,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 4392854,
+   "bytes": 4394672,
    "file": "000.json",
-   "rows": 4905,
-   "sha256": "4403b3dea2ac1aabe74bfb4acdeb38731d608237217a04b6e7006e4e2828269b"
+   "rows": 4907,
+   "sha256": "382d9596eb381c39120da68b4f31fff3b7bbedd51eefa8be238654a059d8fdd0"
   },
   {
    "bucket": 1,
-   "bytes": 4294012,
+   "bytes": 4299407,
    "file": "001.json",
-   "rows": 4796,
-   "sha256": "36813966fbf3e9f81a26170773d44a5eed1f841843607312113a031528b13098"
+   "rows": 4802,
+   "sha256": "b003dbc94deafa57a561b11dcf7dee4b26e8de0a75ba6b126219a40dd8736f2c"
   },
   {
    "bucket": 2,
-   "bytes": 4164404,
+   "bytes": 4171640,
    "file": "002.json",
-   "rows": 4648,
-   "sha256": "0052a56c8a72374aab49648989b33e0d3df9f6798793921bcc864c0d7b759f99"
+   "rows": 4656,
+   "sha256": "d46bdc25cc6dd49d02b3f7d56eae2418408fb71840a249290158698b1efc3a53"
   },
   {
    "bucket": 3,
-   "bytes": 4245097,
+   "bytes": 4256034,
    "file": "003.json",
-   "rows": 4742,
-   "sha256": "f84687bc5fe144a1f2bb18377a8f46d524d191b68303c99b8283549e28bfe32b"
+   "rows": 4754,
+   "sha256": "b60102b5c709378e9a0fe521c93e7ab1c59757375947b60b92613a9fa124679b"
   },
   {
    "bucket": 4,
-   "bytes": 4312528,
+   "bytes": 4316080,
    "file": "004.json",
-   "rows": 4817,
-   "sha256": "3167c4272bd15cffaa674e45f6589be71a7830ec8de8e0be0f36309152760c31"
+   "rows": 4821,
+   "sha256": "d2fb214699fbabb49c86531414140f38bab7cf58900475e5a869ffbb4fc439e4"
   },
   {
    "bucket": 5,
-   "bytes": 4363186,
+   "bytes": 4369549,
    "file": "005.json",
-   "rows": 4874,
-   "sha256": "278c522bbf44ee05779c2290dd0ba4cb1c04e81448bc844753adf2c25dbb487f"
+   "rows": 4881,
+   "sha256": "cac7a6976a4d19bde1e7e99a80fa48ce6666fec65992af08eeb8cc7cca5b4460"
   },
   {
    "bucket": 6,
-   "bytes": 4255574,
+   "bytes": 4260131,
    "file": "006.json",
-   "rows": 4755,
-   "sha256": "44f16b11c16e0b8fc29ab5497ea94162a45c3be94ced33d27e38e200ffb0a670"
+   "rows": 4760,
+   "sha256": "7d9ab8f33ea5edc130f35f8e728e95dd58432811b497e1160c0b8f45593cca2a"
   },
   {
    "bucket": 7,
-   "bytes": 4367822,
+   "bytes": 4373286,
    "file": "007.json",
-   "rows": 4873,
-   "sha256": "ad97dd3b0213baa0c0c6aaba57b430923f46f0256d5954aede857fe30bec90b1"
+   "rows": 4879,
+   "sha256": "b8d349f465542eb2c8f36ba64a9fc02bd0ef3b0489ab1ab1b4145cc48c20b229"
   }
  ],
  "signal": "lien_registry_wall",

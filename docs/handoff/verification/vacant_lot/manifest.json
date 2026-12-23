@@ -1,19 +1,19 @@
 {
  "buckets": 1,
  "counts": {
-  "confirmed": 2422,
+  "confirmed": 2472,
   "refuted": 28,
-  "rows": 2500,
+  "rows": 2550,
   "stale": 50,
   "unconfirmed": 0,
   "wall": 0
  },
- "generated_at": "2026-12-23T07:47:41Z",
+ "generated_at": "2026-12-23T08:21:45Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-23T07:47:41Z",
+  "at": "2026-12-23T08:21:44Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
@@ -24,12 +24,12 @@
     "roster:legacyweb.randolphcountync.gov": 1
    },
    "requests": {
-    "devsvcs.gastonianc.gov": 224,
+    "devsvcs.gastonianc.gov": 208,
     "gis.gastoncountync.gov": 50,
-    "gis.lincolncountync.gov": 131,
+    "gis.lincolncountync.gov": 116,
     "gis.sumter-sc.com": 6,
     "gisweb.hendersoncountync.gov": 1,
-    "portal-nc.tylertech.cloud": 27,
+    "portal-nc.tylertech.cloud": 33,
     "roster:74.218.167.200": 1,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
@@ -48,6 +48,7 @@
     "roster:union-so-sc.zuercherportal.com": 1,
     "services.nconemap.gov": 2,
     "services1.arcgis.com": 137,
+    "services3.arcgis.com": 3,
     "www.courtlistener.com": 2
    }
   },
@@ -55,25 +56,25 @@
    "checked": 50,
    "confirmed": 50
   },
-  "seconds": 1430,
+  "seconds": 1367,
   "selection": {
    "applies": 37364,
-   "due_new": 34909,
-   "not_due_ttl": 2455
+   "due_new": 34859,
+   "not_due_ttl": 2505
   },
   "source": null,
   "tier": null
  },
- "rows": 2500,
+ "rows": 2550,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 2042392,
+   "bytes": 2082577,
    "file": "000.json",
-   "rows": 2500,
-   "sha256": "43052cfb09380e84aac5fd4fb546eb9726e8305342afcde86a1025222670b14a"
+   "rows": 2550,
+   "sha256": "a4b3288556dd7fa00a78490a3067cf7416991778250a850d2b31765b2f9c1442"
   }
  ],
  "signal": "vacant_lot",
