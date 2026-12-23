@@ -551,6 +551,8 @@ def main(argv=None) -> int:
             if first:
                 for x in grp:
                     hot_block[id(x)] = first
+        c["rows on a parcel whose tax sale states no amount (scored as before, flagged)"] += sum(
+            1 for li in lis if (li.raw.get("distress_stack") or {}).get("tax_sale_no_amount"))
         t_score += time.time() - t1
 
         by_key = defaultdict(list)

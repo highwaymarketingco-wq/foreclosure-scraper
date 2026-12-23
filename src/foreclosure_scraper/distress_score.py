@@ -739,6 +739,42 @@ def trivial_tax_roll(li: Listing) -> bool:
     return amt is not None and amt < TRIVIAL_TAX_BALANCE
 
 
+def _tax_sale_amount(li: Listing) -> Optional[float]:
+    """The largest amount a tax_sale row states: the roll amounts (_tax_roll_amount) or its
+    opening bid. None when the row states none."""
+    vals = [_tax_roll_amount(li, li.raw if isinstance(li.raw, dict) else {})]
+    ob = getattr(li, "opening_bid", None)
+    if isinstance(ob, (int, float)) and not isinstance(ob, bool) and ob > 0:
+        vals.append(float(ob))
+    return max((v for v in vals if v is not None), default=None)
+
+
+def trivial_tax_sale(li: Listing, today: Optional[date] = None) -> bool:
+    """TRIVIAL_TAX_BALANCE for a tax_sale row with no sale event of its own (no sale date, no open
+    upset bid, no redemption deadline: a delinquent list typed tax_sale). A row with a sale event
+    is a foreclosure stage, where the dollar amount does not gate (DPA_LEAD_RULES 1.2)."""
+    if _ltype(li) != "tax_sale" or other_lien_listing(li):
+        return False
+    r = li.raw if isinstance(li.raw, dict) else {}
+    if (_sale_date_of(li, r) is not None or _upset_open(r.get("upset_bid"), today or date.today())
+            or getattr(li, "redemption_deadline", None) or r.get("redemption_deadline")):
+        return False
+    amt = _tax_sale_amount(li)
+    return amt is not None and amt < TRIVIAL_TAX_BALANCE
+
+
+#: Reported, not acted on: the row keeps the score it would have had.
+TAX_SALE_NO_AMOUNT = "tax_sale_no_amount"
+
+
+def tax_sale_amount_missing(active: list[Listing]) -> bool:
+    """The parcel has a tax_sale row and no tax_lien or tax_sale row on it states any amount.
+    County-held inventory (nobody owes on it) and another lien's row are not counted."""
+    rows = [li for li in active if _ltype(li) in ("tax_lien", "tax_sale") and not other_lien_listing(li)]
+    return (any(_ltype(li) == "tax_sale" and not _is_county_owned_inventory(li) for li in rows)
+            and all(_tax_sale_amount(li) is None for li in rows))
+
+
 #: BROADCAST FAULT, found 2026-12-22: one Guilford parcel's whole PTS Cloud tax record (parcel
 #: 179688: owner, bill, mailing, tax year, balance 1,105.95) was patched onto 11,029 rows of that
 #: source through a shared "url:" dedupe key. Those rows' own owner and county are real; the tax
@@ -1296,7 +1332,7 @@ def _collect(li: Listing, prior_price: Optional[float], today: date) -> _Collect
         if name is not None:
             if not live:
                 c.stale.append(why)
-            elif name == "tax_lien" and trivial_tax_roll(li):
+            elif (name == "tax_lien" and trivial_tax_roll(li)) or (name == "tax_sale" and trivial_tax_sale(li, today)):
                 pass        # an interest-only residue on a standing roll is not distress (TRIVIAL_TAX_BALANCE)
             elif name in ("tax_lien", "tax_sale") and tax_record_is_foreign(li):
                 c.held.append(TAX_HELD_FOREIGN_RECORD)
@@ -1390,7 +1426,11 @@ def _collect(li: Listing, prior_price: Optional[float], today: date) -> _Collect
         if RULE_JUDGMENT_LABEL_NEEDS_A_RECORD and isinstance(_ao, dict) and _ao.get("source") == "judgment" \
                 and not has_court_or_lien_record(li):
             _ao_is_tax = True
-    if "recorded_debt:tax" in drop or trivial_tax_roll(li) or _not_late:
+    _trivial_sale = trivial_tax_sale(li, today)
+    if _trivial_sale and isinstance(_ao, dict) and _ao.get("source") in ("tax_owed", "judgment", "opening_bid") \
+            and not has_court_or_lien_record(li):
+        _ao_is_tax = True      # the sale row's amount is its sub-floor tax balance
+    if "recorded_debt:tax" in drop or trivial_tax_roll(li) or _trivial_sale or _not_late:
         # the county says the tax balance behind this debt is not owed (refuted) or was paid
         # since (stale), or the whole balance is a trivial residue, or it is a bill that is not
         # late yet: a judgment or an opening bid still counts, the tax balance does not
@@ -2295,6 +2335,8 @@ def _score_group(active: list[Listing], prior_prices: dict, today: date) -> dict
         ds["stay"] = stay
     if big_old:
         ds["tax_big_old"] = "contact" if owner_contact_on_file(active) else "no_contact"
+    if tax_sale_amount_missing(active):
+        ds[TAX_SALE_NO_AMOUNT] = True
     if mailing_set_aside:
         ds["mailing_set_aside"] = PERMIT_MAILING_SET_ASIDE
     if absentee_set_aside:
@@ -2346,7 +2388,7 @@ def score_board(listings: list[Listing], previous_path: Optional[Path] = None,
 
     hist = {"HOT": 0, "WARM": 0, "COLD": 0}
     counts = {"lane_foreclosure": 0, "stale_capped": 0, "stay_capped": 0, "scope_capped": 0, "errors": 0,
-              "tier_floor_tax_big_old": 0}
+              "tier_floor_tax_big_old": 0, TAX_SALE_NO_AMOUNT: 0}
     failures: list[tuple[str, str]] = []
     for key, group in groups.items():
         # exclude sold/closed properties from active scoring
@@ -2396,6 +2438,7 @@ def score_board(listings: list[Listing], previous_path: Optional[Path] = None,
         counts["stale_capped"] += bool(ds.get("stale_reason"))
         counts["stay_capped"] += bool(ds.get("stay"))
         counts["tier_floor_tax_big_old"] += ds.get("tier_floor") == "tax_big_old"
+        counts[TAX_SALE_NO_AMOUNT] += bool(ds.get(TAX_SALE_NO_AMOUNT))
     LAST_STATS.update(counts)
     LAST_STATS["tiers"] = dict(hist)
     log.info("distress_score.done", **hist, **counts)

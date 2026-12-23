@@ -1,4 +1,5 @@
-"""The streaming pass puts county-confirmed late years on the row."""
+"""The streaming pass puts county-confirmed late years on the row, and the trivial-balance floor
+covers standing tax_sale rows too."""
 from __future__ import annotations
 
 import importlib.util
@@ -7,6 +8,7 @@ from datetime import date
 from pathlib import Path
 
 from foreclosure_scraper import board_db
+from foreclosure_scraper.distress_score import score_board
 from foreclosure_scraper.models import Listing
 
 _spec = importlib.util.spec_from_file_location(
@@ -66,3 +68,40 @@ def test_streaming_pass_removes_a_balance_the_county_shows_as_paid(tmp_path, mon
     assert "tax_owed" not in raw
     assert raw["tax_county_check"]["verdict"] == "stale"
 
+
+def _sale_row(**kw):
+    fields = dict(source="counties_sc.york_delinquent_tax", source_url="https://x/2", state="SC",
+                  county="York", parcel_id="5551112222", listing_type="tax_sale",
+                  street_address="14 Example St", raw={})
+    fields.update(kw)
+    return Listing(**fields)
+
+
+def _score(*rows):
+    score_board(list(rows), previous_path=Path("/nonexistent"), today=TODAY)
+    return rows[0].raw["distress_stack"]
+
+
+def test_a_standing_tax_sale_row_under_the_floor_earns_no_tax_credit():
+    ds = _score(_sale_row(raw={"tax_owed": {"balance": 6.65},
+                               "amount_owed": {"value": 6.65, "source": "judgment"}}))
+    assert ds["signals"] == []
+    assert _score(_sale_row(opening_bid=12.0))["signals"] == []
+
+
+def test_a_tax_sale_row_at_or_over_the_floor_or_with_a_sale_date_keeps_its_signal():
+    assert "tax_sale" in _score(_sale_row(raw={"tax_owed": {"balance": 25.0}}))["signals"]
+    assert "tax_sale" in _score(_sale_row(opening_bid=5.0, sale_date=date(2027, 1, 10)))["signals"]
+    # the largest amount on the row decides
+    assert "tax_sale" in _score(_sale_row(opening_bid=900.0, raw={"tax_owed": {"balance": 3.0}}))["signals"]
+
+
+def test_a_tax_sale_row_with_no_amount_is_scored_as_before_and_reported():
+    ds = _score(_sale_row())
+    assert "tax_sale" in ds["signals"]
+    assert ds["tax_sale_no_amount"] is True
+    assert "tax_sale_no_amount" not in _score(_sale_row(opening_bid=900.0))
+    # a sibling row on the parcel that states the amount answers for it
+    bare, roll = _sale_row(), _sale_row(source_url="https://x/3", listing_type="tax_lien",
+                                        raw={"tax_owed": {"balance": 400.0}})
+    assert "tax_sale_no_amount" not in _score(bare, roll)

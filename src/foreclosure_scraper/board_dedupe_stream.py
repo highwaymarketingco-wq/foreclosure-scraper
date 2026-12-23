@@ -127,12 +127,12 @@ _DEDUPE_SCALAR_FIELDS = ("source", "source_url", "listing_type", "street_address
 
 #: The Listing scalar fields distress_score._collect()/_score_group()/_parcel_key() read,
 #: verified by reading distress_score.py in full. Notably narrower than a full row: no
-#: plaintiff/defendant/trustee/sale_time/sale_location/judgment_amount/legal_description/
+#: plaintiff/defendant/trustee/sale_time/sale_location/legal_description/
 #: zoning/acreage/*_sqft/bedrooms/bathrooms/year_built/assessed_value/market_value/tax_value/
 #: land_use/description -- none of those are ever read by scoring.
 _SCORE_SCALAR_FIELDS = ("source", "source_url", "listing_type", "property_kind",
                         "street_address", "city", "state", "zip_code", "county", "parcel_id",
-                        "case_number", "sale_date", "opening_bid", "owner_name",
+                        "case_number", "sale_date", "opening_bid", "judgment_amount", "owner_name",
                         "redemption_deadline")
 
 #: raw sub-keys distress_score.py actually reads -- grepped exhaustively against every
