@@ -45,7 +45,7 @@ a hot lead you can't reach isn't actionable. Already-sold properties
 (sold_confirmed) are excluded. Pure computation over the board; no scraping.
 """
 from __future__ import annotations
-from .absentee_rule import usable_mailing_line
+from .absentee_rule import absentee_reason, mail_state_of, mailing_usable, usable_mailing_line
 
 import gzip
 import json
@@ -264,6 +264,31 @@ def absentee_situs(li: "Listing", om: dict) -> Optional[str]:
     raw = li.raw if isinstance(li.raw, dict) else {}
     g = raw.get("gis") if isinstance(raw.get("gis"), dict) else {}
     return (om or {}).get("situs") or g.get("situs") or g.get("address") or li.street_address
+
+
+def heir_roll_mailing(li: "Listing", om: dict) -> dict:
+    """`om`, or a block built from the county heir roll's own mailing when `om` carries a mailing
+    with no street line or box and raw['heir_estate'] has a usable one for the SAME owner (every
+    word of owner_of_record and of the row's owner_name agree)."""
+    if not om or not om.get("mailing") or usable_mailing_line(om):
+        return om
+    he = (li.raw or {}).get("heir_estate")
+    if not isinstance(he, dict) or not mailing_usable(he.get("mailing")):
+        return om
+    words = lambda v: sorted(re.findall(r"[A-Z0-9]+", str(v or "").upper()))
+    if not words(li.owner_name) or words(he.get("owner_of_record")) != words(li.owner_name):
+        return om
+    mail = he["mailing"]
+    flag, _why = absentee_reason(absentee_situs(li, om), mail, li.city, li.zip_code, li.state)
+    ms = mail_state_of(mail)
+    return {"mailing": mail, "absentee": flag, "source": "heir_estate",
+            "out_of_state": bool(ms and li.state and ms != str(li.state).upper()[:2])}
+
+
+def mailed_to_the_property(li: "Listing", om: dict) -> bool:
+    """True when the current rule reads the mailing as the property itself, whatever flag was
+    stored with it. It only clears a flag: it never sets one."""
+    return absentee_reason(absentee_situs(li, om), om.get("mailing"), li.city, li.zip_code, li.state)[0] is False
 
 
 def absentee_comparable(li: "Listing", om: dict) -> bool:
@@ -2177,6 +2202,7 @@ def _score_group(active: list[Listing], prior_prices: dict, today: date) -> dict
     # owner_mailing is usually a dict but some sources emit a bare string (F14): mailing_dict
     # turns that into {"mailing": text}, so those leads are contactable and can reach HOT.
     _oms = [mailing_dict((li.raw or {}).get("owner_mailing")) for li in active]
+    _oms = [heir_roll_mailing(li, om) for li, om in zip(active, _oms)]
     mailing_set_aside = False
     if RULE_PERMIT_MAILING_NEEDS_CONFIRMED_OWNER:
         for _i, (_li, _om) in enumerate(zip(active, _oms)):
@@ -2188,10 +2214,12 @@ def _score_group(active: list[Listing], prior_prices: dict, today: date) -> dict
     # differs, so the flag is unknown there, not true. Out-of-state is kept: a mailing address in
     # another state says the owner is away whatever the situs is. Mac dry run 2026-12-23:
     # 12,790 WARM rows to COLD (835 of 1,192 Burke risers were lots numbered 0), no HOT parcel.
-    _abs = [bool(om.get("absentee")) and (not RULE_ABSENTEE_NEEDS_HOUSE_NUMBER or absentee_comparable(li, om))
-            for li, om in zip(active, _oms)]
+    # a flag stored by an older rule is dropped when the mailing is plainly the situs
+    _flag = [bool(om.get("absentee")) and not mailed_to_the_property(li, om) for li, om in zip(active, _oms)]
+    _abs = [f and (not RULE_ABSENTEE_NEEDS_HOUSE_NUMBER or absentee_comparable(li, om))
+            for f, li, om in zip(_flag, active, _oms)]
     absentee = any(_abs)
-    absentee_set_aside = (not absentee) and any(om.get("absentee") for om in _oms)
+    absentee_set_aside = (not absentee) and any(_flag)
     # A mailing line counts only when mail can go there (absentee_rule.mailing_usable: a street
     # number or a box). "TRYON 28782", a care-of line alone or a placeholder is not an address,
     # so it makes a row neither contactable nor out of state.

@@ -25,10 +25,19 @@ _DIR = {"NORTH": "N", "SOUTH": "S", "EAST": "E", "WEST": "W", "N": "N", "S": "S"
 _PO_BOX = re.compile(r"\b(?:P\s*\.?\s*O\s*\.?\s*(?:BOX|DRAWER)|POST OFFICE BOX|PMB)\b|^\s*BOX\s+\d", re.I)
 _UNIT = re.compile(r"\s(?:#|APT|UNIT|STE|SUITE|LOT|BLDG|TRLR)\b.*$")
 _ZIP = re.compile(r"\b(\d{5})(?:-?\d{4})?\b")
+# Spellings that differ between a tax roll's situs and its mailing line for the same street.
+# Local to this test (it only clears a flag); situs_match confirms joins and stays strict.
+_ALIAS = {"LP": "LOOP", "HL": "HILL", "RDG": "RIDGE", "MT": "MOUNT", "HBR": "HARBOR", "HARBOUR": "HARBOR",
+          "GLN": "GLEN", "HGTS": "HTS"}
+# A 7-digit account or parcel number some rolls glue to the end of the situs ('609 HAMPTON ST3023304').
+_ACCOUNT_TAIL = re.compile(r"(?<=[A-Za-z])\s*\d{7}\s*$")
+_TRUNCATED_LEN = range(13, 17)      # qpaybill and similar rolls cut the situs at about 15 characters
 
 
 def _tokens(text: str) -> list[str]:
-    s = re.sub(r"[.,;]", " ", str(text or "").upper())
+    s = re.sub(r"[.,;]", " ", str(text or "").upper().replace("'", ""))
+    s = re.sub(r"(?<=[A-Z])-(?=[A-Z])", " ", s)          # 'HANES-FISHEL', 'TWENTY-SIXTH'
+    s = re.sub(r"(?<=\d)-(?=[A-Z]\b)", " ", s)          # '209-A BALLARD' is number 209, unit A
     s = re.sub(r"(?<=\d)(?=[A-Z]\b)", " ", s)          # '208W POPLAR' -> '208 W POPLAR'
     s = re.sub(r"(?<=\d)(?=(?!(?:ST|ND|RD|TH)\b)[A-Z]{2,})", " ", s)   # '113LOU ROSE LN', not '37TH'
     return s.split()
@@ -42,7 +51,7 @@ def _parse(text: str, *, cut_city: bool) -> Optional[tuple[str, list[str], Optio
     t = _tokens(_UNIT.sub("", " " + str(text or "").upper().split(",")[0] if cut_city else " " + str(text or "").upper()))
     if not t or not re.fullmatch(r"\d+", t[0]) or int(t[0]) == 0:
         return None
-    num, rest = str(int(t[0])), [_SUFFIX.get(w, w) for w in t[1:]]
+    num, rest = str(int(t[0])), _canon(t[1:])
     name: list[str] = []
     suffix = None
     i = 0
@@ -68,6 +77,77 @@ def _parse(text: str, *, cut_city: bool) -> Optional[tuple[str, list[str], Optio
         i += 1
     tail = [w for w in rest[i:] if w not in _DIR and not (len(w) == 1 and w.isalpha())]
     return (num, name, suffix, tail) if name else None
+
+
+def _canon(words: list[str]) -> list[str]:
+    out = []
+    for i, w in enumerate(words):
+        # 'MITCHELL CR' is a circle; 'CR 1234' is a county road
+        if w == "CR" and i and not (i + 1 < len(words) and re.fullmatch(r"\d{1,4}", words[i + 1])):
+            w = "CIR"
+        w = _ALIAS.get(w, w)
+        if out and w == "LOOP" and out[-1] == "LOOP":      # 'GRANDVIEW LOOP LP'
+            continue
+        out.append(_SUFFIX.get(w, w))
+    return out
+
+
+def _house_index(mt: list[str], num: str) -> Optional[int]:
+    """Where the property's house number stands in the mailing tokens: alone, first of a
+    hyphenated pair ('104-1'), or one of a list of like numbers ('1358-1360')."""
+    for k, t in enumerate(mt):
+        if t.isdigit():
+            if str(int(t)) == num:
+                return k
+        elif re.fullmatch(r"\d+(?:-\d+)+", t):
+            parts = t.split("-")
+            if str(int(parts[0])) == num or (len({len(x) for x in parts}) == 1 and num in parts):
+                return k
+    return None
+
+
+def _same_street_longer(p, after_number: list[str]) -> Optional[tuple]:
+    """The mailing's parse when it holds the WHOLE property street and then more: a second
+    suffix ('CHURCH ST' / 'CHURCH ST EXT', 'RIVER CROSSING' / 'RIVER CROSSING RD', 'LIBERTY ST' /
+    'LIBERTY ST ST MATTHEWS') or the same letters spaced differently ('PINETREE' / 'PINE TREE')."""
+    num, pname, suffix, _ = p
+    words = [w for w in _canon(after_number) if w not in _DIR and not (len(w) == 1 and w.isalpha())]
+    want = "".join(pname)
+    j = next((n for n in range(1, len(words) + 1) if "".join(words[:n]) == want), None)
+    if j is None:
+        return None
+    rest = words[j:]
+    if suffix:
+        if not rest or rest[0] != suffix:
+            return None
+        rest = rest[1:]
+        if rest and rest[0] in _SUFFIXES:
+            if len(rest) > 1 and rest[1] in _SUFFIXES:
+                return None
+            rest = rest[1:]
+        return (num, pname, suffix, rest)
+    if rest and rest[0] in _SUFFIXES:
+        return (num, pname, rest[0], rest[1:])
+    return (num, pname, None, rest) if not rest else None
+
+
+def _cut_off_situs(prop_addr, num: str, from_number: list[str]) -> Optional[tuple]:
+    """The mailing's parse when the situs is a roll's cut-off copy of it: about 15 characters,
+    every word equal but the last, and the last the start of the mailing's word
+    ('477 MAULDIN MIL' / '477 MAULDIN MILL RD SENECA SC')."""
+    s = " ".join(_ACCOUNT_TAIL.sub("", str(prop_addr)).split())
+    if len(s) not in _TRUNCATED_LEN:
+        return None
+    a = [w for w in _tokens(s)[1:] if w not in _DIR]
+    b = [w for w in from_number[1:] if w not in _DIR]
+    n = len(a)
+    if n < 2 or len(b) < n or _canon(a[:-1]) != _canon(b[:n - 1]):
+        return None
+    if len(a[-1]) < 2 or not b[n - 1].startswith(a[-1]) or _canon(a)[-1:] == _canon(b[:n])[-1:]:
+        return None          # 'ST' / 'STREET' is one word spelled two ways, not a cut
+        return None
+    name = _canon(b[:n])
+    return (num, name, None, b[n:])
 
 
 def _zip_and_city_differ(mailing, city, zip_code) -> tuple[Optional[bool], Optional[bool]]:
@@ -128,8 +208,11 @@ def absentee_reason(prop_addr, mailing, city=None, zip_code=None, state=None) ->
         return None, "no mailing or no property address"
     if not mailing_usable(mailing):
         return None, "mailing has no street number and no box"
+    pz = _ZIP.search(str(zip_code or ""))
+    if pz and str(state or "").upper()[:2] in ("NC", "SC") and pz.group(1)[:2] not in ("27", "28", "29"):
+        city, zip_code = None, None     # a zip outside the property's state is someone's mailing zip
     zd, cd = _zip_and_city_differ(mailing, city, zip_code)
-    p = _parse(prop_addr, cut_city=True)
+    p = _parse(_ACCOUNT_TAIL.sub("", str(prop_addr)), cut_city=True)
     if _PO_BOX.search(str(mailing)) and p is not None:
         # '4345 PERNA LN PO BOX 211 IRON STATION NC': a street line with a box tacked on is read
         # as the street line. A mailing that is only a box stays a box.
@@ -151,10 +234,18 @@ def absentee_reason(prop_addr, mailing, city=None, zip_code=None, state=None) ->
         # FINANCE LLC 3200 CHERRY CREEK ...'): read the mailing from the property's own house
         # number. A mailing that never shows that number is another address.
         mt = _tokens(mailing)
-        k = next((n for n, t in enumerate(mt) if t.isdigit() and str(int(t)) == p[0]), None)
+        k = _house_index(mt, p[0])
         if k is None:
             return (True, "house number differs") if any(t.isdigit() for t in mt) else (None, "mailing has no number at all")
-        m = _parse(" ".join(mt[k:]), cut_city=False)
+        from_number = [p[0]] + mt[k + 1:]
+        m = _parse(" ".join(from_number), cut_city=False)
+        cut = _cut_off_situs(prop_addr, p[0], from_number)
+        if cut is not None:
+            p, m = (p[0], cut[1], None, []), cut
+        elif m is None or m[1][:len(p[1])] != p[1] or (p[2] and m[1] != p[1]):
+            m = _same_street_longer(p, from_number[1:]) or m
+            if m is not None and "".join(m[1]) == "".join(p[1]):
+                p = (p[0], m[1], p[2], p[3])
     if p is None:
         # A situs with a subdivision prefix ('SPRINGSIDE  300 SPRINGSIDE CIR', Anderson) has no
         # leading number: when every word of it is in the mailing it is the same house.
