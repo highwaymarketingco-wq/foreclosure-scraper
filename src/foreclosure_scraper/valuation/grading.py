@@ -33,7 +33,7 @@ from `grade()`), so every one of the 13 producers of `raw['calc']` gets both
 for free, same as before.
 
 THE INCIDENT THAT PROVED THE OLD DESIGN WRONG, preserved because the numbers
-are still the ground truth for why either gate exists: 3646 Summer Rd,
+are still the ground truth for why either gate exists: [example address withheld],
 Henderson NC -- an ARV 7.4x the county's own $230,200 appraisal -- published
 "GREAT, ROI 192.6%, max bid $1,271,200" while a separate guard correctly
 withheld the LETTER grade on that same row. Splitting the decision across two
@@ -70,7 +70,7 @@ from . import calc as _calc
 #   estimated_profit, cash_on_cash_pct, bid_to_arv_pct and total_investment;
 #   502 published a deal_status verdict, 126 of them "GREAT".
 #
-#   3646 Summer Rd, Henderson NC: arv_above_anchor (the ARV is 7.4x the county
+#   [example address withheld], Henderson NC: arv_above_anchor (the ARV is 7.4x the county
 #   appraisal), and the board said GREAT, ROI 192.6%, max bid $1,271,200 —
 #   while the LETTER grade on the same row was withheld for the same flag.
 #   938 bid-proxy leads published an ROI that is a fixed function of the

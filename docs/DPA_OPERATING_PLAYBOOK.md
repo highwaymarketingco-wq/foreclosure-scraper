@@ -62,7 +62,7 @@ attorney's intake queue, a manual-lane card, or back on the shelf.
   rule, not a second definition of equity. **Don't read `equity_band: "high"`
   as as-is equity until the band is re-pointed.**
 - **A real, as-of-today example of why the `deal_status` fix mattered**:
-  3646 Summer Rd, Henderson NC — county appraisal $230,200, but an ARV of
+  [example address withheld], Henderson NC — county appraisal $230,200, but an ARV of
   $1,694,900 (7.4× the anchor) drove a published "GREAT, ROI 192.6%, max bid
   $1,271,200" before the fix (`grading.py:28-35`). After the fix, the same
   flag (`arv_above_anchor`) no longer withholds or distorts the verdict,

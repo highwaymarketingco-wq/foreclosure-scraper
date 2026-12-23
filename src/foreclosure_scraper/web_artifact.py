@@ -2310,6 +2310,11 @@ RAW_KEEP = {
     "sc_dew_lien_registry": "*",        # SC DEW UI-tax/benefit lien: balance + tax/interest/penalty breakdown
     "deed_chain": "*",                  # synthesized ownership transfer timeline + summary
     "deed_chain_candidates": "*",       # transfers the binding gate rejected (unbound, not deleted)
+    # 2026-12-23: written to raw but dropped at publish with no error (test_raw_keep_covers_enrichers).
+    # Lexington SC probate's own estate facts, the Greenville tax check and the tax label.
+    "case_number": "*", "case_status": "*", "date_of_death": "*", "date_opened": "*", "decedent_name": "*",
+    "greenville_tax_check": "*",
+    "tax_label": "*",
     # 2026-09-13. Lexington's assessment ratio (4% owner-occupied vs 6% everything
     # else) plus fmv. Added the same hour the enricher was written, because the
     # enricher ran first and all 1,159 of its blocks were silently dropped here —

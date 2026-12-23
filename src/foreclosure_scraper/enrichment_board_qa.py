@@ -27,7 +27,7 @@ are regression tripwires for fixes that already landed plus genuine data gaps:
   verdict_on_flagged_arv
                      A deal_status verdict is published on a lead whose ARV carries any
                      calc arv_flag. MUST BE ZERO. This is the tripwire for the defect
-                     where the board withheld the LETTER grade on 3646 Summer Rd and
+                     where the board withheld the LETTER grade on [example address withheld] and
                      still printed "GREAT · ROI 192.6% · max bid $1,271,200" beside it:
                      the letter and the verdict were two separate decisions, so fixing
                      one left the other lying. Now both read

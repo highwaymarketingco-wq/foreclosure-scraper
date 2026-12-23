@@ -144,6 +144,8 @@ _SCRAPER_DIR = _Path(__file__).resolve().parent.parent / "src" / "foreclosure_sc
 #: Add here only with a reason -- an entry without one is how a real signal gets
 #: quietly reclassified as noise.
 SCRAPER_KEYS_INTENTIONALLY_INTERNAL = {
+    "ccs_name_search": "a court-records search by owner name, not bound to the parcel: kept on the board so "
+                       "the row is not searched again, not published (same rule as rod_candidates)",
     # 2026-10-07: surfaced when the scan learned the annotated `raw: dict = {...}` form.
     # Each is a bare True provenance flag beside the published raw['rod'] block; the
     # row's own source (sc_rod_acclaim / sc_rod_cott / nc_rod_logan) already names the
@@ -370,6 +372,7 @@ def test_the_new_qpaybill_roll_key_is_published():
 
 #: Keys some module writes into Listing.raw that are deliberately NOT published, each with its reason.
 MODULE_KEYS_INTENTIONALLY_INTERNAL = {
+    "_volatile_history": "models.py's in-run change log for volatile fields; bookkeeping, not a fact about the property",
     "rod_candidates": "a deed-office search by owner name, not bound to the parcel (rod_binding.py): "
                       "kept on the board so the row is not searched again, deliberately not published, "
                       "because nothing shown or exported may read a name-only match",

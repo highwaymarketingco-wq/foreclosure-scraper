@@ -2692,7 +2692,7 @@ def compute(li: Listing) -> Calc:
     # Re-pointed 2026-11-10. DPA'S CORE RULE: never price or grade off ARV —
     # as-is value only. This used to be `bid <= max_bid_70 * 0.95`, i.e. 100%
     # a function of the comp-built ARV (see grading.py's module docstring for
-    # the incident that proved that wrong: 3646 Summer Rd, Henderson NC
+    # the incident that proved that wrong: [example address withheld], Henderson NC
     # published GREAT off a max_bid_70 built on an ARV 7.4x the county's own
     # $230,200 appraisal). It now compares the bid against the AS-IS OFFER
     # BAND computed above from `_anchor_value(li)` — the county's own

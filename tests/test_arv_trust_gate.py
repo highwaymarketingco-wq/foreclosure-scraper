@@ -3,7 +3,7 @@
 The defect this file exists for, measured on the live 38,500-lead board: the
 engine could withhold a lead's LETTER grade for a failed ARV sanity check and,
 on the very same row, publish "GREAT · ROI 192.6% · max bid $1,271,200".
-3646 Summer Rd, Henderson NC — an ARV 7.4x the county's own appraisal. 9,111
+[example address withheld], Henderson NC — an ARV 7.4x the county's own appraisal. 9,111
 leads kept a flagged ARV and all 9,111 published a max bid off it; 206 published
 a deal verdict, 58 of them GREAT.
 
