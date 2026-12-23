@@ -48,18 +48,21 @@ def test_pick_next_county_reclaims_a_stale_done_county(monkeypatch, tmp_path):
             # Columbus: done earlier today on a small backlog, then a huge
             # fresh reimport landed -- must be reclaimed.
             *[
-                {"state": "NC", "county": "Columbus", "raw": {}, "first_seen": "2026-12-22T00:00:00"}
+                {"state": "NC", "county": "Columbus", "raw": {}, "first_seen": "2026-12-22T00:00:00",
+                 "street_address": "1 MAIN ST"}
                 for _ in range(2000)
             ],
             # Hyde: done, with an old, permanent residual -- must stay done.
             *[
-                {"state": "NC", "county": "Hyde", "raw": {}, "first_seen": "2026-10-06T00:00:00"}
+                {"state": "NC", "county": "Hyde", "raw": {}, "first_seen": "2026-10-06T00:00:00",
+                 "street_address": "2 MAIN ST"}
                 for _ in range(1300)
             ],
             # Durham: never done, small backlog -- eligible but smaller
             # than Columbus's reclaimed backlog.
             *[
-                {"state": "NC", "county": "Durham", "raw": {}, "first_seen": "2026-12-01T00:00:00"}
+                {"state": "NC", "county": "Durham", "raw": {}, "first_seen": "2026-12-01T00:00:00",
+                 "street_address": "3 MAIN ST"}
                 for _ in range(50)
             ],
         ]
@@ -78,3 +81,52 @@ def test_pick_next_county_reclaims_a_stale_done_county(monkeypatch, tmp_path):
     assert next_county == "Columbus:NC"
     assert ("NC", "Columbus") in stale_done
     assert ("NC", "Hyde") not in stale_done
+
+
+def test_pick_next_county_never_reclaims_a_county_whose_backlog_is_all_not_applicable(
+        monkeypatch, tmp_path):
+    """2026-12-22: a county whose entire "missing comps" count is rows that can never
+    get a real comp (personal-property bills, bad-address rows) must not be treated as a
+    fresh backlog -- otherwise the loop reclaims it every single pass and never advances
+    to a county with real work (found live: Columbus NC stuck in a reclaim-and-stall loop
+    for 5+ cycles, 5,416 missing, 0 real candidates, all personal-property-bill or
+    bad-address rows dated today)."""
+
+    def fake_rows(board_path, keys=()):
+        rows = [
+            # Columbus: 2000 "missing" rows, but ALL not-applicable (half
+            # personal-property bills, half no street_address) -- must never
+            # be reclaimed, despite looking huge and fresh by date alone.
+            *[
+                {"state": "NC", "county": "Columbus",
+                 "raw": {"board_category": "personal_property_bill"},
+                 "first_seen": "2026-12-22T00:00:00", "street_address": "1 MAIN ST"}
+                for _ in range(1000)
+            ],
+            *[
+                {"state": "NC", "county": "Columbus", "raw": {},
+                 "first_seen": "2026-12-22T00:00:00", "street_address": None}
+                for _ in range(1000)
+            ],
+            # Durham: never done, small but REAL backlog -- must be picked
+            # instead, even though it is numerically much smaller.
+            *[
+                {"state": "NC", "county": "Durham", "raw": {},
+                 "first_seen": "2026-12-01T00:00:00", "street_address": "3 MAIN ST"}
+                for _ in range(50)
+            ],
+        ]
+        for r in rows:
+            yield r
+
+    monkeypatch.setattr(N, "iter_board_rows_with_detail", fake_rows)
+
+    done_path = tmp_path / "done.txt"
+    done_path.write_text("NC,Columbus\n")
+
+    next_county, stale_done = N.pick_next_county(
+        str(done_path), board_path="unused", today="2026-12-22"
+    )
+
+    assert next_county == "Durham:NC"
+    assert ("NC", "Columbus") not in stale_done
