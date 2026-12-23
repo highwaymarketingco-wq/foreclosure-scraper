@@ -3,17 +3,17 @@
  "counts": {
   "confirmed": 471,
   "refuted": 0,
-  "rows": 576,
+  "rows": 577,
   "stale": 26,
-  "unconfirmed": 79,
+  "unconfirmed": 80,
   "wall": 0
  },
- "generated_at": "2026-12-23T00:21:22Z",
+ "generated_at": "2026-12-23T00:55:00Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-23T00:21:22Z",
+  "at": "2026-12-23T00:55:00Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
@@ -26,41 +26,38 @@
    "requests": {
     "devsvcs.gastonianc.gov": 224,
     "gis.berkeleycountysc.gov": 16,
-    "gis.buncombecounty.org": 12,
-    "gis.gastoncountync.gov": 80,
+    "gis.buncombecounty.org": 1,
+    "gis.gastoncountync.gov": 50,
     "gis.lincolncountync.gov": 1,
     "gis.sumter-sc.com": 51,
     "gisweb.hendersoncountync.gov": 1,
-    "portal-nc.tylertech.cloud": 20,
-    "registerofdeeds.buncombenc.gov": 93,
+    "portal-nc.tylertech.cloud": 33,
+    "registerofdeeds.buncombenc.gov": 71,
     "roster:74.218.167.200": 1,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
-    "roster:cc.southernsoftware.com": 3,
     "roster:cherokee-so-sc.zuercherportal.com": 1,
     "roster:cumberlandsheriffnc.gov": 1,
-    "roster:hoke-so-nc.zuercherportal.com": 1,
     "roster:inmate.lancastercountysc.net": 1,
     "roster:laurens-911-sc.zuercherportal.com": 1,
     "roster:legacyweb.randolphcountync.gov": 1,
     "roster:lexingtonsheriffsc.policetocitizen.com": 1,
     "roster:mecksheriffweb.mecklenburgcountync.gov": 1,
     "roster:morgantonpdnc.policetocitizen.com": 1,
-    "roster:mugshots.spartanburgsheriff.org": 1,
     "roster:oconee-so-sc.zuercherportal.com": 1,
     "roster:onlineservices.cabarruscounty.us": 1,
     "roster:pickens-so-sc.zuercherportal.com": 1,
     "roster:rowancountync.policetocitizen.com": 1,
     "roster:union-so-sc.zuercherportal.com": 1,
     "services1.arcgis.com": 50,
-    "www.courtlistener.com": 2
+    "www.courtlistener.com": 18
    }
   },
   "result": {
    "checked": 50,
    "unconfirmed": 50
   },
-  "seconds": 1354,
+  "seconds": 1281,
   "selection": {
    "applies": 575,
    "due_new": 1,
@@ -73,16 +70,16 @@
   "source": null,
   "tier": null
  },
- "rows": 576,
+ "rows": 577,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 713370,
+   "bytes": 714177,
    "file": "000.json",
-   "rows": 576,
-   "sha256": "7040c3c15442b6679d2ec938c4fedbe82bfe24cb9fd2bad413abd37df5573d1d"
+   "rows": 577,
+   "sha256": "6b254d041aa0a1774c0813fcd6b15f3da7461df1102d8b061abae648102aa0d9"
   }
  ],
  "signal": "foreclosure_sale_list",

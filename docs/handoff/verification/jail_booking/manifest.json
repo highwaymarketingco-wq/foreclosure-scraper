@@ -8,12 +8,12 @@
   "unconfirmed": 396,
   "wall": 0
  },
- "generated_at": "2026-12-23T00:21:26Z",
+ "generated_at": "2026-12-23T00:55:04Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-23T00:21:26Z",
+  "at": "2026-12-23T00:55:04Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
@@ -26,48 +26,45 @@
    "requests": {
     "devsvcs.gastonianc.gov": 224,
     "gis.berkeleycountysc.gov": 16,
-    "gis.buncombecounty.org": 12,
-    "gis.gastoncountync.gov": 80,
+    "gis.buncombecounty.org": 1,
+    "gis.gastoncountync.gov": 50,
     "gis.lincolncountync.gov": 1,
     "gis.sumter-sc.com": 51,
     "gisweb.hendersoncountync.gov": 1,
-    "portal-nc.tylertech.cloud": 20,
-    "registerofdeeds.buncombenc.gov": 93,
+    "portal-nc.tylertech.cloud": 33,
+    "registerofdeeds.buncombenc.gov": 71,
     "roster:74.218.167.200": 1,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
-    "roster:cc.southernsoftware.com": 3,
     "roster:cherokee-so-sc.zuercherportal.com": 1,
     "roster:cumberlandsheriffnc.gov": 1,
-    "roster:hoke-so-nc.zuercherportal.com": 1,
     "roster:inmate.lancastercountysc.net": 1,
     "roster:laurens-911-sc.zuercherportal.com": 1,
     "roster:legacyweb.randolphcountync.gov": 1,
     "roster:lexingtonsheriffsc.policetocitizen.com": 1,
     "roster:mecksheriffweb.mecklenburgcountync.gov": 1,
     "roster:morgantonpdnc.policetocitizen.com": 1,
-    "roster:mugshots.spartanburgsheriff.org": 1,
     "roster:oconee-so-sc.zuercherportal.com": 1,
     "roster:onlineservices.cabarruscounty.us": 1,
     "roster:pickens-so-sc.zuercherportal.com": 1,
     "roster:rowancountync.policetocitizen.com": 1,
     "roster:union-so-sc.zuercherportal.com": 1,
     "services1.arcgis.com": 50,
-    "www.courtlistener.com": 2
+    "www.courtlistener.com": 18
    }
   },
   "result": {
    "checked": 50,
-   "confirmed": 2,
-   "unconfirmed": 48
+   "confirmed": 9,
+   "unconfirmed": 41
   },
-  "seconds": 1354,
+  "seconds": 1281,
   "selection": {
    "applies": 613,
-   "due_retry": 162,
-   "due_ttl": 141,
-   "not_due_retry": 151,
-   "not_due_ttl": 159,
+   "due_retry": 152,
+   "due_ttl": 143,
+   "not_due_retry": 161,
+   "not_due_ttl": 157,
    "same_property_queued": 1
   },
   "source": null,
@@ -79,10 +76,10 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 2431918,
+   "bytes": 2432956,
    "file": "000.json",
    "rows": 1562,
-   "sha256": "4e3acae34cab7a4fa498bde3f6d8f56450ce7432642ae5a1b38efc5dd49b588d"
+   "sha256": "e84369c5cf5261e5b9f43b90389a3123d4483bef02d46492f81a74b1c7bfcd27"
   }
  ],
  "signal": "jail_booking",

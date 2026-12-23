@@ -8,12 +8,12 @@
   "unconfirmed": 212,
   "wall": 0
  },
- "generated_at": "2026-12-23T00:21:10Z",
+ "generated_at": "2026-12-23T00:54:45Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-23T00:21:10Z",
+  "at": "2026-12-23T00:54:45Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
@@ -26,46 +26,44 @@
    "requests": {
     "devsvcs.gastonianc.gov": 224,
     "gis.berkeleycountysc.gov": 16,
-    "gis.buncombecounty.org": 12,
-    "gis.gastoncountync.gov": 80,
+    "gis.buncombecounty.org": 1,
+    "gis.gastoncountync.gov": 50,
     "gis.lincolncountync.gov": 1,
     "gis.sumter-sc.com": 51,
     "gisweb.hendersoncountync.gov": 1,
-    "portal-nc.tylertech.cloud": 20,
-    "registerofdeeds.buncombenc.gov": 93,
+    "portal-nc.tylertech.cloud": 33,
+    "registerofdeeds.buncombenc.gov": 71,
     "roster:74.218.167.200": 1,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
-    "roster:cc.southernsoftware.com": 3,
     "roster:cherokee-so-sc.zuercherportal.com": 1,
     "roster:cumberlandsheriffnc.gov": 1,
-    "roster:hoke-so-nc.zuercherportal.com": 1,
     "roster:inmate.lancastercountysc.net": 1,
     "roster:laurens-911-sc.zuercherportal.com": 1,
     "roster:legacyweb.randolphcountync.gov": 1,
     "roster:lexingtonsheriffsc.policetocitizen.com": 1,
     "roster:mecksheriffweb.mecklenburgcountync.gov": 1,
     "roster:morgantonpdnc.policetocitizen.com": 1,
-    "roster:mugshots.spartanburgsheriff.org": 1,
     "roster:oconee-so-sc.zuercherportal.com": 1,
     "roster:onlineservices.cabarruscounty.us": 1,
     "roster:pickens-so-sc.zuercherportal.com": 1,
     "roster:rowancountync.policetocitizen.com": 1,
     "roster:union-so-sc.zuercherportal.com": 1,
     "services1.arcgis.com": 50,
-    "www.courtlistener.com": 2
+    "www.courtlistener.com": 18
    }
   },
   "result": {
-   "checked": 3,
-   "unconfirmed": 3
+   "checked": 13,
+   "unconfirmed": 13
   },
-  "seconds": 1354,
+  "seconds": 1281,
   "selection": {
    "applies": 468,
+   "due_retry_transient": 10,
    "due_ttl": 3,
    "not_due_retry": 137,
-   "not_due_retry_transient": 14,
+   "not_due_retry_transient": 4,
    "not_due_ttl": 314
   },
   "source": null,
@@ -77,10 +75,10 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 728565,
+   "bytes": 731543,
    "file": "000.json",
    "rows": 600,
-   "sha256": "0faea9f056e09f26548e8fd73092732a4d2b3b994ac24f462e9d5991de74be9d"
+   "sha256": "443e79a1e1369d2f34ec3caa51ce1ad6d91969123db9bd687b84ef23c321f74d"
   }
  ],
  "signal": "bankruptcy_stay",
