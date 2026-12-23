@@ -185,6 +185,14 @@ def _implies_dwelling(source: str | None) -> bool:
     return not any(needle in src for needle in NON_DWELLING_REGISTRY_SOURCES)
 
 
+def _stamp_basis(li: Listing, basis: str) -> None:
+    """raw["property_kind_basis"]: which tier actually decided li.property_kind, or
+    "default_no_evidence" when nothing but the final fallback fired. Lets valuation/the
+    dashboard show a default as a default instead of silently treating it as real evidence."""
+    if isinstance(li.raw, dict):
+        li.raw["property_kind_basis"] = basis
+
+
 def enrich_property_kind(listings: list[Listing]) -> None:
     """Backfill property_kind for every listing currently UNKNOWN/None.
 
@@ -248,6 +256,7 @@ def enrich_property_kind(listings: list[Listing]) -> None:
             kind = _classify_from_text(li.description or "")
             if kind:
                 li.property_kind = kind
+                _stamp_basis(li, "from_description")
                 counts["from_description"] += 1
                 continue
 
@@ -260,6 +269,7 @@ def enrich_property_kind(listings: list[Listing]) -> None:
             kind = _classify_from_text(zillow_desc)
             if kind:
                 li.property_kind = kind
+                _stamp_basis(li, "from_description")
                 counts["from_description"] += 1
                 continue
 
@@ -270,6 +280,7 @@ def enrich_property_kind(listings: list[Listing]) -> None:
             kind = _classify_from_cama_building_type(li)
             if kind:
                 li.property_kind = kind
+                _stamp_basis(li, "from_cama_building_type")
                 counts["from_cama_building_type"] += 1
                 continue
 
@@ -277,6 +288,7 @@ def enrich_property_kind(listings: list[Listing]) -> None:
             kind = _classify_from_structure(li)
             if kind:
                 li.property_kind = kind
+                _stamp_basis(li, "from_structure")
                 counts["from_structure"] += 1
                 continue
 
@@ -284,6 +296,7 @@ def enrich_property_kind(listings: list[Listing]) -> None:
             kind = _classify_from_listing_type(li)
             if kind:
                 li.property_kind = kind
+                _stamp_basis(li, "from_listing_type")
                 counts["from_listing_type"] += 1
                 continue
 
@@ -291,6 +304,7 @@ def enrich_property_kind(listings: list[Listing]) -> None:
             kind = _classify_from_source(li)
             if kind:
                 li.property_kind = kind
+                _stamp_basis(li, "from_source")
                 counts["from_source"] += 1
                 continue
 
@@ -306,6 +320,7 @@ def enrich_property_kind(listings: list[Listing]) -> None:
                 li.property_kind = PropertyKind.UNKNOWN
                 counts["fallback_unknown_non_dwelling"] = counts.get(
                     "fallback_unknown_non_dwelling", 0) + 1
+            _stamp_basis(li, "default_no_evidence")
         except Exception as exc:  # noqa: BLE001
             counts["exceptions"] += 1
             log.warning(
