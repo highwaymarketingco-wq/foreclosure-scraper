@@ -6854,6 +6854,15 @@ def rekey_rows_by_id(changes: dict[int, dict], summary: dict,
     return _board_db.rekey_rows_by_id(changes, summary)
 
 
+def refresh_key_by_id(expect: dict[int, str], summary: dict, docs_dir: Path | str = "docs",
+                      *, dry_run: bool = False) -> dict:
+    """Recompute the stored key of the named rows from their own fields, changing no field:
+    see _board_db.refresh_key_by_id(). Database only (refuses when not routed)."""
+    if not _board_db.routes(Path(docs_dir)):
+        raise _board_db.IdsNotRouted("refresh_key_by_id")
+    return _board_db.refresh_key_by_id(expect, summary, dry_run=dry_run)
+
+
 # ===========================================================================
 # merge_duplicate_rows: fold a SMALL, KNOWN set of duplicate-row GROUPS into one
 # surviving row each and drop the rest -- without materializing the board (follow-up to

@@ -1024,6 +1024,99 @@ def rekey_rows_by_id(changes: dict[int, dict], summary: dict) -> dict:
     return stats
 
 
+def refresh_key_by_id(expect: dict[int, str], summary: dict, *, dry_run: bool = False) -> dict:
+    """Recompute the STORED dedupe_key (and signatures) of the named rows from their own
+    fields, changing no field. For after a change to how Listing.dedupe_key() computes a key:
+    until a row's stored key is refreshed, a writer that computes the key from the row and
+    patches by key gets not_found for it (2026-12-23: 12,212 rows, SC SoS backfill jammed).
+
+    `expect` maps a row id to the dedupe_key the caller read for it (its current stored key).
+    Per row, exactly one outcome, and nothing is ever merged or deleted:
+      refreshed    the stored key now equals the computed key
+      unchanged    it already did
+      stale        the stored key is not the expected one (id renumbered, or already done)
+      not_found    no row has that id
+      shared_url   the computed key is a weak key (url:, road-name addr:, digits-only case:)
+                   that another row already holds: the known shared-page case. Left on its
+                   OLD key, so no new shared key is created; fix the source's record ids
+                   (models.record_url) and use rekey_rows_by_id instead.
+      collisions   the computed key is a strong key another row already holds. Left on its
+                   old key; whether the two are one property is a merge decision.
+    Returns the counts plus `shared_url_ids`, `collision_ids` and `new_keys` ({id: key} for
+    the refreshed rows, which is also what an undo needs alongside `expect`). With
+    dry_run=True nothing is written and the same counts are returned. Database only; the
+    caller holds board_lock() as for patch_rows_by_id().
+    """
+    from .models import Listing
+    from .web_artifact import _is_weak_identity_key
+    out = {"rows": len(expect), "refreshed": 0, "unchanged": 0, "stale": 0, "not_found": 0,
+           "shared_url": 0, "collisions": 0, "shared_url_ids": [], "collision_ids": [],
+           "new_keys": {}, "written": False, "dry_run": dry_run}
+    if not expect:
+        return out
+    conn = connect()
+    with closing(conn):
+        shared = _Shared(conn)
+        taken: set[str] = set()      # keys given out earlier in this call (matters in a dry run)
+        freed: set[str] = set()      # old keys this call moved a row off
+
+        def _held(key: str, lid: int) -> bool:
+            if key in taken:
+                return True
+            n = conn.execute("SELECT count(*) FROM listings WHERE dedupe_key=? AND id<>?",
+                             (key, lid)).fetchone()[0]
+            return n > 0
+
+        def _work():
+            for lid, expect_key in expect.items():
+                row = conn.execute("SELECT dedupe_key, doc, shared_refs FROM listings "
+                                   "WHERE id=?", (lid,)).fetchone()
+                if row is None:
+                    out["not_found"] += 1
+                    continue
+                cur_key, doc, refs = row
+                if cur_key != expect_key:
+                    out["stale"] += 1
+                    continue
+                rec = json.loads(_ENC.encode(shared.inflate(json.loads(doc), refs)))
+                new_key = Listing.model_construct(
+                    **{f: rec.get(f) for f in IDENTITY_FIELDS}).dedupe_key()
+                if new_key == cur_key:
+                    out["unchanged"] += 1
+                    continue
+                if _held(new_key, lid):
+                    which = "shared_url" if _is_weak_identity_key(new_key) else "collisions"
+                    out[which] += 1
+                    out["shared_url_ids" if which == "shared_url" else "collision_ids"].append(lid)
+                    continue
+                taken.add(new_key)
+                freed.add(cur_key)
+                out["refreshed"] += 1
+                out["new_keys"][lid] = new_key
+                if dry_run:
+                    continue
+                sigs = _row_sig_hashes(rec)
+                vals = _row_values(rec, shared)
+                conn.execute("UPDATE listings SET dedupe_key=?, state=?, county=?, source=?,"
+                             " parcel_id=?, shared_refs=?, doc=?, updated_at=? WHERE id=?",
+                             (*vals, lid))
+                conn.execute("DELETE FROM sigs WHERE listing_id=?", (lid,))
+                conn.executemany("INSERT OR IGNORE INTO sigs(sig,listing_id) VALUES (?,?)",
+                                 [(s, lid) for s in sigs])
+            if not dry_run and out["refreshed"]:
+                _bump(conn)
+
+        if dry_run:
+            _work()
+        else:
+            with write_txn(conn):
+                _work()
+    out["written"] = (not dry_run) and out["refreshed"] > 0
+    log.info("board_db.keys_refreshed", **{k: v for k, v in out.items()
+                                           if not isinstance(v, (list, dict))})
+    return out
+
+
 # ---------------------------------------------------------------------------------------------
 # publish: database -> docs/ files the dashboard reads
 # ---------------------------------------------------------------------------------------------
