@@ -422,7 +422,7 @@ async def _run() -> int:
             # gets staged (and carried forward unchanged) rather than silently dropped from
             # the commit. Empty when slim is off or this checkout predates it either way.
             pub = [*board_seal_pathspec(root), *slim_parts_pathspec(root),
-                   "docs/listings_detail.json.gz", "docs/run_meta.json"]
+                   "docs/run_meta.json"]   # listings_detail.json.gz is gitignored (too large): never staged
             if (DOCS / "detail_shards").is_dir() or subprocess.run(
                     ["git", "ls-files", "--error-unmatch", "docs/detail_shards"],
                     cwd=root, capture_output=True).returncode == 0:

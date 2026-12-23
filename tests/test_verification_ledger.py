@@ -255,3 +255,33 @@ def test_a_shared_address_never_joins_two_different_parcels():
     assert led.find_row(b)[1]["latest"]["evidence"]["pin"] == "b"
     # the address alone (no parcel) is now ambiguous: it identifies neither
     assert led.find(["addr:NC:buncombe:7 eastwood rd"]) == (None, None)
+
+
+def _latest_after(first, second):
+    a, b = L.Ledger("tax_lien"), L.Ledger("tax_lien")
+    for led, (verdict, at, version) in ((a, first), (b, second)):
+        led.record(ROW, _res(verdict, at, version=version), ttl_days=30, now=at)
+    a.merge_from(b)
+    (e,) = a.rows.values()
+    return e["latest"]["verdict"], e["latest"]["checked_at"]
+
+
+@pytest.mark.parametrize("older, newer", [
+    (("confirmed", T0, "v1"), ("refuted", T0 + timedelta(days=5), "v1")),      # both decisive
+    (("unconfirmed", T0, "v1"), ("confirmed", T0 + timedelta(days=5), "v1")),
+    (("confirmed", T0, "v1"), ("unconfirmed", T0 + timedelta(days=5), "v2")),  # a new version retracts
+])
+def test_merge_keeps_the_newer_copy_whichever_side_holds_it(older, newer):
+    """A two-way merge (Mac -> VM and VM -> Mac, 2026-12-23) must give the same latest from
+    either side: the newer answer, wherever it was recorded."""
+    got = _latest_after(older, newer)
+    assert got == _latest_after(newer, older)
+    assert got[0] == newer[0] and got[1].startswith(newer[1].strftime("%Y-%m-%dT%H:%M"))
+
+
+def test_merge_is_symmetric_where_an_older_decisive_answer_outranks_a_newer_unconfirmed_one():
+    """record()'s one exception to newest-wins: the same verifier and version's decisive answer is
+    not replaced by its own later "could not tell". Either merge direction keeps the same one."""
+    older, newer = ("confirmed", T0, "v1"), ("unconfirmed", T0 + timedelta(days=5), "v1")
+    assert _latest_after(older, newer) == _latest_after(newer, older)
+    assert _latest_after(older, newer)[0] == "confirmed"

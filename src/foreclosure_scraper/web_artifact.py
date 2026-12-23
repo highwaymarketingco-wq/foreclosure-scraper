@@ -5315,6 +5315,35 @@ def _nonempty_dict_text(t: str) -> bool:
     return s.startswith("{") and bool(s[1:-1].strip())
 
 
+class BoardSidecarMissing(RuntimeError):
+    """A board is on disk but its detail sidecar is not: a publish would drop every row's details."""
+
+
+def _require_prior_sidecar(docs: Path) -> None:
+    """Refuse a full publish over a board whose detail sidecar is missing (2026-12-23).
+
+    listings_detail.json(.gz) holds the heavy per-row keys (vision, comps, cama, ...) and is the
+    only place write_artifact can carry them forward from. It is not in git (too large), so a
+    checkout or a cleaned folder can have the board files without it; _prior_detail_index then
+    returns {} and every row not re-enriched this run is published with empty details, silently.
+    BOARD_ALLOW_MISSING_SIDECAR=1 publishes anyway (a deliberate first publish into such a
+    folder). No board on disk (a fresh folder) is not refused, nor a board no publish ever sealed
+    (no board.manifest.json): a sealed board always had a sidecar written with it.
+    """
+    lp, dp = docs / "listings.json", docs / "listings_detail.json"
+    if not _board_file_present(lp) or _board_file_present(dp):
+        return
+    if not (docs / MANIFEST_NAME).is_file():
+        return      # never sealed by a publish (a hand-written or legacy board file): old behaviour
+    if os.environ.get("BOARD_ALLOW_MISSING_SIDECAR") == "1":
+        log.warning("write_artifact.prior_sidecar_missing_allowed", docs=str(docs))
+        return
+    raise BoardSidecarMissing(
+        f"{lp.name} (or its parts) is present in {docs} but {dp.name}(.gz) is not. Publishing "
+        "now would write every row without its prior details. Restore the sidecar (it is not "
+        "in git), or set BOARD_ALLOW_MISSING_SIDECAR=1 to publish without it.")
+
+
 def _prior_detail_index(docs: Path, wanted: dict) -> dict:
     """identity key -> prior sidecar detail (as its JSON TEXT), streamed.
 
@@ -5469,6 +5498,7 @@ def write_artifact(
     # overwriting details[i] with {}. Fresh detail from THIS run always wins; prior only
     # backfills missing keys.
     # (the withheld keys are looked up too, only so the log can count the joins they would make)
+    _require_prior_sidecar(docs)
     prior = _prior_detail_index(docs, {**payload_unique, **dict.fromkeys(_keys_withheld, True)})
     if not prior:
         payload_unique = {}
