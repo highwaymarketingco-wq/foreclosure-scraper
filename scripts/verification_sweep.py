@@ -44,12 +44,13 @@ import argparse
 import asyncio
 import fcntl
 import heapq
+import json
 import os
 import socket
 import sys
 import time
 from collections import Counter
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
@@ -68,6 +69,65 @@ from foreclosure_scraper.verification.registry import discover  # noqa: E402
 
 RUN_LOCK = REPO / "logs" / ".verification_sweep.lock"
 
+#: RESTING VERIFIERS (2026-12-23). A verifier whose source answers this machine with nothing but
+#: source-health answers (source_refusing, fetch_failed, ...) rests, and while it rests its rows
+#: are not selected, so they stop using up the round. VM1, tax_lien: Rutherford NC refused every
+#: request, and 1,755 of each round's 2,000 rows were the same Rutherford rows, fetched twice a
+#: round, round after round (6 confirmed answers in 76 minutes; 340,000 never-checked rows of
+#: other counties never reached). The file is per machine and not tracked.
+REST_FILE = REPO / "var" / "verify_resting.json"
+REST_BREAK_AFTER = 25                 # source-health answers in a row that end a verifier's round
+REST_HOURS = (6, 24, 72, 168)         # 1st, 2nd, 3rd, later rests in a row
+
+
+def _rest_state(path: Path) -> dict:
+    try:
+        d = json.loads(Path(path).read_text())
+        return d if isinstance(d, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def load_resting(path: Path = REST_FILE, now: datetime | None = None) -> dict:
+    """{verifier name: its rest entry} for every verifier resting at `now`."""
+    now = now or utc_now()
+    out = {}
+    for name, e in _rest_state(path).items():
+        until = parse_ts((e or {}).get("until"))
+        if until is not None and until > now:
+            out[name] = e
+    return out
+
+
+def note_round(path: Path, tripped: dict, answered: set, now: datetime | None = None) -> dict:
+    """Save what this round showed. tripped: {verifier name: last source-health reason} for
+    verifiers that gave REST_BREAK_AFTER such answers in a row: each rests, longer every time in a
+    row. answered: verifiers that gave any other answer: their count starts over. Returns the
+    rests set now."""
+    now = now or utc_now()
+    state = _rest_state(path)
+    new = {}
+    changed = False
+    for name in answered:
+        if name not in tripped and name in state:
+            del state[name]
+            changed = True
+    for name, reason in tripped.items():
+        trips = int((state.get(name) or {}).get("trips") or 0) + 1
+        hours = REST_HOURS[min(trips, len(REST_HOURS)) - 1]
+        state[name] = new[name] = {"until": iso_z(now + timedelta(hours=hours)), "trips": trips,
+                                   "hours": hours, "reason": reason, "set_at": iso_z(now),
+                                   "host": socket.gethostname()}
+    if new or changed:
+        try:
+            Path(path).parent.mkdir(parents=True, exist_ok=True)
+            tmp = Path(str(path) + ".tmp")
+            tmp.write_text(json.dumps(state, indent=1, sort_keys=True))
+            os.replace(tmp, path)
+        except OSError as exc:      # the rest is a saving of work, never worth failing the run
+            print(f"!! could not save {path}: {exc}", flush=True)
+    return new
+
 
 def _ident(led, rec: dict) -> str:
     """The address identity of a row in the sweep's queue: '' (one slot per ledger key) except in
@@ -79,7 +139,8 @@ def select(board_path: Path, verifiers, ledgers: dict, *, county: str | None, ca
            now: datetime, recheck_only: bool = False,
            tiers: set[str] | None = None,
            sources: set[str] | None = None,
-           priority_first: bool = False) -> tuple[dict, dict]:
+           priority_first: bool = False,
+           resting: frozenset | set | dict = frozenset()) -> tuple[dict, dict]:
     """One streaming pass. Returns ({signal: [(prio, key, row, verifier)] best first},
     {signal: Counter of why rows were or were not due}). recheck_only: only rows that already
     have a ledger entry (TTL / VERSION re-checks), e.g. right after a VERSION bump. tiers:
@@ -114,6 +175,9 @@ def select(board_path: Path, verifiers, ledgers: dict, *, county: str | None, ca
             if v.signal in done or not v.safe_applies(rec):
                 continue
             done.add(v.signal)             # first applicable verifier of a signal owns the row
+            if v.name in resting:          # its source is refusing this machine: see REST_FILE
+                why[v.signal]["resting_source"] += 1
+                continue
             keys = v.ledger_keys(rec)      # property keys, or case id + property (IDENTITY)
             led = ledgers[v.signal]
             _, entry = led.find(keys, address=rec.get("street_address"))
@@ -197,7 +261,8 @@ def _transient(v, res) -> bool:
 
 
 async def run_checks(plan: dict, ledgers: dict, fetcher, *, budget_s: float, save_every: int,
-                     row_timeout_s: float, host: str, defer_wait_s: float = 120.0) -> dict:
+                     row_timeout_s: float, host: str, defer_wait_s: float = 120.0,
+                     rest_file: Path | None = None) -> dict:
     """Check every planned row, best first, and merge each answer into its ledger.
 
     DEFERRAL (2026-10-08). An answer about the SOURCE's health (the verifier's TRANSIENT_REASONS,
@@ -209,6 +274,8 @@ async def run_checks(plan: dict, ledgers: dict, fetcher, *, budget_s: float, sav
     tenant_unhealthy in 20 seconds and ended the run."""
     t0 = time.monotonic()
     tallies: dict[str, Counter] = {}
+    tripped: dict[str, str] = {}      # verifier name -> the source-health reason that rested it
+    answered: set[str] = set()        # verifiers that gave any answer about a row
     for sig, items in plan.items():
         led = ledgers[sig]
         tally = tallies.setdefault(sig, Counter())
@@ -241,7 +308,8 @@ async def run_checks(plan: dict, ledgers: dict, fetcher, *, budget_s: float, sav
         deferred: list = []
 
         async def work(part: list) -> None:
-            for prio, key, row, v in part:
+            streak = 0
+            for n, (prio, key, row, v) in enumerate(part):
                 if time.monotonic() - t0 > budget_s:
                     tally["budget_stop"] += 1
                     break
@@ -249,7 +317,17 @@ async def run_checks(plan: dict, ledgers: dict, fetcher, *, budget_s: float, sav
                 if _transient(v, res):
                     deferred.append((prio, key, row, v, res))
                     tally["deferred"] += 1
+                    streak += 1
+                    if rest_file is not None and streak >= REST_BREAK_AFTER:
+                        tripped[v.name] = str((res.evidence or {}).get("reason") or "")
+                        tally["left_for_a_resting_source"] += len(part) - n - 1
+                        print(f"  {sig}: {v.name} gave {streak} source-health answers in a row "
+                              f"({tripped[v.name]}); it rests, {len(part) - n - 1} of its rows "
+                              f"left unfetched", flush=True)
+                        break
                     continue
+                streak = 0
+                answered.add(v.name)
                 record(prio, key, row, v, res)
 
         # One worker per verifier (= per county-site vendor), each walking its rows best-first.
@@ -260,6 +338,9 @@ async def run_checks(plan: dict, ledgers: dict, fetcher, *, budget_s: float, sav
         for it in items:
             parts.setdefault(it[3].name, []).append(it)
         await asyncio.gather(*(work(p) for p in parts.values()))
+        for prio, key, row, v, first in [d for d in deferred if d[3].name in tripped]:
+            record(prio, key, row, v, first, note="(not re-checked: source resting) ")
+        deferred = [d for d in deferred if d[3].name not in tripped]
         if deferred:
             left = budget_s - (time.monotonic() - t0)
             pause = max(0.0, min(defer_wait_s, left - 1.0))
@@ -272,9 +353,15 @@ async def run_checks(plan: dict, ledgers: dict, fetcher, *, budget_s: float, sav
                     record(prio, key, row, v, first, note="(not re-checked: budget) ")
                     continue
                 tally["rechecked_after_deferral"] += 1
-                record(prio, key, row, v, await _verify(v, row, fetcher, row_timeout_s),
-                       note="(re-check) ")
+                again = await _verify(v, row, fetcher, row_timeout_s)
+                if not _transient(v, again):
+                    answered.add(v.name)
+                record(prio, key, row, v, again, note="(re-check) ")
         _save(led, host)
+    if rest_file is not None:
+        for name, e in note_round(rest_file, tripped, answered).items():
+            print(f"resting {name} for {e['hours']}h (rest {e['trips']} in a row, {e['reason']}); "
+                  f"until {e['until']}", flush=True)
     return {s: dict(c) for s, c in tallies.items()}
 
 
@@ -333,6 +420,9 @@ def main(argv=None) -> int:
                     help="order by the verifier's own priority (tax: the '2+ years and $500' "
                          "flag) before the HOT/WARM/COLD tier")
     ap.add_argument("--dry-run", action="store_true", help="select candidates only")
+    ap.add_argument("--no-rest", action="store_true",
+                    help="ignore var/verify_resting.json: select rows of resting verifiers too, "
+                         "and rest none this run (e.g. to try a source again by hand)")
     args = ap.parse_args(argv)
 
     RUN_LOCK.parent.mkdir(parents=True, exist_ok=True)
@@ -376,13 +466,17 @@ def run(args) -> int:
     print(f"verifiers: {', '.join(f'{v.name}({v.signal} {v.version}, ttl {v.ttl_days:g}d)' for v in verifiers)}"
           f" | ledgers: {', '.join(f'{s}={len(led.rows)}' for s, led in ledgers.items())}", flush=True)
 
+    resting = {} if args.no_rest else load_resting(REST_FILE, now)
+    if resting:
+        print("resting (source refusing this machine, rows not selected): "
+              + ", ".join(f"{n} until {e.get('until')}" for n, e in sorted(resting.items())), flush=True)
     t0 = time.monotonic()
     plan, why = select(Path(args.docs) / "listings.json.gz", verifiers, ledgers,
                        county=args.county, cap=max(0, args.max_rows), now=now,
                        recheck_only=args.recheck_only,
                        tiers={t.strip().upper() for a in (args.tier or []) for t in a.split(",") if t.strip()} or None,
                        sources={t.strip() for a in (args.source or []) for t in a.split(",") if t.strip()} or None,
-                       priority_first=args.priority_first)
+                       priority_first=args.priority_first, resting=resting)
     scan_s = time.monotonic() - t0
     for sig in plan:
         tiers = Counter(("HOT", "WARM", "COLD", "-")[int(p[0][-1])] for p in plan[sig])
@@ -401,7 +495,8 @@ def run(args) -> int:
     tallies = asyncio.run(run_checks(plan, ledgers, fetcher, budget_s=args.budget_s,
                                      save_every=max(1, args.save_every),
                                      row_timeout_s=args.row_timeout_s, host=host,
-                                     defer_wait_s=max(0.0, args.defer_wait_s)))
+                                     defer_wait_s=max(0.0, args.defer_wait_s),
+                                     rest_file=None if args.no_rest else REST_FILE))
     secs = round(time.monotonic() - t1)
     paths = []
     for sig, led in ledgers.items():
