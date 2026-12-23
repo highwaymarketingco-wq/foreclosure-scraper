@@ -164,6 +164,27 @@ def _classify_from_source(li: Listing) -> Optional[PropertyKind]:
     return None
 
 
+# Sources for which the absolute final fallback (below) must NOT default to SINGLE_FAMILY.
+# These are state/county registry sources about a dam, a tank incident, or a contamination
+# site -- a registry ENTRY, not a residence. Nothing about belonging to one of these registries
+# implies a dwelling exists at that point.
+#
+# This is deliberately a SEPARATE list from _classify_from_source()'s own allowlist above: a
+# row whose source matches THAT list is already classified at tier 4 and never reaches the
+# fallback in the first place, so reusing it here verbatim would be vacuous -- it could never
+# exclude any row actually in the fallback's population.
+NON_DWELLING_REGISTRY_SOURCES = (
+    "state_contamination.nc_dam_safety",
+    "state_contamination.nc_ust_incidents",
+    "counties_sc.sc_ust_registry",
+)
+
+
+def _implies_dwelling(source: str | None) -> bool:
+    src = (source or "").lower()
+    return not any(needle in src for needle in NON_DWELLING_REGISTRY_SOURCES)
+
+
 def enrich_property_kind(listings: list[Listing]) -> None:
     """Backfill property_kind for every listing currently UNKNOWN/None.
 
@@ -275,9 +296,16 @@ def enrich_property_kind(listings: list[Listing]) -> None:
 
             # Absolute final fallback: SFR. Per user requirement no listing
             # may carry property_kind=UNKNOWN. Most-likely default for
-            # foreclosure / distressed-property leads is single-family.
-            li.property_kind = PropertyKind.SINGLE_FAMILY
-            counts["fallback_sfr"] = counts.get("fallback_sfr", 0) + 1
+            # foreclosure / distressed-property leads is single-family --
+            # except a non-dwelling registry entry (NON_DWELLING_REGISTRY_SOURCES),
+            # where nothing about the source implies a residence exists there.
+            if _implies_dwelling(li.source):
+                li.property_kind = PropertyKind.SINGLE_FAMILY
+                counts["fallback_sfr"] = counts.get("fallback_sfr", 0) + 1
+            else:
+                li.property_kind = PropertyKind.UNKNOWN
+                counts["fallback_unknown_non_dwelling"] = counts.get(
+                    "fallback_unknown_non_dwelling", 0) + 1
         except Exception as exc:  # noqa: BLE001
             counts["exceptions"] += 1
             log.warning(
