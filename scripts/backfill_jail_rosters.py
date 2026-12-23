@@ -73,6 +73,7 @@ REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "src"))
 
 from foreclosure_scraper.board_stream import iter_board_rows  # noqa: E402
+from foreclosure_scraper.patch_identity import owner_unconfirmed_for_person_lookup  # noqa: E402
 from foreclosure_scraper.enrichment_jail_bookings import (  # noqa: E402
     ROSTERS,
     _hydrate_tyler_hits,
@@ -230,6 +231,17 @@ def roster_host(vendor: str, target: str) -> str:
 
 
 # ---- board scan (read-only, constant memory) ---------------------------------
+
+def lookup_rows(board):
+    """The board rows a jail lookup may read: every row except those the shared person-lookup
+    rule leaves out (patch_identity.owner_unconfirmed_for_person_lookup: a demolition-permit
+    row whose owner is not confirmed against the parcel record). Used by the preview scan, the
+    apply pass and the cross-county pass alike, so none of them can match such a row."""
+    for rec in iter_board_rows(board):
+        if isinstance(rec, dict) and owner_unconfirmed_for_person_lookup(rec):
+            continue
+        yield rec
+
 
 def scan_board(rows, wanted: set) -> dict:
     """Per roster county: leads, person-owned leads not yet flagged, a Counter of
@@ -567,7 +579,7 @@ async def _amain(args) -> int:
     entries = select_rosters(args.counties)
     wanted = {(s, c) for s, c, _v, _t in entries}
     try:
-        scan = scan_board(iter_board_rows(args.board), wanted)
+        scan = scan_board(lookup_rows(args.board), wanted)
     except FileNotFoundError:
         print(f"board file not found: {args.board}", file=sys.stderr)
         return 2
@@ -659,7 +671,7 @@ async def _amain(args) -> int:
         batch_keys = county_keys[start:start + _CHECKPOINT_BATCH]
         batch_key_set = set(batch_keys)
         scoped: list[Listing] = []
-        for rec in iter_board_rows(args.board):
+        for rec in lookup_rows(args.board):
             if start == 0:  # `scanned` reports board size once, not once per batch's own pass
                 scanned += 1
             key = (rec.get("state"), (rec.get("county") or "").replace(" County", "").strip().title())
@@ -734,7 +746,7 @@ async def _amain(args) -> int:
     # shares a name with a new booking.
     healthy = sum(1 for idx in usable.values() if getattr(idx, "healthy", False))
     new_keys = new_booking_keys(usable)
-    cands, compared = cross_county_candidates(iter_board_rows(args.board), new_keys)
+    cands, compared = cross_county_candidates(lookup_rows(args.board), new_keys)
     cross_listings = []
     for rec in cands:
         try:

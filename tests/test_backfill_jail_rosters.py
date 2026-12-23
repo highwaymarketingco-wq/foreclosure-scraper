@@ -696,3 +696,19 @@ def test_apply_on_the_board_database_patches_it_and_clears_keys(monkeypatch, tmp
     # docs/ is the export's to write: untouched
     assert {p.name: p.read_bytes() for p in docs.iterdir() if p.is_file()} == files
     assert "rows updated across the board database" in capsys.readouterr().out
+
+
+def test_lookup_rows_leaves_out_permit_rows_with_an_unconfirmed_owner(tmp_path, monkeypatch):
+    """2026-12-23: the shared person-lookup rule, not a copy. All three board reads of this
+    script go through lookup_rows()."""
+    from foreclosure_scraper import patch_identity
+    assert bjr.owner_unconfirmed_for_person_lookup is patch_identity.owner_unconfirmed_for_person_lookup
+    permit = "counties_nc.nc_metro_demolition_permits"
+    rows = [{"id": 1, "source": permit, "state": "NC", "raw": {}},
+            {"id": 2, "source": "counties_nc.rutherford_tax", "state": "NC", "raw": {}},
+            {"id": 3, "source": permit, "state": "NC",
+             "raw": {"parcel_record_owner": {"name": "SAINE JAMES"}}}]
+    monkeypatch.setattr(bjr, "iter_board_rows", lambda board: iter(rows))
+    assert [r["id"] for r in bjr.lookup_rows("x")] == [2, 3]
+    src = Path(bjr.__file__).read_text()
+    assert "iter_board_rows(args.board)" not in src and src.count("lookup_rows(args.board)") == 3
