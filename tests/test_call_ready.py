@@ -374,6 +374,51 @@ def test_rank_orders_older_bigger_debts_first():
     assert older["rank"] <= big["rank"]
 
 
+def test_owner_name_unverified_forces_tier_d_even_when_everything_else_qualifies():
+    # same row as test_lane_a_tier_a_when_everything_is_checked_and_the_phone_is_tied --
+    # every other gate condition holds (confirmed tax, tied phone, sane mailing) -- but
+    # the owner_name_unverified stamp (2026-12-23 owner_mailing reclassification) must
+    # still force tier D, since the NAME itself is not trustworthy regardless of the
+    # phone/tax/mail facts.
+    b = CR.call_ready(row(raw={"owner_phone": accela_phone(),
+                                "owner_name_unverified": {"reason": "no independent source"}}), TODAY)
+    assert b["lane"] == "A"                    # the lane is still decided normally
+    assert b["tier"] == "D"                     # but the tier is forced down
+    assert "owner_name_unverified" in b["unmet"]
+
+
+def test_owner_name_unverified_also_blocks_the_mail_only_lane():
+    # lane E / tier C (mail-only, an entity owner with a confirmed debt) would otherwise
+    # qualify -- the stamp must block that path too, not just the dialable-phone lane.
+    base_kw = dict(owner_name="TEST HOLDINGS LLC", raw={"entity_type": "entity", "gis": {"owner": "TEST HOLDINGS LLC"}})
+    b = CR.call_ready(row(**base_kw), TODAY)
+    assert b["lane"] == "E" and b["tier"] == "C"      # sanity: qualifies without the stamp
+    stamped_raw = dict(base_kw["raw"], owner_name_unverified={"reason": "no independent source"})
+    stamped = CR.call_ready(row(owner_name=base_kw["owner_name"], raw=stamped_raw), TODAY)
+    assert stamped["lane"] == "E"
+    assert stamped["tier"] == "D"
+    assert "owner_name_unverified" in stamped["unmet"]
+
+
+def test_mailing_text_does_not_leak_top_level_raw_fields_when_owner_mailing_is_absent():
+    # Regression for the 2026-12-23 withhold pattern: deleting raw['owner_mailing']
+    # entirely (not setting it to None/{}) must not make mailing_text() treat the whole
+    # raw dict as though IT were the mailing block. Decoy top-level 'mailing' and
+    # 'absentee' keys (the exact shape raw['owner_mailing'] itself would have) must be
+    # ignored, and with no gis.mailing fallback either, the result must be empty.
+    raw = {"entity_type": "individual", "mailing": "999 DECOY ST DECOY NC 00000", "absentee": True}
+    assert CR.mailing_text(raw) == ""
+    assert CR.mailing_fact({"raw": raw}) == {"status": "missing"}
+
+
+def test_mailing_text_still_uses_the_gis_fallback_when_owner_mailing_was_never_set():
+    # The gis.mailing fallback itself is legitimate (sources that only ever wrote gis,
+    # never owner_mailing) and must keep working -- only the whole-raw-as-om footgun is
+    # what's fixed.
+    raw = {"entity_type": "individual", "gis": {"mailing": "12 TEST HOLLOW RD FAIRVIEW NC 28730"}}
+    assert CR.mailing_text(raw) == "12 TEST HOLLOW RD FAIRVIEW NC 28730"
+
+
 def test_every_unmet_code_has_words():
     import re
     from pathlib import Path

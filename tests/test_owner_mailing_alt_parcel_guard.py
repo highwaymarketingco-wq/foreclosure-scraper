@@ -140,6 +140,27 @@ def test_spartanburg_gisparcelnumber_fallback_skipped_when_ambiguous():
     assert any("GISParcelNumber" in w for w in http.wheres)
 
 
+def test_spartanburg_gisparcelnumber_substring_hit_is_not_trusted_without_exact_match():
+    """2026-12-23 sweep (same root cause as the Burke primary-field bug, 2026-12-22/23):
+    the alt-field path's `distinct_primary` check only verified that the rows the LIKE
+    query returned agreed WITH EACH OTHER -- it never confirmed that GISParcelNumber
+    itself actually EQUALS the candidate rather than merely containing it. A single
+    row whose alt field contains the candidate as a substring "agrees" with itself
+    trivially (one row, one distinct primary value) and would have been wrongly
+    accepted. Must now be rejected the same way the primary field already is."""
+    rows = [
+        # GISParcelNumber "9999-6193-20-2641.17" CONTAINS the candidate "6193-20-2641.17"
+        # as a substring but is not equal to it -- a coincidental LIKE hit, not the real parcel.
+        {"MAPNUMBER": "6-19-00-109.00", "GISParcelNumber": "9999-6193-20-2641.17", "CardNumber": 1,
+         "OwnerName": "WRONG OWNER", "TaxpayerName": "WRONG OWNER"},
+    ]
+    http = LayerHttp(rows)
+    li = _lead("SC", "Spartanburg", "6193-20-2641.17")
+    attrs = asyncio.run(OM._match_attrs(http, li, SPARTANBURG))
+    assert attrs is None  # rejected -- no situs in this fixture to fall back to either
+    assert any("GISParcelNumber" in w for w in http.wheres)  # confirm the alt-field query did run
+
+
 def test_spartanburg_primary_mapnumber_match_is_unaffected():
     """A lead whose parcel_id is already the correct MAPNUMBER never even reaches the
     alt-field path, and behaves exactly as before this fix."""

@@ -1061,11 +1061,26 @@ async def _match_attrs(http: httpx.AsyncClient, li: Listing, spec: dict) -> Opti
                     # on a lead, worse than leaving the cell empty. Accept the
                     # alt-field match only when every row the LIKE query
                     # returned agrees on the SAME primary parcel value.
-                    distinct_primary = {r.get(spec["parcel"]) for r in rows
+                    #
+                    # SAME GAP as the primary path had (2026-12-23 sweep, found
+                    # while confirming the Burke fix covers the whole module):
+                    # `distinct_primary` only checks that the returned rows
+                    # AGREE with each other -- it never confirmed that `pf`
+                    # itself actually EQUALS the candidate rather than just
+                    # containing it as a substring. A short alt-parcel id could
+                    # LIKE-match one unrelated row whose alt field merely
+                    # contains it, and "agree" with itself trivially (one row,
+                    # one distinct value). Filter to _pid_exact rows FIRST, the
+                    # same confirmation the primary field already gets, then
+                    # apply the existing agreement check on top of that.
+                    exact_alt = [r for r in rows if _pid_exact(cands, r.get(pf))]
+                    if not exact_alt:
+                        continue
+                    distinct_primary = {r.get(spec["parcel"]) for r in exact_alt
                                         if r.get(spec["parcel"]) not in (None, "")}
                     if len(distinct_primary) > 1:
                         continue
-                    return _stamp_match(rows[0], pf, rows[0].get(pf))
+                    return _stamp_match(exact_alt[0], pf, exact_alt[0].get(pf))
                 # Primary parcel field: the LIKE query above only PROPOSES candidate rows --
                 # confirm by exact equality (see _pid_exact) before trusting one. Without
                 # this, a short/ambiguous id finds a coincidental substring hit in some

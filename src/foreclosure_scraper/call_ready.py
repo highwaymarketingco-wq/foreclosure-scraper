@@ -94,6 +94,7 @@ TIERS = {"A": "call now", "B": "call, confirm identity first", "C": "mail", "D":
 #: unmet condition codes, in plain words (the dashboard, the CSV and the evidence sheet print these)
 UNMET_WORDS = {
     "no_call_lane": "no lane: not a tax, estate, title or foreclosure-sale lead, and no check confirmed an issue",
+    "owner_name_unverified": "the owner name has no independent source and may belong to a different parcel",
     "government_owner": "the owner of record is a government body",
     "tax_check_missing": "the county tax site has not been checked for this parcel",
     "tax_check_unconfirmed": "the county tax site check could not decide",
@@ -625,8 +626,19 @@ _BAD_MAIL = re.compile(r"\b(UNKNOWN|NO ADDRESS|ADDRESS UNKNOWN|RETURNED|UNDELIVE
 
 
 def mailing_text(raw: dict) -> str:
-    from .mailing_shape import mailing_dict
-    om = mailing_dict(raw)
+    # mailing_of(), not mailing_dict(): mailing_dict() falls back to treating the
+    # WHOLE raw dict as the mailing block when "owner_mailing" is absent from it
+    # (documented in mailing_of()'s own docstring) -- harmless as long as
+    # owner_mailing is merely unset, but exactly the wrong thing once a row's
+    # owner_mailing key is deliberately DELETED (the 2026-12-23 withhold pattern):
+    # om.get("mailing")/om.get("street") would then read raw["mailing"]/
+    # raw["street"] off the top-level raw dict by accident instead of correctly
+    # finding nothing. mailing_of() reads raw['owner_mailing'] strictly and
+    # returns {} when the key is absent, so a withheld row falls straight through
+    # to the gis.mailing fallback below (now itself cleared for a withheld row --
+    # see the gis.mailing duplicate clear) instead of risking a false hit.
+    from .mailing_shape import mailing_of
+    om = mailing_of(raw)
     s = str(om.get("mailing") or "").strip()
     if not s and om.get("street"):
         s = " ".join(str(om.get(k) or "") for k in ("street", "city", "state", "zip")).strip()
@@ -654,12 +666,15 @@ def mailing_sane(text: str) -> bool:
 def mailing_fact(row: Any) -> dict:
     """{status: ok | missing | other_record | malformed, verdict}."""
     from .block_binding import UNBOUND, block_verdict
-    from .mailing_shape import mailing_dict
+    from .mailing_shape import mailing_of
     raw = _raw(row)
     text = mailing_text(raw)
     if not text:
         return {"status": "missing"}
-    om = mailing_dict(raw)
+    # Same mailing_of() fix as mailing_text() above -- a withheld row with no
+    # owner_mailing key must read {} here, never the whole raw dict's own
+    # fields (raw['absentee'] etc.) as though they belonged to the mailing block.
+    om = mailing_of(raw)
     verdict = None
     if om:
         try:
@@ -1104,6 +1119,20 @@ def _call_ready(row: Any, today: date) -> dict:
             unmet.append(m)
         else:
             tier = "C"
+    # owner_name_unverified (2026-12-23, owner_mailing reclassification): the row's
+    # owner_name has no independent source and was left in place only because the
+    # withheld match it came from had nothing better to restore it to -- it may
+    # belong to a different parcel entirely. None of the branches above read this
+    # flag (by construction they gate on phone/mail/tax/death facts, never on
+    # whether the NAME itself is trustworthy), so a row can otherwise sail through
+    # to tier A/B/C -- including via mail (tier C), the exact gap this closes.
+    # Applied last and unconditionally: it overrides any tier the branches above
+    # computed, it never gets bypassed by an early return, and it still applies
+    # when the row has no lane at all (tier is already "D" there).
+    if raw.get("owner_name_unverified"):
+        if "owner_name_unverified" not in unmet:
+            unmet.append("owner_name_unverified")
+        tier = "D"
     if not lane:
         if not unmet:
             unmet.append("no_call_lane")
