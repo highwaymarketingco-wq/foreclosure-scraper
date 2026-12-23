@@ -1,19 +1,19 @@
 {
  "buckets": 1,
  "counts": {
-  "confirmed": 2372,
+  "confirmed": 2422,
   "refuted": 28,
-  "rows": 2450,
+  "rows": 2500,
   "stale": 50,
   "unconfirmed": 0,
   "wall": 0
  },
- "generated_at": "2026-12-23T07:11:37Z",
+ "generated_at": "2026-12-23T07:47:41Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-23T07:11:35Z",
+  "at": "2026-12-23T07:47:41Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
@@ -26,10 +26,10 @@
    "requests": {
     "devsvcs.gastonianc.gov": 224,
     "gis.gastoncountync.gov": 50,
-    "gis.lincolncountync.gov": 133,
+    "gis.lincolncountync.gov": 131,
     "gis.sumter-sc.com": 6,
     "gisweb.hendersoncountync.gov": 1,
-    "portal-nc.tylertech.cloud": 35,
+    "portal-nc.tylertech.cloud": 27,
     "roster:74.218.167.200": 1,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
@@ -53,28 +53,27 @@
   },
   "result": {
    "checked": 50,
-   "confirmed": 49,
-   "refuted": 1
+   "confirmed": 50
   },
-  "seconds": 1383,
+  "seconds": 1430,
   "selection": {
    "applies": 37364,
-   "due_new": 34959,
-   "not_due_ttl": 2405
+   "due_new": 34909,
+   "not_due_ttl": 2455
   },
   "source": null,
   "tier": null
  },
- "rows": 2450,
+ "rows": 2500,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 2002353,
+   "bytes": 2042392,
    "file": "000.json",
-   "rows": 2450,
-   "sha256": "b599798333044b8d816cd65b90f04e2154abf0eb16092434dc13f969529b0bfb"
+   "rows": 2500,
+   "sha256": "43052cfb09380e84aac5fd4fb546eb9726e8305342afcde86a1025222670b14a"
   }
  ],
  "signal": "vacant_lot",
