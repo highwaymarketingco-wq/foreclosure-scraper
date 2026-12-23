@@ -8,12 +8,12 @@
   "unconfirmed": 80,
   "wall": 0
  },
- "generated_at": "2026-12-23T05:07:46Z",
+ "generated_at": "2026-12-23T05:36:50Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-23T05:07:46Z",
+  "at": "2026-12-23T05:36:50Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
@@ -25,12 +25,11 @@
    },
    "requests": {
     "devsvcs.gastonianc.gov": 224,
-    "gis.berkeleycountysc.gov": 11,
     "gis.gastoncountync.gov": 50,
-    "gis.lincolncountync.gov": 12,
+    "gis.lincolncountync.gov": 9,
     "gis.sumter-sc.com": 50,
     "gisweb.hendersoncountync.gov": 1,
-    "portal-nc.tylertech.cloud": 29,
+    "portal-nc.tylertech.cloud": 27,
     "roster:74.218.167.200": 1,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
@@ -46,17 +45,17 @@
     "roster:onlineservices.cabarruscounty.us": 1,
     "roster:pickens-so-sc.zuercherportal.com": 1,
     "roster:rowancountync.policetocitizen.com": 1,
-    "roster:tepsweb.cityofgastonia.com": 1,
     "roster:union-so-sc.zuercherportal.com": 1,
+    "roster:www.horrycountysc.gov": 1,
     "services1.arcgis.com": 53,
-    "www.courtlistener.com": 2
+    "www.courtlistener.com": 12
    }
   },
   "result": {
    "checked": 50,
    "unconfirmed": 50
   },
-  "seconds": 1158,
+  "seconds": 1079,
   "selection": {
    "applies": 575,
    "due_new": 1,
@@ -75,10 +74,10 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 714902,
+   "bytes": 714903,
    "file": "000.json",
    "rows": 577,
-   "sha256": "ef07509aa412379451669da9abff2ffa7861c497ae023cd47a624485655f4f82"
+   "sha256": "d87e1da678108768bb7555a4d03bfd6e5f99539a8452c355dbdd9f478dae1f0a"
   }
  ],
  "signal": "foreclosure_sale_list",

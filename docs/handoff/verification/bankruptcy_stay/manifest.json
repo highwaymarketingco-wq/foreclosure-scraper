@@ -3,17 +3,17 @@
  "counts": {
   "confirmed": 120,
   "refuted": 245,
-  "rows": 600,
+  "rows": 606,
   "stale": 21,
-  "unconfirmed": 212,
+  "unconfirmed": 218,
   "wall": 0
  },
- "generated_at": "2026-12-23T05:07:34Z",
+ "generated_at": "2026-12-23T05:36:38Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-23T05:07:34Z",
+  "at": "2026-12-23T05:36:38Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
@@ -25,12 +25,11 @@
    },
    "requests": {
     "devsvcs.gastonianc.gov": 224,
-    "gis.berkeleycountysc.gov": 11,
     "gis.gastoncountync.gov": 50,
-    "gis.lincolncountync.gov": 12,
+    "gis.lincolncountync.gov": 9,
     "gis.sumter-sc.com": 50,
     "gisweb.hendersoncountync.gov": 1,
-    "portal-nc.tylertech.cloud": 29,
+    "portal-nc.tylertech.cloud": 27,
     "roster:74.218.167.200": 1,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
@@ -46,36 +45,37 @@
     "roster:onlineservices.cabarruscounty.us": 1,
     "roster:pickens-so-sc.zuercherportal.com": 1,
     "roster:rowancountync.policetocitizen.com": 1,
-    "roster:tepsweb.cityofgastonia.com": 1,
     "roster:union-so-sc.zuercherportal.com": 1,
+    "roster:www.horrycountysc.gov": 1,
     "services1.arcgis.com": 53,
-    "www.courtlistener.com": 2
+    "www.courtlistener.com": 12
    }
   },
   "result": {
-   "checked": 3,
-   "unconfirmed": 3
+   "checked": 9,
+   "unconfirmed": 9
   },
-  "seconds": 1158,
+  "seconds": 1079,
   "selection": {
    "applies": 468,
+   "due_new": 6,
    "due_ttl": 3,
-   "not_due_retry": 151,
+   "not_due_retry": 145,
    "not_due_ttl": 314
   },
   "source": null,
   "tier": null
  },
- "rows": 600,
+ "rows": 606,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 732661,
+   "bytes": 737961,
    "file": "000.json",
-   "rows": 600,
-   "sha256": "8dde6a067f173522201391737dfb76d994e75982b24ac3aeae9f07382d1bd8e1"
+   "rows": 606,
+   "sha256": "6521865b52fae688dd19fa6ea5d5c8171a7af436823d5525fe3594bc4f281a06"
   }
  ],
  "signal": "bankruptcy_stay",

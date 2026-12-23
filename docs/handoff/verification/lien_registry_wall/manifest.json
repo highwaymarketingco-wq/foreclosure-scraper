@@ -3,17 +3,17 @@
  "counts": {
   "confirmed": 0,
   "refuted": 0,
-  "rows": 38160,
+  "rows": 38210,
   "stale": 0,
   "unconfirmed": 0,
-  "wall": 38160
+  "wall": 38210
  },
- "generated_at": "2026-12-23T05:07:52Z",
+ "generated_at": "2026-12-23T05:36:56Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-23T05:07:50Z",
+  "at": "2026-12-23T05:36:53Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
@@ -25,12 +25,11 @@
    },
    "requests": {
     "devsvcs.gastonianc.gov": 224,
-    "gis.berkeleycountysc.gov": 11,
     "gis.gastoncountync.gov": 50,
-    "gis.lincolncountync.gov": 12,
+    "gis.lincolncountync.gov": 9,
     "gis.sumter-sc.com": 50,
     "gisweb.hendersoncountync.gov": 1,
-    "portal-nc.tylertech.cloud": 29,
+    "portal-nc.tylertech.cloud": 27,
     "roster:74.218.167.200": 1,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
@@ -46,84 +45,84 @@
     "roster:onlineservices.cabarruscounty.us": 1,
     "roster:pickens-so-sc.zuercherportal.com": 1,
     "roster:rowancountync.policetocitizen.com": 1,
-    "roster:tepsweb.cityofgastonia.com": 1,
     "roster:union-so-sc.zuercherportal.com": 1,
+    "roster:www.horrycountysc.gov": 1,
     "services1.arcgis.com": 53,
-    "www.courtlistener.com": 2
+    "www.courtlistener.com": 12
    }
   },
   "result": {
    "checked": 50,
    "wall": 50
   },
-  "seconds": 1158,
+  "seconds": 1079,
   "selection": {
    "applies": 66624,
-   "due_new": 27823,
-   "not_due_ttl": 38801
+   "due_new": 27773,
+   "not_due_ttl": 38851
   },
   "source": null,
   "tier": null
  },
- "rows": 38160,
+ "rows": 38210,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 4358984,
+   "bytes": 4368076,
    "file": "000.json",
-   "rows": 4867,
-   "sha256": "ee577a4293771a84376d7190aa63b7bc724caae08abefe99677fb86b1d330eb8"
+   "rows": 4877,
+   "sha256": "75147d4c87219c7586cabfc3810f5c32411879c37f486c791f1a6af82369e258"
   },
   {
    "bucket": 1,
-   "bytes": 4264515,
+   "bytes": 4273486,
    "file": "001.json",
-   "rows": 4763,
-   "sha256": "083385648e32d60e0a7e6fdd6b9df10b55c31b13aa4c0a44060d4e2b28952ec6"
+   "rows": 4773,
+   "sha256": "054d79f6eebcaff7d6d567a40de34d8d9efe4ad93d3948fcea94298bb5157e2b"
   },
   {
    "bucket": 2,
-   "bytes": 4132692,
+   "bytes": 4135486,
    "file": "002.json",
-   "rows": 4613,
-   "sha256": "1643689900c4c99d4df6442c6c693df099e17d6a96dcea0c2f4b0b8a805ac4bb"
+   "rows": 4616,
+   "sha256": "bc199eb6ba892c2314e57fa485658bb03a4a8dec17e31f5368381bcc612f9c66"
   },
   {
    "bucket": 3,
-   "bytes": 4210782,
+   "bytes": 4218041,
    "file": "003.json",
-   "rows": 4704,
-   "sha256": "404d1ce500f95af4a4723bf750255fd94885189fa1722d8430ac8e23ce2b7c29"
+   "rows": 4712,
+   "sha256": "dbb6679d556d2a05b01f9b7251f95234a46d3c99eb726360edecd810c6621683"
   },
   {
    "bucket": 4,
-   "bytes": 4290316,
+   "bytes": 4294737,
    "file": "004.json",
-   "rows": 4792,
-   "sha256": "497017f327607674525e9824304686b9fb938f0f5a6cea270106bd5ebd790c6d"
+   "rows": 4797,
+   "sha256": "4aebc405224d3d5e3169a02f776b7a5339454778e85468a354e568341d74cd2d"
   },
   {
    "bucket": 5,
-   "bytes": 4337485,
+   "bytes": 4340157,
    "file": "005.json",
-   "rows": 4845,
-   "sha256": "a7d564664e41b95c3ac67b893d8de10d88ce85580cfd38548b8149313b89073e"
+   "rows": 4848,
+   "sha256": "963422a825a90cf43675dc0ff2ec48b29d62ed21b5527fd083d5b87aacd3ad6a"
   },
   {
    "bucket": 6,
-   "bytes": 4229705,
+   "bytes": 4233344,
    "file": "006.json",
-   "rows": 4726,
-   "sha256": "ce6f17d9d4824f81318b0452254a255af72a0e809c18e7d12e70cd9a95a1fc52"
+   "rows": 4730,
+   "sha256": "f20ec4a7947c00a10fdecf964faa8376c6b7d2e2d6aee07793d46622e40a5270"
   },
   {
    "bucket": 7,
-   "bytes": 4347374,
+   "bytes": 4353637,
    "file": "007.json",
-   "rows": 4850,
-   "sha256": "6667cb5e6c45aaa5d7d9b02b22086376c44ab44dba2ed94a90ec76bc24de5678"
+   "rows": 4857,
+   "sha256": "8167c28e94b9a3ff35347cd4c36dd3a64bae7ce3d7bf18e0fce4b10a4e331fd4"
   }
  ],
  "signal": "lien_registry_wall",
