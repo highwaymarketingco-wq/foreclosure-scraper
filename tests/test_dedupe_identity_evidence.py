@@ -227,15 +227,26 @@ def test_parcel_formatting_variants_still_merge(a, b):
 
 
 def test_one_county_written_two_ways_still_agrees():
-    """The board writes one county two ways (test_digitless_parcel_guard's 'Rutherford' /
-    'Rutherfordton' pair for parcel 1201147); the two spellings of the same parcel still agree.
-    The numberless copy here is constructed."""
+    """The board writes one county two ways: 'Rutherford' / 'Rutherford County' (95 rows carry
+    the long form on 2026-12-22); the two spellings of the same parcel still agree. The
+    numberless copy here is constructed."""
+    a = Listing(source="counties_nc.rutherford_tax", source_url="http://x", street_address="135 GRACE ST",
+                city="Rutherfordton", county="Rutherford", state="NC", parcel_id="1201147")
+    b = Listing(source="counties_generic.liensnc", source_url="http://y", street_address="GRACE ST",
+                city="Rutherfordton", county="Rutherford County", state="NC", parcel_id="1201147")
+    out = D.dedupe([b, a])
+    assert len(out) == 1 and out[0].street_address == "135 GRACE ST"
+
+
+def test_a_city_in_the_county_field_no_longer_fuses_on_the_parcel_number_alone():
+    """Was 'Rutherford' / 'Rutherfordton' merging through the state-wide parcel signature. That
+    signature is county-scoped since 2026-12-22 (it fused strangers across counties), and a city
+    name is not a county, so these two stay apart; no such row is on the 2026-12-22 board."""
     a = Listing(source="counties_nc.rutherford_tax", source_url="http://x", street_address="135 GRACE ST",
                 city="Rutherfordton", county="Rutherford", state="NC", parcel_id="1201147")
     b = Listing(source="counties_generic.liensnc", source_url="http://y", street_address="GRACE ST",
                 city="Rutherfordton", county="Rutherfordton", state="NC", parcel_id="1201147")
-    out = D.dedupe([b, a])
-    assert len(out) == 1 and out[0].street_address == "135 GRACE ST"
+    assert len(D.dedupe([b, a])) == 2
 
 
 def test_the_same_parcel_number_in_two_counties_is_two_properties():

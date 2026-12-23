@@ -136,8 +136,8 @@ _SHARED_KEY_CASES = {
     "url_shared": (dict(street_address=None, source_url="https://bcpwa.ncptscloud.com/"),
                    "url:https://bcpwa.ncptscloud.com/", True),
     # Greenville 2026-12-15: a bare highway name, no zip, shared by distinct properties.
-    "addr_county_wide": (dict(street_address="Hwy 276", zip_code=None, state="SC",
-                              county="Greenville"), "addr:hwy 276|SC:greenville", True),
+    "addr_county_wide": (dict(street_address="12 Hwy 276", zip_code=None, state="SC",
+                              county="Greenville"), "addr:12 hwy 276|SC:greenville", True),
     # Zip-qualified addr: shared by two rows is the same property: patch both, flag duplicate.
     "addr_with_zip": (dict(street_address="7 Shared St"), "addr:7 shared st|28052", False),
     # Orangeburg: a digits-only instrument number reused across unrelated liens.
@@ -185,9 +185,13 @@ def test_patch_that_sets_a_parcel_rekeys_the_row(boards):
     d = wa.patch_existing_rows({new_key: {"living_sqft": 2000}}, {}, docs_dir=db_docs)
     assert d["applied"] == 1
     # and append dedupe sees the new parcel signature
-    a = wa.append_new_rows([_lead(77, parcel_id="3555-77-0004", street_address="1 Other Rd")],
+    a = wa.append_new_rows([_lead(77, parcel_id="3555-77-0004", street_address=None)],
                            {}, docs_dir=db_docs)
     assert a["added"] == 0 and a["already_on_board"] == 1
+    # the same parcel under ANOTHER house number is another property (dedupe.overlap_conflict)
+    b = wa.append_new_rows([_lead(78, parcel_id="3555-77-0004", street_address="901 Other Rd")],
+                           {}, docs_dir=db_docs)
+    assert b["added"] == 1 and b["released_by_house_number"] == 1
 
 
 def test_empty_patches_is_a_no_op(boards):

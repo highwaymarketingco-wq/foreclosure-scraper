@@ -264,13 +264,13 @@ def test_an_addr_fallback_dedupe_key_is_refused_not_applied_to_every_row_that_sh
     A patch keyed by it must be refused outright, not applied to every distinct property that
     happens to share that generic address."""
     docs = tmp_path / "docs"
-    seed = [_lead(0, parcel_id=None, street_address="Hwy 276", zip_code=None,
+    seed = [_lead(0, parcel_id=None, street_address="12 Hwy 276", zip_code=None,
                   state="SC", county="Greenville"),
-            _lead(1, parcel_id=None, street_address="Hwy 276", zip_code=None,
+            _lead(1, parcel_id=None, street_address="12 Hwy 276", zip_code=None,
                   state="SC", county="Greenville")]
     wa.write_artifact(seed, {"notes": "seed"}, docs_dir=docs)
     key = seed[0].dedupe_key()
-    assert key == seed[1].dedupe_key() == "addr:hwy 276|SC:greenville"
+    assert key == seed[1].dedupe_key() == "addr:12 hwy 276|SC:greenville"
     stats = wa.patch_existing_rows({key: {"raw": {"gis_attrs_full": {"nbr_bedroom": 3}}}},
                                    {"notes": "t"}, docs_dir=docs)
     assert stats["unsafe_identity_skipped"] == [key]
@@ -292,7 +292,7 @@ def test_a_unique_per_record_addr_fallback_key_is_patched_not_refused(tmp_path):
     docs = tmp_path / "docs"
     seed = [_lead(0, parcel_id=None, street_address="123 Main St", zip_code=None,
                   state="SC", county="Greenville"),
-            _lead(1, parcel_id=None, street_address="Hwy 276", zip_code=None,
+            _lead(1, parcel_id=None, street_address="12 Hwy 276", zip_code=None,
                   state="SC", county="Greenville")]  # unrelated, normally-keyed row sharing the board
     wa.write_artifact(seed, {"notes": "seed"}, docs_dir=docs)
     key = seed[0].dedupe_key()
@@ -307,7 +307,7 @@ def test_a_unique_per_record_addr_fallback_key_is_patched_not_refused(tmp_path):
     rows = wa.load_board(docs)
     matched = next(li for li in rows if li.street_address == "123 Main St")
     assert matched.raw.get("gis_attrs_full") == {"nbr_bedroom": 3}
-    other = next(li for li in rows if li.street_address == "Hwy 276")
+    other = next(li for li in rows if li.street_address == "12 Hwy 276")
     assert "gis_attrs_full" not in (other.raw or {})
 
 

@@ -591,7 +591,9 @@ def append_new_rows(new_listings: list, summary: dict, *, sig_fn=None,
                 "skipped_dead_on_arrival_by_source": {}}
     if sig_fn is not None:
         return _append_custom_sigs(new_listings, sig_fn, sig_fields or _APPEND_SIG_FIELDS)
-    cand = [(li, {_sig_hash(s) for s in _append_skip_row_sigs(li)}) for li in new_listings]
+    from .dedupe import OverlapLog, overlap_conflict
+    olog = OverlapLog()
+    cand = [(li, [(s, _sig_hash(s)) for s in _append_skip_row_sigs(li)]) for li in new_listings]
     added_by_source: collections.Counter = collections.Counter()
     skipped_by_source: collections.Counter = collections.Counter()
     dead_on_arrival_by_source: collections.Counter = collections.Counter()
@@ -603,10 +605,23 @@ def append_new_rows(new_listings: list, summary: dict, *, sig_fn=None,
             fresh = []
             for li, sigs in cand:
                 hit = False
-                for s in sigs:
-                    if conn.execute("SELECT 1 FROM sigs WHERE sig=? LIMIT 1", (s,)).fetchone():
+                was_released = False
+                for sig, s in sigs:
+                    # only the rows a candidate actually shares a signature with are read
+                    for (lid,) in conn.execute("SELECT listing_id FROM sigs WHERE sig=? LIMIT 50",
+                                               (s,)).fetchall():
+                        got = conn.execute("SELECT doc FROM listings WHERE id=?", (lid,)).fetchone()
+                        row = json.loads(got[0]) if got else {}
+                        if overlap_conflict(li, row, sig):
+                            was_released = True      # two different house numbers: not this row
+                            continue
                         hit = True
+                        olog.matched(li, row, sig, row_id=lid)
                         break
+                    if hit:
+                        break
+                if was_released and not hit:
+                    olog.released += 1
                 if hit:
                     skipped_by_source[li.source] += 1
                     continue
@@ -630,8 +645,14 @@ def append_new_rows(new_listings: list, summary: dict, *, sig_fn=None,
              "skipped_dead_on_arrival_by_source": dict(dead_on_arrival_by_source),
              "added_by_source": dict(added_by_source),
              "skipped_by_source": dict(skipped_by_source), "total_after": total}
+    olog.into(stats)
+    if olog.cross_county:
+        log.warning("board.append_cross_county_match", n=olog.cross_county,
+                    by_county=stats["skipped_by_matched_county"])
     log.info("board_db.appended", existing=existing, added=len(fresh), total=total,
-              skipped_dead_on_arrival=dead_on_arrival)
+             skipped_dead_on_arrival=dead_on_arrival,
+             skipped_by_matched_county=stats["skipped_by_matched_county"],
+             attach_needed=olog.attach_total, released_by_house_number=olog.released)
     return stats
 
 
@@ -710,7 +731,8 @@ def _append_custom_sigs(new_listings: list, sig_fn, sig_fields: tuple[str, ...])
             "skipped_by_source": dict(skipped_by_source), "total_after": total}
 
 
-def patch_existing_rows(patches: dict[str, dict], summary: dict) -> dict:
+def patch_existing_rows(patches: dict[str, dict], summary: dict, *,
+                        allow_wide_keys: frozenset | set = frozenset()) -> dict:
     """web_artifact.patch_existing_rows() against the database. `patches` maps a row's
     dedupe_key() to its field updates; `raw` is merged (dict.update), other fields are set.
     A weak-identity key (url:, county-wide addr:, digits-only case:) matching more than one
@@ -724,10 +746,17 @@ def patch_existing_rows(patches: dict[str, dict], summary: dict) -> dict:
     with closing(conn):
         shared = _Shared(conn)
         with write_txn(conn):
-            from .web_artifact import _is_weak_identity_key
+            from .web_artifact import PATCH_MAX_ROWS_PER_KEY, _is_weak_identity_key
+
+            def _rows(k):
+                return conn.execute("SELECT count(*) FROM listings WHERE dedupe_key=?",
+                                    (k,)).fetchone()[0]
+            # a weak key naming 2+ rows, or a key of ANY form naming more rows than the cap
+            # (a placeholder case number with letters), is refused: same rule as the files
             unsafe = sorted(
-                k for k in patches if _is_weak_identity_key(k) and conn.execute(
-                    "SELECT count(*) FROM listings WHERE dedupe_key=?", (k,)).fetchone()[0] > 1)
+                k for k in patches
+                if (_is_weak_identity_key(k) and _rows(k) > 1)
+                or (k not in allow_wide_keys and _rows(k) > PATCH_MAX_ROWS_PER_KEY))
             pending = {k: v for k, v in patches.items() if k not in unsafe}
             if not pending:
                 return {**empty, "unsafe_identity_skipped": unsafe}

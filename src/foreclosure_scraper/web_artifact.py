@@ -38,7 +38,7 @@ from . import board_db as _board_db
 from . import board_parts as _bp
 from . import log_redact
 from .board_parts import BoardIntegrityError  # noqa: F401  (one class: re-exported here)
-from .models import Listing
+from .models import Listing, addr_has_house_number
 from .stale_link_fallback import annotate_stale_links
 
 # main.py already does this for its own run, but every other entry point in this
@@ -6072,6 +6072,9 @@ def append_new_rows(new_listings: list[Listing], summary: dict,
         for sig in _sig_of(li):
             cand_sigs[sig].append(i)
     hit: dict[int, str] = {}
+    from .dedupe import OverlapLog, overlap_conflict
+    olog = OverlapLog()
+    released: set[int] = set()
 
     # --- ONE streaming pass over the existing board: dedupe-check + pop + encode + count ---
     # A board that does not exist yet at all (the very first write -- write_artifact() is
@@ -6096,7 +6099,13 @@ def append_new_rows(new_listings: list[Listing], summary: dict,
                 row_sigs = _sig_of(light)
             for sig in row_sigs:
                 for i in cand_sigs.get(sig, ()):
-                    hit.setdefault(i, src)
+                    if i in hit:
+                        continue
+                    if overlap_conflict(new_listings[i], rec, sig):
+                        released.add(i)        # two different house numbers: not this row
+                        continue
+                    hit[i] = src
+                    olog.matched(new_listings[i], rec, sig)
         by_state[str(rec.get("state") or "").strip() or "unknown"] += 1
         by_source[str(rec.get("source") or "").strip() or "unknown"] += 1
         raw = rec.get("raw")
@@ -6133,6 +6142,15 @@ def append_new_rows(new_listings: list[Listing], summary: dict,
         "added_by_source": dict(added_by_source), "skipped_by_source": dict(skipped_by_source),
         "total_after": total,
     }
+    olog.released = len(released - set(hit))
+    olog.into(stats)
+    if olog.cross_county:
+        log.warning("board.append_cross_county_match", n=olog.cross_county,
+                    by_county=stats["skipped_by_matched_county"])
+    if hit:
+        log.info("board.append_skipped_already_on_board", n=len(hit),
+                 by_matched_county=stats["skipped_by_matched_county"],
+                 attach_needed=olog.attach_total, released_by_house_number=olog.released)
     if not fresh_idx:
         return stats
 
@@ -6274,8 +6292,9 @@ def _is_weak_addr_key(k: str) -> bool:
     """addr: key on the county-wide fallback (no zip): see patch_existing_rows()."""
     if not k.startswith("addr:"):
         return False
-    locale = k.rsplit("|", 1)[-1]
-    return ":" in locale
+    body, _, locale = k[5:].rpartition("|")
+    # no zip (county-wide), or no house number: a road name is every lot on the road
+    return ":" in locale or not addr_has_house_number(body)
 
 
 def _is_weak_case_key(k: str) -> bool:
@@ -6286,6 +6305,12 @@ def _is_weak_case_key(k: str) -> bool:
     return bool(case_part) and not any(ch.isalpha() for ch in case_part)
 
 
+#: A key naming more rows than this is not one record's key whatever its form: the SC court
+#: placeholder case number 2026CP1006378 has letters, so _is_weak_case_key passes it, and it sat
+#: on 1,588 Charleston rows. Same-case duplicates on the board come in twos and threes.
+PATCH_MAX_ROWS_PER_KEY = 3
+
+
 def _is_weak_identity_key(k: str) -> bool:
     """A patch key that may name several unrelated rows, so patch_existing_rows() refuses it
     when it matches more than one row (unsafe_identity_skipped). Shared with board_db so the
@@ -6294,7 +6319,8 @@ def _is_weak_identity_key(k: str) -> bool:
 
 
 def patch_existing_rows(patches: dict[str, dict], summary: dict,
-                        docs_dir: Path | str = "docs") -> dict:
+                        docs_dir: Path | str = "docs", *,
+                        allow_wide_keys: frozenset | set = frozenset()) -> dict:
     """Mutate a SMALL, known set of EXISTING board rows in place -- set specific fields on the
     rows matching given identities -- WITHOUT materializing the (potentially hundreds of
     thousands of) other, untouched rows into Listing objects or even a full parsed-dict list,
@@ -6431,7 +6457,7 @@ def patch_existing_rows(patches: dict[str, dict], summary: dict,
             log.error("patch_export.failed", error=str(exc))
 
     if _board_db.routes(docs):  # board_db route: indexed UPDATEs, no board lock needed
-        return _board_db.patch_existing_rows(patches, summary)
+        return _board_db.patch_existing_rows(patches, summary, allow_wide_keys=allow_wide_keys)
     require_board_lock(docs)
     _check_not_changed_since_load(listings_path)
 
@@ -6530,7 +6556,9 @@ def patch_existing_rows(patches: dict[str, dict], summary: dict,
     # other guard in this function already accepts for url:/addr:.
     # (_is_weak_case_key, module level: board_db applies the same rule.)
 
-    weak_identity_keys = [k for k in patches if _is_weak_identity_key(k)]
+    # Every key is counted, not only the weak forms: a key of any form naming more than
+    # PATCH_MAX_ROWS_PER_KEY rows is a placeholder, not one record (allow_wide_keys overrides).
+    weak_identity_keys = list(patches)
     unsafe_identity_skipped: list = []
     if weak_identity_keys and _board_file_present(listings_path):
         weak_identity_key_set = set(weak_identity_keys)
@@ -6545,7 +6573,10 @@ def patch_existing_rows(patches: dict[str, dict], summary: dict,
                 continue
             if key in weak_identity_key_set:
                 match_counts[key] += 1
-        unsafe_identity_skipped = sorted(k for k in weak_identity_keys if match_counts.get(k, 0) > 1)
+        unsafe_identity_skipped = sorted(
+            k for k in weak_identity_keys
+            if (match_counts.get(k, 0) > 1 and _is_weak_identity_key(k))
+            or (match_counts.get(k, 0) > PATCH_MAX_ROWS_PER_KEY and k not in allow_wide_keys))
         if unsafe_identity_skipped:
             patches = {k: v for k, v in patches.items() if k not in unsafe_identity_skipped}
 

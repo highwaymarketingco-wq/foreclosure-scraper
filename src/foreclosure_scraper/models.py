@@ -47,6 +47,31 @@ _UNIT_RE = re.compile(
 )
 
 
+_ADDR_HOUSE_NO = re.compile(r"\s*#?\s*(\d+)")
+
+
+def addr_has_house_number(addr: str | None) -> bool:
+    """An address names one property only with a real house number. A bare road name
+    ("falls st", "mount vernon church rd") is shared by every lot on the road, and a
+    leading 0 is a county placeholder. Measured 2026-12-22 on the board: 622 road-name
+    keys held 1,643 rows, and two of them had one record's owner, phone, skip trace and
+    outreach letter copied onto 26 and 15 different properties; 752 vacant-lot rows had
+    absorbed about 15,500 other lots."""
+    m = _ADDR_HOUSE_NO.match(addr or "")
+    return bool(m) and int(m.group(1)) > 0
+
+
+def record_url(base: str, *record_id) -> str:
+    """source_url for a row of a source that has ONE page for every record (a county roll, a
+    bulk file, a map layer): the page plus the source's own record id as a fragment, so the
+    url: fallback of Listing.dedupe_key() is one key per record, not one key for the roll.
+    The link still opens the page. Empty id parts are dropped; with none left the bare page
+    is returned (the caller has nothing that names the record)."""
+    from urllib.parse import quote
+    parts = [quote(str(p).strip(), safe="") for p in record_id if p is not None and str(p).strip()]
+    return f"{base}#rec={'/'.join(parts)}" if parts else base
+
+
 def _normalize_addr(addr: str | None) -> str:
     """Canonical lowercase address string for dedupe. Expands suffixes (Street->st),
     NORMALISES the unit/lot designator, collapses whitespace + commas.
@@ -483,7 +508,9 @@ class Listing(BaseModel):
                 return f"parcel:{self.state or ''}:{county_part}:{p}"
 
         # address branch (with or without zip)
-        if self.street_address and self.street_address.strip():
+        # A road name with no house number is not an identity (addr_has_house_number).
+        if (self.street_address and self.street_address.strip()
+                and addr_has_house_number(self.street_address)):
             addr = _normalize_addr(self.street_address)
             if addr:
                 zip_part = (self.zip_code or "").strip()[:5]
