@@ -57,6 +57,7 @@ from typing import Iterator, Optional
 import structlog
 
 from .mailing_shape import mailing_dict
+from .quiet_title.names import roll_markers as _roll_markers
 from .models import Listing
 from .name_normalize import caption_case_agrees, party_middle_verdict
 from .enrichment_equity import (
@@ -250,6 +251,8 @@ def acquisition_date(r: dict) -> Optional[date]:
 DIVORCE_HELD_NO_ACQUISITION = "divorce: no acquisition date on the row"
 DIVORCE_HELD_BEFORE_ACQUISITION = "divorce: filed before the owner acquired the property"
 DIVORCE_HELD_NO_STORY = "divorce: no tax or title story on the parcel"
+PROBATE_HELD_NO_ROLL_DATA = "probate: heir-roll tag with no heir-roll data on the row"
+RULE_HEIR_TAG_NEEDS_ROLL_DATA = True
 RELATIONSHIP_HELD_NO_PROPERTY = "probate or divorce: the row has no parcel and no address; a locating fact, not a score"
 RELATIONSHIP_SIGNALS = frozenset({"probate", "probate_notice", "probate_deed", "divorce"})
 #: Switch, so the rule can be dry-run alone.
@@ -1270,7 +1273,14 @@ def _collect(li: Listing, prior_price: Optional[float], today: date) -> _Collect
     if isinstance(rs, dict):
         rkind = rs.get("kind")
         if rkind == "probate":
-            sig.append(("probate_deed", "LIFE_EVENT", 20, REC))
+            # The heir-roll tag scores only when the roll data is on the row: a heir_estate block
+            # or heirs / estate wording in the owner of record. 6 of 25 hand-read notice rows
+            # carried the tag with nothing behind it (vacant-lot and government rows).
+            if (RULE_HEIR_TAG_NEEDS_ROLL_DATA and rs.get("keyword") == "heir_estate_owner_of_record"
+                    and not r.get("heir_estate") and not _roll_markers(li.owner_name)):
+                c.held.append(PROBATE_HELD_NO_ROLL_DATA)
+            else:
+                sig.append(("probate_deed", "LIFE_EVENT", 20, REC))
         elif rkind == "divorce":
             # zero-consideration quitclaim could be a gift, not a split — weaker
             kw = rs.get("keyword")

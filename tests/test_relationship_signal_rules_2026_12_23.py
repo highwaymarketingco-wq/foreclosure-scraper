@@ -23,3 +23,12 @@ def test_a_probate_signal_on_a_row_with_no_parcel_and_no_address_does_not_score(
     assert "probate_deed" not in ds["signals"] and dsm.RELATIONSHIP_HELD_NO_PROPERTY in ds["held_signals"]
     assert "probate_deed" in _score_group([_row(tag)], {}, TODAY)["signals"]                      # a parcel
     assert "probate_deed" in _score_group([_row(tag, parcel=None, address="1 Main St")], {}, TODAY)["signals"]
+
+
+def test_the_heir_roll_tag_scores_only_with_heir_roll_data_on_the_row():
+    tag = {"kind": "probate", "keyword": "heir_estate_owner_of_record"}
+    ds = _score_group([_row(tag, owner="CITY OF JACKSONVILLE")], {}, TODAY)
+    assert "probate_deed" not in ds["signals"] and dsm.PROBATE_HELD_NO_ROLL_DATA in ds["held_signals"]
+    assert "probate_deed" in _score_group([_row(tag, owner="DOE JOHN Q HEIRS")], {}, TODAY)["signals"]
+    assert "probate_deed" in _score_group(
+        [_row(tag, heir_estate={"owner_of_record": "DOE JOHN Q HEIRS"})], {}, TODAY)["signals"]
