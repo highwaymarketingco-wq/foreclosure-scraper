@@ -320,3 +320,22 @@ def test_fresh_rows_sharing_an_identity_fall_back_to_their_own_keys():
     patches, new_rows, _, _ = dar._build_patches([a], idx, apply_status=False, today="2026-12-23")
     assert patches[a.dedupe_key()]["case_number"] == "A1"
     assert [r.case_number for r in new_rows] == ["B2"]
+
+
+def test_same_street_line_in_another_zip_or_county_is_not_the_same_listing():
+    def row(county, zip_code, url):
+        return Listing(source="national.distressed", source_url=url, state="SC", county=county,
+                       listing_type=ListingType.FORECLOSURE_SALE, street_address="Indian Mound Rd",
+                       zip_code=zip_code)
+    greenwood = row("Greenwood", "29662", "https://x.example/a")
+    laurens = row("Laurens", "29692", "https://x.example/b")
+    fresh = row("Laurens", "29692", "https://x.example/b-new")
+    assert dar._sid(greenwood) == dar._sid(laurens)  # the street line alone cannot tell them apart
+    patches, new_rows, _, _ = dar._build_patches(
+        [greenwood, laurens], dar._index_fresh([fresh]), apply_status=False, today="2026-12-23")
+    assert patches[laurens.dedupe_key()]["source_url"] == "https://x.example/b-new"
+    assert "source_url" not in patches[greenwood.dedupe_key()]  # counted as not seen, never overwritten
+    assert new_rows == []
+    # a side with no zip cannot contradict: still one listing
+    nozip = row("Laurens", None, "https://x.example/b")
+    assert dar._same_place(nozip, fresh) and not dar._same_place(greenwood, fresh)

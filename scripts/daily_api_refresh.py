@@ -239,6 +239,20 @@ def _sid(li: Listing):
     return (li.source, "key", li.dedupe_key())
 
 
+def _same_place(a: Listing, b: Listing) -> bool:
+    """False when two rows that share a street line are provably in different places: both
+    give a zip and the zips differ, or both give a county and the counties differ. A side
+    that gives neither cannot contradict the other. 2026-12-23: "Indian Mound Rd" (no house
+    number) is two listings, one in Greenwood 29662 and one in Laurens 29692."""
+    za, zb = (a.zip_code or "").strip()[:5], (b.zip_code or "").strip()[:5]
+    if za and zb and za != zb:
+        return False
+    ca, cb = (a.county or "").strip().lower(), (b.county or "").strip().lower()
+    if ca and cb and ca != cb:
+        return False
+    return True
+
+
 def _url_names_one_record(url: str) -> bool:
     """False for a site's front page (no path, no query): a link every record of a source
     shares is not an identity. 2026-12-23: the SC court index gives every case the link
@@ -295,6 +309,8 @@ def _build_patches(prior: list[Listing], fresh_by_id: dict, *, apply_status: boo
         key = li.dedupe_key()
         sid = _sid(li)
         fr = fresh_by_id.get(sid)
+        if fr is not None and sid[1] == "addr" and not _same_place(li, fr):
+            fr = None  # same street text in another zip or county: a different property
         if fr is None and sid[1] != "key":
             # the fresh side fell back to its own key (a shared identity): match on that
             sid = (li.source, "key", key)
