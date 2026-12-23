@@ -94,6 +94,9 @@ recomputed calc/grade):
      grade/strategy_fit/buyer_match), diffed against the per-row snapshot
      taken in step 2 (which captures the lrcpwa mutation AND the recompute in
      one combined patch), and landed in the same patch dict.
+     (2026-12-23: on a database board every patch is saved BY ROW ID, see _write_by_id();
+     the dedupe_key in steps 2 and 6 is only the stale-id check there. Saving by key put one
+     row's calc on every row sharing it. A file board has no ids, so shared keys are skipped.)
   6. ONE web_artifact.patch_existing_rows() call lands everything — ANY row
      calc/grade/strategy_fit/buyer_match/lrcpwa actually changed, board-wide,
      not just lrcpwa's own bounded targets. patch_existing_rows() itself
@@ -132,6 +135,7 @@ import fcntl
 import os
 import subprocess
 import time
+from collections import Counter
 from pathlib import Path
 
 from foreclosure_scraper.models import Listing
@@ -144,8 +148,10 @@ from foreclosure_scraper.enrichment_lrcpwa_photo import (
 from foreclosure_scraper.enrichment_strategy_fit import enrich_strategy_fit
 from foreclosure_scraper.enrichment_buyer_match import enrich_buyer_match
 from foreclosure_scraper.valuation import calc as vcalc, grading as vgrade
+from foreclosure_scraper import board_db
 from foreclosure_scraper.web_artifact import (
-    BoardLockBusy, _iter_board_records, board_lock, patch_existing_rows,
+    BoardLockBusy, _iter_board_records, board_lock, patch_existing_rows, patch_rows_by_id,
+    rekey_rows_by_id,
 )
 
 REPO = Path(__file__).resolve().parent.parent
@@ -238,6 +244,53 @@ def _diff_row(li: Listing, before_scalars: dict, before_raw: dict | None) -> dic
     if raw_update:
         update["raw"] = raw_update
     return update or None
+
+
+#: rows per write transaction, so one pass over the whole board never holds one long one
+_WRITE_BATCH = 5000
+
+
+def _records():
+    """(row id, stored dedupe_key, record) for every board row. A database board gives each
+    row its own id; a file board has none, so both are None there."""
+    if board_db.routes(DOCS):
+        yield from board_db.iter_records_with_ids()
+    else:
+        for rec in _iter_board_records(DOCS):
+            yield None, None, rec
+
+
+def _write_by_id(patches: dict[int, dict]) -> dict:
+    """Save each row's own update under its own id (2026-12-23). Saving by dedupe_key wrote
+    one row's patch onto every row sharing the key, so rows took a sibling's calc block.
+
+    patch_rows_by_id() refuses identity fields, and lrcpwa fills street_address/zip_code/
+    state, so those go through rekey_rows_by_id() for the same id after the rest has landed."""
+    plain: dict[int, dict] = {}
+    identity: dict[int, dict] = {}
+    for lid, upd in patches.items():
+        ident = {k: v for k, v in upd.items() if k in board_db.IDENTITY_FIELDS}
+        rest = {k: v for k, v in upd.items() if k not in board_db.IDENTITY_FIELDS}
+        if set(rest) - {"_expect_key"}:
+            plain[lid] = rest
+        if ident:
+            identity[lid] = {"_expect_key": upd["_expect_key"], **ident}
+    note = {"notes": "scheduled land-records refresh"}
+    stats = Counter()
+    items = list(plain.items())
+    for i in range(0, len(items), _WRITE_BATCH):
+        res = patch_rows_by_id(dict(items[i:i + _WRITE_BATCH]), note, docs_dir=DOCS)
+        stats["applied"] += res["applied"]
+        stats["stale"] += res["stale"]
+        stats["not_found"] += res["not_found"]
+    if identity:
+        res = rekey_rows_by_id(identity, note, docs_dir=DOCS, allow_same_key=True)
+        for k in ("stale", "not_found", "collisions"):
+            stats[k] += res[k]
+        stats["identity_applied"] = res["applied"]
+        # a row whose only change was an identity field is not in `plain`
+        stats["applied"] += min(len(set(identity) - set(plain)), res["applied"])
+    return stats
 
 
 def _git(*args: str, timeout: float = 120) -> tuple[int, str]:
@@ -353,7 +406,11 @@ def main() -> int:
 
 
 def _run() -> int:
-    patches: dict[str, dict] = {}
+    # keyed by row id on a database board, by dedupe_key on a file board (which has no ids)
+    patches: dict = {}
+    by_id = board_db.routes(DOCS)
+    key_rows: Counter = Counter()   # file board only: rows holding each dedupe_key
+    ids: dict[int, int] = {}        # id(li) -> row id, for the lrcpwa targets
     strategy_counts = {"tagged": 0, "by_tag": {}}
     buyer_counts = {"matched": 0, "by_category": {}}
     parcel_targets: list[Listing] = []
@@ -366,8 +423,13 @@ def _run() -> int:
     b_addr = 0
     photos_before = 0
 
-    for rec in _iter_board_records(DOCS):
+    for lid, stored_key, rec in _records():
         stream_total += 1
+        if not by_id:
+            try:
+                key_rows[_light(rec).dedupe_key()] += 1
+            except Exception:  # noqa: BLE001 - unkeyable rows are never patched
+                pass
         want_parcel = len(parcel_targets) < _PARCEL_MAX and _is_parcel_target(rec)
         want_photo = len(photo_targets) < _PHOTO_MAX and _is_photo_target(rec)
         try:
@@ -382,10 +444,14 @@ def _run() -> int:
             photos_before += 1
 
         if want_parcel or want_photo:
-            try:
-                key = li.dedupe_key()
-            except Exception:  # noqa: BLE001 - a row too malformed to key is simply unpatchable
-                continue
+            if by_id:
+                key = stored_key
+                ids[id(li)] = lid
+            else:
+                try:
+                    key = li.dedupe_key()
+                except Exception:  # noqa: BLE001 - a row too malformed to key is unpatchable
+                    continue
             pre_keys[id(li)] = key
             before_touched[id(li)] = (
                 li.model_dump(mode="json", exclude={"raw"}),
@@ -404,6 +470,9 @@ def _run() -> int:
         _accumulate_tag_stats(li, strategy_counts, buyer_counts)
         update = _diff_row(li, before_scalars, before_raw)
         if update:
+            if by_id:
+                patches[lid] = {"_expect_key": stored_key, **update}
+                continue
             try:
                 key = li.dedupe_key()
             except Exception:  # noqa: BLE001
@@ -435,7 +504,20 @@ def _run() -> int:
         _accumulate_tag_stats(li, strategy_counts, buyer_counts)
         update = _diff_row(li, before_scalars, before_raw)
         if update:
-            patches[pre_keys[id(li)]] = update
+            if by_id:
+                patches[ids[id(li)]] = {"_expect_key": pre_keys[id(li)], **update}
+            else:
+                patches[pre_keys[id(li)]] = update
+
+    if not by_id:
+        # A file board can only be patched by key, and a key held by several rows would put
+        # one row's update on all of them: leave those rows alone.
+        shared = [k for k in patches if key_rows[k] > 1]
+        for k in shared:
+            del patches[k]
+        if shared:
+            print(f"skipped {len(shared)} patch(es) whose dedupe_key is on several rows "
+                  f"(file board, no row ids)", flush=True)
 
     print("strategy_fit:", strategy_counts, flush=True)
     print("buyer_match:", buyer_counts, flush=True)
@@ -452,10 +534,15 @@ def _run() -> int:
     # main()'s note and patch_vision_gemini.py's identical 2026-12-22 restructuring.
     try:
         with board_lock(REPO, owner="lrcpwa_refresh.py"):
-            stats = patch_existing_rows(patches, {"notes": "scheduled land-records refresh"},
-                                        docs_dir=DOCS)
-        print(f"wrote board | patched {stats['applied']}/{len(patches)} rows "
-              f"(existing board: {stats['existing']:,}) | addr={a_addr}(+{a_addr - b_addr}) "
+            if by_id:
+                stats = _write_by_id(patches)
+            else:
+                stats = patch_existing_rows(patches, {"notes": "scheduled land-records refresh"},
+                                            docs_dir=DOCS)
+        extra = (f" stale={stats['stale']} not_found={stats['not_found']} "
+                 f"collisions={stats['collisions']}" if by_id else "")
+        print(f"wrote board | patched {stats['applied']}/{len(patches)} rows{extra} "
+              f"(board: {total_rows:,}) | addr={a_addr}(+{a_addr - b_addr}) "
               f"real_photos={photos_after}", flush=True)
     except BoardLockBusy as exc:
         # The board write lost a short race against an exclusive-mode operation. The lrcpwa

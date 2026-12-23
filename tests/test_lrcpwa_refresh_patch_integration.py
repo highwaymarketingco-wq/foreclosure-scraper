@@ -35,7 +35,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 
 import lrcpwa_refresh as lr  # noqa: E402
 
-from foreclosure_scraper import web_artifact as wa  # noqa: E402
+from foreclosure_scraper import board_db, web_artifact as wa  # noqa: E402
 from foreclosure_scraper.models import Listing, ListingType, PropertyKind  # noqa: E402
 
 FAKE_ADDR = {"street_address": "201 SUGARLOAF RD", "city": "Hendersonville",
@@ -110,6 +110,67 @@ def scratch_repo(tmp_path, monkeypatch):
     wa._LOAD_STAMPS.clear()
     wa._VERIFIED.clear()
     return repo
+
+
+def _sibling_rows() -> list[Listing]:
+    """Three rows on ONE parcel number (one dedupe_key), each with its own value, so each
+    must end up with its own calc block."""
+    return [_row(i, county="Greenville", state="SC", parcel_id="55-001",
+                 street_address=f"{i + 1} Invented Way", market_value=100000.0 * (i + 1))
+            for i in range(3)]
+
+
+def _arvs(docs: Path) -> list:
+    rows = sorted(wa._iter_board_records(docs), key=lambda r: r["source_url"])
+    return [r["raw"].get("calc") for r in rows]
+
+
+def _expected(rows: list[Listing]) -> list:
+    out = []
+    for li in rows:
+        li = li.model_copy(deep=True)
+        lr._finish_row(li)
+        out.append(li.raw["calc"])
+    assert out[0] != out[1] != out[2]  # otherwise this test could not fail
+    return out
+
+
+def test_rows_sharing_a_key_each_keep_their_own_calc_on_a_database_board(
+        scratch_repo, monkeypatch, capsys):
+    docs = scratch_repo / "docs"
+    rows = _sibling_rows() + [_row(7)]  # plus one parcel target (identity fields get filled)
+    assert len({li.dedupe_key() for li in rows[:3]}) == 1
+    monkeypatch.delenv(board_db.ENV, raising=False)
+    wa.write_artifact(rows, {"notes": "seed"}, docs_dir=docs)
+    db = scratch_repo / "board.db"
+    monkeypatch.setenv(board_db.ENV, str(db))
+    board_db._BOUND_CACHE.clear()
+    board_db._SEEN_SEQ.clear()
+    board_db.import_from_docs(docs, db)
+    expected = _expected([Listing.model_validate(r) for r in wa._iter_board_records(docs)][:3])
+    monkeypatch.setattr(sys, "argv", ["lrcpwa_refresh.py"])
+
+    assert lr.main() == 0
+
+    by_url = {r["source_url"]: r for r in wa._iter_board_records(docs)}
+    got = [by_url[li.source_url]["raw"]["calc"] for li in rows[:3]]
+    assert got == expected
+    target = by_url[rows[3].source_url]
+    assert target["street_address"] == FAKE_ADDR["street_address"]
+    assert target["zip_code"] == FAKE_ADDR["zip_code"]
+    assert target["raw"]["lrcpwa"]["id"] == "fake-id" and "calc" in target["raw"]
+    assert "patched 4/4 rows stale=0 not_found=0 collisions=0" in capsys.readouterr().out
+    board_db._BOUND_CACHE.clear()
+    board_db._SEEN_SEQ.clear()
+
+
+def test_file_board_leaves_rows_sharing_a_key_alone(scratch_repo, monkeypatch):
+    docs = scratch_repo / "docs"
+    wa.write_artifact(_sibling_rows(), {"notes": "seed"}, docs_dir=docs)
+    before = _arvs(docs)
+    monkeypatch.setattr(sys, "argv", ["lrcpwa_refresh.py"])
+    assert lr.main() == 0
+    assert _arvs(docs) == before
 
 
 def test_targeting_filters_match_the_real_enrichers_and_catch_dual_targets(scratch_repo):
