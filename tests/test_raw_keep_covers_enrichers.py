@@ -370,6 +370,8 @@ def test_the_new_qpaybill_roll_key_is_published():
 
 #: Keys some module writes into Listing.raw that are deliberately NOT published, each with its reason.
 MODULE_KEYS_INTENTIONALLY_INTERNAL = {
+    "rod_unconfirmed": "marker beside rod_candidates (rod_binding.py); to be published with the dashboard's "
+                       "'mortgage unconfirmed' option once that change is approved, internal until then",
     "rod_candidates": "a deed-office search by owner name, not bound to the parcel (rod_binding.py): "
                       "kept on the board so the row is not searched again, deliberately not published, "
                       "because nothing shown or exported may read a name-only match",

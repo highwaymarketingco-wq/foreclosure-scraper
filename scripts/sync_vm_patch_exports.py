@@ -103,8 +103,9 @@ def mark_synced_on_vm(host: str, key: str, vm_dir: str, names: list[str]) -> Non
 #: deed blocks, address-matched storm records, unconfirmed phone, skip-trace and mailing blocks.
 #: A VM still holds the old field on its own board, and a VM patch that re-serialises a whole row
 #: (the comps sweep and the GIS-attributes writer did, 2026-12-17) carries it back. Add a field
-#: here when it is withdrawn to a twin.
-WITHHELD_FIELDS = ("rod", "storm_damage", "owner_phone", "skip_trace", "owner_mailing")
+#: here when it is withdrawn to a twin. gis and deed_chain: the Asheville lookup blocks (2026-12-23).
+#: A field is dropped only on a row where the twin exists and the field itself is absent here.
+WITHHELD_FIELDS = ("rod", "storm_damage", "owner_phone", "skip_trace", "owner_mailing", "gis", "deed_chain")
 
 
 def board_raws_for_key(docs: Path):

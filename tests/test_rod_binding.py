@@ -43,6 +43,8 @@ def test_a_name_search_with_no_deed_reference_on_the_row_is_only_a_candidate():
     c = li.raw["rod_candidates"]
     assert c["instrument_count"] == 3 and c["has_mortgage"] is True
     assert c["reason"] == rb.NAME_ONLY_REASON and c["withheld_on"] == "2026-12-23"
+    assert li.raw["rod_unconfirmed"] == {"note": rb.UNCONFIRMED_NOTE, "has_mortgage": True,
+                                         "has_adverse_lien": False, "on": "2026-12-23"}
 
 
 def test_only_the_instrument_matching_the_parcels_deed_reference_is_kept():
@@ -106,7 +108,7 @@ def test_the_backfill_patch_carries_the_candidates_and_never_a_whole_block():
     plain, bound, cleared = row(), row(county_deed_ref={"book": "140R", "page": "12"}), row(rod=summary())
     for li in (plain, bound, cleared):
         rb.store_name_search(li, summary(), TODAY)
-    assert set(rb.name_search_patch(plain.raw)) == {"rod_candidates"}
+    assert set(rb.name_search_patch(plain.raw)) == {"rod_candidates", "rod_unconfirmed"}
     assert rb.is_bound_only(rb.name_search_patch(bound.raw)["rod"])
     assert rb.name_search_patch(cleared.raw)["rod"] is None
     assert rb.name_search_patch(row().raw) is None            # not searched: nothing to send

@@ -28,6 +28,7 @@ from typing import Any, Optional
 NAME_ONLY_REASON = "deed-office search by owner name, not bound"
 BOUND_BY = "book and page equal the parcel's deed reference"
 BOUND_SCOPE = "bound_instruments_only"
+UNCONFIRMED_NOTE = "deed search by owner name on file, not confirmed for this parcel"
 #: raw['rod'].source values written by a search by owner name
 NAME_SEARCH_SOURCES = frozenset({"gaston_rod", "generic_rod", "aumentum_rod", "cchs_rod",
                                  "spartanburg_rod_render"})
@@ -121,6 +122,10 @@ def store_name_search(li: Any, summ: dict, today: Optional[date] = None) -> Opti
         li.raw = {}
     cand, bound = split_name_search(li.raw, summ, today, getattr(li, "owner_name", None))
     li.raw["rod_candidates"] = cand
+    # A small marker a display may read ("mortgage: unconfirmed") without reading the candidates.
+    li.raw["rod_unconfirmed"] = {"note": UNCONFIRMED_NOTE, "has_mortgage": bool(summ.get("has_mortgage")),
+                                 "has_adverse_lien": bool(summ.get("has_adverse_lien")),
+                                 "on": cand["withheld_on"]}
     old = li.raw.get("rod")
     if isinstance(old, dict) and not is_name_search_block(old) and not is_bound_only(old):
         return None                      # another writer's deed block (a scraped notice): left as it is
@@ -169,6 +174,8 @@ def name_search_patch(raw: Any) -> Optional[dict]:
     if not isinstance(raw, dict) or not isinstance(raw.get("rod_candidates"), dict):
         return None
     out = {"rod_candidates": raw["rod_candidates"]}
+    if isinstance(raw.get("rod_unconfirmed"), dict):
+        out["rod_unconfirmed"] = raw["rod_unconfirmed"]
     if "rod" in raw and (raw["rod"] is None or is_bound_only(raw["rod"])):
         out["rod"] = raw["rod"]
     return out
