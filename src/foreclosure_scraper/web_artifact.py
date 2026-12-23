@@ -2465,6 +2465,16 @@ RAW_KEEP = {
     "court_sale_status": "*",         # confirmed / sold_unconfirmed / sale_noticed / judgment
     "sold_confirmed": "*",            # court-confirmed sale → already sold, filter off active board
     "owner_mailing": "*",             # #0 contactability: owner name + mailing addr + absentee/out-of-state flags
+    "parcel_record_owner": "*",       # 2026-12-22: the parcel record's OWN owner+mailing, kept separate from
+                                       # the tax-roll owner_name (never overwritten) -- missing from RAW_KEEP
+                                       # since it was added, so _slim_raw() silently dropped it on every row.
+    "owner_of_record_differs": "*",   # 2026-12-22: same_surname/different_surname/entity/government fact,
+                                       # same gap as parcel_record_owner above -- same fix, same cause.
+    "point_parcel_candidate": "*",    # 2026-12-22: unconfirmed point-matched parcel id, stashed here for
+                                       # no-situs sources (enrichment_gis_attrs' NO_SITUS_SOURCES gate)
+                                       # instead of overwriting parcel_id -- same RAW_KEEP gap.
+    "property_kind_basis": "*",       # 2026-12-22: which classification tier decided property_kind
+                                       # (enrichment_property_kind's _stamp_basis) -- same RAW_KEEP gap.
     "owner_phone": "*",               # NC voter-file phone (name+address match) — DNC-gated, needs_dnc_scrub
     "free_phones": "*",               # TruePeopleSearch/FastPeopleSearch phones (free, bot-protected)
     "sc_voter_xref": "*",             # SC phone via NC voter file cross-reference (free, unambiguous match)
