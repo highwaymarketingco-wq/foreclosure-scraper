@@ -106,7 +106,7 @@ def test_absentee_only_when_a_real_situs_disagrees_with_the_mailing():
     # 482 HARPER RD: situs != mailing -> absentee.
     assert by_pin["9681030858"].raw["owner_mailing"]["absentee"] is True
     # No situs at all -> we must NOT guess absentee.
-    assert by_pin["0601332696"].raw["owner_mailing"]["absentee"] is False
+    assert by_pin["0601332696"].raw["owner_mailing"]["absentee"] is None  # no situs number, PO box: unknown
 
 
 def test_no_address_assigned_is_not_treated_as_an_address():

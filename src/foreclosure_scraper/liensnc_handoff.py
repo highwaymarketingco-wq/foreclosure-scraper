@@ -55,6 +55,7 @@ from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Iterable
 
+from .absentee_rule import absentee_decision
 from .models import Listing, ListingType
 
 REPO = Path(__file__).resolve().parents[2]
@@ -283,7 +284,7 @@ def to_listing(rec: dict, *, addr_counts: Counter | None = None,
     if o["mailing"]:
         raw["owner_mailing"] = {
             "owner": o["name"], "mailing": o["mailing"], "situs": street,
-            "absentee": bool(street and street.split()[0] not in o["mailing"]),
+            "absentee": absentee_decision(street, o["mailing"]),
             "source": "liensnc_filing",
         }
     related = str(rec.get("related_filings") or "").strip().lower() == "yes"

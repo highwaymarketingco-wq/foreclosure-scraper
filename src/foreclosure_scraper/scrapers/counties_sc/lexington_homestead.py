@@ -81,11 +81,11 @@ def _owner_mailing(a: dict, owner: str, tms: str, situs: str | None) -> dict | N
     mailing = " ".join(b for b in (street, city, state or "", zipc) if b) or None
     if not mailing:
         return None
-    same = bool(situs and street and street.upper() == situs.upper())
+    from ...absentee_rule import absentee_decision  # exact text equality read CIRCLE vs CIR as absentee
     return {
         "owner": owner, "mailing": mailing, "situs": situs, "parcel_id": tms,
         "mail_state": state,
-        "absentee": (not same) if situs else None,
+        "absentee": absentee_decision(situs, mailing, _s(a.get("PropAddr_City")), _s(a.get("PropAddr_Zip"))),
         "out_of_state": bool(state and state != "SC"),
         "source": "lexington_homestead_gis",
     }

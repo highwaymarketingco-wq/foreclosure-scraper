@@ -1,0 +1,71 @@
+"""The three-valued absentee rule (absentee_rule.absentee_decision), 2026-12-23.
+
+Cases are rows read by hand on the Mac board that day (seeds 1223 and 1224): 20 stored absentee
+although the owner mails to the property, 20 stored not absentee although an address differed.
+"""
+import pytest
+
+from foreclosure_scraper.absentee_rule import absentee_decision as d, is_po_box
+
+SAME_HOUSE = [  # (situs, mailing, property city, property zip)
+    ("104 RIVERWALK CIRCLE", "104 RIVERWALK CIR WEST COLUMBIA SC 29169", "West Columbia", "29169"),
+    ("1407 DOGWOOD ROAD", "1407 DOGWOOD RD WEST COLUMBIA SC 29172", "West Columbia", "29172"),
+    ("4169 GREENVIEW CT", "4169 GREENVIEW COURT TEGA CAY SC 29708", None, None),
+    ("6090 LAURENT AV", "6090 LAURENT AVE FORT MILL SC 29715", None, None),
+    ("4508 N JORDAN", "4508 JORDAN RD GREER SC 29651", None, None),
+    ("394 ALEXANDER LOVE HWY W", "394 W ALEXANDER LOVE HWY YORK NC 29745", None, None),
+    ("1652 DILWORTH RD W", "1652 DILWORTH RD W 28203 CHARLOTTE NC 28203", "Charlotte", "28203"),
+    ("386 PRIMROSE WALK", "386 PRIMROSE WALK FORT MILL SC 29715", None, None),
+    ("4226 NC 43 South", "4226 NC 43 South Macclesfield NC 27852", "Macclesfield", "27852"),
+    ("4 E ST", "4 E ST GREENVILLE SC 29611", None, None),
+    ("154 OSCAR LN A", "154 A OSCAR LN PICKENS SC 29671", None, None),
+    ("1041 WEST CIR, GASTONIA, NC 28054", "1041 WEST CIRCLE", "Gastonia", None),
+    ("61 HARWOOD RD", "61 HARWOOD RD BARNARDSVILLE NC 28709", None, None),
+    ("208 W POPLAR BRANCH DR MONCKS CORNER, SC 29461", "208W POPLAR BRANCH DR MONCKS CORNER, SC 29461", "MONCKS CORNER", "29461"),
+    ("SPRINGSIDE        300 SPRINGSIDE CIR", "300 SPRINGSIDE CIR ANDERSON SC 29625", None, None),
+]
+ELSEWHERE = [
+    ("300 Barrister Ln.", "14701 Philips Highway Ste. 300 Jacksonville FL 32256", "Richlands", "28574"),
+    ("374 SEAN RIVER RD", "412 CALLIE DR MYRTLE BEACH SC 29588", None, None),
+    ("658 BLUE RIDGE ST SPARTANBURG", "580 E MAIN ST SPARTANBURG SC 29302", "Spartanburg", None),
+    ("1203 SESSION ST", "1201 SESSIONS ST MYRTLE BEACH SC 29577", None, None),
+    ("7617 JEFFERSON DAVIS HWY", "7617 OLD JEFFERSON DAVIS HWY CAMERON NC", None, None),
+    ("20 RIDGE ST", "20 RIDGE TOP ACRES RD ASHEVILLE NC 28806", None, None),
+    ("152 BLUE TICK LN", "152 BLUE TICK LANE GASTONIA NC 28052", "Dallas", "28034"),   # other city AND zip
+    ("123 MAIN ST", "PO BOX 9 RALEIGH NC 27601", "Shelby", "28150"),                    # box in another city and zip
+]
+UNKNOWN = [
+    ("0 Three Hills DR", "4850 Three Hills Dr Winston Salem NC 27105", None, None),    # rule A
+    ("OLD UNION MILLS RD", "150 OLD UNION MILLS RD UNION MILLS NC 28167", None, None),
+    ("123 MAIN ST", "PO BOX 42 SHELBY NC 28150", "Shelby", "28150"),                    # PO box
+    ("123 MAIN ST", "P.O. Box 42, Shelby NC", None, None),
+    ("283 WILLOW BREEZE LN", "283 WILLOW BREEZE DR, LYMAN SC, 29365", "Lyman", "29365"),  # suffix conflict
+    ("100 OAK", "100 OAK HILL RD CHARLOTTE NC 28202", None, None),
+    ("123 MAIN ST", None, None, None),
+    (None, "456 Oak Ave, Charlotte NC 28202", None, None),
+    ("123 MAIN ST", "123 MAIN ST SHELBY NC 28150", "Kings Mountain", None),            # city differs, no zip to settle
+]
+
+
+@pytest.mark.parametrize("situs,mailing,city,zip_code", SAME_HOUSE)
+def test_not_absentee_when_the_owner_mails_to_the_property(situs, mailing, city, zip_code):
+    assert d(situs, mailing, city, zip_code) is False
+
+
+@pytest.mark.parametrize("situs,mailing,city,zip_code", ELSEWHERE)
+def test_absentee_when_number_street_or_city_and_zip_differ(situs, mailing, city, zip_code):
+    assert d(situs, mailing, city, zip_code) is True
+
+
+@pytest.mark.parametrize("situs,mailing,city,zip_code", UNKNOWN)
+def test_unknown_is_none_never_true(situs, mailing, city, zip_code):
+    assert d(situs, mailing, city, zip_code) is None
+
+
+def test_po_box_is_recognised():
+    assert is_po_box("PO BOX 42 SHELBY NC") and is_po_box("P O Box 9") and not is_po_box("42 BOXWOOD LN")
+
+
+def test_the_scorer_gives_unknown_no_bonus():
+    # distress_score reads bool(om.get("absentee")): None and False both earn nothing.
+    assert not bool(d("123 MAIN ST", "PO BOX 42 SHELBY NC"))

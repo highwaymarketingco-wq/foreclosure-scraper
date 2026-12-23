@@ -159,13 +159,12 @@ def _owner_mailing(a: dict, owner: str, pin: str, situs: str | None) -> dict | N
     mailing = " ".join(b for b in (street, city, state or "", zipc) if b) or None
     if not mailing:
         return None
-    same = bool(situs and street and re.sub(r"[^A-Z0-9]", "", street.upper())
-                == re.sub(r"[^A-Z0-9]", "", situs.upper()))
+    from ...absentee_rule import absentee_decision
     return {
         "owner": owner, "mailing": mailing, "situs": situs, "parcel_id": pin,
         "mail_state": state,
         # Unknown (None) when the parcel has no situs to compare against.
-        "absentee": (not same) if situs else None,
+        "absentee": absentee_decision(situs, mailing),
         "out_of_state": bool(state and state != "NC"),
         "source": "buncombe_elderly_gis",
     }

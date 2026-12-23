@@ -150,7 +150,7 @@ def test_anderson_row_yields_situs_and_market_value_with_no_owner_or_mailing():
     assert res["parcel_id"] == "692401005"
     assert res["_value"] == 225270.0          # MRKT_VALUE feeds the proxy-ARV
     assert "previous_owner" not in res["_distress"]  # PREV_OWNER no longer queried
-    assert res["absentee"] is False           # no mailing to compare -> never flagged
+    assert res["absentee"] is None            # no mailing to compare -> unknown, never flagged
     assert res["out_of_state"] is False
 
 
@@ -192,7 +192,7 @@ def test_anderson_absentee_is_never_flagged_now_that_it_has_no_mailing_field():
     res = _build_result(Lead(county="Anderson", state="SC"), ANDERSON,
                         _rows("sc_anderson_county_parcels.json")[0])
     assert res["situs"].startswith("SPRINGSIDE")
-    assert res["absentee"] is False
+    assert res["absentee"] is None            # unknown, which the scorer treats as not absentee
 
 
 def test_padded_situs_does_not_fake_an_absentee_owner():
@@ -209,13 +209,16 @@ def test_a_real_absentee_owner_is_still_flagged():
     res = _build_result(Lead(county="Pickens", state="SC"), PICKENS,
                         rows["4099-00-72-7787"])          # situs 233 Porter Rd
     assert res["mailing"].startswith("PO BOX 1307")       # mails to an Easley PO box
-    assert res["absentee"] is True
+    # 2026-12-23: a PO box says nothing about where the owner lives unless it is in another
+    # city AND zip than the property; this lead carries no city, so it is unknown.
+    assert res["absentee"] is None
+    assert _is_absentee("233 Porter Rd", res["mailing"], "Pickens", "29671") is True
 
 
 def test_absentee_subset_rule_needs_a_house_number_and_a_street_word():
     # Street words alone, in any order and with no house number, must NOT clear
     # the flag — only a numbered address is specific enough to be the property.
-    assert _is_absentee("Oak Ridge Rd", "RD OAK RIDGE, ASHEVILLE NC 28801") is True
+    assert _is_absentee("Oak Ridge Rd", "RD OAK RIDGE, ASHEVILLE NC 28801") is None  # no house number: unknown
     assert _is_absentee("300 Springside Cir",
                         "300 SPRINGSIDE CIR ANDERSON SC 29625") is False
     assert _is_absentee("300 Springside Cir",
