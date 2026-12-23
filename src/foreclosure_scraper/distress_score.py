@@ -889,6 +889,33 @@ def tax_one_year_late(li: Listing, today: Optional[date] = None) -> bool:
     return bool(st) and st[0] == "one_year_late"
 
 
+#: Owner decision 2026-12-23: a single OLD unpaid tax bill is not a tax lead where the county's own
+#: record shows every later levy year paid ("as long as completely sure": a paid line per year,
+#: read from the county for the row's own parcel; a year merely absent from an unpaid list is not
+#: proof). The proof is a stamp on the row, raw["tax_old_bill"], written by a county re-read; the
+#: scorer never infers it.
+RULE_OLD_BILL_LATER_YEARS_PAID = True
+TAX_HELD_OLD_BILL = "tax: one old unpaid bill, the county shows every later year paid: not a tax lead"
+
+
+def tax_old_bill_later_paid(li: Listing, today: Optional[date] = None) -> bool:
+    """The row's tax_old_bill stamp holds and still describes the row: its unpaid late years are
+    exactly the years the county re-read saw unpaid. A row whose unpaid years changed since (a new
+    late year, or no year list at all) is not covered and keeps its tax signal."""
+    if not RULE_OLD_BILL_LATER_YEARS_PAID:
+        return False
+    raw = li.raw if isinstance(li.raw, dict) else {}
+    stamp = raw.get("tax_old_bill")
+    if not (isinstance(stamp, dict) and stamp.get("later_years_paid") is True):
+        return False
+    lt = li.listing_type.value if hasattr(li.listing_type, "value") else str(li.listing_type or "")
+    if lt not in _TAX_ROW_TYPES or other_lien_listing(li):
+        return False
+    st = _tax_year_status(raw, li.state, li.county, today) or {}
+    now = sorted(y for y in (st.get("delinquent_years") or []) if isinstance(y, int))
+    return bool(now) and now == sorted(y for y in (stamp.get("old_years") or []) if isinstance(y, int))
+
+
 VACANT_LOT_BESIDE_TAX_ONLY = "vacant lot beside tax signals only: not a HOT stack"
 #: Signals that are all one tax story (vacant-lot rule in _score_group).
 _TAX_ONLY_SIGNALS = frozenset({"tax_lien", "tax_lien_chronic", "tax_sale", "tax_sale_overage",
@@ -1252,6 +1279,8 @@ def _collect(li: Listing, prior_price: Optional[float], today: date) -> _Collect
                 pass        # the only unpaid bill is not late yet (tax_calendar): not a delinquency
             elif name in ("tax_lien", "tax_sale") and not sale_upcoming and tax_prior_cycle_only(li):
                 pass        # Pickens: prior cycle's list only, not on the current one
+            elif name in ("tax_lien", "tax_sale") and not sale_upcoming and tax_old_bill_later_paid(li, today):
+                c.held.append(TAX_HELD_OLD_BILL)
             elif name in ("tax_lien", "tax_sale") and not sale_upcoming and tax_one_year_late(li, today):
                 # a watch-list row: no tax-lead score unless the parcel has a title fact or a
                 # foreclosure stage (scope guard, decided in _score_group)
@@ -1315,7 +1344,7 @@ def _collect(li: Listing, prior_price: Optional[float], today: date) -> _Collect
     _ao_is_tax = amount_is_tax_balance(li, _ao)
     _foreign_tax = tax_record_is_foreign(li)
     _not_late = (_foreign_tax or tax_not_yet_late(li, today) or tax_prior_cycle_only(li)
-                 or tax_one_year_late(li, today))
+                 or tax_one_year_late(li, today) or tax_old_bill_later_paid(li, today))
     c.tax_standing = None if _foreign_tax else tax_years_standing(li, today)
     if c.tax_standing and isinstance(_to, dict) and isinstance(_to.get("balance"), (int, float)):
         c.tax_arrears = float(_to["balance"])
