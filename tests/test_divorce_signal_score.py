@@ -84,7 +84,7 @@ def test_no_hit_missing_dates_and_unknown_role_handling():
 def test_signal_reaches_signals_for_and_adds_a_life_event_category():
     li = Listing(source="counties_sc.qpaybill_delinquent_roll", source_url="u",
                  listing_type=ListingType.TAX_LIEN, state="SC", county="Spartanburg",
-                 owner_name=OWNER,
+                 parcel_id="P-1", owner_name=OWNER,
                  raw=_dv(_case(date.today().replace(year=date.today().year - 1).isoformat())))
     sigs = _signals_for(li)
     assert ("divorce", "LIFE_EVENT", 12) in sigs

@@ -18,7 +18,7 @@ def _l(doc, lt=ListingType.REO, **raw):
     r = {"doc_type": doc}
     r.update(raw)
     return Listing(source="x", source_url="u", listing_type=lt,
-                   state="SC", county="Spartanburg", raw=r)
+                   state="SC", county="Spartanburg", parcel_id="P-1", raw=r)   # a relationship signal needs a property
 
 
 # --- deed-type matching ---

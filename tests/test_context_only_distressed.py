@@ -14,7 +14,8 @@ from foreclosure_scraper.models import Listing, ListingType
 
 
 def _lead(source, raw=None, lt=ListingType.DISTRESSED, county="Gaston"):
-    return Listing(source=source, source_url="u", listing_type=lt, state="NC", county=county, raw=raw or {})
+    return Listing(source=source, source_url="u", listing_type=lt, state="NC", county=county,
+                   parcel_id="P-1", raw=raw or {})   # a parcel: a relationship signal needs a property (2026-12-23)
 
 
 def _cats(li):

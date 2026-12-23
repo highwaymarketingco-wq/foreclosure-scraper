@@ -25,7 +25,9 @@ def test_another_persons_recent_case_no_longer_dates_the_signal():
 def test_the_owners_own_recent_case_still_scores():
     row = dv(("1996-12-11", "DEBORAH F TAYLOR vs. DAVID R TAYLOR"),
              ("2025-06-10", "Toni Roberts Taylor vs. David Carroll Taylor"))
-    assert _divorce_signal(row, TODAY, "TAYLOR DAVID CARROLL JR")[0] == "divorce"
+    # Since 2026-12-23 the suffix must agree too: "... JR" is not the party "David Carroll Taylor".
+    assert _divorce_signal(row, TODAY, "TAYLOR DAVID CARROLL JR") is None
+    assert _divorce_signal(row, TODAY, "TAYLOR DAVID CARROLL")[0] == "divorce"
 
 
 def test_an_initial_is_not_enough_when_the_cases_name_several_people():
