@@ -53,6 +53,13 @@ until main.py is changed.
 """
 from __future__ import annotations
 
+# --- Load environment variables FIRST, before any imports that use them ---
+try:
+    from dotenv import load_dotenv
+    load_dotenv()
+except ImportError:
+    pass  # dotenv not installed, env vars must be set externally
+
 import argparse
 import asyncio
 import collections
