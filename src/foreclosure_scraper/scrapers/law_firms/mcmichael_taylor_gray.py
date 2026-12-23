@@ -65,10 +65,29 @@ from ...base_scraper import BaseScraper
 from ...models import Listing, ListingType, PropertyKind
 from ._footprint import normalize_county
 
+HOST_PAGE = "https://mtglaw.com/foreclosure-sales/"
+
+# Fallback only. The firm re-publishes the report under a new embed key (found
+# 2026-12-22: the key hard-coded here, ...94097baf..., was a retired report frozen at
+# a 2026-10-15 newest sale date; the live page embeds ...fbbf1f90...). The live URL is
+# discovered from the host page on every run; this constant is used only if that fails.
 POWERBI_URL = (
-    "https://app.powerbi.com/view?r=eyJrIjoiOTQwOTdiYWYtOGQwMy00OGUzLWI4MjktOTczNDc0ODE2ZGY1Ii"
-    "widCI6IjEzZDFlNzhjLTgyNDgtNGVlYS04OWY3LWQzNGIzZWJkOGM3OSIsImMiOjN9"
+    "https://app.powerbi.com/view?r=eyJrIjoiZmJiZjFmOTAtMjRhMS00OGZmLTg3NzktNDQ1ZDlhMjE2YmZkIiwidCI6IjEzZDFlNzhjLTgyNDgtNGVlYS04OWY3LWQzNGIzZWJkOGM3OSIsImMiOjN9"
 )
+_PBI_RE = re.compile(r"https://app\.powerbi\.com/view\?r=[A-Za-z0-9=_%-]+")
+
+
+def discover_powerbi_url() -> str:
+    """Read the CURRENT embed URL off the firm's own page (it is in the raw HTML)."""
+    try:
+        import httpx
+        r = httpx.get(HOST_PAGE, timeout=30, follow_redirects=True,
+                      headers={"User-Agent": "Mozilla/5.0"})
+        found = _PBI_RE.findall(r.text) if r.status_code == 200 else []
+    except Exception:  # noqa: BLE001
+        found = []
+    return found[0] if found else POWERBI_URL
+
 
 ADDR_TAIL_RE = re.compile(
     r"^(.*?),\s*([A-Za-z .'-]+?),?\s+([A-Z]{2}),?\s+(\d{5})(?:-\d{4})?\s*$"
@@ -148,7 +167,7 @@ def _parse_row(cells: list[str], slug: str) -> Listing | None:
     )
 
 
-async def _fetch_filtered_state(state: str) -> list[list[str]]:
+async def _fetch_filtered_state(state: str, url: str | None = None) -> list[list[str]]:
     """Drive PowerBI: load, click state slicer, mouse-wheel-scroll the
     virtualized table to load all rows. Returns the raw cell tuples.
     Empty list on any failure (parser handles []).
@@ -233,7 +252,7 @@ async def _fetch_filtered_state(state: str) -> list[list[str]]:
 
     try:
         await StealthyFetcher.async_fetch(
-            POWERBI_URL,
+            url or POWERBI_URL,
             headless=True,
             network_idle=False,
             timeout=300000,
@@ -256,8 +275,9 @@ class McMichaelTaylorGray(BaseScraper):
 
     async def fetch(self) -> Iterable[Listing]:
         out: list[Listing] = []
+        url = discover_powerbi_url()
         for state in ("NC", "SC"):
-            rows = await _fetch_filtered_state(state)
+            rows = await _fetch_filtered_state(state, url)
             for cells in rows:
                 li = _parse_row(cells, self.slug)
                 if li is not None:

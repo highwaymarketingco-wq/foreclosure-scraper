@@ -27,3 +27,7 @@ None of the seven produces nothing. Fixability of the weak ones:
 - polk_tax: see above. Fixable (timeout) pending a real run. The auction page staleness is the county's, not fixable.
 - sc_public_index_lis_pendens: partial output per run (221 vs 1078 on the one full run). Fixable by raising its timeout or batching by county; not done here.
 - mcmichael_taylor_gray: produces, but the content looks frozen at 85 rows with old sale dates. Needs a check of whether the Power BI report is stale. Not done.
+
+## Polk (follow-up, t_8b9d6286)
+polk_tax rows are not delinquent leads: the one hand-off row is the Kania auction-page parcel P65-38 for a 2026-11-03 sale that already passed (a stale auction notice), and the county search-stage rows are current-year bills only (tax_year 2026, not late until 2027-01-06; see DONE_LEDGER 2026-12-22 Polk tax_year_status entry), which the DPA rule does not count as a tax lead.
+Recommendation: retire polk_tax from the daily hand-off (the 1800 s timeout change is reverted); Polk delinquent coverage stays with `scripts/polk_tax_backfill.py` and the board's own tax-aging fields, and the Kania auction page can be re-checked by hand when the county posts a new date.
