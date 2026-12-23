@@ -108,3 +108,23 @@ def test_merge_never_mutates_the_pulled_payloads():
     [(_, merged)] = sync.merge_payloads(items)
     assert merged["patches"][_key(1)]["raw"] == {"x": 1, "y": 2}
     assert a == {_key(1): {"raw": {"x": 1}}} and b == {_key(1): {"raw": {"y": 2}}}
+
+
+def test_a_stop_file_pauses_the_run_before_any_vm_contact(tmp_path, monkeypatch, capsys):
+    """var/vm_patch_sync.stop: the cron run exits 0 without listing, pulling or replaying."""
+    import sys
+    stop = tmp_path / "var" / "vm_patch_sync.stop"
+    stop.parent.mkdir(parents=True)
+    stop.write_text("record-id step")
+    monkeypatch.setattr(sync, "STOP_FILE", stop)
+
+    def boom(*a, **k):
+        raise AssertionError("the VM was contacted while paused")
+
+    monkeypatch.setattr(sync, "list_vm_exports", boom)
+    monkeypatch.setattr(sys, "argv", ["sync_vm_patch_exports.py", "--vm-host", "opc@x"])
+    assert sync.main() == 0
+    assert "paused" in capsys.readouterr().out
+    stop.unlink()
+    with pytest.raises(AssertionError, match="contacted"):
+        sync.main()                      # without the file the run goes on to the VM

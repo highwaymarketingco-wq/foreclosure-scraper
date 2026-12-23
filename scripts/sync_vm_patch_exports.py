@@ -42,6 +42,7 @@ import sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
+STOP_FILE = REPO / "var" / "vm_patch_sync.stop"
 sys.path.insert(0, str(REPO / "src"))
 
 from foreclosure_scraper.web_artifact import (  # noqa: E402
@@ -191,6 +192,13 @@ def main() -> int:
                           "unattended caller waits its turn instead of losing the pull+merge "
                           "work on a busy board.")
     args = ap.parse_args()
+
+    # Pause without touching cron: while this file exists the run does nothing and contacts
+    # no VM. Unsynced export files stay on the VM and are picked up once it is removed. For a
+    # planned step that changes row keys on both machines (2026-12-23).
+    if STOP_FILE.exists():
+        print(f"paused: {STOP_FILE} exists, nothing pulled or replayed")
+        return 0
 
     docs = REPO / "docs"
     scratch = Path(args.local_scratch) if args.local_scratch else REPO / "tmp" / "vm_patch_sync"
