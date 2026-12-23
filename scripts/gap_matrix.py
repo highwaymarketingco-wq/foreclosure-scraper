@@ -401,8 +401,25 @@ def obituary_matched(raw: dict) -> bool:
     return isinstance(om, dict) and om.get("status") == "attached"
 
 
-def rod_checked(raw: dict) -> bool:
+def rod_pull(raw: dict) -> Any:
+    """raw['rod'] when it is a register-of-deeds pull about this row. A block that holds only the
+    instruments bound to the parcel (rod_binding, scope 'bound_instruments_only') is the vesting
+    deed, not a lien pull, so it is not one."""
     rod = raw.get("rod")
+    if isinstance(rod, dict) and rod.get("scope") == "bound_instruments_only":
+        return None
+    return rod
+
+
+def rod_searched_by_name(raw: dict) -> bool:
+    """A deed-office search by owner name is on file but NOT counted as checked: it is stored in
+    raw['rod_candidates'] because a name search is not tied to the parcel (2026-12-23). Counted
+    beside 'checked' so the work is visible without being credited."""
+    return isinstance(raw.get("rod_candidates"), dict) and not rod_checked(raw)
+
+
+def rod_checked(raw: dict) -> bool:
+    rod = rod_pull(raw)
     if isinstance(rod, dict) and (rod.get("instrument_count") is not None or rod.get("book")):
         return True
     sweep = raw.get("rod_lien_sweep")
@@ -589,7 +606,7 @@ def row_rules(rec: dict, raw: dict, owner: set[str]) -> set[str]:
         r.add("court_party")
     if tax_claim(rec, raw, owner):
         r.add("tax_claim")
-    if raw.get("rod") or raw.get("liens"):
+    if rod_pull(raw) or raw.get("liens"):
         r.add("has_rod")
     if raw.get("liensnc"):
         r.add("liensnc")
@@ -2247,7 +2264,7 @@ def checked_columns(rec: dict, pos: set[str], verdicts: dict[str, Optional[str]]
         out |= {"owner_cluster"} | {c for c, _ in NAME_TOKENS}
     if rec.get("land_use") or raw.get("vacant_lot"):
         out.add("vacant_lot")
-    if raw.get("rod") or raw.get("liens"):
+    if rod_pull(raw) or raw.get("liens"):
         out.add("liens")
     sweep = raw.get("rod_lien_sweep")
     if isinstance(sweep, dict) and sweep.get("status") and sweep.get("checked_at"):
@@ -3546,6 +3563,7 @@ class Cube:
     v_wall: dict = field(default_factory=lambda: defaultdict(Counter))     # hit rows only a WALL verifier covers
     jbn_roster_hits: Counter = field(default_factory=Counter)  # (state, ROSTER county) -> real jail_booking_new hits;
                                                                 # see roll_up()'s jail_booking_new "ran" override
+    name_searched: Counter = field(default_factory=Counter)   # county -> rows with a deed search by owner name, not bound
     slug_county: Counter = field(default_factory=Counter)
     slug_lt: Counter = field(default_factory=Counter)
     slug_rows: Counter = field(default_factory=Counter)
@@ -3570,6 +3588,8 @@ class Cube:
             raw = rec["raw"] = {}
         key = county_key(rec)
         self.rows[key] += 1
+        if rod_searched_by_name(raw):
+            self.name_searched[key] += 1
         owner = owner_columns(rec)
         keys: list[str] = []
         if self.ledger_idx:
@@ -4199,6 +4219,11 @@ def summarize(cube: Cube, roll: dict, baseline: dict, ledger_counts: dict, sampl
         baseline_unknown_rows={st: int(float(baseline.get((st, UNKNOWN), {}).get("Rows") or 0)) for st in ("NC", "SC")}
         if baseline else {},
         columns=per_col,
+        # not credit: rows whose only deed-office work is a search by owner name (raw.rod_candidates)
+        rod_searched_by_name_not_bound=dict(total=sum(cube.name_searched.values()),
+                                            by_state={st: sum(n for (s, _), n in cube.name_searched.items() if s == st)
+                                                      for st in ("NC", "SC")},
+                                            by_county={f"{s}|{c}": n for (s, c), n in sorted(cube.name_searched.items())}),
         row_kinds=by_row_kind(cube, roll),
         gap_class_counts=dict(cls_counts), gap_class_rows=dict(cls_rows), cell_class_counts=dict(cell_counts),
         ledger_entries_by_county=ledger_counts,

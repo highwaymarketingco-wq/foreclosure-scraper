@@ -2958,3 +2958,20 @@ def test_previous_matrix_is_the_newest_older_one(tmp_path):
     (tmp_path / "gap_matrix_2026-12-21_extra.json").write_text("{}")
     assert gm.previous_matrix(tmp_path, "2026-12-22").name == "gap_matrix_2026-12-21.json"
     assert gm.previous_matrix(tmp_path, "2026-12-17") is None
+
+
+def test_a_deed_search_by_owner_name_is_counted_beside_checked_not_as_checked():
+    cand = {"instrument_count": 4, "has_mortgage": True, "reason": "deed-office search by owner name, not bound"}
+    bound = {"source": "cchs_rod", "scope": "bound_instruments_only", "instruments": [{"book": "1", "page": "2"}]}
+    assert gm.rod_checked({"rod": {"instrument_count": 0}}) and not gm.rod_searched_by_name({"rod": {"instrument_count": 0}})
+    assert not gm.rod_checked({"rod_candidates": cand}) and gm.rod_searched_by_name({"rod_candidates": cand})
+    # a bound vesting deed is neither a lien pull nor a reason to call the row checked
+    both = {"rod_candidates": cand, "rod": bound}
+    assert not gm.rod_checked(both) and gm.rod_searched_by_name(both) and gm.rod_pull(both) is None
+    # a real pull beside old candidates is checked, and not double counted
+    assert not gm.rod_searched_by_name({"rod_candidates": cand, "rod_lien_sweep": {"status": "clear", "checked_at": "2026-12-01"}})
+    cube = gm.Cube(today=date(2026, 12, 23))
+    for raw in ({"rod_candidates": cand}, both, {"rod": {"instrument_count": 2}}, {}):
+        cube.add(row(raw=raw))
+    assert cube.name_searched[("NC", "Buncombe")] == 2
+
