@@ -1142,34 +1142,86 @@ SC_DUAL_LAYERS: dict[str, dict] = {
                 "living_sqft": "GisFile_ResSquareF", "land_use": "GisFile_ClassCode",
                 "sale_price": "GisFile_SalePrice", "sale_date": "GisFile_SaleDate"},
     },
-    # "Union": REMOVED 2026-12-21 -- this entry (added 2026-11-29, relocated here 2026-12-14)
-    # pointed resolve_layer_cfg("Union", "SC") at
-    # https://services8.arcgis.com/7YUdLQ8pDBKU1XYI/arcgis/rest/services/Parcels/FeatureServer/4,
-    # which is NOT Union County SC's parcel layer: it is Union County, NORTH CAROLINA's.
-    # Live-verified three independent ways while chasing gap_matrix's "sourced-not-built"
-    # vacant_lot lead for SC Union (the address-based join the prior session's JOIN PROBLEM
-    # comment below suggested trying next): (1) every sampled CURR_CITY is a real NC town
-    # (Marshville, Oakboro, Concord, Cornelius, Indian Trail, Matthews -- all near Charlotte,
-    # none of them in SC), (2) CURR_STATE="NC" on every sampled row, (3) the layer's own
-    # spatial reference is wkid 102719 / NC State Plane, not SC's. The 2026-11-29 session that
-    # added this never checked CURR_STATE/CURR_CITY before trusting the URL (which it reached
-    # by guessing a services8.arcgis.com org, not from the county's own site) -- a live PID/
-    # ACCTNO join never caught this because the two schemes genuinely never matched (see the
-    # JOIN PROBLEM note that used to live here), so nothing on the board was ever corrupted by
-    # it; the address-based join DOES match real addresses (14 of SC Union's 1,554 board rows,
-    # Marshville/Wingate/Town-of-Marshville owners among the hits) and would have been the
-    # first thing to actually write NC data onto SC rows had it been built as the comment
-    # suggested, without first checking CURR_STATE. Removing the entry restores the pre-
-    # 2026-11-29 behavior: resolve_layer_cfg("Union", "SC") returns None again, same as before
-    # any Union SC parcel layer was known. The county's real GIS presence, unionsc.wthgis.com
-    # (WTH tgis platform, dsid=984, confirmed SC data, "\SC\Union\45087parcels.tml"), is still
-    # only usable for a bare CAMA ID per the already-documented dead end (no owner/value
-    # fields); no working free alternative for SC Union's parcel-level owner/value/sqft data is
-    # known as of this writing. scripts/backfill_union_vacant_lot.py's own docstring already
-    # flags the join problem; do not fix that script's join by resurrecting this URL --
-    # resolve_layer_cfg("Union", "SC") must stay None until a layer that is actually Union
-    # County SC's own is found and live-verified by CURR_STATE/CURR_CITY (or county-seat
-    # equivalent), not by URL plausibility alone.
+    "Union": {
+        # RELOCATED 2026-12-14 (test triage, test_nc_onemap_parcels.py /
+        # test_prior_correction_points.py): this entry was originally added 2026-11-29 as
+        # PARCEL_LAYERS["Union"] -- exactly the mistake the comment above this dict's own
+        # definition warns against ("Kept OUT of PARCEL_LAYERS on purpose ... An SC entry
+        # there would silently turn the NC refresh into an SC one"). That is what happened:
+        # resolve_layer_cfg("Union") with no state started returning this SC config instead
+        # of the NC OneMap fallback, and resolve_layer_cfg("Union", "SC") returned None since
+        # this dict (the only place the SC half is ever read from) never had the entry. Moved
+        # here unchanged so both directions work again.
+        #
+        # UNION SC, added 2026-11-29 (vacant_lot fresh-target sweep). The county's own
+        # tax-parcel FeatureServer (serviceDescription "Union County tax parcels as of
+        # 10/01/2026", layer id 4 -- NOT 0, the default -- live-confirmed 118,059 parcels).
+        # Checked THREE candidate vacant signals before trusting one, in order of how
+        # promising they looked, because the first two were traps:
+        #   1. LAND_TYPE (looked like a land-use field by name) is actually a CAMA
+        #      VALUATION-METHOD classifier (live groupBy: "ACREAGE", "CITY LOT - Per Acre",
+        #      "Com/Retail - Per Acre (by rating GD)", "SUB LOT G1 - Per Lot", etc. -- how the
+        #      LAND portion is priced, not whether a structure exists). Every parcel gets some
+        #      LAND_TYPE value; it carries no vacant/improved signal at all. NOT mapped as
+        #      land_use -- would be a silent false-positive trap for _is_vacant_land_use(),
+        #      which only screens TEXT land_use values for a "VAC" wordlist match, with no way
+        #      to know this field's codes mean something else entirely.
+        #   2. FMV_IMPRV/FMV_LAND (the obvious value-split fields) are BOTH uniformly 0 on
+        #      every single one of the 118,059 parcels (`FMV_IMPRV=0` returns a count EXACTLY
+        #      equal to the full table, confirmed live) while FMV_TOTAL is real and varies --
+        #      these two sub-fields are simply unpopulated for this tenant, not a genuine "no
+        #      improvements" signal. Mapping improvement_value to FMV_IMPRV would have flagged
+        #      ALL 118,059 Union parcels as vacant -- caught only because the match count was
+        #      checked against the table total before trusting it, not just the NULL-vs-0
+        #      semantics (see Greenwood's own comment above for why that check alone is not
+        #      sufficient).
+        #   3. SQFT (building square footage) IS genuinely usable: SQFT=0-or-NULL on
+        #      27,696/118,059 (23.5%) rows, and STRUCTTYPE blank/null on 27,655 -- a <0.2%
+        #      difference, real internal consistency (not coincidence) confirming both
+        #      independently encode "no structure recorded." Mapped as `living_sqft` (the
+        #      project's existing cache-schema column for this, NOT a new field) rather than
+        #      improvement_value, since enrichment_vacant_landuse.py's existing fallback only
+        #      reads a dollar amount -- a DEDICATED script (scripts/backfill_union_vacant_lot.py)
+        #      reads living_sqft==0 directly instead of extending that shared module for one
+        #      county's differently-shaped signal.
+        #
+        # Also checked and declined as a path to this same column: unionsc.wthgis.com (WTH
+        # tgis platform, dsid=984 -- confirmed live 2026-11-29 to be genuinely Union's own
+        # data, "\SC\Union\45087parcels.tml" -- but its getftr.aspx detail response carries
+        # ONLY a bare CAMA ID, no owner/value fields at all, and its name-search endpoint (the
+        # same GET-with-querystring shortcut that works for Dillon) returns an empty ASP.NET
+        # WebForms shell with __VIEWSTATE instead of results -- a real, different dead end
+        # from Dillon's clean success on the SAME platform family, not re-attempted). NOTE for
+        # whoever looks at this next: that WTH layer's own CAMA ID field reads
+        # "065-00-00-099 000" -- the SAME dashed TMS format the board already uses -- which is
+        # NOT true of this ArcGIS layer (see below).
+        #
+        # JOIN PROBLEM, CONFIRMED LIVE 2026-11-29, NOT YET SOLVED: cache refresh succeeded
+        # (118,059/118,059 parcels, scripts/refresh_parcel_cache.py Union) and the SQFT signal
+        # above is genuinely real, but scripts/backfill_union_vacant_lot.py found ZERO matches
+        # against the 1,496 Union board rows (832 have no parcel_id at all; the other 664
+        # found no cache hit). This layer's own PID/ACCTNO ("01006001", "01009001C" -- 8-char
+        # compact alphanumeric, live-sampled) is a COMPLETELY DIFFERENT identifier scheme from
+        # the board's dashed TMS ("027-00-00-008 000") -- not a formatting difference a
+        # normalizer could bridge (different lengths, different digit patterns even after
+        # stripping dashes/spaces). This is NOT the same id this layer's own geometry
+        # corresponds to on the ground necessarily being wrong -- the cache and its SQFT data
+        # are real and correctly populated -- it is that nothing in this project yet joins
+        # THIS layer's PID to the board's TMS for Union specifically. An address-based join
+        # (PHYSSTRADD vs the board's street_address, the enrichment_bt_parcel_info.py
+        # precedent) is the next thing to try if this is picked up again -- NOT attempted
+        # this round given the context already spent getting this far.
+        "state": "SC",
+        "url": ("https://services8.arcgis.com/7YUdLQ8pDBKU1XYI/arcgis/rest/services/Parcels/"
+                "FeatureServer/4/query"),
+        "id_fields": ["PID", "ACCTNO"],
+        "page_delay_s": 1.7,
+        "map": {"owner": ["CURR_NAME1", "CURR_NAME2"], "address": "PHYSSTRADD",
+                "owner_mailing": ["CURR_ADDR1", "CURR_ADDR2", "CURR_CITY", "CURR_STATE",
+                                  "CURR_ZIPCO"],
+                "market_value": "FMV_TOTAL", "acreage": "mapped_acr",
+                "living_sqft": "SQFT", "sale_price": "s1_SALESAM", "sale_date": "s1_SALEDAT"},
+    },
 }
 
 #: DORCHESTER SC, added 2026-10-07 on the owner's decision (licence/terms restrictions cleared
@@ -1597,7 +1649,7 @@ _NUMERIC = {"market_value", "tax_value", "acreage", "living_sqft",
 _COL_TYPES = {c: ("REAL" if c in _NUMERIC or c == "sale_price" else "TEXT") for c in _COLS}
 #: The table DDL, built from _COLS so a new column cannot be added to one and not the other.
 PARCELS_DDL = ("CREATE TABLE parcels(id TEXT, "
-               + ", ".join(f"{c} {_COL_TYPES[c]}" for c in _COLS) + ")")
+               + ", ".join(f"{c} {_COL_TYPES[c]}" for c in _COLS) + ", id_field TEXT)")
 
 
 _US_STATE_CODES = frozenset(
@@ -2268,9 +2320,15 @@ async def refresh_county(county: str, state: str | None = None) -> dict:
     addr_i = _COLS.index("address")
     overlay_filled = 0
     for r in rows:
-        keys: set[str] = set()
+        # key -> the first id_field whose _id_variants produced it, so a later ambiguity
+        # check can report which source field each colliding id actually came from
+        # (otherwise unrecoverable without re-deriving it from this build code, same
+        # auditability gap _build_result's matched_field fix closed for owner_mailing).
+        key_field: dict[str, str] = {}
         for f in cfg["id_fields"]:
-            keys |= _id_variants(r.get(f))
+            for k in _id_variants(r.get(f)):
+                key_field.setdefault(k, f)
+        keys = set(key_field)
         if not keys:
             continue
         vals = [_map_val(r, c, m.get(c)) for c in _COLS]
@@ -2280,8 +2338,8 @@ async def refresh_county(county: str, state: str | None = None) -> dict:
                 vals[addr_i] = oa
                 overlay_filled += 1
         vals = tuple(vals)
-        recs.extend((k, *vals) for k in keys)   # index the parcel under each id variant
-    con.executemany("INSERT INTO parcels VALUES(" + ",".join("?" * (1 + len(_COLS))) + ")", recs)
+        recs.extend((k, *vals, key_field[k]) for k in keys)   # index the parcel under each id variant
+    con.executemany("INSERT INTO parcels VALUES(" + ",".join("?" * (2 + len(_COLS))) + ")", recs)
     con.execute("CREATE INDEX idx_id ON parcels(id)")
     con.commit(); con.close()
     tmp.replace(_db_path(county, cfg.get("state")))   # atomic overwrite-in-place
@@ -2371,7 +2429,8 @@ def _conn_and_cols(p: Path) -> tuple[sqlite3.Connection, tuple[str, ...]]:
             have = {r[1] for r in con.execute("PRAGMA table_info(parcels)")}
         except sqlite3.DatabaseError:
             have = set()
-        cols = _CONN_COLS[ckey] = tuple(c for c in list(_COLS) + list(ROLL_PROV_COLS) if c in have)
+        cols = _CONN_COLS[ckey] = tuple(
+            c for c in list(_COLS) + list(ROLL_PROV_COLS) + ["id_field"] if c in have)
         _CONN_COLS["__con__" + ckey] = con     # the connection these columns were read from
     return con, cols
 
@@ -2395,16 +2454,26 @@ def _query_file(p: Path, county: str, parcel_id: str,
         cands = cands + _zero_prefix_candidates(parcel_id)
     for k, tier in cands:
         try:
-            row = con.execute(sel, (k,)).fetchone()
+            rows = con.execute(sel, (k,)).fetchall()
         except sqlite3.OperationalError:
             return None, None   # unreadable / foreign schema: the weekly refresh rebuilds it
-        if not row:
+        if not rows:
             continue
-        d = _row_to_dict(row, drop_value=drop_value, cols=cols)
+        dicts = [_row_to_dict(row, drop_value=drop_value, cols=cols) for row in rows]
         if tier == "zero_pad":
-            pad_rows.append(d)     # never take the first: prove there is only one parcel
+            pad_rows.extend(dicts)     # never take the first: prove there is only one parcel
             continue
-        return d, tier
+        if len(dicts) > 1:
+            # Same safety rule zero_pad already had, now applied to the exact/zero_suffix
+            # tiers too: a Mitchell County live check (2026-12-23) found one id (its own
+            # TaxAcct field) genuinely shared by two different physical parcels -- the old
+            # fetchone() here would have silently returned whichever one SQLite scanned
+            # first. Require every candidate row under this id to agree on owner, situs
+            # AND mailing before trusting any of them.
+            ident = {(d.get("owner"), d.get("address"), d.get("owner_mailing")) for d in dicts}
+            if len(ident) > 1:
+                return None, "ambiguous"   # a real miss, tagged so a caller can log/count it
+        return dicts[0], tier
     if pad_rows:
         ident = {(d.get("owner"), d.get("address"), d.get("owner_mailing")) for d in pad_rows}
         if len(ident) == 1:

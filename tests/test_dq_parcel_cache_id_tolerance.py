@@ -65,6 +65,35 @@ def test_zero_pad_is_refused_when_two_different_parcels_could_match(tmp_path, mo
     assert pc.lookup("Harnett", "0546-74-1638", "NC") is None
 
 
+def test_exact_tier_still_resolves_a_clean_single_match(tmp_path, monkeypatch):
+    _make_cache(tmp_path, monkeypatch, "mitchell", [("009800607", "HOPSON JERRY", "175 WHITE DOGWOOD LN", None)])
+    hit, tier = pc.lookup_with_tier("Mitchell", "009800607", "NC")
+    assert tier == "exact" and hit["owner"] == "HOPSON JERRY"
+
+
+def test_exact_tier_resolves_when_two_rows_share_an_id_but_agree(tmp_path, monkeypatch):
+    # Same physical parcel indexed twice under the same id (e.g. two id_fields that
+    # happened to normalize to the same string) -- harmless, must still resolve.
+    _make_cache(tmp_path, monkeypatch, "mitchell",
+               [("009800607", "HOPSON JERRY", "175 WHITE DOGWOOD LN", "PO BOX 1 SPRUCE PINE"),
+                ("009800607", "HOPSON JERRY", "175 WHITE DOGWOOD LN", "PO BOX 1 SPRUCE PINE")])
+    hit, tier = pc.lookup_with_tier("Mitchell", "009800607", "NC")
+    assert tier == "exact" and hit["owner"] == "HOPSON JERRY"
+
+
+def test_exact_tier_refuses_an_id_shared_by_two_different_parcels(tmp_path, monkeypatch):
+    # Live-confirmed 2026-12-23: Mitchell County's own TaxAcct field holds "009800607"
+    # for BOTH 175 White Dogwood Ln and 149 White Dogwood Rd -- two different parcels,
+    # same owner, one combined tax account. An exact id lookup on that value must not
+    # silently pick one; it must come back as a non-match, tagged "ambiguous".
+    _make_cache(tmp_path, monkeypatch, "mitchell",
+               [("009800607", "HOPSON JERRY", "175 WHITE DOGWOOD LN", None),
+                ("009800607", "HOPSON JERRY", "149 WHITE DOGWOOD RD", None)])
+    hit, tier = pc.lookup_with_tier("Mitchell", "009800607", "NC")
+    assert hit is None and tier == "ambiguous"
+    assert pc.lookup("Mitchell", "009800607", "NC") is None
+
+
 def test_zero_pad_never_applies_to_short_ids(tmp_path, monkeypatch):
     # Rutherford Parcel_Number: 616146 and 6161460 are two different parcels
     _make_cache(tmp_path, monkeypatch, "rutherford", [("6161460", "OTHER PARCEL", "2 ELM ST", None)])

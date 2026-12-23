@@ -24,7 +24,7 @@ def _make_cache(tmp_path, county: str, rows: list[dict]):
     con = sqlite3.connect(path)
     con.execute(pc.PARCELS_DDL)
     for r in rows:
-        vals = [r.get("id")] + [r.get(c) for c in pc._COLS]
+        vals = [r.get("id")] + [r.get(c) for c in pc._COLS] + [r.get("id_field")]
         con.execute(f"INSERT INTO parcels VALUES({','.join('?' * len(vals))})", vals)
     con.commit()
     con.close()
