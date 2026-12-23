@@ -146,9 +146,20 @@ COUNTY_GIS: dict[str, dict] = {
     "NC:Mitchell": {"url": "https://mapping.mitchellcountync.gov/arcgis/rest/services/WebMapNew/MapServer/12",
         "owner": ["Owner1", "Owner2"], "mail": ["MailAddr", "MailCity", "MailState", "MailZip"],
         "mail_state": "MailState", "situs": ["LocAddr"], "parcel": "PIN"},
+    # ROOT CAUSE (2026-12-22/23): this was "parcel": "PIN" -- WRONG FIELD. Burke's board
+    # parcel_id values ("23452", short) are this layer's Record_Number field, NOT its PIN
+    # field (10-digit, "2627750847", an unrelated numbering scheme). Querying PIN LIKE
+    # '%23452%' against this 59,048-row layer found a coincidental substring hit on some
+    # unrelated parcel's PIN almost every time, and the old confirmation logic (both here
+    # and in owner_mailing_scale_county.py's _pid_confirms_match) just trusted the LIKE
+    # hit -- never checked the returned row's own field value for an EXACT match. Burke's
+    # 2026-12-22 owner-mailing scale-up measured 1.2% same_surname (should be 80-90%,
+    # per Cleveland's identical run); a 25-row hand-read + live re-query by Record_Number
+    # confirmed 24/25 were wrong-parcel matches, fully explained by this field mismatch.
+    # Reverted (data/undo/burke_owner_mailing_REVERTED_*.json) -- see that commit/note.
     "NC:Burke": {"url": "https://gis.morgantonnc.gov/server/rest/services/General/Parcels_Only/FeatureServer/0",
         "owner": ["Property_Owner"], "mail": ["Owner_MA"], "mail_combined": True,
-        "situs": ["Property_Address"], "parcel": "PIN"},
+        "situs": ["Property_Address"], "parcel": "Record_Number"},
     "NC:McDowell": {"url": "https://services9.arcgis.com/ETP7IuCigkUz7iI9/arcgis/rest/services/McDowell_Parcels/FeatureServer/0",
         "owner": ["ownname", "ownname2"], "mail": ["mailadd", "munit", "mcity", "mstate", "mzip"],
         "mail_state": "mstate", "situs": ["siteadd"], "parcel": "parno"},
@@ -463,17 +474,73 @@ def _pid_variants(parcel_id: str) -> list[str]:
     return out
 
 
+def _pid_exact(cands: list[str], value) -> bool:
+    """True only if `value` -- a field value a live GIS layer actually returned -- is the
+    SAME parcel id as one of this listing's own `_pid_variants(li.parcel_id)` candidates,
+    once formatting differences (case, dashes/periods/spaces) are normalized away on both
+    sides. Never by substring/LIKE containment.
+
+    ROOT CAUSE this closes (2026-12-22/23, Burke): a `LIKE '%cand%'` query only PROPOSES a
+    row -- it was being trusted as a confirmed match with no check at all that the row's own
+    parcel field actually equals the candidate, not just contains it somewhere. Against a
+    layer with tens of thousands of rows, a short numeric candidate (Burke's board ids are
+    4-5 digits) finds a coincidental substring hit in some unrelated row's id almost every
+    time. Measured live: Burke's owner-mailing scale-up matched 1.2% same_surname where
+    Cleveland's identical run (ids genuinely compatible with the field queried) got 79%; a
+    25-row hand-read confirmed 24/25 were wrong-parcel hits purely from this.
+
+    Deliberately exact-id-only, no corroborating-field escape hatch: a second field (situs
+    address, owner name) agreeing is already how `_match_attrs`'s OWN separate situs-fallback
+    branch works when there is no parcel_id match at all -- reusing that same fuzzy logic to
+    override a failed exact-id check here would just reintroduce the same class of bug one
+    layer down. Owner name and mailing address are per-parcel facts (see the comment at this
+    function's main call site); a wrong guess here is worse than no match."""
+    if not value:
+        return False
+    v = re.sub(r"[^A-Za-z0-9]", "", str(value)).upper()
+    if not v:
+        return False
+    for cand in cands:
+        c = re.sub(r"[^A-Za-z0-9]", "", cand).upper()
+        if c and c == v:
+            return True
+    return False
+
+
 _ENTITY_MARKERS = {
     "LLC", "LLP", "LP", "LLLP", "INC", "CORP", "CORPORATION", "COMPANY", "TRUST",
-    "TRUSTEE", "CHURCH", "SCHOOL", "DEPARTMENT", "CITY", "COUNTY", "STATE", "TOWN",
-    "AUTHORITY", "ASSOCIATION", "FOUNDATION", "MANAGEMENT", "PROPERTIES",
-    "PARTNERSHIP", "BANK", "MINISTRIES", "BAPTIST", "METHODIST", "LTD",
+    "TRUSTEE", "CHURCH", "SCHOOL", "ASSOCIATION", "FOUNDATION", "MANAGEMENT",
+    "PROPERTIES", "PARTNERSHIP", "BANK", "MINISTRIES", "BAPTIST", "METHODIST", "LTD",
+    # business-name words with no corporate suffix at all (2026-12-22, parent
+    # follow-up on the Burke scale-up: "SMITH CONTRACTING SERVICES" -- a plain
+    # business name, no LLC/Inc -- was falling through to surname comparison
+    # and coming out "different_surname" against the tax-roll individual).
+    "CONTRACTING", "SERVICES", "HOLDINGS", "ENTERPRISES", "GROUP", "PARTNERS",
+    "REALTY", "INVESTMENTS", "RENTALS", "CONSTRUCTION", "BUILDERS", "DEVELOPERS",
+    "DEVELOPMENT",
 }
+
+# Government bodies get their OWN class, not lumped into "entity" -- a sale to
+# a city/county/state/federal body is a different fact for the owner-mailing
+# audit than a sale to a private company (2026-12-22 parent follow-up; the
+# live example was "UNITED STATES OF AMERICA" on Burke's tax roll).
+_GOV_MARKERS = {
+    "CITY", "COUNTY", "STATE", "TOWN", "DEPARTMENT", "AUTHORITY", "MUNICIPAL",
+    "FEDERAL",
+}
+_GOV_PHRASE = re.compile(r"\bUNITED STATES\b|\bU\.?\s*S\.?\s*GOVERNMENT\b", re.I)
 
 
 def _is_entity_name(name: str) -> bool:
     words = set(re.sub(r"[^A-Z0-9 &]", "", (name or "").upper()).split())
     return bool(words & _ENTITY_MARKERS)
+
+
+def _is_government_name(name: str) -> bool:
+    if _GOV_PHRASE.search(name or ""):
+        return True
+    words = set(re.sub(r"[^A-Z0-9 &]", "", (name or "").upper()).split())
+    return bool(words & _GOV_MARKERS)
 
 
 def _surname(name: str) -> str:
@@ -489,11 +556,16 @@ def owner_of_record_differs(tax_owner: Optional[str], record_owner: Optional[str
     owner_name against the parcel record's owner (county GIS / NC OneMap), by
     surname, since billing and deed records lag each other after a sale, death
     or estate transition. 'same_surname' covers an exact-name match too (the
-    strongest case of "same"). 'entity' when either side names a company,
-    trust, church, or government body rather than a person -- surname
-    comparison does not apply."""
+    strongest case of "same"). 'government' when either side names a city,
+    county, state or federal body -- checked before 'entity' since a sale to
+    a government body is a different fact than a sale to a private company.
+    'entity' when either side names a company, trust, church, or other
+    business (with or without a corporate suffix) rather than a person --
+    surname comparison does not apply to either."""
     if not tax_owner or not record_owner:
         return None
+    if _is_government_name(record_owner) or _is_government_name(tax_owner):
+        return {"class": "government"}
     if _is_entity_name(record_owner) or _is_entity_name(tax_owner):
         return {"class": "entity"}
     ta, ra = _surname(tax_owner), _surname(record_owner)
@@ -968,7 +1040,15 @@ async def _match_attrs(http: httpx.AsyncClient, li: Listing, spec: dict) -> Opti
                                         if r.get(spec["parcel"]) not in (None, "")}
                     if len(distinct_primary) > 1:
                         continue
-                return rows[0]
+                    return rows[0]
+                # Primary parcel field: the LIKE query above only PROPOSES candidate rows --
+                # confirm by exact equality (see _pid_exact) before trusting one. Without
+                # this, a short/ambiguous id finds a coincidental substring hit in some
+                # unrelated row almost every time (Burke's Record_Number/PIN field-mapping
+                # bug, 2026-12-22/23: see the long comment on COUNTY_GIS["NC:Burke"]).
+                exact = [r for r in rows if _pid_exact(cands, r.get(pf))]
+                if exact:
+                    return exact[0]
     # 2) else match on situs street address. Query the street-NAME field broadly
     #    (the longest, most distinctive street word) so format differences don't
     #    block the hit, then verify house-number + street client-side.
@@ -1327,6 +1407,12 @@ async def enrich_owner_mailing(listings: list[Listing], max_concurrency: int = 1
                         "name": record_owner, "mailing": res.get("mailing"),
                         "source": res.get("source"),
                         "as_of": datetime.now(timezone.utc).date().isoformat(),
+                        # when the parcel record itself gives a sale/deed date
+                        # (same CAMA dist block above), carry it here too --
+                        # a different_surname row is often just "sold since
+                        # the tax bill was cut," and the date is the evidence.
+                        **({"last_sale_date": dist["last_sale_date"]} if dist.get("last_sale_date") else {}),
+                        **({"deed_ref": dist["deed_ref"]} if dist.get("deed_ref") else {}),
                     }
                     differs = owner_of_record_differs(li.owner_name, record_owner)
                     if differs:
