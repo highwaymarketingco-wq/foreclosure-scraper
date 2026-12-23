@@ -92,7 +92,11 @@ def held_reason(old_ds, new_ds, verification, today: date):
     if not isinstance(old_ds, dict) or not isinstance(new_ds, dict):
         return None
     old_s, new_s = set(old_ds.get("signals") or []), set(new_ds.get("signals") or [])
-    if "price_cut" in old_s - new_s:
+    # A row marked not a lead (raw.not_a_lead_reason: a for-sale listing, a bank-owned listing, a
+    # mislabelled case) gets nothing from the scorer by decision, so there is no price-cut signal
+    # to protect. Until 2026-12-23 this hold kept 89 such rows scored (4 HOT, 85 WARM).
+    not_a_lead = any(str(h).startswith("not_a_lead:") for h in (new_ds.get("held_signals") or []))
+    if "price_cut" in old_s - new_s and not not_a_lead:
         return "would lose a price-cut signal this pass cannot compute"
     back = new_s - old_s
     if back:

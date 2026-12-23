@@ -259,3 +259,12 @@ def test_board_newest_verdict_reads_the_rows_own_verdict_stamps():
     conn = _db([("k1", "NC", "Wake", "a", "1", "1 A St")])
     conn.execute("UPDATE listings SET doc=?", ('{"raw": {"verification": [{"checked_at": "2026-12-22T00:33:56Z"}, {"checked_at": "2026-12-23T06:00:00Z"}]}}',))
     assert sbs.board_newest_verdict(conn) == "2026-12-23T06:00:00Z"
+
+
+def test_the_price_cut_hold_does_not_protect_a_row_marked_not_a_lead():
+    from datetime import date
+    old = {"tier": "WARM", "signals": ["distressed", "price_cut"]}
+    assert sbs.held_reason(old, {"tier": "COLD", "signals": []}, {}, date(2026, 12, 23)) \
+        == "would lose a price-cut signal this pass cannot compute"
+    new = {"tier": "COLD", "signals": [], "held_signals": ["not_a_lead: listed for sale, not a lead source"]}
+    assert sbs.held_reason(old, new, {}, date(2026, 12, 23)) is None
