@@ -8,12 +8,12 @@
   "unconfirmed": 80,
   "wall": 0
  },
- "generated_at": "2026-12-23T08:21:34Z",
+ "generated_at": "2026-12-23T08:58:09Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-23T08:21:34Z",
+  "at": "2026-12-23T08:58:09Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
@@ -24,12 +24,12 @@
     "roster:legacyweb.randolphcountync.gov": 1
    },
    "requests": {
-    "devsvcs.gastonianc.gov": 208,
+    "devsvcs.gastonianc.gov": 224,
     "gis.gastoncountync.gov": 50,
-    "gis.lincolncountync.gov": 116,
+    "gis.lincolncountync.gov": 135,
     "gis.sumter-sc.com": 6,
     "gisweb.hendersoncountync.gov": 1,
-    "portal-nc.tylertech.cloud": 33,
+    "portal-nc.tylertech.cloud": 35,
     "roster:74.218.167.200": 1,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
@@ -46,9 +46,9 @@
     "roster:pickens-so-sc.zuercherportal.com": 1,
     "roster:rowancountync.policetocitizen.com": 1,
     "roster:union-so-sc.zuercherportal.com": 1,
+    "roster:wakeso.policetocitizen.com": 1,
     "services.nconemap.gov": 2,
     "services1.arcgis.com": 137,
-    "services3.arcgis.com": 3,
     "www.courtlistener.com": 2
    }
   },
@@ -56,7 +56,7 @@
    "checked": 50,
    "unconfirmed": 50
   },
-  "seconds": 1367,
+  "seconds": 1436,
   "selection": {
    "applies": 575,
    "due_new": 1,
@@ -78,7 +78,7 @@
    "bytes": 715022,
    "file": "000.json",
    "rows": 577,
-   "sha256": "86ab15cc8b1bcfd2104195a34a7cf5bf4dabba1b14eaf5026a8292a8ddb34f84"
+   "sha256": "1aceddf585fdd1ec8922de341defa5f25d5ca2f5fab6cf63ec9a9f59bc934406"
   }
  ],
  "signal": "foreclosure_sale_list",
