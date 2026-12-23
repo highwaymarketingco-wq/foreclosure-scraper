@@ -13,7 +13,8 @@ from typing import Optional
 _SUFFIX = {"STREET": "ST", "ROAD": "RD", "AVENUE": "AVE", "AV": "AVE", "DRIVE": "DR", "LANE": "LN",
            "COURT": "CT", "PLACE": "PL", "CIRCLE": "CIR", "TERRACE": "TER", "TRAIL": "TRL",
            "BOULEVARD": "BLVD", "HIGHWAY": "HWY", "PARKWAY": "PKWY", "EXTENSION": "EXT",
-           "COVE": "CV", "HEIGHTS": "HTS", "POINT": "PT"}
+           "COVE": "CV", "HEIGHTS": "HTS", "POINT": "PT", "TR": "TRL", "HY": "HWY", "PKY": "PKWY",
+           "CROSSING": "XING", "SQUARE": "SQ", "TRACE": "TRCE", "ALLEY": "ALY"}
 _SUFFIXES = frozenset(_SUFFIX.values()) | {"WAY", "LOOP", "RUN", "TRCE", "XING", "SQ", "ALY"}
 _DIRECTIONS = frozenset({"N", "S", "E", "W", "NE", "NW", "SE", "SW", "NORTH", "SOUTH", "EAST", "WEST"})
 _UNIT = re.compile(r"\b(?:UNIT|APT|STE|SUITE|LOT|BLDG)\b.*$")

@@ -86,3 +86,11 @@ def test_the_scorer_gives_unknown_no_bonus():
 def test_a_po_box_in_another_state_is_absentee():
     assert d("3811 ELMO RD", "PO BOX 401624 LAS VEGAS NV 89140-1624", None, None, "NC") is True
     assert d("3811 ELMO RD", "PO BOX 12 NEWTON NC 28658", None, None, "NC") is None
+
+
+def test_the_shared_suffix_table_knows_the_short_forms():
+    # 2026-12-23: sharing situs_match's table dropped TR / HY / PKY / CROSSING and made 985 rows
+    # read as another street. They live in the one shared table now.
+    assert d("3190 HORSE SHOE TR", "3190 HORSE SHOE TRAIL FORT MILL SC 29708") is False
+    assert d("406 HERITAGE PKY", "406 HERITAGE PARKWAY FORT MILL SC") is False
+    assert d("219 PEBBLE CREEK XING", "219 PEBBLE CREEK CROSSING FORT MILL SC 29715") is False
