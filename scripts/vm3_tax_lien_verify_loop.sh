@@ -46,6 +46,13 @@ recheck() {
   "$PY" scripts/verification_recheck.py --signal tax_lien --keys-file "$QUEUE.batch" --budget-s 2400 > "$QUEUE.out" 2>&1
   rc=$?
   grep -av "^20[0-9][0-9]-" "$QUEUE.out" | tail -12 | cut -c1-400 >> "$LOG"
+  # Another ledger writer held the run lock (seen 2026-12-23: a ledger merge held it for 3 minutes
+  # and five batches, 1,000 keys, were filed as unanswered without one being checked). The
+  # re-check exits 0 with a "skipping" line and checks nothing: keep the keys, wait, try again.
+  if grep -aq "holds .*\.lock, skipping" "$QUEUE.out"; then
+    echo "$(date -u +%FT%TZ) re-check: run lock busy, keys kept, retry in 60 s" >> "$LOG"
+    sleep 60; return 0
+  fi
   if [ "$rc" -ne 0 ]; then      # a failed run checked nothing: keep its keys, and do not spin on them
     echo "$(date -u +%FT%TZ) re-check failed (exit $rc): keys kept, queue paused for 1 h" >> "$LOG"
     sleep 3600; return 0
