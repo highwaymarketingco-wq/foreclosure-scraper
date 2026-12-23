@@ -1,19 +1,19 @@
 {
  "buckets": 1,
  "counts": {
-  "confirmed": 1876,
-  "refuted": 25,
-  "rows": 1950,
+  "confirmed": 1925,
+  "refuted": 26,
+  "rows": 2000,
   "stale": 49,
   "unconfirmed": 0,
   "wall": 0
  },
- "generated_at": "2026-12-23T02:07:44Z",
+ "generated_at": "2026-12-23T02:37:35Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-23T02:07:44Z",
+  "at": "2026-12-23T02:37:35Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
@@ -25,36 +25,30 @@
    },
    "requests": {
     "devsvcs.gastonianc.gov": 224,
-    "gis.berkeleycountysc.gov": 17,
-    "gis.buncombecounty.org": 15,
-    "gis.gastoncountync.gov": 50,
+    "gis.berkeleycountysc.gov": 23,
+    "gis.gastoncountync.gov": 68,
     "gis.lincolncountync.gov": 1,
-    "gis.sumter-sc.com": 4,
+    "gis.sumter-sc.com": 8,
     "gisweb.hendersoncountync.gov": 1,
-    "portal-nc.tylertech.cloud": 33,
-    "registerofdeeds.buncombenc.gov": 49,
+    "portal-nc.tylertech.cloud": 31,
     "roster:74.218.167.200": 1,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
     "roster:cherokee-so-sc.zuercherportal.com": 1,
     "roster:cumberlandsheriffnc.gov": 1,
-    "roster:injail.catawbacountync.gov": 1,
     "roster:inmate.lancastercountysc.net": 1,
     "roster:laurens-911-sc.zuercherportal.com": 1,
     "roster:legacyweb.randolphcountync.gov": 1,
     "roster:lexingtonsheriffsc.policetocitizen.com": 1,
     "roster:mecksheriffweb.mecklenburgcountync.gov": 1,
     "roster:morgantonpdnc.policetocitizen.com": 1,
-    "roster:mugshots.spartanburgsheriff.org": 1,
     "roster:oconee-so-sc.zuercherportal.com": 1,
     "roster:onlineservices.cabarruscounty.us": 1,
     "roster:pickens-so-sc.zuercherportal.com": 1,
     "roster:rowancountync.policetocitizen.com": 1,
     "roster:union-so-sc.zuercherportal.com": 1,
-    "roster:www2.dconc.gov": 1,
-    "services1.arcgis.com": 145,
-    "vt.ncsbe.gov": 54,
-    "www.courtlistener.com": 5
+    "services1.arcgis.com": 101,
+    "www.courtlistener.com": 3
    }
   },
   "result": {
@@ -62,25 +56,25 @@
    "confirmed": 49,
    "refuted": 1
   },
-  "seconds": 1457,
+  "seconds": 1120,
   "selection": {
    "applies": 37364,
-   "due_new": 35459,
-   "not_due_ttl": 1905
+   "due_new": 35409,
+   "not_due_ttl": 1955
   },
   "source": null,
   "tier": null
  },
- "rows": 1950,
+ "rows": 2000,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 1599113,
+   "bytes": 1638969,
    "file": "000.json",
-   "rows": 1950,
-   "sha256": "e6a6299976a2c9cc2616891029ca9f94975f4e3e7807c7952234d40cc06f64c7"
+   "rows": 2000,
+   "sha256": "ea0b4b15199c1a9736d22de15ab48118dde676f4792c728a0482cd676b2576b7"
   }
  ],
  "signal": "vacant_lot",
