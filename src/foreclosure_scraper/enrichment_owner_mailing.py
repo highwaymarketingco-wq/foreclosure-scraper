@@ -585,33 +585,18 @@ def owner_of_record_differs(tax_owner: Optional[str], record_owner: Optional[str
     return {"class": "same_surname" if ta == ra else "different_surname"}
 
 
-def _is_absentee(prop_addr: Optional[str], mailing: Optional[str]) -> bool:
-    """True when the owner mails from somewhere other than the property.
+def _is_absentee(prop_addr: Optional[str], mailing: Optional[str],
+                 city: Optional[str] = None, zip_code: Optional[str] = None) -> Optional[bool]:
+    """Does the owner mail from somewhere other than the property? True / False / None.
 
-    prop_addr is the GIS situs when available, else the listing's own street
-    address (so counties whose parcel layer has no situs field still resolve an
-    absentee flag). The substring test tolerates the mailing carrying extra
-    city/state/zip the situs string doesn't.
-
-    The substring test alone is not enough once a layer's situs carries a
-    SUBDIVISION prefix: Anderson's PHYS_ADDR is 'SPRINGSIDE  300 SPRINGSIDE CIR'
-    against a mailing of '300 SPRINGSIDE CIR ANDERSON SC 29625' — the same house,
-    but the situs is not a substring, so every Anderson owner-occupant was
-    flagged absentee (+8 distress, and absentee gates HOT). So we also accept a
-    token-subset match: if every word of the situs appears somewhere in the
-    mailing, the owner mails to the property. Subset is strictly weaker than
-    substring, so this can only REMOVE false absentee flags, never add one."""
-    if not (prop_addr and mailing):
-        return False
-    p, m = _norm(prop_addr), _norm(mailing)
-    if not p or p in m:
-        return False
-    toks = p.split()
-    # Need a real address (a house number + at least one street word) before a
-    # subset match is trustworthy — 'RD' alone must not clear the flag.
-    if len(toks) >= 2 and any(t.isdigit() for t in toks) and set(toks) <= set(m.split()):
-        return False
-    return True
+    prop_addr is the GIS situs when available, else the listing's own street address. None
+    means unknown (no mailing, no real house number, a PO box, or a comparison that cannot be
+    decided): unknown earns no absentee bonus and opens no route to WARM. The comparison is
+    absentee_rule.absentee_decision: house number, whole street name, normalised suffix, then
+    the property's city or zip when the row has one. It replaced a substring / word-subset
+    test that read '1407 DOGWOOD ROAD' against '1407 DOGWOOD RD WEST COLUMBIA SC' as absentee."""
+    from .absentee_rule import absentee_decision
+    return absentee_decision(prop_addr, mailing, city, zip_code)
 
 
 def _join(attrs: dict, fields: list[str], *, dedupe: bool = False) -> str:
@@ -1171,7 +1156,7 @@ def _build_result(li: Listing, spec: dict, attrs: dict) -> Optional[dict]:
     matched_via = attrs.get("_matched_via") if isinstance(attrs, dict) else None
     return {"owner": owner or None, "mailing": mailing or None, "situs": situs,
             "parcel_id": parcel, "mail_state": mail_state or None,
-            "absentee": _is_absentee(prop_addr, mailing),
+            "absentee": _is_absentee(prop_addr, mailing, getattr(li, "city", None), getattr(li, "zip_code", None)),
             "out_of_state": bool(mail_state and li.state and mail_state != li.state),
             "source": spec.get("source_label", "county_gis"),
             # Which field actually resolved the match (spec["parcel"], spec["alt_parcel"],
@@ -1246,7 +1231,7 @@ def _from_bulk_roll(li: Listing) -> Optional[dict]:
     return {"owner": owner, "mailing": mailing, "situs": situs,
             "parcel_id": rec.get("parcel_raw") or rec.get("parcel_key") or None,
             "mail_state": mail_state,
-            "absentee": _is_absentee(prop_addr, mailing),
+            "absentee": _is_absentee(prop_addr, mailing, getattr(li, "city", None), getattr(li, "zip_code", None)),
             "out_of_state": bool(mail_state and li.state and mail_state != li.state),
             "source": "sc_assessor_roll",
             "_specs": specs, "_value": rec.get("market_value"), "_distress": distress}

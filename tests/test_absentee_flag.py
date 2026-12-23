@@ -19,15 +19,16 @@ def test_not_absentee_when_mailing_contains_the_property_address():
     assert _is_absentee("123 Main St", "123 Main St, Shelby NC 28150") is False
 
 
-def test_not_absentee_when_no_mailing():
-    assert _is_absentee("123 Main St", None) is False
-    assert _is_absentee("123 Main St", "") is False
+def test_unknown_when_no_mailing():
+    # 2026-12-23: a missing value is unknown (None), not "not absentee". Both are falsy to the scorer.
+    assert _is_absentee("123 Main St", None) is None
+    assert _is_absentee("123 Main St", "") is None
 
 
 def test_not_absentee_when_no_property_address():
     # No situs and no listing street address -> can't decide -> not flagged
     # (avoids false positives for parcel-only records).
-    assert _is_absentee(None, "456 Oak Ave, Charlotte NC 28202") is False
+    assert _is_absentee(None, "456 Oak Ave, Charlotte NC 28202") is None
 
 
 def test_case_and_punctuation_insensitive():

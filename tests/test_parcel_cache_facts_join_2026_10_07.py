@@ -177,7 +177,7 @@ def test_join_fills_canonical_mailing_and_facts(tmp_path, monkeypatch):
     li = L("1234567890")
     c = join_listings([li])
     om = li.raw["owner_mailing"]
-    assert om["mailing"] == hit["owner_mailing"] and om["absentee"] is True and om["mail_state"] == "NC"
+    assert om["mailing"] == hit["owner_mailing"] and om["absentee"] is None and om["mail_state"] == "NC"  # a PO box is unknown, not absentee
     assert li.raw["gis"]["mailing"] == hit["owner_mailing"]
     assert (li.year_built, li.bedrooms, li.bathrooms) == (1961, 3.0, 1.5)
     assert li.raw["gis"]["last_sale"] == {"amount": 40000.0, "date": "2001-02-03"}
