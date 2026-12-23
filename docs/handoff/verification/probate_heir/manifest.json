@@ -8,12 +8,12 @@
   "unconfirmed": 1396,
   "wall": 0
  },
- "generated_at": "2026-12-23T00:55:11Z",
+ "generated_at": "2026-12-23T01:32:27Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-23T00:55:10Z",
+  "at": "2026-12-23T01:32:25Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
@@ -25,14 +25,14 @@
    },
    "requests": {
     "devsvcs.gastonianc.gov": 224,
-    "gis.berkeleycountysc.gov": 16,
-    "gis.buncombecounty.org": 1,
+    "gis.berkeleycountysc.gov": 25,
+    "gis.buncombecounty.org": 14,
     "gis.gastoncountync.gov": 50,
     "gis.lincolncountync.gov": 1,
-    "gis.sumter-sc.com": 51,
+    "gis.sumter-sc.com": 29,
     "gisweb.hendersoncountync.gov": 1,
-    "portal-nc.tylertech.cloud": 33,
-    "registerofdeeds.buncombenc.gov": 71,
+    "portal-nc.tylertech.cloud": 24,
+    "registerofdeeds.buncombenc.gov": 43,
     "roster:74.218.167.200": 1,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
@@ -49,19 +49,20 @@
     "roster:pickens-so-sc.zuercherportal.com": 1,
     "roster:rowancountync.policetocitizen.com": 1,
     "roster:union-so-sc.zuercherportal.com": 1,
-    "services1.arcgis.com": 50,
-    "www.courtlistener.com": 18
+    "services1.arcgis.com": 95,
+    "vt.ncsbe.gov": 51,
+    "www.courtlistener.com": 2
    }
   },
   "result": {
-   "checked": 50,
-   "unconfirmed": 50
+   "checked": 15,
+   "unconfirmed": 15
   },
-  "seconds": 1281,
+  "seconds": 1367,
   "selection": {
    "applies": 2592,
-   "due_retry": 61,
-   "not_due_retry": 1102,
+   "due_retry": 15,
+   "not_due_retry": 1148,
    "not_due_ttl": 1429
   },
   "source": null,
@@ -73,10 +74,10 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 3642845,
+   "bytes": 3644660,
    "file": "000.json",
    "rows": 2827,
-   "sha256": "1922accb80fdf49a41d234e9e7e92b60bcf5092b4464ecc26c8f07e083f2fd23"
+   "sha256": "cdafff1a306af51a6e42c8ea61cc050090d73a16187878aa21b0e14a6791bede"
   }
  ],
  "signal": "probate_heir",

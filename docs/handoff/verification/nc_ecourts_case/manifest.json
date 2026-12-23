@@ -1,19 +1,19 @@
 {
  "buckets": 8,
  "counts": {
-  "confirmed": 35709,
+  "confirmed": 35755,
   "refuted": 23,
-  "rows": 37971,
-  "stale": 1960,
+  "rows": 38018,
+  "stale": 1961,
   "unconfirmed": 279,
   "wall": 0
  },
- "generated_at": "2026-12-23T00:55:10Z",
+ "generated_at": "2026-12-23T01:32:25Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-23T00:55:06Z",
+  "at": "2026-12-23T01:32:23Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
@@ -25,14 +25,14 @@
    },
    "requests": {
     "devsvcs.gastonianc.gov": 224,
-    "gis.berkeleycountysc.gov": 16,
-    "gis.buncombecounty.org": 1,
+    "gis.berkeleycountysc.gov": 25,
+    "gis.buncombecounty.org": 14,
     "gis.gastoncountync.gov": 50,
     "gis.lincolncountync.gov": 1,
-    "gis.sumter-sc.com": 51,
+    "gis.sumter-sc.com": 29,
     "gisweb.hendersoncountync.gov": 1,
-    "portal-nc.tylertech.cloud": 33,
-    "registerofdeeds.buncombenc.gov": 71,
+    "portal-nc.tylertech.cloud": 24,
+    "registerofdeeds.buncombenc.gov": 43,
     "roster:74.218.167.200": 1,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
@@ -49,87 +49,88 @@
     "roster:pickens-so-sc.zuercherportal.com": 1,
     "roster:rowancountync.policetocitizen.com": 1,
     "roster:union-so-sc.zuercherportal.com": 1,
-    "services1.arcgis.com": 50,
-    "www.courtlistener.com": 18
+    "services1.arcgis.com": 95,
+    "vt.ncsbe.gov": 51,
+    "www.courtlistener.com": 2
    }
   },
   "result": {
    "checked": 50,
-   "confirmed": 45,
-   "stale": 2,
+   "confirmed": 46,
+   "stale": 1,
    "unconfirmed": 3
   },
-  "seconds": 1281,
+  "seconds": 1367,
   "selection": {
    "applies": 49121,
-   "due_new": 11206,
+   "due_new": 11159,
    "due_retry": 191,
-   "due_ttl": 16488,
+   "due_ttl": 16536,
    "not_due_retry": 101,
-   "not_due_ttl": 21135
+   "not_due_ttl": 21134
   },
   "source": null,
   "tier": null
  },
- "rows": 37971,
+ "rows": 38018,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 5901331,
+   "bytes": 5908728,
    "file": "000.json",
-   "rows": 4738,
-   "sha256": "b4323e32f7910fcb29536567cadae6925214b9089e1a5fa779fa385c94faaf7a"
+   "rows": 4744,
+   "sha256": "d687e6db426db07a9c468efb8e0c7172909967af4276ac4813f996bb41c66cab"
   },
   {
    "bucket": 1,
-   "bytes": 5803808,
+   "bytes": 5811206,
    "file": "001.json",
-   "rows": 4652,
-   "sha256": "9e18b8538340300bd48001e756f00c2dcd7cde7cb6933982f0b12d7168ef8030"
+   "rows": 4658,
+   "sha256": "81aed78d33f3f038edcece0012d2f75b72d2438033f95be1d307021b24ad02b3"
   },
   {
    "bucket": 2,
-   "bytes": 5894034,
+   "bytes": 5903860,
    "file": "002.json",
-   "rows": 4733,
-   "sha256": "6bfaf5a268d0b8b4f83e2500f744722fc494660a87f3f4be86206da4f6245ad3"
+   "rows": 4741,
+   "sha256": "30826f75cc00b40fee320907c231f970903a5f709fd6ca6db5e6bfd7e570c5f2"
   },
   {
    "bucket": 3,
-   "bytes": 5781473,
+   "bytes": 5794913,
    "file": "003.json",
-   "rows": 4638,
-   "sha256": "02b08b0cfcd9914f93a6846083ec8dc01bfc4343d4e2dca292d9123cc3581dd5"
+   "rows": 4649,
+   "sha256": "07fe9c558a38b398b995446d08e1dc34d5917ed29706becbcfba4bcc1592b1d1"
   },
   {
    "bucket": 4,
-   "bytes": 5902860,
+   "bytes": 5908970,
    "file": "004.json",
-   "rows": 4735,
-   "sha256": "67cfbe1ace449ed226bd4da555f0112a3c89045a763fd4b4e56564c17fe9ff21"
+   "rows": 4740,
+   "sha256": "322c60718254c0639491c438c5997cef9f638af66da276af0795492dcf9a6d1e"
   },
   {
    "bucket": 5,
-   "bytes": 6078650,
+   "bytes": 6083527,
    "file": "005.json",
-   "rows": 4874,
-   "sha256": "e1e5e1388dd7be85ed48b35bfd2b35a45ea88310aef3ff438ab5f420a52db3c5"
+   "rows": 4878,
+   "sha256": "7f745079bf64def2e3081ce8f44af3f809f079a7720910dc905de75009d8e927"
   },
   {
    "bucket": 6,
-   "bytes": 5968720,
+   "bytes": 5972446,
    "file": "006.json",
-   "rows": 4779,
-   "sha256": "63d86339cb1cb56d8c83708a7e543f8a96bfb7c34178e02d04bcf2878440fbe9"
+   "rows": 4782,
+   "sha256": "5b78147f41eddb173ee903b43cb6aed76aaecf06de4b348f9f3f291376e2dd15"
   },
   {
    "bucket": 7,
-   "bytes": 6014073,
+   "bytes": 6018974,
    "file": "007.json",
-   "rows": 4822,
-   "sha256": "680d3eb08dd65ea80ad98abd48df96e22263fb40347a2c930eba08f5d3a536a6"
+   "rows": 4826,
+   "sha256": "20df8e1280fcd2e25bb19d82e4d587bb999ba69a1f1e511449cc35582683a234"
   }
  ],
  "signal": "nc_ecourts_case",
