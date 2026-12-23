@@ -8,7 +8,10 @@ finding about the parcel.
   raw['rod_candidates']  the whole name-search summary, with `reason` and `withheld_on`.
                          Nothing scores, flags, filters or exports from it.
   raw['rod']             ONLY the instruments whose book and page equal the row's own deed
-                         reference (the parcel record's latest-deed book and page). No counts
+                         reference (the parcel record's latest-deed book and page) AND on which
+                         the row's owner is the buyer (hand-read 2026-12-23: on about 1 in 12
+                         the row's owner is the SELLER, i.e. the row's owner is out of date; those
+                         stay in the candidates block under `bound_not_kept`). No counts
                          and no mortgage or lien fields: those describe the name search, not
                          this deed. Absent when nothing is bound.
 
@@ -74,13 +77,21 @@ def _name_words(name: Any) -> set:
 
 
 def owner_side(owner_name: Any, instrument: dict) -> str:
-    """Which side of a bound instrument the row's owner name is on: 'grantee' (the deed vests the
-    row's owner), 'grantor' (the parcel's latest deed conveys AWAY from the row's owner: the
-    owner on the row may be out of date), 'both' (a transfer inside one family name) or 'neither'.
-    By shared name words, so it is a label for a person to read, not a test anything scores on."""
+    """Which side of a bound instrument the row's owner name is on, by how many of the owner's
+    name words each side shares: 'grantee' (the deed vests the row's owner), 'grantor' (the
+    parcel's latest deed conveys AWAY from the row's owner: the owner on the row may be out of
+    date), 'both' (equal on both sides, e.g. an owner adding a spouse) or 'neither'."""
     own = _name_words(owner_name)
-    ge, gr = bool(own & _name_words(instrument.get("grantee"))), bool(own & _name_words(instrument.get("grantor")))
-    return "both" if ge and gr else "grantee" if ge else "grantor" if gr else "neither"
+    ge, gr = len(own & _name_words(instrument.get("grantee"))), len(own & _name_words(instrument.get("grantor")))
+    if not ge and not gr:
+        return "neither"
+    return "grantee" if ge > gr else "grantor" if gr > ge else "both"
+
+
+#: a bound instrument is kept in raw['rod'] only when the row's owner is the buyer on it
+KEPT_OWNER_SIDES = frozenset({"grantee", "both"})
+NOT_KEPT_NOTE = ("the parcel's deed reference matches an instrument on which the row's owner is "
+                 "not the buyer: the owner on the row may be out of date")
 
 
 def split_name_search(raw: Any, summ: dict, today: Optional[date] = None, owner_name: Any = None) -> tuple:
@@ -88,13 +99,15 @@ def split_name_search(raw: Any, summ: dict, today: Optional[date] = None, owner_
     cand = dict(summ)
     cand.setdefault("reason", NAME_ONLY_REASON)
     cand.setdefault("withheld_on", (today or date.today()).isoformat())
-    kept = bound_instruments(raw, summ)
+    matched = bound_instruments(raw, summ)
+    for i in matched:
+        i["bound_by"] = BOUND_BY
+        i["owner_side"] = owner_side(owner_name, i)
+    kept = [i for i in matched if i["owner_side"] in KEPT_OWNER_SIDES]
+    if matched and not kept:
+        cand["bound_not_kept"] = {"note": NOT_KEPT_NOTE, "instruments": matched}
     if not kept:
         return cand, None
-    for i in kept:
-        i["bound_by"] = BOUND_BY
-        if owner_name:
-            i["owner_side"] = owner_side(owner_name, i)
     bound = {"source": summ.get("source"), "scope": BOUND_SCOPE, "bound_by": BOUND_BY,
              "instruments": kept, "bound_instrument_count": len(kept)}
     if summ.get("fetched_at"):

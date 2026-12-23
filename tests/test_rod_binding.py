@@ -57,13 +57,22 @@ def test_only_the_instrument_matching_the_parcels_deed_reference_is_kept():
     assert len(li.raw["rod_candidates"]["instruments"]) == 3
 
 
-def test_a_bound_deed_says_which_side_the_rows_owner_is_on():
+def test_a_bound_deed_is_kept_only_when_the_rows_owner_is_the_buyer():
     li = row(county_deed_ref={"book": "140R", "page": "12"})
     assert rb.store_name_search(li, summary(), TODAY)["instruments"][0]["owner_side"] == "grantee"
     sold = {"grantor": "SMITH, JOHN A", "grantee": "JONES, MARY"}
-    assert rb.owner_side("SMITH JOHN", sold) == "grantor"      # conveys away: the row's owner may be out of date
-    assert rb.owner_side("SMITH JOHN", {"grantor": "SMITH, ANN", "grantee": "SMITH, JOHN"}) == "both"
+    assert rb.owner_side("SMITH JOHN", sold) == "grantor"
+    assert rb.owner_side("SMITH JOHN", {"grantor": "SMITH, JOHN", "grantee": "SMITH, MARY"}) == "grantor"
+    assert rb.owner_side("SMITH JOHN WESLEY HEIRS", {"grantor": "SMITH GENEVA", "grantee": "SMITH JOHN WELSEY"}) == "grantee"
+    assert rb.owner_side("SMITH JOHN", {"grantor": "SMITH, JOHN", "grantee": "SMITH, JOHN; SMITH, MARY"}) == "both"
     assert rb.owner_side("SMITH JOHN", {"grantor": "DOE, A", "grantee": "ROE, B"}) == "neither"
+    # the parcel's latest deed conveys AWAY from the row's owner: not kept, noted in the candidates
+    away = summary()
+    away["instruments"][0].update(grantor="SMITH, JOHN", grantee="JONES, MARY")
+    stale = row(county_deed_ref={"book": "140R", "page": "12"})
+    assert rb.store_name_search(stale, away, TODAY) is None and "rod" not in stale.raw
+    note = stale.raw["rod_candidates"]["bound_not_kept"]
+    assert note["note"] == rb.NOT_KEPT_NOTE and note["instruments"][0]["owner_side"] == "grantor"
 
 
 def test_the_deed_reference_is_read_from_each_place_a_row_carries_it():
