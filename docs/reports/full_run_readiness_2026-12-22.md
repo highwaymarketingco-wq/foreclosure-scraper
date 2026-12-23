@@ -372,3 +372,69 @@ script. Not root-caused further here — flagging for whoever owns the PTS
 Cloud repair, since it means the four undocumented dates are session-driven
 backfills with no surviving record of who ran them or how they were applied,
 not a scheduled job that can simply be found and fixed in one place.
+
+## 6. Ptscloud reset candidate-selection audit + single-point-of-failure enrichment inventory (added 2026-12-22, late)
+
+### 6.1 Will the normal enrichment loops pick up the 11,028 ptscloud-reset rows?
+
+Tonight a concurrent session cleared a broadcast-contaminated enrichment payload from
+11,028 `nc_ptscloud_delinquent_tax` rows (vision, fullmer, bop_federal, condition_tier,
+condition_source, entity_type, qa_flags, data_quality, grade, calc, equity,
+signal_stack, and others — fully absent now, not reset-to-default; `deed_chain` was
+explicitly left untouched on these rows). The question: does any enrichment loop key
+on something OTHER than its own field's presence, so it would wrongly keep treating
+these rows as already done (the same failure class as the comps-backfill-loop bug
+fixed earlier today)?
+
+| Enricher | Candidate check | Picks up the reset rows? |
+|---|---|---|
+| vision (`scripts/backfill_vision.py`) | `not li.raw.get("vision")` | **Yes** — absence check |
+| bop_federal (`enrichment_bop_federal.py`) | `if (li.raw or {}).get("bop_federal"): continue` | **Yes** — absence check |
+| condition_tier (`enrichment_cama_condition.py`) | seeds only `if not vt and not li.raw.get("condition_tier")` | **Yes** — absence check |
+| entity_type (`enrichment_entity_type.py`) | none — docstring: "Idempotent and unconditional: it always (re)computes and overwrites" | **Yes** — no skip logic exists |
+| qa_flags (`enrichment_board_qa.py`) | none — recomputes for every listing passed in | **Yes** — no skip logic exists |
+| data_quality (`enrichment_data_quality.py`) | none — recomputes for every listing passed in | **Yes** — no skip logic exists |
+| fullmer (`fullmer_rank.rank_board`) | none — docstring: "Removes nothing... count in must equal count out" | **Yes** — no skip logic exists |
+
+**No instance of the comps-loop bug found here.** Every one of these six either checks
+for absence of its own just-cleared field, or never skips based on presence at all.
+The real open question is not candidate selection but *reach*: `entity_type`,
+`qa_flags`, `data_quality`, and `fullmer_rank` all run inside `main.py`'s full
+orchestrator or the unscheduled `scripts/enrich_board.py` (ties to section 3's finding
+that the weekly job hasn't completed since July and `enrich_board.py`'s ~25 steps run
+on no schedule at all) — so these four will get correct values whenever next run over
+these rows, but "whenever" is currently undefined. `vision`, `bop_federal`, and
+`condition_tier` run on their own Mac cron/launchd cadences (`run_daily_vision.sh`
+daily, `supervise_bop_federal_backfill.sh` every 5 min) and will reach these rows on
+their normal next pass.
+
+One related design note, not itself a bug right now: `backfill_bop_federal.py` has a
+time-bounded "resting" mechanism (`idle_marker`, default `rest_hours=6`) that skips a
+whole pass if the last one found nothing left — checked `logs/backfill_bop_federal.idle`
+directly, no marker currently exists, so it is not resting and will pick up the reset
+rows on its next 5-minute cron tick. Worth knowing this pattern exists elsewhere, since
+it is the same shape as the comps bug but time-bounded (hours) rather than permanent.
+
+### 6.2 Single-point-of-failure enrichment inventory
+
+Checked Mac crontab + launchd, VM1 `/etc/cron.d` + `supervise_wrappers.sh`, and VM3
+crontab directly (read-only, SSH key `~/.ssh/oracle_vm_correct` only).
+
+| Enrichment | Runs only on | Can a row that exists only elsewhere ever reach it? |
+|---|---|---|
+| `deed_chain_v2` | VM1 (`supervise_wrappers.sh` loop) | **No, structurally.** `scripts/unattended_vm1_sync.sh` carries VM1's *results* back to Mac fine — the gap is upstream: nothing pushes a Mac-only row onto VM1's own board first. `scripts/central_board_push.sh` (Mac→VM1) only feeds the public dashboard's separate display copy (`rsync`'s to `$REMOTE/incoming/`, built by `vm1_central_board_accept.py`) — confirmed NOT the same board VM1's cron scans. Confirmed gap (see section 4/5 and the parallel dry-run task). |
+| `gis_attrs_boardwide`, `backfill_mecklenburg_gis_attrs/code_enforcement/tax` | VM1 (`supervise_wrappers.sh` loop) | Same locality dependency as `deed_chain_v2` — needs the row to exist on VM1's board first, which it may never. **Note:** this is a separate mechanism from whatever populates `raw.gis.queried` (confirmed earlier today to run on VM3 and sync to Mac at ~49% via patch-export) — two differently-named "gis" enrichments exist in this codebase; worth the owner's attention so they aren't conflated. |
+| `verification_sweep.py --signal tax_lien` | VM1 (`supervise_wrappers.sh`) | Mac also runs a "combined" verify sweep (`supervise_verify_sweep_combined.sh`, cron, every 5 min) — **not confirmed** whether tax_lien specifically is covered by the Mac combined version too; flagging as unconfirmed rather than assuming single-point. |
+| `sos_agent_refresh` (NC SoS, `raw.sos_agent`) | Mac only (`com.highway.foreclosure.sosagent.plist`, daily) | Yes — Mac holds the authoritative/published board, so any row there is reachable. |
+| `run_sc_sos_entity.py` (SC SoS) | Mac only (crontab, every 4h) | Yes, same reason. **Correction to an earlier audit pass today:** this does NOT appear in VM1's `supervise_wrappers.sh` — it is Mac-cron-only, not VM1-cron. |
+| `incarceration`, `bop_federal`, `comps_verify`, `gaston_rod_batch` backfills | Mac only (cron) | Yes, Mac is authoritative. |
+| Vision (daily Gemini pass), `jailrosters`, `lrcpwa`, `parcelcache` | Mac only (launchd) | Yes, Mac is authoritative. |
+| `board_db_maintenance` | Runs independently on Mac, VM1, and VM3, each against its own local board/DB | N/A — per-machine housekeeping, not a shared-reach risk. |
+
+**Bottom line for the readiness checklist:** the reach problem is narrower than "VM1
+enrichments are blind" — it is specifically that nothing currently pushes a row that
+first appears on the Mac onto VM1's own board copy, so VM1-only jobs (`deed_chain_v2`,
+the boardwide/Mecklenburg GIS jobs) can never work it. Mac-only and VM3-synced jobs are
+all confirmed reachable. Fixing deed_chain_v2 (per the owner's stated lean) by running
+it on the Mac directly, scoped to the affected rows, sidesteps this gap entirely
+without needing a new Mac→VM1 row-sync mechanism.
