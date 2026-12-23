@@ -124,10 +124,10 @@ def _run_generic(monkeypatch, mod, leads):
 def test_generic_rod_stamps_only_a_clean_none_found(monkeypatch, status, truncated, stamped):
     lead = _lead("Fakeville", "PENROSE WILHELMINA J")
     stats = _run_generic(monkeypatch, _FakeMod(status, [], truncated), [lead])
-    assert ("rod" in lead.raw) is stamped
+    assert ("rod_candidates" in lead.raw) is stamped and "rod" not in lead.raw  # a name search is stored as a candidate (2026-12-23)
     assert stats["screened_none_found"] == int(stamped)
     if stamped:
-        rod = lead.raw["rod"]
+        rod = lead.raw["rod_candidates"]
         assert rod["instrument_count"] == 0 and rod["screened_none_found"] is True
         assert rod["has_mortgage"] is False and rod["open_mortgages_est"] == 0 and rod["fetched_at"]
         assert rod["platform"] == "fakemod"
@@ -137,12 +137,12 @@ def test_generic_rod_keeps_a_real_hit_and_a_namesake_only_result(monkeypatch):
     mine = _doc("PENROSE WILHELMINA J", "EXAMPLE BANK", "MORTGAGE")
     lead = _lead("Fakeville", "PENROSE WILHELMINA J")
     stats = _run_generic(monkeypatch, _FakeMod("ok", [mine]), [lead])
-    assert lead.raw["rod"]["instrument_count"] == 1 and "screened_none_found" not in lead.raw["rod"]
+    assert lead.raw["rod_candidates"]["instrument_count"] == 1 and "screened_none_found" not in lead.raw["rod_candidates"]
     assert stats["with_instruments"] == 1
     other = _doc("SOMEONE ELSE", "EXAMPLE BANK", "MORTGAGE")            # a namesake row: not the owner's
     lead2 = _lead("Fakeville", "PENROSE WILHELMINA J")
     _run_generic(monkeypatch, _FakeMod("ok", [other]), [lead2])
-    assert lead2.raw["rod"]["screened_none_found"] is True
+    assert lead2.raw["rod_candidates"]["screened_none_found"] is True
 
 
 def test_generic_rod_module_without_status_is_unchanged(monkeypatch):
@@ -151,7 +151,7 @@ def test_generic_rod_module_without_status_is_unchanged(monkeypatch):
             return []
     lead = _lead("Fakeville", "PENROSE WILHELMINA J")
     _run_generic(monkeypatch, Old(), [lead])
-    assert "rod" not in lead.raw                                          # still "fetch failed, retry"
+    assert "rod" not in lead.raw and "rod_candidates" not in lead.raw     # still "fetch failed, retry"
 
 
 def test_status_functions_are_on_the_modules_the_cube_counts():

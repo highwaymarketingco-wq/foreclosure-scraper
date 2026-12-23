@@ -16,6 +16,7 @@ from datetime import datetime, timezone
 
 from .rod.logan_render import search_by_name_render
 from .name_normalize import first_last_parts
+from .rod_binding import name_search_block, store_name_search
 
 _MORTGAGE = re.compile(r"DEED OF TRUST|MORTGAGE|\bMTG\b|SECURITY (DEED|AGREEMENT)|\bD\s*/?\s*T\b", re.I)
 # Documents that REFERENCE a mortgage but are NOT a new mortgage recording.
@@ -98,7 +99,7 @@ PARTY_SIDES = "v2"
 def _rod_age_days(li, now: datetime) -> float | None:
     """Days since this lead's ROD was last fetched (None if never, or if it was read before the
     party-sides fix: such a stamp is refetched as soon as a never-fetched lead would be)."""
-    rod = (li.raw or {}).get("rod") if isinstance(li.raw, dict) else None
+    rod = name_search_block(li.raw)          # the name search's own stamp, wherever it is stored
     if isinstance(rod, dict) and rod.get("source") == "spartanburg_rod_render" \
             and rod.get("party_sides") != PARTY_SIDES:
         return None
@@ -177,9 +178,7 @@ async def enrich_spartanburg_rod(listings, max_lookups: int | None = None) -> di
             "open_mortgages_est": 0, "instruments": [], "source": "spartanburg_rod_render"}
         summ["fetched_at"] = now.isoformat()
         summ["party_sides"] = PARTY_SIDES
-        if not isinstance(li.raw, dict):
-            li.raw = {}
-        li.raw["rod"] = summ
+        store_name_search(li, summ)              # candidates; raw['rod'] only what is bound
         if not mine:
             continue
         stats["with_instruments"] += 1

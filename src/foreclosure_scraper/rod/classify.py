@@ -11,6 +11,7 @@ import os
 import re
 from datetime import datetime, timezone
 
+from ..rod_binding import name_search_block
 from .inst_class import LOSS_CLASSES, classify_instrument
 
 _MORTGAGE = re.compile(r"DEED OF TRUST|MORTGAGE|\bMTG\b|SECURITY (DEED|AGREEMENT)|\bD\s*/?\s*T\b|\bD OF TR\b|DOFTR", re.I)
@@ -94,7 +95,7 @@ def classify_rod_docs(docs, source: str, detail_cap: int = 40) -> dict:
 
 
 def rod_age_days(li, now: datetime) -> float | None:
-    rod = (li.raw or {}).get("rod") if isinstance(li.raw, dict) else None
+    rod = name_search_block(li.raw)          # the name search's own stamp, wherever it is stored
     fa = (rod or {}).get("fetched_at")
     if not fa:
         return None

@@ -65,7 +65,7 @@ def test_counties_run_side_by_side(two_counties):
     took = time.monotonic() - t
     assert stats["counties"] == 2 and stats["searched"] == 2 and stats["with_instruments"] == 2
     assert took < 0.38, f"counties ran one after another ({took:.2f} s)"
-    assert all(li.raw["rod"]["source"] == "generic_rod" for li in leads)
+    assert all(li.raw["rod_candidates"]["source"] == "generic_rod" and "rod" not in li.raw for li in leads)
 
 
 def test_imminent_county_first_and_imminent_lead_first(two_counties, monkeypatch):

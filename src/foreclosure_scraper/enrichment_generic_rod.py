@@ -28,6 +28,7 @@ import structlog
 from .models import Listing
 from .rod.classify import classify_rod_docs, imminent, is_stale, refresh_windows
 from .name_normalize import first_last_parts
+from .rod_binding import name_search_block, store_name_search
 
 log = structlog.get_logger()
 
@@ -346,7 +347,7 @@ async def enrich_generic_rod(listings: list[Listing]) -> dict:
 
         # imminent leads first, then leads never read before, then the rest (board order kept)
         targets = sorted(targets, key=lambda li: (not imminent(li, now),
-                                                  isinstance(li.raw, dict) and bool(li.raw.get("rod"))))
+                                                  bool(name_search_block(li.raw))))
         cap = _MAX_PER_COUNTY
         if (state, county) in chain_counties and chain_share < cap:
             cap = chain_share
@@ -396,17 +397,13 @@ async def enrich_generic_rod(listings: list[Listing]) -> dict:
                         summ = dict(_EMPTY)
                         summ.update({"fetched_at": now.isoformat(), "screened_none_found": True,
                                      "platform": module_name})
-                        if not isinstance(li.raw, dict):
-                            li.raw = {}
-                        li.raw["rod"] = summ
+                        store_name_search(li, summ)
                         stats["screened_none_found"] += 1
                     return  # fetch failed (or screened and stamped above)
 
                 summ = classify_rod_docs(mine, "generic_rod") if mine else dict(_EMPTY)
                 summ["fetched_at"] = now.isoformat()
-                if not isinstance(li.raw, dict):
-                    li.raw = {}
-                li.raw["rod"] = summ
+                store_name_search(li, summ)          # candidates; raw['rod'] only what is bound
 
                 stats["with_instruments"] += 1
                 if summ.get("has_mortgage"):
