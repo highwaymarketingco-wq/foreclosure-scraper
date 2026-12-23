@@ -303,7 +303,7 @@ import structlog
 from . import arcgis_webmap as agw
 from .http_client import client
 from .layer_guard import LayerHarvest
-from .models import Listing, _normalize_addr, _normalize_parcel
+from .models import Listing, _normalize_addr, _normalize_parcel, addr_has_house_number
 
 log = structlog.get_logger()
 
@@ -376,7 +376,11 @@ SOURCES: list[dict[str, Any]] = [
         "occupancy_field": "Was_this_Property_Residential_o",
         "structure_field": "Was_this_Property_Residential_o",
         "zip_field": "Zipcode",
-        "join": ("parcel", "address"),
+        # "Address" on this layer is what the applicant typed: 26 of the 134 records on the
+        # board (2026-12-23) show a PO box. It is never a situs, so there is no address join
+        # and the value is stored as applicant_address, not matched_address.
+        "addr_is_applicant": True,
+        "join": ("parcel",),
         "county": "Buncombe",
         "state": "NC",
         "where": "pin IS NOT NULL",
@@ -659,7 +663,8 @@ def _index_source(src: dict[str, Any], rows: list[dict[str, Any]]
     by_parcel: dict[str, dict] = {}
     by_addr: dict[str, dict] = {}
     can_parcel = "parcel" in src["join"] and src.get("parcel_field")
-    can_addr = "address" in src["join"] and src.get("addr_field")
+    can_addr = ("address" in src["join"] and src.get("addr_field")
+                and not src.get("addr_is_applicant"))
 
     for attrs in rows:
         rec = _build_record(src, attrs)
@@ -673,7 +678,10 @@ def _index_source(src: dict[str, Any], rows: list[dict[str, Any]]
                 if cur is None or rank > _rec_rank(cur):
                     by_parcel[pk] = rec
         if can_addr:
-            ak = _normalize_addr(_clean(attrs.get(src["addr_field"])))
+            _ad = _clean(attrs.get(src["addr_field"]))
+            # A record with no real house number ("Flat Creek Road", "near 2500") is not indexed
+            # by address: a road name alone matches every lot on the road.
+            ak = _normalize_addr(_ad) if addr_has_house_number(_ad) else ""
             if ak:
                 cur = by_addr.get(ak)
                 if cur is None or rank > _rec_rank(cur):
@@ -724,7 +732,12 @@ def _build_record(src: dict[str, Any], attrs: dict[str, Any]) -> Optional[dict[s
         "state": src["state"],
     }
     if src.get("addr_field"):
-        rec["matched_address"] = _clean(attrs.get(src["addr_field"]))
+        rec["applicant_address" if src.get("addr_is_applicant") else "matched_address"] = _clean(
+            attrs.get(src["addr_field"]))
+    if src.get("parcel_field"):
+        # the record's own parcel id, as published, so a match can be checked later
+        # (2026-12-23: 11 parcel-marked matches sat on a different parcel and could not be seen)
+        rec["record_parcel_id"] = _clean(attrs.get(src["parcel_field"]))
 
     if src["key"] == "buncombe_placards":
         rec["placard"] = (level or "").lower()
@@ -835,7 +848,9 @@ async def enrich_with_helene_damage(listings: list[Listing]) -> dict[str, int]:
                     best, best_via = rec, "parcel"
 
         # 2) Address join (only if parcel didn't hit)
-        if best is None and li.street_address:
+        # Both sides need a real house number (models.addr_has_house_number: a bare road name
+        # and a placeholder like "0 Hamilton Rd" do not count).
+        if best is None and addr_has_house_number(li.street_address):
             ak = _normalize_addr(li.street_address)
             if ak:
                 for src, rec in addr_idx.get(ak, ()):

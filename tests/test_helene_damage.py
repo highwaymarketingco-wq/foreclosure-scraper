@@ -447,3 +447,31 @@ def test_live_spartanburg_endpoint():
 
     n = asyncio.run(run())
     print(f"live Spartanburg Palmetto rows={n}")
+
+
+# ---------------------------------------------------------------- 2026-12-23 matcher rules
+def test_address_join_needs_a_real_house_number_on_both_sides(monkeypatch):
+    rows = [dict(_SPART_PALMETTO_ROWS[0], Parcel_ID="7-00-00-001.00", Address="HILLBROOK DR"),
+            dict(_SPART_PALMETTO_ROWS[0], Parcel_ID="7-00-00-002.00", Address="137 HILLBROOK DR")]
+    _patch(monkeypatch, {"spartanburg_palmetto": rows})
+    for addr in ("Hillbrook Drive", "0 Hillbrook Dr"):                # road name only; placeholder number
+        li = _lead(county="Spartanburg", state="SC", street_address=addr)
+        assert asyncio.run(mod.enrich_with_helene_damage([li]))["matched"] == 0 and "storm_damage" not in li.raw
+    li = _lead(county="Spartanburg", state="SC", street_address="139 Hillbrook Dr")   # a different number
+    assert asyncio.run(mod.enrich_with_helene_damage([li]))["matched"] == 0
+    li = _lead(county="Spartanburg", state="SC", street_address="137 Hillbrook Drive")
+    assert asyncio.run(mod.enrich_with_helene_damage([li]))["matched_address"] == 1
+    assert li.raw["storm_damage"]["record_parcel_id"] == "7-00-00-002.00"
+
+
+def test_the_debris_list_never_joins_by_address_and_its_address_is_not_a_situs(monkeypatch):
+    rows = [{"pin": "0605073289", "Address": "398 SUGAR HOLLOW RD", "What_Service_are_you_Requesting": "Demo",
+             "Was_this_Property_Residential_o": "Residential", "Status": "Inspection Completed", "Zipcode": "28730"}]
+    _patch(monkeypatch, {"buncombe_ppdr": rows})
+    li = _lead(county="Buncombe", state="NC", street_address="398 Sugar Hollow Rd")
+    assert asyncio.run(mod.enrich_with_helene_damage([li]))["matched"] == 0
+    li = _lead(county="Buncombe", state="NC", parcel_id="060507328900000")           # trailing 00000 ignored
+    assert asyncio.run(mod.enrich_with_helene_damage([li]))["matched_parcel"] == 1
+    sd = li.raw["storm_damage"]
+    assert "matched_address" not in sd and sd["applicant_address"] == "398 SUGAR HOLLOW RD"
+    assert sd["record_parcel_id"] == "0605073289"
