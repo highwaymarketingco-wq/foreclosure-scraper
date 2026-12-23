@@ -170,10 +170,56 @@ def drop_withheld(patches: dict, lookup) -> tuple[dict, Counter]:
     return out, dropped
 
 
+def board_rows_for_key(docs: Path):
+    """lookup(dedupe_key) -> this machine's rows with that key, as dicts with the address fields
+    (street_address, city, zip_code, state). Nothing on a board that is not database-routed."""
+    from foreclosure_scraper import board_db
+    if not board_db.routes(docs):
+        return lambda key: []
+    conn = board_db.connect()
+
+    def lookup(key: str) -> list:
+        return [json.loads(doc) for (doc,) in conn.execute("SELECT doc FROM listings WHERE dedupe_key=?", (key,))]
+    return lookup
+
+
+def recompute_absentee(patches: dict, row_lookup) -> tuple[dict, Counter]:
+    """`patches` with the absentee flag of every incoming raw.owner_mailing block recomputed by
+    the current rule (absentee_rule.absentee_reason), from the block's own situs and mailing and
+    this machine's row for the city, zip, state and fallback street address.
+
+    A VM computed its flag with whatever code it ran when it exported the patch; replaying that
+    flag put a stale answer back over a corrected one (65 rows, 2026-12-23). The flag is a
+    function of the block, so the receiving side decides it. Returns (patches, how many flags
+    were changed, by 'old -> new'). A block with no mailing, or a bare string, passes unchanged."""
+    from foreclosure_scraper.absentee_rule import absentee_reason
+    out: dict = {}
+    changed: Counter = Counter()
+    for key, upd in patches.items():
+        raw = upd.get("raw") if isinstance(upd, dict) else None
+        om = raw.get("owner_mailing") if isinstance(raw, dict) else None
+        if not isinstance(om, dict) or not om.get("mailing"):
+            out[key] = upd
+            continue
+        rows = row_lookup(key)
+        row = rows[0] if rows else {}
+        new, why = absentee_reason(om.get("situs") or row.get("street_address") or upd.get("street_address"),
+                                   om.get("mailing"), row.get("city") or upd.get("city"),
+                                   row.get("zip_code") or upd.get("zip_code"), row.get("state") or upd.get("state"))
+        old = om.get("absentee")
+        if new is not (old if old in (True, False) else None):
+            changed[f"{old} -> {new}"] += 1
+        out[key] = {**upd, "raw": {**raw, "owner_mailing": {**om, "absentee": new, "absentee_reason": why}}}
+    return out, changed
+
+
 def apply_export(payload: dict, docs: Path, source_name: str) -> dict:
     patches, dropped = drop_withheld(payload.get("patches") or {}, board_raws_for_key(docs))
     if dropped:
         print(f"  {source_name}: withheld fields dropped from the VM patch: {dict(dropped)}")
+    patches, changed = recompute_absentee(patches, board_rows_for_key(docs))
+    if changed:
+        print(f"  {source_name}: absentee flag recomputed on incoming owner_mailing blocks: {dict(changed)}")
     summary = dict(payload.get("summary") or {})
     summary["vm_patch_sync_source"] = source_name
     summary["vm_patch_sync_host"] = payload.get("host")
