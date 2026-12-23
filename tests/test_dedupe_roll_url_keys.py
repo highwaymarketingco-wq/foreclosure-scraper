@@ -99,7 +99,8 @@ def test_url_key_conflict_reads_dicts_and_listings():
     assert D.url_key_conflict(a, {"county": "Beaufort", "owner_name": "OWNER A"}) == "url_county"
     assert D.url_key_conflict(a, roll_row("1", "OWNER B", county="Madison")) == "url_owner"
     assert D.url_key_conflict(a, {"county": "madison", "owner_name": "owner a"}) is None
-    assert D.url_key_conflict(a, {"county": "Madison", "owner_name": None}) is None
+    # an owner missing on one side is not agreement (2026-12-23: fail closed)
+    assert D.url_key_conflict(a, {"county": "Madison", "owner_name": None}) == "url_unnamed"
 
 
 def test_a_docket_and_its_rescrape_on_one_docket_url_still_fold():

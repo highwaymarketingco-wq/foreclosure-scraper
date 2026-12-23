@@ -136,9 +136,9 @@ def test_real_run_patches_only_rows_enrich_actually_changed(monkeypatch, tmp_pat
 
 def test_dedupe_key_collision_drops_both_from_the_patch(monkeypatch, tmp_path):
     # Same parcel_id (and therefore same dedupe_key) from two different sources.
-    a = _sc_entity_row("SAME-PARCEL", source_url="https://example.test/a")
+    a = _sc_entity_row("7770001", source_url="https://example.test/a")
     a["source"] = "sc_counties.source_a"
-    b = _sc_entity_row("SAME-PARCEL", source_url="https://example.test/b")
+    b = _sc_entity_row("7770001", source_url="https://example.test/b")
     b["source"] = "sc_counties.source_b"
     monkeypatch.setattr(R, "iter_board_rows", lambda path: iter([a, b]))
     monkeypatch.setattr(sys, "argv", ["run_sc_sos_entity.py"])

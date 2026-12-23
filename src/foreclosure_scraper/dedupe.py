@@ -11,6 +11,7 @@ import structlog
 from rapidfuzz import fuzz
 
 from .models import Listing
+from .models import addr_has_house_number
 from .validation import _PARCEL_BAD_PATTERNS
 
 log = structlog.get_logger()
@@ -163,13 +164,16 @@ def _strong_sigs(li: Listing) -> set:
     cn = (li.case_number or "").strip()
     if cn and a:                            # require a real case# AND a real address
         out.add(("c", cn, (li.county or ""), a))
-    if a and z:
+    # An address signature needs a house number (models.addr_has_house_number): a bare road
+    # name is every lot on the road, and matched 752 vacant-lot rows to about 15,500 others.
+    numbered = addr_has_house_number(a)
+    if a and z and numbered:
         out.add(("a", a, z))
     # Canonical street + county + state — merges the SAME street address across sources even when
     # one copy lacks a zip or jams the city into the street field (the '19 Gosnell Ave' dup class).
     cs = _canon_street(a)
     cty = re.sub(r"[^a-z0-9]", "", (li.county or "").lower())
-    if cs and cty and st:
+    if cs and cty and st and numbered:
         out.add(("s", cs, cty, st))
     return out
 
@@ -487,6 +491,16 @@ def url_key_conflict(a, b) -> Optional[str]:
     oa, ob = _owner_key(_get(a, "owner_name")), _owner_key(_get(b, "owner_name"))
     if oa and ob and oa != ob:
         return "url_owner"
+    # Fail closed (2026-12-23). A side with no owner used to pass, so one PTS Cloud row with a
+    # blank owner matched every other row of the roll URL and one Guilford tax record was copied
+    # onto 11,029 rows of seven counties. With an owner missing, the rows are one record only
+    # when a naming field (case number, party) is present on both sides and equal.
+    if not (oa and ob):
+        for f in _URL_NAMING_FIELDS:
+            va, vb = _owner_key(_get(a, f)), _owner_key(_get(b, f))
+            if va and vb and va == vb:
+                return None
+        return "url_unnamed"
     return None
 
 
@@ -498,6 +512,17 @@ _URL_RECORD_FIELDS = ("source", "listing_type", "city", "state", "zip_code", "co
                       "opening_bid", "judgment_amount", "legal_description")
 #: Fields that NAME a record (beside the owner and the source id): a docket's case number or party.
 _URL_NAMING_FIELDS = ("case_number", "defendant", "plaintiff")
+
+
+def url_same_record(a, b) -> bool:
+    """Two rows of one URL with nothing naming them are the same record only when every
+    as-scraped field agrees: the record fields, the street, the legal description and the
+    description text."""
+    def norm(v):
+        v = getattr(v, "value", v)
+        return str(v if v is not None else "").strip().lower()
+    fields = _URL_RECORD_FIELDS + ("street_address", "description")
+    return all(norm(_get(a, f)) == norm(_get(b, f)) for f in fields)
 
 
 def url_bucket_key(key: str, li) -> str:
@@ -644,6 +669,21 @@ def overlap_conflict(cand, row, sig) -> Optional[str]:
     cannot disagree with each other or with dedupe()'s merge: on parcel or address evidence, two
     DIFFERENT real house numbers are two properties (identity_conflict's 'house_number'), e.g. two
     houses a county bills under one map number. `cand` / `row`: a Listing or a board row dict."""
+    # ('rk', 'row:<fingerprint>') is the same kind of evidence: a hash of the as-scraped identity
+    # fields, which leaves out the owner and the description.
+    if overlap_evidence(sig) == URL or (isinstance(sig, tuple) and len(sig) > 1 and sig[0] == "rk"
+                                         and str(sig[1]).startswith("row:")):
+        # A URL is the same record only when the rows say so (url_key_conflict): one roll page
+        # is the URL of every row of the roll, so a bare URL match discarded each new record of
+        # the roll as "already on the board". With no owner or party on either side, the rows
+        # are one record only when every as-scraped field agrees (a re-scrape of the same row).
+        try:
+            why = url_key_conflict(cand, row)
+            if why == "url_unnamed" and url_same_record(cand, row):
+                return None
+            return why
+        except Exception:  # noqa: BLE001
+            return None
     if overlap_evidence(sig) not in (ADDRESS, PARCEL):
         return None
     try:

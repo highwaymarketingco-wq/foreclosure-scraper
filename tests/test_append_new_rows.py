@@ -92,7 +92,10 @@ def test_dedupe_falls_back_to_dedupe_key_url_match_when_no_strong_signature_exis
     seed = [_lead(0, parcel_id=None, case_number=None, street_address=None,
                   source_url="https://example.test/shared-notice")]
     wa.write_artifact(seed, {"notes": "seed"}, docs_dir=docs)
-    dup = _lead(1, parcel_id=None, case_number=None, street_address=None,
+    # the same source's re-scrape of the same row (2026-12-23: a shared URL alone is no longer
+    # a match, since one roll page is the URL of every row of the roll; with no owner or party
+    # the rows must agree on every as-scraped field)
+    dup = _lead(2, parcel_id=None, case_number=None, street_address=None,
                source_url="https://example.test/shared-notice")
     stats = wa.append_new_rows([dup], {"notes": "t"}, docs_dir=docs)
     assert stats["added"] == 0

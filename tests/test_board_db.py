@@ -136,8 +136,8 @@ _SHARED_KEY_CASES = {
     "url_shared": (dict(street_address=None, source_url="https://bcpwa.ncptscloud.com/"),
                    "url:https://bcpwa.ncptscloud.com/", True),
     # Greenville 2026-12-15: a bare highway name, no zip, shared by distinct properties.
-    "addr_county_wide": (dict(street_address="Hwy 276", zip_code=None, state="SC",
-                              county="Greenville"), "addr:hwy 276|SC:greenville", True),
+    "addr_county_wide": (dict(street_address="12 Hwy 276", zip_code=None, state="SC",
+                              county="Greenville"), "addr:12 hwy 276|SC:greenville", True),
     # Zip-qualified addr: shared by two rows is the same property: patch both, flag duplicate.
     "addr_with_zip": (dict(street_address="7 Shared St"), "addr:7 shared st|28052", False),
     # Orangeburg: a digits-only instrument number reused across unrelated liens.

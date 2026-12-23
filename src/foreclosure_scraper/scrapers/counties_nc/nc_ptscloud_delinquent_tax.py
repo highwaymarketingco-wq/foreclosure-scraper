@@ -39,7 +39,7 @@ import structlog
 from ...base_scraper import BaseScraper
 from ...layer_guard import LayerHarvest
 from ...http_client import client
-from ...models import Listing, ListingType, PropertyKind
+from ...models import Listing, ListingType, PropertyKind, record_url
 from ...tax_calendar import completed_delinquent_years, levy_year, levy_year_is_delinquent
 from ..counties_generic.multi_year_delinquent_tax import _longest_run, _trend
 
@@ -498,7 +498,10 @@ def _parse_csv(text: str, county: str, state: str, tenant: str) -> list[Listing]
             multi_year_block["parcel_key"] = parcel
         out.append(Listing(
             source="counties_nc.nc_ptscloud_delinquent_tax",
-            source_url=f"{BASE}/",
+            # One page serves every record: name the record in the URL (county + the roll's own
+            # parcel number, else its bill number) so a row whose parcel_id validation nulls
+            # never shares the bare-page key with the rest of the roll (models.record_url).
+            source_url=record_url(f"{BASE}/", county, parcel or (r.get("BILL_NUMBER") or "").strip()),
             listing_type=ListingType.TAX_LIEN,
             property_kind=PropertyKind.UNKNOWN,
             state=state,

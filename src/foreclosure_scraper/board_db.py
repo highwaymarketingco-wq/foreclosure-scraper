@@ -731,7 +731,8 @@ def _append_custom_sigs(new_listings: list, sig_fn, sig_fields: tuple[str, ...])
             "skipped_by_source": dict(skipped_by_source), "total_after": total}
 
 
-def patch_existing_rows(patches: dict[str, dict], summary: dict) -> dict:
+def patch_existing_rows(patches: dict[str, dict], summary: dict, *,
+                        allow_wide_keys: frozenset | set = frozenset()) -> dict:
     """web_artifact.patch_existing_rows() against the database. `patches` maps a row's
     dedupe_key() to its field updates; `raw` is merged (dict.update), other fields are set.
     A weak-identity key (url:, county-wide addr:, digits-only case:) matching more than one
@@ -745,10 +746,17 @@ def patch_existing_rows(patches: dict[str, dict], summary: dict) -> dict:
     with closing(conn):
         shared = _Shared(conn)
         with write_txn(conn):
-            from .web_artifact import _is_weak_identity_key
+            from .web_artifact import PATCH_MAX_ROWS_PER_KEY, _is_weak_identity_key
+
+            def _rows(k):
+                return conn.execute("SELECT count(*) FROM listings WHERE dedupe_key=?",
+                                    (k,)).fetchone()[0]
+            # a weak key naming 2+ rows, or a key of ANY form naming more rows than the cap
+            # (a placeholder case number with letters), is refused: same rule as the files
             unsafe = sorted(
-                k for k in patches if _is_weak_identity_key(k) and conn.execute(
-                    "SELECT count(*) FROM listings WHERE dedupe_key=?", (k,)).fetchone()[0] > 1)
+                k for k in patches
+                if (_is_weak_identity_key(k) and _rows(k) > 1)
+                or (k not in allow_wide_keys and _rows(k) > PATCH_MAX_ROWS_PER_KEY))
             pending = {k: v for k, v in patches.items() if k not in unsafe}
             if not pending:
                 return {**empty, "unsafe_identity_skipped": unsafe}
