@@ -21,6 +21,14 @@ SAME_HOUSE = [  # (situs, mailing, property city, property zip)
     ("154 OSCAR LN A", "154 A OSCAR LN PICKENS SC 29671", None, None),
     ("1041 WEST CIR, GASTONIA, NC 28054", "1041 WEST CIRCLE", "Gastonia", None),
     ("61 HARWOOD RD", "61 HARWOOD RD BARNARDSVILLE NC 28709", None, None),
+    ("165 MILFORD CT", "165 MILFORD DR GREER SC 29651", None, None),                    # suffix conflict: same house
+    ("283 WILLOW BREEZE LN", "283 WILLOW BREEZE DR, LYMAN SC, 29365", "Lyman", "29365"),
+    ("3357 DOWLING RD", "3357 DOWLING ST CHARLESTON SC 29405-7534", "NORTH CHARLESTON", None),
+    ("601 CLEVELAND ST", "601 CLEVELAND ST 2E GREENVILLE SC 29601", None, None),        # unit after the street
+    ("840 PECAN TREE LN", "840 PECAN TREE LN FORT MILL SC 298715", None, None),         # malformed zip
+    ("5068 FIELDS RD", "5068 FIELDS RD MEGGETT SC 29449-6127", "HOLLYWOOD", None),      # one place name differs
+    ("2865 RANGER DR", "2865 RANGER DR N CHARLESTON SC 29405", "NORTH CHARLESTON", None),
+    ("4345 PERNA LN", "4345 PERNA LN PO BOX 211 IRON STATION NC 28080-0211", None, None),  # street line plus a box
     ("1065 LOCKMAN LN", "C/O ELIZABETH GARRISON 1065 LOCKMAN LANE LINCOLNTON NC 28092", None, None),
     ("20891 S NC HWY 109", "20891 S NC HWY 109 DENTON NC 27239", None, None),
     ("617 37TH AVE N", "617 37TH AVE N MYRTLE BEACH SC 29577", None, None),
@@ -44,11 +52,10 @@ UNKNOWN = [
     ("OLD UNION MILLS RD", "150 OLD UNION MILLS RD UNION MILLS NC 28167", None, None),
     ("123 MAIN ST", "PO BOX 42 SHELBY NC 28150", "Shelby", "28150"),                    # PO box
     ("123 MAIN ST", "P.O. Box 42, Shelby NC", None, None),
-    ("283 WILLOW BREEZE LN", "283 WILLOW BREEZE DR, LYMAN SC, 29365", "Lyman", "29365"),  # suffix conflict
+    ("SC", "PO BOX 323 BONNEAU, SC 29431", None, None),                                 # no property address at all
     ("100 OAK", "100 OAK HILL RD CHARLOTTE NC 28202", None, None),
     ("123 MAIN ST", None, None, None),
     (None, "456 Oak Ave, Charlotte NC 28202", None, None),
-    ("123 MAIN ST", "123 MAIN ST SHELBY NC 28150", "Kings Mountain", None),            # city differs, no zip to settle
 ]
 
 

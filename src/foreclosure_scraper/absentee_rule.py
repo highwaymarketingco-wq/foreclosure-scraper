@@ -18,12 +18,8 @@ from __future__ import annotations
 import re
 from typing import Optional
 
-_SUFFIX = {"STREET": "ST", "ROAD": "RD", "AVENUE": "AVE", "AV": "AVE", "DRIVE": "DR", "LANE": "LN",
-           "COURT": "CT", "PLACE": "PL", "CIRCLE": "CIR", "TERRACE": "TER", "TRAIL": "TRL", "TR": "TRL",
-           "BOULEVARD": "BLVD", "HIGHWAY": "HWY", "HY": "HWY", "PARKWAY": "PKWY", "PKY": "PKWY",
-           "EXTENSION": "EXT", "COVE": "CV", "HEIGHTS": "HTS", "POINT": "PT", "CROSSING": "XING",
-           "SQUARE": "SQ", "TRACE": "TRCE", "ALLEY": "ALY"}
-_SUFFIXES = frozenset(_SUFFIX.values()) | {"WAY", "LOOP", "RUN"}
+from .situs_match import _SUFFIX, _SUFFIXES  # one suffix table for every same-house test
+
 _DIR = {"NORTH": "N", "SOUTH": "S", "EAST": "E", "WEST": "W", "N": "N", "S": "S", "E": "E", "W": "W",
         "NE": "NE", "NW": "NW", "SE": "SE", "SW": "SW"}
 _PO_BOX = re.compile(r"\b(?:P\s*\.?\s*O\s*\.?\s*(?:BOX|DRAWER)|POST OFFICE BOX|PMB)\b|^\s*BOX\s+\d", re.I)
@@ -100,6 +96,13 @@ def absentee_reason(prop_addr, mailing, city=None, zip_code=None, state=None) ->
     if not prop_addr or not mailing:
         return None, "no mailing or no property address"
     zd, cd = _zip_and_city_differ(mailing, city, zip_code)
+    p = _parse(prop_addr, cut_city=True)
+    if _PO_BOX.search(str(mailing)) and p is not None:
+        # '4345 PERNA LN PO BOX 211 IRON STATION NC': a street line with a box tacked on is read
+        # as the street line. A mailing that is only a box stays a box.
+        rest = re.sub(r"(?:P\s*\.?\s*O\s*\.?\s*(?:BOX|DRAWER)|POST OFFICE BOX|PMB)\s*#?\s*\w+", " ", str(mailing), flags=re.I)
+        if any(t.isdigit() and str(int(t)) == p[0] for t in _tokens(_ZIP.sub(" ", rest))):
+            mailing = rest
     if _PO_BOX.search(str(mailing)):
         # A box says nothing about where the owner lives, unless it sits in another city AND
         # another zip than the property (both known): then the owner collects mail elsewhere.
@@ -108,8 +111,7 @@ def absentee_reason(prop_addr, mailing, city=None, zip_code=None, state=None) ->
         ms = mail_state_of(mailing)
         if state and ms and ms != str(state).upper()[:2]:
             return True, "PO box in another state"
-        return None, "PO box"
-    p = _parse(prop_addr, cut_city=True)
+        return None, ("PO box" if p is not None else "PO box, and the property has no real house number")
     m = None
     if p is not None:
         # The street line can follow a name ('C/O E GARRISON 1065 LOCKMAN LANE ...', 'BEDROCK LAND
@@ -135,8 +137,10 @@ def absentee_reason(prop_addr, mailing, city=None, zip_code=None, state=None) ->
     if mname[:len(pname)] != pname:
         return True, "street name differs"
     extra = mname[len(pname):]
-    if p[2] and m[2] and p[2] != m[2] and not extra:
-        return None, "same number and street name, suffix conflicts"
+    # Same number and same whole street name with a different suffix ('165 MILFORD CT' against
+    # '165 MILFORD DR GREER') is the same house written sloppily (owner decision 2026-12-23):
+    # the suffix alone never makes an owner absentee. situs_match.same_street_address stays
+    # strict on the suffix, because it CONFIRMS a join; this test only clears a flag.
     if p[2] and extra:
         return True, "street name differs"          # 'OAK ST' against 'OAK HILL ...'
     if extra and m[2] and not p[2]:
@@ -148,13 +152,16 @@ def absentee_reason(prop_addr, mailing, city=None, zip_code=None, state=None) ->
     if zd is None and cd is None:
         # the property gives neither: not absentee when what follows the street is only a
         # city, state and zip (no second address on the line)
-        tail_text = _ZIP.sub("", " ".join(extra + m[3]))
-        if re.search(r"\d", tail_text):
-            return None, "same street line, then a second address"
-        return False, "same street line, then only a city, state and zip"
+        # A unit number or a malformed zip after the street ('601 CLEVELAND ST 2E GREENVILLE SC
+        # 29601', '... FORT MILL SC 298715') does not make it another address.
+        return False, "same street line, then only a unit, city, state and zip"
     if zd and cd:
         return True, "same street line in another city and zip"
-    return None, "same street line; one of city or zip differs and the other is missing"
+    # Number and street match exactly; at most ONE of city / zip is present on the property and
+    # conflicts, never both (both conflicting returned absentee above). One conflicting place
+    # name is a neighbouring postal name for the same house ('5068 FIELDS RD', property city
+    # HOLLYWOOD, mailing '... MEGGETT SC 29449'): not absentee.
+    return False, "same street line; only one of city or zip to compare, and it differs"
 
 
 def absentee_decision(prop_addr, mailing, city=None, zip_code=None, state=None) -> Optional[bool]:
