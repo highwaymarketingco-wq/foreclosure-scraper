@@ -28,7 +28,11 @@ _ZIP = re.compile(r"\b(\d{5})(?:-?\d{4})?\b")
 # Spellings that differ between a tax roll's situs and its mailing line for the same street.
 # Local to this test (it only clears a flag); situs_match confirms joins and stays strict.
 _ALIAS = {"LP": "LOOP", "HL": "HILL", "RDG": "RIDGE", "MT": "MOUNT", "HBR": "HARBOR", "HARBOUR": "HARBOR",
-          "GLN": "GLEN", "HGTS": "HTS"}
+          "GLN": "GLEN", "HGTS": "HTS", "TRC": "TRACE", "VW": "VIEW", "HOLW": "HOLLOW",
+          # misspelled suffixes seen on tax-roll mailing lines
+          "TERR": "TER", "TERACE": "TER", "TRAL": "TRL", "TRIL": "TRL", "TRIAL": "TRL",
+          "CIRLCE": "CIR", "CIRLCLE": "CIR", "RDD": "RD", "BLVDD": "BLVD", "LNNN": "LN",
+          "RDE": "RD", "RDX": "RD", "CTE": "CT", "DRIVEN": "DR", "WAYN": "WAY"}
 # A 7-digit account or parcel number some rolls glue to the end of the situs ('609 HAMPTON ST3023304').
 _ACCOUNT_TAIL = re.compile(r"(?<=[A-Za-z])\s*\d{7}\s*$")
 _TRUNCATED_LEN = range(13, 17)      # qpaybill and similar rolls cut the situs at about 15 characters
@@ -106,17 +110,41 @@ def _house_index(mt: list[str], num: str) -> Optional[int]:
     return None
 
 
-def _same_street_longer(p, after_number: list[str]) -> Optional[tuple]:
+def _after_spaced_name(prop_addr, suffix: Optional[str], after_number: list[str]) -> Optional[list[str]]:
+    """The mailing words after the property's street name when the two spell the same letters
+    with different spacing ('F M' / 'FM', 'OAKTRACE' / 'OAK TRACE'). Compared on the words as
+    written: _canon rewrites 'TRACE' to 'TRCE', which a joined 'OAKTRACE' never is."""
+    line = _UNIT.sub("", " " + _ACCOUNT_TAIL.sub("", str(prop_addr)).upper().split(",")[0])
+    name = _tokens(line)[1:]
+    if suffix:
+        end = next((i for i in range(len(name) - 1, 0, -1) if _canon(name[:i + 1])[-1] == suffix), None)
+        if end is None:
+            return None
+        name = name[:end]
+    # all words first ('W D' / 'WD'), then without directionals ('N OAKTRACE' / 'OAK TRACE')
+    for drop in (frozenset(), _DIR):
+        want = "".join(w for w in name if w not in drop)
+        words = [w for w in after_number if w not in drop]
+        j = next((n for n in range(1, len(words) + 1) if "".join(words[:n]) == want), None)
+        if want and j is not None:
+            # canon from the last name word, so a following 'CR' is still read as a circle
+            return [w for w in _canon(words[j - 1:])[1:] if w not in _DIR and not (len(w) == 1 and w.isalpha())]
+    return None
+
+
+def _same_street_longer(p, prop_addr, after_number: list[str]) -> Optional[tuple]:
     """The mailing's parse when it holds the WHOLE property street and then more: a second
     suffix ('CHURCH ST' / 'CHURCH ST EXT', 'RIVER CROSSING' / 'RIVER CROSSING RD', 'LIBERTY ST' /
     'LIBERTY ST ST MATTHEWS') or the same letters spaced differently ('PINETREE' / 'PINE TREE')."""
     num, pname, suffix, _ = p
-    words = [w for w in _canon(after_number) if w not in _DIR and not (len(w) == 1 and w.isalpha())]
-    want = "".join(pname)
-    j = next((n for n in range(1, len(words) + 1) if "".join(words[:n]) == want), None)
-    if j is None:
-        return None
-    rest = words[j:]
+    rest = _after_spaced_name(prop_addr, suffix, after_number)
+    if rest is None:
+        words = [w for w in _canon(after_number) if w not in _DIR and not (len(w) == 1 and w.isalpha())]
+        want = "".join(pname)
+        j = next((n for n in range(1, len(words) + 1) if "".join(words[:n]) == want), None)
+        if j is None:
+            return None
+        rest = words[j:]
     if suffix:
         if not rest or rest[0] != suffix:
             return None
@@ -143,9 +171,11 @@ def _cut_off_situs(prop_addr, num: str, from_number: list[str]) -> Optional[tupl
     n = len(a)
     if n < 2 or len(b) < n or _canon(a[:-1]) != _canon(b[:n - 1]):
         return None
+    # a whole suffix is not a cut word: 'MILLER ST' is not the start of 'MILLER STATION RD'
+    if a[-1] in _SUFFIXES or a[-1] in _SUFFIX or a[-1] in _ALIAS:
+        return None
     if len(a[-1]) < 2 or not b[n - 1].startswith(a[-1]) or _canon(a)[-1:] == _canon(b[:n])[-1:]:
         return None          # 'ST' / 'STREET' is one word spelled two ways, not a cut
-        return None
     name = _canon(b[:n])
     return (num, name, None, b[n:])
 
@@ -243,7 +273,7 @@ def absentee_reason(prop_addr, mailing, city=None, zip_code=None, state=None) ->
         if cut is not None:
             p, m = (p[0], cut[1], None, []), cut
         elif m is None or m[1][:len(p[1])] != p[1] or (p[2] and m[1] != p[1]):
-            m = _same_street_longer(p, from_number[1:]) or m
+            m = _same_street_longer(p, prop_addr, from_number[1:]) or m
             if m is not None and "".join(m[1]) == "".join(p[1]):
                 p = (p[0], m[1], p[2], p[3])
     if p is None:
@@ -255,6 +285,12 @@ def absentee_reason(prop_addr, mailing, city=None, zip_code=None, state=None) ->
         return None, "property has no real house number"
     if m is None:
         return None, "mailing street line cannot be read"
+    # 'RDG' written after the whole street name is a suffix that differs ('102 SALUDA RD' /
+    # '102 SALUDA RDG GREENVILLE'), and a suffix alone never makes an owner absentee. 'RDG RD'
+    # parses with RD as its suffix and does not come here.
+    n = len(p[1])
+    if p[2] and not m[2] and m[1][:n] == p[1] and m[1][n:n + 1] == ["RIDGE"] and "RDG" in _tokens(mailing):
+        m = (m[0], p[1], "RDG", m[1][n + 1:] + m[3])
     pname, mname = p[1], m[1]
     # the mailing has no cut after a suffix-less street, so its name runs on into the city:
     # the property's name must be the START of it

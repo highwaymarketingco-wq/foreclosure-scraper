@@ -30,6 +30,25 @@ SAME = [
     ("233 OTTERVIEW LOOP LP", "233 OTTERVIEW LOOP", None, None),
     ("7125 MAPLE RUN CR", "7125 MAPLE RUN CR 28215 QUILLON NC 28215", "Quillon", "28215"),
     ("778 CAMP ST", "778 CAMP ST, QUILLON SC, 29303", "Elsewhere Gardens", "33418"),
+    # suffix spellings the two lines do not share
+    ("1432 TOLLIVER TRC", "1432 TOLLIVER TRACE QUILLON SC 29732", None, None),
+    ("405 CYPRESS VW", "405 CYPRESS VIEW, QUILLON SC, 29307", "Quillon", "29307"),
+    ("221 HARGROVE HOLW", "221 HARGROVE HOLLOW QUILLON SC 29607", None, None),
+    # joined words that hold a suffix, either side
+    ("30 OAKTRACE DR", "30 OAK TRACE DR QUILLON NC 27524-7309", None, None),
+    ("11175 WATER TRACE DR", "11175 WATERTRACE DR QUILLON SC 29708", None, None),
+    ("30 N OAKTRACE DR", "30 OAK TRACE DR QUILLON NC 27524", None, None),
+    # single letters apart or together
+    ("2851 F M TOLLIVER RD", "2851 FM TOLLIVER RD QUILLON SC 29745", None, None),
+    ("2851 FM TOLLIVER RD", "2851 F M TOLLIVER RD QUILLON SC 29745", None, None),
+    ("2851 W D TOLLIVER RD", "2851 WD TOLLIVER RD QUILLON SC 29745", None, None),
+    # misspelled suffixes
+    ("3713 TOLLIVER TER", "3713 TOLLIVER TERR QUILLON SC 29505", None, None),
+    ("726 TOLLIVER CIR", "726 TOLLIVER CIRLCE QUILLON SC 29708", None, None),
+    ("2920 TOLLIVER RD", "2920 TOLLIVER RDE QUILLON SC 29150", None, None),
+    # 'RDG' in place of the suffix: the suffix alone differs
+    ("102 TOLLIVER RD", "102 TOLLIVER RDG QUILLON SC 29611", None, None),
+    ("31 W HARGROVE RD", "31 HARGROVE RDG QUILLON SC 29609", None, None),
 ]
 DIFFERENT = [
     ("477 PEMBERLY MIL", "479 PEMBERLY MILL RD QUILLON SC 29678", None, None),     # house number
@@ -38,6 +57,12 @@ DIFFERENT = [
     ("12 OAK", "12 OAKMONT DR QUILLON NC 28150", None, None),                      # too short to be a cut-off
     ("3 MAPLE ST", "1122-3 MAPLE ST QUILLON NC 28073", None, None),
     ("477 PEMBERLY MIL", "477 PEMBERLY MILL RD ATLANTA GA 30301", "Quillon", "29678"),
+    # a whole suffix at the end of a 13-16 character situs is not a cut-off word
+    ("1200 MILLER ST", "1200 MILLER STATION RD QUILLON SC 29678", None, None),
+    ("102 TOLLIVER RD", "102 TOLLIVER RDG RD QUILLON SC 29611", None, None),
+    # the spacing join must not forgive another street
+    ("30 OAKTRACE DR", "30 OAK TRAIL DR QUILLON NC 27524", None, None),
+    ("2851 F M TOLLIVER RD", "2851 FM PEMBERLY RD QUILLON SC 29745", None, None),
 ]
 
 
