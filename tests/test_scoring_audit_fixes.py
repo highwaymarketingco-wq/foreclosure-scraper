@@ -27,7 +27,8 @@ from foreclosure_scraper.models import Listing, ListingType as LT
 
 NOPE = Path("/nonexistent/listings.json")        # score_board must never read the real board
 TODAY = date(2026, 9, 21)
-MAIL = {"mailing": "1 Main St, Elsewhere TX", "absentee": True, "out_of_state": False}
+# situs with a real house number: without one the absentee flag is unknown (2026-12-23)
+MAIL = {"mailing": "1 Main St, Elsewhere TX", "absentee": True, "out_of_state": False, "situs": "12 Oak St"}
 EQ = {"pct": 0.5, "value": 100000, "payoff_source": "recorded_deed_of_trust", "confidence": "high"}
 EQ_EST = {"pct": 0.4, "value": 60000, "payoff_source": "assessed_value_estimate", "confidence": "low"}
 CLEAN_TITLE = {"kind": "senior_lien_foreclosure", "surviving_senior_debt": False}
@@ -1044,7 +1045,7 @@ def test_f14_fullmer_reads_a_bare_string_mailing_without_crashing():
 # ===========================================================================
 # F16. WARM on absentee plus any 8-point attribute
 # ===========================================================================
-_ABS = {"mailing": "x", "absentee": True, "out_of_state": True}
+_ABS = {"mailing": "x", "absentee": True, "out_of_state": True, "situs": "12 Oak St"}
 
 
 def test_f16_absentee_plus_an_8_point_attribute_is_no_longer_warm():

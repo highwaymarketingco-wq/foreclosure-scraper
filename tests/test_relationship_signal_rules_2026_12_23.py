@@ -54,3 +54,43 @@ def test_a_divorce_party_with_a_different_suffix_is_not_the_owner():
     ds = _score_group([row("BYRD ROBERT K")], {}, TODAY)
     assert "divorce" not in ds["signals"] and dsm.DIVORCE_HELD_SUFFIX in ds["held_signals"]
     assert "divorce" in _score_group([row("BYRD ROBERT K JR")], {}, TODAY)["signals"]
+
+
+# ---------------------------------------------------------------- absentee needs a real house number
+def _abs_row(address, *, situs=None, mailing="12 OAK ST RALEIGH NC 27601", out_of_state=False, gis=None):
+    om = {"mailing": mailing, "absentee": True, "out_of_state": out_of_state}
+    if situs is not None:
+        om["situs"] = situs
+    raw = {"owner_mailing": om}
+    if gis:
+        raw["gis"] = gis
+    return Listing(source="test", source_url="http://x", listing_type=ListingType.DISTRESSED, state="NC",
+                   county="Burke", parcel_id="000-00-00-009", street_address=address, owner_name="DOE JOHN Q",
+                   raw=raw)
+
+
+def test_absentee_is_unknown_when_the_situs_has_a_zero_house_number():
+    ds = _score_group([_abs_row("0 Pine Mountain Dr")], {}, TODAY)
+    assert ds["absentee"] is False and ds["absentee_unknown"] == dsm.ABSENTEE_UNKNOWN_NO_HOUSE_NUMBER
+
+
+def test_absentee_is_unknown_when_there_is_no_situs_at_all():
+    ds = _score_group([_abs_row(None)], {}, TODAY)
+    assert ds["absentee"] is False and ds["absentee_unknown"] == dsm.ABSENTEE_UNKNOWN_NO_HOUSE_NUMBER
+    ds = _score_group([_abs_row("Mount Vernon Church Rd")], {}, TODAY)          # a bare road name
+    assert ds["absentee"] is False
+
+
+def test_absentee_stands_with_a_real_house_number_and_the_stored_situs_is_read_first():
+    ds = _score_group([_abs_row("1640 Falls Rd NW")], {}, TODAY)
+    assert ds["absentee"] is True and "absentee_unknown" not in ds
+    # the situs stored with the mailing wins over the row's own address; then the GIS situs
+    assert _score_group([_abs_row("1640 Falls Rd NW", situs="0 Falls Rd")], {}, TODAY)["absentee"] is False
+    assert _score_group([_abs_row("0 Falls Rd", gis={"situs": "1640 Falls Rd NW"})], {}, TODAY)["absentee"] is True
+
+
+def test_out_of_state_is_kept_without_a_comparable_situs():
+    with_oos = _score_group([_abs_row("0 Pine Mountain Dr", mailing="5 ELM ST TAMPA FL 33601", out_of_state=True)], {}, TODAY)
+    without = _score_group([_abs_row("0 Pine Mountain Dr")], {}, TODAY)
+    assert with_oos["out_of_state"] is True and with_oos["absentee"] is False
+    assert with_oos["score"] == without["score"] + 4

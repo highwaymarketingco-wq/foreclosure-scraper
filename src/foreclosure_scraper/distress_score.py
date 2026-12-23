@@ -251,6 +251,25 @@ def acquisition_date(r: dict) -> Optional[date]:
 DIVORCE_HELD_NO_ACQUISITION = "divorce: no acquisition date on the row"
 DIVORCE_HELD_BEFORE_ACQUISITION = "divorce: filed before the owner acquired the property"
 DIVORCE_HELD_NO_STORY = "divorce: no tax or title story on the parcel"
+#: distress_stack["absentee_unknown"]: why a stored absentee flag was not used.
+ABSENTEE_UNKNOWN_NO_HOUSE_NUMBER = "owner address not comparable: lot has no street number"
+RULE_ABSENTEE_NEEDS_HOUSE_NUMBER = True
+
+
+def absentee_situs(li: "Listing", om: dict) -> Optional[str]:
+    """The situs the absentee flag was judged against: the one stored with the mailing, else the
+    county GIS situs, else the row's own street address."""
+    raw = li.raw if isinstance(li.raw, dict) else {}
+    g = raw.get("gis") if isinstance(raw.get("gis"), dict) else {}
+    return (om or {}).get("situs") or g.get("situs") or g.get("address") or li.street_address
+
+
+def absentee_comparable(li: "Listing", om: dict) -> bool:
+    """A mailing address can be compared with the property only when the situs has a real house
+    number (models.addr_has_house_number: a missing situs, a bare road name and a leading 0 do
+    not count)."""
+    from .models import addr_has_house_number
+    return addr_has_house_number(absentee_situs(li, om))
 DIVORCE_HELD_SUFFIX = "divorce: the party shares the owner's name but not the suffix (JR, SR ...)"
 RULE_DIVORCE_FULL_NAME = True
 PROBATE_HELD_NO_ROLL_DATA = "probate: heir-roll tag with no heir-roll data on the row"
@@ -2030,7 +2049,15 @@ def _score_group(active: list[Listing], prior_prices: dict, today: date) -> dict
     # owner_mailing is usually a dict but some sources emit a bare string (F14): mailing_dict
     # turns that into {"mailing": text}, so those leads are contactable and can reach HOT.
     _oms = [mailing_dict((li.raw or {}).get("owner_mailing")) for li in active]
-    absentee = any(om.get("absentee") for om in _oms)
+    # Absentee means the owner mails from somewhere other than the property. That comparison
+    # needs a situs with a real house number: against "0 Pine Mountain Dr" every mailing address
+    # differs, so the flag is unknown there, not true. Out-of-state is kept: a mailing address in
+    # another state says the owner is away whatever the situs is. Mac dry run 2026-12-23:
+    # 12,790 WARM rows to COLD (835 of 1,192 Burke risers were lots numbered 0), no HOT parcel.
+    _abs = [bool(om.get("absentee")) and (not RULE_ABSENTEE_NEEDS_HOUSE_NUMBER or absentee_comparable(li, om))
+            for li, om in zip(active, _oms)]
+    absentee = any(_abs)
+    absentee_set_aside = (not absentee) and any(om.get("absentee") for om in _oms)
     oos = any(om.get("out_of_state") for om in _oms)
     mailable = any(om.get("mailing") for om in _oms)
     if absentee:
@@ -2098,6 +2125,8 @@ def _score_group(active: list[Listing], prior_prices: dict, today: date) -> dict
         ds["stay"] = stay
     if big_old:
         ds["tax_big_old"] = "contact" if owner_contact_on_file(active) else "no_contact"
+    if absentee_set_aside:
+        ds["absentee_unknown"] = ABSENTEE_UNKNOWN_NO_HOUSE_NUMBER
     if held:
         ds["held_signals"] = sorted(set(held))
     # Shown on the row (the dashboard reads distress_stack): how many completed late years the
