@@ -1324,7 +1324,10 @@ def _collect(li: Listing, prior_price: Optional[float], today: date) -> _Collect
         # that balance when it EQUALS the row's own tax balance, whatever it is labelled: 34 rows
         # (2026-12-23) carried it as "judgment" on a row type the label test does not cover, and
         # stayed scored on tax the county shows as paid.
-        if RULE_PAID_VERDICT_COVERS_EQUAL_AMOUNT and amount_is_this_tax_balance(li, _ao):
+        # Not on a row that has a court or lien record of its own (a lis pendens, a state or
+        # federal lien): there the amount is that record's judgment even when it equals the balance.
+        if RULE_PAID_VERDICT_COVERS_EQUAL_AMOUNT and amount_is_this_tax_balance(li, _ao) \
+                and not has_court_or_lien_record(li) and not other_lien_listing(li):
             _ao_is_tax = True
         # An amount labelled "judgment" on a row with no court, lien or judgment record is not a
         # judgment: with a paid tax verdict on the row there is nothing left for it to be.

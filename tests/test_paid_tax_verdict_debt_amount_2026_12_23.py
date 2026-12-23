@@ -35,6 +35,11 @@ def test_an_amount_equal_to_the_tax_balance_goes_with_a_paid_verdict_whatever_it
     assert "recorded_debt" in signals(row(1246.77, verification=()))          # no verdict: the debt stands
 
 
+def test_a_real_court_or_lien_row_keeps_its_judgment_even_when_the_amounts_are_equal():
+    assert "recorded_debt" in signals(row(1246.77, listing_type="lis_pendens"))
+    assert "recorded_debt" in signals(row(1246.77, liens=[{"type": "judgment", "amount": 1246.77}]))
+
+
 def test_without_the_rule_the_mislabelled_balance_kept_its_credit(monkeypatch):
     monkeypatch.setattr(D, "RULE_PAID_VERDICT_COVERS_EQUAL_AMOUNT", False)
     assert "recorded_debt" in signals(row(1246.77))
