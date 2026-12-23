@@ -2309,6 +2309,7 @@ RAW_KEEP = {
     # re-enabled as a board source.
     "sc_dew_lien_registry": "*",        # SC DEW UI-tax/benefit lien: balance + tax/interest/penalty breakdown
     "deed_chain": "*",                  # synthesized ownership transfer timeline + summary
+    "deed_chain_candidates": "*",       # transfers the binding gate rejected (unbound, not deleted)
     # 2026-09-13. Lexington's assessment ratio (4% owner-occupied vs 6% everything
     # else) plus fmv. Added the same hour the enricher was written, because the
     # enricher ran first and all 1,159 of its blocks were silently dropped here —
@@ -3586,6 +3587,7 @@ _SLIM_RAW: dict[str, str | tuple[str, ...]] = {
     # New enrichment fields — keep whole so dashboard can read all sub-keys.
     "property_category": "*",
     "deed_chain": "*",
+    "deed_chain_candidates": "*",
     # APPENDED LAST. fullmer is fullmer_rank.py's output — the buy-box RANK the
     # call list is ordered by. It was in RAW_KEEP (so it survived to the full
     # board) but in NEITHER allowlist, so raw.fullmer was on 0 of 115,994 slim

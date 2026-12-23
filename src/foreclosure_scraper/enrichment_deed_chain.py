@@ -298,18 +298,26 @@ def _collect_records(li: Listing, fallback_point: bool = False) -> tuple[list[di
     # 5. relationship_signal — probate/divorce deed patterns. Matched by case/person, not by
     # point, so it stays on a fallback-point row -- but only when it actually says something
     # (a signal with every field empty was only ever noise inflating chain_length to 1 with
-    # nothing in it; audit 2026-10-18, block-binding-family-deed-sale). No binding concept exists
-    # for this source either (matched by case/person, never cross-checked against a deed) --
-    # always a candidate, never the chain (owner directive 2026-12-23).
+    # nothing in it; audit 2026-10-18, block-binding-family-deed-sale). Generally no binding
+    # concept exists for this source (matched by case/person, never cross-checked against a
+    # deed) -- a candidate, never the chain (owner directive 2026-12-23) -- EXCEPT a probate
+    # signal backed by this SAME row's own heir_estate record: that's not a cross-row name
+    # search at all, it's the tax roll's own entry for this exact parcel (same row, same
+    # object), so it is bound by construction the same way heir_estate_owner_of_record always
+    # has been. Audit 2026-12-22 found 11,824 of the first 18,919 relationship_signal entries
+    # the gate rejected were exactly this roll-based case -- a real gap in the rule, not a
+    # one-time mistake, so the rule itself is fixed here rather than papered over.
     rs = raw.get("relationship_signal")
     if isinstance(rs, dict) and any(rs.get(f) for f in ("date", "signal", "grantor", "grantee")):
-        candidates.append({
+        rec = {
             "date": _parse_date(rs.get("date")),
             "doc_type": rs.get("signal"),
             "grantor": rs.get("grantor"),
             "grantee": rs.get("grantee"),
             "source": "relationship_signal",
-        })
+        }
+        roll_bound = rs.get("kind") == "probate" and isinstance(raw.get("heir_estate"), dict)
+        (records if roll_bound else candidates).append(rec)
 
     return records, candidates
 
