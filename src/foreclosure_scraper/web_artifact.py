@@ -6880,14 +6880,14 @@ def patch_rows_by_id(patches: dict[int, dict], summary: dict,
 
 
 def rekey_rows_by_id(changes: dict[int, dict], summary: dict,
-                     docs_dir: Path | str = "docs") -> dict:
+                     docs_dir: Path | str = "docs", *, allow_same_key: bool = False) -> dict:
     """Change a row's identity fields by database row id, re-keying it and its signatures:
     see _board_db.rekey_rows_by_id() for the shape and what it refuses (stale id, a new key
     that another row already has). Nothing is merged or deleted. Database only, like
     patch_rows_by_id(): refuses (_board_db.IdsNotRouted) when `docs_dir` is not routed."""
     if not _board_db.routes(Path(docs_dir)):
         raise _board_db.IdsNotRouted("rekey_rows_by_id")
-    return _board_db.rekey_rows_by_id(changes, summary)
+    return _board_db.rekey_rows_by_id(changes, summary, allow_same_key=allow_same_key)
 
 
 def refresh_key_by_id(expect: dict[int, str], summary: dict, docs_dir: Path | str = "docs",

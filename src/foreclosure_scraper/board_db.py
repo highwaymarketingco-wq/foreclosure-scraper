@@ -944,7 +944,8 @@ def patch_rows_by_id(patches: dict[int, dict], summary: dict) -> dict:
     return stats
 
 
-def rekey_rows_by_id(changes: dict[int, dict], summary: dict) -> dict:
+def rekey_rows_by_id(changes: dict[int, dict], summary: dict, *,
+                     allow_same_key: bool = False) -> dict:
     """Change a row's IDENTITY fields (IDENTITY_FIELDS) by database row id, re-keying it.
 
     The one job neither patcher does. patch_existing_rows() can re-key, but only by key, so it
@@ -960,7 +961,11 @@ def rekey_rows_by_id(changes: dict[int, dict], summary: dict) -> dict:
     Nothing is ever merged or deleted. A change is REFUSED, and counted, when:
       stale       the row's current key is not _expect_key (the id was renumbered)
       not_found   no row has that id
-      unchanged   the new fields give the same key the row already has
+      unchanged   the new fields give the same key the row already has (unless
+                  allow_same_key=True: then the field change IS written and the row is
+                  counted in applied_same_key. For giving every record of a shared page
+                  its own link id, where most rows key on a parcel or address and only
+                  their source_url changes.)
       collisions  the new key already belongs to ANOTHER row, or to an earlier change in this
                   call. Moving a row onto an occupied key would create exactly the shared key
                   this function exists to remove; whether those rows are one property is a
@@ -968,8 +973,8 @@ def rekey_rows_by_id(changes: dict[int, dict], summary: dict) -> dict:
     Returns {changes, applied, stale, not_found, unchanged, collisions, collision_ids,
     written}. The caller holds board_lock() as for patch_rows_by_id(). Database only.
     """
-    empty = {"changes": 0, "applied": 0, "stale": 0, "not_found": 0, "unchanged": 0,
-             "collisions": 0, "collision_ids": [], "written": False}
+    empty = {"changes": 0, "applied": 0, "applied_same_key": 0, "stale": 0, "not_found": 0,
+             "unchanged": 0, "collisions": 0, "collision_ids": [], "written": False}
     if not changes:
         return empty
     for lid, upd in changes.items():
@@ -985,7 +990,7 @@ def rekey_rows_by_id(changes: dict[int, dict], summary: dict) -> dict:
     with closing(conn):
         shared = _Shared(conn)
         with write_txn(conn):
-            applied = stale = not_found = unchanged = 0
+            applied = same_key = stale = not_found = unchanged = 0
             collision_ids: list[int] = []
             for lid, update in changes.items():
                 row = conn.execute("SELECT dedupe_key, doc, shared_refs FROM listings "
@@ -1016,15 +1021,20 @@ def rekey_rows_by_id(changes: dict[int, dict], summary: dict) -> dict:
                 sigs = _row_sig_hashes(rec)
                 vals = _row_values(rec, shared)
                 new_key = vals[0]
-                if new_key == cur_key:
+                if new_key == cur_key and not (
+                        allow_same_key and json.dumps(rec, sort_keys=True, default=str)
+                        != json.dumps(json.loads(_ENC.encode(shared.inflate(
+                            json.loads(doc), refs))), sort_keys=True, default=str)):
                     unchanged += 1
                     continue
                 # rows re-keyed earlier in this call are already updated, so this one check
                 # covers both an occupied key and two changes landing on one key
-                if conn.execute("SELECT 1 FROM listings WHERE dedupe_key=? AND id<>? LIMIT 1",
-                                (new_key, lid)).fetchone():
+                if new_key != cur_key and conn.execute(
+                        "SELECT 1 FROM listings WHERE dedupe_key=? AND id<>? LIMIT 1",
+                        (new_key, lid)).fetchone():
                     collision_ids.append(lid)
                     continue
+                same_key += new_key == cur_key
                 conn.execute("UPDATE listings SET dedupe_key=?, state=?, county=?, source=?,"
                              " parcel_id=?, shared_refs=?, doc=?, updated_at=? WHERE id=?",
                              (*vals, lid))
@@ -1034,8 +1044,8 @@ def rekey_rows_by_id(changes: dict[int, dict], summary: dict) -> dict:
                 applied += 1
             if applied:
                 _bump(conn)
-    stats = {"changes": len(changes), "applied": applied, "stale": stale,
-             "not_found": not_found, "unchanged": unchanged,
+    stats = {"changes": len(changes), "applied": applied, "applied_same_key": same_key,
+             "stale": stale, "not_found": not_found, "unchanged": unchanged,
              "collisions": len(collision_ids), "collision_ids": collision_ids,
              "written": applied > 0}
     log.info("board_db.rekeyed_by_id", **{k: v for k, v in stats.items() if k != "collision_ids"})

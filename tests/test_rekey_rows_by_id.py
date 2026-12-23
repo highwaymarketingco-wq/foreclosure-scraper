@@ -109,3 +109,24 @@ def test_refuses_a_board_that_is_not_in_the_database(tmp_path, monkeypatch):
     with pytest.raises(board_db.IdsNotRouted):
         wa.rekey_rows_by_id({1: {"_expect_key": "k", "case_number": "x"}}, {},
                             docs_dir=tmp_path / "docs")
+
+
+def test_a_link_only_change_is_written_only_when_asked_for(db):
+    """Most rows of a shared-page source key on a parcel or address: giving them a record
+    id changes source_url and nothing else. Off by default (counted unchanged); written and
+    counted with allow_same_key=True."""
+    from foreclosure_scraper.models import record_url
+    with board_db.closing(board_db.connect()) as c:
+        lid, key, doc = c.execute("SELECT id, dedupe_key, doc FROM listings ORDER BY id LIMIT 1").fetchone()
+    new_url = record_url(json.loads(doc)["source_url"], "REC-1")
+    assert new_url.endswith("#rec=REC-1") and new_url.split("#")[0] == json.loads(doc)["source_url"]
+    ch = {lid: {"_expect_key": key, "source_url": new_url}}
+    out = wa.rekey_rows_by_id(ch, {}, docs_dir=db)
+    assert (out["applied"], out["unchanged"]) == (0, 1)
+    assert {i: d for i, k, d in _rows()}[lid]["source_url"] != new_url
+    out = wa.rekey_rows_by_id(ch, {}, docs_dir=db, allow_same_key=True)
+    assert (out["applied"], out["applied_same_key"], out["unchanged"]) == (1, 1, 0) and out["written"]
+    after = {i: (k, d) for i, k, d in _rows()}[lid]
+    assert after[0] == key and after[1]["source_url"] == new_url
+    again = wa.rekey_rows_by_id(ch, {}, docs_dir=db, allow_same_key=True)
+    assert again["applied"] == 0 and again["unchanged"] == 1          # nothing left to change
