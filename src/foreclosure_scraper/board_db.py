@@ -926,6 +926,104 @@ def patch_rows_by_id(patches: dict[int, dict], summary: dict) -> dict:
     return stats
 
 
+def rekey_rows_by_id(changes: dict[int, dict], summary: dict) -> dict:
+    """Change a row's IDENTITY fields (IDENTITY_FIELDS) by database row id, re-keying it.
+
+    The one job neither patcher does. patch_existing_rows() can re-key, but only by key, so it
+    cannot reach one row of several that share a key (and now refuses a shared weak or wide
+    key outright). patch_rows_by_id() reaches one row, but refuses identity fields. A row
+    that sits on a shared key BECAUSE its identity field is wrong (a placeholder case number
+    on 2,000 rows, a roll's page address as every record's link) needs both at once.
+
+    `changes` maps a row id to {"_expect_key": <its current dedupe_key>, <identity field>:
+    <new value>, ..., optional "raw": {...}}. At least one identity field is required, and
+    only identity fields and "raw" are accepted (use patch_rows_by_id for anything else).
+
+    Nothing is ever merged or deleted. A change is REFUSED, and counted, when:
+      stale       the row's current key is not _expect_key (the id was renumbered)
+      not_found   no row has that id
+      unchanged   the new fields give the same key the row already has
+      collisions  the new key already belongs to ANOTHER row, or to an earlier change in this
+                  call. Moving a row onto an occupied key would create exactly the shared key
+                  this function exists to remove; whether those rows are one property is a
+                  merge decision, not a re-key.
+    Returns {changes, applied, stale, not_found, unchanged, collisions, collision_ids,
+    written}. The caller holds board_lock() as for patch_rows_by_id(). Database only.
+    """
+    empty = {"changes": 0, "applied": 0, "stale": 0, "not_found": 0, "unchanged": 0,
+             "collisions": 0, "collision_ids": [], "written": False}
+    if not changes:
+        return empty
+    for lid, upd in changes.items():
+        fields = set(upd) - {"raw", "_expect_key"}
+        if not fields or not fields <= IDENTITY_FIELDS:
+            raise ValueError(
+                f"rekey_rows_by_id: row {lid} must change at least one identity field and "
+                f"nothing else but raw (got {sorted(fields)}); identity fields are "
+                f"{sorted(IDENTITY_FIELDS)}")
+        if not upd.get("_expect_key"):
+            raise ValueError(f"rekey_rows_by_id: row {lid} has no _expect_key")
+    conn = connect()
+    with closing(conn):
+        shared = _Shared(conn)
+        with write_txn(conn):
+            applied = stale = not_found = unchanged = 0
+            collision_ids: list[int] = []
+            for lid, update in changes.items():
+                row = conn.execute("SELECT dedupe_key, doc, shared_refs FROM listings "
+                                   "WHERE id=?", (lid,)).fetchone()
+                if row is None:
+                    not_found += 1
+                    continue
+                cur_key, doc, refs = row
+                if cur_key != update["_expect_key"]:
+                    stale += 1
+                    continue
+                rec = shared.inflate(json.loads(doc), refs)
+                raw_update = update.get("raw")
+                if isinstance(raw_update, dict):
+                    raw = rec.get("raw")
+                    if not isinstance(raw, dict):
+                        raw = {}
+                        rec["raw"] = raw
+                    for field, value in raw_update.items():
+                        if value is DELETE_RAW_FIELD:
+                            raw.pop(field, None)
+                        else:
+                            raw[field] = value
+                for field, value in update.items():
+                    if field not in ("raw", "_expect_key"):
+                        rec[field] = value
+                rec = json.loads(_ENC.encode(rec))  # same JSON round-trip as the files
+                sigs = _row_sig_hashes(rec)
+                vals = _row_values(rec, shared)
+                new_key = vals[0]
+                if new_key == cur_key:
+                    unchanged += 1
+                    continue
+                # rows re-keyed earlier in this call are already updated, so this one check
+                # covers both an occupied key and two changes landing on one key
+                if conn.execute("SELECT 1 FROM listings WHERE dedupe_key=? AND id<>? LIMIT 1",
+                                (new_key, lid)).fetchone():
+                    collision_ids.append(lid)
+                    continue
+                conn.execute("UPDATE listings SET dedupe_key=?, state=?, county=?, source=?,"
+                             " parcel_id=?, shared_refs=?, doc=?, updated_at=? WHERE id=?",
+                             (*vals, lid))
+                conn.execute("DELETE FROM sigs WHERE listing_id=?", (lid,))
+                conn.executemany("INSERT OR IGNORE INTO sigs(sig,listing_id) VALUES (?,?)",
+                                 [(s, lid) for s in sigs])
+                applied += 1
+            if applied:
+                _bump(conn)
+    stats = {"changes": len(changes), "applied": applied, "stale": stale,
+             "not_found": not_found, "unchanged": unchanged,
+             "collisions": len(collision_ids), "collision_ids": collision_ids,
+             "written": applied > 0}
+    log.info("board_db.rekeyed_by_id", **{k: v for k, v in stats.items() if k != "collision_ids"})
+    return stats
+
+
 # ---------------------------------------------------------------------------------------------
 # publish: database -> docs/ files the dashboard reads
 # ---------------------------------------------------------------------------------------------

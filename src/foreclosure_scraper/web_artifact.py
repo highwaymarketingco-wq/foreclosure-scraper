@@ -6843,6 +6843,17 @@ def patch_rows_by_id(patches: dict[int, dict], summary: dict,
     return _board_db.patch_rows_by_id(patches, summary)
 
 
+def rekey_rows_by_id(changes: dict[int, dict], summary: dict,
+                     docs_dir: Path | str = "docs") -> dict:
+    """Change a row's identity fields by database row id, re-keying it and its signatures:
+    see _board_db.rekey_rows_by_id() for the shape and what it refuses (stale id, a new key
+    that another row already has). Nothing is merged or deleted. Database only, like
+    patch_rows_by_id(): refuses (_board_db.IdsNotRouted) when `docs_dir` is not routed."""
+    if not _board_db.routes(Path(docs_dir)):
+        raise _board_db.IdsNotRouted("rekey_rows_by_id")
+    return _board_db.rekey_rows_by_id(changes, summary)
+
+
 # ===========================================================================
 # merge_duplicate_rows: fold a SMALL, KNOWN set of duplicate-row GROUPS into one
 # surviving row each and drop the rest -- without materializing the board (follow-up to
