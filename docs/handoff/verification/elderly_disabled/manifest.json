@@ -1,19 +1,19 @@
 {
  "buckets": 8,
  "counts": {
-  "confirmed": 41962,
+  "confirmed": 42011,
   "refuted": 99,
-  "rows": 43482,
+  "rows": 43532,
   "stale": 1268,
-  "unconfirmed": 153,
+  "unconfirmed": 154,
   "wall": 0
  },
- "generated_at": "2026-12-23T11:11:04Z",
+ "generated_at": "2026-12-23T11:49:11Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-23T11:11:01Z",
+  "at": "2026-12-23T11:49:08Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
@@ -25,13 +25,12 @@
    },
    "requests": {
     "devsvcs.gastonianc.gov": 224,
-    "gis.buncombecounty.org": 12,
     "gis.gastoncountync.gov": 50,
     "gis.lincolncountync.gov": 1,
     "gis.sumter-sc.com": 6,
     "gisweb.hendersoncountync.gov": 1,
-    "meckgis.mecklenburgcountync.gov": 76,
-    "portal-nc.tylertech.cloud": 28,
+    "meckgis.mecklenburgcountync.gov": 91,
+    "portal-nc.tylertech.cloud": 32,
     "roster:74.218.167.200": 1,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
@@ -55,80 +54,81 @@
   },
   "result": {
    "checked": 50,
-   "confirmed": 50
+   "confirmed": 49,
+   "unconfirmed": 1
   },
-  "seconds": 1334,
+  "seconds": 1405,
   "selection": {
    "applies": 141375,
-   "due_new": 96789,
+   "due_new": 96739,
    "due_retry": 3,
    "due_ttl": 10,
    "not_due_retry": 158,
-   "not_due_ttl": 44415,
+   "not_due_ttl": 44465,
    "same_property_queued": 5
   },
   "source": null,
   "tier": null
  },
- "rows": 43482,
+ "rows": 43532,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 5107831,
+   "bytes": 5113736,
    "file": "000.json",
-   "rows": 5365,
-   "sha256": "c7b0c86a0795c7f5a4c9ff4645f0766ebc8b8f868fa68e0605f5b302d386ce0e"
+   "rows": 5372,
+   "sha256": "f6c3b4133e43344afde75667b507ca56d31366a0a3b0abba72cb296c78260d0c"
   },
   {
    "bucket": 1,
-   "bytes": 5172696,
+   "bytes": 5177849,
    "file": "001.json",
-   "rows": 5433,
-   "sha256": "9e70fee38183440f7250be19b9cbb996565c426137322f29e570ab1356eb5a0b"
+   "rows": 5439,
+   "sha256": "6308af0b0444b6bda313824e509485ad9640e228a532ef355e44ea8c6bb6b260"
   },
   {
    "bucket": 2,
-   "bytes": 5191525,
+   "bytes": 5199985,
    "file": "002.json",
-   "rows": 5462,
-   "sha256": "c0555484dcbacd4e7dad234995150c36ac54cd522e8b55ba02fbe9c0413c76e8"
+   "rows": 5472,
+   "sha256": "c966a364e2b7b3c09e14e7d53b672aa9e5a812adf54a469359472a8141e529b0"
   },
   {
    "bucket": 3,
-   "bytes": 5128646,
+   "bytes": 5131923,
    "file": "003.json",
-   "rows": 5418,
-   "sha256": "2a1a276edf112dbca790dbd43ee5dba890c9b64da3aa0e21d34c83277cc82494"
+   "rows": 5422,
+   "sha256": "768c9963c6b1fd803ddac5f8ff6d0fe31f2598db7fffaec6db403a1f070b6295"
   },
   {
    "bucket": 4,
-   "bytes": 5219438,
+   "bytes": 5225398,
    "file": "004.json",
-   "rows": 5485,
-   "sha256": "31004fff7179c3a99a5dbb575654fe8087d40e514134f66d5fd82ddd9fbe90aa"
+   "rows": 5492,
+   "sha256": "7a73b00f567ab061f76ffba813bac2700e519e3f699ad080d9e53ef0e06462bc"
   },
   {
    "bucket": 5,
-   "bytes": 5087542,
+   "bytes": 5094320,
    "file": "005.json",
-   "rows": 5368,
-   "sha256": "ad55c0c07fcd607be33bbe80915077ed82a2e7e504a48b99ca1a47b24447f9b9"
+   "rows": 5376,
+   "sha256": "e05d9da5430f331ef368f2738e4d83dc299a696c053707afbe5467a9dadcd267"
   },
   {
    "bucket": 6,
-   "bytes": 5184830,
+   "bytes": 5189107,
    "file": "006.json",
-   "rows": 5469,
-   "sha256": "658c6602937be6067160a28c121e528e7547d66804c8098fcd4c075b66d4f029"
+   "rows": 5474,
+   "sha256": "a3245b968d403edefeeece6e496c591f5d30461ccd5d8afb451beb62d165f077"
   },
   {
    "bucket": 7,
-   "bytes": 5202049,
+   "bytes": 5204645,
    "file": "007.json",
-   "rows": 5482,
-   "sha256": "83a6d1d0ab203bc23c6686e47c01e8f0d980b9e86f8ab8627418b80aafe861b8"
+   "rows": 5485,
+   "sha256": "43ec31677f1c8c1ebfe243b670311e847343f210633d8792c571c76c9327a1a9"
   }
  ],
  "signal": "elderly_disabled",

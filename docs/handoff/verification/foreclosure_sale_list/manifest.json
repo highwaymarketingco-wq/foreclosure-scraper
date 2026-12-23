@@ -8,12 +8,12 @@
   "unconfirmed": 80,
   "wall": 0
  },
- "generated_at": "2026-12-23T11:11:04Z",
+ "generated_at": "2026-12-23T11:49:11Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-23T11:11:04Z",
+  "at": "2026-12-23T11:49:11Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
@@ -25,13 +25,12 @@
    },
    "requests": {
     "devsvcs.gastonianc.gov": 224,
-    "gis.buncombecounty.org": 12,
     "gis.gastoncountync.gov": 50,
     "gis.lincolncountync.gov": 1,
     "gis.sumter-sc.com": 6,
     "gisweb.hendersoncountync.gov": 1,
-    "meckgis.mecklenburgcountync.gov": 76,
-    "portal-nc.tylertech.cloud": 28,
+    "meckgis.mecklenburgcountync.gov": 91,
+    "portal-nc.tylertech.cloud": 32,
     "roster:74.218.167.200": 1,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
@@ -57,7 +56,7 @@
    "checked": 50,
    "unconfirmed": 50
   },
-  "seconds": 1334,
+  "seconds": 1405,
   "selection": {
    "applies": 575,
    "due_new": 1,
@@ -79,7 +78,7 @@
    "bytes": 715022,
    "file": "000.json",
    "rows": 577,
-   "sha256": "e11cf1ebadf1218244ba103637499d6f468c6326bbb19a4e6bc7bdc36f42b1ac"
+   "sha256": "439ad4bd3f3f470d32d48f74e73c8678cae6c38a0c39f3e0d87f07e7335f80ad"
   }
  ],
  "signal": "foreclosure_sale_list",

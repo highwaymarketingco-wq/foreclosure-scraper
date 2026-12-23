@@ -3,17 +3,17 @@
  "counts": {
   "confirmed": 0,
   "refuted": 0,
-  "rows": 13568,
+  "rows": 13618,
   "stale": 0,
   "unconfirmed": 0,
-  "wall": 13568
+  "wall": 13618
  },
- "generated_at": "2026-12-23T11:10:57Z",
+ "generated_at": "2026-12-23T11:49:07Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-23T11:10:57Z",
+  "at": "2026-12-23T11:49:06Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
@@ -25,13 +25,12 @@
    },
    "requests": {
     "devsvcs.gastonianc.gov": 224,
-    "gis.buncombecounty.org": 12,
     "gis.gastoncountync.gov": 50,
     "gis.lincolncountync.gov": 1,
     "gis.sumter-sc.com": 6,
     "gisweb.hendersoncountync.gov": 1,
-    "meckgis.mecklenburgcountync.gov": 76,
-    "portal-nc.tylertech.cloud": 28,
+    "meckgis.mecklenburgcountync.gov": 91,
+    "portal-nc.tylertech.cloud": 32,
     "roster:74.218.167.200": 1,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
@@ -57,32 +56,32 @@
    "checked": 50,
    "wall": 50
   },
-  "seconds": 1334,
+  "seconds": 1405,
   "selection": {
    "applies": 9738,
-   "due_new": 2563,
-   "not_due_ttl": 7175
+   "due_new": 2513,
+   "not_due_ttl": 7225
   },
   "source": null,
   "tier": null
  },
- "rows": 13568,
+ "rows": 13618,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 5073146,
+   "bytes": 5092511,
    "file": "000.json",
-   "rows": 6710,
-   "sha256": "092c146062f6c341369c350dc6f79d24b0975a9281b62fd73b834c7d28012897"
+   "rows": 6736,
+   "sha256": "4ad49f6076b3bd7591150c0048dc790a5ed08a7d0e3e68f5d2ab47e76bd72545"
   },
   {
    "bucket": 1,
-   "bytes": 5182151,
+   "bytes": 5200025,
    "file": "001.json",
-   "rows": 6858,
-   "sha256": "3b57579128a42ab1f82ff06ab9aba77e3713a07885830601a6c66b68cfab41a8"
+   "rows": 6882,
+   "sha256": "b96e3b8bee2009288624ee886bab8ba3b327c8ec45d4543ae38721f49e18accb"
   }
  ],
  "signal": "court_wall",
