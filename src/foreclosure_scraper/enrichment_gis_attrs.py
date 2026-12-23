@@ -54,6 +54,8 @@ from . import owner_freshness
 from . import block_binding as _bb
 from . import tax_binding as _tb
 from .gis_fill import plausible_value
+from .web_artifact import _is_valid_street_address
+from .scrapers.counties_generic.state_contamination import REGISTRIES as _CONTAM_REGISTRIES
 
 # ---------------------------------------------------------------------------
 # Persistent parcel/point -> GIS-attrs cache (Phase-2 hang/volume fix)
@@ -467,6 +469,22 @@ def exempt_is_rows_own(pin_rel: str, addr_rel: str) -> bool:
                                                               and addr_rel == "match")
 
 
+#: board `source` values for every state_contamination registry that never gets a real situs
+#: at scrape time (derived straight from REGISTRIES, not hand-maintained): for these, this
+#: module's point-in-polygon query is the ONLY candidate location, and the "parcel" it lands on
+#: is frequently a neighbour's -- e.g. nc_dam_safety, where the dam's own coordinate is the
+#: embankment, not the registered owner's residence (DPA mis-join audit, 2026-12-22: 198 of
+#: 7,629 dam rows showed zero name-token overlap between the registry's own raw.Owner and the
+#: board's owner_name, 88 of those also carrying structure data). A registry gains situs
+#: (nc_ust_incidents, nc_land_use_restrictions, nc_inactive_hazardous all configure one) the
+#: moment it is added here, so this set tracks REGISTRIES automatically.
+NO_SITUS_SOURCES = frozenset(
+    f"counties_generic.state_contamination.{reg.slug}"
+    for reg in _CONTAM_REGISTRIES
+    if not reg.situs and not reg.situs_parts
+)
+
+
 def apply_gis_attrs(li: Listing, attrs: dict[str, Any]) -> dict[str, int]:
     """Backfill value/owner/specs from a matched GIS feature. Missing-only.
     Returns per-field fill flags (1 = newly populated this call).
@@ -483,20 +501,35 @@ def apply_gis_attrs(li: Listing, attrs: dict[str, Any]) -> dict[str, int]:
                             "living_sqft", "year_built", "acreage", "land_use",
                             "street_address")}
 
-    if not li.market_value:
+    # DAM MIS-JOIN GATE (2026-12-22): a NO_SITUS_SOURCES row with no real street_address has
+    # nothing of its own to bind this point-in-polygon match to -- the "parcel" under its
+    # lat/lng is whoever's polygon happens to sit there (the dam's own coordinate is the
+    # embankment, not the registered owner's parcel), and the owner/value/structure fields
+    # below describe THAT polygon, not this row. li.street_address is also gated here (not
+    # just the 6 fields the audit named) because the situs backfill a few lines down reads the
+    # SAME low-trust matched feature: letting it through would stamp a stranger's address onto
+    # the row, and that address would then make `_is_valid_street_address` pass on every future
+    # run, permanently turning this gate off for a row it was built to protect.
+    no_situs_gate = li.source in NO_SITUS_SOURCES and not _is_valid_street_address(li.street_address)
+    if no_situs_gate and isinstance(li.raw, dict):
+        cand = _pick(norm, _PIN_FIELDS)
+        if cand:
+            li.raw["point_parcel_candidate"] = str(cand).strip()
+
+    if not no_situs_gate and not li.market_value:
         mv = _sum_components(norm, MARKET_FIELDS, LAND_FIELDS, IMPROVE_FIELDS)
         if mv and 1000 <= mv <= 1e9:
             li.market_value = mv
             flags["market_value"] = 1
 
-    if not li.assessed_value:
+    if not no_situs_gate and not li.assessed_value:
         av = _sum_components(norm, ASSESSED_FIELDS, ASSESSED_LAND_FIELDS,
                              ASSESSED_IMPROVE_FIELDS)
         if av and 100 <= av <= 1e9:
             li.assessed_value = av
             flags["assessed_value"] = 1
 
-    ow = _pick(norm, OWNER_FIELDS)
+    ow = _pick(norm, OWNER_FIELDS) if not no_situs_gate else None
     if ow:
         s = re.sub(r"\s+", " ", str(ow).strip())
         # Quality gate unchanged from the original missing-only fill (len >= 3,
@@ -510,13 +543,13 @@ def apply_gis_attrs(li: Listing, attrs: dict[str, Any]) -> dict[str, int]:
             owner_freshness.stamp_owner_name(li, s)
             flags["owner_name"] = 1
 
-    if not li.living_sqft:
+    if not no_situs_gate and not li.living_sqft:
         sq = _num(_pick(norm, LIVING_SQFT_FIELDS))
         if sq and 100 <= sq <= 100000:
             li.living_sqft = sq
             flags["living_sqft"] = 1
 
-    if not li.year_built:
+    if not no_situs_gate and not li.year_built:
         yb = _pick(norm, YEAR_FIELDS)
         if yb is not None:
             try:
@@ -527,7 +560,7 @@ def apply_gis_attrs(li: Listing, attrs: dict[str, Any]) -> dict[str, int]:
             except (ValueError, TypeError):
                 pass
 
-    if not li.acreage:
+    if not no_situs_gate and not li.acreage:
         ac = _num(_pick(norm, ACRE_FIELDS))
         if ac and 0 < ac <= 1e6:
             li.acreage = ac
@@ -543,7 +576,10 @@ def apply_gis_attrs(li: Listing, attrs: dict[str, Any]) -> dict[str, int]:
 
     # Backfill street_address from the GIS situs field — addresses the 27%
     # gap where tax-sale / PDF-sourced leads have a parcel ID but no situs.
-    if not (li.street_address or "").strip():
+    # Gated too (see no_situs_gate above): this situs comes from the same point-only
+    # match as the fields just skipped, and filling it would quietly cancel the gate
+    # on every later run.
+    if not no_situs_gate and not (li.street_address or "").strip():
         ad = _pick(_norm(situs_view(attrs)), ADDRESS_FIELDS)
         if ad:
             s = re.sub(r"\s+", " ", str(ad).strip())
