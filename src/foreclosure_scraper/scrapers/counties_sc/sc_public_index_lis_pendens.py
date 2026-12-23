@@ -30,9 +30,11 @@ scraper logs the failure and returns ``[]`` for that county (best-effort).
 from __future__ import annotations
 
 import asyncio
+import json
 import os
 import re
 from datetime import datetime, timedelta
+from pathlib import Path
 from typing import Iterable
 
 import structlog
@@ -41,6 +43,7 @@ from tenacity import AsyncRetrying, retry_if_exception_type, stop_after_attempt,
 
 from ...base_scraper import BaseScraper
 from ...enrichment_lis_pendens_resolver import SC_COUNTY_BY_CODE
+from ...sc_case_subtype import classify_sc_subtype
 from ...models import Listing, ListingType, PropertyKind
 
 log = structlog.get_logger()
@@ -302,13 +305,30 @@ def _build_page_action(county: str,
                 )
         except PWTimeout:
             log.warning("scpi.search_nav_timeout", county=county)
+            _NAV_FAILED.add(county)
         except Exception as exc:  # noqa: BLE001
             log.warning("scpi.search_nav_err", county=county, error=str(exc))
+            _NAV_FAILED.add(county)
 
         await page.wait_for_timeout(3500)
         return page
 
     return fill_form
+
+
+#: counties whose search submit never navigated in this process; a 0-row result from them is
+#: a failed search, not "no filings", so it must not be cached as a finished county.
+_NAV_FAILED: set[str] = set()
+
+
+def _is_foreclosure_420(subtype: str, case_type: str = "") -> bool:
+    """True only for the Common Pleas 'Foreclosure 420' subtype, decided by the shared
+    classify_sc_subtype mapping (LIS_PENDENS lane with a suit-filed stage) plus the
+    420 code, so a lookalike never passes on the word 'foreclosure' alone."""
+    lane = classify_sc_subtype(subtype, case_type)
+    return (lane.listing_type == ListingType.LIS_PENDENS
+            and lane.foreclosure_stage == "suit filed"
+            and "420" in (subtype or ""))
 
 
 def _parse_results(html: str, county: str) -> list[Listing]:
@@ -375,7 +395,9 @@ def _parse_results(html: str, county: str) -> list[Listing]:
         # Subtype filter: only keep Foreclosure (subtype 420). Some cases
         # surface as Common Pleas without subtype filter applied — drop those.
         subtype = cells[subtype_i].text(strip=True) if subtype_i is not None and subtype_i < len(cells) else ""
-        if "foreclosure" not in subtype.lower():
+        # Shared SC mapping (sc_case_subtype.py): only Foreclosure 420 is a foreclosure
+        # filing. Criminal/minor/other civil subtypes are skipped here.
+        if not _is_foreclosure_420(subtype, ""):
             continue
 
         # Pull the case number from the anchor (text) inside the case cell.
@@ -551,13 +573,17 @@ async def _fetch_window(fetcher, url: str, county: str,
             reraise=True,
         ):
             with attempt:
-                result = await fetcher.async_fetch(
-                    url,
-                    headless=True,
-                    network_idle=True,
-                    timeout=180000,
-                    page_action=_build_page_action(county, date_from, date_to),
-                )
+                if hasattr(fetcher, "async_fetch"):  # one-shot StealthyFetcher class
+                    result = await fetcher.async_fetch(
+                        url,
+                        headless=True,
+                        network_idle=True,
+                        timeout=180000,
+                        page_action=_build_page_action(county, date_from, date_to),
+                    )
+                else:  # reusable AsyncStealthySession (one browser per county)
+                    result = await fetcher.fetch(
+                        url, page_action=_build_page_action(county, date_from, date_to))
     except Exception as exc:  # noqa: BLE001
         log.warning("scpi.window_fetch_failed", county=county, error=str(exc)[:300])
         return ""
@@ -580,6 +606,17 @@ async def _scrape_county(county: str, sink: list | None = None) -> list[Listing]
         log.warning("scpi.scrapling_missing", county=county)
         return []
 
+    if os.environ.get("FORECLOSURE_SC_LP_REUSE_SESSION", "1") != "0":
+        try:
+            from scrapling.fetchers import AsyncStealthySession
+            async with AsyncStealthySession(headless=True, network_idle=True, timeout=180000) as sess:
+                return await _scrape_county_with(sess, county, sink)
+        except ImportError:
+            pass
+    return await _scrape_county_with(StealthyFetcher, county, sink)
+
+
+async def _scrape_county_with(fetcher, county: str, sink: list | None = None) -> list[Listing]:
     url = _county_url(county)
     today = datetime.utcnow()
     lookback_start = today - timedelta(days=LOOKBACK_DAYS)
@@ -595,7 +632,7 @@ async def _scrape_county(county: str, sink: list | None = None) -> list[Listing]
         df = win_start.strftime("%m/%d/%Y")
         dt = win_end.strftime("%m/%d/%Y")
 
-        html = await _fetch_window(StealthyFetcher, url, county, df, dt)
+        html = await _fetch_window(fetcher, url, county, df, dt)
         if not html:
             log.warning("scpi.empty_window", county=county, date_from=df, date_to=dt)
             continue
@@ -642,25 +679,84 @@ async def _scrape_county(county: str, sink: list | None = None) -> list[Listing]
     return out
 
 
+#: Per-county result cache + cursor. The full 46-county pass takes hours, far more than
+#: the shared hand-off runner's soft timeout, so each run scrapes the STALEST counties
+#: first inside a time budget, saves each finished county, and returns the union of every
+#: cached county. Coverage completes across runs; the file shipped each day is always the
+#: whole state, not just the counties reached before the cutoff.
+_STATE_PATH = Path(os.environ.get(
+    "SCPI_LP_STATE_PATH",
+    str(Path(__file__).resolve().parents[4] / "data" / "state" / "sc_public_index_lis_pendens_cache.json")))
+
+
+def _load_cache(path: Path = _STATE_PATH) -> dict:
+    try:
+        d = json.loads(path.read_text())
+        return d if isinstance(d, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def _save_cache(cache: dict, path: Path = _STATE_PATH) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps(cache))
+    tmp.replace(path)
+
+
+def _county_order(cache: dict, counties=COUNTIES) -> list[str]:
+    """Never-scraped counties first (list order), then oldest scrape first."""
+    return sorted(counties, key=lambda c: (cache.get(c, {}).get("scraped_at") or "", counties.index(c)))
+
+
 class SCPublicIndexLisPendens(BaseScraper):
     """SC state Public Index lis pendens / Common Pleas foreclosure case search."""
 
     slug = "counties_sc.sc_public_index_lis_pendens"
     name = "SC Public Index — CP Foreclosure (lis pendens)"
     category = "county_court"
-    timeout_s = 900.0  # was 360 — cap-splitting multiplies fetches per county
+    timeout_s = float(os.environ.get("SCPI_LP_TIMEOUT_S", "1500"))
+    #: stop STARTING new counties after this many seconds (leaves room to finish one)
+    budget_s = float(os.environ.get("SCPI_LP_BUDGET_S", "1000"))
     expected_min_count = 5
     requires_apify = False
 
     async def fetch(self) -> Iterable[Listing]:
-        # Sequential per-county to avoid hammering the F5 challenge in parallel.
-        out = self.partial
-        for county in COUNTIES:
+        loop = asyncio.get_event_loop()
+        t0 = loop.time()
+        only = os.environ.get("SCPI_LP_ONLY_COUNTY")
+        counties = tuple(c.strip() for c in only.split(",") if c.strip()) if only else COUNTIES
+        cache = _load_cache()
+        done = 0
+        for county in _county_order(cache, counties):
+            if loop.time() - t0 > self.budget_s:
+                log.info("scpi.budget_reached", done=done, remaining=len(counties) - done)
+                break
+            rows: list[Listing] = []
             try:
-                await _scrape_county(county, out)
+                await _scrape_county(county, rows)
             except Exception as exc:  # noqa: BLE001
                 log.warning("scpi.county_error", county=county, error=str(exc)[:300])
                 continue
-            # Brief pause between counties to be nice to the F5 / Shape edge.
+            if county in _NAV_FAILED and not rows:
+                log.warning("scpi.county_unverified", county=county,
+                            msg="search never navigated; 0 rows not cached")
+                continue
+            # Only a county that ran to the end is cached; an errored one keeps its old entry.
+            cache[county] = {
+                "scraped_at": datetime.utcnow().isoformat(),
+                "listings": [r.model_dump_json() for r in rows],
+            }
+            _save_cache(cache)
+            done += 1
+            log.info("scpi.county_cached", county=county, rows=len(rows),
+                     elapsed_s=round(loop.time() - t0))
             await asyncio.sleep(2.0)
+        out = self.partial
+        out.clear()
+        for county in counties:
+            for raw in cache.get(county, {}).get("listings", []):
+                out.append(Listing.model_validate_json(raw))
+        log.info("scpi.pass_summary", counties_cached=sum(1 for c in counties if c in cache),
+                 counties_total=len(counties), rows=len(out), refreshed_this_run=done)
         return out
