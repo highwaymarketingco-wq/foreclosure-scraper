@@ -524,6 +524,41 @@ def test_future_sale_is_untouched():
 
 
 # ---------------------------------------------------------------------------
+# merge_qa_flags — a standalone/scheduled run of this module must not wipe the
+# qa_flags other modules wrote, the way a naive `li.raw["qa_flags"] = flags`
+# would the moment it runs outside the orchestrator's guaranteed ordering
+# (board_qa first, enrichment_source_consistency.py / enrichment_court_owner_
+# verify.py after). This tests the helper itself, not enrich_board_qa() (which
+# still writes directly and is unchanged here) -- a future write path is meant
+# to call this instead.
+# ---------------------------------------------------------------------------
+
+def test_merge_qa_flags_keeps_a_foreign_flag_untouched():
+    from foreclosure_scraper.enrichment_board_qa import merge_qa_flags
+    old = ["land_use_kind_conflict", "court_owner_mismatch", "dup_address"]
+    merged = merge_qa_flags(old, ["arv_withheld", "no_sqft"])
+    assert "land_use_kind_conflict" in merged
+    assert "court_owner_mismatch" in merged
+    assert "dup_address" not in merged          # this module's own stale flag IS replaced
+    assert "arv_withheld" in merged
+    assert "no_sqft" in merged
+
+
+def test_merge_qa_flags_with_no_foreign_flags_is_just_the_new_set():
+    from foreclosure_scraper.enrichment_board_qa import merge_qa_flags
+    merged = merge_qa_flags(["dup_address", "no_owner"], ["gis_row_shared"])
+    assert sorted(merged) == ["gis_row_shared"]
+
+
+def test_merge_qa_flags_owned_set_excludes_the_other_two_modules_flags():
+    from foreclosure_scraper.enrichment_board_qa import ENRICH_BOARD_QA_OWNED_FLAGS
+    foreign = {"source_url_city_conflict", "address_city_conflict", "zip_state_conflict",
+               "land_use_kind_conflict", "court_owner_mismatch",
+               "bankruptcy_property_unbound", "estate_notice_unbound"}
+    assert not (foreign & ENRICH_BOARD_QA_OWNED_FLAGS)
+
+
+# ---------------------------------------------------------------------------
 # B2 — the Spartanburg pin
 # ---------------------------------------------------------------------------
 

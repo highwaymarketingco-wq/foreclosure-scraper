@@ -122,6 +122,38 @@ SHARED_ANCHOR_FLAG = "anchor_shared_across_parcels"
 OWNER_MISMATCH_FLAG = "owner_record_mismatch"
 SALE_PASSED_FLAG = "sale_date_passed"
 
+# Every flag string THIS module can write to raw['qa_flags']. The single place a
+# write path checks before touching that list, so a standalone/scheduled run of
+# just this enricher (instead of the full orchestrator, which runs
+# enrichment_source_consistency.py and enrichment_court_owner_verify.py
+# immediately after this one and relies on THAT ordering to keep their own
+# flags from being overwritten) cannot silently wipe the other two modules'
+# flags: source_url_city_conflict, address_city_conflict, zip_state_conflict,
+# land_use_kind_conflict (enrichment_source_consistency.py) and
+# court_owner_mismatch, bankruptcy_property_unbound, estate_notice_unbound
+# (enrichment_court_owner_verify.py) are NOT in this set on purpose — found
+# 2026-12-23 while building a streamed reimplementation of this module, where a
+# naive `li.raw["qa_flags"] = flags` replace would have done exactly that wipe
+# the first time the new pass ran out of the orchestrator's guaranteed order.
+ENRICH_BOARD_QA_OWNED_FLAGS = frozenset({
+    SHARED_ANCHOR_FLAG, OWNER_MISMATCH_FLAG, SALE_PASSED_FLAG,
+    "dup_address", "gis_row_shared", "arv_below_asis", "arv_above_asis",
+    "arv_sanity_flag", "arv_withheld", "arv_outlier", "verdict_on_flagged_arv",
+    "bid_on_contradicted_arv", "derived_without_arv", "rehab_vs_condition",
+    "missing_last_sale", "no_sqft", "no_owner",
+})
+
+
+def merge_qa_flags(old_flags, new_owned_flags) -> list[str]:
+    """The qa_flags list to WRITE: `new_owned_flags` (this module's own, freshly
+    computed) plus whichever of `old_flags` belong to another module
+    (ENRICH_BOARD_QA_OWNED_FLAGS says which are this module's). Any run of this
+    module -- in the orchestrator or standalone -- should write through this,
+    not `li.raw["qa_flags"] = flags` directly, so a foreign flag survives a pass
+    regardless of run order."""
+    foreign = [f for f in (old_flags or []) if f not in ENRICH_BOARD_QA_OWNED_FLAGS]
+    return foreign + list(new_owned_flags)
+
 
 # Condition tiers that mean the house is in good shape (little/no rehab expected).
 _GOOD_CONDITION = {"move_in_ready", "cosmetic"}
