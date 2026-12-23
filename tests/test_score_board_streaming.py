@@ -233,3 +233,29 @@ def test_check_ids_counts_ok_stale_and_not_found_without_writing(monkeypatch, tm
     conn = board_db.connect(db)
     assert [r[0] for r in conn.execute("SELECT doc FROM listings ORDER BY id")] == ["{}", "{}"]   # nothing written
     conn.close()
+
+
+# ---------------------------------------------------------------- the ledger is named and checked (2026-12-23)
+def test_ledger_newest_reads_sharded_and_single_file_ledgers(tmp_path):
+    import json
+    (tmp_path / "tax_lien").mkdir()
+    (tmp_path / "tax_lien" / "000.json").write_text(json.dumps({"rows": {
+        "a": {"latest": {"checked_at": "2026-12-20T10:00:00Z"}}, "b": {"latest": {"checked_at": "2026-12-23T13:17:00Z"}}}}))
+    (tmp_path / "tax_lien" / "manifest.json").write_text("{}")
+    (tmp_path / "divorce.json").write_text(json.dumps({"rows": {"c": {"latest": {"checked_at": "2026-12-21T00:00:00Z"}}}}))
+    assert sbs.ledger_newest(tmp_path) == (3, "2026-12-23T13:17:00Z")
+    assert sbs.ledger_newest(tmp_path / "nothing_here") == (0, "")
+    assert sbs.ledger_by_signal(tmp_path) == {"divorce": 1, "tax_lien": 2}
+
+
+def test_a_ledger_more_than_a_day_behind_the_board_is_stale():
+    assert sbs.ledger_is_stale("2026-12-21T18:47:00Z", "2026-12-23T13:17:00Z") is True      # the worktree copy
+    assert sbs.ledger_is_stale("2026-12-23T01:00:00Z", "2026-12-23T13:17:00Z") is False
+    assert sbs.ledger_is_stale("", "2026-12-23T13:17:00Z") is True                           # no ledger at all
+    assert sbs.ledger_is_stale("", "") is False                                              # a board with no verdicts
+
+
+def test_board_newest_verdict_reads_the_rows_own_verdict_stamps():
+    conn = _db([("k1", "NC", "Wake", "a", "1", "1 A St")])
+    conn.execute("UPDATE listings SET doc=?", ('{"raw": {"verification": [{"checked_at": "2026-12-22T00:33:56Z"}, {"checked_at": "2026-12-23T06:00:00Z"}]}}',))
+    assert sbs.board_newest_verdict(conn) == "2026-12-23T06:00:00Z"

@@ -43,6 +43,7 @@ from __future__ import annotations
 
 import argparse
 import copy
+import os
 import json
 import random
 import re
@@ -51,7 +52,7 @@ import shutil
 import sys
 import time
 from collections import Counter, defaultdict
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
@@ -311,6 +312,56 @@ def read_batch(conn, shared, ids):
     return out
 
 
+def ledger_newest(directory: Path) -> tuple[int, str]:
+    """(records, newest verdict time) across every signal ledger in `directory`."""
+    n, newest = 0, ""
+    for f in sorted(Path(directory).glob("*/[0-9]*.json")) + sorted(Path(directory).glob("*.json")):
+        try:
+            rows = json.loads(f.read_text()).get("rows") or {}
+        except (OSError, ValueError, AttributeError):
+            continue
+        for rec in rows.values():
+            if not isinstance(rec, dict):
+                continue
+            n += 1
+            at = str(((rec.get("latest") or {}).get("checked_at")) or "")
+            newest = max(newest, at)
+    return n, newest
+
+
+def ledger_by_signal(directory: Path) -> dict:
+    """{signal: records} so a signal with no ledger here (vacant_lot on a VM copy) shows as missing."""
+    out: Counter = Counter()
+    for f in sorted(Path(directory).glob("*/[0-9]*.json")) + sorted(Path(directory).glob("*.json")):
+        signal = f.parent.name if f.parent != Path(directory) else f.stem
+        try:
+            out[signal] += len(json.loads(f.read_text()).get("rows") or {})
+        except (OSError, ValueError, AttributeError):
+            continue
+    return dict(sorted(out.items()))
+
+
+def board_newest_verdict(conn) -> str:
+    """The newest checked_at among the verdicts stored on the board's rows."""
+    row = conn.execute("SELECT max(json_extract(v.value, '$.checked_at')) FROM listings, "
+                       "json_each(listings.doc, '$.raw.verification') AS v").fetchone()
+    return str(row[0] or "")
+
+
+def ledger_is_stale(ledger_at: str, board_at: str, max_lag_days: float = 1.0) -> bool:
+    """True when the ledger's newest verdict is more than max_lag_days older than the newest
+    verdict already on the board: this copy of the ledger is behind the board it would score."""
+    def _t(s):
+        try:
+            return datetime.fromisoformat(s.replace("Z", "+00:00"))
+        except ValueError:
+            return None
+    a, b = _t(ledger_at), _t(board_at)
+    if b is None:
+        return False
+    return a is None or (b - a).total_seconds() > max_lag_days * 86400
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--apply", action="store_true")
@@ -322,6 +373,8 @@ def main(argv=None) -> int:
     ap.add_argument("--whole-board", action="store_true", help="allow --apply without a sample size")
     ap.add_argument("--moves-out", default="", help="write every row whose tier changed, and every HOT row, here (JSON lines)")
     ap.add_argument("--held-out", default="", help="write every held row here (JSON lines), e.g. to queue re-checks")
+    ap.add_argument("--ledger-dir", default="", help="verification ledger directory (default: docs/handoff/verification of this checkout)")
+    ap.add_argument("--allow-stale-ledger", action="store_true", help="run although the ledger is more than a day behind the board's newest verdict")
     ap.add_argument("--by-id", action="store_true",
                     help="write every row by its database id, never by key (see route_writes)")
     ap.add_argument("--resume", action="store_true",
@@ -333,6 +386,11 @@ def main(argv=None) -> int:
     ap.add_argument("--min-free-gb", type=float, default=0.0, help="stop before a batch if the database's disk has less free")
     ap.add_argument("--exclude-source", action="append", default=[], help="leave rows of this source out (repeatable)")
     args = ap.parse_args(argv)
+    # The ledger is named explicitly, never found relative to the scorer's own code: on
+    # 2026-12-23 a run from a git worktree read that worktree's 2-day-old copy and gave 713
+    # rows back a tax signal their paid verdicts had removed.
+    ledger_dir_ = Path(args.ledger_dir or os.environ.get("VERIFICATION_LEDGER_DIR") or REPO / "docs" / "handoff" / "verification").resolve()
+    os.environ["VERIFICATION_LEDGER_DIR"] = str(ledger_dir_)
     sys.stdout.reconfigure(line_buffering=True)
     if not board_db.enabled():
         print("REFUSED: this pass reads the board database (BOARD_DB); it is not routed here.")
@@ -343,6 +401,16 @@ def main(argv=None) -> int:
     today = date.fromisoformat(args.as_of) if args.as_of else date.today()
     t0 = time.time()
     conn = board_db.connect()
+    if not args.no_verification:
+        n_led, led_at = ledger_newest(ledger_dir_)
+        board_at = board_newest_verdict(conn)
+        print(f"verification ledger: {ledger_dir_} | {n_led:,} records | newest verdict {led_at or 'none'} "
+              f"| newest verdict on the board {board_at or 'none'}")
+        print("ledger records by signal: " + ", ".join(f"{k} {v:,}" for k, v in ledger_by_signal(ledger_dir_).items()))
+        if ledger_is_stale(led_at, board_at) and not args.allow_stale_ledger:
+            print("REFUSED: this ledger is more than a day behind the newest verdict already on the board. "
+                  "Point --ledger-dir at the current ledger, or pass --allow-stale-ledger.")
+            return 2
     groups, key_of, per_key, suspicious = plan(conn, exclude_sources=frozenset(args.exclude_source),
                                                skip_scored_on=today.isoformat() if args.resume else None)
     if args.resume:
