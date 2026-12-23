@@ -15,7 +15,9 @@ HOW (board database only; the board is never loaded):
      by id, verdicts are attached (verification.apply.apply_verification) and the batch is
      scored by distress_score.score_board with the board-wide over-shared set, so every group
      gets exactly what a whole-board pass would give it;
-  3. rows whose stack or verdict list changed are patched by key in that batch, under the board
+     A tax debt the county's own site confirmed is put on the row first
+     (tax_binding.restore_verified_tax, as the pipeline does between the verdicts and the scorer);
+  3. rows whose stack, verdict list or county-checked tax fields changed are patched by key in that batch, under the board
      lock, after their old values are appended to an undo file. Every score written carries
      one added field, distress_stack.scored_on (the day it was computed); a row whose score is
      confirmed unchanged gets only that date, so the next staleness check can read it.
@@ -63,6 +65,7 @@ from foreclosure_scraper.dedupe import _norm_addr  # noqa: E402
 from foreclosure_scraper.enrichment_board_quality import _stale_reason  # noqa: E402
 from foreclosure_scraper.distress_score import _PARCEL_JUNK, ScoreBoardError, _mls_fields, score_board  # noqa: E402
 from foreclosure_scraper.models import Listing, ListingType, PropertyKind  # noqa: E402
+from foreclosure_scraper.tax_binding import restore_verified_tax  # noqa: E402
 from foreclosure_scraper.verification.apply import apply_verification  # noqa: E402
 from foreclosure_scraper.verification.core import row_keys  # noqa: E402
 from foreclosure_scraper.web_artifact import BoardLockBusy, board_lock, patch_existing_rows, patch_rows_by_id  # noqa: E402
@@ -70,6 +73,30 @@ from foreclosure_scraper.web_artifact import BoardLockBusy, board_lock, patch_ex
 UNDO_DIR = REPO / "data" / "undo"
 #: the one field this pass adds to a stored score: the day it was computed (YYYY-MM-DD)
 SCORED_ON = "scored_on"
+#: every raw key tax_binding.restore_verified_tax sets or removes
+TAX_RESTORE_KEYS = ("tax_owed", "tax_aging_surfaced", "tax_aging_high", "tax_big_old",
+                    "tax_not_yet_late", "two_year_delinquent", "amount_owed", "tax_county_check")
+
+
+def restore_county_tax(lis, c: Counter) -> dict:
+    """Run restore_verified_tax on the batch. {id(listing): (raw update, old values)} for the rows
+    it changed; a key it removed is updated to board_db.DELETE_RAW_FIELD."""
+    before = {id(li): {k: copy.deepcopy(li.raw[k]) for k in TAX_RESTORE_KEYS if k in li.raw} for li in lis}
+    for k, n in restore_verified_tax(lis).items():
+        if n:
+            c[f"county tax check: {k}"] += n
+    out = {}
+    for li in lis:
+        old = before[id(li)]
+        upd, was = {}, {}
+        for k in TAX_RESTORE_KEYS:
+            if k in li.raw and (k not in old or old[k] != li.raw[k]):
+                upd[k], was[k] = li.raw[k], old.get(k)
+            elif k in old and k not in li.raw:
+                upd[k], was[k] = board_db.DELETE_RAW_FIELD, old[k]
+        if upd:
+            out[id(li)] = (upd, was)
+    return out
 
 
 def core(stack):
@@ -198,6 +225,13 @@ def route_writes(by_key: dict, per_key, in_batch, c, *, by_id: bool = False):
                 id_patches[lid_] = {"_expect_key": key, "raw": u}
                 undo.append({"id": lid_, "key": key, "raw": old})
             c["written by row id (--by-id)"] += len(items)
+            continue
+        if any(v is board_db.DELETE_RAW_FIELD for u, _, _ in items for v in u.values()):
+            # only the by-id patch can remove a raw key
+            for u, old, lid_ in items:
+                id_patches[lid_] = {"_expect_key": key, "raw": u}
+                undo.append({"id": lid_, "key": key, "raw": old})
+            c["a county tax check removes a field: written by row id"] += len(items)
             continue
         if per_key[key] > 1:
             same = all(u == items[0][0] for u, _, _ in items)
@@ -482,6 +516,8 @@ def main(argv=None) -> int:
         if not args.no_verification:
             v = apply_verification(lis)
             c["rows a verdict was attached to"] += int(v.get("rows") or 0)
+        # before the scorer, as main.py does: the county's own answer decides the row's tax debt
+        tax_changes = restore_county_tax(lis, c)
         try:
             score_board(lis, previous_path=Path("/nonexistent/previous.json"), today=today, suspicious_keys=suspicious)
         except ScoreBoardError as exc:
@@ -558,7 +594,12 @@ def main(argv=None) -> int:
                     "new": {k: (new_ds or {}).get(k) for k in ("score", "stack", "signals", "categories", "tier_reason")},
                     "verdicts": [(r.get("signal"), r.get("verdict")) for r in (new_ver or []) if isinstance(r, dict)]},
                     default=str) + "\n")
+            tax_upd, tax_old = tax_changes.get(id(li), ({}, {}))
+            if tax_upd:
+                c["rows whose tax fields changed from the county check"] += 1
             if new_ds is None and old_ds is not None:
+                if tax_upd:
+                    by_key[key_of[lid]].append((tax_upd, tax_old, lid))
                 c["left alone: every row on the parcel is sold (the scorer removes the stack)"] += 1
                 continue
             if why:
@@ -566,8 +607,10 @@ def main(argv=None) -> int:
                 if held_fh:
                     held_fh.write(json.dumps({"id": lid, "key": key_of[lid], "ledger_key": (row_keys(li) or [None])[0],
                                               "source": li.source, "reason": why, "stored_tier": ot, "would_be": nt}) + "\n")
+                if tax_upd:      # the score is held, the county's figures are not in doubt
+                    by_key[key_of[lid]].append((tax_upd, tax_old, lid))
                 continue
-            if same_score and new_ver == old_ver and (dated or new_ds is None):
+            if same_score and new_ver == old_ver and not tax_upd and (dated or new_ds is None):
                 c["unchanged"] += 1
                 continue
             if isinstance(new_ds, dict):
@@ -580,10 +623,10 @@ def main(argv=None) -> int:
                 c["changed"] += 1
                 c["changed: the stack"] += not same_score
                 c["changed: the verdict list"] += new_ver != old_ver
-            upd = {"distress_stack": new_ds}
+            upd = {"distress_stack": new_ds, **tax_upd}
             if new_ver != old_ver:
                 upd["verification"] = new_ver
-            by_key[key_of[lid]].append((upd, {"distress_stack": old_ds, "verification": old_ver}, lid))
+            by_key[key_of[lid]].append((upd, {"distress_stack": old_ds, "verification": old_ver, **tax_old}, lid))
         in_batch = Counter(key_of[before[id(li)][0]] for li in lis)
         patches, id_patches, undo = route_writes(by_key, per_key, in_batch, c, by_id=args.by_id)
         c["rows to patch"] += sum(per_key[k] for k in patches) + len(id_patches)
