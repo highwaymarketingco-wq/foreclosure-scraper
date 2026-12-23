@@ -8,12 +8,12 @@
   "unconfirmed": 218,
   "wall": 0
  },
- "generated_at": "2026-12-23T10:04:44Z",
+ "generated_at": "2026-12-23T10:34:44Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-23T10:04:44Z",
+  "at": "2026-12-23T10:34:44Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
@@ -25,12 +25,13 @@
    },
    "requests": {
     "devsvcs.gastonianc.gov": 224,
-    "gis.gastoncountync.gov": 64,
-    "gis.lincolncountync.gov": 41,
+    "gis.buncombecounty.org": 14,
+    "gis.gastoncountync.gov": 50,
+    "gis.lincolncountync.gov": 1,
     "gis.rutherfordcountync.gov": 30,
     "gis.sumter-sc.com": 6,
     "gisweb.hendersoncountync.gov": 1,
-    "portal-nc.tylertech.cloud": 38,
+    "portal-nc.tylertech.cloud": 34,
     "roster:74.218.167.200": 1,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
@@ -44,6 +45,7 @@
     "roster:morgantonpdnc.policetocitizen.com": 1,
     "roster:oconee-so-sc.zuercherportal.com": 1,
     "roster:onlineservices.cabarruscounty.us": 1,
+    "roster:p2c.lincolnsheriff.org": 1,
     "roster:pickens-so-sc.zuercherportal.com": 1,
     "roster:rowancountync.policetocitizen.com": 1,
     "roster:union-so-sc.zuercherportal.com": 1,
@@ -56,7 +58,7 @@
    "checked": 3,
    "unconfirmed": 3
   },
-  "seconds": 1230,
+  "seconds": 1232,
   "selection": {
    "applies": 468,
    "due_ttl": 3,
@@ -75,7 +77,7 @@
    "bytes": 737961,
    "file": "000.json",
    "rows": 606,
-   "sha256": "2d684b0d081de2a15f412e814996f5458c6e8f470ffe6d740f6d7e59988c1a5c"
+   "sha256": "8c9a3a0b350bc76809a89327a04e2b2a28a591cbea26b2b058e359b1af4b1bdb"
   }
  ],
  "signal": "bankruptcy_stay",
