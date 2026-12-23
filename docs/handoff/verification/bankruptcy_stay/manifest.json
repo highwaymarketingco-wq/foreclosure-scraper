@@ -8,12 +8,12 @@
   "unconfirmed": 212,
   "wall": 0
  },
- "generated_at": "2026-12-23T01:32:02Z",
+ "generated_at": "2026-12-23T02:07:22Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-23T01:32:02Z",
+  "at": "2026-12-23T02:07:22Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
@@ -25,45 +25,49 @@
    },
    "requests": {
     "devsvcs.gastonianc.gov": 224,
-    "gis.berkeleycountysc.gov": 25,
-    "gis.buncombecounty.org": 14,
+    "gis.berkeleycountysc.gov": 17,
+    "gis.buncombecounty.org": 15,
     "gis.gastoncountync.gov": 50,
     "gis.lincolncountync.gov": 1,
-    "gis.sumter-sc.com": 29,
+    "gis.sumter-sc.com": 4,
     "gisweb.hendersoncountync.gov": 1,
-    "portal-nc.tylertech.cloud": 24,
-    "registerofdeeds.buncombenc.gov": 43,
+    "portal-nc.tylertech.cloud": 33,
+    "registerofdeeds.buncombenc.gov": 49,
     "roster:74.218.167.200": 1,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
     "roster:cherokee-so-sc.zuercherportal.com": 1,
     "roster:cumberlandsheriffnc.gov": 1,
+    "roster:injail.catawbacountync.gov": 1,
     "roster:inmate.lancastercountysc.net": 1,
     "roster:laurens-911-sc.zuercherportal.com": 1,
     "roster:legacyweb.randolphcountync.gov": 1,
     "roster:lexingtonsheriffsc.policetocitizen.com": 1,
     "roster:mecksheriffweb.mecklenburgcountync.gov": 1,
     "roster:morgantonpdnc.policetocitizen.com": 1,
+    "roster:mugshots.spartanburgsheriff.org": 1,
     "roster:oconee-so-sc.zuercherportal.com": 1,
     "roster:onlineservices.cabarruscounty.us": 1,
     "roster:pickens-so-sc.zuercherportal.com": 1,
     "roster:rowancountync.policetocitizen.com": 1,
     "roster:union-so-sc.zuercherportal.com": 1,
-    "services1.arcgis.com": 95,
-    "vt.ncsbe.gov": 51,
-    "www.courtlistener.com": 2
+    "roster:www2.dconc.gov": 1,
+    "services1.arcgis.com": 145,
+    "vt.ncsbe.gov": 54,
+    "www.courtlistener.com": 5
    }
   },
   "result": {
-   "checked": 3,
-   "unconfirmed": 3
+   "checked": 5,
+   "unconfirmed": 5
   },
-  "seconds": 1367,
+  "seconds": 1457,
   "selection": {
    "applies": 468,
+   "due_retry_transient": 2,
    "due_ttl": 3,
    "not_due_retry": 147,
-   "not_due_retry_transient": 4,
+   "not_due_retry_transient": 2,
    "not_due_ttl": 314
   },
   "source": null,
@@ -75,10 +79,10 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 731543,
+   "bytes": 732142,
    "file": "000.json",
    "rows": 600,
-   "sha256": "f9182825ca3f6f8f5f588b644cde38dc3753fab8441320c456db03b83f5381be"
+   "sha256": "73a89aa49674da1751bfd0961c3b77ad9d6e86164a14079b30ca185a9f915b7f"
   }
  ],
  "signal": "bankruptcy_stay",
