@@ -70,6 +70,12 @@ def main() -> int:
         after = len(merged.rows)
 
         with board_lock(REPO, owner=f"merge_vm1_ledger_{args.signal}", wait=args.wait):
+            # Another puller may have saved since this copy was read (the two-way sync,
+            # scripts/ledger_two_way_sync.py, 2026-12-23): merge the file on disk back in, as
+            # the sweep's own save does, so neither overwrites the other's entries.
+            disk = Ledger.load(args.signal, REPO / "docs" / "handoff" / "verification", strict=False)
+            if not disk.problems:
+                merged.merge_from(disk)
             saved_path = merged.save(host="cashhigh-mac-merge")
 
         print(f"{args.signal}: before={before} vm1={vm1_n} after={after} saved_to={saved_path}")
