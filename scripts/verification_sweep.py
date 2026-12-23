@@ -80,6 +80,28 @@ REST_BREAK_AFTER = 25                 # source-health answers in a row that end 
 REST_HOURS = (6, 24, 72, 168)         # 1st, 2nd, 3rd, later rests in a row
 
 
+#: HELD SOURCES. Rows of these sources are not tax-verified before the date: nearly all are
+#: current-cycle bills that are not due until January 15, so a verdict made earlier says "not
+#: delinquent yet" and stops being true the day after (uniform samples, 2026-12-22: Greenville
+#: 0 confirmed of 400, Greenwood 2 of 100). VM3's own loop for these two sources already waits
+#: (scripts/vm3_tax_lien_verify_loop.sh, same env names); without the same wait here the general
+#: sweep takes these 260,000 rows as soon as nothing ranks above them. A run that names a
+#: source with --source is not held.
+HELD_SOURCES = {
+    "counties_generic.arcgis_distress.greenville_unpaid_tax_parcels":
+        ("tax_lien", "TAX_VERIFY_GREENVILLE_NOT_BEFORE", "2027-01-16"),
+    "counties_sc.greenwood_corebtpay_delinquent_tax":
+        ("tax_lien", "TAX_VERIFY_GREENWOOD_NOT_BEFORE", "2027-01-16"),
+}
+
+
+def held_sources(now: datetime | None = None) -> dict:
+    """{source: signal} for the sources still held at `now`."""
+    day = (now or utc_now()).strftime("%Y-%m-%d")
+    return {src: sig for src, (sig, env, default) in HELD_SOURCES.items()
+            if day < (os.environ.get(env) or default)}
+
+
 def _rest_state(path: Path) -> dict:
     try:
         d = json.loads(Path(path).read_text())
@@ -140,7 +162,8 @@ def select(board_path: Path, verifiers, ledgers: dict, *, county: str | None, ca
            tiers: set[str] | None = None,
            sources: set[str] | None = None,
            priority_first: bool = False,
-           resting: frozenset | set | dict = frozenset()) -> tuple[dict, dict]:
+           resting: frozenset | set | dict = frozenset(),
+           held: dict | None = None) -> tuple[dict, dict]:
     """One streaming pass. Returns ({signal: [(prio, key, row, verifier)] best first},
     {signal: Counter of why rows were or were not due}). recheck_only: only rows that already
     have a ledger entry (TTL / VERSION re-checks), e.g. right after a VERSION bump. tiers:
@@ -175,6 +198,9 @@ def select(board_path: Path, verifiers, ledgers: dict, *, county: str | None, ca
             if v.signal in done or not v.safe_applies(rec):
                 continue
             done.add(v.signal)             # first applicable verifier of a signal owns the row
+            if held and held.get(str(rec.get("source") or "")) == v.signal:   # see HELD_SOURCES
+                why[v.signal]["held_source"] += 1
+                continue
             if v.name in resting:          # its source is refusing this machine: see REST_FILE
                 why[v.signal]["resting_source"] += 1
                 continue
@@ -470,13 +496,15 @@ def run(args) -> int:
     if resting:
         print("resting (source refusing this machine, rows not selected): "
               + ", ".join(f"{n} until {e.get('until')}" for n, e in sorted(resting.items())), flush=True)
+    held = {} if (args.source or args.no_rest) else held_sources(now)
     t0 = time.monotonic()
     plan, why = select(Path(args.docs) / "listings.json.gz", verifiers, ledgers,
                        county=args.county, cap=max(0, args.max_rows), now=now,
                        recheck_only=args.recheck_only,
                        tiers={t.strip().upper() for a in (args.tier or []) for t in a.split(",") if t.strip()} or None,
                        sources={t.strip() for a in (args.source or []) for t in a.split(",") if t.strip()} or None,
-                       priority_first=args.priority_first, resting=resting)
+                       priority_first=args.priority_first, resting=resting,
+                       held=held)
     scan_s = time.monotonic() - t0
     for sig in plan:
         tiers = Counter(("HOT", "WARM", "COLD", "-")[int(p[0][-1])] for p in plan[sig])

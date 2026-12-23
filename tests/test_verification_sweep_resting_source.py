@@ -132,3 +132,29 @@ def test_a_short_outage_does_not_rest_a_verifier(sweep, monkeypatch):
     assert len(calls) == 50                   # 40 rows, the ten deferred ones fetched once more
     assert not sw.REST_FILE.exists()
     assert L.Ledger.load("tax_lien", tmp / "ledger").counts()["confirmed"] == 40
+
+
+def test_held_sources_are_not_selected_before_their_date_unless_named(sweep, monkeypatch):
+    sw, docs, _ = sweep
+    src = "counties_generic.arcgis_distress.greenville_unpaid_tax_parcels"
+    rows = [dict(_row(i, "Greenville"), source=src) for i in range(5)] + [_row(i, "Buncombe") for i in range(3)]
+    (docs / "listings.json.gz").write_bytes(gzip.compress(json.dumps(rows).encode()))
+    v = Verifier(name="fake_any", signal="tax_lien", version="v1", ttl_days=30,
+                 applies=lambda r: True, verify=None, governs=("tax_lien",))
+    led = {"tax_lien": L.Ledger("tax_lien")}
+    assert sw.held_sources(NOW) == {src: "tax_lien", "counties_sc.greenwood_corebtpay_delinquent_tax": "tax_lien"}
+    assert sw.held_sources(datetime(2027, 1, 16, tzinfo=timezone.utc)) == {}
+    monkeypatch.setenv("TAX_VERIFY_GREENVILLE_NOT_BEFORE", "2026-12-01")
+    assert src not in sw.held_sources(NOW)
+    monkeypatch.delenv("TAX_VERIFY_GREENVILLE_NOT_BEFORE")
+    plan, why = sw.select(docs / "listings.json.gz", [v], led, county=None, cap=20, now=NOW,
+                          held=sw.held_sources(NOW))
+    assert [r["county"] for _p, _k, r, _v in plan["tax_lien"]] == ["Buncombe"] * 3
+    assert why["tax_lien"]["held_source"] == 5
+    plan, _ = sw.select(docs / "listings.json.gz", [v], led, county=None, cap=20, now=NOW)
+    assert len(plan["tax_lien"]) == 8          # no hold passed (a --source run): all rows
+    other = Verifier(name="fake_other", signal="code_enforcement", version="v1", ttl_days=30,
+                     applies=lambda r: True, verify=None, governs=("code_enforcement",))
+    plan, _ = sw.select(docs / "listings.json.gz", [other], {"code_enforcement": L.Ledger("code_enforcement")},
+                        county=None, cap=20, now=NOW, held=sw.held_sources(NOW))
+    assert len(plan["code_enforcement"]) == 8  # the hold is about the tax check only
