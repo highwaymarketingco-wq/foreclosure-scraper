@@ -584,7 +584,11 @@ def phone_fact(row: Any) -> dict:
         out["link"] = "other_record"
         return out
     match = str(op.get("match") or "").strip().lower()
-    if verdict == "own_source" or match in _PARCEL_MATCHES:
+    if str(op.get("confidence") or "").lower() == "unconfirmed":
+        # enrichment_county_phone (2026-12-23): joined on the parcel id, but the county record
+        # names neither the row's owner nor its address. Not tied, not dialable.
+        out.update(link="unlinked", verdict="parcel_join_unconfirmed")
+    elif verdict == "own_source" or match in _PARCEL_MATCHES:
         out["link"] = "tied"
     elif verdict == "bound" and p is not None and parcel_relation(row, p) == "same":
         out["link"] = "tied"
