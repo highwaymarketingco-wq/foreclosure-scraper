@@ -739,11 +739,23 @@ def trivial_tax_roll(li: Listing) -> bool:
     return amt is not None and amt < TRIVIAL_TAX_BALANCE
 
 
+#: Sources whose opening_bid IS the published tax balance. Everywhere else it is something else and
+#: must not be read as tax owed: a last deed sale price (York's rows stored before 2026-12-23, often
+#: $1), a county's asking price for forfeited land, an auction or upset bid, a list price, or a value
+#: another row's merge put there. A new source is added only after reading what its column means.
+OPENING_BID_IS_TAX_OWED = frozenset({
+    "counties_sc.charleston_delinquent_tax",     # "Total Due" of the delinquent list
+    "counties_sc.charleston_tax_sale_xlsx",      # "TOTAL DUE"
+    "counties_sc.spartanburg_flc",               # total tax due
+})
+
+
 def _tax_sale_amount(li: Listing) -> Optional[float]:
-    """The largest amount a tax_sale row states: the roll amounts (_tax_roll_amount) or its
-    opening bid. None when the row states none."""
+    """The largest amount a tax_sale row states: the roll amounts (_tax_roll_amount), or its opening
+    bid where the source publishes the amount owed there (OPENING_BID_IS_TAX_OWED). None when the
+    row states none."""
     vals = [_tax_roll_amount(li, li.raw if isinstance(li.raw, dict) else {})]
-    ob = getattr(li, "opening_bid", None)
+    ob = getattr(li, "opening_bid", None) if li.source in OPENING_BID_IS_TAX_OWED else None
     if isinstance(ob, (int, float)) and not isinstance(ob, bool) and ob > 0:
         vals.append(float(ob))
     return max((v for v in vals if v is not None), default=None)

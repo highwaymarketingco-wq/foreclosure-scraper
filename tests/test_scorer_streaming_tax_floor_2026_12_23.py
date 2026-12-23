@@ -7,6 +7,8 @@ import json
 from datetime import date
 from pathlib import Path
 
+import pytest
+
 from foreclosure_scraper import board_db
 from foreclosure_scraper.distress_score import score_board
 from foreclosure_scraper.models import Listing
@@ -86,21 +88,34 @@ def test_a_standing_tax_sale_row_under_the_floor_earns_no_tax_credit():
     ds = _score(_sale_row(raw={"tax_owed": {"balance": 6.65},
                                "amount_owed": {"value": 6.65, "source": "judgment"}}))
     assert ds["signals"] == []
-    assert _score(_sale_row(opening_bid=12.0))["signals"] == []
+    assert _score(_sale_row(source=CHARLESTON, county="Charleston", opening_bid=12.0))["signals"] == []
+
+
+CHARLESTON = "counties_sc.charleston_tax_sale_xlsx"
+
+
+@pytest.mark.parametrize("source", ["counties_sc.york_delinquent_tax", "counties_sc.spartanburg_delinquent_tax",
+                                    "counties_sc.qpaybill_delinquent_roll"])
+def test_an_opening_bid_that_is_not_the_amount_owed_is_not_a_tax_amount(source):
+    ds = _score(_sale_row(source=source, opening_bid=1.0))
+    assert "tax_sale" in ds["signals"]
+    assert ds["tax_sale_no_amount"] is True
 
 
 def test_a_tax_sale_row_at_or_over_the_floor_or_with_a_sale_date_keeps_its_signal():
     assert "tax_sale" in _score(_sale_row(raw={"tax_owed": {"balance": 25.0}}))["signals"]
     assert "tax_sale" in _score(_sale_row(opening_bid=5.0, sale_date=date(2027, 1, 10)))["signals"]
     # the largest amount on the row decides
-    assert "tax_sale" in _score(_sale_row(opening_bid=900.0, raw={"tax_owed": {"balance": 3.0}}))["signals"]
+    assert "tax_sale" in _score(_sale_row(source=CHARLESTON, county="Charleston", opening_bid=900.0,
+                                          raw={"tax_owed": {"balance": 3.0}}))["signals"]
 
 
 def test_a_tax_sale_row_with_no_amount_is_scored_as_before_and_reported():
     ds = _score(_sale_row())
     assert "tax_sale" in ds["signals"]
     assert ds["tax_sale_no_amount"] is True
-    assert "tax_sale_no_amount" not in _score(_sale_row(opening_bid=900.0))
+    assert "tax_sale_no_amount" not in _score(_sale_row(source=CHARLESTON, county="Charleston",
+                                                        opening_bid=900.0))
     # a sibling row on the parcel that states the amount answers for it
     bare, roll = _sale_row(), _sale_row(source_url="https://x/3", listing_type="tax_lien",
                                         raw={"tax_owed": {"balance": 400.0}})

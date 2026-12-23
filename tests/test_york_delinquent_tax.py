@@ -108,7 +108,9 @@ def test_real_feature_is_downloaded_and_mapped_into_a_listing(monkeypatch):
     assert li.parcel_id == "123-45-67-890"
     assert li.street_address == "101 Main St"
     assert li.assessed_value == 150000.0
-    assert li.opening_bid == 543.21
+    # the last deed sale price is not an opening bid or an amount owed
+    assert li.opening_bid is None
+    assert li.raw["york_delinquent_tax"]["sale_price"] == 543.21
     assert li.state == "SC" and li.county == "York"
 
 

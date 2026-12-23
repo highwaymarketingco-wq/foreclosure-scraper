@@ -144,7 +144,9 @@ class YorkDelinquentTax(BaseScraper):
             # Assessed value
             assessed_val = attrs.get("AprTotVal") or attrs.get("TaxTotVal") or None
 
-            # Sale price (last sale, not tax sale opening bid)
+            # The last DEED sale price (often $1 or $10 on a family transfer). Kept in the raw block
+            # only: it is neither an opening bid nor the tax owed, and the county layer publishes
+            # no amount due.
             sale_price = attrs.get("SalePrice") or None
 
             # Legal description
@@ -240,7 +242,6 @@ class YorkDelinquentTax(BaseScraper):
                     defendant=owner,
                     street_address=address,
                     assessed_value=float(assessed_val) if assessed_val else None,
-                    opening_bid=float(sale_price) if sale_price else None,
                     description=description,
                     first_seen=now,
                     last_seen=now,
