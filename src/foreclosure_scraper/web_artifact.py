@@ -3600,7 +3600,8 @@ _SLIM_RAW: dict[str, str | tuple[str, ...]] = {
     # New enrichment fields — keep whole so dashboard can read all sub-keys.
     "property_category": "*",
     "deed_chain": "*",
-    "deed_chain_candidates": "*",
+    # deed_chain_candidates (transfers the binding gate rejected) is deliberately NOT here: an
+    # unbound candidate is not shown on a phone. docs/dashboard.js _LEAN_RAW has no entry either.
     # APPENDED LAST. fullmer is fullmer_rank.py's output — the buy-box RANK the
     # call list is ordered by. It was in RAW_KEEP (so it survived to the full
     # board) but in NEITHER allowlist, so raw.fullmer was on 0 of 115,994 slim
