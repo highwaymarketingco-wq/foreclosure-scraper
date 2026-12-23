@@ -419,3 +419,21 @@ def test_call_ready_does_not_treat_an_unconfirmed_parcel_join_as_tied():
     assert unconfirmed["link"] == "unlinked" and unconfirmed["verdict"] == "parcel_join_unconfirmed"
     high = call_ready.phone_fact({**base, "raw": {"owner_phone": {**op, "confidence": "high"}}})
     assert high["link"] == "tied"
+
+
+def test_situs_agreement_compares_the_whole_street_name():
+    from foreclosure_scraper.situs_match import same_street_address as same
+    assert same("20 Ridge St", "20 RIDGE TOP ACRES RD") is False
+    assert same("1 FREEDOM LN", "12 FREEDOM FARM RD LEICESTER NC 28748") is False
+    assert same("1 Freedom Ln", "1 Freedom Farm Rd") is False
+    assert same("45 SALEM AVE", "45 SALEM ACRES RD WEAVERVILLE NC 28787") is False
+    assert same("40 EASTOVER DR", "40 WESTOVER DR ASHEVILLE NC 28801") is False
+    assert same("68 Courtland Avenue", "68 COURTLAND AVE ASHEVILLE NC 28801") is True
+    assert same("16 CENTRAL AVE W", "16 W Central Ave.") is True
+    assert same("318 FAIRFAX AVE", "318 Fairfax Ave. Unit 2") is True
+    assert same("25 N LIBERTY ST", "25 LIBERTY STREET") is True
+    assert same("PO BOX 576 WEAVERVILLE NC", "82 BUCHANAN AVE") is None
+    li = _listing(owner_name="X", parcel_id="060502683700000")
+    li.street_address = "20 RIDGE ST"
+    assert cp._situs_agrees({"mailing": "20 RIDGE TOP ACRES RD"}, li) is False
+    assert cp._situs_agrees({"situs": "20 Ridge Street"}, li) is True

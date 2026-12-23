@@ -429,13 +429,10 @@ def id_fits_county_format(spec: dict, parcel_id: Any) -> bool:
 
 
 def _situs_agrees(rec: dict, li: Listing) -> bool:
-    """The county record's own property address (its situs, else its mailing) starts with the
-    lead's house number and street word."""
-    def head(v):
-        m = re.match(r"\s*(\d+)\s+([A-Za-z]+)", str(v or ""))
-        return (m.group(1), m.group(2).upper()) if m else None
-    mine = head(li.street_address)
-    return bool(mine) and mine in (head(rec.get("situs")), head(rec.get("mailing")))
+    """The county record's own property address (its situs, else its mailing) is the lead's
+    house: same number and the same WHOLE street name (situs_match.same_street_address)."""
+    from .situs_match import same_street_address
+    return any(same_street_address(rec.get(f), li.street_address) is True for f in ("situs", "mailing"))
 
 
 def _name_overlap(a: Optional[str], b: Optional[str]) -> bool:
