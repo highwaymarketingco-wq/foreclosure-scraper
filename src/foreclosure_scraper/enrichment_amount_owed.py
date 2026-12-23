@@ -133,6 +133,22 @@ def enrich_amount_owed(listings: list[Listing]) -> dict[str, int]:
     return counts
 
 
+_COURT_OR_LIEN_TYPES = frozenset({"foreclosure_sale", "lis_pendens", "judgment_lien", "lien_claim",
+                                  "sheriff_sale", "auction", "hoa_sale", "upset_bid", "bankruptcy"})
+
+
+def _row_type(row) -> str:
+    lt = _g(row, "listing_type")
+    return str(getattr(lt, "value", lt) or "")
+
+
+def _same_amount(a, b) -> bool:
+    try:
+        return abs(float(a) - float(b)) < 0.01
+    except (TypeError, ValueError):
+        return False
+
+
 def _tax_owed_promotion(raw: dict, row=None) -> Optional[dict]:
     """The promoted amount_owed dict for `raw`, or None if no promotion applies.
 
@@ -171,7 +187,14 @@ def _tax_owed_promotion(raw: dict, row=None) -> Optional[dict]:
         mislabelled_tax_roll = (ao_src == "judgment" and row is not None
                                 and to.get("basis") == "own_record"
                                 and is_standing_tax_roll_row(row))
-        if not mislabelled_tax_roll:
+        # The same mislabel on a row that is not a tax-roll row (2026-12-23, 46 rows: an estate,
+        # code or registry row whose scraper put the parcel's tax balance in judgment_amount): the
+        # amount EQUALS the row's own tax balance to the cent and the row is not a court or lien
+        # filing, so there is no judgment for it to be.
+        same_as_balance = (ao_src == "judgment" and row is not None and to.get("basis") == "own_record"
+                           and _same_amount(ao.get("value"), balance)
+                           and _row_type(row) not in _COURT_OR_LIEN_TYPES and not other_lien_listing(row))
+        if not (mislabelled_tax_roll or same_as_balance):
             return None
     # Idempotent: a row already correctly promoted (source == "tax_owed", same value) would
     # produce the identical dict again, so re-running this pass is always safe.
