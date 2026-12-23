@@ -91,10 +91,43 @@ def mail_state_of(mailing) -> Optional[str]:
     return m.group(1) if m and m.group(1) in _STATES else None
 
 
+_PLACEHOLDER = re.compile(r"^\s*(?:EXEMPT ACCOUNT|NVA|N/?A|UNKNOWN(?: ADDRESS)?|NONE|0+|(?:X\s*)+|TBD\b.*)\s*$", re.I)
+
+
+def mailing_usable(mailing) -> bool:
+    """Does this mailing line name a place mail can go: a street number or a box?
+
+    Not usable: a city, state and zip alone ('TRYON 28782'), a care-of or attention line alone
+    ('C/O PROPERTY MATTERS REALTY'), a placeholder ('Exempt Account', 'NVA', 'UNKNOWN ADDRESS',
+    '0', 'X X X X', 'TBD Diggs Rd ...'), other text with no number. The test: drop a trailing
+    zip and a trailing ' 0'; what is left must hold a digit or the word BOX. A block's situs is
+    the PROPERTY address and never rescues a mailing. Definition agreed with the audit session
+    2026-12-23 so one function holds it."""
+    s = str(mailing or "").strip()
+    if not s or _PLACEHOLDER.match(s):
+        return False
+    s = re.sub(r"\s+0\s*$", "", re.sub(r"[\s,]*\d{5}(?:-?\d{4})?\s*$", "", s))
+    return bool(re.search(r"\d", s) or re.search(r"\bBOX\b", s, re.I))
+
+
+def usable_mailing_line(om) -> Optional[str]:
+    """The mailing line of an owner_mailing block, or the line built from its separate street
+    and city fields when the mailing itself is not usable and the street is; else None."""
+    if not isinstance(om, dict):
+        return om if (isinstance(om, str) and mailing_usable(om)) else None
+    if mailing_usable(om.get("mailing")):
+        return om["mailing"]
+    if mailing_usable(om.get("street")):
+        return " ".join(str(x) for x in (om.get("street"), om.get("city"), om.get("mail_state")) if x)
+    return None
+
+
 def absentee_reason(prop_addr, mailing, city=None, zip_code=None, state=None) -> tuple[Optional[bool], str]:
     """(decision, why). `city`, `zip_code` and `state` are the PROPERTY's, when the row has them."""
     if not prop_addr or not mailing:
         return None, "no mailing or no property address"
+    if not mailing_usable(mailing):
+        return None, "mailing has no street number and no box"
     zd, cd = _zip_and_city_differ(mailing, city, zip_code)
     p = _parse(prop_addr, cut_city=True)
     if _PO_BOX.search(str(mailing)) and p is not None:

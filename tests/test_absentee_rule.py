@@ -94,3 +94,20 @@ def test_the_shared_suffix_table_knows_the_short_forms():
     assert d("3190 HORSE SHOE TR", "3190 HORSE SHOE TRAIL FORT MILL SC 29708") is False
     assert d("406 HERITAGE PKY", "406 HERITAGE PARKWAY FORT MILL SC") is False
     assert d("219 PEBBLE CREEK XING", "219 PEBBLE CREEK CROSSING FORT MILL SC 29715") is False
+
+
+@pytest.mark.parametrize("mailing", ["TRYON 28782", "Charlotte NC 28277", "C/O PROPERTY MATTERS REALTY", "ATTN: JEFF BENFIELD",
+                                     "Exempt Account", "NVA", "TBD Diggs Rd Morven NC 28119", "UNKNOWN ADDRESS", "0", "X X X X",
+                                     "HIGHWAY BUILDING RALEIGH", "", None])
+def test_a_mailing_with_no_street_number_and_no_box_is_not_usable_and_is_unknown(mailing):
+    from foreclosure_scraper.absentee_rule import mailing_usable
+    assert mailing_usable(mailing) is False
+    assert d("123 MAIN ST", mailing, "Shelby", "28150", "NC") is None      # was absentee: the zip read as a number
+
+
+def test_usable_mailings_and_the_street_field():
+    from foreclosure_scraper.absentee_rule import mailing_usable, usable_mailing_line
+    for m in ("12099 164TH COURT NE", "542BEULAH TABERNACLE DR", "PO BOX 9 RALEIGH NC 27601", "P O Box 12"):
+        assert mailing_usable(m)
+    assert usable_mailing_line({"mailing": "C/O ACME REALTY", "street": "12 OAK ST", "city": "SHELBY"}) == "12 OAK ST SHELBY"
+    assert usable_mailing_line({"mailing": "C/O ACME REALTY", "situs": "12 OAK ST"}) is None   # situs never rescues
