@@ -17,7 +17,9 @@ import os
 from collections import Counter
 from pathlib import Path
 
-from foreclosure_scraper.enrichment_owner_mailing import enrich_owner_mailing
+from datetime import datetime, timezone
+
+from foreclosure_scraper.enrichment_owner_mailing import enrich_owner_mailing, has_independent_identity
 from foreclosure_scraper.distress_score import score_board
 from foreclosure_scraper.web_artifact import write_artifact, load_board
 
@@ -60,6 +62,37 @@ def _has_mail(li) -> bool:
     return bool(om.get("mailing"))
 
 
+def withhold_unconfirmed_situs_matches(listings) -> int:
+    """A fresh owner_mailing result matched only on situs (address), not on an exact
+    parcel id, is trustworthy only when the row itself has independent owner/address
+    evidence to check it against (has_independent_identity()) -- otherwise the match
+    rests on li.street_address alone, which several sources populate from a facility
+    name, a highway description, or (nc_dam_safety) a reverse-geocoded point near an
+    unrelated structure, not a verified property address (2026-12-23, operator/parent
+    direction after the Burke/Cleveland full reruns). Move any such result to
+    owner_mailing_candidates instead of leaving it live. Returns the count withheld."""
+    withheld = 0
+    for li in listings:
+        raw = li.raw if isinstance(li.raw, dict) else None
+        if not raw:
+            continue
+        om = raw.get("owner_mailing")
+        if not isinstance(om, dict) or om.get("matched_field") != "situs":
+            continue
+        if has_independent_identity(li):
+            continue
+        reason = (om.get("source") or "county_gis") + ": situs-only match with no independent owner/address evidence on this row"
+        withheld_entry = dict(om)
+        withheld_entry["reason"] = reason
+        withheld_entry["withheld_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+        cands = list(raw.get("owner_mailing_candidates") or [])
+        cands.append(withheld_entry)
+        raw["owner_mailing_candidates"] = cands
+        del raw["owner_mailing"]
+        withheld += 1
+    return withheld
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--counties", help='only these, e.g. "SC:Union,SC:Laurens,NC:Burke" (default: whole board)')
@@ -90,6 +123,8 @@ def main() -> int:
             print(f"budget {BUDGET_S}s hit — committing partial fills", flush=True)
             return {"timed_out": True}
     print("owner_mailing:", asyncio.run(go()), flush=True)
+    withheld = withhold_unconfirmed_situs_matches(targets)
+    print(f"withheld {withheld} situs-only match(es) with no independent evidence", flush=True)
 
     # stamp the offline county eviction-market signal on every lead too
     try:

@@ -1360,6 +1360,22 @@ def has_mailing(li) -> bool:
     return bool(om)
 
 
+#: Gated out of is_target() entirely -- no owner_mailing attempt at all, not even a
+#: parcel-exact one (2026-12-23, operator/parent direction). nc_dam_safety's own
+#: ADDR_LINE1/CITY/ZIP/Owner fields are the DAM'S registrant and its mailing address,
+#: not a property owner or situs; and where another enricher has since backfilled a
+#: plausible-looking li.street_address (typically reverse-geocoded from the dam's own
+#: lat/long), that address identifies a point near the dam, not a distressed property
+#: of our own -- a situs match against it finds whichever parcel happens to sit there,
+#: not the dam's owner and not a real lead's owner. Live-confirmed on 2 Cleveland rows
+#: (ids 367697, 367762): both carry a real house-numbered li.street_address and both
+#: resolved via situs, each to an unrelated property's current owner. The existing
+#: NO_SITUS_SOURCES gate in _resolve_one only blocks this source when street_address is
+#: ALREADY invalid -- it does not help once some other enricher fills one in, so this
+#: needs its own, unconditional exclusion.
+_FULLY_EXCLUDED_SOURCES = frozenset({"counties_generic.state_contamination.nc_dam_safety"})
+
+
 def is_target(li: Listing) -> bool:
     """The exact `targets` predicate enrich_owner_mailing() filters its working
     set by. A free function (not a closure inside enrich_owner_mailing()) so a
@@ -1370,6 +1386,7 @@ def is_target(li: Listing) -> bool:
     return (is_reachable(li)
             and bool(li.street_address or li.parcel_id)
             and not has_mailing(li)
+            and li.source not in _FULLY_EXCLUDED_SOURCES
             # TAX_SALE_OVERAGE: the GIS record at this parcel_id/address
             # describes whoever owns the property NOW, a different person
             # from the overage claimant the listing is about (the claimant
@@ -1377,6 +1394,63 @@ def is_target(li: Listing) -> bool:
             # GIS resolve here would silently attach a stranger's mailing
             # address under the claimant's name.
             and li.listing_type != ListingType.TAX_SALE_OVERAGE)
+
+
+#: raw-dict blocks that are owner_mailing-pipeline OUTPUT, not a source's own scraped
+#: data -- has_independent_identity() must skip these or it would "confirm" a match
+#: against itself.
+_PIPELINE_BLOCKS = frozenset({
+    "owner_mailing", "owner_mailing_candidates", "owner_name_unverified",
+    "skip_trace", "outreach", "crm", "call_ready", "owner_phone", "owner_email",
+    "owner_cluster", "owner_name_as_of", "owner_name_source", "owner_of_record_differs",
+})
+#: field names, anywhere in a source's own raw block, that count as a property address
+#: of that source's own -- only when the value itself is house-numbered (_LEADING_DIGIT),
+#: since several sources (nc_ust_incidents' "Address", nc_inactive_hazardous's
+#: "SITEADDR") carry this key but a facility/highway name on many rows, not a street
+#: address on that particular row.
+_ADDRESS_FIELD_NAMES = frozenset({
+    "address", "situs", "situs_raw", "full_address", "siteaddr", "mailing", "addr_line1",
+})
+#: Looser than _NUM_STREET on purpose: _NUM_STREET captures a single leading number
+#: for query-building (street name extraction) and does not match a ranged house
+#: number ("903-915 west union street", a real live nc_ust_incidents value) -- here we
+#: only need to tell "has a house number" from "is a facility/highway name", so a bare
+#: leading digit is the right (and sufficient) test.
+_LEADING_DIGIT = re.compile(r"^\s*\d")
+
+
+def has_independent_identity(li: Listing) -> bool:
+    """True if some block of this row's OWN scraped data (any source block attached to
+    this row, not just li.source's -- a kania row that is ALSO a tax-delinquency hit
+    carries both) has a non-empty owner-name-shaped field, or a field named like a
+    property address whose value is actually house-numbered -- independent evidence a
+    GIS match could be checked against.
+
+    This is a PER-ROW, data-driven check, not a per-source whitelist (2026-12-23,
+    operator/parent direction, after the original "tank-incident rows / national.distressed"
+    framing turned out to describe a property of the DATA, not of the source: some
+    nc_ust_incidents rows carry a real house-numbered Address ("903-915 west union
+    street"), others carry a facility name ("SOUTH MOUNTAINS ST PARK") -- a source-name
+    list would have to treat every row from a source the same way, this doesn't, and it
+    needs no update when a new source is added that happens to share the same gap.
+
+    Used to decide whether a SITUS-matched (not parcel-exact-matched) owner_mailing
+    result is trustworthy enough to keep live, or should be withheld to
+    owner_mailing_candidates instead -- see scripts/owner_mailing_refresh.py."""
+    raw = li.raw if isinstance(li.raw, dict) else {}
+    for key, block in raw.items():
+        if key in _PIPELINE_BLOCKS or not isinstance(block, dict):
+            continue
+        for field_name, value in block.items():
+            if not isinstance(value, str) or not value.strip():
+                continue
+            fn = field_name.lower()
+            if "owner" in fn:
+                return True
+            if fn in _ADDRESS_FIELD_NAMES and _LEADING_DIGIT.match(value.strip()):
+                return True
+    return False
 
 
 async def enrich_owner_mailing(listings: list[Listing], max_concurrency: int = 12) -> dict:

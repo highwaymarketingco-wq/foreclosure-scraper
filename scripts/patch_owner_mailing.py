@@ -194,7 +194,12 @@ OM_MAX_DEFAULT = 6000
 #: read -- enough to build a Listing.model_construct() CHEAPLY (no validation) for every
 #: board row's eligibility check, without paying full Listing.model_validate() cost for the
 #: rows that aren't a target this run (the large majority: already-mailed or unreachable).
-_LIGHT_FIELDS = ("state", "county", "parcel_id", "street_address", "listing_type", "raw")
+#: "source" added 2026-12-23 when is_target() grew a source-based exclusion
+#: (_FULLY_EXCLUDED_SOURCES, e.g. nc_dam_safety) -- without it here, is_target()'s new
+#: `li.source not in ...` check raised AttributeError on every light-constructed row
+#: (model_construct() never sets a field that isn't passed, and doesn't fall back to a
+#: default the way model_validate() does).
+_LIGHT_FIELDS = ("state", "county", "parcel_id", "street_address", "listing_type", "raw", "source")
 
 
 def _light(rec: dict) -> Listing:
