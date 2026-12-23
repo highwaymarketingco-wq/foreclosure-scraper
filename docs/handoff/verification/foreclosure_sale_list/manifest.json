@@ -8,12 +8,12 @@
   "unconfirmed": 80,
   "wall": 0
  },
- "generated_at": "2026-12-23T12:56:53Z",
+ "generated_at": "2026-12-23T13:33:46Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-23T12:56:53Z",
+  "at": "2026-12-23T13:33:46Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
@@ -29,14 +29,15 @@
     "gis.lincolncountync.gov": 1,
     "gis.sumter-sc.com": 6,
     "gisweb.hendersoncountync.gov": 1,
-    "meckgis.mecklenburgcountync.gov": 147,
-    "portal-nc.tylertech.cloud": 23,
+    "meckgis.mecklenburgcountync.gov": 151,
+    "portal-nc.tylertech.cloud": 33,
     "roster:74.218.167.200": 1,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
     "roster:cherokee-so-sc.zuercherportal.com": 1,
     "roster:cumberlandsheriffnc.gov": 1,
     "roster:inmate.lancastercountysc.net": 1,
+    "roster:kershaw-so-sc.zuercherportal.com": 1,
     "roster:laurens-911-sc.zuercherportal.com": 1,
     "roster:legacyweb.randolphcountync.gov": 1,
     "roster:lexingtonsheriffsc.policetocitizen.com": 1,
@@ -47,7 +48,7 @@
     "roster:pickens-so-sc.zuercherportal.com": 1,
     "roster:rowancountync.policetocitizen.com": 1,
     "roster:union-so-sc.zuercherportal.com": 1,
-    "services1.arcgis.com": 141,
+    "services1.arcgis.com": 142,
     "www.courtlistener.com": 2
    }
   },
@@ -55,7 +56,7 @@
    "checked": 50,
    "unconfirmed": 50
   },
-  "seconds": 1414,
+  "seconds": 1489,
   "selection": {
    "applies": 575,
    "due_new": 1,
@@ -77,7 +78,7 @@
    "bytes": 715022,
    "file": "000.json",
    "rows": 577,
-   "sha256": "1a3cd28d288ef136b2e7e4d9d8e57376cf5d9da4215f1c47d7ec664021d29644"
+   "sha256": "16928ae9b3e4ab01cec87edf462a978db2c3e556a05ace4a2d7d0dc3f9c86a9d"
   }
  ],
  "signal": "foreclosure_sale_list",
