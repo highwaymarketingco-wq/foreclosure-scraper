@@ -174,6 +174,61 @@ def hot_block_reasons(li, new_ds, today: date) -> list:
     return why
 
 
+def route_writes(by_key: dict, per_key, in_batch, c, *, by_id: bool = False):
+    """(patches by stored key, patches by row id, undo records) for one batch. `by_key` maps a
+    stored dedupe_key to [(raw update, old raw, row id)].
+
+    by_id=True sends every row by its database id (web_artifact.patch_rows_by_id), each with
+    the key it was read under, so the patch guards of 2026-12-23 never come into play (they
+    refuse a road-name or url: key on 2+ rows and any key on more than 3 rows) and every row
+    that is not written is counted as stale or not found instead of skipped without a line.
+    Without it a key shared by rows that get different results goes by id and the rest by key."""
+    patches, id_patches, undo = {}, {}, []
+    for key, items in by_key.items():
+        if key is None:
+            c["left alone: no key"] += len(items)
+            continue
+        if by_id:
+            for u, old, lid_ in items:
+                id_patches[lid_] = {"_expect_key": key, "raw": u}
+                undo.append({"id": lid_, "key": key, "raw": old})
+            c["written by row id (--by-id)"] += len(items)
+            continue
+        if per_key[key] > 1:
+            same = all(u == items[0][0] for u, _, _ in items)
+            if not (same and len(items) == per_key[key] == in_batch[key]):
+                # one row at a time, by database id (web_artifact.patch_rows_by_id, 2026-12-22)
+                for u, old, lid_ in items:
+                    id_patches[lid_] = {"_expect_key": key, "raw": u}
+                    undo.append({"id": lid_, "key": key, "raw": old})
+                c["shares a key with rows that get a different result: written by row id"] += len(items)
+                continue
+            c["patched together with the rows sharing their key"] += len(items)
+        patches[key] = {"raw": items[0][0]}
+        undo.extend({"key": key, "raw": old, "id": lid_} for _, old, lid_ in items)
+    return patches, id_patches, undo
+
+
+def check_ids(id_patches: dict) -> Counter:
+    """What patch_rows_by_id would find for these ids, read-only: the row is there and still has
+    the key it was read under (ok), the id is gone (not found), or the key changed (stale)."""
+    from foreclosure_scraper import board_db
+    out = Counter()
+    conn = board_db.connect()
+    try:
+        for lid, p in id_patches.items():
+            row = conn.execute("SELECT dedupe_key FROM listings WHERE id=?", (lid,)).fetchone()
+            if row is None:
+                out["not found"] += 1
+            elif row[0] != p.get("_expect_key"):
+                out["stale: the key changed since the row was read"] += 1
+            else:
+                out["ok"] += 1
+    finally:
+        conn.close()
+    return out
+
+
 def rss_mb() -> float:
     r = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
     return r / (1024 * 1024) if sys.platform == "darwin" else r / 1024
@@ -267,6 +322,8 @@ def main(argv=None) -> int:
     ap.add_argument("--whole-board", action="store_true", help="allow --apply without a sample size")
     ap.add_argument("--moves-out", default="", help="write every row whose tier changed, and every HOT row, here (JSON lines)")
     ap.add_argument("--held-out", default="", help="write every held row here (JSON lines), e.g. to queue re-checks")
+    ap.add_argument("--by-id", action="store_true",
+                    help="write every row by its database id, never by key (see route_writes)")
     ap.add_argument("--resume", action="store_true",
                     help="skip parcels whose rows were all scored today (continue an interrupted run)")
     ap.add_argument("--stop-at-minute", type=int, default=-1,
@@ -455,25 +512,13 @@ def main(argv=None) -> int:
             if new_ver != old_ver:
                 upd["verification"] = new_ver
             by_key[key_of[lid]].append((upd, {"distress_stack": old_ds, "verification": old_ver}, lid))
-        patches, undo, id_patches = {}, [], {}
         in_batch = Counter(key_of[before[id(li)][0]] for li in lis)
-        for key, items in by_key.items():
-            if key is None:
-                c["left alone: no key"] += len(items)
-                continue
-            if per_key[key] > 1:
-                same = all(u == items[0][0] for u, _, _ in items)
-                if not (same and len(items) == per_key[key] == in_batch[key]):
-                    # one row at a time, by database id (web_artifact.patch_rows_by_id, 2026-12-22)
-                    for u, old, lid_ in items:
-                        id_patches[lid_] = {"_expect_key": key, "raw": u}
-                        undo.append({"id": lid_, "key": key, "raw": old})
-                    c["shares a key with rows that get a different result: written by row id"] += len(items)
-                    continue
-                c["patched together with the rows sharing their key"] += len(items)
-            patches[key] = {"raw": items[0][0]}
-            undo.extend({"key": key, "raw": old, "id": lid_} for _, old, lid_ in items)
+        patches, id_patches, undo = route_writes(by_key, per_key, in_batch, c, by_id=args.by_id)
         c["rows to patch"] += sum(per_key[k] for k in patches) + len(id_patches)
+        if args.by_id and not args.apply and id_patches:
+            # the checks patch_rows_by_id makes before it writes, with nothing written
+            for what, n in check_ids(id_patches).items():
+                c[f"by row id, checked without writing: {what}"] += n
         if args.apply and (patches or id_patches):
             t2 = time.time()
             UNDO_DIR.mkdir(parents=True, exist_ok=True)

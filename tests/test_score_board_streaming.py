@@ -179,3 +179,57 @@ def test_resume_leaves_out_only_parcels_whose_rows_were_all_scored_that_day():
     assert sbs.plan.already_scored == 2
     groups, *_ = sbs.plan(conn)
     assert sorted(sorted(g) for g in groups) == [[1, 2], [3, 4], [5]]
+
+
+# ---------------------------------------------------------------- --by-id (2026-12-23)
+def _routing_case():
+    from collections import Counter
+    by_key = {"parcel:NC:wake:1": [({"distress_stack": {"tier": "COLD"}}, {"distress_stack": None}, 11)],
+              "url:https://x": [({"distress_stack": {"tier": "WARM"}}, {"distress_stack": None}, 21),
+                                ({"distress_stack": {"tier": "WARM"}}, {"distress_stack": None}, 22)],
+              None: [({"distress_stack": {"tier": "COLD"}}, {}, 31)]}
+    per_key = Counter({"parcel:NC:wake:1": 1, "url:https://x": 2, None: 1})
+    return by_key, per_key, Counter(per_key)
+
+
+def test_by_id_sends_every_row_by_its_id_with_the_key_it_was_read_under():
+    from collections import Counter
+    by_key, per_key, in_batch = _routing_case()
+    c = Counter()
+    patches, id_patches, undo = sbs.route_writes(by_key, per_key, in_batch, c, by_id=True)
+    assert patches == {}                                       # nothing reaches the key guards
+    assert id_patches == {11: {"_expect_key": "parcel:NC:wake:1", "raw": {"distress_stack": {"tier": "COLD"}}},
+                          21: {"_expect_key": "url:https://x", "raw": {"distress_stack": {"tier": "WARM"}}},
+                          22: {"_expect_key": "url:https://x", "raw": {"distress_stack": {"tier": "WARM"}}}}
+    assert sorted(u["id"] for u in undo) == [11, 21, 22] and all("key" in u and "raw" in u for u in undo)
+    assert c["written by row id (--by-id)"] == 3 and c["left alone: no key"] == 1
+
+
+def test_without_by_id_the_routing_is_what_it_was():
+    from collections import Counter
+    by_key, per_key, in_batch = _routing_case()
+    c = Counter()
+    patches, id_patches, undo = sbs.route_writes(by_key, per_key, in_batch, c)
+    assert set(patches) == {"parcel:NC:wake:1", "url:https://x"} and id_patches == {}
+    assert len(undo) == 3 and c["patched together with the rows sharing their key"] == 2
+    # rows sharing a key that get different results still go by id
+    by_key["url:https://x"][1] = ({"distress_stack": {"tier": "COLD"}}, {"distress_stack": None}, 22)
+    patches, id_patches, _ = sbs.route_writes(by_key, per_key, in_batch, Counter())
+    assert set(patches) == {"parcel:NC:wake:1"} and set(id_patches) == {21, 22}
+
+
+def test_check_ids_counts_ok_stale_and_not_found_without_writing(monkeypatch, tmp_path):
+    from foreclosure_scraper import board_db
+    db = tmp_path / "b.db"
+    conn = board_db.connect(db)
+    conn.execute("INSERT INTO listings (id, dedupe_key, state, county, source, parcel_id, doc, updated_at)"
+                 " VALUES (1,'parcel:NC:wake:1','NC','Wake','a','1','{}',0), (2,'parcel:NC:wake:NEW','NC','Wake','a','2','{}',0)")
+    conn.close()
+    monkeypatch.setattr(board_db, "db_path", lambda: db)
+    out = sbs.check_ids({1: {"_expect_key": "parcel:NC:wake:1", "raw": {"x": 1}},
+                         2: {"_expect_key": "parcel:NC:wake:OLD", "raw": {"x": 1}},
+                         3: {"_expect_key": "parcel:NC:wake:3", "raw": {"x": 1}}})
+    assert out == {"ok": 1, "stale: the key changed since the row was read": 1, "not found": 1}
+    conn = board_db.connect(db)
+    assert [r[0] for r in conn.execute("SELECT doc FROM listings ORDER BY id")] == ["{}", "{}"]   # nothing written
+    conn.close()
