@@ -122,3 +122,38 @@ def test_gate_handles_missing_binding_entirely():
     li = _Li(owner_name="SMITH JOHN")
     ok, reason = gate_chain_binding(None, li, None)
     assert ok is False and reason == "name_only"
+
+
+def test_gate_reads_plural_grantees_list_matching_real_stored_shape():
+    """Real nc_chain-produced last_deed dicts (confirmed against live board data 2026-12-23)
+    carry 'grantees' as a plural list, never a singular 'grantee' string -- this is the shape
+    every NC ROD adapter actually stores, including the real HAWKINS/HORN/WALKER cases the
+    board-wide audit surfaced the same day."""
+    li = _Li(owner_name="HORN KELLY M", legal_description="LOT 13 PORT LOT 12 BLK 35 CONVERSE HEIGHTS")
+    last_deed = {"grantors": ["POPLAR PARTNERS LLC"], "grantees": ["HORN KELLY M"],
+                 "description": "LOT 13 PORT LOT 12 BLK 35 CONVERSE HEIGHTS FAIRVIEW AVE"}
+    ok, reason = gate_chain_binding({"status": "name_only"}, li, last_deed)
+    assert ok is True and reason == "strict_name_and_description"
+
+
+def test_gate_checks_each_grantee_in_a_multi_party_deed_not_just_the_first():
+    """A deed with several grantees (e.g. a conveyance to multiple joint owners) must match
+    if ANY of them agrees with the board owner -- joining the list into one string first (the
+    bug this test guards against) would garble the name and always fail to match."""
+    li = _Li(owner_name="WALKER BEATRICE LYNN", legal_description="DURABLE POWER OF ATTORNEY")
+    last_deed = {"grantors": ["WALKER DIANE L"],
+                 "grantees": ["WALKER ALAN R", "WALKER ALAN RAY -AKA", "WALKER BEATRICE LYNN"],
+                 "description": "DURABLE POWER OF ATTORNEY"}
+    ok, reason = gate_chain_binding({"status": "name_only"}, li, last_deed)
+    assert ok is True and reason == "strict_name_and_description"
+
+
+def test_gate_never_matches_against_the_grantor_even_when_names_collide():
+    """The grantor is the seller -- matching the board owner against it would be backwards (it
+    would treat 'this parcel was sold BY someone of this name' as proof the current owner is
+    confirmed). Only grantees should ever be checked."""
+    li = _Li(owner_name="SAME NAME PERSON", legal_description="LOT 1 SOME SUB")
+    last_deed = {"grantors": ["SAME NAME PERSON"], "grantees": ["DIFFERENT BUYER ENTIRELY"],
+                 "description": "LOT 1 SOME SUB"}
+    ok, reason = gate_chain_binding({"status": "name_only"}, li, last_deed)
+    assert ok is False and reason == "name_only"

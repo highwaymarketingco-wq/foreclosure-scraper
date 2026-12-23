@@ -130,12 +130,28 @@ def description_references_parcel(instrument_description: Optional[str], li: Any
     return False
 
 
+def _grantees(last_deed: dict) -> list[str]:
+    """The party or parties who RECEIVED title on this deed -- the side that should match the
+    board's owner_name, never the grantor (the seller, always a different person/entity by
+    definition). Real stored last_deed dicts (nc_chain.py's IndexRecord.to_dict(), used by every
+    NC chain adapter) carry this as a plural 'grantees' list, not a singular 'grantee' string --
+    confirmed against real board data 2026-12-23 after the gate's first singular-key version
+    returned no match on any real row. The singular key is kept as a fallback only for a
+    hand-built caller that used it."""
+    grantees = last_deed.get("grantees")
+    if isinstance(grantees, list) and grantees:
+        return [g for g in grantees if g]
+    single = last_deed.get("grantee")
+    return [single] if single else []
+
+
 def gate_chain_binding(binding: Optional[dict], li: Any, last_deed: Optional[dict]) -> tuple[bool, str]:
     """(store_on_board, reason). store_on_board is True only when:
       - binding status is already "book_page" or "sale_date" (bind_chain()'s own
         row-record-confirmed tiers), or
-      - binding status is "name_only" (or missing) but first+middle+suffix all agree AND the
-        chain's last_deed description references this parcel/address.
+      - binding status is "name_only" (or missing) but first+middle+suffix all agree with AT
+        LEAST ONE of the deed's grantees AND the chain's last_deed description references this
+        parcel/address.
     Every other case (no binding at all, "contradicted", "unbound", a bare name match with no
     description corroboration) returns False -- the caller must write the result to a
     candidates file only, never to the row."""
@@ -145,9 +161,8 @@ def gate_chain_binding(binding: Optional[dict], li: Any, last_deed: Optional[dic
     if status in ("contradicted", "unbound"):
         return False, status
     last_deed = last_deed or {}
-    party = last_deed.get("grantee") or last_deed.get("grantor")
     owner = getattr(li, "owner_name", None)
-    if full_identity_match(owner, party) and description_references_parcel(
-            last_deed.get("description"), li):
+    desc_ok = description_references_parcel(last_deed.get("description"), li)
+    if desc_ok and any(full_identity_match(owner, g) for g in _grantees(last_deed)):
         return True, "strict_name_and_description"
     return False, status or "name_only"
