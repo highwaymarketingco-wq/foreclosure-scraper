@@ -1,77 +1,75 @@
 {
  "buckets": 2,
  "counts": {
-  "confirmed": 4917,
-  "refuted": 6483,
+  "confirmed": 4916,
+  "refuted": 6484,
   "rows": 11991,
   "stale": 549,
   "unconfirmed": 42,
   "wall": 0
  },
- "generated_at": "2026-12-24T15:17:45Z",
+ "generated_at": "2026-12-24T15:52:56Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-24T15:17:45Z",
+  "at": "2026-12-24T15:52:55Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 50,
   "recheck_only": false,
   "requests": {
-   "errors": {
-    "roster:legacyweb.randolphcountync.gov": 1
-   },
+   "errors": {},
    "requests": {
+    "gis.charlottenc.gov": 6,
     "gis.gastoncountync.gov": 50,
-    "gis.nhcgov.com": 13,
-    "marlborosc.wthgis.com": 100,
-    "meckgis.mecklenburgcountync.gov": 87,
-    "portal-nc.tylertech.cloud": 28,
-    "roster:apps.pittcountync.gov": 1,
-    "roster:bookings.darlingtonsheriff.org": 1,
+    "gis.nhcgov.com": 18,
+    "gisweb.hendersoncountync.gov": 5,
+    "maps.spartanburgcounty.org": 26,
+    "maps.wake.gov": 3,
+    "marlborosc.wthgis.com": 101,
+    "meckgis.mecklenburgcountync.gov": 105,
+    "portal-nc.tylertech.cloud": 27,
+    "roster:": 1,
+    "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
-    "roster:cc.southernsoftware.com": 2,
+    "roster:cc.southernsoftware.com": 3,
     "roster:cherokee-so-sc.zuercherportal.com": 1,
     "roster:cumberlandsheriffnc.gov": 1,
-    "roster:forsythsheriffnc.policetocitizen.com": 1,
     "roster:guilfordcountysheriff.policetocitizen.com": 1,
-    "roster:hoke-so-nc.zuercherportal.com": 1,
-    "roster:injail.catawbacountync.gov": 1,
-    "roster:inmate.lancastercountysc.net": 1,
-    "roster:kershaw-so-sc.zuercherportal.com": 1,
-    "roster:legacyweb.randolphcountync.gov": 1,
+    "roster:inmatesinjail.yorkcountygov.com": 1,
+    "roster:jail.richlandcountysc.gov": 1,
+    "roster:lexingtonsheriffsc.policetocitizen.com": 1,
     "roster:mecksheriffweb.mecklenburgcountync.gov": 1,
-    "roster:onlineservices.cabarruscounty.us": 1,
-    "roster:p2c.iredellcountync.gov": 1,
-    "roster:p2c.nhcgov.com": 1,
-    "roster:pasquotank-911-nc.zuercherportal.com": 2,
-    "roster:pickens-so-sc.zuercherportal.com": 1,
+    "roster:pasquotank-911-nc.zuercherportal.com": 1,
     "roster:wakeso.policetocitizen.com": 1,
     "roster:www.johnstonnc.com": 1,
-    "services1.arcgis.com": 50,
+    "roster:www.stanlysheriff.us": 1,
+    "services1.arcgis.com": 53,
     "webgis2.durhamnc.gov": 3,
-    "www.greenwoodsc.gov": 50
+    "www.courtlistener.com": 14,
+    "www.greenwoodsc.gov": 16
    }
   },
   "result": {
    "checked": 50,
-   "confirmed": 50
+   "confirmed": 49,
+   "refuted": 1
   },
-  "seconds": 1126,
+  "seconds": 1184,
   "selection": {
    "applies": 5658,
-   "band_1": 1164,
+   "band_1": 1114,
    "band_2": 40,
    "band_3": 1,
    "band_4": 1806,
    "band_5": 227,
    "due_new": 40,
    "due_retry": 63,
-   "due_ttl": 2514,
+   "due_ttl": 2464,
    "due_version": 621,
    "not_due_retry": 216,
-   "not_due_ttl": 2204,
+   "not_due_ttl": 2254,
    "same_property_queued": 4
   },
   "source": null,
@@ -83,17 +81,17 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 6706099,
+   "bytes": 6708622,
    "file": "000.json",
    "rows": 5872,
-   "sha256": "ae01bd2c261eae40fa3c9dda887da458b43fd0b0bc962ac44641a1cf32078cc5"
+   "sha256": "6daacc552852e735c338b203fc164250c073cb308dffa0c55c56d453ddc2acb8"
   },
   {
    "bucket": 1,
-   "bytes": 7010388,
+   "bytes": 7013712,
    "file": "001.json",
    "rows": 6119,
-   "sha256": "eeff732b5c97634cd8d6d0c503e53dc03f7e31be18a8a4d831e4beffe737158a"
+   "sha256": "4fc5b628a50e6adbed90b992cbbf39a063ba89aeab2ff8d0329c6548b27cd84d"
   }
  ],
  "signal": "code_enforcement",
