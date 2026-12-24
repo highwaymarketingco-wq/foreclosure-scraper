@@ -158,3 +158,27 @@ def test_a_removed_copy_on_an_approved_rows_parcel_stays_cold():
 def test_the_removal_mark_survives_publishing():
     from foreclosure_scraper import web_artifact as W
     assert W._slim_raw({D.TWO_YEAR_TAX_EXCLUDED: {"reason": "extra_copy"}})[D.TWO_YEAR_TAX_EXCLUDED] == {"reason": "extra_copy"}
+
+
+# --- owner-decided unscored categories (DPA_LEAD_RULES 1.0 items 5, 6, 8) -----------------------
+
+@pytest.mark.parametrize("cat", sorted(D.UNSCORED_CATEGORIES))
+def test_a_row_in_an_unscored_category_never_sits_above_cold(cat):
+    ds = tier(tax_row(board_category=cat))
+    assert ds["tier"] == "COLD" and ds["tier_withheld"] == "WARM" and ds["unscored_category"] == cat
+    assert "tier_floor" not in ds and ds["signals"]            # the facts stay on the row
+
+
+def test_a_row_typed_reo_is_bank_owned_without_the_label_and_other_categories_score():
+    li = tax_row()
+    li.listing_type = "reo"
+    assert D.unscored_category(li) == "bank_owned"
+    assert D.unscored_category(tax_row(board_category="hud_record")) is None
+    ds = tier(tax_row(board_category="hud_record"))
+    assert ds["tier"] == "WARM" and "unscored_category" not in ds
+
+
+def test_the_cap_is_per_row_so_a_parcel_mate_keeps_its_tier():
+    a, b = tax_row(), tax_row(board_category="listed_for_sale")
+    D.score_board([a, b], today=TODAY)
+    assert a.raw["distress_stack"]["tier"] == "WARM" and b.raw["distress_stack"]["tier"] == "COLD"
