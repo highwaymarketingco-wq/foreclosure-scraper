@@ -23,3 +23,10 @@ def test_daily_only_and_just_written_survives():
     names = [n(f"202612{d:02d}") for d in range(1, 11)]
     doomed = nbb.select_deletions(names, 7, 0, names[0])
     assert doomed == names[1:3]
+
+
+def test_shrunk_board_blocks_pruning():
+    assert nbb.shrunk(0, None)
+    assert nbb.shrunk(800_000, 1_000_000)
+    assert not nbb.shrunk(950_000, 1_000_000)
+    assert not nbb.shrunk(1_000_000, None)

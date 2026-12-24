@@ -20,6 +20,7 @@ import json
 import os
 import re
 import shutil
+import signal
 import sqlite3
 import subprocess
 import sys
@@ -36,6 +37,7 @@ REMOTE_DIR = "mac_board_backups"
 NAME_RE = re.compile(r"board_nightly_(\d{8})\.db\.gz")
 LOCAL_FREE_MARGIN = 5 * 1024**3
 RESTORE_EVERY_DAYS = 7
+SHRINK_LIMIT = 0.9  # fewer rows than this share of the last good run: nothing is pruned
 
 FAILURES = []
 
@@ -53,11 +55,14 @@ def alert(msg):
     log(f"ALERT {msg}")
     with MARKER.open("a") as fh:
         fh.write(f"{dt.datetime.now().isoformat(timespec='seconds')} {msg}\n")
-    subprocess.run(
-        ["osascript", "-e", "on run argv", "-e",
-         'display notification (item 1 of argv) with title "Board backup FAILED"',
-         "-e", "end run", msg[:200]],
-        check=False, capture_output=True, timeout=30)
+    try:
+        subprocess.run(
+            ["osascript", "-e", "on run argv", "-e",
+             'display notification (item 1 of argv) with title "Board backup FAILED"',
+             "-e", "end run", msg[:200]],
+            check=False, capture_output=True, timeout=30)
+    except Exception as exc:  # noqa: BLE001 -- a stuck notification must not stop the backup
+        log(f"notification failed: {exc}")
 
 
 def select_deletions(names, keep_daily, keep_monthly, just_written):
@@ -75,6 +80,11 @@ def select_deletions(names, keep_daily, keep_monthly, just_written):
         keep.update(first_of_month[m] for m in sorted(first_of_month)[-keep_monthly:])
     keep.add(just_written)
     return [n for n in dated if n not in keep]
+
+
+def shrunk(rows, last_rows):
+    """True when the board looks damaged, so older backups must not be rotated out."""
+    return rows <= 0 or (last_rows is not None and rows < last_rows * SHRINK_LIMIT)
 
 
 def sha256(path):
@@ -108,7 +118,10 @@ class Target:
         for host in self.hosts:
             self.host = host
             try:
-                self.ssh(f"mkdir -p {REMOTE_DIR} && chmod 700 {REMOTE_DIR}", timeout=60)
+                # also drop our own half-copies left by a run that was killed or slept
+                self.ssh(f"mkdir -p {REMOTE_DIR} && chmod 700 {REMOTE_DIR} && "
+                         f"find {REMOTE_DIR} -maxdepth 1 -type f -mtime +0 "
+                         f"-name 'board_nightly_????????.db.gz.partial' -delete", timeout=60)
                 return
             except Exception as exc:  # noqa: BLE001
                 errors.append(f"{host}: {exc}")
@@ -241,6 +254,13 @@ def run():
     gz_size = gz.stat().st_size
     log(f"gzip: {gz_size/1e9:.2f} GB ({time.time()-t0:.0f}s) sha256={digest[:16]}")
 
+    state_file = WORK / "state.json"
+    state = json.loads(state_file.read_text()) if state_file.exists() else {}
+    keep_all = shrunk(rows, state.get("last_rows"))
+    if keep_all:
+        alert(f"board has {rows} rows, last good backup had {state.get('last_rows')}: nothing "
+              f"pruned. If expected, remove last_rows from {state_file}")
+
     verified = []
     for t in ready:
         t0 = time.time()
@@ -253,6 +273,8 @@ def run():
         except Exception as exc:  # noqa: BLE001
             alert(f"{t.name} copy failed: {exc}")
             continue
+        if keep_all:
+            continue
         try:
             t.prune(name)
         except Exception as exc:  # noqa: BLE001
@@ -262,8 +284,9 @@ def run():
     if verified:
         gz.unlink()
 
-    state_file = WORK / "state.json"
-    state = json.loads(state_file.read_text()) if state_file.exists() else {}
+    if verified and not keep_all:
+        state["last_rows"] = rows
+        state_file.write_text(json.dumps(state))
     last = state.get("last_restore_ok")
     due = not last or (dt.date.today() - dt.date.fromisoformat(last)).days >= RESTORE_EVERY_DAYS
     if verified and (due or force_restore):
@@ -287,6 +310,12 @@ def main():
         return 0
     os.umask(0o077)
     log("=== board backup start ===")
+
+    def killed(signum, _frame):  # logout/shutdown/bootout: alert instead of dying silently
+        raise SystemExit(f"signal {signum}")
+
+    for sig in (signal.SIGTERM, signal.SIGHUP):
+        signal.signal(sig, killed)
     try:
         run()
     except BaseException as exc:  # noqa: BLE001

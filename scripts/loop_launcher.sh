@@ -31,6 +31,14 @@ pids_of() {
 [ -f "$STATE/ALL.stop" ] && { say "ALL.stop present, nothing started"; exit 0; }
 [ -f "$BOARD_DB" ] || { say "BOARD_DB $BOARD_DB missing, nothing started"; exit 1; }
 
+# One launcher at a time: a second one could take a just-started loop's pid file for a stale one.
+if [ "$DRY" -eq 0 ]; then
+  LOCK="$STATE/launcher.lock"
+  [ -n "$(find "$LOCK" -maxdepth 0 -mmin +5 2>/dev/null)" ] && rmdir "$LOCK" 2>/dev/null
+  mkdir "$LOCK" 2>/dev/null || { say "another launcher is running, nothing started"; exit 0; }
+  trap 'sleep 1; rmdir "$LOCK" 2>/dev/null' EXIT   # sleep: let new loops show up in ps
+fi
+
 summary=""
 while IFS='|' read -r script caf pidfile stopfile; do
   case "$script" in ''|'#'*) continue ;; esac
@@ -45,11 +53,15 @@ while IFS='|' read -r script caf pidfile stopfile; do
   if [ -n "$expiry" ] && [ "$(date +%s)" -ge "$(date -j -f '%Y-%m-%d %H:%M:%S' "$expiry" +%s)" ]; then
     summary="$summary $name=expired"; continue
   fi
-  # Not running, so a live pid in its pid file is an unrelated process that reused the number
-  # (possible after a reboot); the loop would refuse to start on it.
+  # A live pid in the pid file is either this loop started another way (./scripts/..., bash -x),
+  # or an unrelated process that reused the number (after a reboot), which the loop would refuse
+  # to start on.
   if [ -f "$pidfile" ]; then
     old="$(cat "$pidfile" 2>/dev/null)"
     if [ -n "$old" ] && kill -0 "$old" 2>/dev/null; then
+      case "$(ps -ww -p "$old" -o command= 2>/dev/null)" in
+        *sh\ *"$name.sh"*) summary="$summary $name=running($old)"; continue ;;
+      esac
       say "$name: pid file names unrelated live pid $old, removing"
       [ "$DRY" -eq 1 ] || rm -f "$pidfile"
     fi
