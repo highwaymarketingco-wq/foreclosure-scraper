@@ -2782,6 +2782,10 @@ RAW_KEEP = {
     "tax_owed_removed": "*",
     "check_cleared": "*",
     "lien_agent_registry": "*",       # why a registry row is no longer typed tax lien
+    # the notes cleanup_guard reads on the next full run: dropped here, a run could not tell a
+    # withdrawn tax claim from a row it has never seen
+    "tax_claim_withdrawn": "*",
+    "tax_claim_restored": "*",
     "tax_check_cleared": "*",
     # 2026-10-09 audit (call_ready): the call-ready gate {v, lane, tier, rank, reason, unmet, checks,
     # phone, dnc, mail, facts, lawyer, as_of} (call_ready.py, docs/call_ready.md). Public-safe by
