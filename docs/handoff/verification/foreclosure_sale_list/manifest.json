@@ -8,12 +8,12 @@
   "unconfirmed": 76,
   "wall": 0
  },
- "generated_at": "2026-12-24T18:49:38Z",
+ "generated_at": "2026-12-24T19:26:29Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-24T18:49:38Z",
+  "at": "2026-12-24T19:26:29Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 50,
@@ -21,31 +21,42 @@
   "requests": {
    "errors": {},
    "requests": {
-    "devsvcs.gastonianc.gov": 154,
+    "devsvcs.gastonianc.gov": 164,
     "gis.buncombecounty.org": 4,
+    "gis.charlottenc.gov": 2,
     "gis.gastoncountync.gov": 50,
-    "gis.rutherfordcountync.gov": 16,
-    "gisweb.hendersoncountync.gov": 34,
-    "maps.spartanburgcounty.org": 50,
-    "meckgis.mecklenburgcountync.gov": 131,
-    "portal-nc.tylertech.cloud": 31,
-    "roster:pickens-so-sc.zuercherportal.com": 1,
+    "gis.rutherfordcountync.gov": 36,
+    "gis.transylvaniacounty.org": 14,
+    "maps.spartanburgcounty.org": 42,
+    "meckgis.mecklenburgcountync.gov": 147,
+    "portal-nc.tylertech.cloud": 38,
+    "roster:anderson-so-sc.zuercherportal.com": 1,
+    "roster:apps.pittcountync.gov": 1,
+    "roster:brunswick-so-nc.zuercherportal.com": 1,
+    "roster:cc.southernsoftware.com": 2,
+    "roster:lexingtonsheriffsc.policetocitizen.com": 1,
+    "roster:oconee-so-sc.zuercherportal.com": 1,
+    "roster:www.horrycountysc.gov": 1,
     "services1.arcgis.com": 48,
     "tax.buncombenc.gov": 2,
-    "vt.ncsbe.gov": 3
+    "vt.ncsbe.gov": 3,
+    "www.southcarolinaprobate.net": 150
    }
   },
   "result": {
-   "checked": 2,
+   "checked": 3,
+   "confirmed": 1,
    "unconfirmed": 2
   },
-  "seconds": 1224,
+  "seconds": 1664,
   "selection": {
    "applies": 575,
    "band_2": 2,
+   "band_4": 1,
    "due_new": 2,
+   "due_ttl": 1,
    "not_due_retry": 192,
-   "not_due_ttl": 381
+   "not_due_ttl": 380
   },
   "source": null,
   "tier": null
@@ -56,10 +67,10 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 755735,
+   "bytes": 755733,
    "file": "000.json",
    "rows": 577,
-   "sha256": "db1cb0ce44dccf1c0b53da3f2e21c64e1c108757751b18a7bf4b077aada61dd9"
+   "sha256": "a8d69238d77257d55749e968020b9ebfec518d097e427d88ae184f601cf45c39"
   }
  ],
  "signal": "foreclosure_sale_list",

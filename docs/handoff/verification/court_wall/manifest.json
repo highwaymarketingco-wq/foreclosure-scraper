@@ -3,17 +3,17 @@
  "counts": {
   "confirmed": 0,
   "refuted": 0,
-  "rows": 15618,
+  "rows": 15668,
   "stale": 0,
   "unconfirmed": 0,
-  "wall": 15618
+  "wall": 15668
  },
- "generated_at": "2026-12-24T18:49:30Z",
+ "generated_at": "2026-12-24T19:26:23Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-24T18:49:29Z",
+  "at": "2026-12-24T19:26:23Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 50,
@@ -21,51 +21,59 @@
   "requests": {
    "errors": {},
    "requests": {
-    "devsvcs.gastonianc.gov": 154,
+    "devsvcs.gastonianc.gov": 164,
     "gis.buncombecounty.org": 4,
+    "gis.charlottenc.gov": 2,
     "gis.gastoncountync.gov": 50,
-    "gis.rutherfordcountync.gov": 16,
-    "gisweb.hendersoncountync.gov": 34,
-    "maps.spartanburgcounty.org": 50,
-    "meckgis.mecklenburgcountync.gov": 131,
-    "portal-nc.tylertech.cloud": 31,
-    "roster:pickens-so-sc.zuercherportal.com": 1,
+    "gis.rutherfordcountync.gov": 36,
+    "gis.transylvaniacounty.org": 14,
+    "maps.spartanburgcounty.org": 42,
+    "meckgis.mecklenburgcountync.gov": 147,
+    "portal-nc.tylertech.cloud": 38,
+    "roster:anderson-so-sc.zuercherportal.com": 1,
+    "roster:apps.pittcountync.gov": 1,
+    "roster:brunswick-so-nc.zuercherportal.com": 1,
+    "roster:cc.southernsoftware.com": 2,
+    "roster:lexingtonsheriffsc.policetocitizen.com": 1,
+    "roster:oconee-so-sc.zuercherportal.com": 1,
+    "roster:www.horrycountysc.gov": 1,
     "services1.arcgis.com": 48,
     "tax.buncombenc.gov": 2,
-    "vt.ncsbe.gov": 3
+    "vt.ncsbe.gov": 3,
+    "www.southcarolinaprobate.net": 150
    }
   },
   "result": {
    "checked": 50,
    "wall": 50
   },
-  "seconds": 1224,
+  "seconds": 1664,
   "selection": {
    "applies": 9738,
-   "band_2": 513,
-   "due_new": 513,
-   "not_due_ttl": 9225
+   "band_2": 463,
+   "due_new": 463,
+   "not_due_ttl": 9275
   },
   "source": null,
   "tier": null
  },
- "rows": 15618,
+ "rows": 15668,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 5792464,
+   "bytes": 5811182,
    "file": "000.json",
-   "rows": 7674,
-   "sha256": "6baf556bcb8058749309e0c11d79827c29b6e18f81da9b0e45831052b2dbdacc"
+   "rows": 7699,
+   "sha256": "d1744407cbf3f03d555a0b178bebab5867585985e18c5d7a68b6de45dd987174"
   },
   {
    "bucket": 1,
-   "bytes": 5992652,
+   "bytes": 6011406,
    "file": "001.json",
-   "rows": 7944,
-   "sha256": "8e397798511c3f31534b1622defd04f64df3da7c09a887a942387f9ae8818f82"
+   "rows": 7969,
+   "sha256": "a3da521ffc0e2a4d2e674fe6220e052bde619d2c79d697073771f75c9b13120f"
   }
  ],
  "signal": "court_wall",

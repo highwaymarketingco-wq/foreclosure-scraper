@@ -1,19 +1,19 @@
 {
  "buckets": 1,
  "counts": {
-  "confirmed": 4547,
+  "confirmed": 4596,
   "refuted": 36,
-  "rows": 4650,
-  "stale": 67,
+  "rows": 4700,
+  "stale": 68,
   "unconfirmed": 0,
   "wall": 0
  },
- "generated_at": "2026-12-24T18:49:53Z",
+ "generated_at": "2026-12-24T19:26:40Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-24T18:49:52Z",
+  "at": "2026-12-24T19:26:40Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 50,
@@ -21,44 +21,53 @@
   "requests": {
    "errors": {},
    "requests": {
-    "devsvcs.gastonianc.gov": 154,
+    "devsvcs.gastonianc.gov": 164,
     "gis.buncombecounty.org": 4,
+    "gis.charlottenc.gov": 2,
     "gis.gastoncountync.gov": 50,
-    "gis.rutherfordcountync.gov": 16,
-    "gisweb.hendersoncountync.gov": 34,
-    "maps.spartanburgcounty.org": 50,
-    "meckgis.mecklenburgcountync.gov": 131,
-    "portal-nc.tylertech.cloud": 31,
-    "roster:pickens-so-sc.zuercherportal.com": 1,
+    "gis.rutherfordcountync.gov": 36,
+    "gis.transylvaniacounty.org": 14,
+    "maps.spartanburgcounty.org": 42,
+    "meckgis.mecklenburgcountync.gov": 147,
+    "portal-nc.tylertech.cloud": 38,
+    "roster:anderson-so-sc.zuercherportal.com": 1,
+    "roster:apps.pittcountync.gov": 1,
+    "roster:brunswick-so-nc.zuercherportal.com": 1,
+    "roster:cc.southernsoftware.com": 2,
+    "roster:lexingtonsheriffsc.policetocitizen.com": 1,
+    "roster:oconee-so-sc.zuercherportal.com": 1,
+    "roster:www.horrycountysc.gov": 1,
     "services1.arcgis.com": 48,
     "tax.buncombenc.gov": 2,
-    "vt.ncsbe.gov": 3
+    "vt.ncsbe.gov": 3,
+    "www.southcarolinaprobate.net": 150
    }
   },
   "result": {
    "checked": 50,
-   "confirmed": 50
+   "confirmed": 49,
+   "stale": 1
   },
-  "seconds": 1224,
+  "seconds": 1664,
   "selection": {
    "applies": 37364,
-   "band_2": 32759,
-   "due_new": 32759,
-   "not_due_ttl": 4605
+   "band_2": 32709,
+   "due_new": 32709,
+   "not_due_ttl": 4655
   },
   "source": null,
   "tier": null
  },
- "rows": 4650,
+ "rows": 4700,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 3759604,
+   "bytes": 3799600,
    "file": "000.json",
-   "rows": 4650,
-   "sha256": "3e2e76260433f607ffcfdb2ea2be006a375aa1e658a5a8da423b5d9c0fbe4eaf"
+   "rows": 4700,
+   "sha256": "06476a0f8437b06b02cf28dc0a2ba8039c806a376b6d80c9ac09e4aa564366d4"
   }
  ],
  "signal": "vacant_lot",
