@@ -8,12 +8,12 @@
   "unconfirmed": 218,
   "wall": 0
  },
- "generated_at": "2026-12-24T07:01:51Z",
+ "generated_at": "2026-12-24T07:38:03Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-24T07:01:51Z",
+  "at": "2026-12-24T07:38:03Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 50,
@@ -24,15 +24,14 @@
     "roster:legacyweb.randolphcountync.gov": 1
    },
    "requests": {
-    "devsvcs.gastonianc.gov": 216,
-    "gis.buncombecounty.org": 68,
+    "devsvcs.gastonianc.gov": 242,
+    "gis.buncombecounty.org": 74,
     "gis.cityofaikensc.gov": 8,
     "gis.gastoncountync.gov": 50,
     "gis.lincolncountync.gov": 1,
     "gis.sumter-sc.com": 6,
     "gisweb.hendersoncountync.gov": 1,
-    "portal-nc.tylertech.cloud": 29,
-    "registerofdeeds.buncombenc.gov": 9,
+    "portal-nc.tylertech.cloud": 34,
     "roster:74.218.167.200": 1,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
@@ -53,26 +52,22 @@
     "services1.arcgis.com": 64,
     "tax.buncombenc.gov": 1,
     "vt.ncsbe.gov": 3,
-    "www.courtlistener.com": 35,
-    "www.greenwoodsc.gov": 44,
-    "www.southcarolinaprobate.net": 24
+    "www.courtlistener.com": 8,
+    "www.greenwoodsc.gov": 18
    }
   },
   "result": {
-   "checked": 28,
-   "confirmed": 5,
-   "refuted": 17,
+   "checked": 6,
    "unconfirmed": 6
   },
-  "seconds": 1392,
+  "seconds": 1494,
   "selection": {
    "applies": 468,
    "band_1": 3,
-   "band_4": 50,
-   "due_ttl": 53,
+   "band_4": 3,
+   "due_ttl": 6,
    "not_due_retry": 151,
-   "not_due_ttl": 264,
-   "same_property_queued": 25
+   "not_due_ttl": 311
   },
   "source": null,
   "tier": null
@@ -83,10 +78,10 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 754969,
+   "bytes": 754970,
    "file": "000.json",
    "rows": 606,
-   "sha256": "5354e004b641ec2f5212de272907a6debfa463ce8553164836a4a691376c2856"
+   "sha256": "a1adf7e60ebc6b116178ec605614ea5b1a7485a338e8381eedad6e98ef6b1999"
   }
  ],
  "signal": "bankruptcy_stay",
