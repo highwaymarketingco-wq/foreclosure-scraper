@@ -8,12 +8,12 @@
   "unconfirmed": 0,
   "wall": 16897
  },
- "generated_at": "2026-12-24T17:46:51Z",
+ "generated_at": "2026-12-24T18:15:14Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-24T17:46:50Z",
+  "at": "2026-12-24T18:15:10Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 50,
@@ -21,21 +21,20 @@
   "requests": {
    "errors": {},
    "requests": {
-    "gis.buncombecounty.org": 18,
-    "gis.charlottenc.gov": 100,
+    "devsvcs.gastonianc.gov": 17,
+    "gis.buncombecounty.org": 4,
+    "gis.charlottenc.gov": 86,
     "gis.gastoncountync.gov": 50,
-    "maps.spartanburgcounty.org": 50,
-    "meckgis.mecklenburgcountync.gov": 148,
-    "portal-nc.tylertech.cloud": 35,
-    "services1.arcgis.com": 42,
+    "gisweb.hendersoncountync.gov": 50,
+    "meckgis.mecklenburgcountync.gov": 139,
+    "portal-nc.tylertech.cloud": 27,
+    "services1.arcgis.com": 48,
     "tax.buncombenc.gov": 2,
-    "vt.ncsbe.gov": 15,
-    "williamsburgsc.wthgis.com": 114,
-    "www.southcarolinaprobate.net": 63
+    "vt.ncsbe.gov": 3
    }
   },
   "result": {},
-  "seconds": 1390,
+  "seconds": 978,
   "selection": {},
   "source": null,
   "tier": null

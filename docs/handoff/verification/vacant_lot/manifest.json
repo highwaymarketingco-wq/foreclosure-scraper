@@ -1,19 +1,19 @@
 {
  "buckets": 1,
  "counts": {
-  "confirmed": 4447,
+  "confirmed": 4497,
   "refuted": 36,
-  "rows": 4550,
+  "rows": 4600,
   "stale": 67,
   "unconfirmed": 0,
   "wall": 0
  },
- "generated_at": "2026-12-24T17:47:06Z",
+ "generated_at": "2026-12-24T18:15:34Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-24T17:47:06Z",
+  "at": "2026-12-24T18:15:34Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 50,
@@ -21,43 +21,42 @@
   "requests": {
    "errors": {},
    "requests": {
-    "gis.buncombecounty.org": 18,
-    "gis.charlottenc.gov": 100,
+    "devsvcs.gastonianc.gov": 17,
+    "gis.buncombecounty.org": 4,
+    "gis.charlottenc.gov": 86,
     "gis.gastoncountync.gov": 50,
-    "maps.spartanburgcounty.org": 50,
-    "meckgis.mecklenburgcountync.gov": 148,
-    "portal-nc.tylertech.cloud": 35,
-    "services1.arcgis.com": 42,
+    "gisweb.hendersoncountync.gov": 50,
+    "meckgis.mecklenburgcountync.gov": 139,
+    "portal-nc.tylertech.cloud": 27,
+    "services1.arcgis.com": 48,
     "tax.buncombenc.gov": 2,
-    "vt.ncsbe.gov": 15,
-    "williamsburgsc.wthgis.com": 114,
-    "www.southcarolinaprobate.net": 63
+    "vt.ncsbe.gov": 3
    }
   },
   "result": {
    "checked": 50,
    "confirmed": 50
   },
-  "seconds": 1390,
+  "seconds": 978,
   "selection": {
    "applies": 37364,
-   "band_2": 32859,
-   "due_new": 32859,
-   "not_due_ttl": 4505
+   "band_2": 32809,
+   "due_new": 32809,
+   "not_due_ttl": 4555
   },
   "source": null,
   "tier": null
  },
- "rows": 4550,
+ "rows": 4600,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 3679640,
+   "bytes": 3719638,
    "file": "000.json",
-   "rows": 4550,
-   "sha256": "dbdd0f0d6e557201870af7ff3fb36c19aa8a4f30b51d53aed103494f4de57ace"
+   "rows": 4600,
+   "sha256": "c89c225fab5c19ffcc1a9e55a61a3b76737264165fb23426f26b22ac5cdf4f3a"
   }
  ],
  "signal": "vacant_lot",

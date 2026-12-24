@@ -3,17 +3,17 @@
  "counts": {
   "confirmed": 0,
   "refuted": 0,
-  "rows": 15518,
+  "rows": 15568,
   "stale": 0,
   "unconfirmed": 0,
-  "wall": 15518
+  "wall": 15568
  },
- "generated_at": "2026-12-24T17:46:50Z",
+ "generated_at": "2026-12-24T18:15:10Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-24T17:46:50Z",
+  "at": "2026-12-24T18:15:10Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 50,
@@ -21,50 +21,49 @@
   "requests": {
    "errors": {},
    "requests": {
-    "gis.buncombecounty.org": 18,
-    "gis.charlottenc.gov": 100,
+    "devsvcs.gastonianc.gov": 17,
+    "gis.buncombecounty.org": 4,
+    "gis.charlottenc.gov": 86,
     "gis.gastoncountync.gov": 50,
-    "maps.spartanburgcounty.org": 50,
-    "meckgis.mecklenburgcountync.gov": 148,
-    "portal-nc.tylertech.cloud": 35,
-    "services1.arcgis.com": 42,
+    "gisweb.hendersoncountync.gov": 50,
+    "meckgis.mecklenburgcountync.gov": 139,
+    "portal-nc.tylertech.cloud": 27,
+    "services1.arcgis.com": 48,
     "tax.buncombenc.gov": 2,
-    "vt.ncsbe.gov": 15,
-    "williamsburgsc.wthgis.com": 114,
-    "www.southcarolinaprobate.net": 63
+    "vt.ncsbe.gov": 3
    }
   },
   "result": {
    "checked": 50,
    "wall": 50
   },
-  "seconds": 1390,
+  "seconds": 978,
   "selection": {
    "applies": 9738,
-   "band_2": 613,
-   "due_new": 613,
-   "not_due_ttl": 9125
+   "band_2": 563,
+   "due_new": 563,
+   "not_due_ttl": 9175
   },
   "source": null,
   "tier": null
  },
- "rows": 15518,
+ "rows": 15568,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 5755731,
+   "bytes": 5773699,
    "file": "000.json",
-   "rows": 7625,
-   "sha256": "82cb406da5e9e4d6ded99db0e02aedbcb60b4a7e7d80f0d544639fb15f5ffe40"
+   "rows": 7649,
+   "sha256": "a9de1b698462ffd44497038ae4c00743cd406c2960a78c73994d929d964cb522"
   },
   {
    "bucket": 1,
-   "bytes": 5954430,
+   "bytes": 5973904,
    "file": "001.json",
-   "rows": 7893,
-   "sha256": "4357076b5ae30df8ee1db8380f5ecaf82ae54b7f212f548bc3c823432f13e5b1"
+   "rows": 7919,
+   "sha256": "16a85274b9f7a0241d8a9c5acafe04f3acd8cddef97240e27fd27e768cbcef3c"
   }
  ],
  "signal": "court_wall",
