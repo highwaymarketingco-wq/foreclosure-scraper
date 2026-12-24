@@ -1,39 +1,43 @@
 {
  "buckets": 1,
  "counts": {
-  "confirmed": 1631,
+  "confirmed": 1630,
   "refuted": 7,
   "rows": 1745,
-  "stale": 88,
+  "stale": 89,
   "unconfirmed": 19,
   "wall": 0
  },
- "generated_at": "2026-12-24T08:18:31Z",
+ "generated_at": "2026-12-24T08:54:07Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-24T08:18:31Z",
+  "at": "2026-12-24T08:54:06Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 50,
   "recheck_only": false,
   "requests": {
    "errors": {
-    "gisportal.dorchestercounty.net": 4,
     "roster:74.218.167.200": 1,
     "roster:legacyweb.randolphcountync.gov": 1
    },
    "requests": {
-    "devsvcs.gastonianc.gov": 242,
-    "gis.buncombecounty.org": 123,
+    "devsvcs.gastonianc.gov": 216,
+    "gis.buncombecounty.org": 75,
+    "gis.charlottenc.gov": 8,
     "gis.cityofaikensc.gov": 8,
-    "gis.gastoncountync.gov": 50,
+    "gis.gastoncountync.gov": 53,
     "gis.lincolncountync.gov": 1,
+    "gis.nhcgov.com": 6,
     "gis.sumter-sc.com": 6,
-    "gisportal.dorchestercounty.net": 5,
-    "gisweb.hendersoncountync.gov": 1,
-    "portal-nc.tylertech.cloud": 33,
+    "gisweb.hendersoncountync.gov": 6,
+    "laurenscountygis.org": 4,
+    "maps.spartanburgcounty.org": 9,
+    "meckgis.mecklenburgcountync.gov": 32,
+    "portal-nc.tylertech.cloud": 35,
+    "registerofdeeds.buncombenc.gov": 15,
     "roster:74.218.167.200": 1,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
@@ -50,25 +54,29 @@
     "roster:pickens-so-sc.zuercherportal.com": 1,
     "roster:rowancountync.policetocitizen.com": 1,
     "roster:union-so-sc.zuercherportal.com": 1,
-    "services.nconemap.gov": 35,
+    "services.nconemap.gov": 36,
     "services1.arcgis.com": 64,
     "tax.buncombenc.gov": 1,
     "vt.ncsbe.gov": 3,
-    "www.courtlistener.com": 8
+    "www.courtlistener.com": 56,
+    "www.greenwoodsc.gov": 27
    }
   },
   "result": {
-   "checked": 10,
-   "unconfirmed": 10
+   "checked": 50,
+   "confirmed": 40,
+   "stale": 4,
+   "unconfirmed": 6
   },
-  "seconds": 1791,
+  "seconds": 1530,
   "selection": {
    "applies": 1745,
-   "band_1": 6,
-   "band_4": 4,
-   "due_ttl": 10,
+   "band_1": 37,
+   "band_4": 22,
+   "band_5": 1,
+   "due_ttl": 60,
    "not_due_retry": 19,
-   "not_due_ttl": 1716
+   "not_due_ttl": 1666
   },
   "source": null,
   "tier": null
@@ -79,10 +87,10 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 1602515,
+   "bytes": 1607722,
    "file": "000.json",
    "rows": 1745,
-   "sha256": "99ab5223685f390897663ff88aa49e1d7467ff77c12673f357036e78a403a17e"
+   "sha256": "93a4a0ba16b57c1773b2f7ca3572807bb5a6fca51513590f2ae5bd2dc4e06c9c"
   }
  ],
  "signal": "vacant_structure",
