@@ -70,7 +70,8 @@ def test_registered():
     v = {x.name: x for x in registry.discover()}["foreclosure_sale_list"]
     assert v.identity == "case" and v.ttl_days == 7 and "list_unreadable" in v.transient_reasons
     assert F.applies(_row())
-    assert not F.applies(_row(source="law_firms.brock_scott"))     # WAF: not read
+    assert F.applies(_row(source="law_firms.brock_scott"))
+    assert not F.applies(_row(source="law_firms.zacchaeus"))       # needs a browser: not read
     assert not F.applies(_row(state="GA"))
 
 
@@ -162,3 +163,51 @@ def test_terry_howe_flc_row_for_a_different_county_is_unconfirmed():
                street_address="817 Saxon Ave", sale_date=None)
     r = _run(row)
     assert r.verdict == "unconfirmed" and r.evidence["reason"] == "not_listed_no_date"
+
+
+def _brock_page(state, start, n, total):
+    head = "".join(f"<th>{h}</th>" for h in ("County", "Sale Date", "State", "Court SP #", "Case #",
+                                              "Address", "Opening Bid Amt.", "Book Page"))
+    rows = "".join(
+        f"<tr><td>Burke</td><td><time datetime='2026-11-04'>11/04/2026</time></td><td>{state}</td>"
+        f"<td>26SP{i:06d}-110</td><td>26-{i}-FC01</td><td>{i} Sample St  Town, NC 28655</td>"
+        f"<td>0.00</td><td></td></tr>" for i in range(start, start + n))
+    return (f"<p>Showing {n} of {total} foreclosure sales in {state}</p>"
+            f"<table><thead><tr>{head}</tr></thead><tbody>{rows}</tbody></table>")
+
+
+def _brock(monkeypatch, pages):
+    asked = []
+
+    async def get(url):
+        asked.append(url)
+        v = pages[len(asked) - 1]
+        if isinstance(v, Exception):
+            raise v
+        return v
+
+    monkeypatch.setattr(F, "_plain_get", get)
+    monkeypatch.setattr(F, "BROCK_PAUSE_S", 0)
+    return asked
+
+
+def test_brock_reads_every_page_of_one_state(monkeypatch):
+    asked = _brock(monkeypatch, [_brock_page("NC", 1, 4, 6), _brock_page("NC", 5, 2, 6)])
+    got = asyncio.run(F._brock_scott("NC"))
+    assert len(got) == 6 and got[0].case_number == "26SP000001-110"
+    assert "_sft_foreclosure_state=nc" in asked[0] and "/page/2/" in asked[1]
+
+
+@pytest.mark.parametrize("second", [RuntimeError("HTTP 403"), "<html>Forbidden</html>",
+                                    _brock_page("VA", 5, 2, 6)])
+def test_brock_partial_list_is_never_returned(monkeypatch, second):
+    _brock(monkeypatch, [_brock_page("NC", 1, 4, 6), second])
+    with pytest.raises(RuntimeError):
+        asyncio.run(F._brock_scott("NC"))
+
+
+def test_brock_blocked_row_is_unconfirmed_not_stale(monkeypatch):
+    _brock(monkeypatch, [RuntimeError("HTTP 403")])
+    monkeypatch.setattr(F, "PROVIDERS", {})
+    r = _run(_row(source="law_firms.brock_scott"))
+    assert r.verdict == "unconfirmed" and r.evidence["reason"] == "list_unreadable"

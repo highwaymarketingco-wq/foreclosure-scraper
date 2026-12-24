@@ -36,8 +36,15 @@ the scraper's own parser; one list per firm per sweep process, cached):
                                     24 are "Off <street>" locator parcels or bundle rows with
                                     neither a case number nor a numbered address and correctly
                                     stay out of `applies()`'s scope, same as every other firm here.
-NOT read (walls, recorded in docs/walls_register.json): Brock & Scott (answers 'Forbidden' to a
-plain client; its scraper falls back to a stealth browser), Zacchaeus (stealth browser only), the
+    law_firms.brock_scott           brockandscott.com/foreclosure-sales, one state at a time
+                                    (?_sft_foreclosure_state=nc|sc, /page/N/), plain GET only.
+                                    Added 2026-12-24: the site answered a plain client with the
+                                    full table again (it refused one in 11/2026). Never the
+                                    scraper's browser fallback: any refusal or short page makes
+                                    the whole list unreadable. Every page must be read and the
+                                    row count must reach the site's own "of N foreclosure sales"
+                                    total, so a partial list can never call a sale removed.
+NOT read (walls, recorded in docs/walls_register.json): Zacchaeus (its grid needs a browser), the
 ncnotices.com / scpublicnotices.com notice bodies (cards nc_notice_body, sc_notice_body), and the
 special-proceeding file itself in NC eCourts (card nc_sp: hearing, sale, report of sale, upset
 bids). Aggregators (foreclosure.com, Zillow, Realtor) are not a primary source. counties_sc.sc_flc
@@ -72,6 +79,7 @@ relation category; never a name. ROW_SUMMARY_EXCLUDE drops owner_name.
 """
 from __future__ import annotations
 
+import asyncio
 import re
 from datetime import date, datetime
 from typing import Any, Awaitable, Callable, Optional
@@ -96,6 +104,7 @@ FIRMS: dict[str, tuple[str, str]] = {
     "law_firms.shapiro_ingle_powerbi": ("shapiro", "foreclosure"),
     "law_firms.bell_carrington": ("bell_carrington", "foreclosure"),
     "law_firms.rogers_townsend": ("rogers_townsend", "foreclosure"),
+    "law_firms.brock_scott": ("brock_scott_{st}", "foreclosure"),
     "law_firms.kania": ("kania", "tax"),
     "counties_sc.terry_howe_flc": ("terry_howe_flc", "tax"),
 }
@@ -142,6 +151,61 @@ async def _terry_howe_flc() -> list:
     return list(await TerryHoweFLC().fetch())
 
 
+#: seconds between two page reads of brockandscott.com. robots.txt asks for 1, but 2.5 drew an
+#: HTTP 429 part way through the NC pages (2026-12-24)
+BROCK_PAUSE_S = 8.0
+_BROCK_TOTAL = re.compile(r"Showing\s+[\d,]+\s+of\s+([\d,]+)\s+foreclosure sales", re.I)
+
+
+async def _plain_get(url: str) -> str:
+    """One plain GET: no proxy, no impersonation, no browser. Any non-200 raises."""
+    import httpx
+
+    from ...http_client import DEFAULT_HEADERS
+    async with httpx.AsyncClient(headers=DEFAULT_HEADERS, timeout=45.0, trust_env=False,
+                                 follow_redirects=True) as c:
+        r = await c.get(url)
+    if r.status_code != 200:
+        raise RuntimeError(f"HTTP {r.status_code}")
+    return r.text
+
+
+async def _brock_scott(state: str) -> list:
+    """Every sale the firm lists for one state, or an exception: never a partial list."""
+    from selectolax.parser import HTMLParser
+
+    from ...scrapers.law_firms import brock_scott as b
+    st = state.lower()
+    out: list = []
+    total = None
+    for page in range(1, b.MAX_PAGES + 1):
+        if page > 1:
+            await asyncio.sleep(BROCK_PAUSE_S)
+        url = b.BrockScott._page_url(st, page)
+        try:
+            html = await _plain_get(url)
+        except Exception as exc:
+            raise RuntimeError(f"page {page}, {len(out)} of {total} read: {exc}") from exc
+        if total is None:
+            m = _BROCK_TOTAL.search(re.sub(r"<[^>]+>", " ", html))
+            if not m:
+                raise RuntimeError("no sale total on page 1 (layout changed or blocked)")
+            total = int(m.group(1).replace(",", ""))
+        table = HTMLParser(html).css_first("table")
+        rows = table.css("tbody tr") if table else []
+        cols = b._table_header_indices(table) if table else {}
+        parsed = [li for li in (b._parse_row(tr, cols, st, b.BrockScott.slug, url)
+                                for tr in rows) if li is not None]
+        if not parsed:
+            raise RuntimeError(f"page {page} has no rows, {len(out)} of {total} read")
+        if any(li.state != state for li in parsed):
+            raise RuntimeError("state filter ignored")
+        out.extend(parsed)
+        if len(out) >= total:
+            return out
+    raise RuntimeError(f"page cap reached, {len(out)} of {total} read")
+
+
 def _default_providers() -> dict:
     return {
         "hutchens_NC": lambda: _hutchens("NC"),
@@ -151,6 +215,8 @@ def _default_providers() -> dict:
         "rogers_townsend": lambda: _scraper_list("rogers_townsend", "RogersTownsend"),
         "kania": lambda: _scraper_list("kania", "KaniaLawFirm"),
         "terry_howe_flc": _terry_howe_flc,
+        "brock_scott_NC": lambda: _brock_scott("NC"),
+        "brock_scott_SC": lambda: _brock_scott("SC"),
     }
 
 

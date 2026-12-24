@@ -990,6 +990,7 @@ DATELESS_OK_SOURCES = {
     # Without this entry _active_only() deletes every one of its rows, exactly as
     # qpaybill_delinquent_roll's own comment above already found once.
     "counties_sc.dorchester_billtrax_delinquent_tax",
+    "counties_sc.dorchester_advertised_tax_list",  # county advertised list, no sale date printed
     "counties_nc.nc_its_public_tax",            # Onslow/Graham standing roll, no sale date
     "counties_sc.horry_delinquent_xlsx",        # Horry delinquent list, pay-by deadline not a sale
     "counties_nc.albemarle_observer_tax_lists", # NC annual delinquent lists, no sale date
