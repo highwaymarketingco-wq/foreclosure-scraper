@@ -109,18 +109,67 @@ def proven(groups: dict) -> tuple[set, dict]:
     return ok, no
 
 
-def cleared(raw: dict, today: date, shared: tuple[int, int]) -> dict:
-    """{raw key: new value or DELETE_RAW_FIELD} for one proven row."""
+def cleared(raw: dict, today: date, shared: tuple[int, int], roll: dict | None = None) -> dict:
+    """{raw key: new value or DELETE_RAW_FIELD} for one proven row. `roll` (--roll-backed): the
+    roll row that states the bill; the note then goes in raw.tax_owed_removed."""
     after = copy.deepcopy(raw)
     to = after.pop("tax_owed")
     T.drop_derived_tax(after, drop_owed=True)
     gone = sorted(k for k in raw if k not in after)
-    note = dict(after[NOTE])
-    note["tax_removed"] = {"date": today.isoformat(), "balance": to.get("balance"), "year": to.get("year"),
-                           "keys": gone, "why": f"the withdrawn parcel's bill, on {shared[0]} rows of {shared[1]} owners"}
+    removed = {"date": today.isoformat(), "balance": to.get("balance"), "year": to.get("year"), "keys": gone,
+               "why": f"the withdrawn parcel's bill, on {shared[0]} rows of {shared[1]} owners"}
     out = {k: DELETE_RAW_FIELD for k in gone}
-    out[NOTE] = note
+    if roll is None:
+        note = dict(after[NOTE])
+        note["tax_removed"] = removed
+        out[NOTE] = note
+    else:
+        removed["why"] = (f"another parcel's bill: the county roll states it for parcel {roll['parcel']} "
+                          f"(board row {roll['id']}); it sat on {shared[0]} rows of {shared[1]} other owners")
+        out[ROLL_NOTE] = removed
     return out
+
+
+ROLL_NOTE = "tax_owed_removed"
+
+
+def roll_backed(conn, spec: str):
+    """--roll-backed 'ST,County,balance,roll row id': (roll, {id: (key, row)}, {id: why left}).
+    The roll row must state the balance in a block of its own; a row is proven when it carries the
+    same balance with nothing on it stating it, on another parcel and under another owner."""
+    st, county, bal, rid = [x.strip() for x in spec.split(",")]
+    bal = round(float(bal), 2)
+    rk, rst, rco, rsrc, rpid, rdoc = conn.execute(
+        "select dedupe_key, state, county, source, parcel_id, doc from listings where id=?", (int(rid),)).fetchone()
+    rrow = json.loads(rdoc)
+    if (rst, rco) != (st, county) or not rpid or not stated_elsewhere(rrow.get("raw") or {}, bal):
+        raise SystemExit(f"REFUSED: row {rid} is not a {county} row with a parcel whose own blocks state {bal}")
+    roll = {"id": int(rid), "parcel": rpid, "owner": owner_key(rrow)}
+    ok, left = {}, {}
+    for i, key, src, pid, doc in conn.execute(
+            "select id, dedupe_key, source, parcel_id, doc from listings where state=? and county=? and "
+            "json_extract(doc,'$.raw.tax_owed.balance')=?", (st, county, bal)):
+        row = json.loads(doc)
+        for k, v in (("state", st), ("county", county), ("source", src), ("parcel_id", pid)):
+            row.setdefault(k, v)
+        raw = row.get("raw") or {}; to = raw.get("tax_owed") or {}
+        if i == roll["id"]:
+            continue
+        if to.get("basis") != "own_record" or to.get("kind") not in T._PROPERTY_OWED_KINDS:
+            left[i] = "balance is not an own-record property-tax balance"
+        elif T._owed_backed(raw) or stated_elsewhere(raw, bal) or stated_elsewhere({k: v for k, v in row.items() if k != "raw"}, bal):
+            left[i] = "a block on the row states the balance"
+        elif pid and T.same_id(T.norm_id(pid), T.norm_id(rpid)):
+            left[i] = "same parcel as the roll row"
+        elif owner_key(row) and owner_key(row) == roll["owner"]:
+            left[i] = "same owner as the roll row"
+        else:
+            ok[i] = (key, row)
+    owners = {owner_key(r) for _, r in ok.values() if owner_key(r)}
+    if len(ok) < MIN_ROWS or len(owners) < MIN_OWNERS:
+        left.update({i: f"balance shared by {len(ok)} row(s) of {len(owners)} owner(s): too few to prove" for i in ok})
+        ok = {}
+    return roll, ok, left, (len(ok), len(owners))
 
 
 def scan(conn):
@@ -143,23 +192,38 @@ def main() -> int:
     ap.add_argument("--apply", action="store_true")
     ap.add_argument("--today", help="YYYY-MM-DD (default today)")
     ap.add_argument("--list", action="store_true", help="print the ids left alone, with the reason")
+    ap.add_argument("--roll-backed", action="append", default=[], metavar="ST,County,balance,roll_row_id",
+                    help="instead of the withdrawn-parcel scan: clear this balance from rows that carry it "
+                         "while the named roll row states it for another parcel and owner (repeatable)")
     args = ap.parse_args()
     today = date.fromisoformat(args.today) if args.today else date.today()
     ro = sqlite3.connect(f"file:{board_db.db_path()}?mode=ro", uri=True)
-    groups = defaultdict(list); rows = {}; left = {}
-    for i, key, row in scan(ro):
-        g, why = candidate(row)
-        if g is None:
-            if why:
-                left[i] = why; rows[i] = (key, row, None)
-            continue
-        groups[g].append((i, owner_key(row))); rows[i] = (key, row, g)
-    ok, no = proven(groups); left.update(no)
+    groups = defaultdict(list); rows = {}; left = {}; rolls = {}
+    if args.roll_backed:
+        ok = set()
+        for spec in args.roll_backed:
+            roll, good, bad, shared = roll_backed(ro, spec)
+            g = ("", roll["parcel"].split()[0], f"roll row {roll['id']}", spec.split(",")[2].strip())
+            g = (spec.split(",")[0].strip(), spec.split(",")[1].strip().lower(), roll["parcel"], round(float(spec.split(",")[2]), 2))
+            rolls[g] = roll
+            for i, (key, row) in good.items():
+                groups[g].append((i, owner_key(row))); rows[i] = (key, row, g); ok.add(i)
+            for i, why in bad.items():
+                left[i] = why; rows[i] = ("", {"county": g[1], "source": ""}, None)
+    else:
+        for i, key, row in scan(ro):
+            g, why = candidate(row)
+            if g is None:
+                if why:
+                    left[i] = why; rows[i] = (key, row, None)
+                continue
+            groups[g].append((i, owner_key(row))); rows[i] = (key, row, g)
+        ok, no = proven(groups); left.update(no)
     n = Counter(); plan = {}; undo = []
     for i in sorted(ok):
         key, row, g = rows[i]
         members = groups[g]
-        patch = cleared(row["raw"], today, (len(members), len({o for _, o in members if o})))
+        patch = cleared(row["raw"], today, (len(members), len({o for _, o in members if o})), rolls.get(g))
         plan[i] = {"_expect_key": key, "raw": patch}
         for k in patch:
             undo.append({"id": i, "key": key, "block": k, "before": row["raw"].get(k)})
@@ -170,7 +234,7 @@ def main() -> int:
         n["scored signals now: " + (", ".join(sig) or "none")] += 1
         n["source " + str(row.get("source")).split(".")[-1]] += 1
         for k in patch:
-            n["block " + k + (" (note added)" if k == NOTE else " removed")] += 1
+            n["block " + k + (" (note added)" if k in (NOTE, ROLL_NOTE) else " removed")] += 1
     print(("APPLY" if args.apply else "DRY RUN"), "as of", today, "| rows proven", len(plan), "| left alone", len(left))
     for k, v in sorted(n.items()):
         print(f"  {v:6,d}  {k}")
@@ -183,7 +247,7 @@ def main() -> int:
     if not args.apply or not plan:
         return 0
     from foreclosure_scraper.web_artifact import patch_rows_by_id
-    up = REPO / "data/undo" / f"borrowed_fallback_tax_undo_{today.isoformat()}_{len(plan)}.jsonl"
+    up = REPO / "data/undo" / f"borrowed_{'roll_backed' if args.roll_backed else 'fallback'}_tax_undo_{today.isoformat()}_{len(plan)}.jsonl"
     up.parent.mkdir(parents=True, exist_ok=True)
     if up.exists():
         print("undo file exists, refusing:", up); return 2
@@ -200,7 +264,8 @@ def main() -> int:
     for i in sorted(plan):
         raw = json.loads(ro2.execute("select doc from listings where id=?", (i,)).fetchone()[0]).get("raw") or {}
         gone = all(k not in raw for k, val in plan[i]["raw"].items() if val is DELETE_RAW_FIELD)
-        v["stored as planned" if gone and isinstance((raw.get(NOTE) or {}).get("tax_removed"), dict) else "DIFFERENT"] += 1
+        noted = isinstance(raw.get(ROLL_NOTE), dict) if ROLL_NOTE in plan[i]["raw"] else isinstance((raw.get(NOTE) or {}).get("tax_removed"), dict)
+        v["stored as planned" if gone and noted else "DIFFERENT"] += 1
     print("read back:", dict(v))
     return 0 if not v["DIFFERENT"] and not (r.get("stale") or r.get("not_found")) else 1
 
