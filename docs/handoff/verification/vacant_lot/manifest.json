@@ -1,19 +1,19 @@
 {
  "buckets": 1,
  "counts": {
-  "confirmed": 4497,
+  "confirmed": 4547,
   "refuted": 36,
-  "rows": 4600,
+  "rows": 4650,
   "stale": 67,
   "unconfirmed": 0,
   "wall": 0
  },
- "generated_at": "2026-12-24T18:15:34Z",
+ "generated_at": "2026-12-24T18:49:53Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-24T18:15:34Z",
+  "at": "2026-12-24T18:49:52Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 50,
@@ -21,13 +21,15 @@
   "requests": {
    "errors": {},
    "requests": {
-    "devsvcs.gastonianc.gov": 17,
+    "devsvcs.gastonianc.gov": 154,
     "gis.buncombecounty.org": 4,
-    "gis.charlottenc.gov": 86,
     "gis.gastoncountync.gov": 50,
-    "gisweb.hendersoncountync.gov": 50,
-    "meckgis.mecklenburgcountync.gov": 139,
-    "portal-nc.tylertech.cloud": 27,
+    "gis.rutherfordcountync.gov": 16,
+    "gisweb.hendersoncountync.gov": 34,
+    "maps.spartanburgcounty.org": 50,
+    "meckgis.mecklenburgcountync.gov": 131,
+    "portal-nc.tylertech.cloud": 31,
+    "roster:pickens-so-sc.zuercherportal.com": 1,
     "services1.arcgis.com": 48,
     "tax.buncombenc.gov": 2,
     "vt.ncsbe.gov": 3
@@ -37,26 +39,26 @@
    "checked": 50,
    "confirmed": 50
   },
-  "seconds": 978,
+  "seconds": 1224,
   "selection": {
    "applies": 37364,
-   "band_2": 32809,
-   "due_new": 32809,
-   "not_due_ttl": 4555
+   "band_2": 32759,
+   "due_new": 32759,
+   "not_due_ttl": 4605
   },
   "source": null,
   "tier": null
  },
- "rows": 4600,
+ "rows": 4650,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 3719638,
+   "bytes": 3759604,
    "file": "000.json",
-   "rows": 4600,
-   "sha256": "c89c225fab5c19ffcc1a9e55a61a3b76737264165fb23426f26b22ac5cdf4f3a"
+   "rows": 4650,
+   "sha256": "3e2e76260433f607ffcfdb2ea2be006a375aa1e658a5a8da423b5d9c0fbe4eaf"
   }
  ],
  "signal": "vacant_lot",

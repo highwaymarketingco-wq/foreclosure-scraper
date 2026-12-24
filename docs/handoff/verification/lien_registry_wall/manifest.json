@@ -3,17 +3,17 @@
  "counts": {
   "confirmed": 0,
   "refuted": 0,
-  "rows": 40560,
+  "rows": 40610,
   "stale": 0,
   "unconfirmed": 0,
-  "wall": 40560
+  "wall": 40610
  },
- "generated_at": "2026-12-24T18:15:27Z",
+ "generated_at": "2026-12-24T18:49:47Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-24T18:15:25Z",
+  "at": "2026-12-24T18:49:42Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 50,
@@ -21,13 +21,15 @@
   "requests": {
    "errors": {},
    "requests": {
-    "devsvcs.gastonianc.gov": 17,
+    "devsvcs.gastonianc.gov": 154,
     "gis.buncombecounty.org": 4,
-    "gis.charlottenc.gov": 86,
     "gis.gastoncountync.gov": 50,
-    "gisweb.hendersoncountync.gov": 50,
-    "meckgis.mecklenburgcountync.gov": 139,
-    "portal-nc.tylertech.cloud": 27,
+    "gis.rutherfordcountync.gov": 16,
+    "gisweb.hendersoncountync.gov": 34,
+    "maps.spartanburgcounty.org": 50,
+    "meckgis.mecklenburgcountync.gov": 131,
+    "portal-nc.tylertech.cloud": 31,
+    "roster:pickens-so-sc.zuercherportal.com": 1,
     "services1.arcgis.com": 48,
     "tax.buncombenc.gov": 2,
     "vt.ncsbe.gov": 3
@@ -37,75 +39,75 @@
    "checked": 50,
    "wall": 50
   },
-  "seconds": 978,
+  "seconds": 1224,
   "selection": {
    "applies": 66498,
-   "band_2": 25420,
-   "due_new": 25420,
-   "not_due_ttl": 41078
+   "band_2": 25370,
+   "due_new": 25370,
+   "not_due_ttl": 41128
   },
   "source": null,
   "tier": null
  },
- "rows": 40560,
+ "rows": 40610,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 4657561,
+   "bytes": 4661114,
    "file": "000.json",
-   "rows": 5201,
-   "sha256": "838e39ceb853edafc9abfb107676ee98fcef72de12dfeda8e4caf414990e6011"
+   "rows": 5205,
+   "sha256": "b7082de23ed12ceae0be9c9d7f7ebe0b52b14f681ae47d791bd20966e8897377"
   },
   {
    "bucket": 1,
-   "bytes": 4518889,
+   "bytes": 4526920,
    "file": "001.json",
-   "rows": 5047,
-   "sha256": "16ce44a133c8d8f440e7f70f000ec467d73d58b74fc2fc0027ced0cb2ec31e86"
+   "rows": 5056,
+   "sha256": "70adc68810b28cedcf196c88e0f1be52fc486bf16a91866f4bcf2b18aacbf588"
   },
   {
    "bucket": 2,
-   "bytes": 4412640,
+   "bytes": 4418915,
    "file": "002.json",
-   "rows": 4926,
-   "sha256": "6bed882f178e4cb6fe7e55bce7057a09aa7e120defa64d264fe41cab40b9dfa5"
+   "rows": 4933,
+   "sha256": "539c4218d136c3bca0b48db87dd7136476e24bdcc4ba75874edac85d6617e2d8"
   },
   {
    "bucket": 3,
-   "bytes": 4505615,
+   "bytes": 4513828,
    "file": "003.json",
-   "rows": 5033,
-   "sha256": "ef1cde96327b54fa0ccff7178f2efa856421212bc707a8c0a7f1d4f3ff36c996"
+   "rows": 5042,
+   "sha256": "2c66440fe9b898feab229116c5bcd1db8625f99c354792c5a7684d1f51ee90d1"
   },
   {
    "bucket": 4,
-   "bytes": 4542082,
+   "bytes": 4546487,
    "file": "004.json",
-   "rows": 5074,
-   "sha256": "1ff3ae78d14872989ac426a423ddd7d489f2336b9c345564d4a6dadcb3683351"
+   "rows": 5079,
+   "sha256": "006310f25c96dd17d356713a20ff9205ee32e0d92b5984ba7e24f990f0345956"
   },
   {
    "bucket": 5,
-   "bytes": 4593363,
+   "bytes": 4596083,
    "file": "005.json",
-   "rows": 5131,
-   "sha256": "73582de7570defe05526c000fa56132ea05c288aca04824681f7ebb93ca282e7"
+   "rows": 5134,
+   "sha256": "2a335f5240c08847309bc922b8a4d5e1414d5e39de194036183cb90108228192"
   },
   {
    "bucket": 6,
-   "bytes": 4493959,
+   "bytes": 4500259,
    "file": "006.json",
-   "rows": 5022,
-   "sha256": "8fd1bb3ddd1517186df0c56e61c123f9e33fd1cdcaa2ca34d0bf20a97493d0c3"
+   "rows": 5029,
+   "sha256": "09265704b9ac4ca9b72da39d0cc084d26dea1b36bbb4fec5b1f9e63ae940e1e1"
   },
   {
    "bucket": 7,
-   "bytes": 4594741,
+   "bytes": 4600265,
    "file": "007.json",
-   "rows": 5126,
-   "sha256": "eba3985b6e0a3b26cdb06b560efd0ddd4082f1486ac26535b87727179b8390ca"
+   "rows": 5132,
+   "sha256": "3201e31bfa47d1a80db957b6e0265a99a8ea2e6ad5173e25db0748ed1f4b06be"
   }
  ],
  "signal": "lien_registry_wall",
