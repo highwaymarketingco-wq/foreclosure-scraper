@@ -60,7 +60,11 @@ VERDICTS:
                a retired/renumbered parcel, same caution as Buncombe's own unconfirmed-not-refuted
                choice for an unreadable parcel); the layer could not be read
                (`layer_unreadable`); or the row names no parcel id (`parcel_unresolvable`).
-  stale        the parcel WAS found and the flag is absent today. The claim always comes from a
+               the flag is absent but the county's owner is a different or only partly matching
+               person (`owner_differs_flag_absent`: the parcel found is not shown to be this
+               row's, so its missing flag never suppresses);
+  stale        the parcel WAS found, its owner is the row's owner (or the layer names none), and
+               the flag is absent today. The claim always comes from a
                producer that read this EXACT field (the bulk scraper itself, or
                enrichment_tax_relief.py's per-lead check of the same county field -- see each
                scraper's own docstring: "no further scoring change needed" because both write the
@@ -102,7 +106,7 @@ from ..core import VerificationResult, result
 from .tax_lien_buncombe import owner_match
 
 SIGNAL = "elderly_disabled"
-VERSION = "v1"
+VERSION = "v2"      # v2 (2026-12-24): an absent flag on a parcel that is not this owner's says nothing
 TTL_DAYS = 60
 RETRY_DAYS = 7
 SOURCE = "county CAMA/parcel GIS: York/Lexington/Spartanburg SC"
@@ -229,7 +233,9 @@ async def verify(row: dict, client) -> VerificationResult:
     cfg = COUNTIES.get(county)
     pid = str(row.get("parcel_id") or "").strip()
     ev: dict[str, Any] = {"county": county.title() if cfg else row.get("county")}
-    if cfg is None or not pid:
+    if cfg is None or not pid or not pid.strip("0 -."):
+        # '0' (863 board rows, 846 addresses) is a placeholder, not a parcel: asking the layer
+        # for it answered with whatever parcel carries that id
         return _res("unconfirmed", {**ev, "reason": "parcel_unresolvable", "parcel_id": row.get("parcel_id")})
     ev["parcel_id"] = pid
     try:
@@ -239,8 +245,14 @@ async def verify(row: dict, client) -> VerificationResult:
                                     "error": f"{type(exc).__name__}: {str(exc)[:120]}"})
     if not feats:
         return _res("unconfirmed", {**ev, "reason": "parcel_not_in_county_layer"})
-    f = feats[0]
-    ev.update(flag_field=cfg.flag_field, flag_present_today=f["present"])
+    # several parcels can answer one id (a board parcel id snapped from a map point is shared by
+    # every address near it): read the one whose owner is this row's, when there is one
+    order = {"same": 0, "partial": 1, None: 2, "different": 3}
+    # ... and among parcels of one owner, the one that has the flag: `stale` then means that no
+    # parcel of this owner under the id has it (v1 read whichever came first)
+    f = min(feats, key=lambda x: (order.get(owner_match(row.get("owner_name"), x["owner"]), 2),
+                                  not x["present"]))
+    ev.update(flag_field=cfg.flag_field, flag_present_today=f["present"], features=len(feats))
     om = owner_match(row.get("owner_name"), f["owner"])
     if om is not None:
         ev["owner_match"] = om
@@ -248,7 +260,18 @@ async def verify(row: dict, client) -> VerificationResult:
         if om == "different":
             ev["reason"] = "owner_differs_relief_present"
             return _res("unconfirmed", ev)
+        if om == "partial" and len(feats) > 1:
+            # a shared surname picked out of several parcels is not this row's owner on record
+            ev["reason"] = "owner_partial_among_several_parcels"
+            return _res("unconfirmed", ev)
         ev["basis"] = "exemption_on_record"
         return _res("confirmed", ev)
+    if om in ("different", "partial"):
+        # 2026-12-24: 1,148 rows were suppressed by a "flag cleared" answer about a parcel whose
+        # owner is not the row's owner (shared, map-snapped parcel ids: one parcel id on up to
+        # dozens of addresses). The parcel found is somebody else's, so its missing flag says
+        # nothing about this row's claim.
+        ev["reason"] = "owner_differs_flag_absent"
+        return _res("unconfirmed", ev)
     ev["basis"] = "homestead_flag_cleared"
     return _res("stale", ev)

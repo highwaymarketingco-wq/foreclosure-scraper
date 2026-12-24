@@ -126,3 +126,43 @@ def test_each_county_queries_its_own_scrapers_live_url_and_field_names():
     assert V.COUNTIES["york"].layer_url == yrk.QUERY_URL
     assert V.COUNTIES["lexington"].layer_url == lex.QUERY_URL
     assert V.COUNTIES["spartanburg"].layer_url == spt.QUERY_URL
+
+
+def test_an_absent_flag_on_another_owners_parcel_never_suppresses():
+    """2026-12-24: 1,148 rows carried `stale` from a parcel whose owner was not the row's owner
+    (map-snapped parcel ids shared by many addresses)."""
+    cfg = V.COUNTIES["lexington"]
+    url = V.layer_url(cfg, cfg.id_fields[0], PID)
+    for owner in ("NEWCOMER, NORA", "SMITH, MARY"):                      # different, and partial (shared surname)
+        r, _ = _run(_row("lexington"), {url: _layer_json(cfg, present=False, owner=owner)})
+        assert r.verdict == "unconfirmed" and r.evidence["reason"] == "owner_differs_flag_absent", owner
+        assert r.evidence["flag_present_today"] is False
+
+
+def test_with_several_parcels_under_one_id_the_rows_own_owner_is_read():
+    cfg = V.COUNTIES["lexington"]
+    url = V.layer_url(cfg, cfg.id_fields[0], PID)
+    other = json.loads(_layer_json(cfg, present=False, owner="NEWCOMER, NORA"))["features"][0]
+    own = json.loads(_layer_json(cfg, present=True, owner="SMITH, JOHN"))["features"][0]
+    r, _ = _run(_row("lexington"), {url: json.dumps({"features": [other, own]})})
+    assert r.verdict == "confirmed" and r.evidence["owner_match"] == "same"
+
+
+def _feats(cfg, *specs):
+    return json.dumps({"features": [json.loads(_layer_json(cfg, present=p, owner=o))["features"][0] for p, o in specs]})
+
+
+def test_among_several_parcels_of_the_owner_the_flag_on_any_of_them_counts():
+    cfg = V.COUNTIES["spartanburg"]
+    url = V.layer_url(cfg, cfg.id_fields[0], PID)
+    r, _ = _run(_row("spartanburg"), {url: _feats(cfg, (False, "SMITH, JOHN"), (True, "SMITH, JOHN"))})
+    assert r.verdict == "confirmed" and r.evidence["features"] == 2        # v1: stale, the first feature
+    r, _ = _run(_row("spartanburg"), {url: _feats(cfg, (False, "SMITH, JOHN"), (False, "SMITH, JOHN"))})
+    assert r.verdict == "stale"
+    r, _ = _run(_row("spartanburg"), {url: _feats(cfg, (True, "SMITH, MARY"), (False, "NEWCOMER, NORA"))})
+    assert r.verdict == "unconfirmed" and r.evidence["reason"] == "owner_partial_among_several_parcels"
+
+
+def test_a_placeholder_parcel_id_is_never_asked_of_the_layer():
+    r, f = _run(_row("spartanburg", parcel_id="0"), {})
+    assert r.verdict == "unconfirmed" and r.evidence["reason"] == "parcel_unresolvable"

@@ -102,7 +102,15 @@ HISTORY_MAX = 6
 #: never that row's entry: find() skips it, record() gives the row its own entry (keyed by its
 #: address), the sweep queues both rows, apply attaches the entry to the row it was about only.
 #: A row or an entry with no house-numbered address is never in conflict.
-ADDRESS_SCOPED_SIGNALS = frozenset({"tax_lien"})
+#: 2026-12-24, code_enforcement: its checkers look a row up by street address (city open data,
+#: Gastonia, the address-keyed layers) or by address next to the PIN (Henderson), and 188 board
+#: rows carried the answer for another address of a shared parcel id (45 of them refuted, 13
+#: stale: a wrongly suppressed signal).
+#: elderly_disabled the same day: Buncombe's checker judges the parcel that carries the row's
+#: ADDRESS, and the SC homestead checker compares the parcel's owner with the ROW's owner, so an
+#: answer is about one row's address and owner; 1,254 rows carried another address's answer
+#: (map-snapped parcel ids shared by up to 69 addresses), 979 of them stale or refuted.
+ADDRESS_SCOPED_SIGNALS = frozenset({"tax_lien", "code_enforcement", "elderly_disabled"})
 #: suffix of the entry that keeps the answer for a row with no house-numbered address on a parcel
 #: whose key several address-scoped entries claim (Ledger._own_keys)
 _UNADDRESSED = "#unaddressed"

@@ -840,3 +840,20 @@ def test_qpaybill_records_the_late_years_and_their_dates_and_keeps_the_chronic_c
     assert late.evidence["current_claim_basis"] == "claimed_year_paid_late"
     assert late.evidence["chronic_claim"] == "not_confirmed"       # two late levy years: not chronic
     assert tq.governs_for(late.to_dict()) == tq.GOVERNS
+
+
+@pytest.mark.parametrize("signal", ["code_enforcement", "elderly_disabled"])
+def test_code_enforcement_and_elderly_answers_are_about_one_address_of_a_parcel_too(signal):
+    """2026-12-24: 188 board rows carried the code-enforcement answer of another address of a shared
+    parcel id (45 refuted and 13 stale: a suppressed signal that was never checked)."""
+    a = _lrow("9696-02-7803-00000", "16 RABBIT HILL DR", listing_type="code_violation")
+    b = _lrow("9696-02-7803-00000", "18 RABBIT HILL DR", listing_type="code_violation")
+    led = L.Ledger(signal)
+    res = core.result(signal, "refuted", {}, version="v1", verifier="code_enforcement_x", now=NOW)
+    ea = led.record(a, res, ttl_days=30, now=NOW)
+    assert led.find_row(a)[1] is ea
+    assert led.find_row(b) == (None, None)                 # before: the neighbour's refuted answer
+    eb = led.record(b, core.result(signal, "confirmed", {}, version="v1",
+                                   verifier="code_enforcement_x", now=NOW), ttl_days=30, now=NOW)
+    assert eb is not ea and ea["latest"]["verdict"] == "refuted" and eb["latest"]["verdict"] == "confirmed"
+    assert led.find_row(a)[1] is ea and led.find_row(b)[1] is eb
