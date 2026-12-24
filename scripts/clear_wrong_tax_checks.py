@@ -284,6 +284,8 @@ def main(argv=None) -> int:
                     help="with --ledger --apply: go ahead although a sweep holds the run lock, because "
                          "that sweep was started without --signal tax_lien and so never loads or "
                          "writes the tax ledger (check its command line first)")
+    ap.add_argument("--wait-sweep-lock", type=int, default=0, metavar="SECONDS",
+                    help="with --ledger --apply: wait this long for a running sweep to end")
     ap.add_argument("--undo", default="")
     ap.add_argument("--ids", default="")
     ap.add_argument("--ids-out", default="")
@@ -318,9 +320,19 @@ def main(argv=None) -> int:
             lock = REPO / "logs" / ".verification_sweep.lock"      # the sweep's own run lock
             lock.parent.mkdir(parents=True, exist_ok=True)
             with open(lock, "w") as fh:
-                try:
-                    fcntl.flock(fh.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
-                except OSError:
+                import time
+                end = time.monotonic() + args.wait_sweep_lock
+                while True:
+                    try:
+                        fcntl.flock(fh.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+                        got = True
+                        break
+                    except OSError:
+                        got = False
+                        if time.monotonic() >= end:
+                            break
+                        time.sleep(15)
+                if not got:
                     if not args.sweep_has_no_tax_signal:
                         print("REFUSED: a verification sweep is running here (it would write its own "
                               "copy of the ledger back). Run again when it has ended.")
