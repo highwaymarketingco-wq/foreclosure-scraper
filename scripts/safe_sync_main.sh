@@ -35,10 +35,16 @@ if [ "$AHEAD" -gt 0 ]; then
   echo "safe_sync_main: REFUSING -- local main is $AHEAD commit(s) ahead of origin/main." >&2
   echo "A reset here would discard them. Push first (git push origin main), or if that" >&2
   echo "commit truly belongs after whatever landed on origin, rebase it on first" >&2
-  echo "(git pull --rebase --autostash origin main). Not touching HEAD. The commit(s):" >&2
+  echo "(sh scripts/git_sync_no_stash.sh .). Not touching HEAD. The commit(s):" >&2
   git log --oneline origin/main..HEAD >&2
   exit 1
 fi
 
-git reset --hard origin/main
-echo "safe_sync_main: main is a clean copy of origin/main ($(git rev-parse --short HEAD))"
+# 2026-12-24: fast-forward only. A hard reset also throws away every UNCOMMITTED file in the
+# tree (other jobs' ledgers in mid-save). A fast-forward moves only the files origin changed
+# and refuses, touching nothing, when one of them has an uncommitted change here.
+if ! git merge --ff-only --no-overwrite-ignore -q origin/main; then
+  echo "safe_sync_main: REFUSING -- origin/main changed a file that has uncommitted changes here. Not touching the checkout." >&2
+  exit 1
+fi
+echo "safe_sync_main: main is at origin/main ($(git rev-parse --short HEAD)); uncommitted files were left as they are"

@@ -343,11 +343,10 @@ def publish(message: str) -> tuple[str, str]:
                 if _board_payload_dirty(REPO):
                     last = "skipped rebase: board payload has other uncommitted changes right now"
                 else:
-                    rc, out = _git("pull", "--rebase", "--autostash", "-q", "origin", "main",
-                                   timeout=float(os.environ.get("LRCPWA_GIT_FETCH_TIMEOUT", "600")))
+                    from foreclosure_scraper.git_sync import sync_no_stash  # no stash, no rebase
+                    rc, out = sync_no_stash(REPO, timeout=float(os.environ.get("LRCPWA_GIT_FETCH_TIMEOUT", "600")))
                     if rc != 0:
-                        last = f"pull --rebase failed: {out[-300:]}"
-                    _abort_stuck_rebase()
+                        last = f"sync with origin/main {out[-300:]}"
         except BoardLockBusy as exc:
             last = f"board lock busy for the rebase: {str(exc)[:200]}"
         rc, out = _git("push", "origin", "main",

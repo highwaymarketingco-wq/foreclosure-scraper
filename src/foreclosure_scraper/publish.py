@@ -3,7 +3,7 @@
 The shell twin is scripts/publish_helper.sh (publish_push). daily_api_refresh.py and
 patch_vision_gemini.py each did
 
-    git pull --rebase --autostash origin main
+    sh scripts/git_sync_no_stash.sh .   (was: pull with rebase and autostash, retired 2026-12-24)
     git push origin main            # no timeout, INSIDE the board lock
 
 One publish is 118 to 172 MB. On 2026-09-20 the pushes failed with "unexpected disconnect
@@ -70,10 +70,11 @@ def push_with_retries(root: str | Path, attempts: int | None = None,
             if behind.isdigit() and int(behind) > 0:
                 # The caller holds the board lock here (or is the deferred wrapper that
                 # re-took it), so rewriting the working tree is safe.
-                r = _git(root, "rebase", "--autostash", "origin/main", timeout=600)
-                if r.returncode != 0:
-                    _git(root, "rebase", "--abort", timeout=60)
-                    tail = "rebase onto origin/main failed"
+                # 2026-12-24: no stash, no rebase: other jobs' uncommitted files stay put
+                from .git_sync import sync_no_stash
+                rc, out = sync_no_stash(root, fetch=False, timeout=600)
+                if rc != 0:
+                    tail = f"sync with origin/main {out}"
             p = _git(root, "push", "origin", "main", timeout=push_timeout)
             if p.returncode == 0:
                 return True, ""

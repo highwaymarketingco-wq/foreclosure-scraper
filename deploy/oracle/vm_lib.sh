@@ -188,11 +188,10 @@ vm_publish_board() {
   fi
   if ! git diff --staged --quiet 2>/dev/null; then
     git commit -q -m "$MSG" 2>>"$LOG" || true
-    if ! git pull --rebase --autostash origin main >>"$LOG" 2>&1; then
-      # never leave the checkout mid-rebase (the next run would start on a detached HEAD);
-      # the push below then fails non-fast-forward and the local commit is kept for a human
-      git rebase --abort >>"$LOG" 2>&1 || true
-      echo "==> ⚠️  pull --rebase failed (conflict?) — rebase aborted, see log" | tee -a "$LOG"
+    if ! sh "$ROOT/scripts/git_sync_no_stash.sh" "$ROOT" >>"$LOG" 2>&1; then
+      # nothing was stashed, rebased or reset; the push below then fails non-fast-forward
+      # and the local commit is kept for a human
+      echo "==> ⚠️  sync with origin/main skipped (see log and logs/publish_sync_alerts.log)" | tee -a "$LOG"
     fi
     if git push origin main >>"$LOG" 2>&1; then
       echo "==> ✓ dashboard published (Pages updates in ~1 min)" | tee -a "$LOG"
@@ -314,14 +313,14 @@ vm_checkout() {
   local LOG="$1" PIN="$2" WANT
   if [[ -n "$PIN" ]]; then
     git fetch origin >>"$LOG" 2>&1 || true
-    git merge --ff-only --autostash "$PIN" >>"$LOG" 2>&1 || true
+    git merge --ff-only "$PIN" >>"$LOG" 2>&1 || true
     WANT=$(git rev-parse --verify --quiet "$PIN^{commit}" || echo "unknown")
     if [[ "$(git rev-parse HEAD)" != "$WANT" ]]; then
       echo "==> code is $(git rev-parse --short HEAD), pinned $PIN ($WANT) — not starting" | tee -a "$LOG"
       return 1
     fi
   else
-    git pull --rebase --autostash origin main >>"$LOG" 2>&1 || true
+    sh "$(git rev-parse --show-toplevel)/scripts/git_sync_no_stash.sh" "$(git rev-parse --show-toplevel)" >>"$LOG" 2>&1 || true
   fi
   echo "==> code at $(git rev-parse --short HEAD)${PIN:+ (pinned)}" | tee -a "$LOG"
   return 0

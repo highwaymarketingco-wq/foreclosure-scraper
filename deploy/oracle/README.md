@@ -88,7 +88,7 @@ confirm swap, run pinned with `--stop-before-publish` (the scored board waits in
 ```bash
 # on the VM
 cd ~/foreclosure-scraper
-git fetch origin && git merge --ff-only --autostash <sha>
+git fetch origin && git merge --ff-only <sha>
 RUN_PIN_COMMIT=<sha> setsid nohup bash deploy/oracle/vm_run.sh --stop-before-publish >/dev/null 2>&1 < /dev/null &
 tail -f logs/vm-run-*.log             # watch it (another SSH tab)
 

@@ -133,8 +133,10 @@ publish_push() {
                     done)" ]; then
           PUBLISH_PUSH_OUT="skipped rebase: board payload has other uncommitted changes right now (safe deferral, not a failure)"
         elif board_lock_acquire "$PUBLISH_ROOT" "publish_rebase" "${PUBLISH_REBASE_WAIT:-600}" 1800; then
-          git -C "$PUBLISH_ROOT" rebase --autostash origin/main >/dev/null 2>&1 \
-            || { git -C "$PUBLISH_ROOT" rebase --abort >/dev/null 2>&1; PUBLISH_PUSH_OUT="rebase onto origin/main failed"; }
+          # 2026-12-24: never stash, rebase or reset the shared checkout (a stash at 12:04 that
+          # day took 103 uncommitted files of other jobs). See scripts/git_sync_no_stash.sh.
+          _pp_sync=$(sh "$PUBLISH_ROOT/scripts/git_sync_no_stash.sh" "$PUBLISH_ROOT" --no-fetch 2>&1) \
+            || PUBLISH_PUSH_OUT="sync with origin/main $_pp_sync"
           board_lock_release
         else
           PUBLISH_PUSH_OUT="could not take the board lock to rebase ($(board_lock_holder))"

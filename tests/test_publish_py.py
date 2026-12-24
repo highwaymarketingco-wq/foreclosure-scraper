@@ -44,7 +44,7 @@ def test_a_failing_remote_is_reported_after_the_retries_never_raised(tmp_path):
     assert time.time() - t0 < 30
 
 
-def test_a_moved_origin_is_rebased_before_the_push(tmp_path):
+def test_a_moved_origin_is_merged_without_a_stash_before_the_push(tmp_path):
     root = make_repo(tmp_path, scripts=False)
     other = tmp_path / "other"
     _run(["git", "clone", "-q", str(tmp_path / "origin.git"), str(other)])
@@ -53,10 +53,14 @@ def test_a_moved_origin_is_rebased_before_the_push(tmp_path):
     _run(["git", "-c", "user.name=o", "-c", "user.email=o@e.com", "commit", "-q", "-m", "other"], cwd=other)
     _run(["git", "push", "-q", "origin", "main"], cwd=other)
     _commit(root, "mine")
+    (root / "docs" / "another_jobs_ledger.json").write_text("mid-save")     # uncommitted, not ours
     ok, tail = publish.push_with_retries(root, attempts=1)
     assert ok, tail
-    log = _run(["git", "log", "--format=%s", "-3"], cwd=root).stdout.split("\n")
-    assert log[:2] == ["mine", "other"]
+    log = _run(["git", "log", "--format=%s", "-4"], cwd=root).stdout.split("\n")
+    assert "mine" in log and "other" in log
+    assert _run(["git", "rev-parse", "HEAD"], cwd=root).stdout == _run(["git", "rev-parse", "origin/main"], cwd=root).stdout
+    assert (root / "docs" / "another_jobs_ledger.json").read_text() == "mid-save"
+    assert _run(["git", "stash", "list"], cwd=root).stdout.strip() == ""
 
 
 def test_a_stalled_push_is_killed_by_the_timeout(tmp_path):

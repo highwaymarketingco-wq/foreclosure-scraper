@@ -1286,7 +1286,8 @@ def publish_ledgers(paths: list[Path], message: str, *, repo: Path = REPO) -> tu
 
     HANDOFF_PUSH=0 skips git entirely. The commit and the rebase run under the board lock
     (they rewrite the working tree, the reason scripts/publish_helper.sh re-takes it); the
-    fetch and the push run outside it. pull --rebase --autostash before every push."""
+    fetch and the push run outside it. Before every push main is brought up to origin/main
+    without stashing or rebasing (git_sync.sync_no_stash)."""
     if os.environ.get("HANDOFF_PUSH", "1") == "0":
         return "skipped", "HANDOFF_PUSH=0"
     from ..web_artifact import BoardLockBusy, git_commit_lock
@@ -1317,13 +1318,12 @@ def publish_ledgers(paths: list[Path], message: str, *, repo: Path = REPO) -> tu
                     # a later publish carries it).
                     last = "skipped rebase: board payload has other uncommitted changes right now"
                 else:
-                    rc, out = _git("pull", "--rebase", "--autostash", "-q", "origin", "main",
-                                   timeout=fetch_to, repo=repo)
+                    # 2026-12-24: no stash, no rebase (git_sync.py; a stash took 98 ledgers of
+                    # other jobs out of the tree that day)
+                    from ..git_sync import sync_no_stash
+                    rc, out = sync_no_stash(repo, timeout=fetch_to)
                     if rc != 0:
-                        last = f"pull --rebase failed: {out[-300:]}"
-                    gitdir = repo / ".git"
-                    if (gitdir / "rebase-merge").exists() or (gitdir / "rebase-apply").exists():
-                        _git("rebase", "--abort", repo=repo)
+                        last = f"sync with origin/main {out[-300:]}"
         except BoardLockBusy as exc:
             last = f"board lock busy for the rebase: {str(exc)[:200]}"
         rc, out = _git("push", "origin", "main",

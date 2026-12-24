@@ -20,7 +20,7 @@ Mac cannot write the board at all now -- the Oracle VM is the single board write
      (format: sos_agent_handoff.py's docstring), written before any git step so a failed push
      never loses a lookup.
   5. That one file is committed and pushed (run_stealth_sources.py's pattern: HANDOFF_PUSH=0
-     skips git; pull --rebase before the push). The VM's nightly run attaches the profiles
+     skips git; sync with origin, no stash, before the push). The VM's nightly run attaches the profiles
      (sos_agent_handoff.apply_sos_agent_handoff()).
 
 The board lock is gone from the lookup (nothing writes the board); it is taken only around the
@@ -214,11 +214,10 @@ def publish(message: str) -> tuple[str, str]:
                 if _board_payload_dirty(REPO):
                     last = "skipped rebase: board payload has other uncommitted changes right now"
                 else:
-                    rc, out = _git("pull", "--rebase", "--autostash", "-q", "origin", "main",
-                                   timeout=float(os.environ.get("SOS_GIT_FETCH_TIMEOUT", "600")))
+                    from foreclosure_scraper.git_sync import sync_no_stash  # no stash, no rebase
+                    rc, out = sync_no_stash(REPO, timeout=float(os.environ.get("SOS_GIT_FETCH_TIMEOUT", "600")))
                     if rc != 0:
-                        last = f"pull --rebase failed: {out[-300:]}"
-                    _abort_stuck_rebase()
+                        last = f"sync with origin/main {out[-300:]}"
         except BoardLockBusy as exc:
             last = f"board lock busy for the rebase: {str(exc)[:200]}"
         rc, out = _git("push", "origin", "main",

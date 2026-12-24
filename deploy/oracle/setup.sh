@@ -47,7 +47,7 @@ grep -q '.local/bin' "$HOME/.bashrc" 2>/dev/null || \
 
 echo "==> [4/6] clone / update repo"
 if [[ -d "$DIR/.git" ]]; then
-  git -C "$DIR" pull --ff-only || git -C "$DIR" pull --rebase --autostash
+  git -C "$DIR" pull --ff-only || { [ -f "$DIR/scripts/git_sync_no_stash.sh" ] && sh "$DIR/scripts/git_sync_no_stash.sh" "$DIR"; } || echo "==> could not fast-forward $DIR; left as it is"
 else
   git clone "https://github.com/${REPO_SLUG}.git" "$DIR"
 fi

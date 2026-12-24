@@ -84,7 +84,10 @@ def _publish(lead_count: int, run_log: list[dict]) -> None:
         # rebase this attempt rather than risk stranding it; the push below still goes out and
         # may simply be rejected as non-fast-forward if main truly moved.
         if not _board_payload_dirty(ROOT):
-            _git("pull", "--rebase", "--autostash", "origin", "main")
+            from foreclosure_scraper.git_sync import sync_no_stash  # no stash, no rebase
+            _rc, _out = sync_no_stash(ROOT)
+            if _rc != 0:
+                print(f"sync with origin/main {_out[:200]}", flush=True)
         rc, out = _git("push", "origin", "main")
         if rc == 0:
             print("✓ hand-off pushed to GitHub", flush=True)

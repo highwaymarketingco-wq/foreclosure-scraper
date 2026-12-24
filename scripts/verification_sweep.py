@@ -22,7 +22,7 @@ src/foreclosure_scraper/verification/verifiers/ (auto-discovered), WITHOUT writi
      end, merged with the copy on disk first so nothing is lost. A save rewrites only the
      shards whose entries changed.
   4. Only the ledger files are committed and pushed, both layouts' paths, removed ones
-     included (ledger.publish_ledgers; HANDOFF_PUSH=0 skips git; pull --rebase --autostash
+     included (ledger.publish_ledgers; HANDOFF_PUSH=0 skips git; sync with origin without a stash
      before the push). The VM's next run attaches the verdicts before scoring
      (verification/apply.py, wired in main.py's run_enrich_tail()).
 
