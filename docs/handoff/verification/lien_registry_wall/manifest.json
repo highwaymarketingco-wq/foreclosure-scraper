@@ -3,17 +3,17 @@
  "counts": {
   "confirmed": 0,
   "refuted": 0,
-  "rows": 39460,
+  "rows": 39510,
   "stale": 0,
   "unconfirmed": 0,
-  "wall": 39460
+  "wall": 39510
  },
- "generated_at": "2026-12-24T04:35:15Z",
+ "generated_at": "2026-12-24T05:12:41Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-24T04:35:12Z",
+  "at": "2026-12-24T05:12:39Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 50,
@@ -24,14 +24,12 @@
     "roster:legacyweb.randolphcountync.gov": 1
    },
    "requests": {
-    "chesterfieldsc.wthgis.com": 111,
-    "devsvcs.gastonianc.gov": 86,
-    "gis.buncombecounty.org": 75,
+    "chesterfieldsc.wthgis.com": 140,
+    "devsvcs.gastonianc.gov": 242,
+    "gis.buncombecounty.org": 24,
     "gis.gastoncountync.gov": 50,
     "gis.lincolncountync.gov": 1,
-    "maps.spartanburgcounty.org": 31,
-    "portal-nc.tylertech.cloud": 35,
-    "registerofdeeds.buncombenc.gov": 33,
+    "portal-nc.tylertech.cloud": 22,
     "roster:74.218.167.200": 1,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
@@ -50,84 +48,84 @@
     "roster:union-so-sc.zuercherportal.com": 1,
     "services1.arcgis.com": 49,
     "tax.buncombenc.gov": 1,
-    "vt.ncsbe.gov": 63,
+    "vt.ncsbe.gov": 3,
     "www.courtlistener.com": 8,
-    "www.greenwoodsc.gov": 44
+    "www.greenwoodsc.gov": 16
    }
   },
   "result": {
    "checked": 50,
    "wall": 50
   },
-  "seconds": 1317,
+  "seconds": 1395,
   "selection": {
    "applies": 66624,
-   "band_2": 26521,
-   "due_new": 26521,
-   "not_due_ttl": 40103
+   "band_2": 26471,
+   "due_new": 26471,
+   "not_due_ttl": 40153
   },
   "source": null,
   "tier": null
  },
- "rows": 39460,
+ "rows": 39510,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 4519220,
+   "bytes": 4525626,
    "file": "000.json",
-   "rows": 5046,
-   "sha256": "15c2cb348949bc67311a9a376a40df3a2da218b759f8257154c28de0b04b58b9"
+   "rows": 5053,
+   "sha256": "003b603da6a8d700effb3e0cf94d9edbe24f6ee15239751fa89bbbe3d9d011fd"
   },
   {
    "bucket": 1,
-   "bytes": 4400370,
+   "bytes": 4404889,
    "file": "001.json",
-   "rows": 4914,
-   "sha256": "90fd18eff9125f95f09cb365cc8498b96b51aacc394f8e580f0ad0d2923d05ee"
+   "rows": 4919,
+   "sha256": "6825ce1d392824de92c25867e6a12951f8128ff2b6aec48426281f6af60c3391"
   },
   {
    "bucket": 2,
-   "bytes": 4289518,
+   "bytes": 4293184,
    "file": "002.json",
-   "rows": 4788,
-   "sha256": "8b3733b8d1f37fd0ac95f2640f3d7eb2de555d3b4475ce3af79a4385642b2a55"
+   "rows": 4792,
+   "sha256": "c5ed3c301ebfcdbae127b16ad0445a3e36781d71dc17e3bf5f2b2868748c7332"
   },
   {
    "bucket": 3,
-   "bytes": 4373760,
+   "bytes": 4379285,
    "file": "003.json",
-   "rows": 4886,
-   "sha256": "e46258ba1df2250fb753aa82e32ec0f4e65c131dc81e70c689a13739190b5ff0"
+   "rows": 4892,
+   "sha256": "54bb65c33fa22550ec959b85d786b5a558001cf2845703de96a10045e403bff8"
   },
   {
    "bucket": 4,
-   "bytes": 4428615,
+   "bytes": 4431385,
    "file": "004.json",
-   "rows": 4947,
-   "sha256": "f43669a81355b129e22ac0ede9d06e23a4a0662fd2e26e0aacdc2df0a1fa2033"
+   "rows": 4950,
+   "sha256": "24ebc0a095c051fcd695553895e55351dda670c0804313fac3ad37d718d530e6"
   },
   {
    "bucket": 5,
-   "bytes": 4480053,
+   "bytes": 4487956,
    "file": "005.json",
-   "rows": 5004,
-   "sha256": "f82ef6b5e31818b2ab1e41fe1fcd0083b9da93bb3a7702066480dea2693c8899"
+   "rows": 5013,
+   "sha256": "eaeb7c30c855fe6d44aa95ff4710b5ebe41a06725ff1a9e4b85201850031dd96"
   },
   {
    "bucket": 6,
-   "bytes": 4373793,
+   "bytes": 4379224,
    "file": "006.json",
-   "rows": 4887,
-   "sha256": "eea2394408bc8122760a471282a28805b1427354567111bd08aa8ccfeb02fa78"
+   "rows": 4893,
+   "sha256": "99f24bb4c8934cb2133c819f1258a125e2dc77da9fb4c40ede1a48b49d9d85bf"
   },
   {
    "bucket": 7,
-   "bytes": 4470903,
+   "bytes": 4479747,
    "file": "007.json",
-   "rows": 4988,
-   "sha256": "ddfd5a90915580adb24838f5d0e4dd7f52786f83f0b4b7a29bddfa38d1c1c3e1"
+   "rows": 4998,
+   "sha256": "d3e0433b8d9382cbdf65dae5e2782afcbf660e3e880c65f0c1d3e1262de137d3"
   }
  ],
  "signal": "lien_registry_wall",

@@ -8,12 +8,12 @@
   "unconfirmed": 401,
   "wall": 0
  },
- "generated_at": "2026-12-24T04:35:12Z",
+ "generated_at": "2026-12-24T05:12:39Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-24T04:35:12Z",
+  "at": "2026-12-24T05:12:39Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 50,
@@ -24,14 +24,12 @@
     "roster:legacyweb.randolphcountync.gov": 1
    },
    "requests": {
-    "chesterfieldsc.wthgis.com": 111,
-    "devsvcs.gastonianc.gov": 86,
-    "gis.buncombecounty.org": 75,
+    "chesterfieldsc.wthgis.com": 140,
+    "devsvcs.gastonianc.gov": 242,
+    "gis.buncombecounty.org": 24,
     "gis.gastoncountync.gov": 50,
     "gis.lincolncountync.gov": 1,
-    "maps.spartanburgcounty.org": 31,
-    "portal-nc.tylertech.cloud": 35,
-    "registerofdeeds.buncombenc.gov": 33,
+    "portal-nc.tylertech.cloud": 22,
     "roster:74.218.167.200": 1,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
@@ -50,24 +48,24 @@
     "roster:union-so-sc.zuercherportal.com": 1,
     "services1.arcgis.com": 49,
     "tax.buncombenc.gov": 1,
-    "vt.ncsbe.gov": 63,
+    "vt.ncsbe.gov": 3,
     "www.courtlistener.com": 8,
-    "www.greenwoodsc.gov": 44
+    "www.greenwoodsc.gov": 16
    }
   },
   "result": {
    "checked": 50,
    "unconfirmed": 50
   },
-  "seconds": 1317,
+  "seconds": 1395,
   "selection": {
    "applies": 601,
    "band_1": 3,
    "band_4": 179,
-   "band_5": 269,
-   "due_retry": 264,
+   "band_5": 273,
+   "due_retry": 268,
    "due_ttl": 187,
-   "not_due_retry": 32,
+   "not_due_retry": 28,
    "not_due_ttl": 118,
    "same_property_queued": 1
   },
@@ -80,10 +78,10 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 2451669,
+   "bytes": 2451673,
    "file": "000.json",
    "rows": 1576,
-   "sha256": "657f9cc90e522699563f08fb0f074b445ed0f54d09dc6369c3d8e60acfed0cb7"
+   "sha256": "323176f6ae4d7ced658abe743246d0373e0a342a18da79bb07a078dff263c9b3"
   }
  ],
  "signal": "jail_booking",

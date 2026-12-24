@@ -8,12 +8,12 @@
   "unconfirmed": 42,
   "wall": 0
  },
- "generated_at": "2026-12-24T04:34:58Z",
+ "generated_at": "2026-12-24T05:12:18Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-24T04:34:57Z",
+  "at": "2026-12-24T05:12:18Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 50,
@@ -24,14 +24,12 @@
     "roster:legacyweb.randolphcountync.gov": 1
    },
    "requests": {
-    "chesterfieldsc.wthgis.com": 111,
-    "devsvcs.gastonianc.gov": 86,
-    "gis.buncombecounty.org": 75,
+    "chesterfieldsc.wthgis.com": 140,
+    "devsvcs.gastonianc.gov": 242,
+    "gis.buncombecounty.org": 24,
     "gis.gastoncountync.gov": 50,
     "gis.lincolncountync.gov": 1,
-    "maps.spartanburgcounty.org": 31,
-    "portal-nc.tylertech.cloud": 35,
-    "registerofdeeds.buncombenc.gov": 33,
+    "portal-nc.tylertech.cloud": 22,
     "roster:74.218.167.200": 1,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
@@ -50,30 +48,29 @@
     "roster:union-so-sc.zuercherportal.com": 1,
     "services1.arcgis.com": 49,
     "tax.buncombenc.gov": 1,
-    "vt.ncsbe.gov": 63,
+    "vt.ncsbe.gov": 3,
     "www.courtlistener.com": 8,
-    "www.greenwoodsc.gov": 44
+    "www.greenwoodsc.gov": 16
    }
   },
   "result": {
    "checked": 50,
-   "confirmed": 31,
-   "unconfirmed": 19
+   "unconfirmed": 50
   },
-  "seconds": 1317,
+  "seconds": 1395,
   "selection": {
    "applies": 5658,
-   "band_1": 1205,
+   "band_1": 1178,
    "band_2": 40,
    "band_3": 1,
-   "band_4": 1637,
+   "band_4": 1643,
    "band_5": 223,
    "due_new": 40,
    "due_retry": 42,
-   "due_ttl": 2395,
+   "due_ttl": 2374,
    "due_version": 629,
    "not_due_retry": 4,
-   "not_due_ttl": 2548,
+   "not_due_ttl": 2569,
    "same_property_queued": 3
   },
   "source": null,
@@ -85,17 +82,17 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 6677083,
+   "bytes": 6679083,
    "file": "000.json",
    "rows": 5872,
-   "sha256": "ea0f2633e782318f32c396d2fc47ebd385c48c5dd4171ed64df8e97e86ec9782"
+   "sha256": "c8dd37f8d4f208328086a274a8a1ab88f66b12210fc1e037e92f7406630f7fea"
   },
   {
    "bucket": 1,
-   "bytes": 6977117,
+   "bytes": 6979617,
    "file": "001.json",
    "rows": 6119,
-   "sha256": "42f153d943f8d4d814beeabf074aef42c8d68815e6bc900d1f27adf037e1657d"
+   "sha256": "030f01094d719411a22e063987d8cac4b4b57a1b705af35ff3a30adca462f6ae"
   }
  ],
  "signal": "code_enforcement",

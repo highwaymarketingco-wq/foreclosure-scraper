@@ -8,12 +8,12 @@
   "unconfirmed": 1396,
   "wall": 0
  },
- "generated_at": "2026-12-24T04:35:19Z",
+ "generated_at": "2026-12-24T05:12:46Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-24T04:35:19Z",
+  "at": "2026-12-24T05:12:46Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 50,
@@ -24,14 +24,12 @@
     "roster:legacyweb.randolphcountync.gov": 1
    },
    "requests": {
-    "chesterfieldsc.wthgis.com": 111,
-    "devsvcs.gastonianc.gov": 86,
-    "gis.buncombecounty.org": 75,
+    "chesterfieldsc.wthgis.com": 140,
+    "devsvcs.gastonianc.gov": 242,
+    "gis.buncombecounty.org": 24,
     "gis.gastoncountync.gov": 50,
     "gis.lincolncountync.gov": 1,
-    "maps.spartanburgcounty.org": 31,
-    "portal-nc.tylertech.cloud": 35,
-    "registerofdeeds.buncombenc.gov": 33,
+    "portal-nc.tylertech.cloud": 22,
     "roster:74.218.167.200": 1,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
@@ -50,22 +48,17 @@
     "roster:union-so-sc.zuercherportal.com": 1,
     "services1.arcgis.com": 49,
     "tax.buncombenc.gov": 1,
-    "vt.ncsbe.gov": 63,
+    "vt.ncsbe.gov": 3,
     "www.courtlistener.com": 8,
-    "www.greenwoodsc.gov": 44
+    "www.greenwoodsc.gov": 16
    }
   },
-  "result": {
-   "checked": 11,
-   "confirmed": 11
-  },
-  "seconds": 1317,
+  "result": {},
+  "seconds": 1395,
   "selection": {
    "applies": 2592,
-   "band_1": 11,
-   "due_ttl": 11,
    "not_due_retry": 1163,
-   "not_due_ttl": 1418
+   "not_due_ttl": 1429
   },
   "source": null,
   "tier": null

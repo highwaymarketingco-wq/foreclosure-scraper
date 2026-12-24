@@ -3,17 +3,17 @@
  "counts": {
   "confirmed": 0,
   "refuted": 0,
-  "rows": 14468,
+  "rows": 14518,
   "stale": 0,
   "unconfirmed": 0,
-  "wall": 14468
+  "wall": 14518
  },
- "generated_at": "2026-12-24T04:35:04Z",
+ "generated_at": "2026-12-24T05:12:27Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-24T04:35:04Z",
+  "at": "2026-12-24T05:12:26Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 50,
@@ -24,14 +24,12 @@
     "roster:legacyweb.randolphcountync.gov": 1
    },
    "requests": {
-    "chesterfieldsc.wthgis.com": 111,
-    "devsvcs.gastonianc.gov": 86,
-    "gis.buncombecounty.org": 75,
+    "chesterfieldsc.wthgis.com": 140,
+    "devsvcs.gastonianc.gov": 242,
+    "gis.buncombecounty.org": 24,
     "gis.gastoncountync.gov": 50,
     "gis.lincolncountync.gov": 1,
-    "maps.spartanburgcounty.org": 31,
-    "portal-nc.tylertech.cloud": 35,
-    "registerofdeeds.buncombenc.gov": 33,
+    "portal-nc.tylertech.cloud": 22,
     "roster:74.218.167.200": 1,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
@@ -50,42 +48,42 @@
     "roster:union-so-sc.zuercherportal.com": 1,
     "services1.arcgis.com": 49,
     "tax.buncombenc.gov": 1,
-    "vt.ncsbe.gov": 63,
+    "vt.ncsbe.gov": 3,
     "www.courtlistener.com": 8,
-    "www.greenwoodsc.gov": 44
+    "www.greenwoodsc.gov": 16
    }
   },
   "result": {
    "checked": 50,
    "wall": 50
   },
-  "seconds": 1317,
+  "seconds": 1395,
   "selection": {
    "applies": 9738,
-   "band_2": 1663,
-   "due_new": 1663,
-   "not_due_ttl": 8075
+   "band_2": 1613,
+   "due_new": 1613,
+   "not_due_ttl": 8125
   },
   "source": null,
   "tier": null
  },
- "rows": 14468,
+ "rows": 14518,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 5388050,
+   "bytes": 5406653,
    "file": "000.json",
-   "rows": 7133,
-   "sha256": "52ba39703a1cdea8b389f7cfd339033c9247c45f680f2242fcec2c26c033e650"
+   "rows": 7158,
+   "sha256": "213e209e4701feb707c5abdf5bcc5dc3117d26b12d2db6a752bf2e05e288f755"
   },
   {
    "bucket": 1,
-   "bytes": 5537273,
+   "bytes": 5555868,
    "file": "001.json",
-   "rows": 7335,
-   "sha256": "0518af128e52835b4e51dd4f2f997f8b7572b95d69f74919afeee5223d035d22"
+   "rows": 7360,
+   "sha256": "71519ad8b4ade7a351de668a4149ccbe5270d2c9d86d318d30b09ef8fc587b73"
   }
  ],
  "signal": "court_wall",

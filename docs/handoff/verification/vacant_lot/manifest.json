@@ -1,19 +1,19 @@
 {
  "buckets": 1,
  "counts": {
-  "confirmed": 3406,
+  "confirmed": 3456,
   "refuted": 33,
-  "rows": 3500,
+  "rows": 3550,
   "stale": 61,
   "unconfirmed": 0,
   "wall": 0
  },
- "generated_at": "2026-12-24T04:35:19Z",
+ "generated_at": "2026-12-24T05:12:47Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-24T04:35:19Z",
+  "at": "2026-12-24T05:12:47Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 50,
@@ -24,14 +24,12 @@
     "roster:legacyweb.randolphcountync.gov": 1
    },
    "requests": {
-    "chesterfieldsc.wthgis.com": 111,
-    "devsvcs.gastonianc.gov": 86,
-    "gis.buncombecounty.org": 75,
+    "chesterfieldsc.wthgis.com": 140,
+    "devsvcs.gastonianc.gov": 242,
+    "gis.buncombecounty.org": 24,
     "gis.gastoncountync.gov": 50,
     "gis.lincolncountync.gov": 1,
-    "maps.spartanburgcounty.org": 31,
-    "portal-nc.tylertech.cloud": 35,
-    "registerofdeeds.buncombenc.gov": 33,
+    "portal-nc.tylertech.cloud": 22,
     "roster:74.218.167.200": 1,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
@@ -50,37 +48,35 @@
     "roster:union-so-sc.zuercherportal.com": 1,
     "services1.arcgis.com": 49,
     "tax.buncombenc.gov": 1,
-    "vt.ncsbe.gov": 63,
+    "vt.ncsbe.gov": 3,
     "www.courtlistener.com": 8,
-    "www.greenwoodsc.gov": 44
+    "www.greenwoodsc.gov": 16
    }
   },
   "result": {
    "checked": 50,
-   "confirmed": 47,
-   "refuted": 1,
-   "stale": 2
+   "confirmed": 50
   },
-  "seconds": 1317,
+  "seconds": 1395,
   "selection": {
    "applies": 37364,
-   "band_2": 33909,
-   "due_new": 33909,
-   "not_due_ttl": 3455
+   "band_2": 33859,
+   "due_new": 33859,
+   "not_due_ttl": 3505
   },
   "source": null,
   "tier": null
  },
- "rows": 3500,
+ "rows": 3550,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 2844422,
+   "bytes": 2884305,
    "file": "000.json",
-   "rows": 3500,
-   "sha256": "6e84294336e9c667d06155715e619fe37bf6db692184341f7b0cb54d76354c4c"
+   "rows": 3550,
+   "sha256": "19b31757b9ca3b23b8991589ebe631af9ded4bdfe3f025227f0763a967725ddf"
   }
  ],
  "signal": "vacant_lot",

@@ -8,12 +8,12 @@
   "unconfirmed": 19,
   "wall": 0
  },
- "generated_at": "2026-12-24T04:35:04Z",
+ "generated_at": "2026-12-24T05:12:26Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-24T04:35:04Z",
+  "at": "2026-12-24T05:12:26Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 50,
@@ -24,14 +24,12 @@
     "roster:legacyweb.randolphcountync.gov": 1
    },
    "requests": {
-    "chesterfieldsc.wthgis.com": 111,
-    "devsvcs.gastonianc.gov": 86,
-    "gis.buncombecounty.org": 75,
+    "chesterfieldsc.wthgis.com": 140,
+    "devsvcs.gastonianc.gov": 242,
+    "gis.buncombecounty.org": 24,
     "gis.gastoncountync.gov": 50,
     "gis.lincolncountync.gov": 1,
-    "maps.spartanburgcounty.org": 31,
-    "portal-nc.tylertech.cloud": 35,
-    "registerofdeeds.buncombenc.gov": 33,
+    "portal-nc.tylertech.cloud": 22,
     "roster:74.218.167.200": 1,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
@@ -50,24 +48,24 @@
     "roster:union-so-sc.zuercherportal.com": 1,
     "services1.arcgis.com": 49,
     "tax.buncombenc.gov": 1,
-    "vt.ncsbe.gov": 63,
+    "vt.ncsbe.gov": 3,
     "www.courtlistener.com": 8,
-    "www.greenwoodsc.gov": 44
+    "www.greenwoodsc.gov": 16
    }
   },
   "result": {
-   "checked": 50,
-   "confirmed": 44,
-   "unconfirmed": 6
+   "checked": 26,
+   "confirmed": 16,
+   "unconfirmed": 10
   },
-  "seconds": 1317,
+  "seconds": 1395,
   "selection": {
    "applies": 1745,
-   "band_1": 37,
-   "band_4": 33,
-   "due_ttl": 70,
+   "band_1": 6,
+   "band_4": 20,
+   "due_ttl": 26,
    "not_due_retry": 19,
-   "not_due_ttl": 1656
+   "not_due_ttl": 1700
   },
   "source": null,
   "tier": null
@@ -78,10 +76,10 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 1583259,
+   "bytes": 1585115,
    "file": "000.json",
    "rows": 1745,
-   "sha256": "75a62d98e7c3b6c2711e6e9297e2624656516f2f747f2a91e1d1df6f4e8811c1"
+   "sha256": "46eba512ba8e3bc0eed200b5f99162a428585a2dc139a2735a700cd2c15057ef"
   }
  ],
  "signal": "vacant_structure",

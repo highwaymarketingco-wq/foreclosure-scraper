@@ -8,12 +8,12 @@
   "unconfirmed": 204,
   "wall": 0
  },
- "generated_at": "2026-12-24T04:35:09Z",
+ "generated_at": "2026-12-24T05:12:34Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-24T04:35:09Z",
+  "at": "2026-12-24T05:12:34Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 50,
@@ -24,14 +24,12 @@
     "roster:legacyweb.randolphcountync.gov": 1
    },
    "requests": {
-    "chesterfieldsc.wthgis.com": 111,
-    "devsvcs.gastonianc.gov": 86,
-    "gis.buncombecounty.org": 75,
+    "chesterfieldsc.wthgis.com": 140,
+    "devsvcs.gastonianc.gov": 242,
+    "gis.buncombecounty.org": 24,
     "gis.gastoncountync.gov": 50,
     "gis.lincolncountync.gov": 1,
-    "maps.spartanburgcounty.org": 31,
-    "portal-nc.tylertech.cloud": 35,
-    "registerofdeeds.buncombenc.gov": 33,
+    "portal-nc.tylertech.cloud": 22,
     "roster:74.218.167.200": 1,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
@@ -50,16 +48,21 @@
     "roster:union-so-sc.zuercherportal.com": 1,
     "services1.arcgis.com": 49,
     "tax.buncombenc.gov": 1,
-    "vt.ncsbe.gov": 63,
+    "vt.ncsbe.gov": 3,
     "www.courtlistener.com": 8,
-    "www.greenwoodsc.gov": 44
+    "www.greenwoodsc.gov": 16
    }
   },
-  "result": {},
-  "seconds": 1317,
+  "result": {
+   "checked": 1,
+   "unconfirmed": 1
+  },
+  "seconds": 1395,
   "selection": {
    "applies": 213,
-   "not_due_retry": 149,
+   "band_5": 1,
+   "due_retry": 1,
+   "not_due_retry": 148,
    "not_due_ttl": 64
   },
   "source": null,
@@ -71,10 +74,10 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 511894,
+   "bytes": 512017,
    "file": "000.json",
    "rows": 271,
-   "sha256": "b4f591394e2eb95f41d8d6d21a2fc3f6526c8ec5e62109134b3cf8ee20ecb278"
+   "sha256": "a3de22cfdf2a9203a42349d1677c0c8e75e301f235435e5cd3460246d1473eb3"
   }
  ],
  "signal": "foreclosure_rod",
