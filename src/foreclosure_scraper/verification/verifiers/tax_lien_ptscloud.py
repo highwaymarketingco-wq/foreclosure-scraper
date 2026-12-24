@@ -227,6 +227,10 @@ def parcel_candidates(row: Any, tenant: str, blk: Optional[dict]) -> list[tuple[
     return keep
 
 
+#: pageSize in SEARCH_URL: an answer with this many results may be cut off
+SEARCH_PAGE_SIZE = 100
+assert f"pageSize={SEARCH_PAGE_SIZE}&" in SEARCH_URL
+
 #: raw blocks of a published delinquent-tax LIST (a newspaper advertisement under G.S. 105-369):
 #: owner, levy year and the principal advertised, no parcel number and no bill number
 ADVERTISED_KEYS = ("albemarle_observer_tax_list",)
@@ -534,8 +538,11 @@ async def verify(row: dict, client, *, today: Optional[date] = None) -> Verifica
             return _res("unconfirmed", dict(ev, reason="unreadable_answer"))
         hits = advertised_parcels(payload, owner, year, amounts)
         ev["advertised_matches"] = len(hits)
-        if tc.to_int(payload.get("totalCount")) > len(payload["results"]):
-            # only part of the answer came back: one hit here does not show it is the only one
+        if len(payload["results"]) >= SEARCH_PAGE_SIZE:
+            # a full page: only part of the answer came back, so one hit here does not show it
+            # is the only one. The page length decides, not totalCount: measured on Hyde
+            # 2026-12-24, totalCount ran 1 to 6 above what came back while the next page was
+            # empty (27 / 26 / 0, 58 / 52 / 0), and 319 / 100 / 100 when really cut off.
             return _res("unconfirmed", dict(ev, reason="owner_lookup_truncated"))
         if len(hits) != 1:
             return _res("unconfirmed", dict(ev, reason="owner_lookup_ambiguous" if hits else "owner_lookup_no_match"))

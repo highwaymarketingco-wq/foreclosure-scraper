@@ -82,10 +82,19 @@ def test_two_parcels_of_the_owner_with_that_amount_are_ambiguous():
     assert res.evidence["advertised_matches"] == 2
 
 
-def test_a_cut_off_answer_is_never_accepted_with_or_without_a_hit():
-    assert run(row(), served(OTHER[:1], total=250)).evidence["reason"] == "owner_lookup_truncated"
-    res = run(row(), served(MINE, total=250, parcel_results=MINE))
+def test_a_full_page_is_never_accepted_with_or_without_a_hit():
+    filler = [bill(str(50000 + i), 2019, 10.0 + i, 0, "MARSH, OTHER PERSON") for i in range(100)]
+    assert run(row(), served(filler, total=319)).evidence["reason"] == "owner_lookup_truncated"
+    full = (MINE + filler)[:100]
+    res = run(row(), served(full, total=319, parcel_results=MINE))
     assert res.verdict == "unconfirmed" and res.evidence["reason"] == "owner_lookup_truncated"
+
+
+def test_a_total_above_a_short_page_is_not_a_cut_off_answer():
+    # the county's totalCount runs a few above what it returns while the next page is empty
+    res = run(row(), served(MINE + OTHER, total=len(MINE + OTHER) + 4, parcel_results=MINE))
+    assert res.verdict == "confirmed" and res.evidence["tax_parcel"] == "4030"
+    assert run(row(amount=555.55), served(MINE, total=9)).evidence["reason"] == "owner_lookup_no_match"
 
 
 def test_a_relative_or_a_junior_with_the_same_amount_does_not_count():
