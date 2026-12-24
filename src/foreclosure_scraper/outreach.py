@@ -31,7 +31,9 @@ from typing import Iterable
 
 import structlog
 
-from .identity import rod_chain_conveyance_owner, suspicious_owner_name
+from .block_binding import roll_owners
+from .call_ready import names_agree
+from .identity import _LIEN_FILING_SOURCES, rod_chain_conveyance_owner, suspicious_owner_name
 from .models import Listing
 
 log = structlog.get_logger()
@@ -142,10 +144,43 @@ def _owner(li: Listing) -> str | None:
     is that check, and candidate 1 above is its result. Everything that fails it (today, nearly
     every row) falls straight through to li.owner_name exactly as before.
     """
-    for name, source in _owner_candidates(li):
+    candidates = _owner_candidates(li)
+    conveyed = candidates[0][0]
+    if conveyed and not suspicious_owner_name(conveyed, source=candidates[0][1]):
+        return conveyed
+    # 2026-12-24: 13,478 drafts named a lien filer or other third party. When the county's own
+    # roll confirms li.owner_name (or the row came from a lien filing, whose other names are the
+    # filer's), no name that disagrees with it may be addressed.
+    county = _county_confirms_owner(li)
+    bound = bool(li.owner_name) and (county or "liensnc" in (li.source or ""))
+    lien_mailing = candidates[1][1] in _LIEN_FILING_SOURCES
+    for n, (name, source) in enumerate(candidates[1:], 1):
+        # skip_trace on a lien-sourced row carries the filing's own contact, whichever scraper
+        # the row came from; the court defendant (n == 3) is a separate source.
+        if (n == 2 and lien_mailing and li.owner_name
+                and names_agree(li.owner_name, name) is not True):
+            continue
+        if county and name == li.owner_name:
+            source = None  # the county says so too; the lien-filing doubt no longer applies
+        if bound and name != li.owner_name and names_agree(li.owner_name, name) is not True:
+            continue
         if name and not suspicious_owner_name(name, source=source):
             return name
     return None
+
+
+def _county_confirms_owner(li: Listing) -> bool:
+    return any(names_agree(li.owner_name, o) is True for o in roll_owners(li))
+
+
+def _draft_is_stale(li: Listing, pick: str | None) -> bool:
+    """True when an earlier run's draft names someone who shares no name with the row's owner,
+    today's pick, or any county roll owner. Unknown (no row owner) is not stale."""
+    old = (li.raw.get("outreach") or {}).get("owner")
+    if not li.owner_name or not old:
+        return False
+    known = [li.owner_name, pick, *roll_owners(li)]
+    return all(names_agree(k, old) is False for k in known if k)
 
 
 def _owner_identity_uncertain(li: Listing) -> bool:
@@ -269,7 +304,8 @@ def generate_outreach(listings: list[Listing]) -> dict:
     listing, persist CRM state, and return stats."""
     crm = load_crm()
     now = datetime.utcnow().isoformat() + "Z"
-    stats = {"contactable": 0, "with_phone": 0, "with_mailing": 0, "crm_tracked": 0}
+    stats = {"contactable": 0, "with_phone": 0, "with_mailing": 0, "crm_tracked": 0,
+             "stale_drafts_removed": 0}
 
     for li in listings:
         if not isinstance(li.raw, dict):
@@ -277,6 +313,11 @@ def generate_outreach(listings: list[Listing]) -> dict:
         if _owner_identity_uncertain(li):
             li.raw["owner_identity_uncertain"] = True
         contact = _contact(li)
+        # A draft survives between runs, so drop one that now names a different party -- also on
+        # rows this run will not redraft.
+        if _draft_is_stale(li, contact["owner"]):
+            del li.raw["outreach"]
+            stats["stale_drafts_removed"] += 1
         # Contactable = we have at least an owner name + (mailing addr or phone).
         contactable = bool(contact["owner"]) and bool(
             contact["mailing_address"] or contact["phones"]

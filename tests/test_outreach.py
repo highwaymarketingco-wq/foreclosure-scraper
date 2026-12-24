@@ -349,3 +349,45 @@ def test_generate_outreach_excludes_a_lead_whose_every_owner_candidate_is_suspic
     assert stats["contactable"] == 0
     assert "outreach" not in li.raw
     assert li.raw["owner_identity_uncertain"] is True  # still flagged for audit, even though excluded
+
+
+# ---------------------------------------------------------------------------
+# 2026-12-24: drafts addressed to someone other than the owner
+# ---------------------------------------------------------------------------
+
+def test_owner_does_not_fall_through_to_a_stranger_when_the_county_confirms_the_owner():
+    li = _li(skip={"owner_name": "Dayne Allen"}, owner_name="LAKES AT RIVER BEND LLC",
+             defendant="Garman Homes, LLC")
+    li.raw["owner_mailing"] = {"source": "liensnc_filing"}
+    li.raw["gis"] = {"owner": "LAKES AT RIVER BEND LLC"}
+    assert O._owner(li) == "LAKES AT RIVER BEND LLC"
+
+
+def test_owner_returns_none_for_a_lien_filing_row_with_only_other_names():
+    li = _li(skip={"owner_name": "Raleigh Scales"}, owner_name="ACME HOLDINGS LLC",
+             defendant="dbinc1999", source="counties_generic.liensnc")
+    li.raw["owner_mailing"] = {"source": "liensnc_filing"}
+    assert O._owner(li) is None
+
+
+def test_generate_outreach_removes_a_stale_draft_on_an_uncontactable_row(tmp_path, monkeypatch):
+    _tmp_paths(tmp_path, monkeypatch)
+    li = _li(owner_name="MELVIN, BEVERLY")
+    li.raw["outreach"] = {"owner": "Gerald Gaines", "letter": "Dear Gerald,"}
+    stats = O.generate_outreach([li])
+    assert "outreach" not in li.raw and stats["stale_drafts_removed"] == 1
+
+
+def test_generate_outreach_keeps_a_draft_to_the_county_owner(tmp_path, monkeypatch):
+    _tmp_paths(tmp_path, monkeypatch)
+    li = _li(owner_name="DEVOR TAMANTHA STAMEY", defendant=None)
+    li.raw["gis"] = {"owner": "BRIDGES BILL G"}
+    li.raw["outreach"] = {"owner": "BRIDGES BILL G"}
+    O.generate_outreach([li])
+    assert li.raw["outreach"] == {"owner": "BRIDGES BILL G"}
+
+
+def test_owner_skips_the_lien_filing_contact_on_a_row_from_another_scraper():
+    li = _li(skip={"owner_name": "Raleigh Scales"}, owner_name="ACME HOLDINGS LLC", defendant=None)
+    li.raw["owner_mailing"] = {"source": "liensnc_filing"}
+    assert O._owner(li) is None
