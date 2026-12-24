@@ -11,11 +11,20 @@ Matching is by PARCEL ID, with the owner name agreeing as a second guard. Never 
   apply --work DIR [--write]    dry run by default. Writes raw.owner_mailing only, by row id with a
                                 dedupe_key check, never over a usable mailing. Undo in data/undo.
 
-plan, merge and apply run from the primary checkout (they read ./src and ./board.db).
+Second route, for rows from an "ITSPublic" county tax portal (2026-12-24):
+  its-list  --work DIR            rows of left.jsonl with a bill number -> its.json
+  its-fetch --work DIR --hosts H  stdlib only: opens each row's own bill page, which prints the
+                                  parcel number, owner and mailing address. One host per machine,
+                                  one request at a time; results file doubles as attempted ids.
+  its-merge --work DIR            parcel and owner must agree -> plan_its.jsonl
+  apply --plan plan_its.jsonl
+
+plan, merge, its-list, its-merge and apply run from the primary checkout (they read ./src and ./board.db).
 `apply --write` needs the board lock: scripts/with_board_lock.sh warm_mail -- ...
 """
 import argparse
 import collections
+import html as html_lib
 import json
 import os
 import re
@@ -43,7 +52,9 @@ def jl(path):
 # ---------------------------------------------------------------- cleaning
 
 def clean(m):
-    """A deliverable mailing line, or None. Needs a street number or box AND a state or zip."""
+    """A deliverable mailing line, or None: a street number or box, ending in a ZIP.
+
+    A state code alone is not enough: "COUNTRY CLUB RD" read as state "RD" (check 2026-12-24)."""
     s = re.sub(r"\s+", " ", str(m or "")).strip(" ,")
     s = re.sub(r"\s+0$", "", s)
     s = re.sub(r"\b(\d{5})0000$", r"\1", s)
@@ -52,14 +63,26 @@ def clean(m):
     s = re.sub(r"(\b\d{5}(?:-\d{4})?)\s+[A-Z][A-Z .']*\s[A-Z]{2}\s+-\d{4}$", r"\1", s, flags=re.I)
     s = re.sub(r"\b([A-Z]{2}) \1\b(?=[ ,]*(\d{5}(-\d{4})?)?$)", r"\1", s)
     s = re.sub(r"\s+-\d{4}$", "", s)
-    if not s or re.search(r"\b(UNKNOWN|LKA|UNDELIVERABLE|RETURNED)\b", s, re.I):
+    s = re.sub(r"(?:\bC/O[\s,:]+){2,}", "C/O ", s, flags=re.I)
+    z = re.search(r"\b(\d{5})(-\d{4})?$", s)
+    if not z or z.group(1) == "00000":
+        return None
+    # the same ZIP printed twice: "4322 LAKE RD 28269 CHARLOTTE NC 28269"
+    s = re.sub(r"(?<=\s)%s(-\d{4})?,? (?=.*%s(-\d{4})?$)" % (z.group(1), z.group(1)), "", s)
+    if re.search(r"\b(UNKNOWN|UKNOWN|LKA|UNDELIVERABLE|RETURNED|DEFAULT)\b|(^|\s)0 (?=[A-Z])", s, re.I):
         return None
     body = re.sub(r"[\s,]*\d{5}(?:-?\d{4})?$", "", s)
     street = re.match(r"(\d|P\.?\s*O\.?\s*BOX\b)", s, re.I) or (
         re.match(r"(C/O|%|ATTN|IN CARE OF)", s, re.I)
         and re.search(r"(\b\d+[A-Z]*\s+[A-Z0-9]|\bBOX\s+\w*\d)", body, re.I))
-    place = re.search(r"\b\d{5}(-\d{4})?$", s) or re.search(r"\s[A-Z]{2}$", s)
-    return s if street and place else None
+    return s if street else None
+
+
+def shared_key(m):
+    """One address whatever its ZIP+4, punctuation or care-of name."""
+    s = re.sub(r"[\s,]*\d{5}(-?\d{4})?$", "", str(m or "").upper())
+    hit = re.search(r"(P\.?\s*O\.?\s*BOX\b.*|\b\d+[A-Z]?\s+[A-Z0-9].*)", s)
+    return al(hit.group(1) if hit else s)
 
 
 def fmt_block(m):
@@ -278,11 +301,11 @@ def cmd_merge(a):
 
     owners = collections.defaultdict(set)
     for p in plan:
-        owners[al(p["om"]["mailing"])].add((str(p["owner"] or "").upper().split() or [""])[0])
+        owners[shared_key(p["om"]["mailing"])].add((str(p["owner"] or "").upper().split() or [""])[0])
     shared = {k for k, v in owners.items() if len(v) >= SHARED_LIMIT}
     kept = []
     for p in plan:
-        if al(p["om"]["mailing"]) in shared:
+        if shared_key(p["om"]["mailing"]) in shared:
             left.append({"id": p["id"], "key": p["key"], "why": "address shared by many unrelated owners",
                          "row": {"county": p["county"]}, "pids": [], "mailing": p["om"]["mailing"]})
         else:
@@ -298,6 +321,228 @@ def cmd_merge(a):
     print("county filled/left:", "; ".join("%s %d/%d" % (c, f[c], l[c]) for c, _ in (f + l).most_common()))
 
 
+# ---------------------------------------------------------------- ITSPublic bill pages
+
+def cmd_its_list(a):
+    sys.path.insert(0, "src")
+    from foreclosure_scraper import board_db
+    conn = sqlite3.connect("file:board.db?mode=ro", uri=True)
+    shared = board_db._Shared(conn)
+    out = []
+    for r in jl(a.work + "/left.jsonl"):
+        doc, refs = conn.execute("select doc,shared_refs from listings where id=?", (r["id"],)).fetchone()
+        row = json.loads(doc)
+        row = shared.inflate(row, refs) if refs else row
+        b = (row.get("raw") or {}).get("nc_its_public_tax")
+        if not b or not b.get("bills") or r["why"] == "county marks mail undeliverable":
+            continue
+        last = max(b["bills"], key=lambda x: x["year"])
+        out.append({"id": r["id"], "key": r["key"], "county": row["county"], "base": b["portal"],
+                    "year": str(last["year"]), "bill": str(last["bill"]),
+                    "parcel": b.get("parcel") or row.get("parcel_id"),
+                    "row": {k: row.get(k) for k in ("county", "owner_name", "street_address", "city", "zip_code")}})
+    json.dump(out, open(a.work + "/its.json", "w"))
+    print(len(out), dict(collections.Counter(host(x["base"]) for x in out)))
+
+
+def host(base):
+    return urllib.parse.urlparse(base).hostname.replace("www.", "")
+
+
+def bill_page(html):
+    """(account lines under the account number, parcel number, year-bill) from a ViewTaxBill page."""
+    text = re.sub(r"<(script|style).*?</\1>|<!--.*?-->", " ", html, flags=re.S | re.I)
+    lines = [re.sub(r"\s+", " ", html_lib.unescape(x)).strip() for x in re.split(r"<[^>]+>", text)]
+    lines = [x for x in lines if x]
+
+    def after(label):
+        return next((lines[i + 1] for i, x in enumerate(lines[:-1]) if x == label), None)
+
+    try:
+        start = lines.index("Account Number :") + 2
+        end = lines.index("Bill Info", start)
+    except ValueError:
+        return [], None, None
+    return lines[start:end], after("Parcel Number :"), after("Year-Bill Number :")
+
+
+def cmd_its_fetch(a):
+    jobs = [j for j in json.load(open(a.work + "/its.json")) if host(j["base"]) in a.hosts.split(",")]
+    out_path = a.work + "/its_results.jsonl"
+    done = {r["id"] for r in jl(out_path)} if os.path.exists(out_path) else set()
+    by_base = collections.defaultdict(list)
+    for j in jobs:
+        if j["id"] not in done:
+            by_base[j["base"]].append(j)
+    resting = set()
+    for base, todo in sorted(by_base.items(), key=lambda x: -len(x[1])):
+        if host(base) in resting:
+            continue
+        opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor())
+        opener.addheaders = [("User-Agent", "Mozilla/5.0")]
+        errors = 0
+        try:
+            opener.open(base + "/TaxBillSearch", timeout=60).read()
+        except Exception as e:
+            print(base, "no search page:", e, flush=True)
+            continue
+        for n, j in enumerate(todo, 1):
+            req = urllib.request.Request(
+                base + "/TaxBillSearch/ViewTaxBill",
+                json.dumps({"taxYear": j["year"], "billNumber": j["bill"]}).encode(),
+                {"Content-Type": "application/json", "X-Requested-With": "XMLHttpRequest",
+                 "Referer": base + "/TaxBillSearch"})
+            try:
+                lines, parcel, yb = bill_page(opener.open(req, timeout=60).read().decode("utf-8", "replace"))
+                errors = 0
+            except Exception as e:
+                errors += 1
+                print(base, type(e).__name__, str(e)[:120], flush=True)
+                if getattr(e, "code", None) in (403, 429) or errors >= 5:
+                    print("resting", host(base), flush=True)
+                    resting.add(host(base))
+                    break
+                time.sleep(20)
+                continue
+            with open(out_path, "a") as fh:
+                fh.write(json.dumps({"id": j["id"], "lines": lines, "parcel": parcel, "yb": yb}) + "\n")
+            if n % 100 == 0:
+                print(base, n, "of", len(todo), flush=True)
+            time.sleep(1.5)
+        print(base, "done", len(todo), flush=True)
+
+
+def disputed_ids(work, jobs):
+    """Rows where a current county layer, or a flag on the row, names another owner: the bill's
+    address may be the seller's (check 2026-12-24)."""
+    from foreclosure_scraper import board_db, parcel_cache as PC
+    from foreclosure_scraper.call_ready import names_agree
+    now = collections.defaultdict(list)
+    for g in jl(work + "/onemap.jsonl"):
+        for f in ("parno", "altparno"):
+            if g.get(f):
+                now[(al(g.get("cntyname")), al(g[f]))].append(g.get("ownname"))
+    conn = sqlite3.connect("file:board.db?mode=ro", uri=True)
+    shared = board_db._Shared(conn)
+    out = set()
+    for i, j in jobs.items():
+        doc, refs = conn.execute("select doc,shared_refs from listings where id=?", (i,)).fetchone()
+        row = json.loads(doc)
+        row = shared.inflate(row, refs) if refs else row
+        raw, name = row.get("raw") or {}, row.get("owner_name")
+        owners = [(raw.get("gis") or {}).get("owner")]
+        owners += now.get((al(row.get("county")), al(j["parcel"])), [])
+        rec, _ = PC.lookup_with_tier(row.get("county"), j["parcel"], "NC") if j["parcel"] else (None, None)
+        owners.append((rec or {}).get("owner"))
+        owners = [o for o in owners if o and "UNKNOWN" not in str(o).upper()]
+        if raw.get("owner_conflict") or raw.get("owner_mismatch") or (
+                owners and not any(names_agree(name, o) is True for o in owners)):
+            out.add(i)
+    return out
+
+
+def cmd_its_merge(a):
+    sys.path.insert(0, "src")
+    from foreclosure_scraper.call_ready import names_agree
+    jobs = {j["id"]: j for j in json.load(open(a.work + "/its.json"))}
+    plan, n = [], collections.Counter()
+    disputed = disputed_ids(a.work, jobs)
+    for r in jl(a.work + "/its_results.jsonl"):
+        j = jobs[r["id"]]
+        lines = r["lines"]
+        if r["id"] in disputed:
+            n["county names a different current owner"] += 1
+        elif not lines or r["yb"] != "%s-%s" % (j["year"], j["bill"]):
+            n["page is not this bill"] += 1
+        elif al(j["parcel"]) and al(r["parcel"]) != al(j["parcel"]):
+            # a row with no parcel id (Surry) was made from this very bill: the bill number is the link
+            n["parcel differs"] += 1
+        elif names_agree(j["row"].get("owner_name"), lines[0]) is not True:
+            n["owner differs"] += 1
+        else:
+            first = next((i for i, x in enumerate(lines[1:], 1)
+                          if re.match(r"(\d|P\.?\s*O\b|C/O|%|ATTN|IN CARE OF)", x, re.I)), 1)
+            m = clean(" ".join(x for x in lines[first:] if not x.startswith("View ")).replace(" ,", ","))
+            if not m:
+                n["county has no usable mailing"] += 1
+                continue
+            plan.append({"id": j["id"], "key": j["key"], "county": j["county"],
+                         "owner": j["row"].get("owner_name"), "om": om_block(j["row"], m, "county_tax_bill")})
+    owners = collections.defaultdict(set)
+    for p in plan + list(jl(a.work + "/plan.jsonl")):
+        owners[shared_key(p["om"]["mailing"])].add((str(p["owner"] or "").upper().split() or [""])[0])
+    dropped = [p for p in plan if len(owners[shared_key(p["om"]["mailing"])]) >= SHARED_LIMIT]
+    plan = [p for p in plan if len(owners[shared_key(p["om"]["mailing"])]) < SHARED_LIMIT]
+    n["address shared by many unrelated owners"] = len(dropped)
+    with open(a.work + "/plan_its.jsonl", "w") as fh:
+        fh.writelines(json.dumps(p) + "\n" for p in plan)
+    got, asked = collections.Counter(p["county"] for p in plan), collections.Counter(j["county"] for j in jobs.values())
+    print("plan", len(plan), "| not filled", dict(n))
+    print("county filled/asked:", "; ".join("%s %d/%d" % (c, got[c], v) for c, v in asked.most_common()))
+
+
+# ---------------------------------------------------------------- correct (after the 2026-12-24 check)
+
+DISPUTE = {"bill_other_owner": "the county names a different owner for this parcel",
+           "sold_stale": "the parcel has changed hands since the tax bill"}
+
+
+def cmd_correct(a):
+    """Take back flagged addresses (restore what was there before), note owner disputes on the
+    row, and tidy doubled "C/O" and repeated ZIPs in rows this script wrote."""
+    sys.path.insert(0, "src")
+    from foreclosure_scraper import board_db
+    bad = set(json.load(open(a.bad_dir + "/warm_mail_bad_all.json")))
+    why = {}
+    for cls, text in DISPUTE.items():
+        why.update({i: text for i in json.load(open("%s/warm_mail_bad_%s.json" % (a.bad_dir, cls)))})
+    before = json.load(open(a.undo_of))
+    conn = sqlite3.connect("file:board.db?mode=ro", uri=True)
+    shared = board_db._Shared(conn)
+    patches, undo, n = {}, {}, collections.Counter()
+    for p in jl(a.work + "/" + a.plan):
+        i = p["id"]
+        key, doc, refs = conn.execute("select dedupe_key,doc,shared_refs from listings where id=?", (i,)).fetchone()
+        row = json.loads(doc)
+        row = shared.inflate(row, refs) if refs else row
+        cur = (row.get("raw") or {}).get("owner_mailing")
+        if key != p["key"] or cur != p["om"]:
+            n["changed since, left alone"] += 1
+            continue
+        fixed = clean(p["om"]["mailing"])
+        if i in bad or fixed is None:
+            old = before[str(i)]["owner_mailing"]
+            raw = {"owner_mailing": board_db.DELETE_RAW_FIELD if old is None else old}
+            if i in why:
+                raw["owner_mailing_removed"] = {"reason": why[i], "removed": p["om"]["mailing"],
+                                                "on": time.strftime("%Y-%m-%d")}
+                n["noted"] += 1
+            n["cleared, flagged" if i in bad else "cleared, fails new rules"] += 1
+        elif fixed != p["om"]["mailing"]:
+            raw = {"owner_mailing": dict(p["om"], mailing=fixed)}
+            n["tidied"] += 1
+        else:
+            continue
+        patches[i] = {"_expect_key": key, "raw": raw}
+        undo[i] = {"key": key, "owner_mailing": cur}
+    conn.close()
+    print("to change", len(patches), dict(n))
+    write_patches(patches, undo, "warm_mail_correct", "warm mailing corrections", a.write)
+
+
+def write_patches(patches, undo, name, note, write):
+    from foreclosure_scraper import board_db
+    if not write or not patches:
+        print("dry run, nothing written")
+        return
+    os.makedirs("data/undo", exist_ok=True)
+    path = "data/undo/%s_%s.json" % (name, time.strftime("%Y%m%dT%H%M%S"))
+    with open(path, "w") as fh:
+        json.dump(undo, fh)
+    print("undo:", path)
+    print(board_db.patch_rows_by_id(patches, {"note": "%s: %d rows" % (note, len(patches))}))
+
+
 # ---------------------------------------------------------------- apply
 
 def cmd_apply(a):
@@ -308,7 +553,7 @@ def cmd_apply(a):
     conn = sqlite3.connect("file:board.db?mode=ro", uri=True)
     shared = board_db._Shared(conn)
     patches, undo, n = {}, {}, collections.Counter()
-    for p in jl(a.work + "/plan.jsonl"):
+    for p in jl(a.work + "/" + a.plan):
         got = conn.execute("select dedupe_key,doc,shared_refs from listings where id=?", (p["id"],)).fetchone()
         if not got or got[0] != p["key"]:
             n["stale"] += 1
@@ -331,14 +576,19 @@ def cmd_apply(a):
     with open(path, "w") as fh:
         json.dump(undo, fh)
     print("undo:", path)
-    print(board_db.patch_rows_by_id(patches, "warm tax mailing backfill: %d rows" % len(patches)))
+    print(board_db.patch_rows_by_id(patches, {"note": "warm tax mailing backfill: %d rows" % len(patches)}))
 
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("step", choices=["plan", "fetch", "merge", "apply"])
+    ap.add_argument("step", choices=["plan", "fetch", "merge", "apply", "its-list", "its-fetch", "its-merge", "correct"])
     ap.add_argument("--ids")
     ap.add_argument("--work", required=True)
     ap.add_argument("--write", action="store_true")
+    ap.add_argument("--plan", default="plan.jsonl")
+    ap.add_argument("--hosts", default="")
+    ap.add_argument("--bad-dir", dest="bad_dir")
+    ap.add_argument("--undo-of", dest="undo_of")
     args = ap.parse_args()
-    {"plan": cmd_plan, "fetch": cmd_fetch, "merge": cmd_merge, "apply": cmd_apply}[args.step](args)
+    {"plan": cmd_plan, "fetch": cmd_fetch, "merge": cmd_merge, "apply": cmd_apply,
+     "its-list": cmd_its_list, "its-fetch": cmd_its_fetch, "its-merge": cmd_its_merge, "correct": cmd_correct}[args.step](args)
