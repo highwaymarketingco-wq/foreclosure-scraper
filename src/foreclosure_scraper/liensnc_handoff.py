@@ -31,7 +31,7 @@ ONE CYCLE (run_cycle):
 
 ROW SHAPE (to_listing) = scripts/ingest_all.ingest_liensnc() + the fixes applied to the board
 since: source `counties_generic.liensnc`, case_number = entry number, sale_date = filing
-date, listing_type tax_lien, defendant = filed by, parcel_id = the cell's PIN (only when it
+date, listing_type unknown (never tax_lien: see to_listing), defendant = filed by, parcel_id = the cell's PIN (only when it
 holds a digit: the PIN regex once read 'ehurst' out of "Pinehurst"), street address via
 scrape_liensnc._extract_address (the lot-label fix), city / ZIP / county / owner name /
 owner phone / email / mailing via backfill_liensnc_raw.parse_property / parse_owner (a
@@ -296,7 +296,11 @@ def to_listing(rec: dict, *, addr_counts: Counter | None = None,
     return Listing(
         source=SOURCE,
         source_url=rec.get("detail_url") or SEARCH_HOME,
-        listing_type=ListingType.TAX_LIEN,
+        # owner decision 2026-12-24: an appointment-of-lien-agent filing is a construction-lien
+        # notice, not a tax record, so it is never typed tax lien (57,684 board rows were). A row
+        # that also carries a county tax record keeps its tax type on the board
+        # (scripts/relabel_lien_agent_registry.py)
+        listing_type=ListingType.UNKNOWN,
         defendant=(rec.get("filed_by") or rec.get("owner_text") or None),
         case_number=entry,
         parcel_id=pin if any(ch.isdigit() for ch in pin) else None,

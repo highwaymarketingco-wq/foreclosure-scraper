@@ -450,7 +450,7 @@ def test_handoff_record_is_shaped_like_the_liensnc_rows_on_the_board():
                   street="512 Example Ln")
     li = lh.to_listing(rec, now=datetime(2026, 10, 7, 6, 0))
     assert li.source == "counties_generic.liensnc"
-    assert li.case_number == "2700123" and li.listing_type.value == "tax_lien"
+    assert li.case_number == "2700123" and li.listing_type.value == "unknown"      # never tax lien (2026-12-24)
     assert li.source_url.endswith("details.html?entryNumber=2700123&printable=")
     assert li.sale_date == datetime(2026, 10, 6) and li.state == "NC"
     assert li.street_address == "512 Example Ln"                 # not the lot label

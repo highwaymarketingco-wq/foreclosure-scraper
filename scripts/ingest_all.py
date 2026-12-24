@@ -79,7 +79,8 @@ def ingest_liensnc() -> list[Listing]:
         li = Listing(
             source="counties_generic.liensnc",
             source_url=r.get("detail_url", "https://apps.liensnc.com/scr/"),
-            listing_type=ListingType.TAX_LIEN,
+            # not a tax record (owner decision 2026-12-24; see liensnc_handoff.to_listing)
+            listing_type=ListingType.UNKNOWN,
             defendant=r.get("filed_by", "") or r.get("owner_text", ""),
             case_number=r.get("entry_number", ""),
             parcel_id=r.get("pin", "") or None,
