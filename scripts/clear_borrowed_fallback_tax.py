@@ -126,6 +126,10 @@ def cleared(raw: dict, today: date, shared: tuple[int, int], roll: dict | None =
     else:
         removed["why"] = (f"another parcel's bill: the county roll states it for parcel {roll['parcel']} "
                           f"(board row {roll['id']}); it sat on {shared[0]} rows of {shared[1]} other owners")
+        # A top-level block named *tax* with a "balance" key is read back as the row's own tax by
+        # enrichment_tax_owed's generic scan, so this note never uses that key (or "year").
+        removed["removed_balance"] = removed.pop("balance")
+        removed["removed_year"] = removed.pop("year")
         out[ROLL_NOTE] = removed
     return out
 

@@ -60,3 +60,20 @@ def test_leftover_ripe_points_go_unless_the_row_has_its_own_record():
     assert out["rank"] == 8 and out["two_year_plus"] is False and out["flags"] == []
     assert M.fix_fullmer_residual(fm, {"two_year_delinquent": {"is_two_year_plus": True}})[0] is None
     assert M.fix_fullmer_residual({"rank": 8, "why": {"some_owners": 8}, "tax_arrears": None, "years_delinquent": None}, {}) == (None, None)
+
+
+def test_the_removal_note_is_never_read_back_as_the_rows_own_tax():
+    import types
+    from foreclosure_scraper import enrichment_tax_owed as E
+    old = {"date": "2026-12-24", "balance": 110.44, "year": 2025, "keys": ["tax_owed"], "why": "another parcel's bill"}
+    for source in ("counties_generic.liensnc", "counties_nc.nc_ecourts_lis_pendens"):
+        li = types.SimpleNamespace(raw={"tax_owed_removed": dict(old)}, source=source, state="NC", county="New Hanover", parcel_id="1")
+        assert E._extract_passes(li)[0] == 110.44          # the defect: the note states a balance
+        li.raw["tax_owed_removed"] = M.fix_roll_note(old)
+        assert E._extract_passes(li) == (None, None, None)
+        # the first pass's note sits inside another block and was never read
+        li.raw = {"parcel_withdrawn_fallback_point": {"parcel_id": "9", "tax_removed": dict(old)}}
+        assert E._extract_passes(li) == (None, None, None)
+    new = M.fix_roll_note(old)
+    assert new["removed_balance"] == 110.44 and new["removed_year"] == 2025 and new["why"] == old["why"]
+    assert M.fix_roll_note(new) is None

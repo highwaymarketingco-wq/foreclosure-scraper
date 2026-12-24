@@ -79,4 +79,5 @@ def test_roll_backed_note_names_the_roll_row_and_needs_no_withdrawn_note():
     r = row("A"); del r["raw"]["parcel_withdrawn_fallback_point"]
     patch = M.cleared(r["raw"], date(2026, 12, 24), (27, 20), {"id": 146871, "parcel": "R045", "owner": "x"})
     assert patch["tax_owed"] is DELETE_RAW_FIELD and "parcel_withdrawn_fallback_point" not in patch
-    assert "146871" in patch["tax_owed_removed"]["why"] and patch["tax_owed_removed"]["balance"] == 99.73
+    assert "146871" in patch["tax_owed_removed"]["why"] and patch["tax_owed_removed"]["removed_balance"] == 99.73
+    assert "balance" not in patch["tax_owed_removed"] and "year" not in patch["tax_owed_removed"]

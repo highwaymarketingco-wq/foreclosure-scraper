@@ -125,6 +125,15 @@ def fix_signal_stack(ss: dict, ds: dict) -> dict | None:
     return out
 
 
+def fix_roll_note(note):
+    """raw.tax_owed_removed written with "balance" / "year" keys: enrichment_tax_owed's generic scan
+    reads a *tax* block's "balance" as the row's own balance and would stamp it again. Same note,
+    keys renamed; None when there is nothing to rename."""
+    if not isinstance(note, dict) or not ({"balance", "year"} & set(note)):
+        return None
+    return {{"balance": "removed_balance", "year": "removed_year"}.get(k, k): v for k, v in note.items()}
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--undo", required=True, help="the first pass's undo file (ids and the balance removed)")
@@ -208,6 +217,10 @@ def main() -> int:
                     n["lien_to_value removed"] += 1
             if any("actual debt (Delinquent property tax owed)" in str(x) for x in ((raw.get("calc") or {}).get("notes") or [])):
                 calc_ids.append(i)
+        if not args.signal_stack:
+            nt = fix_roll_note(raw.get("tax_owed_removed"))
+            if nt is not None:
+                patch["tax_owed_removed"] = nt; n["note keys renamed (balance and year would be read back as the row's own tax)"] += 1
         if not patch and not top:
             continue
         plan[i] = {"_expect_key": key, "raw": patch, **top}
