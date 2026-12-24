@@ -32,6 +32,9 @@ def _load_script():
     mod.FRONT_FILE = scratch / "verify_front_keys.json"
     mod.REST_FILE = scratch / "verify_resting.json"
     mod.RUN_LOCK = scratch / ".verification_sweep.lock"
+    mod.HOST_REST_FILE = scratch / "verify_resting_hosts.json"
+    mod.CAPS_FILE = scratch / "verify_caps.json"
+    mod.PUNCHLIST_STAMP = scratch / "verify_punchlist_last.stamp"
     return mod
 
 

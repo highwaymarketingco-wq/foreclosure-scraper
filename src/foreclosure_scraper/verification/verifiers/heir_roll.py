@@ -205,6 +205,17 @@ def layer_spec(row: Any) -> Optional[dict]:
     return COUNTY_GIS.get(f"{st}:{co}")
 
 
+def rest_host(row: Any) -> str:
+    """The host this row's check asks. The sweep does not select rows of a host that is resting
+    on this machine (fetch.py HOST RESTS): one dead county layer must not rest every county."""
+    from urllib.parse import urlsplit
+    try:
+        spec = layer_spec(row) or {}
+    except Exception:  # noqa: BLE001
+        return ""
+    return (urlsplit(str(spec.get("url") or "")).hostname or "").lower()
+
+
 def applies(row: dict) -> bool:
     if str(_get(row, "source") or "") not in HEIR_SOURCES:
         return False

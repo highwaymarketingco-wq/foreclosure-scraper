@@ -7,7 +7,7 @@ cd /Users/cashhigh/foreclosure-scraper
 
 LOCKFILE=/tmp/unattended_sc_divorce.lock
 LOGFILE=logs/unattended_sc_divorce.log
-EXPIRE_EPOCH=$(date -j -f "%Y-%m-%d %H:%M:%S" "2027-01-16 10:00:00" "+%s")
+EXPIRE_EPOCH=$(date -j -f "%Y-%m-%d %H:%M:%S" "2027-01-24 10:00:00" "+%s")
 
 mkdir -p logs
 

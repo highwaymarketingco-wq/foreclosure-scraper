@@ -11,7 +11,7 @@ LOG="$ROOT/logs/unattended_vm3_ledger_merge.log"
 PIDFILE=/tmp/unattended_vm3_ledger_merge.pid
 STOP="$ROOT/logs/unattended_vm3_ledger_merge.stop"
 INTERVAL_S="${VM3_LEDGER_MERGE_INTERVAL_S:-3600}"
-EXPIRE_EPOCH=$(date -j -f "%Y-%m-%d %H:%M:%S" "2027-01-16 10:00:00" "+%s")
+EXPIRE_EPOCH=$(date -j -f "%Y-%m-%d %H:%M:%S" "2027-01-24 10:00:00" "+%s")
 if [ -f "$PIDFILE" ] && kill -0 "$(cat "$PIDFILE" 2>/dev/null)" 2>/dev/null; then echo "already running"; exit 1; fi
 echo $$ > "$PIDFILE"; trap 'rm -f "$PIDFILE"' EXIT
 while true; do

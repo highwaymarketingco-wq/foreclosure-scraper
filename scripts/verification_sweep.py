@@ -64,7 +64,8 @@ from foreclosure_scraper.verification import ledger as L  # noqa: E402
 from foreclosure_scraper.verification.core import (  # noqa: E402
     iso_z, parse_ts, result, tier_of, tier_rank, utc_now,
 )
-from foreclosure_scraper.verification.fetch import Fetcher  # noqa: E402
+from foreclosure_scraper.verification.fetch import (  # noqa: E402
+    REST_HITS, Fetcher, load_resting_hosts)
 from foreclosure_scraper.verification.registry import discover  # noqa: E402
 
 RUN_LOCK = REPO / "logs" / ".verification_sweep.lock"
@@ -76,6 +77,12 @@ RUN_LOCK = REPO / "logs" / ".verification_sweep.lock"
 #: round, round after round (6 confirmed answers in 76 minutes; 340,000 never-checked rows of
 #: other counties never reached). The file is per machine and not tracked.
 REST_FILE = REPO / "var" / "verify_resting.json"
+#: hosts that stopped answering this machine (fetch.py HOST RESTS): finer than a verifier's rest,
+#: so one dead county layer does not rest a verifier that covers many counties
+HOST_REST_FILE = REPO / "var" / "verify_resting_hosts.json"
+#: --auto-cap: the per-signal row caps this machine has worked up to (see next_caps)
+CAPS_FILE = REPO / "var" / "verify_caps.json"
+PUNCHLIST_STAMP = REPO / "var" / "verify_punchlist_last.stamp"
 REST_BREAK_AFTER = 25                 # source-health answers in a row that end a verifier's round
 REST_HOURS = (6, 24, 72, 168)         # 1st, 2nd, 3rd, later rests in a row
 
@@ -100,6 +107,55 @@ def held_sources(now: datetime | None = None) -> dict:
     day = (now or utc_now()).strftime("%Y-%m-%d")
     return {src: sig for src, (sig, env, default) in HELD_SOURCES.items()
             if day < (os.environ.get(env) or default)}
+
+
+def load_caps(path: Path, signals, start: int, top: int) -> dict:
+    """{signal: cap} for this run: the saved cap, kept inside [start, top]; start when none."""
+    try:
+        saved = json.loads(Path(path).read_text())
+    except (OSError, ValueError):
+        saved = {}
+    out = {}
+    for sig in signals:
+        try:
+            out[sig] = max(start, min(top, int(saved.get(sig, start))))
+        except (TypeError, ValueError):
+            out[sig] = start
+    return out
+
+
+def next_caps(caps: dict, planned: dict, tallies: dict, refused: set, start: int, top: int) -> dict:
+    """The caps for the next run. A signal steps up (double, to `top`) ONLY after a round that
+    filled its cap, checked every planned row inside the time budget and saw no refusal: no
+    source-health answer at all, no verifier or host sent to rest. A verifier or host sent to
+    rest halves it (not below `start`). Anything else, a passing source-health answer included,
+    leaves it alone."""
+    out = dict(caps)
+    for sig, cap in caps.items():
+        t = tallies.get(sig) or {}
+        if sig in refused or t.get("left_for_a_resting_source") \
+                or t.get("left_for_a_resting_host"):
+            out[sig] = max(start, cap // 2)
+        elif (planned.get(sig, 0) >= cap and t.get("checked", 0) >= cap
+              and not t.get("deferred") and not t.get("signal_error")
+              and not t.get("budget_stop")):
+            out[sig] = min(top, cap * 2)
+    return out
+
+
+def save_caps(path: Path, caps: dict) -> None:
+    try:
+        try:                                  # keep the signals this run did not sweep
+            old = json.loads(Path(path).read_text())
+            caps = {**(old if isinstance(old, dict) else {}), **caps}
+        except (OSError, ValueError):
+            pass
+        Path(path).parent.mkdir(parents=True, exist_ok=True)
+        tmp = Path(str(path) + ".tmp")
+        tmp.write_text(json.dumps(caps, indent=1, sort_keys=True))
+        os.replace(tmp, path)
+    except OSError as exc:
+        print(f"!! could not save {path}: {exc}", flush=True)
 
 
 def _rest_state(path: Path) -> dict:
@@ -264,15 +320,37 @@ def select(board_path: Path, verifiers, ledgers: dict, *, county: str | None, ca
            resting: frozenset | set | dict = frozenset(),
            held: dict | None = None,
            ownership: dict | None = None,
-           front: dict | None = None) -> tuple[dict, dict]:
+           front: dict | None = None,
+           caps: dict | None = None,
+           per_verifier: int = 0,
+           resting_hosts: frozenset | set | dict = frozenset()) -> tuple[dict, dict]:
     """One streaming pass. Returns ({signal: [(prio, key, row, verifier)] best first},
     {signal: Counter of why rows were or were not due}). recheck_only: only rows that already
     have a ledger entry (TTL / VERSION re-checks), e.g. right after a VERSION bump. tiers:
     only rows of these tiers (HOT/WARM/COLD; "-" for untiered), e.g. to sample the COLD tail.
-    sources: only rows whose `source` equals one of these (e.g. re-verify one scraper)."""
-    heaps: dict[str, list] = {v.signal: [] for v in verifiers}
-    retry_heaps: dict[str, list] = {v.signal: [] for v in verifiers}   # band 3 only
-    retry_cap = min(RETRY_SLOTS, cap // 10)
+    sources: only rows whose `source` equals one of these (e.g. re-verify one scraper).
+    caps: {signal: cap} overriding `cap` for those signals. per_verifier > 0: every verifier
+    keeps its OWN best per_verifier rows instead of the signal sharing one top-`cap` list, so a
+    signal of many county sites (tax_lien) gives each site a full round of work instead of the
+    whole round going to whichever counties rank first. resting_hosts: rows whose verifier
+    names (module rest_host(row)) a host resting on this machine are not selected."""
+    # one queue per signal, or per (signal, verifier) under per_verifier
+    heaps: dict[tuple, list] = {}
+    retry_heaps: dict[tuple, list] = {}                                 # band 3 only
+
+    # a verifier that cannot name a row's host (no module rest_host) and was refused by a host
+    # resting here: its rows wait with that host (nearly all such verifiers ask one host)
+    refused_verifiers = {n for e in (resting_hosts.values() if isinstance(resting_hosts, dict) else ())
+                         for n in ((e or {}).get("verifiers") or [])}
+
+    def cap_of(sig: str) -> int:
+        return per_verifier if per_verifier > 0 else (caps or {}).get(sig, cap)
+
+    def bucket(v) -> tuple:
+        return (v.signal, v.name if per_verifier > 0 else "")
+
+    def queues(sig: str) -> list:
+        return [h for d in (heaps, retry_heaps) for (s, _), h in d.items() if s == sig]
     inheap: dict[str, dict] = {v.signal: {} for v in verifiers}   # key -> {address identity -> item}
     why: dict[str, Counter] = {v.signal: Counter() for v in verifiers}
     want_county = county.strip().lower() if county else None
@@ -310,6 +388,12 @@ def select(board_path: Path, verifiers, ledgers: dict, *, county: str | None, ca
             if v.name in resting:          # its source is refusing this machine: see REST_FILE
                 why[v.signal]["resting_source"] += 1
                 continue
+            if resting_hosts:                                           # HOST_REST_FILE
+                host_fn = getattr(v.module, "rest_host", None)
+                if (host_fn(rec) in resting_hosts) if host_fn is not None \
+                        else (v.name in refused_verifiers):
+                    why[v.signal]["resting_host"] += 1
+                    continue
             keys = v.ledger_keys(rec)      # property keys, or case id + property (IDENTITY)
             led = ledgers[v.signal]
             _, entry = led.find(keys, address=rec.get("street_address"))
@@ -340,8 +424,9 @@ def select(board_path: Path, verifiers, ledgers: dict, *, county: str | None, ca
             prio = (band, *lead, 0 if lt is None else 1, lt.timestamp() if lt else 0.0, order, tier_rank(rec))
             item = (tuple(-x for x in prio), keys[0], rec, v.name)
             in_retry = band == 3
-            h, seen = (retry_heaps if in_retry else heaps)[v.signal], inheap[v.signal]
-            room = retry_cap if in_retry else cap
+            h = (retry_heaps if in_retry else heaps).setdefault(bucket(v), [])
+            seen = inheap[v.signal]
+            room = min(RETRY_SLOTS, cap_of(v.signal) // 10) if in_retry else cap_of(v.signal)
             why[v.signal][f"band_{band}"] += 1
             slots = seen.setdefault(keys[0], {})        # address identity -> queued item
             ident = _ident(led, rec)
@@ -353,7 +438,7 @@ def select(board_path: Path, verifiers, ledgers: dict, *, county: str | None, ca
                     continue
                 if "" in slots:                          # the numbered row replaces the rider
                     old = slots.pop("")
-                    oh = _heap_holding(old, heaps[v.signal], retry_heaps[v.signal])
+                    oh = _heap_holding(old, *queues(v.signal))
                     oh.remove(old)
                     heapq.heapify(oh)
             if prev is not None:
@@ -364,7 +449,7 @@ def select(board_path: Path, verifiers, ledgers: dict, *, county: str | None, ca
                 # verdict is about the address it was verified for: ledger.ADDRESS_SCOPED_SIGNALS)
                 why[v.signal]["same_property_queued"] += 1
                 if item[0] > prev[0]:
-                    ph = _heap_holding(prev, heaps[v.signal], retry_heaps[v.signal])
+                    ph = _heap_holding(prev, *queues(v.signal))
                     if ph is h:
                         h[h.index(prev)] = item
                         heapq.heapify(h)
@@ -388,15 +473,18 @@ def select(board_path: Path, verifiers, ledgers: dict, *, county: str | None, ca
                 gone = heapq.heapreplace(h, item)
                 seen.get(gone[1], {}).pop(_ident(led, gone[2]), None)
                 slots[ident] = item
-    out = {}
+    out = {v.signal: [] for v in verifiers}
     byname = {v.name: v for v in verifiers}
-    for sig, h in heaps.items():
+    for b in sorted(set(heaps) | set(retry_heaps)):
+        c = cap_of(b[0])
         # the retry slots are kept against the COLD parts of the queue only: a HOT/WARM row
         # that was never checked or whose answer aged out (bands 0 and 1) is never displaced
-        main = sorted(h, key=lambda i: i[0], reverse=True)[:cap]
+        main = sorted(heaps.get(b, []), key=lambda i: i[0], reverse=True)[:c]
         ahead = sum(1 for i in main if -i[0][0] <= 1)
-        kept = sorted(retry_heaps[sig], key=lambda i: i[0], reverse=True)[:max(0, cap - ahead)]
-        items = sorted(main[:max(0, cap - len(kept))] + kept, key=lambda i: i[0], reverse=True)   # best first
+        kept = sorted(retry_heaps.get(b, []), key=lambda i: i[0], reverse=True)[:max(0, c - ahead)]
+        out[b[0]] += main[:max(0, c - len(kept))] + kept
+    for sig, items in out.items():
+        items.sort(key=lambda i: i[0], reverse=True)                     # best first
         out[sig] = [(tuple(-x for x in i[0]), i[1], i[2], byname[i[3]]) for i in items]
     return out, why
 
@@ -423,6 +511,31 @@ async def _verify(v, row, fetcher, row_timeout_s: float):
     return res
 
 
+async def _verify_noting_rests(v, row, fetcher, row_timeout_s: float):
+    """(_verify's answer, the resting hosts the fetcher refused during this check)."""
+    hits: list = []
+    token = REST_HITS.set(hits)
+    try:
+        res = await _verify(v, row, fetcher, row_timeout_s)
+    finally:
+        REST_HITS.reset(token)
+    return res, hits
+
+
+async def _prefetch(v, rows: list, fetcher, timeout_s: float) -> None:
+    """Let a verifier that can ask for many rows in one request do so (module prefetch(rows,
+    client)); verify() then reads its cache and asks one by one for whatever is not in it. A
+    failure here costs nothing but the saving."""
+    fn = getattr(v.module, "prefetch", None)
+    if not callable(fn):
+        return
+    try:
+        await asyncio.wait_for(fn(rows, fetcher), timeout=timeout_s)
+    except Exception as exc:  # noqa: BLE001
+        print(f"  {v.signal}: {v.name} prefetch failed ({type(exc).__name__}: {str(exc)[:120]}); "
+              f"rows are asked one by one", flush=True)
+
+
 def _transient(v, res) -> bool:
     fn = getattr(v, "is_transient", None)
     return bool(callable(fn) and fn(res.to_dict()))
@@ -430,7 +543,7 @@ def _transient(v, res) -> bool:
 
 async def run_checks(plan: dict, ledgers: dict, fetcher, *, budget_s: float, save_every: int,
                      row_timeout_s: float, host: str, defer_wait_s: float = 120.0,
-                     rest_file: Path | None = None) -> dict:
+                     rest_file: Path | None = None, concurrent: bool = True) -> dict:
     """Check every planned row, best first, and merge each answer into its ledger.
 
     DEFERRAL (2026-10-08). An answer about the SOURCE's health (the verifier's TRANSIENT_REASONS,
@@ -439,14 +552,26 @@ async def run_checks(plan: dict, ledgers: dict, fetcher, *, budget_s: float, sav
     pass, after a pause of up to `defer_wait_s` (inside the time budget) so a short outage can
     end. Its second answer is recorded, whatever it is; a row the budget never reaches again gets
     its first answer. Before this, one minute of vendor 503s answered about 1,000 qPayBill rows
-    tenant_unhealthy in 20 seconds and ended the run."""
+    tenant_unhealthy in 20 seconds and ended the run.
+
+    SIGNALS RUN SIDE BY SIDE (2026-12-24). They used to run one after another, so one slow
+    signal held up every later one and a larger cap for one starved the rest. Each signal has its
+    own ledger and saves only its own; the fetcher still spaces every host, whichever signal asks
+    (two signals that share a host share its one slot). The time budget is the run's, not a
+    signal's. concurrent=False restores the old order.
+
+    A HOST RESTING on this machine (fetch.py HOST RESTS) answers nothing: a row whose check was
+    refused for that reason is left unrecorded (it is due again next run and is not selected
+    while the host rests) and never counts toward resting its verifier."""
     t0 = time.monotonic()
-    tallies: dict[str, Counter] = {}
+    tallies: dict[str, Counter] = {sig: Counter() for sig in plan}
     tripped: dict[str, str] = {}      # verifier name -> the source-health reason that rested it
     answered: set[str] = set()        # verifiers that gave any answer about a row
-    for sig, items in plan.items():
+    refused_by_host: dict[str, set] = {}   # resting host -> verifiers whose checks it refused
+
+    async def one_signal(sig: str, items: list) -> None:
         led = ledgers[sig]
-        tally = tallies.setdefault(sig, Counter())
+        tally = tallies[sig]
         since_save = 0
 
         def record(prio, key, row, v, res, note: str = "") -> None:
@@ -477,11 +602,23 @@ async def run_checks(plan: dict, ledgers: dict, fetcher, *, budget_s: float, sav
 
         async def work(part: list) -> None:
             streak = 0
+            v0 = part[0][3]
+            batch = int(getattr(v0.module, "PREFETCH_BATCH", 0) or 0)
             for n, (prio, key, row, v) in enumerate(part):
                 if time.monotonic() - t0 > budget_s:
                     tally["budget_stop"] += 1
                     break
-                res = await _verify(v, row, fetcher, row_timeout_s)
+                if batch > 0 and n % batch == 0:
+                    await _prefetch(v, [it[2] for it in part[n:n + batch]], fetcher,
+                                    max(row_timeout_s, 180.0))
+                res, host_resting = await _verify_noting_rests(v, row, fetcher, row_timeout_s)
+                if host_resting:
+                    # no request was sent, so whatever the verifier made of the refusal is not
+                    # an answer about the row (most report a plain "unconfirmed"): never recorded
+                    tally["left_for_a_resting_host"] += 1
+                    for h in host_resting:
+                        refused_by_host.setdefault(h, set()).add(v.name)
+                    continue
                 if _transient(v, res):
                     deferred.append((prio, key, row, v, res))
                     tally["deferred"] += 1
@@ -521,15 +658,37 @@ async def run_checks(plan: dict, ledgers: dict, fetcher, *, budget_s: float, sav
                     record(prio, key, row, v, first, note="(not re-checked: budget) ")
                     continue
                 tally["rechecked_after_deferral"] += 1
-                again = await _verify(v, row, fetcher, row_timeout_s)
+                again, host_resting = await _verify_noting_rests(v, row, fetcher, row_timeout_s)
+                if host_resting:
+                    tally["left_for_a_resting_host"] += 1      # its host went to rest meanwhile
+                    for h in host_resting:
+                        refused_by_host.setdefault(h, set()).add(v.name)
+                    continue
                 if not _transient(v, again):
                     answered.add(v.name)
                 record(prio, key, row, v, again, note="(re-check) ")
         _save(led, host)
+
+    if concurrent:
+        done = await asyncio.gather(*(one_signal(s, i) for s, i in plan.items()),
+                                    return_exceptions=True)
+        unreadable = [e for e in done if isinstance(e, L.LedgerUnreadable)]
+        for sig, exc in zip(plan, done):
+            if isinstance(exc, BaseException):       # one signal's crash must not lose the others
+                tallies[sig]["signal_error"] += 1
+                print(f"!! {sig}: stopped on {type(exc).__name__}: {str(exc)[:200]}", flush=True)
+    else:
+        for sig, items in plan.items():
+            await one_signal(sig, items)
     if rest_file is not None:
         for name, e in note_round(rest_file, tripped, answered).items():
             print(f"resting {name} for {e['hours']}h (rest {e['trips']} in a row, {e['reason']}); "
                   f"until {e['until']}", flush=True)
+    if refused_by_host and hasattr(fetcher, "note_refused"):
+        fetcher.note_refused(refused_by_host)
+    run_checks.last_tripped = dict(tripped)
+    if concurrent and unreadable:
+        raise unreadable[0]
     return {s: dict(c) for s, c in tallies.items()}
 
 
@@ -591,6 +750,15 @@ def main(argv=None) -> int:
     ap.add_argument("--verifier", action="append", default=None,
                     help="this run takes rows of these verifiers only (by name, repeatable); "
                          "a verifier this machine does not own (var/verify_ownership.json) is refused")
+    ap.add_argument("--auto-cap", default=None, metavar="START:MAX",
+                    help="per-signal row caps kept in var/verify_caps.json instead of one "
+                         "--max-rows: each signal starts at START and doubles (to MAX) only "
+                         "after a round it filled with no refusal; a refusal halves it")
+    ap.add_argument("--per-verifier-rows", type=int, default=0,
+                    help="each verifier keeps its own best N rows (instead of the signal "
+                         "sharing one top --max-rows list), so every county site works all round")
+    ap.add_argument("--one-signal-at-a-time", action="store_true",
+                    help="run the signals one after another, as before 2026-12-24")
     ap.add_argument("--no-rest", action="store_true",
                     help="ignore var/verify_resting.json: select rows of resting verifiers too, "
                          "and rest none this run (e.g. to try a source again by hand)")
@@ -638,6 +806,23 @@ def run(args) -> int:
           f" | ledgers: {', '.join(f'{s}={len(led.rows)}' for s, led in ledgers.items())}", flush=True)
 
     resting = {} if args.no_rest else load_resting(REST_FILE, now)
+    host_rest_file = None if args.no_rest else HOST_REST_FILE
+    resting_hosts = load_resting_hosts(host_rest_file, now)
+    if resting_hosts:
+        print("resting hosts (not answering this machine, their rows not selected): "
+              + ", ".join(f"{h} until {e.get('until')}" for h, e in sorted(resting_hosts.items())),
+              flush=True)
+    caps, cap_range = None, None
+    if args.auto_cap:
+        try:
+            lo, hi = (int(x) for x in args.auto_cap.split(":"))
+            assert 0 < lo <= hi
+        except (ValueError, AssertionError):
+            print(f"!! --auto-cap wants START:MAX, got {args.auto_cap!r}", flush=True)
+            return 2
+        cap_range = (lo, hi)
+        caps = load_caps(CAPS_FILE, sorted({v.signal for v in verifiers}), lo, hi)
+        print(f"row caps this run ({CAPS_FILE.name}): {caps}", flush=True)
     if resting:
         print("resting (source refusing this machine, rows not selected): "
               + ", ".join(f"{n} until {e.get('until')}" for n, e in sorted(resting.items())), flush=True)
@@ -676,7 +861,9 @@ def run(args) -> int:
                        tiers={t.strip().upper() for a in (args.tier or []) for t in a.split(",") if t.strip()} or None,
                        sources={t.strip() for a in (args.source or []) for t in a.split(",") if t.strip()} or None,
                        priority_first=args.priority_first, resting=resting,
-                       held=held, ownership=ownership, front=front)
+                       held=held, ownership=ownership, front=front, caps=caps,
+                       per_verifier=max(0, args.per_verifier_rows),
+                       resting_hosts=resting_hosts)
     scan_s = time.monotonic() - t0
     for sig in plan:
         tiers = Counter(("HOT", "WARM", "COLD", "-")[int(p[0][-1])] for p in plan[sig])
@@ -690,18 +877,28 @@ def run(args) -> int:
         print("dry run: nothing fetched, nothing written", flush=True)
         return 0
 
-    fetcher = Fetcher(capture_dir=args.capture_dir)
+    fetcher = Fetcher(capture_dir=args.capture_dir, host_rest_file=host_rest_file)
     t1 = time.monotonic()
     tallies = asyncio.run(run_checks(plan, ledgers, fetcher, budget_s=args.budget_s,
                                      save_every=max(1, args.save_every),
                                      row_timeout_s=args.row_timeout_s, host=host,
                                      defer_wait_s=max(0.0, args.defer_wait_s),
-                                     rest_file=None if args.no_rest else REST_FILE))
+                                     rest_file=None if args.no_rest else REST_FILE,
+                                     concurrent=not args.one_signal_at_a_time))
     secs = round(time.monotonic() - t1)
+    if caps is not None:
+        byname = {v.name: v.signal for v in verifiers}
+        refused = {byname[n] for n in getattr(run_checks, "last_tripped", {}) if n in byname}
+        new = next_caps(caps, {s: len(i) for s, i in plan.items()}, tallies, refused, *cap_range)
+        moved = {s: f"{caps[s]}->{new[s]}" for s in caps if new[s] != caps[s]}
+        save_caps(CAPS_FILE, new)
+        print(f"row caps for the next run: {moved or 'unchanged'}", flush=True)
     paths = []
     for sig, led in ledgers.items():
         led.last_run = {"at": iso_z(datetime.now(timezone.utc)), "host": host,
-                        "county": args.county, "max_rows": args.max_rows, "seconds": secs,
+                        "county": args.county, "seconds": secs,
+                        "max_rows": (caps or {}).get(sig, args.max_rows),
+                        "per_verifier_rows": args.per_verifier_rows or None,
                         "recheck_only": bool(args.recheck_only), "tier": args.tier,
                         "source": args.source,
                         "selection": dict(why.get(sig) or {}), "result": tallies.get(sig, {}),
@@ -735,6 +932,19 @@ def export_punchlist(board: Path, ldir: Path) -> int:
     if os.environ.get("VERIFY_PUNCHLIST_EXPORT") == "0":
         print("punch list export: skipped (VERIFY_PUNCHLIST_EXPORT=0)", flush=True)
         return 0
+    # ONCE A DAY (2026-12-24): each export is its own board pass (2.4-2.7 GB peak) and the sweep
+    # now runs about 30 rounds a day. VERIFY_PUNCHLIST_MIN_HOURS=0 exports every run, as before.
+    real = Path(ldir).resolve() == L.LEDGER_DIR.resolve()
+    min_h = float(os.environ.get("VERIFY_PUNCHLIST_MIN_HOURS", "20"))
+    if real and min_h > 0:
+        try:
+            age_h = (time.time() - PUNCHLIST_STAMP.stat().st_mtime) / 3600
+        except OSError:
+            age_h = None
+        if age_h is not None and age_h < min_h:
+            print(f"punch list export: skipped (last one {age_h:.1f}h ago, one per {min_h:g}h)",
+                  flush=True)
+            return 0
     import subprocess
     cmd = [sys.executable, str(REPO / "scripts" / "export_wall_punchlist.py"),
            "--board", str(board), "--ledger-dir", str(ldir), "--ready-marker",
@@ -757,6 +967,12 @@ def export_punchlist(board: Path, ldir: Path) -> int:
         ln for ln in tail if ln.startswith(("{", "ready marker", "peak_rss")))), flush=True)
     if r.returncode:
         print((r.stderr or "")[-1500:], flush=True)
+    elif real:
+        try:
+            PUNCHLIST_STAMP.parent.mkdir(parents=True, exist_ok=True)
+            PUNCHLIST_STAMP.touch()
+        except OSError:
+            pass
     return r.returncode
 
 

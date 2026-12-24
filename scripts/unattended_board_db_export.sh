@@ -37,7 +37,7 @@ PY="${BOARD_DB_PYTHON:-/Users/cashhigh/foreclosure-scraper/.venv/bin/python3.12}
 LOCKFILE=/tmp/unattended_board_db_export.lock
 LOGFILE=logs/unattended_board_db_export.log
 INTERVAL_S="${BOARD_DB_EXPORT_INTERVAL_S:-7200}"
-EXPIRE_EPOCH=$(date -j -f "%Y-%m-%d %H:%M:%S" "2027-01-16 10:00:00" "+%s")
+EXPIRE_EPOCH=$(date -j -f "%Y-%m-%d %H:%M:%S" "2027-01-24 10:00:00" "+%s")
 
 mkdir -p logs
 

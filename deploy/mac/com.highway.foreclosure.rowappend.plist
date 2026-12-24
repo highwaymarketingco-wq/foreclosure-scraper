@@ -7,7 +7,7 @@
        one backup kept per VM, undo file per run, a VM is skipped with an alert in
        logs/daily_row_append_alerts.log when anything is in doubt. 05:20 local keeps it clear
        of the 03:30 board backup and of the first ten minutes of the hour on VM1.
-       Stops by itself on 2027-01-16; var/daily_row_append/STOP skips a run. -->
+       Stops by itself on 2027-01-24; var/daily_row_append/STOP skips a run. -->
   <key>Label</key><string>com.highway.foreclosure.rowappend</string>
   <key>ProgramArguments</key>
   <array>

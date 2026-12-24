@@ -43,7 +43,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 TOOL = "scripts/sync_missing_rows.py"
-EXPIRY = dt.date(2027, 1, 16)
+EXPIRY = dt.date(2027, 1, 24)
 MAX_ROWS = 60_000
 SSH_KEY = Path.home() / ".ssh" / "oracle_vm_correct"
 

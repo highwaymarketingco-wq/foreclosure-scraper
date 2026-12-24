@@ -60,12 +60,15 @@ lookup's own fetch/health evidence, and the one vacancy field each source's own 
 """
 from __future__ import annotations
 
+from collections import Counter
 from dataclasses import dataclass
 from datetime import date
 from typing import Any, Callable, Optional
 
 from ..core import VerificationResult, result
 from . import _arcgis_layer as agl
+from .elderly_disabled_sc_homestead import (PREFETCH_BATCH, BatchCache, batchable_ids, chunk_ids,  # noqa: F401
+                                            complete_attrs, group_exact, in_list)
 
 SIGNAL = "vacant_lot"
 VERSION = "v1"
@@ -153,6 +156,62 @@ def _index(snap, src: _Source) -> dict:
     return idx
 
 
+# ---------------------------------------------------------------------------
+# batch lookup for the per-row (query_one) sources: the rules are the ones written out in
+# elderly_disabled_sc_homestead.py ("batch lookup (prefetch)"), whose helpers this uses.
+# The whole-layer source already costs three requests a run and is not prefetched.
+# ---------------------------------------------------------------------------
+_MAX_RECORDS = 2000          # query_one()'s own resultRecordCount
+_CACHE = BatchCache()
+
+
+def _cache_key(src: _Source, pin: str) -> tuple:
+    return (src.layer, "|".join(src.key_fields), pin)
+
+
+def batch_url(src: _Source, pins: list[str]) -> str:
+    """query_one()'s request with `field IN (...)` in place of each `field='...'`."""
+    where = " OR ".join(f"{kf} IN {in_list(pins)}" for kf in src.key_fields)
+    return agl.query_url(src.layer, {"where": where, "outFields": ",".join(src.out_fields),
+                                     "returnGeometry": "false",
+                                     "resultRecordCount": str(_MAX_RECORDS)})
+
+
+async def _prefetch_source(client: Any, src: _Source, uses: dict[str, int]) -> None:
+    for chunk in chunk_ids(batchable_ids(uses), lambda pins: batch_url(src, pins)):
+        attrs = complete_attrs(await client.get_json(batch_url(src, chunk)), _MAX_RECORDS)
+        grouped = group_exact(attrs, src.key_fields, chunk) if attrs is not None else None
+        if grouped is None:
+            continue
+        for pin, feats in grouped.items():
+            # verify() reads the FIRST feature of a reply; when a parcel id has several and
+            # they do not agree, which one a single query lists first is not known from here
+            if len({bool(src.is_vacant(a)) for a in feats}) > 1:
+                continue
+            _CACHE.put(_cache_key(src, pin), feats, uses[pin])
+
+
+async def prefetch(rows: list[dict], client: Any) -> None:
+    """Look up the parcels of `rows` on the per-row sources in as few layer requests as their
+    ids fit and file the answers for verify(). Never raises: after a failed request the rest of
+    that source's ids are left to verify()'s own single queries."""
+    wanted: dict[str, Counter] = {}
+    try:
+        for row in rows or ():
+            name = str(row.get("source") or "")
+            src = _SOURCES.get(name)
+            pin = str(row.get("parcel_id") or "").strip()
+            if src is not None and pin and not src.whole_layer:
+                wanted.setdefault(name, Counter())[pin] += 1
+    except Exception:  # noqa: BLE001
+        return
+    for name, uses in wanted.items():
+        try:
+            await _prefetch_source(client, _SOURCES[name], uses)
+        except Exception:  # noqa: BLE001 - nothing filed from the failed reply; verify() asks itself
+            continue
+
+
 def _res(verdict: str, ev: dict) -> VerificationResult:
     return result(SIGNAL, verdict, ev, source=SOURCE, version=VERSION, verifier=_NAME)
 
@@ -172,9 +231,14 @@ async def verify(row: dict, client: Any, *, today: Optional[date] = None) -> Ver
             return _res("unconfirmed", dict(ev, reason=snap.health))
         attrs = _index(snap, src).get(pin)
     else:
-        where = " OR ".join(f"{kf}='{_esc(pin)}'" for kf in src.key_fields)
-        feats = await agl.query_one(client, src.layer, where=where,
-                                    out_fields=",".join(src.out_fields))
+        feats = _CACHE.take(_cache_key(src, pin))
+        if feats is not None:
+            ev["batched"] = True    # answered from prefetch()'s IN (...) reply
+        else:
+            where = " OR ".join(f"{kf}='{_esc(pin)}'" for kf in src.key_fields)
+            feats = await agl.query_one(client, src.layer, where=where,
+                                        out_fields=",".join(src.out_fields),
+                                        max_records=_MAX_RECORDS)
         ev["layer"] = src.layer
         if feats is None:
             return _res("unconfirmed", dict(ev, reason="query_failed"))

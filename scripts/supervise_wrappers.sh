@@ -143,5 +143,5 @@ check_stuck deed_chain_v2 "$ROOT/logs/manual_deed_chain_v2_run.log"
 
 if ! alive "verification_sweep.py --signal tax_lien"; then
   relaunch tax_lien \
-    "cd '$ROOT' && HANDOFF_PUSH=0 $PY scripts/verification_sweep.py --signal tax_lien >> logs/manual_tax_lien_relaunch.log 2>&1"
+    "cd '$ROOT' && HANDOFF_PUSH=0 $PY scripts/verification_sweep.py --signal tax_lien --per-verifier-rows 300 >> logs/manual_tax_lien_relaunch.log 2>&1"
 fi

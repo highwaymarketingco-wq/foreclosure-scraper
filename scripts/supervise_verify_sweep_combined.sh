@@ -63,7 +63,12 @@ alive() {
 
 relaunch() {
   echo "$(date -u +%FT%TZ) relaunching combined verify sweep (13 signals)" >> "$LOG"
-  nohup "$PY" "$ROOT/scripts/verification_sweep.py" "${SIGNALS[@]}" --max-rows 50 \
+  # 2026-12-24 (owner: backlog done by 1/24, paced): per-signal caps instead of 50 rows each.
+  # Every signal starts at 500 and doubles (to 2000) only after a round it filled with no
+  # refusal; a refusal halves it (var/verify_caps.json). Signals run side by side, each host
+  # still spaced by the fetcher, a host that stops answering rests alone
+  # (var/verify_resting_hosts.json), and the punch list is exported once a day.
+  nohup "$PY" "$ROOT/scripts/verification_sweep.py" "${SIGNALS[@]}" --auto-cap 500:2000 \
     >> "$ROOT/logs/verify_sweep_combined_continuous.log" 2>&1 &
   disown
 }

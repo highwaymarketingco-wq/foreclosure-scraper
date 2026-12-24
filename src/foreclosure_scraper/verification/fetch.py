@@ -27,12 +27,14 @@ Neither one ever solves a CAPTCHA or logs in. A verifier for a walled source doe
 from __future__ import annotations
 
 import asyncio
+import contextvars
 import hashlib
 import json
 import os
 import re
 import time
 from collections import Counter
+from datetime import datetime, timedelta, timezone
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Optional
@@ -185,9 +187,70 @@ class _ReplayFormSession:
         return self._answer(json_key(url, payload), url)
 
 
+#: HOST RESTS (2026-12-24). One county host that does not answer (gisportal.dorchestercounty.net:
+#: about 53 s per request, 60 of 61 failed) made a round wait an hour and, because a verifier of
+#: many counties rests as a whole, rested every other county with it. A Fetcher given a
+#: host_rest_file counts answers that never arrived (timeouts, refused or dropped connections;
+#: NOT an HTTP error page, which is the source answering) per host. HOST_REST_AFTER in a row and
+#: the host rests: every later request to it fails at once with HostResting, in this run and in
+#: later ones until the rest ends (6 h, then 24 h, 72 h, 168 h while it keeps failing). The file
+#: is per machine and not tracked: a host resting here is not asked from another machine.
+HOST_REST_AFTER = 3
+HOST_REST_HOURS = (6, 24, 72, 168)
+#: a list the caller sets for one row's check; the fetcher appends each resting host it refused
+REST_HITS: contextvars.ContextVar = contextvars.ContextVar("verify_rest_hits", default=None)
+
+
+class HostResting(Exception):
+    """The host is resting on this machine; no request was sent."""
+
+
+def _unreachable(exc: BaseException) -> bool:
+    if isinstance(exc, HostResting):
+        return False
+    # no answer at all: a timeout, a refused, reset or dropped connection, a name that does not
+    # resolve, a TLS failure, or the row's own deadline cancelling a request still waiting.
+    # An HTTP status (HTTPStatusError, "impersonate got 403") is the source answering: not here.
+    name = type(exc).__name__.lower()
+    if "status" in name:
+        return False
+    return (isinstance(exc, (asyncio.TimeoutError, TimeoutError, OSError, asyncio.CancelledError))
+            or any(w in name for w in ("timeout", "connect", "readerror", "writeerror",
+                                       "protocol", "transport", "network", "dns", "ssl", "curl")))
+
+
+def _rest_file_state(path: Optional[Path]) -> dict:
+    try:
+        d = json.loads(Path(path).read_text()) if path else {}
+        return d if isinstance(d, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def load_resting_hosts(path: Optional[Path | str], now: Optional[datetime] = None) -> dict:
+    """{host: entry} for hosts resting at `now`."""
+    now = now or datetime.now(timezone.utc)
+    out = {}
+    for host, e in _rest_file_state(Path(path) if path else None).items():
+        try:
+            until = datetime.fromisoformat(str((e or {}).get("until")).replace("Z", "+00:00"))
+        except ValueError:
+            continue
+        if until > now:
+            out[host] = e
+    return out
+
+
 class Fetcher:
     def __init__(self, *, min_interval_s: Optional[float] = None, timeout: float = 25.0,
-                 capture_dir: Optional[Path | str] = None) -> None:
+                 capture_dir: Optional[Path | str] = None,
+                 host_rest_file: Optional[Path | str] = None) -> None:
+        self.host_rest_file = Path(host_rest_file) if host_rest_file else None
+        self.resting_hosts: dict = load_resting_hosts(self.host_rest_file)
+        self.rest_refusals: Counter = Counter()
+        self._unanswered: Counter = Counter()
+        # hosts with an entry in the file, resting or not (an ended rest keeps its count)
+        self._known_rests: set = set(_rest_file_state(self.host_rest_file))
         self.min_interval_s = float(os.environ.get("VERIFY_HOST_MIN_INTERVAL_S",
                                                    str(DEFAULT_MIN_INTERVAL_S))
                                     if min_interval_s is None else min_interval_s)
@@ -209,18 +272,85 @@ class Fetcher:
                 await asyncio.sleep(wait)
             self._last[key] = time.monotonic()
 
+    def _gate(self, host: str) -> None:
+        """Refuse, without a request, a host that is resting on this machine."""
+        if host in self.resting_hosts:
+            self.rest_refusals[host] += 1
+            hits = REST_HITS.get()
+            if hits is not None:
+                hits.append(host)
+            raise HostResting(f"{host} is resting until {self.resting_hosts[host].get('until')}")
+
+    def _answered(self, host: str) -> None:
+        had = self._unanswered.pop(host, 0)
+        if self.host_rest_file and (had or host in self._known_rests):
+            self._known_rests.discard(host)
+            if host in _rest_file_state(self.host_rest_file):
+                self._save_rest(host, None)     # it answers again: its count starts over
+
+    def _failed(self, host: str, exc: BaseException) -> None:
+        self.errors[host] += 1
+        if self.host_rest_file is None:
+            return
+        if not _unreachable(exc):
+            self._unanswered.pop(host, None)    # an error page is an answer: "in a row" restarts
+            return
+        self._unanswered[host] += 1
+        if self._unanswered[host] >= HOST_REST_AFTER and host not in self.resting_hosts:
+            now = datetime.now(timezone.utc)
+            trips = int((_rest_file_state(self.host_rest_file).get(host) or {}).get("trips") or 0) + 1
+            hours = HOST_REST_HOURS[min(trips, len(HOST_REST_HOURS)) - 1]
+            entry = {"until": (now + timedelta(hours=hours)).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                     "trips": trips, "hours": hours, "set_at": now.strftime("%Y-%m-%dT%H:%M:%SZ"),
+                     "reason": f"{type(exc).__name__}: {str(exc)[:120]}"}
+            self.resting_hosts[host] = entry
+            self._save_rest(host, entry)
+            print(f"resting host {host} for {hours}h (rest {trips} in a row, "
+                  f"{HOST_REST_AFTER} requests unanswered: {type(exc).__name__})", flush=True)
+
+    def note_refused(self, pairs: dict) -> None:
+        """{host: verifier names whose checks this machine refused because the host rests}:
+        kept in the host's entry so the next run does not select those verifiers' rows (the
+        sweep uses it for a verifier that cannot name a row's host)."""
+        if not self.host_rest_file:
+            return
+        state = _rest_file_state(self.host_rest_file)
+        for host, names in pairs.items():
+            e = state.get(host)
+            if isinstance(e, dict):
+                merged = sorted(set(e.get("verifiers") or []) | set(names))
+                if merged != (e.get("verifiers") or []):
+                    self._save_rest(host, {**e, "verifiers": merged})
+
+    def _save_rest(self, host: str, entry: Optional[dict]) -> None:
+        try:
+            state = _rest_file_state(self.host_rest_file)
+            if entry is None:
+                state.pop(host, None)
+            else:
+                state[host] = entry
+            self.host_rest_file.parent.mkdir(parents=True, exist_ok=True)
+            tmp = Path(str(self.host_rest_file) + ".tmp")
+            tmp.write_text(json.dumps(state, indent=1, sort_keys=True))
+            os.replace(tmp, self.host_rest_file)
+        except OSError as exc:       # a rest saves waiting; it is never worth failing a check
+            print(f"!! could not save {self.host_rest_file}: {exc}", flush=True)
+
     async def get_text(self, url: str, *, timeout: Optional[float] = None,
                        impersonate: bool = False, headers: Optional[dict] = None) -> str:
         from ..http_client import get_text   # lazy: the network stack only when fetching
         host = _host(url)
+        self._gate(host)
         await self._pace(host)
+        self._gate(host)                     # it may have gone to rest while this call waited
         self.requests[host] += 1
         try:
             text = await get_text(url, timeout=timeout or self.timeout, headers=headers,
                                   impersonate=impersonate)
-        except Exception:
-            self.errors[host] += 1
+        except BaseException as exc:    # BaseException: the row deadline cancels a hung request
+            self._failed(host, exc)
             raise
+        self._answered(host)
         self._capture(url, text)
         return text
 
@@ -239,13 +369,17 @@ class Fetcher:
         binary-payload verifier already does."""
         from ..http_client import get_bytes   # lazy: the network stack only when fetching
         host = _host(url)
+        self._gate(host)
         await self._pace(host)
+        self._gate(host)
         self.requests[host] += 1
         try:
-            return await get_bytes(url, timeout=timeout or self.timeout, impersonate=impersonate)
-        except Exception:
-            self.errors[host] += 1
+            data = await get_bytes(url, timeout=timeout or self.timeout, impersonate=impersonate)
+        except BaseException as exc:
+            self._failed(host, exc)
             raise
+        self._answered(host)
+        return data
 
     def form_session(self, *, impersonate: str = "chrome", verify: bool = False):
         """A cookie session for a WebForms search (see FORM SESSIONS above); use it as
@@ -272,7 +406,10 @@ class Fetcher:
             pass
 
     def stats(self) -> dict:
-        return {"requests": dict(self.requests), "errors": dict(self.errors)}
+        out = {"requests": dict(self.requests), "errors": dict(self.errors)}
+        if self.rest_refusals:
+            out["not_sent_host_resting"] = dict(self.rest_refusals)
+        return out
 
 
 class ReplayFetcher:

@@ -183,3 +183,145 @@ def test_query_one_fires_once_per_row_not_cached(monkeypatch):
     results = run(_run_all())
     assert [r.verdict for r in results] == ["confirmed", "confirmed"]
     assert calls["count"] == 2
+
+
+# ---------------------------------------------------------------------------
+# prefetch(): many parcels in one IN (...) request, the same answers as one query per parcel
+# ---------------------------------------------------------------------------
+import json  # noqa: E402
+
+from foreclosure_scraper.verification.fetch import ReplayFetcher  # noqa: E402
+
+TRANS = "counties_nc.transylvania_vacant"
+GAST = "counties_nc.gaston_vacant"
+
+
+@pytest.fixture(autouse=True)
+def _empty_batch_cache():
+    V._CACHE.clear()
+    yield
+    V._CACHE.clear()
+
+
+def _single_url(src, pin):
+    where = " OR ".join(f"{kf}='{pin}'" for kf in src.key_fields)
+    return agl.query_url(src.layer, {"where": where, "outFields": ",".join(src.out_fields),
+                                     "returnGeometry": "false", "resultRecordCount": "2000"})
+
+
+def _reply(*attrs, **extra):
+    return json.dumps({"features": [{"attributes": a} for a in attrs], **extra})
+
+
+def _both_ways(source, rows, world, batch_replies):
+    src = V._SOURCES[source]
+    singles = {_single_url(src, r["parcel_id"]):
+               _reply(*[a for a in world if r["parcel_id"] in [a.get(k) for k in src.key_fields]])
+               for r in rows}
+
+    async def old():
+        f = ReplayFetcher(singles)
+        return [await V.verify(r, f) for r in rows]
+
+    async def new():
+        f = ReplayFetcher({**singles, **batch_replies})
+        await V.prefetch(rows, f)
+        n = len(f.asked)
+        return [await V.verify(r, f) for r in rows], f, n
+
+    a = run(old())
+    V._CACHE.clear()
+    b, f, n = run(new())
+    return [(x.verdict, x.evidence) for x in a], [(x.verdict, x.evidence) for x in b], f, n
+
+
+def _sans_batched(ev):
+    return {k: v for k, v in ev.items() if k != "batched"}
+
+
+def test_prefetch_gives_the_single_query_answer_for_confirmed_stale_and_refuted_rows():
+    src = V._SOURCES[TRANS]
+    rows = [_row(TRANS, p, "NC", "Transylvania") for p in ("T1", "T2", "T3", "T4", "T1")]
+    world = [{"PIN": "T1", "BUILDING_V": 0}, {"PIN": "T2", "BUILDING_V": 45000},
+             {"PIN": "T4", "BUILDING_V": 0}, {"PIN": "T4", "BUILDING_V": 0}]     # T3 absent; T4 twice
+    batch = {V.batch_url(src, ["T1", "T2", "T3", "T4"]): _reply(*world)}
+    old, new, f, n = _both_ways(TRANS, rows, world, batch)
+    assert [v for v, _ in old] == ["confirmed", "stale", "refuted", "confirmed", "confirmed"]
+    assert [(v, _sans_batched(e)) for v, e in new] == old
+    assert all(e.get("batched") is True for _, e in new)
+    assert n == 1 and len(f.asked) == 1 and len(V._CACHE) == 0     # one request for five rows
+
+
+def test_prefetch_matches_gaston_rows_on_either_key_field():
+    src = V._SOURCES[GAST]
+    rows = [_row(GAST, p, "NC", "Gaston") for p in ("G1", "G2", "G3")]
+    world = [{"PIN": "G1", "PID": "999", "VacantImpro": "Vacant"},
+             {"PIN": "", "PID": "G2", "VacantImpro": "Improved"}]
+    old, new, f, n = _both_ways(GAST, rows, world, {V.batch_url(src, ["G1", "G2", "G3"]): _reply(*world)})
+    assert [v for v, _ in old] == ["confirmed", "stale", "refuted"]
+    assert [(v, _sans_batched(e)) for v, e in new] == old and len(f.asked) == 1
+
+
+@pytest.mark.parametrize("extra", [{"exceededTransferLimit": True}, {"error": {"code": 400}}])
+def test_a_truncated_or_error_reply_is_never_read_as_not_on_layer(extra):
+    """The cut reply lists T1 only: read as whole, T2 would be `refuted` (not_on_layer)."""
+    src = V._SOURCES[TRANS]
+    rows = [_row(TRANS, p, "NC", "Transylvania") for p in ("T1", "T2")]
+    world = [{"PIN": "T1", "BUILDING_V": 0}, {"PIN": "T2", "BUILDING_V": 0}]
+    old, new, f, n = _both_ways(TRANS, rows, world, {V.batch_url(src, ["T1", "T2"]): _reply(world[0], **extra)})
+    assert [v for v, _ in old] == ["confirmed", "confirmed"]
+    assert new == old and n == 1 and len(f.asked) == 3 and len(V._CACHE) == 0
+
+
+def test_a_feature_that_is_not_exactly_a_queried_id_files_nothing():
+    src = V._SOURCES[GAST]
+    rows = [_row(GAST, p, "NC", "Gaston") for p in ("g1", "G2")]
+    for a in ({"PIN": "G1", "PID": "", "VacantImpro": "Vacant"},            # case-insensitive match
+              {"PIN": "G2", "PID": "g1 ", "VacantImpro": "Vacant"},         # exact on one field, padded on the other
+              {"PIN": "X", "PID": "Y", "VacantImpro": "Vacant"},            # not asked for
+              {"PIN": 2.0, "PID": "G2", "VacantImpro": "Vacant"}):
+        V._CACHE.clear()
+        run(V.prefetch(rows, ReplayFetcher({V.batch_url(src, ["g1", "G2"]): _reply(a)})))
+        assert len(V._CACHE) == 0, a
+
+
+def test_a_parcel_id_whose_features_disagree_is_left_to_the_single_query():
+    src = V._SOURCES[TRANS]
+    rows = [_row(TRANS, p, "NC", "Transylvania") for p in ("T1", "T2")]
+    reply = _reply({"PIN": "T1", "BUILDING_V": 0}, {"PIN": "T1", "BUILDING_V": 9}, {"PIN": "T2", "BUILDING_V": 0})
+    run(V.prefetch(rows, ReplayFetcher({V.batch_url(src, ["T1", "T2"]): reply})))
+    assert V._CACHE.take(V._cache_key(src, "T1")) is None
+    assert V._CACHE.take(V._cache_key(src, "T2")) == [{"PIN": "T2", "BUILDING_V": 0}]
+
+
+def test_prefetch_skips_the_whole_layer_source_and_unbatchable_ids_and_never_raises():
+    rows = [_row("counties_sc.spartanburg_vacant", "SP1", "SC", "Spartanburg"),
+            _row(TRANS, "O'NEIL", "NC", "Transylvania"), _row(TRANS, "", "NC", "Transylvania"),
+            _row("counties_nc.other", "X", "NC", "Wake")]
+    f = ReplayFetcher({})
+    run(V.prefetch(rows, f))
+    assert f.asked == [] and len(V._CACHE) == 0
+    src = V._SOURCES[TRANS]
+    row = _row(TRANS, "T1", "NC", "Transylvania")
+    single = {_single_url(src, "T1"): _reply({"PIN": "T1", "BUILDING_V": 0})}
+    for bad in (RuntimeError("HTTP 500"), "<html>", "[]", '{"features": null}', None):
+        V._CACHE.clear()
+        f = ReplayFetcher(single if bad is None else {**single, V.batch_url(src, ["T1"]): bad})
+
+        async def go():
+            await V.prefetch([row], f)
+            return await V.verify(row, f)
+        res = run(go())
+        assert res.verdict == "confirmed" and "batched" not in res.evidence, bad
+        assert len(f.asked) == 2
+    run(V.prefetch(None, f))
+    run(V.prefetch([row], object()))
+
+
+def test_batch_urls_stay_under_the_limit_with_the_id_list_in_both_gaston_fields():
+    src = V._SOURCES[GAST]
+    pins = [f"35{i:08d}" for i in range(150)]
+    from foreclosure_scraper.verification.verifiers.elderly_disabled_sc_homestead import MAX_URL_CHARS
+    chunks = V.chunk_ids(pins, lambda c: V.batch_url(src, c))
+    assert [p for c in chunks for p in c] == pins and len(chunks) > 1
+    assert all(len(V.batch_url(src, c)) <= MAX_URL_CHARS and len(c) <= V.PREFETCH_BATCH for c in chunks)
