@@ -94,7 +94,7 @@ SOURCE = "trustee / tax-foreclosure attorney public sale lists"
 GOVERNS = ("foreclosure_sale", "upset_bid", "court_sale", "tax_sale")
 ROW_SUMMARY_EXCLUDE = ("owner_name",)
 IDENTITY = "case"
-TRANSIENT_REASONS = ("list_unreadable", "list_empty")
+TRANSIENT_REASONS = ("list_unreadable", "list_empty", "list_loading")
 MIN_LIST_ROWS = 5
 
 KANIA_PAGE = "kanialawfirm.com/tax-foreclosures"
@@ -121,10 +121,25 @@ _NAME = __name__.rsplit(".", 1)[-1]
 #: list key -> async () -> list of Listing (the firm's current list); tests replace entries
 PROVIDERS: dict[str, Callable[[], Awaitable[list]]] = {}
 _LISTS: dict[str, Any] = {}
+#: list key -> (event loop, task reading the list). ONE READ PER RUN (2026-12-24): a list is read
+#: in its own task, not inside the row that first asks for it. The sweep gives a row 120 s; the
+#: Brock & Scott NC list is about 13 pages 8 s apart, so the read was cancelled with the row,
+#: nothing was cached, and every later row started the 13 pages again.
+_READS: dict[str, tuple] = {}
+#: how long one row waits for a list still being read before answering list_loading (transient:
+#: the sweep asks the row again after its main pass). Below the sweep's per-row timeout.
+LIST_WAIT_S = 90.0
 
 
 def reset_caches() -> None:
     _LISTS.clear()
+    for _loop, task in _READS.values():
+        if not task.done():
+            try:
+                task.cancel()
+            except RuntimeError:        # its loop is closed
+                pass
+    _READS.clear()
 
 
 async def _hutchens(state: str) -> list:
@@ -202,6 +217,14 @@ async def _brock_scott(state: str) -> list:
             raise RuntimeError("state filter ignored")
         out.extend(parsed)
         if len(out) >= total:
+            # the pages are read 8 s apart: a sale added or removed meanwhile shifts the rows,
+            # one shows on two pages and another on none, and the count still reaches the total.
+            # A row read twice therefore means the list is not whole.
+            seen = {(ncase(li.case_number), _county(li.county), str(li.street_address or "").strip().lower(),
+                     str(li.sale_date or "")) for li in out}
+            if len(seen) != len(out):
+                raise RuntimeError(f"{len(out) - len(seen)} of {len(out)} rows read twice "
+                                   f"(the list moved while it was read)")
             return out
     raise RuntimeError(f"page cap reached, {len(out)} of {total} read")
 
@@ -234,6 +257,10 @@ def firm_of(row: Any) -> Optional[tuple[str, str]]:
     if not f:
         return None
     return f[0].format(st=st), f[1]
+
+
+def _county(v: Any) -> str:
+    return re.sub(r"\s+county$", "", str(v or "").strip().lower())
 
 
 def ncase(v: Any) -> str:
@@ -273,21 +300,44 @@ def _day(v: Any) -> Optional[date]:
     return date(int(m.group(1)), int(m.group(2)), int(m.group(3))) if m else None
 
 
-async def current_list(key: str) -> list:
+class ListLoading(Exception):
+    """The firm's list is still being read; ask again later in this run."""
+
+
+async def current_list(key: str, wait_s: Optional[float] = None) -> list:
+    """The firm's list, read at most once per process whether the read succeeds or fails (a
+    refusal such as HTTP 429 is remembered: no second request this run, and the sweep rests the
+    verifier on the answers that follow). Raises ListLoading when the read is still going after
+    wait_s; the read itself goes on."""
     if key in _LISTS:
         v = _LISTS[key]
         if isinstance(v, Exception):
             raise v
         return v
-    prov = PROVIDERS.get(key) or _default_providers().get(key)
-    if prov is None:
-        raise LookupError(f"no list provider for {key}")
-    try:
-        v = list(await prov())
-    except Exception as exc:  # noqa: BLE001 - remembered for this process: one failure per firm
-        _LISTS[key] = exc
-        raise
-    _LISTS[key] = v
+    loop = asyncio.get_running_loop()
+    held = _READS.get(key)
+    if held is None or held[0] is not loop:
+        prov = PROVIDERS.get(key) or _default_providers().get(key)
+        if prov is None:
+            raise LookupError(f"no list provider for {key}")
+
+        async def read() -> None:
+            try:
+                _LISTS[key] = list(await prov())
+            except Exception as exc:  # noqa: BLE001 - remembered: one failure per firm per run
+                _LISTS[key] = exc
+
+        held = _READS[key] = (loop, loop.create_task(read()))
+    # shield: a row that gives up (its own deadline, or wait_s) must not cancel the read
+    done, _ = await asyncio.wait({held[1]}, timeout=LIST_WAIT_S if wait_s is None else wait_s)
+    if not done:
+        raise ListLoading(f"{key} is still being read")
+    if key not in _LISTS:               # the read task itself was cancelled
+        _READS.pop(key, None)
+        raise ListLoading(f"{key}: the read was interrupted")
+    v = _LISTS[key]
+    if isinstance(v, Exception):
+        raise v
     return v
 
 
@@ -306,6 +356,14 @@ def find(row: Any, listings: list) -> tuple[Optional[Any], str]:
         same = [li for li in listings if ncase(_get(li, "case_number")) == c]
         if not same:
             return None, ""
+        # a special-proceeding number (26SP000123) is one county's: the same number in another
+        # county is another sale. A listing or row with no county is not ruled out by it.
+        co = _county(_get(row, "county"))
+        here = [li for li in same if not co or not _county(_get(li, "county"))
+                or _county(_get(li, "county")) == co]
+        if not here:
+            return None, "case_in_another_county"
+        same = here
         a = _get(row, "street_address")
         rels = [address_relation(a, _get(li, "street_address")) for li in same]
         for want in ("match", "unknown"):
@@ -314,9 +372,9 @@ def find(row: Any, listings: list) -> tuple[Optional[Any], str]:
                     return li, "case_number"
         return same[0], "case_number"
     a = _get(row, "street_address")
-    co = str(_get(row, "county") or "").strip().lower()
+    co = _county(_get(row, "county"))
     for li in listings:
-        if str(_get(li, "county") or "").strip().lower() == co and \
+        if _county(_get(li, "county")) == co and \
                 address_relation(a, _get(li, "street_address")) == "match":
             return li, "address"
     return None, ""
@@ -346,6 +404,9 @@ async def verify(row: dict, client=None, *, today: Optional[date] = None) -> Ver
                 "sale_date_row": sale_row.isoformat() if sale_row else None}
     try:
         listings = await current_list(key)
+    except ListLoading as exc:
+        ev.update(reason="list_loading", detail=str(exc)[:120])
+        return _res("unconfirmed", ev)
     except Exception as exc:  # noqa: BLE001
         ev.update(reason="list_unreadable", detail=f"{type(exc).__name__}: {str(exc)[:120]}")
         return _res("unconfirmed", ev)
@@ -367,6 +428,10 @@ async def verify(row: dict, client=None, *, today: Optional[date] = None) -> Ver
         if sale_row and sale_now and sale_now != sale_row:
             ev["reason"] = "listed_new_date"
         return _res("confirmed", ev)
+    if basis == "case_in_another_county":
+        # the number is listed, under another county: not proof this sale was taken down
+        ev["reason"] = "case_listed_in_another_county"
+        return _res("unconfirmed", ev)
     if sale_row is None:
         ev["reason"] = "not_listed_no_date"
         return _res("unconfirmed", ev)

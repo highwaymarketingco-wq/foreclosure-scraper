@@ -211,3 +211,88 @@ def test_brock_blocked_row_is_unconfirmed_not_stale(monkeypatch):
     monkeypatch.setattr(F, "PROVIDERS", {})
     r = _run(_row(source="law_firms.brock_scott"))
     assert r.verdict == "unconfirmed" and r.evidence["reason"] == "list_unreadable"
+
+
+# ---------------------------------------------------------------- 2026-12-24 fixes
+
+def test_a_slow_list_is_read_once_per_run_even_when_rows_give_up_waiting(monkeypatch):
+    """The sweep cancels a row at its deadline. The list read must survive that, be cached, and
+    never be started a second time."""
+    reads = []
+
+    async def slow():
+        reads.append(1)
+        await asyncio.sleep(0.15)
+        return LIST
+    monkeypatch.setattr(F, "PROVIDERS", {"hutchens_NC": slow})
+    F.reset_caches()
+
+    async def go():
+        out = []
+        for _ in range(3):                      # three rows, each cut off by the row deadline
+            try:
+                await asyncio.wait_for(F.verify(_row(), None, today=TODAY), timeout=0.03)
+            except asyncio.TimeoutError:
+                out.append("row timed out")
+        await asyncio.sleep(0.2)
+        out.append((await F.verify(_row(), None, today=TODAY)).verdict)
+        return out
+    assert asyncio.run(go()) == ["row timed out"] * 3 + ["confirmed"]
+    assert len(reads) == 1
+
+
+def test_a_row_that_waits_out_its_patience_answers_list_loading_which_is_transient(monkeypatch):
+    async def slow():
+        await asyncio.sleep(0.2)
+        return LIST
+    monkeypatch.setattr(F, "PROVIDERS", {"hutchens_NC": slow})
+    monkeypatch.setattr(F, "LIST_WAIT_S", 0.02)
+    F.reset_caches()
+
+    async def go():
+        first = await F.verify(_row(), None, today=TODAY)
+        await asyncio.sleep(0.25)
+        return first, await F.verify(_row(), None, today=TODAY)
+    first, later = asyncio.run(go())
+    assert first.verdict == "unconfirmed" and first.evidence["reason"] == "list_loading"
+    assert "list_loading" in F.TRANSIENT_REASONS and later.verdict == "confirmed"
+
+
+def test_a_refused_read_is_remembered_and_not_asked_again_this_run(monkeypatch):
+    asked = _brock(monkeypatch, [_brock_page("NC", 1, 4, 9), RuntimeError("HTTP 429")] + ["x"] * 9)
+    monkeypatch.setattr(F, "PROVIDERS", {})
+    F.reset_caches()
+
+    async def go():
+        return [await F.verify(_row(source="law_firms.brock_scott"), None, today=TODAY) for _ in range(4)]
+    got = asyncio.run(go())
+    assert {(r.verdict, r.evidence["reason"]) for r in got} == {("unconfirmed", "list_unreadable")}
+    assert len(asked) == 2                                  # page 1, the refused page 2, nothing after
+
+
+def test_brock_a_row_read_twice_makes_the_list_unreadable_never_a_removed_sale(monkeypatch):
+    # 6 sales; one was added while reading, so page 2 repeats sale 4 and sale 6 is never seen,
+    # and the row count still reaches the total
+    _brock(monkeypatch, [_brock_page("NC", 1, 4, 6), _brock_page("NC", 4, 2, 6)])
+    with pytest.raises(RuntimeError, match="read twice"):
+        asyncio.run(F._brock_scott("NC"))
+    _brock(monkeypatch, [_brock_page("NC", 1, 4, 6), _brock_page("NC", 4, 2, 6)])
+    monkeypatch.setattr(F, "PROVIDERS", {})
+    F.reset_caches()
+    r = _run(_row(source="law_firms.brock_scott", case_number="26SP000006-110",
+                  street_address="6 Sample St", sale_date="2027-01-04T00:00:00"))
+    assert r.verdict == "unconfirmed" and r.evidence["reason"] == "list_unreadable"
+
+
+def test_the_same_case_number_in_another_county_is_not_this_rows_sale(monkeypatch):
+    _brock(monkeypatch, [_brock_page("NC", 1, 6, 6)])       # every listing is in Burke
+    monkeypatch.setattr(F, "PROVIDERS", {})
+    F.reset_caches()
+    wake = _row(source="law_firms.brock_scott", county="Wake", case_number="26SP000003-110",
+                street_address="3 Sample St", sale_date="2027-01-04T00:00:00")
+    r = _run(wake)
+    assert r.verdict == "unconfirmed" and r.evidence["reason"] == "case_listed_in_another_county"
+    F.reset_caches()
+    _brock(monkeypatch, [_brock_page("NC", 1, 6, 6)])
+    burke = dict(wake, county="Burke County")               # the county's name with its suffix
+    assert _run(burke).verdict == "confirmed"
