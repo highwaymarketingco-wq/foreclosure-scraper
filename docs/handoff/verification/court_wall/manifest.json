@@ -3,17 +3,17 @@
  "counts": {
   "confirmed": 0,
   "refuted": 0,
-  "rows": 14568,
+  "rows": 14618,
   "stale": 0,
   "unconfirmed": 0,
-  "wall": 14568
+  "wall": 14618
  },
- "generated_at": "2026-12-24T05:48:36Z",
+ "generated_at": "2026-12-24T06:28:34Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-24T05:48:35Z",
+  "at": "2026-12-24T06:28:32Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 50,
@@ -25,13 +25,14 @@
    },
    "requests": {
     "devsvcs.gastonianc.gov": 216,
-    "gis.buncombecounty.org": 52,
+    "gis.buncombecounty.org": 121,
     "gis.cityofaikensc.gov": 8,
     "gis.gastoncountync.gov": 50,
-    "gis.lincolncountync.gov": 1,
+    "gis.lincolncountync.gov": 13,
     "gis.sumter-sc.com": 6,
     "gisweb.hendersoncountync.gov": 1,
-    "portal-nc.tylertech.cloud": 28,
+    "portal-nc.tylertech.cloud": 30,
+    "registerofdeeds.buncombenc.gov": 21,
     "roster:74.218.167.200": 1,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
@@ -45,16 +46,15 @@
     "roster:morgantonpdnc.policetocitizen.com": 1,
     "roster:oconee-so-sc.zuercherportal.com": 1,
     "roster:onlineservices.cabarruscounty.us": 1,
-    "roster:pasquotank-911-nc.zuercherportal.com": 1,
     "roster:pickens-so-sc.zuercherportal.com": 1,
     "roster:rowancountync.policetocitizen.com": 1,
     "roster:union-so-sc.zuercherportal.com": 1,
-    "roster:wakeso.policetocitizen.com": 1,
-    "services.nconemap.gov": 36,
+    "services.nconemap.gov": 23,
     "services1.arcgis.com": 64,
+    "services9.arcgis.com": 1,
     "tax.buncombenc.gov": 1,
-    "vt.ncsbe.gov": 3,
-    "www.courtlistener.com": 53,
+    "vt.ncsbe.gov": 42,
+    "www.courtlistener.com": 74,
     "www.greenwoodsc.gov": 44
    }
   },
@@ -62,33 +62,33 @@
    "checked": 50,
    "wall": 50
   },
-  "seconds": 1526,
+  "seconds": 1755,
   "selection": {
    "applies": 9738,
-   "band_2": 1563,
-   "due_new": 1563,
-   "not_due_ttl": 8175
+   "band_2": 1513,
+   "due_new": 1513,
+   "not_due_ttl": 8225
   },
   "source": null,
   "tier": null
  },
- "rows": 14568,
+ "rows": 14618,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 5422298,
+   "bytes": 5440158,
    "file": "000.json",
-   "rows": 7179,
-   "sha256": "af8c1f661d1aaee64e75dc93fd7909217ecc1840fd9c18dee993480c25d7768f"
+   "rows": 7203,
+   "sha256": "eb0656c13dd01191ee7f2eec4d280dde8f50c6c4b48ceebc95266700f062f994"
   },
   {
    "bucket": 1,
-   "bytes": 5577473,
+   "bytes": 5596823,
    "file": "001.json",
-   "rows": 7389,
-   "sha256": "0eb654ab5570484be9219513cd9ddc06ce43e2141c2d318d092a055469a2a20c"
+   "rows": 7415,
+   "sha256": "196526cb11f1e01dde3b42bd2a48efd42141309fb1ca07adb83e36a19fa46c04"
   }
  ],
  "signal": "court_wall",
