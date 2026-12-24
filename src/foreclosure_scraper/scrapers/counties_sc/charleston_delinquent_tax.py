@@ -49,7 +49,7 @@ from __future__ import annotations
 
 import io
 import re
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Iterable
 from urllib.parse import urljoin
 
@@ -231,6 +231,23 @@ def _parse_sale_date(text: str) -> datetime | None:
         return None
 
 
+#: A list whose header sale date is this many days in the past is last cycle's list, still posted.
+PRIOR_CYCLE_AFTER_DAYS = 60
+
+
+def is_prior_cycle_list(sale_date: datetime | None, now: datetime | None = None) -> bool:
+    """True when the PDF's own header sale date is more than PRIOR_CYCLE_AFTER_DAYS behind `now`.
+
+    The county leaves the listing PDF up all year. Read in Aug-Oct 2026 it still carried the
+    header "December 8, 2025", so 1,757 rows were stamped with a sale that had already happened
+    as if it were coming, and 977 of them kept that date after this cycle's list (sale
+    2026-11-09) merged in (found 2026-12-23). The date is still recorded, since it is what the
+    file says; this flag is what tells a reader it is not an upcoming sale."""
+    if sale_date is None:
+        return False
+    return (now or datetime.utcnow()) - sale_date > timedelta(days=PRIOR_CYCLE_AFTER_DAYS)
+
+
 def _cell(row: list, idx: int | None) -> str | None:
     if idx is None or idx >= len(row):
         return None
@@ -339,6 +356,7 @@ def parse_listing_pdf(data: bytes, source_url: str) -> list[Listing]:
                             # Row-level data is dateless; True unless a header
                             # sale date was parsed for the file.
                             "dateless": sale_date is None,
+                            "prior_cycle_list": is_prior_cycle_list(sale_date),
                             "sale_date": sale_date.date().isoformat() if sale_date else None,
                             "list_pdf": source_url,
                         }},
