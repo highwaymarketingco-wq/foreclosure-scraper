@@ -164,7 +164,8 @@ def main() -> int:
     # start still streamed the whole board (VM1, 2026-12-24: "nothing to do." 817 times).
     from foreclosure_scraper.patch_identity import mark_idle, resting
     idle_marker = REPO / "logs" / "backfill_mecklenburg_code_enforcement.idle"
-    if not args.dry_run and args.rest_hours > 0 and resting(idle_marker, args.rest_hours):
+    if (not args.dry_run and not args.limit and args.rest_hours > 0
+            and resting(idle_marker, args.rest_hours)):
         print(f"resting: the last pass found nothing to do ({idle_marker.name})")
         return 0
 
@@ -235,7 +236,8 @@ def main() -> int:
         return 0
     if not candidates:
         print("\nnothing to do.")
-        mark_idle(idle_marker, idle=True)
+        if not args.limit:          # a partial scan says nothing about the backlog
+            mark_idle(idle_marker, idle=True)
         return 0
     mark_idle(idle_marker, idle=False)
 

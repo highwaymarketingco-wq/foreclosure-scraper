@@ -33,7 +33,8 @@ fi
 REST_HOURS="${GASTON_ROD_REST_HOURS:-24}"
 if [ -f "$LOG" ] && tail -n 3 "$LOG" | grep -q "targets this run: 0 "; then
   now=$(date +%s)
-  mt=$(stat -f %m "$LOG" 2>/dev/null || stat -c %Y "$LOG" 2>/dev/null || echo 0)
+  # GNU form first: GNU stat reads "-f %m" as a filesystem query and prints a block of text
+  mt=$(stat -c %Y "$LOG" 2>/dev/null || stat -f %m "$LOG" 2>/dev/null || echo 0)
   if [ $((now - mt)) -lt $((REST_HOURS * 3600)) ]; then
     exit 0
   fi

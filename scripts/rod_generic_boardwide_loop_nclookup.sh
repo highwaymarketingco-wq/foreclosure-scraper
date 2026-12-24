@@ -37,7 +37,10 @@ while :; do
   [ -e "$STOP" ] && { echo "$(date) stop file" >> "$LOG"; break; }
   [ "$(date +%s)" -ge "$EXPIRY" ] && { echo "$(date) expired" >> "$LOG"; break; }
   any_ok=0
+  n_fam=0
+  n_checkpoint=0
   for f in $FAMILIES; do
+    n_fam=$((n_fam + 1))
     [ -e "$STOP" ] && break
     echo "$(date) --- $f ---" >> "$LOG"
     DRYRUN=""
@@ -47,18 +50,21 @@ while :; do
     if [ $rc -eq 0 ]; then
       any_ok=1
     else
+      # the CLI's own last line says why; count the checkpoint refusals of THIS round only
+      tail -n 1 "$LOG" | grep -q "hit checkpoint" && n_checkpoint=$((n_checkpoint + 1))
       echo "$(date) $f refused (exit $rc)" >> "$LOG"
     fi
   done
   [ -e "$STOP" ] && { echo "$(date) stop file" >> "$LOG"; break; }
-  # Every family refused: each is benched, cooling down, or stopped at a lookup checkpoint
+  # Every family refused. A family that is benched or cooling down clears by itself, so the
+  # loop waits; only when EVERY family is stopped at a lookup checkpoint does it exit:
   # that asks for a hand-check (--clear-checkpoint, run by whoever did the check). A checkpoint
   # never clears by waiting, so asking again every 5 minutes only repeats the refusal (Mac,
   # 2026-12-24: both loops refused at stop_5000 around the clock). Exit; restart the loop by
   # hand once the checkpoint is cleared.
   if [ $any_ok -eq 0 ]; then
-    if tail -n 12 "$LOG" | grep -q "hit checkpoint"; then
-      echo "$(date) every family refused and a checkpoint is waiting for review, exiting" >> "$LOG"
+    if [ "$n_fam" -gt 0 ] && [ "$n_checkpoint" -eq "$n_fam" ]; then
+      echo "$(date) every family is stopped at a checkpoint waiting for review, exiting" >> "$LOG"
       break
     fi
     echo "$(date) every family refused this round, pausing" >> "$LOG"; sleep 300
