@@ -8,12 +8,12 @@
   "unconfirmed": 43,
   "wall": 0
  },
- "generated_at": "2026-12-24T17:11:16Z",
+ "generated_at": "2026-12-24T17:46:44Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-24T17:11:15Z",
+  "at": "2026-12-24T17:46:42Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 50,
@@ -21,44 +21,38 @@
   "requests": {
    "errors": {},
    "requests": {
-    "devsvcs.gastonianc.gov": 7,
-    "gis.buncombecounty.org": 50,
-    "gis.charlottenc.gov": 52,
+    "gis.buncombecounty.org": 18,
+    "gis.charlottenc.gov": 100,
     "gis.gastoncountync.gov": 50,
-    "gis.rutherfordcountync.gov": 44,
-    "gisweb.hendersoncountync.gov": 27,
-    "maps.lex-co.com": 20,
-    "portal-nc.tylertech.cloud": 34,
-    "rockhillgis.cityofrockhill.com": 3,
-    "roster:union-so-sc.zuercherportal.com": 1,
-    "services3.arcgis.com": 3,
+    "maps.spartanburgcounty.org": 50,
+    "meckgis.mecklenburgcountync.gov": 148,
+    "portal-nc.tylertech.cloud": 35,
+    "services1.arcgis.com": 42,
     "tax.buncombenc.gov": 2,
-    "vt.ncsbe.gov": 87,
-    "williamsburgsc.wthgis.com": 113
+    "vt.ncsbe.gov": 15,
+    "williamsburgsc.wthgis.com": 114,
+    "www.southcarolinaprobate.net": 63
    }
   },
   "result": {
    "checked": 50,
-   "confirmed": 47,
-   "refuted": 2,
-   "unconfirmed": 1
+   "confirmed": 50
   },
-  "seconds": 1045,
+  "seconds": 1390,
   "selection": {
    "applies": 5658,
-   "band_0": 28,
-   "band_1": 960,
+   "band_1": 937,
    "band_2": 123,
    "band_3": 1,
-   "band_4": 1775,
+   "band_4": 1825,
    "band_5": 227,
-   "due_new": 151,
+   "due_new": 123,
    "due_retry": 63,
-   "due_ttl": 2364,
-   "due_version": 536,
-   "not_due_retry": 215,
+   "due_ttl": 2411,
+   "due_version": 516,
+   "not_due_retry": 216,
    "not_due_ttl": 2329,
-   "same_property_queued": 2
+   "same_property_queued": 1
   },
   "source": null,
   "tier": null
@@ -69,17 +63,17 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 6731974,
+   "bytes": 6734981,
    "file": "000.json",
    "rows": 5885,
-   "sha256": "baad37ccf9a40fcb138b6580090445bcc4912992708dc7a02e5bbcd7041c92d8"
+   "sha256": "9b618e5777a629d8cc5badcc5554bdeedbf592dfcd4746c2877624d7d0d99c7f"
   },
   {
    "bucket": 1,
-   "bytes": 7034180,
+   "bytes": 7036829,
    "file": "001.json",
    "rows": 6133,
-   "sha256": "9a6a1cb87283c17c91e90b7f985440e7b16e3e494973d14c5761be75973c2df7"
+   "sha256": "ea7dfe24f245132f7a6f24f506fb2935b348e0dbb8c6a4bf38d9042fc2816301"
   }
  ],
  "signal": "code_enforcement",

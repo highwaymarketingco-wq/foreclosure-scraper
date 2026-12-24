@@ -8,12 +8,12 @@
   "unconfirmed": 1396,
   "wall": 0
  },
- "generated_at": "2026-12-24T17:11:37Z",
+ "generated_at": "2026-12-24T17:47:06Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-24T17:11:37Z",
+  "at": "2026-12-24T17:47:06Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 50,
@@ -21,28 +21,32 @@
   "requests": {
    "errors": {},
    "requests": {
-    "devsvcs.gastonianc.gov": 7,
-    "gis.buncombecounty.org": 50,
-    "gis.charlottenc.gov": 52,
+    "gis.buncombecounty.org": 18,
+    "gis.charlottenc.gov": 100,
     "gis.gastoncountync.gov": 50,
-    "gis.rutherfordcountync.gov": 44,
-    "gisweb.hendersoncountync.gov": 27,
-    "maps.lex-co.com": 20,
-    "portal-nc.tylertech.cloud": 34,
-    "rockhillgis.cityofrockhill.com": 3,
-    "roster:union-so-sc.zuercherportal.com": 1,
-    "services3.arcgis.com": 3,
+    "maps.spartanburgcounty.org": 50,
+    "meckgis.mecklenburgcountync.gov": 148,
+    "portal-nc.tylertech.cloud": 35,
+    "services1.arcgis.com": 42,
     "tax.buncombenc.gov": 2,
-    "vt.ncsbe.gov": 87,
-    "williamsburgsc.wthgis.com": 113
+    "vt.ncsbe.gov": 15,
+    "williamsburgsc.wthgis.com": 114,
+    "www.southcarolinaprobate.net": 63
    }
   },
-  "result": {},
-  "seconds": 1045,
+  "result": {
+   "checked": 21,
+   "confirmed": 11,
+   "stale": 10
+  },
+  "seconds": 1390,
   "selection": {
    "applies": 2592,
+   "band_4": 11,
+   "band_5": 10,
+   "due_ttl": 21,
    "not_due_retry": 1163,
-   "not_due_ttl": 1429
+   "not_due_ttl": 1408
   },
   "source": null,
   "tier": null
@@ -53,10 +57,10 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 3693615,
+   "bytes": 3696137,
    "file": "000.json",
    "rows": 2827,
-   "sha256": "163d2575d4fbe2a53ef1e39c30356bbbc3b2ef26eaa4e826d9228b8a4a79d0a5"
+   "sha256": "896bba8f3b8072a6024121e3009bd7e921f82e760fa71d89fda2407f537fa4b2"
   }
  ],
  "signal": "probate_heir",

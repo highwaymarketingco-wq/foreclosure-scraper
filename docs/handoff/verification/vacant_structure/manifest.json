@@ -8,12 +8,12 @@
   "unconfirmed": 19,
   "wall": 0
  },
- "generated_at": "2026-12-24T17:11:21Z",
+ "generated_at": "2026-12-24T17:46:50Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-24T17:11:21Z",
+  "at": "2026-12-24T17:46:50Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 50,
@@ -21,28 +21,33 @@
   "requests": {
    "errors": {},
    "requests": {
-    "devsvcs.gastonianc.gov": 7,
-    "gis.buncombecounty.org": 50,
-    "gis.charlottenc.gov": 52,
+    "gis.buncombecounty.org": 18,
+    "gis.charlottenc.gov": 100,
     "gis.gastoncountync.gov": 50,
-    "gis.rutherfordcountync.gov": 44,
-    "gisweb.hendersoncountync.gov": 27,
-    "maps.lex-co.com": 20,
-    "portal-nc.tylertech.cloud": 34,
-    "rockhillgis.cityofrockhill.com": 3,
-    "roster:union-so-sc.zuercherportal.com": 1,
-    "services3.arcgis.com": 3,
+    "maps.spartanburgcounty.org": 50,
+    "meckgis.mecklenburgcountync.gov": 148,
+    "portal-nc.tylertech.cloud": 35,
+    "services1.arcgis.com": 42,
     "tax.buncombenc.gov": 2,
-    "vt.ncsbe.gov": 87,
-    "williamsburgsc.wthgis.com": 113
+    "vt.ncsbe.gov": 15,
+    "williamsburgsc.wthgis.com": 114,
+    "www.southcarolinaprobate.net": 63
    }
   },
-  "result": {},
-  "seconds": 1045,
+  "result": {
+   "checked": 50,
+   "confirmed": 39,
+   "stale": 11
+  },
+  "seconds": 1390,
   "selection": {
    "applies": 1745,
+   "band_1": 5,
+   "band_4": 36,
+   "band_5": 9,
+   "due_ttl": 50,
    "not_due_retry": 29,
-   "not_due_ttl": 1716
+   "not_due_ttl": 1666
   },
   "source": null,
   "tier": null
@@ -53,10 +58,10 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 1648621,
+   "bytes": 1654657,
    "file": "000.json",
    "rows": 1745,
-   "sha256": "b805b7c57dee26695e31b0636df8f0843deb443f066d19cef3445d13127faa5a"
+   "sha256": "d56e921335d2f673d0c23037e5e87ec68e841dbb9863b4bc2657b4dc683e2afe"
   }
  ],
  "signal": "vacant_structure",

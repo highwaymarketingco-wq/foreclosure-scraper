@@ -8,12 +8,12 @@
   "unconfirmed": 76,
   "wall": 0
  },
- "generated_at": "2026-12-24T17:11:27Z",
+ "generated_at": "2026-12-24T17:46:56Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-24T17:11:27Z",
+  "at": "2026-12-24T17:46:56Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 50,
@@ -21,27 +21,24 @@
   "requests": {
    "errors": {},
    "requests": {
-    "devsvcs.gastonianc.gov": 7,
-    "gis.buncombecounty.org": 50,
-    "gis.charlottenc.gov": 52,
+    "gis.buncombecounty.org": 18,
+    "gis.charlottenc.gov": 100,
     "gis.gastoncountync.gov": 50,
-    "gis.rutherfordcountync.gov": 44,
-    "gisweb.hendersoncountync.gov": 27,
-    "maps.lex-co.com": 20,
-    "portal-nc.tylertech.cloud": 34,
-    "rockhillgis.cityofrockhill.com": 3,
-    "roster:union-so-sc.zuercherportal.com": 1,
-    "services3.arcgis.com": 3,
+    "maps.spartanburgcounty.org": 50,
+    "meckgis.mecklenburgcountync.gov": 148,
+    "portal-nc.tylertech.cloud": 35,
+    "services1.arcgis.com": 42,
     "tax.buncombenc.gov": 2,
-    "vt.ncsbe.gov": 87,
-    "williamsburgsc.wthgis.com": 113
+    "vt.ncsbe.gov": 15,
+    "williamsburgsc.wthgis.com": 114,
+    "www.southcarolinaprobate.net": 63
    }
   },
   "result": {
    "checked": 2,
    "unconfirmed": 2
   },
-  "seconds": 1045,
+  "seconds": 1390,
   "selection": {
    "applies": 575,
    "band_2": 2,
@@ -61,7 +58,7 @@
    "bytes": 755735,
    "file": "000.json",
    "rows": 577,
-   "sha256": "79cf333a92987220e6362dc51602aed02376ad59b41185431905c7ed20a51e9e"
+   "sha256": "dffea863888deca517968efada462c6728a685ac4eb896c71f37b838e3ea3c9b"
   }
  ],
  "signal": "foreclosure_sale_list",

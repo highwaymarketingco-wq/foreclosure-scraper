@@ -3,17 +3,17 @@
  "counts": {
   "confirmed": 0,
   "refuted": 0,
-  "rows": 40460,
+  "rows": 40510,
   "stale": 0,
   "unconfirmed": 0,
-  "wall": 40460
+  "wall": 40510
  },
- "generated_at": "2026-12-24T17:11:33Z",
+ "generated_at": "2026-12-24T17:47:01Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-24T17:11:31Z",
+  "at": "2026-12-24T17:46:58Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 50,
@@ -21,95 +21,92 @@
   "requests": {
    "errors": {},
    "requests": {
-    "devsvcs.gastonianc.gov": 7,
-    "gis.buncombecounty.org": 50,
-    "gis.charlottenc.gov": 52,
+    "gis.buncombecounty.org": 18,
+    "gis.charlottenc.gov": 100,
     "gis.gastoncountync.gov": 50,
-    "gis.rutherfordcountync.gov": 44,
-    "gisweb.hendersoncountync.gov": 27,
-    "maps.lex-co.com": 20,
-    "portal-nc.tylertech.cloud": 34,
-    "rockhillgis.cityofrockhill.com": 3,
-    "roster:union-so-sc.zuercherportal.com": 1,
-    "services3.arcgis.com": 3,
+    "maps.spartanburgcounty.org": 50,
+    "meckgis.mecklenburgcountync.gov": 148,
+    "portal-nc.tylertech.cloud": 35,
+    "services1.arcgis.com": 42,
     "tax.buncombenc.gov": 2,
-    "vt.ncsbe.gov": 87,
-    "williamsburgsc.wthgis.com": 113
+    "vt.ncsbe.gov": 15,
+    "williamsburgsc.wthgis.com": 114,
+    "www.southcarolinaprobate.net": 63
    }
   },
   "result": {
    "checked": 50,
    "wall": 50
   },
-  "seconds": 1045,
+  "seconds": 1390,
   "selection": {
    "applies": 66498,
-   "band_2": 25520,
-   "due_new": 25520,
-   "not_due_ttl": 40978
+   "band_2": 25470,
+   "due_new": 25470,
+   "not_due_ttl": 41028
   },
   "source": null,
   "tier": null
  },
- "rows": 40460,
+ "rows": 40510,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 4647833,
+   "bytes": 4651432,
    "file": "000.json",
-   "rows": 5190,
-   "sha256": "b0fc3c3ba8e9da2ca761e056591b787893808412853ea8a9d60d4e59ab002a3f"
+   "rows": 5194,
+   "sha256": "92d7f7c6b498847f4d5688a3fe07324a3c75905f81bc6a3f3b0cfb1e5d8fa55a"
   },
   {
    "bucket": 1,
-   "bytes": 4503071,
+   "bytes": 4510951,
    "file": "001.json",
-   "rows": 5029,
-   "sha256": "3b868d67d93e5bcbad1256bb1063229e31f417d4646c099439ee27e182989286"
+   "rows": 5038,
+   "sha256": "0606ae5336ab8c786901ac886dcb3067035a5c4aa84091131b9d378ee778c7dd"
   },
   {
    "bucket": 2,
-   "bytes": 4402130,
+   "bytes": 4409106,
    "file": "002.json",
-   "rows": 4914,
-   "sha256": "ca91ddffc46dcf0a5042be654ee0224b80c87ddd4917dc8374f3cbc46a991521"
+   "rows": 4922,
+   "sha256": "00c48187dfe020194b9023435e255525b5d36aed838a254b1273688265812ebe"
   },
   {
    "bucket": 3,
-   "bytes": 4495908,
+   "bytes": 4501184,
    "file": "003.json",
-   "rows": 5022,
-   "sha256": "b9fd974b6b7ff41ab18186f526e3fe4a31c709d657a9f5224e389721cd7bb0b4"
+   "rows": 5028,
+   "sha256": "5d3e1ffb7039755ff8754eaedc1dc009b3c37f57bb5870809ee220c443dca950"
   },
   {
    "bucket": 4,
-   "bytes": 4533985,
+   "bytes": 4537687,
    "file": "004.json",
-   "rows": 5065,
-   "sha256": "d943f66482e41ee35fe6ee3a2cd2200be7075c5349203ed9fd62158ff02ad1af"
+   "rows": 5069,
+   "sha256": "3e33b405b43c46f0390915f97e0ae86d5b74041a8f127d6cce5fb99a2147fdaa"
   },
   {
    "bucket": 5,
-   "bytes": 4579299,
+   "bytes": 4584462,
    "file": "005.json",
-   "rows": 5115,
-   "sha256": "d44934df7e606b4eb88ada839670921a123817b39f425146afb032059d779eb8"
+   "rows": 5121,
+   "sha256": "7fdef7102a77a99cef7a8404f4f0b59d3fb696e49f333e91d10a2d459f741fc9"
   },
   {
    "bucket": 6,
-   "bytes": 4486995,
+   "bytes": 4490393,
    "file": "006.json",
-   "rows": 5014,
-   "sha256": "b98e054c56ef5301e9cd6e22fbc126792179d27900649ceb7a71ed2eaccc9e20"
+   "rows": 5018,
+   "sha256": "6a73e30e9d3cdbf8028586bf808e72989a3b80ed9ae44a0fd0fa6a559c5d716b"
   },
   {
    "bucket": 7,
-   "bytes": 4581325,
+   "bytes": 4589334,
    "file": "007.json",
-   "rows": 5111,
-   "sha256": "93ea9f4090703288b8dd52b2ac7fe0d56bf76669cf3f560be682c2cbd724bc57"
+   "rows": 5120,
+   "sha256": "b79dabc9634cd4d375fe22464f33f052923f0e25981fdcae2ed5157c0d8b70de"
   }
  ],
  "signal": "lien_registry_wall",

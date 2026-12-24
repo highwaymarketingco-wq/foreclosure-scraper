@@ -1,19 +1,19 @@
 {
  "buckets": 1,
  "counts": {
-  "confirmed": 4397,
+  "confirmed": 4447,
   "refuted": 36,
-  "rows": 4500,
+  "rows": 4550,
   "stale": 67,
   "unconfirmed": 0,
   "wall": 0
  },
- "generated_at": "2026-12-24T17:11:37Z",
+ "generated_at": "2026-12-24T17:47:06Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-24T17:11:37Z",
+  "at": "2026-12-24T17:47:06Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 50,
@@ -21,46 +21,43 @@
   "requests": {
    "errors": {},
    "requests": {
-    "devsvcs.gastonianc.gov": 7,
-    "gis.buncombecounty.org": 50,
-    "gis.charlottenc.gov": 52,
+    "gis.buncombecounty.org": 18,
+    "gis.charlottenc.gov": 100,
     "gis.gastoncountync.gov": 50,
-    "gis.rutherfordcountync.gov": 44,
-    "gisweb.hendersoncountync.gov": 27,
-    "maps.lex-co.com": 20,
-    "portal-nc.tylertech.cloud": 34,
-    "rockhillgis.cityofrockhill.com": 3,
-    "roster:union-so-sc.zuercherportal.com": 1,
-    "services3.arcgis.com": 3,
+    "maps.spartanburgcounty.org": 50,
+    "meckgis.mecklenburgcountync.gov": 148,
+    "portal-nc.tylertech.cloud": 35,
+    "services1.arcgis.com": 42,
     "tax.buncombenc.gov": 2,
-    "vt.ncsbe.gov": 87,
-    "williamsburgsc.wthgis.com": 113
+    "vt.ncsbe.gov": 15,
+    "williamsburgsc.wthgis.com": 114,
+    "www.southcarolinaprobate.net": 63
    }
   },
   "result": {
    "checked": 50,
    "confirmed": 50
   },
-  "seconds": 1045,
+  "seconds": 1390,
   "selection": {
    "applies": 37364,
-   "band_2": 32909,
-   "due_new": 32909,
-   "not_due_ttl": 4455
+   "band_2": 32859,
+   "due_new": 32859,
+   "not_due_ttl": 4505
   },
   "source": null,
   "tier": null
  },
- "rows": 4500,
+ "rows": 4550,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 3639857,
+   "bytes": 3679640,
    "file": "000.json",
-   "rows": 4500,
-   "sha256": "b7e0086345da33fb18f6aad7d880f6a256a9069c2da527671fea7ff737527ec3"
+   "rows": 4550,
+   "sha256": "dbdd0f0d6e557201870af7ff3fb36c19aa8a4f30b51d53aed103494f4de57ace"
   }
  ],
  "signal": "vacant_lot",
