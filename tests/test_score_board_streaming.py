@@ -268,3 +268,11 @@ def test_the_price_cut_hold_does_not_protect_a_row_marked_not_a_lead():
         == "would lose a price-cut signal this pass cannot compute"
     new = {"tier": "COLD", "signals": [], "held_signals": ["not_a_lead: listed for sale, not a lead source"]}
     assert sbs.held_reason(old, new, {}, date(2026, 12, 23)) is None
+
+
+def test_heir_estate_parcels_are_left_out_unless_included():
+    heir = "counties_nc.nc_heir_estate_parcels"
+    assert sbs.excluded_sources() == frozenset({heir})
+    assert sbs.excluded_sources(exclude=["x"]) == frozenset({heir, "x"})
+    assert sbs.excluded_sources(include=[heir]) == frozenset()
+    assert sbs.excluded_sources(exclude=[heir], include=[heir]) == frozenset({heir})    # an explicit exclude wins

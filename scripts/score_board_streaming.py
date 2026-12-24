@@ -281,6 +281,17 @@ def group_key(state, county, parcel):
     return None
 
 
+#: OWNER DECISION 2026-12-24: heir-estate parcels stay as they are (WARM). A scoring pass leaves
+#: this source's rows, and the other rows on their parcels, untouched unless --include-source
+#: names the source; nobody has to remember an --exclude-source flag.
+DEFAULT_EXCLUDED_SOURCES = ("counties_nc.nc_heir_estate_parcels",)
+
+
+def excluded_sources(exclude=(), include=()) -> frozenset:
+    """The sources a pass leaves out: the defaults not named by --include-source, plus --exclude-source."""
+    return frozenset(set(DEFAULT_EXCLUDED_SOURCES) - set(include)) | frozenset(exclude)
+
+
 def plan(conn, min_addresses: int = 4, exclude_sources=(), skip_scored_on: str | None = None):
     """(groups: list of id lists, key_of: id -> dedupe key, rows_per_key, suspicious keys).
     skip_scored_on: leave out every group whose rows all carry this scored-on date (a resumed
@@ -423,6 +434,8 @@ def main(argv=None) -> int:
                     help="with --stop-at-minute: sleep from that minute until this one of the next hour, then go on")
     ap.add_argument("--min-free-gb", type=float, default=0.0, help="stop before a batch if the database's disk has less free")
     ap.add_argument("--exclude-source", action="append", default=[], help="leave rows of this source out (repeatable)")
+    ap.add_argument("--include-source", action="append", default=[],
+                    help="score a source that is left out by default (" + ", ".join(DEFAULT_EXCLUDED_SOURCES) + "); repeatable")
     args = ap.parse_args(argv)
     # The ledger is named explicitly, never found relative to the scorer's own code: on
     # 2026-12-23 a run from a git worktree read that worktree's 2-day-old copy and gave 713
@@ -449,13 +462,15 @@ def main(argv=None) -> int:
             print("REFUSED: this ledger is more than a day behind the newest verdict already on the board. "
                   "Point --ledger-dir at the current ledger, or pass --allow-stale-ledger.")
             return 2
-    groups, key_of, per_key, suspicious = plan(conn, exclude_sources=frozenset(args.exclude_source),
+    left_out = excluded_sources(args.exclude_source, args.include_source)
+    groups, key_of, per_key, suspicious = plan(conn, exclude_sources=left_out,
                                                skip_scored_on=today.isoformat() if args.resume else None)
     if args.resume:
         print(f"left out by --resume (every row on the parcel already carries today's scored-on date): "
               f"{plan.already_scored:,} rows")
-    if args.exclude_source:
-        print(f"left out by --exclude-source (with the other rows on their parcels): {plan.excluded_rows:,} rows")
+    if left_out:
+        print(f"left out by source ({', '.join(sorted(left_out))}; with the other rows on their parcels): "
+              f"{plan.excluded_rows:,} rows")
     total_rows = sum(len(g) for g in groups)
     t_plan = time.time() - t0
     print(f"plan: {total_rows:,} rows in {len(groups):,} parcel groups ({sum(1 for g in groups if len(g) > 1):,} with more "
