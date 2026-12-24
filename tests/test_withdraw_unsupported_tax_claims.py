@@ -71,3 +71,18 @@ def test_signal_stack_loses_only_unscored_tax_signals():
     assert w.signal_stack_without_tax({"count": 1, "signals": ["tax_lien"], "categories": ["FINANCIAL"]}, {"signals": []}) == {
         "count": 0, "signals": [], "categories": []}
     assert w.signal_stack_without_tax(None, {}) is None
+
+
+def test_checkable_row_is_kept_until_the_county_answers():
+    raw = {"lrcpwa": {"reid": "12345"}}
+    assert w.decide_shell("tax_lien", None, raw, "Madison")[0] == "keep"
+    assert w.decide_shell("tax_lien", None, raw, "Guilford")[0] == "withdraw"       # no parcel-number lookup there
+    assert w.decide_shell("tax_lien", None, raw, "Madison", "unconfirmed")[0] == "withdraw"
+    assert w.decide_shell("tax_lien", None, raw, "Madison", "stale") == ("withdraw", "county site shows it paid")
+
+
+def test_ledger_verdict_newer_than_the_row_stamps():
+    assert w.decide_shell("tax_lien", None, {}, "Madison", "confirmed")[0] == "keep"
+    old = {"verification": [_check("confirmed")]}
+    assert w.decide_shell("tax_lien", None, old, "Madison", "stale")[0] == "withdraw"
+    assert w.decide_shell("tax_lien", None, old, "Madison", "unconfirmed")[0] == "keep"

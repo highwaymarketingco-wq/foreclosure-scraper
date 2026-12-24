@@ -13,7 +13,8 @@ Two kinds of row are read, nothing else:
   cloud-roll shells   source nc_ptscloud_delinquent_tax, a tax-family type, no roll block and no
                       parcel number. Withdrawn ONLY when nothing supports the claim:
                         kept   a tax balance on the row
-                        kept   the county site confirmed it (latest decisive tax check)
+                        kept   the county site confirmed it (the row's latest decisive tax check, or the ledger)
+                        kept   it can still be checked: a county parcel number in its lrcpwa block
                         kept   the roll flagged a tax foreclosure (tax_sale_status)
                         kept   a year record on the row (tax_aging_surfaced / two_year_delinquent)
                         withdrawn  the county site shows it paid (latest decisive check stale/refuted)
@@ -27,7 +28,7 @@ replay one machine's set on another; each row is still judged on its own content
 
   scripts/withdraw_unsupported_tax_claims.py [--registry-ids FILE] [--ids FILE] [--ids-out FILE] [--apply]
   scripts/withdraw_unsupported_tax_claims.py --ids FILE --signal-stack [--apply]     (after the score write)
-  scripts/withdraw_unsupported_tax_claims.py --restore UNDO.jsonl [--apply]
+  scripts/withdraw_unsupported_tax_claims.py --restore UNDO.jsonl [--ids FILE] [--apply]
 """
 from __future__ import annotations
 
@@ -64,8 +65,14 @@ def latest_decisive_tax_check(raw: dict) -> tuple[str, str] | None:
     return best
 
 
-def decide_shell(listing_type: str, parcel_id, raw: dict) -> tuple[str, str]:
-    """('withdraw' | 'keep' | 'skip', why) for one cloud-roll row."""
+#: counties whose cloud-roll check can ask by the county parcel number a row's lrcpwa block holds
+#: (tax_lien_ptscloud.LRC_REID_TENANTS): such a row can still be checked, so it is not withdrawn.
+REID_COUNTIES = frozenset({"henderson", "madison", "hyde"})
+
+
+def decide_shell(listing_type: str, parcel_id, raw: dict, county: str = "", ledger_verdict: str = "") -> tuple[str, str]:
+    """('withdraw' | 'keep' | 'skip', why) for one cloud-roll row. `ledger_verdict`: the tax
+    ledger's latest verdict for the row, which can be newer than the stamps on the row."""
     if listing_type not in TAX_FAMILY:
         return "skip", "not a tax-type row"
     if raw.get(ROLL_BLOCK) or (parcel_id or "").strip():
@@ -74,10 +81,14 @@ def decide_shell(listing_type: str, parcel_id, raw: dict) -> tuple[str, str]:
     if isinstance(owed, dict) and owed.get("balance"):
         return "keep", f"holds a tax balance ({owed.get('basis') or 'no basis stated'})"
     check = latest_decisive_tax_check(raw)
-    if check and check[0] == "confirmed":
-        return "keep", f"county site confirmed it ({check[1][:7]})"
-    if check:
+    if ledger_verdict == "confirmed" or (check and check[0] == "confirmed" and ledger_verdict not in ("stale", "refuted")):
+        return "keep", "county site confirmed it"
+    if check or ledger_verdict in ("stale", "refuted"):
         return "withdraw", "county site shows it paid"
+    lrc = raw.get("lrcpwa")
+    if isinstance(lrc, dict) and str(lrc.get("reid") or "").strip() and str(county or "").strip().lower() in REID_COUNTIES \
+            and not ledger_verdict:
+        return "keep", "can still be checked by its county parcel number"
     if raw.get("tax_sale_status"):
         return "keep", f"roll flagged tax sale status: {raw.get('tax_sale_status')}"
     if raw.get("tax_aging_surfaced") or raw.get("two_year_delinquent"):
@@ -148,6 +159,13 @@ def main(argv=None) -> int:
     from foreclosure_scraper.board_db import DELETE_RAW_FIELD
     today = date.today()
     ro = sqlite3.connect(f"file:{board_db.db_path()}?mode=ro", uri=True)
+    from foreclosure_scraper.verification import ledger as _ledger
+    led = _ledger.Ledger.load("tax_lien", strict=False)
+
+    def ledger_verdict(row: dict) -> str:
+        _k, e = led.find_row(row)
+        return str(((e or {}).get("latest") or {}).get("verdict") or "")
+
     plan, undo, n = {}, [], Counter()
     by = Counter()
 
@@ -163,8 +181,15 @@ def main(argv=None) -> int:
             plan[i] = {"_expect_key": key, "raw": {"signal_stack": ss}}
             undo.append({"id": i, "key": key, "block": "signal_stack", "before": raw.get("signal_stack")})
     elif args.restore:
+        only = _ids(args.ids) if args.ids else None
         for line in open(args.restore):
             u = json.loads(line)
+            if only is not None and u["id"] not in only:
+                continue
+            if u.get("block") == "signal_stack":
+                plan[u["id"]] = {"_expect_key": u["key"], "raw": {"signal_stack": u["before"]}}
+                n["signal_stack put back"] += 1
+                continue
             row = ro.execute("select dedupe_key, doc from listings where id=?", (u["id"],)).fetchone()
             if not row or row[0] != u["key"]:
                 n["left: row gone or re-keyed"] += 1
@@ -201,7 +226,8 @@ def main(argv=None) -> int:
                 act, why = decide_registry(lt, raw) if "liensnc" in str(src) else ("skip", "not a registry-source row")
             else:
                 kind = "cloud roll"
-                act, why = decide_shell(lt, pid, raw)
+                full = dict(d, source=src, county=county, parcel_id=pid)
+                act, why = decide_shell(lt, pid, raw, str(county or ""), ledger_verdict(full))
             if act == "skip":
                 if only is not None or i in reg:
                     n[f"{kind}: skipped: {why}"] += 1
