@@ -114,6 +114,8 @@ ADDRESS_SCOPED_SIGNALS = frozenset({"tax_lien", "code_enforcement", "elderly_dis
 #: suffix of the entry that keeps the answer for a row with no house-numbered address on a parcel
 #: whose key several address-scoped entries claim (Ledger._own_keys)
 _UNADDRESSED = "#unaddressed"
+#: evidence fields that hold a person's name and so never reach the ledger files (scrub_names)
+NAME_EVIDENCE_KEYS = ("owner", "owner_name", "owner_board", "owner_county", "taxpayer", "taxpayer_name")
 
 
 def _entry_address(entry: Any) -> Optional[str]:
@@ -491,6 +493,25 @@ class Ledger:
                 c[v] += 1
         return c
 
+    def scrub_names(self) -> dict:
+        """Remove people's names from this ledger: its files are pushed to a PUBLIC repo. The row
+        summary never keeps owner_name, and an answer's evidence never keeps a name-valued field
+        (NAME_EVIDENCE_KEYS). 2026-12-24: 4,777 tax_lien entries carried a row owner_name (a
+        clean-up script rebuilt their row summary without the sweep's redaction) and 616 avalon_tax
+        answers an evidence 'owner'. Owner MATCH words and initials are not names and stay."""
+        rows = ev = 0
+        for e in self.rows.values():
+            row = e.get("row")
+            if isinstance(row, dict) and row.pop("owner_name", None) is not None:
+                rows += 1
+            for which in ("latest", "superseded"):
+                evd = (e.get(which) or {}).get("evidence") if isinstance(e.get(which), dict) else None
+                if isinstance(evd, dict):
+                    for k in NAME_EVIDENCE_KEYS:
+                        if evd.pop(k, None) is not None:
+                            ev += 1
+        return {"row_owner_names": rows, "evidence_names": ev}
+
     def scrub_notice_text(self) -> dict:
         """Remove foreclosure-notice text from this ledger: it is public, and such text names
         private people (core._NOTICE_TEXT). An entry whose primary key carries it is dropped (the
@@ -541,6 +562,7 @@ class Ledger:
             sd, f = target, target.with_name(f"{target.name}.json")
         if scrub:
             self.scrub_notice_text()
+        self.scrub_names()          # always, even in a pure format change: nothing public keeps a name
         lines: Optional[dict[str, str]] = None
         layout = "file" if target.suffix == ".json" else "shards"
         if not explicit:
@@ -752,6 +774,7 @@ class Ledger:
             entry["case"] = case
         entry.pop("recheck", None)
         entry["row"] = row_summary(row)
+        entry["row"].pop("owner_name", None)        # never stored: see scrub_names()
         if ttl_days is not None:
             entry["ttl_days"] = float(ttl_days)
         entry["governs"] = list(governs)

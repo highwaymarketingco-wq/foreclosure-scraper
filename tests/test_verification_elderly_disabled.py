@@ -134,7 +134,8 @@ def test_owner_name_stays_out_of_the_public_ledger(tmp_path):
     c = case("confirmed_eld")
     led = Ledger.load("elderly_disabled", tmp_path)
     led.record(c["row"], run(c["row"], replay(c)), ttl_days=e.TTL_DAYS, governs=e.GOVERNS)
-    assert any("owner_name" in x["row"] for x in led.rows.values())   # what record() writes
+    assert not any("owner_name" in x["row"] for x in led.rows.values())   # record() never stores it (2026-12-24)
+    next(iter(led.rows.values()))["row"]["owner_name"] = "TESTOWNER, PAT"  # an entry from before that
     assert e.migrate_ledger(led) == 1 and e.migrate_ledger(led) == 0
     assert not any("owner_name" in x["row"] for x in led.rows.values())
     assert [x["latest"]["verdict"] for x in led.rows.values()] == ["confirmed"]

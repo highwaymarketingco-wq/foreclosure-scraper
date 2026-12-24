@@ -306,3 +306,20 @@ def test_a_verdict_taken_back_in_one_copy_is_not_put_back_by_a_merge():
                  ({"keys": ["row:a"], "superseded": dict(old), "recheck": dict(mark)}, {"keys": ["row:a"], "latest": dict(new)})):
         Ledger._merge_entry(b, o)
         assert b["latest"]["verdict"] == "stale"
+
+
+def test_no_name_ever_reaches_the_ledger_files(tmp_path):
+    """The ledger is pushed to a public repo (2026-12-24: 4,777 row owner names and 616 evidence
+    'owner' values were in the tax ledger)."""
+    from foreclosure_scraper.verification import core as _c, ledger as _L
+    led = _L.Ledger("tax_lien")
+    row = {"state": "NC", "county": "Beaufort", "listing_type": "tax_lien", "parcel_id": "123456789",
+           "street_address": "5 Main St", "owner_name": "TESTOWNER, PAT"}
+    e = led.record(row, _c.result("tax_lien", "confirmed", {"owner": "TESTOWNER, PAT", "owner_match": "same"},
+                                  version="v1", verifier="x"), ttl_days=30)
+    assert "owner_name" not in e["row"]
+    e["row"]["owner_name"] = "TESTOWNER, PAT"                  # as a script that bypasses record() would
+    e["superseded"] = {"verdict": "stale", "evidence": {"owner_county": "TESTOWNER, PAT"}}
+    out = led.save(tmp_path / "tax_lien.json")
+    text = "".join(p.read_text() for p in ([out] if out.is_file() else out.glob("*")))
+    assert "TESTOWNER" not in text and "owner_match" in text

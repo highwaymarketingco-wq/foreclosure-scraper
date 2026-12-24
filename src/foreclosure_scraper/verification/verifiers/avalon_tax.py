@@ -265,7 +265,6 @@ async def verify(row: dict, client=None) -> VerificationResult:
     confirmed = total_owed > 0 or advertised or outside_law_firm or len(delinquent_years) > 0
     detail = {
         "parcel_id": parcel_id,
-        "owner": owner_name,
         "total_owed": round(total_owed, 2),
         "delinquent_years": delinquent_years,
         "advertised": advertised,

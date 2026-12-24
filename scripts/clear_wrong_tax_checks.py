@@ -268,6 +268,8 @@ def carry_over(led, ro, stamp: str) -> tuple[Counter, set]:
                 ne.pop("recheck", None)
             ne["keys"] = [new]
             ne["row"] = c.row_summary(d)                # the old entry's summary may be another row's
+            ne["row"].pop("owner_name", None)           # the ledger is public: never a name (the sweep
+            #                                             redacts it; this line forgot to, 4,777 entries)
             ne["migrated"] = {"from": old, "how": "fingerprint with roll numbers", "at": stamp}
             led.rows[new] = ne
             n[f"answer carried to the row's new key ({lat.get('verdict')})"] += 1
