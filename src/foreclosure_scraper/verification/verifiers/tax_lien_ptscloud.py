@@ -127,6 +127,7 @@ for the rest of the run (unconfirmed, never refuted).
 from __future__ import annotations
 
 import json
+import re
 import weakref
 from datetime import date, datetime
 from typing import Any, Optional
@@ -224,6 +225,76 @@ def parcel_candidates(row: Any, tenant: str, blk: Optional[dict]) -> list[tuple[
         seen.add(k)
         keep.append((p, src))
     return keep
+
+
+#: raw blocks of a published delinquent-tax LIST (a newspaper advertisement under G.S. 105-369):
+#: owner, levy year and the principal advertised, no parcel number and no bill number
+ADVERTISED_KEYS = ("albemarle_observer_tax_list",)
+
+
+def advertised_claim(row: Any) -> Optional[tuple[str, int, frozenset]]:
+    """(owner, levy year, advertised amounts) when the row is a published tax list's own row with
+    nothing to look a parcel up by; else None."""
+    raw = tc.raw_of(row)
+    for k in ADVERTISED_KEYS:
+        blk = raw.get(k)
+        if not isinstance(blk, dict) or k.rsplit("_", 1)[0] not in str(tc.g(row, "source") or ""):
+            continue
+        if str(blk.get("county") or "").strip().lower() != str(tc.g(row, "county") or "").strip().lower():
+            continue                                    # the list is another county's
+        owner = str(blk.get("owner") or tc.g(row, "owner_name") or "").strip()
+        year = tc.to_int(blk.get("list_year"))
+        amounts = {blk.get("total_due"), *[b.get("amount") for b in (blk.get("bills") or []) if isinstance(b, dict)]}
+        amounts = frozenset(round(float(a), 2) for a in amounts if isinstance(a, (int, float)) and a > 0)
+        if owner and 1900 < year < 2100 and amounts:
+            return owner, year, amounts
+    return None
+
+
+_QUERY_SKIP = frozenset({"ESTATE", "OF", "HEIRS", "THE", "UNKNOWN", "ET", "AL"})
+
+
+def owner_query(owner: str) -> str:
+    """What to type in the bill search for an owner: the surname and the first given name
+    ('ABRAMS, SHELIA MCCULLOUGH' -> 'ABRAMS SHELIA'), or an entity's first two words. Apostrophes
+    stay (the county writes O'NEAL); words that name no one (ESTATE OF, HEIRS) are skipped."""
+    words = [w for w in re.sub(r"[^A-Za-z0-9' ]+", " ", owner).split() if w.upper() not in _QUERY_SKIP]
+    return " ".join(words[:2])
+
+
+def _name_tokens(name: Any) -> frozenset:
+    return frozenset(re.sub(r"[^A-Z0-9]+", " ", str(name or "").upper()).split())
+
+
+def same_name_exactly(owner: str, r: dict) -> bool:
+    """The bill names the row's owner word for word (order and punctuation aside). The list this
+    row comes from is the county's own advertisement, so the name is the county's spelling; a
+    looser match (owner_match 'same') takes JOHN SR for JOHN JR and a relative for the owner."""
+    want = _name_tokens(owner)
+    if len(want) < 2:
+        return False
+    n1, n2 = _name_tokens(r.get("ownerName1")), _name_tokens(r.get("ownerName2"))
+    return want in (n1, n2, n1 | n2) and bool(n1 or n2)
+
+
+def advertised_parcels(payload: Any, owner: str, year: int, amounts: frozenset) -> list[str]:
+    """Parcels with a Real Property bill of the advertised levy year whose ORIGINAL amount is an
+    advertised amount to the cent and whose owner is the row's owner, word for word. Both must
+    hold: a name alone finds every parcel of every namesake, an amount alone is not a person."""
+    out: list[str] = []
+    for r in (payload.get("results") if isinstance(payload, dict) else None) or []:
+        if not isinstance(r, dict) or not str(r.get("billParentType") or "").lower().startswith("real"):
+            continue
+        orig = r.get("originalBillAmount")
+        if tc.to_int(r.get("taxYear")) != year or not isinstance(orig, (int, float)) \
+                or round(float(orig), 2) not in amounts:
+            continue
+        if not same_name_exactly(owner, r):
+            continue
+        pid = str(r.get("parcelId") or "").strip()
+        if _key(pid) and pid not in out:
+            out.append(pid)
+    return out
 
 
 def _key(p: Any) -> str:
@@ -409,7 +480,8 @@ _KEYS = ("reason", "url", "page_url", "tenant", "claim_county_differs", "tax_par
          "address_binding", "address_matches", "address_pins", "followed_from_parcel",
          "followed_because", "address_owner_match", "history_from_levy", "history_bills_read",
          "history_complete", "late_levy_years", "late_payment_dates", "chronic_claim",
-         "current_claim_basis", "tax_parcel_row_own", "owner_corroborated_by")
+         "current_claim_basis", "tax_parcel_row_own", "owner_corroborated_by",
+         "advertised_year", "advertised_matches")
 
 
 def public_evidence(ev: dict) -> dict:
@@ -435,8 +507,40 @@ async def verify(row: dict, client, *, today: Optional[date] = None) -> Verifica
     if slug != str(row.get("county") or "").strip().lower():
         ev["claim_county_differs"] = True      # the roll's row, geocoded into another county
     cands = parcel_candidates(row, tenant, blk)
+    found_by_owner: Optional[str] = None
     if not cands:
-        return _res("unconfirmed", dict(ev, reason="parcel_unresolvable"))
+        # A published tax list's row (no parcel, no bill number): one search by the owner's name,
+        # and a parcel counts only when a bill of the advertised year carries BOTH that owner and
+        # the advertised amount to the cent. Exactly one such parcel is then checked as usual.
+        # The search URL carries the owner's name, so it is never put in the (public) evidence.
+        adv = advertised_claim(row)
+        if adv is None:
+            return _res("unconfirmed", dict(ev, reason="parcel_unresolvable"))
+        owner, year, amounts = adv
+        ev["advertised_year"] = year
+        q = owner_query(owner)
+        if len(q) < 3:
+            return _res("unconfirmed", dict(ev, reason="parcel_unresolvable"))
+        url = SEARCH_URL.format(q=quote(q, safe=""), tenant=quote(tenant))
+        try:
+            # health=False: a failed name search is not held against the tenant, and its error
+            # text (which can quote the URL, name included) is never kept for later rows
+            payload = await _get_json(client, url, tenant, health=False)
+        except TenantDown:
+            return _res("unconfirmed", dict(ev, reason="tenant_unhealthy"))
+        except Exception as exc:  # noqa: BLE001
+            return _res("unconfirmed", dict(ev, reason="fetch_failed", error=type(exc).__name__))
+        if not isinstance(payload, dict) or not isinstance(payload.get("results"), list):
+            return _res("unconfirmed", dict(ev, reason="unreadable_answer"))
+        hits = advertised_parcels(payload, owner, year, amounts)
+        ev["advertised_matches"] = len(hits)
+        if tc.to_int(payload.get("totalCount")) > len(payload["results"]):
+            # only part of the answer came back: one hit here does not show it is the only one
+            return _res("unconfirmed", dict(ev, reason="owner_lookup_truncated"))
+        if len(hits) != 1:
+            return _res("unconfirmed", dict(ev, reason="owner_lookup_ambiguous" if hits else "owner_lookup_no_match"))
+        found_by_owner = hits[0]
+        cands = [(found_by_owner, "owner_and_advertised_amount")]
 
     bills: list[dict] = []
     searched = []
@@ -465,6 +569,9 @@ async def verify(row: dict, client, *, today: Optional[date] = None) -> Verifica
                                                               tenant=quote(tenant))))
 
     own, exact = row_parcel_ids(row, tenant, blk)
+    if found_by_owner is not None:
+        # the row's parcel by its owner and advertised bill: its own, though not an exact number
+        own = own | {_key(found_by_owner)}
     return await _decide(row, client, tenant, slug, bills, claimed, today, ev, can_follow=True,
                          own=own, exact=exact)
 
