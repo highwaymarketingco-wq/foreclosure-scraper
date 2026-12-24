@@ -297,3 +297,74 @@ def test_a_misspelt_verifier_name_in_the_ownership_list_refuses_the_sweep(board,
                                      "--docs", str(board), "--ledger-dir", str(tmp_path / "led")])
     assert sw.main() == 1
     assert "not registered verifiers" in capsys.readouterr().out
+
+
+# ---- front list (var/verify_front_keys.json): due rows someone is waiting on go first ----
+
+def test_front_keys_go_first_but_only_when_the_row_would_be_selected_anyway(board):
+    sw = _load_script()
+    v = _fake_verifier([])
+    led = L.Ledger("tax_lien")
+    # 1000000006 (HOT) was checked yesterday: not due, and a front key does not make it due
+    led.record(ROWS[6], core.result("tax_lien", "confirmed", {}, version="v1", verifier="fake_tax",
+                                    now=NOW - timedelta(days=1)), ttl_days=30, now=NOW)
+    cold, fresh = v.ledger_keys(ROWS[0])[0], v.ledger_keys(ROWS[6])[0]
+    kw = dict(county="Buncombe", cap=10, now=NOW)
+    plain, _ = sw.select(board / "listings.json.gz", [v], {"tax_lien": led}, **kw)
+    assert [r["parcel_id"] for _p, _k, r, _v in plain["tax_lien"]][-1] == "1000000001"   # COLD is last
+    plan, why = sw.select(board / "listings.json.gz", [v], {"tax_lien": led}, front={"tax_lien": {cold, fresh}}, **kw)
+    order = [r["parcel_id"] for _p, _k, r, _v in plan["tax_lien"]]
+    assert order[0] == "1000000001" and "1000000006" not in order
+    assert sorted(order) == sorted(r["parcel_id"] for _p, _k, r, _v in plain["tax_lien"])   # same rows
+    assert why["tax_lien"]["front"] == 1
+    # a front key of a verifier this machine does not own, or whose source rests, is not selected
+    for extra in (dict(ownership={"not": frozenset({"fake_tax"})}), dict(resting={"fake_tax"})):
+        plan, why = sw.select(board / "listings.json.gz", [v], {"tax_lien": led}, front={"tax_lien": {cold}}, **kw, **extra)
+        assert plan["tax_lien"] == [] and why["tax_lien"]["front"] == 0
+    # with a cap of 1 the front row is the one row taken, ahead of the HOT row
+    plan, _ = sw.select(board / "listings.json.gz", [v], {"tax_lien": led}, front={"tax_lien": {cold}}, county="Buncombe", cap=1, now=NOW)
+    assert [r["parcel_id"] for _p, _k, r, _v in plan["tax_lien"]] == ["1000000001"]
+
+
+def test_front_key_of_another_signal_does_nothing_and_a_retry_stays_in_the_retry_slots(board):
+    sw = _load_script()
+    v = _fake_verifier([])
+    led = L.Ledger("tax_lien")
+    cold = v.ledger_keys(ROWS[0])[0]
+    kw = dict(county="Buncombe", now=NOW)
+    plan, why = sw.select(board / "listings.json.gz", [v], {"tax_lien": led}, front={"comps": {cold}}, cap=10, **kw)
+    assert why["tax_lien"]["front"] == 0 and plan["tax_lien"][-1][2]["parcel_id"] == "1000000001"
+    # WARM rows 2 and 4 both hold an unconfirmed answer old enough to retry (band 3). With a cap
+    # of 10 the round has one retry slot: the front row takes it, and the list adds no slot.
+    for r in (ROWS[1], ROWS[3]):
+        led.record(r, core.result("tax_lien", "unconfirmed", {"reason": "x"}, version="v1", verifier="fake_tax",
+                                  now=NOW - timedelta(days=20)), ttl_days=30, now=NOW)
+    k4 = v.ledger_keys(ROWS[3])[0]
+    plain, _ = sw.select(board / "listings.json.gz", [v], {"tax_lien": led}, cap=10, **kw)
+    plan, why = sw.select(board / "listings.json.gz", [v], {"tax_lien": led}, front={"tax_lien": {k4}}, cap=10, **kw)
+    ids = lambda p: [r["parcel_id"] for _p, _k, r, _v in p["tax_lien"]]
+    assert len(ids(plan)) == len(ids(plain)) and "1000000004" in ids(plan) and "1000000002" not in ids(plan)
+    assert "1000000002" in ids(plain) and "1000000004" not in ids(plain)
+    assert why["tax_lien"]["front"] == 1 and why["tax_lien"]["band_3"] == 2
+
+
+def test_a_malformed_front_file_refuses_the_sweep(board, tmp_path, monkeypatch, capsys):
+    sw = _load_script()
+    f = tmp_path / "front.json"
+    f.write_text("{not json")
+    monkeypatch.setattr(sw, "FRONT_FILE", f)
+    monkeypatch.setattr(sw, "RUN_LOCK", tmp_path / "lock")
+    rc = sw.main(["--signal", "tax_lien", "--docs", str(board), "--ledger-dir", str(tmp_path / "led"), "--dry-run"])
+    assert rc == 1 and "front list unreadable" in capsys.readouterr().out
+
+
+def test_front_file_forms(tmp_path):
+    sw = _load_script()
+    f = tmp_path / "front.json"
+    assert sw.load_front(f) == {}
+    f.write_text(json.dumps({"keys": {"tax_lien": ["parcel:NC:x:1", "parcel:NC:x:2"]}}))
+    assert sw.load_front(f) == {"tax_lien": {"parcel:NC:x:1", "parcel:NC:x:2"}}
+    for bad in (["parcel:NC:x:1"], {"keys": ["parcel:NC:x:1"]}, {"keys": {"tax_lien": [1]}}, {"keys": {}}, {}):
+        f.write_text(json.dumps(bad))
+        with pytest.raises(ValueError):
+            sw.load_front(f)

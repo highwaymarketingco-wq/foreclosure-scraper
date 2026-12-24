@@ -191,6 +191,35 @@ def load_ownership(path: Path | None = None) -> dict:
     return {key: frozenset(names)}
 
 
+#: Rows to check before everything else, per signal, by ledger key (the row's first key, e.g.
+#: "parcel:NC:madison:9716123456"): {"keys": {"tax_lien": [...]}}. For a short list a person is
+#: waiting on (2026-12-24: NC rows held from WARM until the county says whether the 2025 bill is
+#: unpaid). It only reorders rows this machine would select anyway: a key whose row is not due,
+#: not owned here, held, or whose source is resting is not selected because of it, and a front
+#: row that is another try at an unconfirmed answer stays inside the round's retry slots (it is
+#: first among them). Delete the file when the list is done; a missing file means no front list.
+FRONT_FILE = REPO / "var" / "verify_front_keys.json"
+FRONT_BAND = -1
+
+
+def load_front(path: Path | None = None) -> dict:
+    """{signal: frozenset of keys}, or {} when there is no file. A file that cannot be read or
+    has another shape raises ValueError: the caller refuses to sweep, as for the ownership file."""
+    path = FRONT_FILE if path is None else path
+    if not path.exists():
+        return {}
+    try:
+        data = json.loads(path.read_text())
+    except json.JSONDecodeError as exc:
+        raise ValueError(f"{path}: not JSON ({exc})") from exc
+    keys = data.get("keys") if isinstance(data, dict) else None
+    if not isinstance(keys, dict) or not keys or not all(
+            isinstance(sig, str) and isinstance(ks, list) and all(isinstance(k, str) and k for k in ks)
+            for sig, ks in keys.items()):
+        raise ValueError(f"{path}: must hold {{\"keys\": {{signal: [ledger key, ...]}}}}")
+    return {sig: frozenset(ks) for sig, ks in keys.items()}
+
+
 def unknown_owner_names(ownership: dict | None, known: set | frozenset) -> list[str]:
     """Names in an ownership list that are not registered verifiers. A misspelt name in a "not"
     list would silently leave this machine owning the source, and two machines would sweep it:
@@ -234,7 +263,8 @@ def select(board_path: Path, verifiers, ledgers: dict, *, county: str | None, ca
            priority_first: bool = False,
            resting: frozenset | set | dict = frozenset(),
            held: dict | None = None,
-           ownership: dict | None = None) -> tuple[dict, dict]:
+           ownership: dict | None = None,
+           front: dict | None = None) -> tuple[dict, dict]:
     """One streaming pass. Returns ({signal: [(prio, key, row, verifier)] best first},
     {signal: Counter of why rows were or were not due}). recheck_only: only rows that already
     have a ledger entry (TTL / VERSION re-checks), e.g. right after a VERSION bump. tiers:
@@ -301,6 +331,12 @@ def select(board_path: Path, verifiers, ledgers: dict, *, county: str | None, ca
             # row is checked before any unflagged row of a better tier.
             lead = (pri, tier_rank(rec)) if priority_first else (tier_rank(rec), pri)
             band = order_band(tier_rank(rec), reason, ((entry or {}).get("latest") or {}).get("verdict"))
+            if front and keys[0] in front.get(v.signal, ()):   # FRONT_FILE: a row someone waits on
+                why[v.signal]["front"] += 1
+                if band == 3:
+                    lead = (-1, -1)             # stays in the retry slots, first among them
+                else:
+                    band = FRONT_BAND
             prio = (band, *lead, 0 if lt is None else 1, lt.timestamp() if lt else 0.0, order, tier_rank(rec))
             item = (tuple(-x for x in prio), keys[0], rec, v.name)
             in_retry = band == 3
@@ -625,6 +661,14 @@ def run(args) -> int:
     if ownership:
         k = "only" if "only" in ownership else "not"
         print(f"ownership on this machine: {k} {sorted(ownership[k])} (other rows: not_owned_here)", flush=True)
+    try:
+        front = load_front()
+    except (ValueError, OSError) as exc:
+        print(f"!! front list unreadable, refusing to sweep: {exc}", flush=True)
+        return 1
+    if front:
+        print(f"front list ({FRONT_FILE.name}): {({s: len(k) for s, k in sorted(front.items())})} keys; "
+              f"due rows among them go first (count: 'front' below)", flush=True)
     t0 = time.monotonic()
     plan, why = select(Path(args.docs) / "listings.json.gz", verifiers, ledgers,
                        county=args.county, cap=max(0, args.max_rows), now=now,
@@ -632,7 +676,7 @@ def run(args) -> int:
                        tiers={t.strip().upper() for a in (args.tier or []) for t in a.split(",") if t.strip()} or None,
                        sources={t.strip() for a in (args.source or []) for t in a.split(",") if t.strip()} or None,
                        priority_first=args.priority_first, resting=resting,
-                       held=held, ownership=ownership)
+                       held=held, ownership=ownership, front=front)
     scan_s = time.monotonic() - t0
     for sig in plan:
         tiers = Counter(("HOT", "WARM", "COLD", "-")[int(p[0][-1])] for p in plan[sig])
