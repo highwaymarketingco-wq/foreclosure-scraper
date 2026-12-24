@@ -22,6 +22,8 @@ tier is computed: a row arrives exactly as the source stores it. A row is NOT ap
     lacks, at least half as many as are missing, which is what a rekey on one side looks
     like (export works this out; --hold-source adds more).
 Keys present on both machines with a different number of rows are reported, never touched.
+`backup DEST` writes one checked copy of this board and replaces the copy of the run before,
+so a daily run keeps exactly one backup on the machine (scripts/daily_row_append.py).
 The undo file (new id, key, source id per row) is written before the commit and never
 overwritten; undo = delete those ids and their sigs rows.
 """
@@ -32,6 +34,8 @@ import collections
 import gzip
 import json
 import os
+import shutil
+import sqlite3
 import sys
 import time
 from pathlib import Path
@@ -207,6 +211,46 @@ def apply_rows(rows: list[dict], undo_path: Path, hold_sources: set[str], *,
             "id_range": [added[0]["id"], added[-1]["id"]] if added else None}
 
 
+def backup_board(dest: Path, *, spare_gb: float = 20.0) -> dict:
+    """One checked copy of this board at dest. The copy from the run before is replaced only
+    after the new one passes quick_check, so the disk must hold both for a moment; when it
+    cannot (board size + spare_gb free), nothing is written and the old copy stays."""
+    src = board_db.db_path()
+    size = sum(q.stat().st_size for q in (src, Path(f"{src}-wal")) if q.exists())
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    part = dest.with_name(dest.name + ".part")
+    for q in (part, Path(f"{part}-wal"), Path(f"{part}-shm")):
+        q.unlink(missing_ok=True)
+    free = shutil.disk_usage(dest.parent).free
+    if free < size + spare_gb * 1e9:
+        raise RuntimeError(f"not enough disk for a backup: {free / 1e9:.1f} GB free, board "
+                           f"{size / 1e9:.1f} GB + {spare_gb:.0f} GB spare needed; nothing written")
+    s = sqlite3.connect(str(src), timeout=board_db.BUSY_SECONDS)
+    d = sqlite3.connect(str(part))
+    try:
+        s.backup(d)                     # one consistent snapshot; writers are not blocked (WAL)
+        rows = d.execute("SELECT COUNT(*) FROM listings").fetchone()[0]
+        check = d.execute("PRAGMA quick_check").fetchone()[0]
+        # the copy carries the board's WAL header; make it a single file, no -wal/-shm
+        mode = d.execute("PRAGMA journal_mode=DELETE").fetchone()[0]
+        if str(mode).lower() != "delete":
+            check = f"journal mode stayed {mode}"
+    except BaseException:
+        d.close()
+        part.unlink(missing_ok=True)
+        raise
+    finally:
+        s.close()
+    d.close()
+    if check != "ok":
+        part.unlink(missing_ok=True)
+        raise RuntimeError(f"backup failed quick_check ({check}); old copy kept")
+    os.replace(part, dest)
+    for q in (Path(f"{dest}-wal"), Path(f"{dest}-shm")):
+        q.unlink(missing_ok=True)
+    return {"backup": str(dest), "rows": rows, "bytes": dest.stat().st_size, "quick_check": check}
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -220,6 +264,9 @@ def main(argv=None) -> int:
     p.add_argument("undo", type=Path)
     p.add_argument("--apply", action="store_true")
     p.add_argument("--hold-source", action="append", default=[])
+    p = sub.add_parser("backup", help="one checked copy of this board, replacing the last one")
+    p.add_argument("dest", type=Path)
+    p.add_argument("--spare-gb", type=float, default=20.0)
     a = ap.parse_args(argv)
     if not board_db.enabled():
         print("!! no board database on this machine (BOARD_DB); nothing done")
@@ -232,6 +279,8 @@ def main(argv=None) -> int:
         conn = board_db.connect()
         with board_db.closing(conn):
             out = export_missing(conn, read_keys(a.target_keys), a.out)
+    elif a.cmd == "backup":
+        out = backup_board(a.dest, spare_gb=a.spare_gb)
     else:
         meta, rows = read_rows(a.rows)
         hold = set(meta.get("hold_sources") or []) | set(a.hold_source)
