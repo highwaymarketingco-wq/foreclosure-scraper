@@ -156,7 +156,7 @@ def tiers_without_name_only(group, today: date, suspicious) -> dict:
             li.raw.pop("incarceration", None)
             li.raw.pop("bop_federal", None)
     try:
-        score_board(copies, previous_path=Path("/nonexistent/previous.json"), today=today, suspicious_keys=suspicious)
+        score_board(copies, previous_path=Path("/nonexistent/previous.json"), today=today, suspicious_keys=suspicious, leave_scored_sources=())
     except ScoreBoardError:
         pass
     return {i: ((li.raw or {}).get("distress_stack") or {}).get("tier") for i, li in enumerate(copies)}
@@ -534,7 +534,7 @@ def main(argv=None) -> int:
         # before the scorer, as main.py does: the county's own answer decides the row's tax debt
         tax_changes = restore_county_tax(lis, c)
         try:
-            score_board(lis, previous_path=Path("/nonexistent/previous.json"), today=today, suspicious_keys=suspicious)
+            score_board(lis, previous_path=Path("/nonexistent/previous.json"), today=today, suspicious_keys=suspicious, leave_scored_sources=())
         except ScoreBoardError as exc:
             c["parcel groups the scorer failed on (scored COLD)"] += len(getattr(exc, "failures", []) or [1])
         # The pipeline never publishes a HOT lead its source stopped listing or whose sale is

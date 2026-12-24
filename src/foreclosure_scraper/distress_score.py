@@ -2367,9 +2367,23 @@ def _score_group(active: list[Listing], prior_prices: dict, today: date) -> dict
     return ds
 
 
+#: OWNER DECISION 2026-12-24: heir-estate parcels stay as they are (WARM). A parcel that holds a
+#: row of one of these sources, and whose rows all carry a score already, is not scored again by
+#: any pass that comes through score_board; a new row with no score is still scored. Pass
+#: leave_scored_sources=() to score them (scripts/score_board_streaming.py --include-source).
+KEEP_SCORE_SOURCES = frozenset({"counties_nc.nc_heir_estate_parcels"})
+
+
+def _score_stands(group: list, leave: frozenset) -> bool:
+    return bool(leave) and any(str(li.source or "") in leave for li in group) and all(
+        isinstance(li.raw, dict) and isinstance(li.raw.get("distress_stack"), dict)
+        and li.raw["distress_stack"].get("tier") for li in group)
+
+
 def score_board(listings: list[Listing], previous_path: Optional[Path] = None,
                 today: Optional[date] = None, *,
-                suspicious_keys: Optional[frozenset] = None) -> dict:
+                suspicious_keys: Optional[frozenset] = None,
+                leave_scored_sources: Optional[frozenset] = None) -> dict:
     """Compute and attach raw['distress_stack'] to each listing. Returns a
     tier histogram.
 
@@ -2402,7 +2416,13 @@ def score_board(listings: list[Listing], previous_path: Optional[Path] = None,
     counts = {"lane_foreclosure": 0, "stale_capped": 0, "stay_capped": 0, "scope_capped": 0, "errors": 0,
               "tier_floor_tax_big_old": 0, TAX_SALE_NO_AMOUNT: 0}
     failures: list[tuple[str, str]] = []
+    leave = KEEP_SCORE_SOURCES if leave_scored_sources is None else frozenset(leave_scored_sources)
+    counts["score_left_standing"] = 0
     for key, group in groups.items():
+        if _score_stands(group, leave):
+            counts["score_left_standing"] += len(group)
+            hist[group[0].raw["distress_stack"]["tier"]] = hist.get(group[0].raw["distress_stack"]["tier"], 0) + 1
+            continue
         # exclude sold/closed properties from active scoring
         active_all = [li for li in group if not (li.raw or {}).get("sold_confirmed")]
         if not active_all:
