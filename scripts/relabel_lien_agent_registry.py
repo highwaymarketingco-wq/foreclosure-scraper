@@ -32,58 +32,7 @@ sys.path.insert(0, str(REPO / "src"))
 from foreclosure_scraper import board_db  # noqa: E402
 from foreclosure_scraper.board_db import DELETE_RAW_FIELD  # noqa: E402
 
-NOTE = "lien_agent_registry"
-COUNTY_BLOCKS = ("dare_delinquent_tax", "alamance_tax_bills", "watauga_delinquent_tax", "davie_delinquent_tax",
-                 "multi_year_delinquent_tax", "rutherford_tax", "nc_tax_lien_ad", "nc_columbus_tax",
-                 "nc_its_public_tax", "nc_ptscloud_delinquent_tax", "nc_county_pdf_delinquent_tax",
-                 "rowan_delinquent_tax", "guilford_tax_foreclosure", "tax_sale_status", "ustaxdata_delinquent_tax")
-NOT_A_RECORD = {"no_record", "name_search_unconfirmed", "not_found", "no_match", "error", "current", "paid"}
-_SHOWS = ("bills", "years_unpaid", "balance", "total_due", "years", "unpaid_bill_years", "delinquent_years",
-          "amount_due", "total_owed", "by_year", "years_delinquent")
-
-
-def _shows_unpaid(block) -> bool:
-    if not isinstance(block, dict) or not block:
-        return False
-    if str(block.get("status") or "").lower() in NOT_A_RECORD:
-        return False
-    return any(block.get(k) not in (None, "", [], {}, 0, 0.0) for k in _SHOWS) or \
-        str(block.get("status") or "").lower() in ("delinquent", "unpaid", "in_tax_foreclosure")
-
-
-def _latest_tax_check(raw: dict) -> str:
-    recs = raw.get("verification")
-    recs = list(recs.values()) if isinstance(recs, dict) else (recs or [])
-    tax = [r for r in recs if isinstance(r, dict) and r.get("signal") == "tax_lien" and r.get("verdict")]
-    if tax:
-        return str(max(tax, key=lambda r: str(r.get("checked_at") or "")).get("verdict"))
-    tc = raw.get("tax_county_check")
-    return str(tc.get("verdict") or "") if isinstance(tc, dict) else ""
-
-
-def keep_reason(raw: dict):
-    """Why the row keeps the tax lien type, or None."""
-    for k in COUNTY_BLOCKS:
-        if _shows_unpaid(raw.get(k)):
-            return "county tax block"
-    if (isinstance(raw.get("guilford_tax_foreclosure"), dict) and raw["guilford_tax_foreclosure"]) \
-            or (isinstance(raw.get("tax_sale_status"), str) and raw["tax_sale_status"].strip()):
-        return "county tax foreclosure record"
-    ty = raw.get("two_year_delinquent")
-    if isinstance(ty, dict) and (ty.get("years") or ty.get("is_two_year_plus") or ty.get("oldest_year")):
-        return "county tax block"
-    ta = raw.get("tax_aging_surfaced")
-    if isinstance(ta, dict) and str(ta.get("status") or "").lower() == "delinquent":
-        return "county tax block"
-    check = _latest_tax_check(raw)
-    if check == "confirmed":
-        return "county check confirmed"
-    to = raw.get("tax_owed")
-    if isinstance(to, dict) and to.get("balance"):
-        if check in ("stale", "refuted"):
-            return None                          # the county says paid, or never owed
-        return "tax balance on the row"
-    return None
+from foreclosure_scraper.cleanup_guard import NOTE, keep_reason  # noqa: E402,F401  (one rule, shared with the full run)
 
 
 def main(argv=None) -> int:

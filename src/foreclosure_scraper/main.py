@@ -1867,6 +1867,15 @@ async def run() -> int:
         except Exception:  # noqa: BLE001 - a correction pass must never cost the run
             log.error("prior_correction.failed", traceback=traceback.format_exc())
 
+    # Cleanups applied to the board by hand (withdrawn tax claims, lien-agent registry rows,
+    # removed unbacked balances) left a note on each row; the fresh scrape types those rows again.
+    # Put them back before any enricher reads them (cleanup_guard; again just before scoring).
+    try:
+        from .cleanup_guard import reassert_cleanup
+        log.info("orchestrator.cleanup_guard", stage="after_merge", **reassert_cleanup(deduped))
+    except Exception:  # noqa: BLE001 - a guard must never cost the run
+        log.error("cleanup_guard.failed", traceback=traceback.format_exc())
+
     # A county tax debt stays on a row only when it is that row's own parcel's record (tax_binding):
     # copies from the 9/9 checkpoint recovery and old cross-county merges ride the prior board
     # otherwise. enrich_tax_owed repeats this for the enriched rows; this covers the rows the
@@ -4863,6 +4872,12 @@ async def run_enrich_tail(st: TailState) -> dict:
         # Passing the absolute repo path (instead of distress_score's CWD-relative
         # default) keeps the comparison working regardless of invocation CWD.
         _prev_listings = Path(__file__).resolve().parent.parent.parent / "docs" / "listings.json"
+        try:      # after every enricher: nothing a cleanup removed or retyped is back when scored
+            from .cleanup_guard import reassert_cleanup
+            enrichment_stats["cleanup_guard"] = reassert_cleanup(enriched)
+            log.info("orchestrator.cleanup_guard", stage="before_scoring", **enrichment_stats["cleanup_guard"])
+        except Exception:  # noqa: BLE001
+            log.error("cleanup_guard.failed", traceback=traceback.format_exc())
         enrichment_stats["distress_stack"] = score_board(enriched, previous_path=_prev_listings)
         enrichment_stats["distress_stack_detail"] = dict(LAST_STATS)   # lane, stale-capped, stay-capped, errors
         log.info("orchestrator.distress_scored", tiers=enrichment_stats["distress_stack"],
