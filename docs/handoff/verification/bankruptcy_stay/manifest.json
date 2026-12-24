@@ -8,19 +8,19 @@
   "unconfirmed": 218,
   "wall": 0
  },
- "generated_at": "2026-12-24T10:09:44Z",
+ "generated_at": "2026-12-24T11:26:55Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-24T10:09:44Z",
+  "at": "2026-12-24T11:26:54Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 50,
   "recheck_only": false,
   "requests": {
    "errors": {
-    "gisportal.dorchestercounty.net": 8,
+    "gisportal.dorchestercounty.net": 50,
     "roster:74.218.167.200": 1,
     "roster:legacyweb.randolphcountync.gov": 1
    },
@@ -28,16 +28,17 @@
     "devsvcs.gastonianc.gov": 242,
     "gis.buncombecounty.org": 3,
     "gis.cityofaikensc.gov": 8,
-    "gis.gastoncountync.gov": 54,
+    "gis.gastoncountync.gov": 50,
     "gis.lincolncountync.gov": 1,
-    "gis.nhcgov.com": 13,
+    "gis.nhcgov.com": 17,
     "gis.rutherfordcountync.gov": 9,
     "gis.sumter-sc.com": 6,
-    "gisportal.dorchestercounty.net": 9,
-    "gisweb.hendersoncountync.gov": 26,
-    "maps.spartanburgcounty.org": 12,
-    "meckgis.mecklenburgcountync.gov": 77,
-    "portal-nc.tylertech.cloud": 31,
+    "gisportal.dorchestercounty.net": 51,
+    "gisweb.hendersoncountync.gov": 3,
+    "maps.spartanburgcounty.org": 20,
+    "maps.wake.gov": 3,
+    "meckgis.mecklenburgcountync.gov": 99,
+    "portal-nc.tylertech.cloud": 35,
     "roster:74.218.167.200": 1,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
@@ -54,26 +55,29 @@
     "roster:pickens-so-sc.zuercherportal.com": 1,
     "roster:rowancountync.policetocitizen.com": 1,
     "roster:union-so-sc.zuercherportal.com": 1,
-    "services.nconemap.gov": 9,
-    "services1.arcgis.com": 64,
+    "services.nconemap.gov": 4,
+    "services1.arcgis.com": 67,
     "tax.buncombenc.gov": 1,
     "vt.ncsbe.gov": 3,
-    "www.courtlistener.com": 19
+    "www.courtlistener.com": 66
    }
   },
   "result": {
-   "checked": 13,
-   "unconfirmed": 13
+   "checked": 49,
+   "confirmed": 6,
+   "refuted": 25,
+   "stale": 3,
+   "unconfirmed": 15
   },
-  "seconds": 1871,
+  "seconds": 4090,
   "selection": {
    "applies": 468,
    "band_1": 6,
-   "band_4": 6,
-   "band_5": 1,
-   "due_ttl": 13,
+   "band_4": 39,
+   "band_5": 4,
+   "due_ttl": 49,
    "not_due_retry": 151,
-   "not_due_ttl": 304
+   "not_due_ttl": 268
   },
   "source": null,
   "tier": null
@@ -84,10 +88,10 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 762032,
+   "bytes": 766969,
    "file": "000.json",
    "rows": 606,
-   "sha256": "1652d6b4835b8b6678c1c8d7957883b193379725c858b3f3b504d2eba89cf89d"
+   "sha256": "bf56d8b94f19e30f5b0129a83dfaf5ae5503daf2781a6c3652c8050543566231"
   }
  ],
  "signal": "bankruptcy_stay",
