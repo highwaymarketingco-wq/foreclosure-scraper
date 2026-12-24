@@ -95,6 +95,85 @@ _GENERIC_KEYS = (
     "balance", "lien_amount", "fll_bid", "flc_bid", "opening_bid", "balance_owed",
 )
 _TAXISH = ("tax", "flc", "forfeited", "delinquent", "lien")
+#: OWNER DECISION 2026-12-24: a SOURCE is a tax source by these words in its slug. "lien" is not
+#: one: the lien registries (LiensNC lien-agent filings, the SC DEW registry, court lien claims)
+#: are other agencies' records, and reading every block on their rows as tax put amounts with no
+#: tax record behind them on 3,679 rows (45 held WARM by it). Block names keep the wider _TAXISH
+#: test, so a real tax or lien block merged onto any row is still read.
+_TAX_SOURCE_WORDS = tuple(k for k in _TAXISH if k != "lien")
+#: where a row can state a tax figure outside _GENERIC_KEYS: (block, key)
+_STATED_EXTRA = (("nc_tax_lien_ad", "amount"), ("webtaxpay_screen", "matured_due"))
+UNBACKED_NOTE = "tax_owed_removed"
+UNBACKED_WHY = "carried forward with nothing on the row stating it; the row's source is not a tax source"
+
+
+#: tax sources whose slug has none of the words: the pass-A sources are tax sources by definition
+_TAX_SOURCE_EXTRA = ("unpaid_bills",)
+#: a balance another enricher filled this run from the county's own roll or site, with no block of
+#: the kind pass B reads: enrichment_qpaybill_tax stamps tax_owed.source "qpaybill:<county>", and
+#: enrichment_greenville_tax sums raw["greenville_tax_history"]["bills"].
+_FILL_SOURCE_PREFIX = "qpaybill:"
+_FILL_BLOCKS = (("greenville_tax_history", "bills"),)
+
+
+def is_tax_source(src) -> bool:
+    s = str(src or "")
+    return any(k in s for k in _TAX_SOURCE_WORDS + _TAX_SOURCE_EXTRA) or any(sub in s for sub in _SOURCES)
+
+
+def _same_money(v, bal: float) -> bool:
+    m = _money(v)
+    return m is not None and abs(m - bal) < 0.005
+
+
+def carried_balance_backed(li, bal: float) -> bool:
+    """A balance with no tax block behind it (pass C) on a row whose source is NOT a tax source is
+    kept only while the row still states it: a tax block (_is_tax_source_block: tax-ish by name,
+    a county roll, tax_binding's extras) holds the figure under an amount key, or the row's own
+    judgment_amount is the figure and the row was also seen in a tax source (a tax listing merged
+    into it). Anything else was put there by an older, wider scan. A court judgment or a permit
+    block holding the same number does not back it."""
+    raw = li.raw if isinstance(li.raw, dict) else {}
+    to = raw.get("tax_owed")
+    if isinstance(to, dict) and str(to.get("source") or "").startswith(_FILL_SOURCE_PREFIX):
+        return True                            # the county roll's own figure, filled by parcel number
+    for name, key in _FILL_BLOCKS:
+        if isinstance(raw.get(name), dict) and raw[name].get(key):
+            return True                        # the county site's bill list is on the row
+    keys = set(_GENERIC_KEYS) | {v[1] for v in _SOURCES.values()}
+    for name, blk in raw.items():
+        if name in ("tax_owed", "amount_owed", UNBACKED_NOTE) or not isinstance(blk, dict):
+            continue
+        if name.endswith("_roll") and (_money(blk.get("balance_owed")) or 0) > 0:
+            return True                        # a county roll record is on the row (its figure may be newer)
+        if not _is_tax_source_block(name):
+            continue
+        if any(_same_money(blk.get(k), bal) for k in keys):
+            return True
+    for name, key in _STATED_EXTRA:
+        blk = raw.get(name)
+        if isinstance(blk, dict) and _same_money(blk.get(key), bal):
+            return True
+    if _same_money(getattr(li, "judgment_amount", None), bal):
+        seen = raw.get("also_seen_in")
+        for e in seen if isinstance(seen, list) else []:
+            if is_tax_source(e.get("source") if isinstance(e, dict) else e):
+                return True
+    return False
+
+
+def drop_unbacked_tax(raw: dict, today: Optional[date] = None) -> list[str]:
+    """Take an unbacked carried balance off `raw` with what was derived from it, and leave a note
+    (no key in it is one pass B reads as an amount). Returns the keys removed."""
+    to = raw.pop("tax_owed", None)
+    if not isinstance(to, dict):
+        return []
+    before = set(raw)
+    drop_derived_tax(raw, drop_owed=True)
+    gone = ["tax_owed"] + sorted(before - set(raw))
+    raw[UNBACKED_NOTE] = {"date": (today or date.today()).isoformat(), "removed_balance": to.get("balance"),
+                          "removed_year": to.get("year"), "keys": gone, "why": UNBACKED_WHY}
+    return gone
 
 
 def _money(v) -> Optional[float]:
@@ -218,7 +297,7 @@ def _extract_passes(li: Listing) -> tuple[Optional[float], Optional[str], object
     # name is a strict superset of the old behavior: every row that used to
     # match (tax-ish `src`) still does, and non-tax merged-in blocks on an
     # unrelated lead still don't spuriously match on _GENERIC_KEYS alone.
-    src_is_taxish = any(k in src for k in _TAXISH)
+    src_is_taxish = is_tax_source(src)
     for blk_name, blk in raw.items():
         if blk_name == "tax_owed":  # skip pre-existing tax_owed from prior runs
             continue
@@ -241,6 +320,8 @@ def _extract_passes(li: Listing) -> tuple[Optional[float], Optional[str], object
     to = raw.get("tax_owed")
     if isinstance(to, dict) and to.get("balance"):
         bal = _money(to["balance"])
+        if bal and not is_tax_source(src) and not carried_balance_backed(li, bal):
+            return None, None, None        # enrich_tax_owed then takes the old block off the row
         if bal:
             year = None
             # Check lrcpwa (has tax_year from PTS roll)
@@ -649,6 +730,7 @@ def enrich_tax_owed(listings: Iterable[Listing], today: Optional[date] = None) -
 
     listings = list(listings)
     stamped = 0
+    unbacked = 0
     index: dict[tuple, dict] = {}
     ambiguous: set[tuple] = set()
     today = today or date.today()
@@ -673,6 +755,11 @@ def enrich_tax_owed(listings: Iterable[Listing], today: Optional[date] = None) -
     for li in listings:
         bal, kind, year, via = _extract_via(li)
         if bal is None:
+            prev = li.raw.get("tax_owed") if isinstance(li.raw, dict) else None
+            if (isinstance(prev, dict) and prev.get("basis") == "own_record" and _money(prev.get("balance"))
+                    and not is_tax_source(li.source)):
+                drop_unbacked_tax(li.raw, today)       # pass C refused it: not re-stamped, not left
+                unbacked += 1
             continue
         # Preserve existing year if _extract couldn't find one (source sub-dict stripped on re-run)
         if year is None and isinstance(li.raw, dict):
@@ -687,8 +774,10 @@ def enrich_tax_owed(listings: Iterable[Listing], today: Optional[date] = None) -
         status = tax_year_status({**li.raw, "tax_owed": {**prev, "balance": bal, "year": year}},
                                  li.state, li.county, today)
         years = _years_fields(status)
+        # a qPayBill fill keeps its mark through the re-stamp, so the next run still knows it
+        _src = prev.get("source") if via == "carried" and str(prev.get("source") or "").startswith(_FILL_SOURCE_PREFIX) else li.source
         li.raw["tax_owed"] = {
-            "balance": bal, "kind": kind, "source": li.source,
+            "balance": bal, "kind": kind, "source": _src,
             "year": year, "basis": "own_record", "parcel": li.parcel_id, **years,
         }
         stamped += 1
@@ -721,7 +810,8 @@ def enrich_tax_owed(listings: Iterable[Listing], today: Optional[date] = None) -
             xref_dropped += 1
 
     out = {"stamped": stamped, "cross_referenced": xref, "parcels_indexed": len(index),
-           "cross_ref_keys_ambiguous": len(ambiguous), "cross_ref_dropped": xref_dropped}
+           "cross_ref_keys_ambiguous": len(ambiguous), "cross_ref_dropped": xref_dropped,
+           "unbacked_carried_dropped": unbacked}
     if unbound:
         out["unbound"] = {k: (dict(list(v.items())[:15]) if isinstance(v, dict) else v)
                           for k, v in unbound.items()}
