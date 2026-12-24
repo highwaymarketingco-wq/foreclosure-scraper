@@ -8,30 +8,32 @@
   "unconfirmed": 19,
   "wall": 0
  },
- "generated_at": "2026-12-24T07:38:12Z",
+ "generated_at": "2026-12-24T08:18:31Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-24T07:38:11Z",
+  "at": "2026-12-24T08:18:31Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 50,
   "recheck_only": false,
   "requests": {
    "errors": {
+    "gisportal.dorchestercounty.net": 4,
     "roster:74.218.167.200": 1,
     "roster:legacyweb.randolphcountync.gov": 1
    },
    "requests": {
     "devsvcs.gastonianc.gov": 242,
-    "gis.buncombecounty.org": 74,
+    "gis.buncombecounty.org": 123,
     "gis.cityofaikensc.gov": 8,
     "gis.gastoncountync.gov": 50,
     "gis.lincolncountync.gov": 1,
     "gis.sumter-sc.com": 6,
+    "gisportal.dorchestercounty.net": 5,
     "gisweb.hendersoncountync.gov": 1,
-    "portal-nc.tylertech.cloud": 34,
+    "portal-nc.tylertech.cloud": 33,
     "roster:74.218.167.200": 1,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
@@ -48,27 +50,25 @@
     "roster:pickens-so-sc.zuercherportal.com": 1,
     "roster:rowancountync.policetocitizen.com": 1,
     "roster:union-so-sc.zuercherportal.com": 1,
-    "services.nconemap.gov": 36,
+    "services.nconemap.gov": 35,
     "services1.arcgis.com": 64,
     "tax.buncombenc.gov": 1,
     "vt.ncsbe.gov": 3,
-    "www.courtlistener.com": 8,
-    "www.greenwoodsc.gov": 18
+    "www.courtlistener.com": 8
    }
   },
   "result": {
-   "checked": 28,
-   "confirmed": 18,
+   "checked": 10,
    "unconfirmed": 10
   },
-  "seconds": 1494,
+  "seconds": 1791,
   "selection": {
    "applies": 1745,
    "band_1": 6,
-   "band_4": 22,
-   "due_ttl": 28,
+   "band_4": 4,
+   "due_ttl": 10,
    "not_due_retry": 19,
-   "not_due_ttl": 1698
+   "not_due_ttl": 1716
   },
   "source": null,
   "tier": null
@@ -82,7 +82,7 @@
    "bytes": 1602515,
    "file": "000.json",
    "rows": 1745,
-   "sha256": "aa03fbd7788fc2fb56918c78c1c2c516dace4fadaba653a01184a1e6c2dba3b0"
+   "sha256": "99ab5223685f390897663ff88aa49e1d7467ff77c12673f357036e78a403a17e"
   }
  ],
  "signal": "vacant_structure",

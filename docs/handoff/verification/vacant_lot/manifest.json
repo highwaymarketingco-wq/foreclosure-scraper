@@ -1,37 +1,39 @@
 {
  "buckets": 1,
  "counts": {
-  "confirmed": 3655,
+  "confirmed": 3704,
   "refuted": 33,
-  "rows": 3750,
-  "stale": 62,
+  "rows": 3800,
+  "stale": 63,
   "unconfirmed": 0,
   "wall": 0
  },
- "generated_at": "2026-12-24T07:38:32Z",
+ "generated_at": "2026-12-24T08:18:52Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-24T07:38:32Z",
+  "at": "2026-12-24T08:18:50Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 50,
   "recheck_only": false,
   "requests": {
    "errors": {
+    "gisportal.dorchestercounty.net": 4,
     "roster:74.218.167.200": 1,
     "roster:legacyweb.randolphcountync.gov": 1
    },
    "requests": {
     "devsvcs.gastonianc.gov": 242,
-    "gis.buncombecounty.org": 74,
+    "gis.buncombecounty.org": 123,
     "gis.cityofaikensc.gov": 8,
     "gis.gastoncountync.gov": 50,
     "gis.lincolncountync.gov": 1,
     "gis.sumter-sc.com": 6,
+    "gisportal.dorchestercounty.net": 5,
     "gisweb.hendersoncountync.gov": 1,
-    "portal-nc.tylertech.cloud": 34,
+    "portal-nc.tylertech.cloud": 33,
     "roster:74.218.167.200": 1,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
@@ -48,38 +50,38 @@
     "roster:pickens-so-sc.zuercherportal.com": 1,
     "roster:rowancountync.policetocitizen.com": 1,
     "roster:union-so-sc.zuercherportal.com": 1,
-    "services.nconemap.gov": 36,
+    "services.nconemap.gov": 35,
     "services1.arcgis.com": 64,
     "tax.buncombenc.gov": 1,
     "vt.ncsbe.gov": 3,
-    "www.courtlistener.com": 8,
-    "www.greenwoodsc.gov": 18
+    "www.courtlistener.com": 8
    }
   },
   "result": {
    "checked": 50,
-   "confirmed": 50
+   "confirmed": 49,
+   "stale": 1
   },
-  "seconds": 1494,
+  "seconds": 1791,
   "selection": {
    "applies": 37364,
-   "band_2": 33659,
-   "due_new": 33659,
-   "not_due_ttl": 3705
+   "band_2": 33609,
+   "due_new": 33609,
+   "not_due_ttl": 3755
   },
   "source": null,
   "tier": null
  },
- "rows": 3750,
+ "rows": 3800,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 3043001,
+   "bytes": 3082730,
    "file": "000.json",
-   "rows": 3750,
-   "sha256": "44faa415b7354cabbb4e8362bedefbfbb2e33853e262cfd6cbcfa07be26abd8b"
+   "rows": 3800,
+   "sha256": "2841567d4a68867a7caa6f419e8feb4a0428cc1047c1f4e70e44c4282490b146"
   }
  ],
  "signal": "vacant_lot",
