@@ -1,0 +1,63 @@
+"""scripts/withdraw_unsupported_tax_claims.py: which rows lose their tax claim, and the note left."""
+import importlib.util
+import sys
+from datetime import date
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(REPO / "src"))
+_spec = importlib.util.spec_from_file_location(
+    "withdraw_unsupported_tax_claims", REPO / "scripts" / "withdraw_unsupported_tax_claims.py")
+w = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(w)
+
+
+def _check(verdict, at="2026-10-08T00:00:00Z", signal="tax_lien"):
+    return {"signal": signal, "verdict": verdict, "checked_at": at}
+
+
+def test_bare_shell_is_withdrawn():
+    assert w.decide_shell("tax_lien", None, {})[0] == "withdraw"
+    assert w.decide_shell("tax_one_year_late", "", {"enrichment_reset": {"date": "2026-12-22"}})[0] == "withdraw"
+
+
+def test_row_with_roll_record_or_parcel_is_not_a_shell():
+    assert w.decide_shell("tax_lien", None, {w.ROLL_BLOCK: {"parcel": "725"}})[0] == "skip"
+    assert w.decide_shell("tax_lien", "725", {})[0] == "skip"
+    assert w.decide_shell("unknown", None, {})[0] == "skip"
+
+
+def test_supported_rows_are_kept():
+    assert w.decide_shell("tax_lien", None, {"tax_owed": {"balance": 500.8, "basis": "county_site_verified"}})[0] == "keep"
+    assert w.decide_shell("tax_lien", None, {"verification": [_check("confirmed")]})[0] == "keep"
+    assert w.decide_shell("tax_lien", None, {"tax_sale_status": "in_foreclosure"})[0] == "keep"
+    assert w.decide_shell("tax_one_year_late", None, {"tax_aging_surfaced": {"tax_year": 2025}})[0] == "keep"
+
+
+def test_paid_per_county_is_withdrawn_even_with_a_foreclosure_flag():
+    raw = {"tax_sale_status": "in_foreclosure", "verification": [_check("stale", "2026-12-18T00:00:00Z")]}
+    assert w.decide_shell("tax_lien", None, raw) == ("withdraw", "county site shows it paid")
+    assert w.decide_shell("tax_lien", None, {"verification": [_check("refuted")]})[0] == "withdraw"
+
+
+def test_newest_decisive_check_governs_and_unconfirmed_is_not_decisive():
+    raw = {"verification": [_check("stale", "2026-10-08T00:00:00Z"), _check("confirmed", "2026-12-18T00:00:00Z"),
+                            _check("unconfirmed", "2026-12-24T00:00:00Z"), _check("refuted", "2026-12-25T00:00:00Z", "comps")]}
+    assert w.decide_shell("tax_lien", None, raw)[0] == "keep"
+    assert w.decide_shell("tax_lien", None, {"verification": [_check("unconfirmed")]})[0] == "withdraw"
+
+
+def test_registry_row_needs_the_removed_figure_note():
+    assert w.decide_registry("tax_lien", {"tax_owed_removed": {"date": "2026-12-24"}})[0] == "withdraw"
+    assert w.decide_registry("tax_lien", {})[0] == "keep"
+    assert w.decide_registry("tax_lien", {"tax_owed_removed": {}, "tax_owed": {"balance": 9.0}})[0] == "keep"
+    assert w.decide_registry("unknown", {"tax_owed_removed": {}})[0] == "skip"
+
+
+def test_note_keeps_old_type_and_has_no_amount_keys():
+    from foreclosure_scraper import enrichment_tax_owed as eto
+    raw = {"tax_label": {"label": "tax_one_year_late", "was_type": "tax_lien"}}
+    m = w.mark_block("tax_one_year_late", raw, "why", "X NC delinquent tax $1,487 owed (parcel 25258)", date(2026, 12, 24))
+    assert m["listing_type"] == "tax_one_year_late" and m["label_was_type"] == "tax_lien"
+    assert m["roll_parcel_in_description"] == "25258"
+    assert not set(m) & set(eto._GENERIC_KEYS)
