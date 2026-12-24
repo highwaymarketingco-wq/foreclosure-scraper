@@ -62,6 +62,17 @@ def test_a_second_pass_keeps_it():
         {"signal": "tax_lien", "verdict": "stale", "checked_at": "2026-10-01T00:00:00Z", "evidence": {}},
         {"signal": "tax_sale", "verdict": "confirmed", "checked_at": "2026-09-01T00:00:00Z", "evidence": {}}])),
     ("owner_not_a_seller", dict(owner="TESTVILLE AME ZION")),
+    ("owner_not_a_seller", dict(owner="TESTVILLE CEMETARY")),
+    ("owner_not_a_seller", dict(owner="TEST COVE HUNTING CLUB")),
+    ("owner_not_a_seller", dict(owner="TESTVILLE VOL FIRE DEPT")),
+    ("no_owner_name", dict(owner="")),
+    ("removed_at_list_check", dict(tax_two_year_excluded={"reason": "extra_copy"})),
+    ("county_shows_another_owner", dict(verification=[{"signal": "tax_lien", "verdict": "confirmed",
+        "checked_at": "2026-12-01T00:00:00Z", "evidence": {"owner_match": "different"}}])),
+    ("county_check_contradicts", dict(verification=[{"signal": "tax_lien", "verdict": "confirmed",
+        "checked_at": "2026-12-01T00:00:00Z", "evidence": {"delinquent_by_year": {"2023": 10.0, "2024": 12.0}}}])),
+    ("county_check_contradicts", dict(verification=[{"signal": "tax_lien", "verdict": "confirmed",
+        "checked_at": "2026-12-01T00:00:00Z", "evidence": {"delinquent_by_year": {"2025": 10.0}}}])),
     ("owner_not_a_seller", dict(owner="TEST RIVER EMC")),
     ("owner_not_a_seller", dict(owner="TESTVILLE LODGE NO 12")),
     ("possible_sale", dict(gis={"owner": "SOMEBODY ELSE BUYER", "last_sale": {"date": "03/15/2025"}})),
@@ -99,7 +110,8 @@ def test_the_floor_never_lowers_or_replaces_a_higher_tier():
 
 
 @pytest.mark.parametrize("owner", ["TESTOWNER POWERS", "WATERS TESTOWNER", "TESTOWNER CHURCHILL", "HOANG TESTOWNER",
-                                   "LODGE, TESTOWNER", "TESTOWNER LODGE", "BAPTISTE TESTOWNER", "DEPTULA TESTOWNER"])
+                                   "LODGE, TESTOWNER", "TESTOWNER LODGE", "BAPTISTE TESTOWNER", "DEPTULA TESTOWNER",
+                                   "JESUS TESTOWNER"])
 def test_a_surname_that_starts_like_an_organisation_word_is_a_person(owner):
     assert D.two_year_tax_hold(tax_row(owner=owner), TODAY) is None
 
@@ -123,3 +135,26 @@ def test_the_other_rows_of_an_approved_rows_parcel_share_its_tier():
         li.parcel_id = "1234567890"
     D.score_board([a, b], today=TODAY)
     assert a.raw["distress_stack"]["tier"] == b.raw["distress_stack"]["tier"] == "WARM"
+
+
+def test_a_county_answer_that_agrees_does_not_hold_the_row():
+    li = tax_row(verification=[{"signal": "tax_lien", "verdict": "confirmed", "checked_at": "2026-12-01T00:00:00Z",
+                                "evidence": {"owner_match": "same", "delinquent_by_year": {"2024": 12.0, "2025": 10.0}}}])
+    assert D.two_year_tax_hold(li, TODAY) is None
+
+
+def test_a_removed_copy_on_an_approved_rows_parcel_stays_cold():
+    a = tax_row()
+    copy_ = tax_row(approved=False, tax_two_year_excluded={"reason": "extra_copy"})
+    mate = tax_row(approved=False)
+    for li in (a, copy_, mate):
+        li.parcel_id = "1234567890"
+    D.score_board([a, copy_, mate], today=TODAY)
+    assert a.raw["distress_stack"]["tier"] == "WARM" and mate.raw["distress_stack"]["tier"] == "WARM"
+    cs = copy_.raw["distress_stack"]
+    assert cs["tier"] == "COLD" and "tier_floor" not in cs and cs["tier_floor_withheld"] == "tax_two_year"
+
+
+def test_the_removal_mark_survives_publishing():
+    from foreclosure_scraper import web_artifact as W
+    assert W._slim_raw({D.TWO_YEAR_TAX_EXCLUDED: {"reason": "extra_copy"}})[D.TWO_YEAR_TAX_EXCLUDED] == {"reason": "extra_copy"}

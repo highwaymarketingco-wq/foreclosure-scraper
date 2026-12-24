@@ -1824,6 +1824,10 @@ def owner_contact_on_file(active: list[Listing]) -> bool:
 #: show it too (accepted with the list, 2026-12-24). The stack records ds['tax_two_year_warm'] = 'approved' and
 #: ds['tier_floor'] = 'tax_two_year' when the floor raised the tier.
 TWO_YEAR_TAX_STAMP = "tax_two_year_warm"
+#: raw key on a row the list check REMOVED (an extra copy of an approved property, an owner that is
+#: not a seller, ...): {'reason': ...}. Such a row never takes the floor, not even through the
+#: tier its parcel shares with an approved row, so one property is not listed WARM twice.
+TWO_YEAR_TAX_EXCLUDED = "tax_two_year_excluded"
 TWO_YEAR_TAX_WARM_FLOOR = "WARM"
 #: the newest bill that must still show unpaid, and the oldest year counted (older years are past
 #: North Carolina's ten-year collection limit by the time anyone acts)
@@ -1836,9 +1840,12 @@ _NOT_A_SELLER_OWNER_RE = re.compile(
     r"\b(?:CHURCH|BAPTIST|METHODIST|PRESBYTERIAN|HOLINESS|A ?M ?E ZION|CEMETERY|CEM|MEMORIAL PARK|LODGE|"
     r"MASONIC|HOA|POA|HOMEOWNERS|ASSOCIATION|ELECTRIC MEMBERSHIP|EMC|POWER|WATER|SEWER|RAILROAD|"
     r"RAILWAY|TELEPHONE|COUNTY OF|CITY OF|TOWN OF|STATE OF|UNITED STATES|BOARD OF EDUCATION|"
-    r"HOUSING AUTHORITY|DEPT|DEPARTMENT|NCDOT|DUKE ENERGY)\b"
+    r"HOUSING AUTHORITY|DEPT|DEPARTMENT|NCDOT|DUKE ENERGY|"
+    # added from the list check of 2026-12-24 (74 owners read by hand)
+    r"ASSOC|CLUB|COA|HOUSING|BAPT|CATHEDRAL|WORSHIP|LEGION|COMMISSION|COMMUNITY|OWNERS|FREEWILL|"
+    r"TABERNACLE|FIRE DEP\w*|VOL FIRE|SECRETARY OF|URBAN DEVELOPMENT)\b"
     # ... and word stems
-    r"|\b(?:MINISTR|UTILIT|PROPERTY OWNERS ASS|OWNERS ASSOC)", re.I)
+    r"|\b(?:MINISTR|UTILIT|CEMET|PROPERTY OWNERS ASS|OWNERS ASSOC)", re.I)
 #: LODGE alone is also a surname: it counts only with another word of a lodge's name
 _LODGE_SURNAME_RE = re.compile(r"^\s*LODGE\b|\bLODGE\s*(?:,|$)", re.I)
 
@@ -1876,8 +1883,12 @@ def two_year_tax_hold(li: Listing, today: Optional[date] = None) -> Optional[str
     """Why this row does NOT get the two-year tax floor, or None when it does. Read top to bottom:
     the first reason that applies is returned."""
     raw = li.raw if isinstance(li.raw, dict) else {}
+    if isinstance(raw.get(TWO_YEAR_TAX_EXCLUDED), dict):
+        return "removed_at_list_check"
     if not isinstance(raw.get(TWO_YEAR_TAX_STAMP), dict):
         return "not_approved"
+    if not str(li.owner_name or "").strip():
+        return "no_owner_name"
     if str(li.state or "").upper() != "NC":
         return "not_nc"
     standing = tax_years_standing(li, today)
@@ -1888,6 +1899,18 @@ def two_year_tax_hold(li: Listing, today: Optional[date] = None) -> Optional[str
               and r.get("verdict") in ("confirmed", "stale", "refuted")]
     if any(r.get("verdict") in ("stale", "refuted") for r in checks):
         return "county_check_says_paid"                 # any such answer on the row, expired or not
+    confirmed = sorted((r for r in checks if r.get("verdict") == "confirmed"),
+                       key=lambda r: str(r.get("checked_at") or ""))
+    if any((r.get("evidence") or {}).get("owner_match") == "different" for r in confirmed):
+        return "county_shows_another_owner"
+    by_year = ((confirmed[-1].get("evidence") or {}).get("delinquent_by_year") if confirmed else None)
+    if isinstance(by_year, dict) and by_year:
+        # the county's own per-year answer must itself show an unpaid latest bill and two late
+        # years in the counted range; otherwise it contradicts the roll the row was scraped from
+        late = [y for y, amt in by_year.items() if amt and str(TWO_YEAR_TAX_OLDEST_YEAR) <= str(y)
+                <= str(TWO_YEAR_TAX_UNPAID_BILL_YEAR)]
+        if str(TWO_YEAR_TAX_UNPAID_BILL_YEAR) not in {str(y) for y in by_year} or len(late) < 2:
+            return "county_check_contradicts"
     cleared = raw.get("tax_check_cleared")
     if isinstance(cleared, dict) and not any(
             str(r.get("checked_at") or "")[:10] > str(cleared.get("at") or "9999") for r in checks):
@@ -2582,6 +2605,13 @@ def score_board(listings: list[Listing], previous_path: Optional[Path] = None,
             # each listing gets its OWN copy: a shared dict meant enrich_board_quality's
             # in-place downrank on one sibling re-tiered every other listing on the parcel (F9)
             li.raw["distress_stack"] = _copy_ds(ds)
+            if ds.get("tier_floor") == "tax_two_year" and isinstance(li.raw.get(TWO_YEAR_TAX_EXCLUDED), dict):
+                # a row the list check removed does not ride its parcel's floor (the floor is the
+                # only thing that raised this stack: without it the tier is COLD)
+                own = li.raw["distress_stack"]
+                own["tier"] = "COLD"
+                own.pop("tier_floor", None)
+                own["tier_floor_withheld"] = "tax_two_year"
         hist[ds["tier"]] += 1
         counts["lane_foreclosure"] += ds.get("lane") == "foreclosure"
         counts["stale_capped"] += bool(ds.get("stale_reason"))

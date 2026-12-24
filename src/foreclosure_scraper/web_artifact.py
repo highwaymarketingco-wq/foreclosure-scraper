@@ -2776,6 +2776,7 @@ RAW_KEEP = {
     # (scripts/clear_wrong_tax_checks.py), which holds that floor until the row is re-checked.
     # Dropping either at publish would undo the tier, or lift a hold, on the next scoring pass.
     "tax_two_year_warm": "*",
+    "tax_two_year_excluded": "*",
     "tax_check_cleared": "*",
     # 2026-10-09 audit (call_ready): the call-ready gate {v, lane, tier, rank, reason, unmet, checks,
     # phone, dnc, mail, facts, lawyer, as_of} (call_ready.py, docs/call_ready.md). Public-safe by
