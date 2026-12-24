@@ -1,4 +1,4 @@
-"""tax_lien, NC counties on PTS "Public Web Access" (Randolph, Mecklenburg): does the county's own
+"""tax_lien, NC counties on PTS "Public Web Access" (Randolph, Mecklenburg, Cumberland): does the county's own
 bill search still show a delinquent property-tax balance on this parcel?
 
 A tax_lien adapter beside tax_lien_buncombe (the reference), tax_lien_ptscloud, tax_lien_qpaybill,
@@ -88,6 +88,15 @@ PORTALS: dict[str, Portal] = {
                        ("nc_tax_lien_ad",)),
     "Mecklenburg": Portal("Mecklenburg", "https://taxbill.co.mecklenburg.nc.us/publicwebaccess",
                           ("mecklenburg_tax_foreclosure", "nc_tax_lien_ad")),
+    #: ADDED 2026-12-24. 3,634 Cumberland rows (the county's advertisement PDF,
+    #: counties_nc.cumberland_delinquent_tax) carried a tax claim no verifier took: the county's
+    #: PTS Cloud tenant has no bill search (tax_lien_ptscloud), but its self-hosted Public Web
+    #: Access is the same build as the two above. Read live 2026-12-24 (one form GET, one POST, no
+    #: login, no CAPTCHA): same criteria list, same grid, Parcel # printed as the list's own PIN
+    #: ("0417-22-9978"). The three tax-foreclosure rows carry a 13-digit parcel number the grid
+    #: does not print: they answer parcel_not_found, never a verdict.
+    "Cumberland": Portal("Cumberland", "https://taxpwa.co.cumberland.nc.us/publicwebaccess",
+                         ("cumberland_delinquent_tax", "cumberland_tax_foreclosure")),
 }
 _BY_COUNTY = {k.lower(): v for k, v in PORTALS.items()}
 

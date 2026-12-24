@@ -119,3 +119,52 @@ def test_resolver_attached_parcel_with_another_owners_bills_is_unconfirmed():
     row["raw"]["parcel_from_geo"] = "9999999999"
     r, _ = _run(row, page)
     assert r.verdict == "unconfirmed" and r.evidence["reason"] == "owner_differs"
+
+
+# ---- Cumberland (added 2026-12-24): the advertisement PDF's rows, parcel = the list's PIN ----
+
+def _cumberland(parcel="0417-22-9978", **kw):
+    return _row(county="Cumberland", parcel=parcel, source="counties_nc.cumberland_delinquent_tax",
+                raw={"cumberland_delinquent_tax": {"tax_year": 2025, "years_unpaid": [2025],
+                                                   "amount": 1103.99, "pin": parcel}}, **kw)
+
+
+def test_applies_to_cumberland_list_rows_and_to_no_other_county():
+    assert V.applies(_cumberland())
+    # a Cumberland row with no tax claim of its own is not taken
+    assert not V.applies({"state": "NC", "county": "Cumberland", "parcel_id": "0417-22-9978",
+                          "listing_type": "foreclosure", "source": "national.nc_upset_bids", "raw": {}})
+    assert not V.applies(_cumberland() | {"state": "SC"})
+
+
+def test_cumberland_bill_still_due_is_confirmed_and_paid_is_stale():
+    today = date(2026, 12, 24)
+
+    def run(page):
+        row = _cumberland()
+        portal = V.PORTALS["Cumberland"]
+        f = ReplayFetcher({portal.form_url: FORM_PAGE,
+                           form_key(portal.post_url, V.build_form(FORM_PAGE, row["parcel_id"])): page})
+        return asyncio.run(V.verify(row, f, today=today))
+
+    owed = run(_grid((2025, "EXAMPLE TESTER LLC", 1210.5, "10 TEST ST FAYETTEVILLE NC", "ADVERTISED", "0417-22-9978")))
+    assert owed.verdict == "confirmed" and owed.evidence["late_years_owed"] == {"2025": 1210.5}
+    paid = run(_grid((2026, "EXAMPLE TESTER LLC", 0.0, "10 TEST ST FAYETTEVILLE NC", "", "0417-22-9978"),
+                     (2025, "EXAMPLE TESTER LLC", 0.0, "10 TEST ST FAYETTEVILLE NC", "ADVERTISED", "0417-22-9978")))
+    assert paid.verdict == "stale" and paid.evidence["reason"] == "paid_since_list"
+
+
+def test_cumberland_13_digit_parcel_the_grid_does_not_print_is_never_a_verdict():
+    row = _cumberland(parcel="0436382619000")
+    portal = V.PORTALS["Cumberland"]
+    page = _grid((2025, "EXAMPLE TESTER LLC", 500.0, "10 TEST ST", "", "0436-38-2619"))
+    f = ReplayFetcher({portal.form_url: FORM_PAGE,
+                       form_key(portal.post_url, V.build_form(FORM_PAGE, row["parcel_id"])): page})
+    r = asyncio.run(V.verify(row, f, today=date(2026, 12, 24)))
+    assert r.verdict == "unconfirmed" and r.evidence["reason"] == "parcel_not_found"
+
+
+def test_a_cumberland_list_row_has_exactly_one_tax_verifier():
+    row = _cumberland()
+    takers = [v.name for v in registry.discover() if v.signal == "tax_lien" and v.applies(row)]
+    assert takers == ["tax_lien_pwa"]
