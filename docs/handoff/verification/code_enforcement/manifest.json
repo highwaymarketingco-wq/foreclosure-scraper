@@ -8,37 +8,34 @@
   "unconfirmed": 42,
   "wall": 0
  },
- "generated_at": "2026-12-24T11:26:55Z",
+ "generated_at": "2026-12-24T12:10:31Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-24T11:26:55Z",
+  "at": "2026-12-24T12:10:29Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 50,
   "recheck_only": false,
   "requests": {
    "errors": {
-    "gisportal.dorchestercounty.net": 50,
     "roster:74.218.167.200": 1,
     "roster:legacyweb.randolphcountync.gov": 1
    },
    "requests": {
+    "chesterfieldsc.wthgis.com": 12,
     "devsvcs.gastonianc.gov": 242,
-    "gis.buncombecounty.org": 3,
-    "gis.cityofaikensc.gov": 8,
+    "dillonsc.wthgis.com": 21,
+    "gis.buncombecounty.org": 12,
     "gis.gastoncountync.gov": 50,
     "gis.lincolncountync.gov": 1,
     "gis.nhcgov.com": 17,
-    "gis.rutherfordcountync.gov": 9,
-    "gis.sumter-sc.com": 6,
-    "gisportal.dorchestercounty.net": 51,
-    "gisweb.hendersoncountync.gov": 3,
-    "maps.spartanburgcounty.org": 20,
-    "maps.wake.gov": 3,
-    "meckgis.mecklenburgcountync.gov": 99,
-    "portal-nc.tylertech.cloud": 35,
+    "maps.spartanburgcounty.org": 1,
+    "mccormicksc.wthgis.com": 74,
+    "meckgis.mecklenburgcountync.gov": 88,
+    "portal-nc.tylertech.cloud": 25,
+    "rockhillgis.cityofrockhill.com": 3,
     "roster:74.218.167.200": 1,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
@@ -50,36 +47,38 @@
     "roster:lexingtonsheriffsc.policetocitizen.com": 1,
     "roster:mecksheriffweb.mecklenburgcountync.gov": 1,
     "roster:morgantonpdnc.policetocitizen.com": 1,
+    "roster:mugshots.spartanburgsheriff.org": 1,
     "roster:oconee-so-sc.zuercherportal.com": 1,
     "roster:onlineservices.cabarruscounty.us": 1,
     "roster:pickens-so-sc.zuercherportal.com": 1,
     "roster:rowancountync.policetocitizen.com": 1,
     "roster:union-so-sc.zuercherportal.com": 1,
-    "services.nconemap.gov": 4,
-    "services1.arcgis.com": 67,
+    "roster:www.johnstonnc.com": 1,
+    "services1.arcgis.com": 52,
     "tax.buncombenc.gov": 1,
     "vt.ncsbe.gov": 3,
-    "www.courtlistener.com": 66
+    "www.courtlistener.com": 56,
+    "www.southcarolinaprobate.net": 150
    }
   },
   "result": {
    "checked": 50,
    "unconfirmed": 50
   },
-  "seconds": 4090,
+  "seconds": 1935,
   "selection": {
    "applies": 5658,
-   "band_1": 1342,
+   "band_1": 1396,
    "band_2": 40,
    "band_3": 1,
-   "band_4": 1767,
+   "band_4": 1813,
    "band_5": 223,
    "due_new": 40,
    "due_retry": 42,
-   "due_ttl": 2662,
+   "due_ttl": 2762,
    "due_version": 629,
    "not_due_retry": 4,
-   "not_due_ttl": 2281,
+   "not_due_ttl": 2181,
    "same_property_queued": 3
   },
   "source": null,
@@ -94,14 +93,14 @@
    "bytes": 6682014,
    "file": "000.json",
    "rows": 5872,
-   "sha256": "345eabd79e2d0e67cb1c053fb20d97bd2234621979cdff73375d82960d712340"
+   "sha256": "dd20bd610fe7ab0b8fb10aa21cd69e7bab19842895551a329186fc4977512296"
   },
   {
    "bucket": 1,
    "bytes": 6983417,
    "file": "001.json",
    "rows": 6119,
-   "sha256": "f53a1ec93a7ea0008d486ee35dbf8f461ab73118f01c020ea6c824ddfab4f729"
+   "sha256": "17105eb4cce0fabd6279df5205411113c35a9036d952a239d7c966f8451bf91f"
   }
  ],
  "signal": "code_enforcement",

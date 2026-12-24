@@ -3,42 +3,39 @@
  "counts": {
   "confirmed": 0,
   "refuted": 0,
-  "rows": 14968,
+  "rows": 15018,
   "stale": 0,
   "unconfirmed": 0,
-  "wall": 14968
+  "wall": 15018
  },
- "generated_at": "2026-12-24T11:27:01Z",
+ "generated_at": "2026-12-24T12:10:37Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-24T11:27:00Z",
+  "at": "2026-12-24T12:10:37Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 50,
   "recheck_only": false,
   "requests": {
    "errors": {
-    "gisportal.dorchestercounty.net": 50,
     "roster:74.218.167.200": 1,
     "roster:legacyweb.randolphcountync.gov": 1
    },
    "requests": {
+    "chesterfieldsc.wthgis.com": 12,
     "devsvcs.gastonianc.gov": 242,
-    "gis.buncombecounty.org": 3,
-    "gis.cityofaikensc.gov": 8,
+    "dillonsc.wthgis.com": 21,
+    "gis.buncombecounty.org": 12,
     "gis.gastoncountync.gov": 50,
     "gis.lincolncountync.gov": 1,
     "gis.nhcgov.com": 17,
-    "gis.rutherfordcountync.gov": 9,
-    "gis.sumter-sc.com": 6,
-    "gisportal.dorchestercounty.net": 51,
-    "gisweb.hendersoncountync.gov": 3,
-    "maps.spartanburgcounty.org": 20,
-    "maps.wake.gov": 3,
-    "meckgis.mecklenburgcountync.gov": 99,
-    "portal-nc.tylertech.cloud": 35,
+    "maps.spartanburgcounty.org": 1,
+    "mccormicksc.wthgis.com": 74,
+    "meckgis.mecklenburgcountync.gov": 88,
+    "portal-nc.tylertech.cloud": 25,
+    "rockhillgis.cityofrockhill.com": 3,
     "roster:74.218.167.200": 1,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
@@ -50,49 +47,51 @@
     "roster:lexingtonsheriffsc.policetocitizen.com": 1,
     "roster:mecksheriffweb.mecklenburgcountync.gov": 1,
     "roster:morgantonpdnc.policetocitizen.com": 1,
+    "roster:mugshots.spartanburgsheriff.org": 1,
     "roster:oconee-so-sc.zuercherportal.com": 1,
     "roster:onlineservices.cabarruscounty.us": 1,
     "roster:pickens-so-sc.zuercherportal.com": 1,
     "roster:rowancountync.policetocitizen.com": 1,
     "roster:union-so-sc.zuercherportal.com": 1,
-    "services.nconemap.gov": 4,
-    "services1.arcgis.com": 67,
+    "roster:www.johnstonnc.com": 1,
+    "services1.arcgis.com": 52,
     "tax.buncombenc.gov": 1,
     "vt.ncsbe.gov": 3,
-    "www.courtlistener.com": 66
+    "www.courtlistener.com": 56,
+    "www.southcarolinaprobate.net": 150
    }
   },
   "result": {
    "checked": 50,
    "wall": 50
   },
-  "seconds": 4090,
+  "seconds": 1935,
   "selection": {
    "applies": 9738,
-   "band_2": 1163,
-   "due_new": 1163,
-   "not_due_ttl": 8575
+   "band_2": 1113,
+   "due_new": 1113,
+   "not_due_ttl": 8625
   },
   "source": null,
   "tier": null
  },
- "rows": 14968,
+ "rows": 15018,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 5564572,
+   "bytes": 5583337,
    "file": "000.json",
-   "rows": 7370,
-   "sha256": "bb735f883282a4a2274a7c54876880f7bde0d3835463f8e48867f8e10e0b69d5"
+   "rows": 7395,
+   "sha256": "6a7cc9564be847ca465aabf69d83443aa30a1678fa88a5d7fc714dc62409e323"
   },
   {
    "bucket": 1,
-   "bytes": 5733177,
+   "bytes": 5751931,
    "file": "001.json",
-   "rows": 7598,
-   "sha256": "b94eeb2e01c181aafccc843e15beaa5f2325f96edf1e1ff0880f28a5f46cd5c0"
+   "rows": 7623,
+   "sha256": "9e7479756e0c65a5607db5548a3cce395e7abc839631a6edde943537be59f39c"
   }
  ],
  "signal": "court_wall",
