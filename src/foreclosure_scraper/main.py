@@ -1598,6 +1598,26 @@ async def run() -> int:
                 li.source = slug
             raw.append(li)
 
+    # Which row sources were read in full: only their prior rows may be aged (run_coverage.py).
+    # A source that was skipped, cancelled, or only carried over is not in it.
+    from .no_browser_guard import blocked_sources
+    from .run_coverage import ran_ok_sources
+    _rows_by_slug = dict(results)
+    _coverage: list[dict] = []
+    for s in scrapers:
+        if getattr(s, "coverage_entries", None) is not None:    # hand-off: its batches' sources
+            _coverage.extend(s.coverage_entries)
+            continue
+        _got = _rows_by_slug.get(s.slug)
+        _coverage.append({
+            "slug": s.slug, "count": len(_got or []), "expected_min": s.expected_min_count,
+            "outcome": getattr(s, "last_outcome", "OK") if _got is not None else "CANCELLED",
+            "row_sources": sorted({li.source for li in _got or [] if li.source}),
+            "blocked": s.slug in blocked_sources,
+        })
+    ran_ok = ran_ok_sources(_coverage)
+    log.info("orchestrator.run_coverage", sources_read_in_full=len(ran_ok), entries=len(_coverage))
+
     if regressions:
         log.warning("orchestrator.regressions", count=len(regressions), regressions=regressions)
 
@@ -1765,7 +1785,7 @@ async def run() -> int:
         _stage_path = Path(_stage_dir) / "merge_batches.json.gz"
         _writer = StagedBatchWriter(_stage_path)
         try:
-            residual_kept, persist_stats = merge_prior_board(deduped, on_batch=_writer.append)
+            residual_kept, persist_stats = merge_prior_board(deduped, on_batch=_writer.append, ran_ok_sources=ran_ok)
             _writer.close()
             deduped = list(iter_staged_rows(_stage_path)) + residual_kept
             log.info("orchestrator.board_persist",

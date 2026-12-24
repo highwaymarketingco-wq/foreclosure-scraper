@@ -102,6 +102,8 @@ async def start_browser(headless: bool = True, **extra: Any):
     **extra
         Additional keyword arguments forwarded to ``nodriver.start()``.
     """
+    from .no_browser_guard import check
+    check("browser_utils.start_browser")
     import nodriver as uc
 
     # On Linux servers, ensure a virtual display for headed Chrome.

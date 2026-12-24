@@ -112,6 +112,8 @@ class BaseScraper(ABC):
         self.last_outcome, self.last_reason = OUTCOME_OK, ""
         self.partial = []
         reset_block_signal()
+        from .no_browser_guard import current_source
+        current_source.set(self.slug)     # a refused browser/solver step is charged to this source
         if self.disabled:
             self.last_outcome = OUTCOME_DORMANT
             self.last_reason = f"disabled: {self.disabled_reason}" if self.disabled_reason else "disabled"

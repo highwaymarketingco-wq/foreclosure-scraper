@@ -848,8 +848,13 @@ def merge_prior_board(
     max_misses: Optional[int] = None,
     on_batch: Optional[Any] = None,
     batch_size: int = 20000,
+    ran_ok_sources: Optional[set[str]] = None,
 ) -> tuple[list[Listing], dict]:
     """Merge the prior published board into this run's fresh (deduped) scrape.
+
+    ``ran_ok_sources`` (run_coverage.py): when given, a prior-only row is aged only if its
+    source is in the set. Every other one is kept exactly as published, so a partial run cannot
+    mark the board withdrawn. Terminal rows still drop. None ages every source (old behaviour).
 
     Returns ``(merged_listings, stats)``. On an empty/missing prior board (the
     first-ever run) the fresh set is returned unchanged. Re-raises on a prior-row
@@ -911,6 +916,7 @@ def merge_prior_board(
         "matched_condo_unit": 0,
         "condo_unit_unmatched": 0,
         "reappeared_untagged": 0,
+        "prior_only_kept_source_not_run": 0,
     }
     # Placeholder twins (placeholder_twins.py): on by default; FULLRUN_PERSIST_PLACEHOLDER_TWINS=0
     # restores the strict-only matching of the 2026-10-04 rewrite.
@@ -1076,6 +1082,19 @@ def merge_prior_board(
             _route(li)
             stats["prior_only_kept"] += 1
             stats[open_stat] += 1
+            return
+        if ran_ok_sources is not None and str(rec.get("source") or "") not in ran_ok_sources:
+            # Its source was not re-read in full this run: absence says nothing. Kept as is.
+            streamed_for_drop_rate += 1
+            try:
+                li = Listing.model_validate(share_row(rec, key_cache))
+            except Exception as exc:  # noqa: BLE001
+                drop_errors.append(f"{type(exc).__name__}: {str(exc)[:160]}")
+                stats["prior_drop_errors"] += 1
+                return
+            _route(li)
+            stats["prior_only_kept"] += 1
+            stats["prior_only_kept_source_not_run"] += 1
             return
         prev_pulled = raw.get("pulled_sale") or {}
         consecutive = prev_pulled.get("consecutive_misses", 0) + 1
@@ -1487,6 +1506,7 @@ def merge_prior_board_streaming(
     now: Optional[datetime] = None,
     max_misses: Optional[int] = None,
     batch_size: int = 20000,
+    ran_ok_sources: Optional[set[str]] = None,
 ) -> tuple[Iterator[list[Listing]], dict]:
     """Chunked-consumption interface onto :func:`merge_prior_board`: the exact same
     merge, the exact same ``stats``, with the merged rows handed back as an
@@ -1522,7 +1542,8 @@ def merge_prior_board_streaming(
     each slice of the already-built `kept` list as the caller finishes with it,
     rather than the caller holding a second full reference to the whole thing.
     """
-    merged, stats = merge_prior_board(fresh_deduped, docs_dir, now, max_misses)
+    merged, stats = merge_prior_board(fresh_deduped, docs_dir, now, max_misses,
+                                      ran_ok_sources=ran_ok_sources)
 
     def _batches() -> Iterator[list[Listing]]:
         while merged:

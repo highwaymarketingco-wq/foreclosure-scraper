@@ -104,6 +104,8 @@ async def fetch_rendered(url: str, *, token: str | None = None,
     raise RenderHTTPFailure instead of returning "". Only the breaker-protected
     SC court lookup sets it; every other caller keeps the ""-on-failure contract.
     """
+    from .no_browser_guard import check
+    check("render.fetch_rendered")
     async with _semaphore():
         return await asyncio.to_thread(
             _render_sync, url, timeout_ms=RENDER_TIMEOUT_MS,

@@ -100,12 +100,19 @@ class StealthHandoffScraper(BaseScraper):
     async def fetch(self) -> Iterable[Listing]:
         # HANDOFF_FILE overrides the location: a legacy single file, a manifest.json, or the
         # shard directory.
+        # Several batches may be listed, separated by os.pathsep. coverage_entries records
+        # which sources those batches read in full (run_coverage.py).
+        self.coverage_entries: list[dict] = []
         override = os.environ.get("HANDOFF_FILE")
         if override:
-            p = Path(override)
-            if p.is_dir() or p.name == store.MANIFEST:
-                return self._read_sharded(p if p.is_dir() else p.parent)
-            return self._read_legacy(p)
+            out: list[Listing] = []
+            for part in filter(None, override.split(os.pathsep)):
+                p = Path(part)
+                if p.is_dir() or p.name == store.MANIFEST:
+                    out.extend(self._read_sharded(p if p.is_dir() else p.parent))
+                else:
+                    out.extend(self._read_legacy(p))
+            return out
 
         manifest_path = _HANDOFF_DIR / store.MANIFEST
         if manifest_path.exists():
@@ -201,6 +208,7 @@ class StealthHandoffScraper(BaseScraper):
             return []
         self._note_freshness(m.get("generated_at"))
         stats: dict[str, int] = {}
+        fresh = _age_hours(m.get("generated_at")) <= _STALE_HOURS
         out = self._validate(store.iter_shard_rows(directory, m, stats))
         lost = stats.get("shards_missing", 0) + stats.get("shards_corrupt", 0)
         if lost or stats.get("count_mismatch") or stats.get("lines_bad"):
@@ -209,10 +217,25 @@ class StealthHandoffScraper(BaseScraper):
             self._partial(f"{lost} of {len(m.get('shards') or [])} hand-off shards missing or "
                           f"corrupt ({stats.get('shards_missing', 0)} missing, "
                           f"{stats.get('shards_corrupt', 0)} corrupt); ingested the rest")
+        # A stale or damaged batch says nothing about what is absent from its sources today.
+        if fresh and not lost and not stats.get("count_mismatch") and not stats.get("lines_bad"):
+            self.coverage_entries.extend(e for e in (m.get("by_source") or []) if isinstance(e, dict))
+        else:
+            self.coverage_entries.extend({**e, "outcome": "STALE_OR_DAMAGED"}
+                                         for e in (m.get("by_source") or []) if isinstance(e, dict))
         log.info("stealth_handoff.ingested", leads=len(out), layout="shards",
                  shards=stats.get("shards_read", 0), manifest_count=m.get("lead_count"),
                  sources=len({(li.source or "?") for li in out}))
         return out
+
+
+def _age_hours(generated_at: object) -> float:
+    """Hours since generated_at, or infinity when it cannot be read."""
+    try:
+        gen = datetime.fromisoformat(str(generated_at))
+        return (datetime.now(timezone.utc) - gen).total_seconds() / 3600
+    except (TypeError, ValueError):
+        return float("inf")
 
 
 def _is_newer(a: object, b: object) -> bool:
