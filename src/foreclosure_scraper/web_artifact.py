@@ -3189,6 +3189,11 @@ RAW_KEEP = {
     "contamination_type": "*", "npl_status": "*", "site_name": "*",
     # ^ national.epa_superfund: National Priorities List status + contamination type
     # for the site named in site_name.
+    "sc_tax_stage": "*", "tax_sale_list_status": "*",
+    # ^ SC tax rows (2026-12-23): where the bill stands in South Carolina's process (not due,
+    # in execution, sold and in redemption, past redemption), from the row's own levy year and
+    # sale date; and, on a Charleston sale-list row, that the county took the parcel off the
+    # list before the sale. Additive facts: neither changes a score.
     "dateless": "*",              # public_notices.funeral_home_rss: True marks a row AS
                                    # intentionally missing a sale_date (a death has none);
                                    # operator context, same precedent as link_may_be_stale
