@@ -7,6 +7,7 @@ from datetime import date
 from foreclosure_scraper.verification import registry
 from foreclosure_scraper.verification.fetch import ReplayFetcher, form_key
 from foreclosure_scraper.verification.verifiers import tax_lien_pwa as V
+from foreclosure_scraper.verification.verifiers import tax_lien_pwa_cumberland as C
 
 TODAY = date(2026, 10, 9)
 FORM_PAGE = """<html><form>
@@ -130,11 +131,12 @@ def _cumberland(parcel="0417-22-9978", **kw):
 
 
 def test_applies_to_cumberland_list_rows_and_to_no_other_county():
-    assert V.applies(_cumberland())
+    assert C.applies(_cumberland()) and not V.applies(_cumberland())
+    assert not C.applies(_row()) and V.applies(_row())          # Randolph stays with tax_lien_pwa
     # a Cumberland row with no tax claim of its own is not taken
-    assert not V.applies({"state": "NC", "county": "Cumberland", "parcel_id": "0417-22-9978",
+    assert not C.applies({"state": "NC", "county": "Cumberland", "parcel_id": "0417-22-9978",
                           "listing_type": "foreclosure", "source": "national.nc_upset_bids", "raw": {}})
-    assert not V.applies(_cumberland() | {"state": "SC"})
+    assert not C.applies(_cumberland() | {"state": "SC"})
 
 
 def test_cumberland_bill_still_due_is_confirmed_and_paid_is_stale():
@@ -145,10 +147,12 @@ def test_cumberland_bill_still_due_is_confirmed_and_paid_is_stale():
         portal = V.PORTALS["Cumberland"]
         f = ReplayFetcher({portal.form_url: FORM_PAGE,
                            form_key(portal.post_url, V.build_form(FORM_PAGE, row["parcel_id"])): page})
-        return asyncio.run(V.verify(row, f, today=today))
+        return asyncio.run(C.verify(row, f, today=today))
 
     owed = run(_grid((2025, "EXAMPLE TESTER LLC", 1210.5, "10 TEST ST FAYETTEVILLE NC", "ADVERTISED", "0417-22-9978")))
     assert owed.verdict == "confirmed" and owed.evidence["late_years_owed"] == {"2025": 1210.5}
+    # its own name in the ledger: an entry under another verifier's name would be due again
+    assert owed.verifier == "tax_lien_pwa_cumberland" and owed.verifier_version == C.VERSION
     paid = run(_grid((2026, "EXAMPLE TESTER LLC", 0.0, "10 TEST ST FAYETTEVILLE NC", "", "0417-22-9978"),
                      (2025, "EXAMPLE TESTER LLC", 0.0, "10 TEST ST FAYETTEVILLE NC", "ADVERTISED", "0417-22-9978")))
     assert paid.verdict == "stale" and paid.evidence["reason"] == "paid_since_list"
@@ -160,11 +164,11 @@ def test_cumberland_13_digit_parcel_the_grid_does_not_print_is_never_a_verdict()
     page = _grid((2025, "EXAMPLE TESTER LLC", 500.0, "10 TEST ST", "", "0436-38-2619"))
     f = ReplayFetcher({portal.form_url: FORM_PAGE,
                        form_key(portal.post_url, V.build_form(FORM_PAGE, row["parcel_id"])): page})
-    r = asyncio.run(V.verify(row, f, today=date(2026, 12, 24)))
+    r = asyncio.run(C.verify(row, f, today=date(2026, 12, 24)))
     assert r.verdict == "unconfirmed" and r.evidence["reason"] == "parcel_not_found"
 
 
 def test_a_cumberland_list_row_has_exactly_one_tax_verifier():
     row = _cumberland()
     takers = [v.name for v in registry.discover() if v.signal == "tax_lien" and v.applies(row)]
-    assert takers == ["tax_lien_pwa"]
+    assert takers == ["tax_lien_pwa_cumberland"]
