@@ -1828,6 +1828,21 @@ TWO_YEAR_TAX_STAMP = "tax_two_year_warm"
 #: not a seller, ...): {'reason': ...}. Such a row never takes the floor, not even through the
 #: tier its parcel shares with an approved row, so one property is not listed WARM twice.
 TWO_YEAR_TAX_EXCLUDED = "tax_two_year_excluded"
+#: board categories the owner decided are not leads and get neither score (docs/DPA_LEAD_RULES.md
+#: 1.0 items 5, 6 and 8; 2B D4 for personal-property bills). The labelling pass writes
+#: raw['board_category']; a row typed reo is bank-owned whether or not the pass has reached it.
+#: Such a row stays on the board with its facts and never sits above COLD.
+UNSCORED_CATEGORIES = frozenset({"bank_owned", "listed_for_sale", "registry_site", "personal_property_bill"})
+
+
+def unscored_category(li) -> str | None:
+    """The owner-decided unscored category of a row, or None."""
+    raw = li.raw if isinstance(getattr(li, "raw", None), dict) else {}
+    cat = raw.get("board_category")
+    if isinstance(cat, str) and cat in UNSCORED_CATEGORIES:
+        return cat
+    lt = getattr(li, "listing_type", None)
+    return "bank_owned" if str(getattr(lt, "value", lt) or "") == "reo" else None
 TWO_YEAR_TAX_WARM_FLOOR = "WARM"
 #: the newest bill that must still show unpaid, and the oldest year counted (older years are past
 #: North Carolina's ten-year collection limit by the time anyone acts)
@@ -2612,6 +2627,14 @@ def score_board(listings: list[Listing], previous_path: Optional[Path] = None,
                 own["tier"] = "COLD"
                 own.pop("tier_floor", None)
                 own["tier_floor_withheld"] = "tax_two_year"
+            _cat = unscored_category(li)
+            if _cat and li.raw["distress_stack"].get("tier") in ("HOT", "WARM"):
+                own = li.raw["distress_stack"]
+                own["tier_withheld"] = own["tier"]          # what the stack alone would have given
+                own["tier"] = "COLD"
+                own["unscored_category"] = _cat
+                own.pop("tier_floor", None)
+                counts["unscored_category_capped"] = counts.get("unscored_category_capped", 0) + 1
         hist[ds["tier"]] += 1
         counts["lane_foreclosure"] += ds.get("lane") == "foreclosure"
         counts["stale_capped"] += bool(ds.get("stale_reason"))

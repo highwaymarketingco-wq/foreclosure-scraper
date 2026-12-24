@@ -146,6 +146,9 @@ _SCORE_SCALAR_FIELDS = ("source", "source_url", "listing_type", "property_kind",
 #: tests/test_board_dedupe_stream.py's equivalence tests are re-run with a fixture that actually
 #: exercises the new key -- see that test file's own module docstring for the mitigation.
 SCORE_RAW_KEYS = frozenset({
+    # owner decisions the scorer reads per row (2026-12-24): the WARM approval stamp, its removal
+    # mark, and the unscored board category. Without them this path would drop approved tiers.
+    "tax_two_year_warm", "tax_two_year_excluded", "board_category",
     "amount_owed", "bankruptcy", "bankruptcy_stay", "calc", "code_enforcement", "condemned",
     "condition_cama", "court_sale_status", "distressed", "divorce", "equity", "estate",
     "helene", "homeharvest", "incarceration", "jail_booking", "market_velocity",
