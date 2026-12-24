@@ -8,12 +8,12 @@
   "unconfirmed": 1396,
   "wall": 0
  },
- "generated_at": "2026-12-24T05:12:46Z",
+ "generated_at": "2026-12-24T05:48:50Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-24T05:12:46Z",
+  "at": "2026-12-24T05:48:50Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 50,
@@ -24,12 +24,14 @@
     "roster:legacyweb.randolphcountync.gov": 1
    },
    "requests": {
-    "chesterfieldsc.wthgis.com": 140,
-    "devsvcs.gastonianc.gov": 242,
-    "gis.buncombecounty.org": 24,
+    "devsvcs.gastonianc.gov": 216,
+    "gis.buncombecounty.org": 52,
+    "gis.cityofaikensc.gov": 8,
     "gis.gastoncountync.gov": 50,
     "gis.lincolncountync.gov": 1,
-    "portal-nc.tylertech.cloud": 22,
+    "gis.sumter-sc.com": 6,
+    "gisweb.hendersoncountync.gov": 1,
+    "portal-nc.tylertech.cloud": 28,
     "roster:74.218.167.200": 1,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
@@ -43,21 +45,29 @@
     "roster:morgantonpdnc.policetocitizen.com": 1,
     "roster:oconee-so-sc.zuercherportal.com": 1,
     "roster:onlineservices.cabarruscounty.us": 1,
+    "roster:pasquotank-911-nc.zuercherportal.com": 1,
     "roster:pickens-so-sc.zuercherportal.com": 1,
     "roster:rowancountync.policetocitizen.com": 1,
     "roster:union-so-sc.zuercherportal.com": 1,
-    "services1.arcgis.com": 49,
+    "roster:wakeso.policetocitizen.com": 1,
+    "services.nconemap.gov": 36,
+    "services1.arcgis.com": 64,
     "tax.buncombenc.gov": 1,
     "vt.ncsbe.gov": 3,
-    "www.courtlistener.com": 8,
-    "www.greenwoodsc.gov": 16
+    "www.courtlistener.com": 53,
+    "www.greenwoodsc.gov": 44
    }
   },
-  "result": {},
-  "seconds": 1395,
+  "result": {
+   "checked": 1,
+   "unconfirmed": 1
+  },
+  "seconds": 1526,
   "selection": {
    "applies": 2592,
-   "not_due_retry": 1163,
+   "band_5": 1,
+   "due_retry": 1,
+   "not_due_retry": 1162,
    "not_due_ttl": 1429
   },
   "source": null,
@@ -69,10 +79,10 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 3658493,
+   "bytes": 3658613,
    "file": "000.json",
    "rows": 2827,
-   "sha256": "256ac23341728d38665c5a7359beb9434bbacbb147738b4a99f77f4ecffb666b"
+   "sha256": "d3b10371ea408e9c7bfaf9fca2a17da8a4fb1c2230f3a2431b8c11e0a42012c5"
   }
  ],
  "signal": "probate_heir",

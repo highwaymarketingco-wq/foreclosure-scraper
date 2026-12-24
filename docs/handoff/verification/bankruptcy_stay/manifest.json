@@ -8,12 +8,12 @@
   "unconfirmed": 218,
   "wall": 0
  },
- "generated_at": "2026-12-24T05:12:17Z",
+ "generated_at": "2026-12-24T05:48:29Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-24T05:12:17Z",
+  "at": "2026-12-24T05:48:29Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 50,
@@ -24,12 +24,14 @@
     "roster:legacyweb.randolphcountync.gov": 1
    },
    "requests": {
-    "chesterfieldsc.wthgis.com": 140,
-    "devsvcs.gastonianc.gov": 242,
-    "gis.buncombecounty.org": 24,
+    "devsvcs.gastonianc.gov": 216,
+    "gis.buncombecounty.org": 52,
+    "gis.cityofaikensc.gov": 8,
     "gis.gastoncountync.gov": 50,
     "gis.lincolncountync.gov": 1,
-    "portal-nc.tylertech.cloud": 22,
+    "gis.sumter-sc.com": 6,
+    "gisweb.hendersoncountync.gov": 1,
+    "portal-nc.tylertech.cloud": 28,
     "roster:74.218.167.200": 1,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
@@ -43,28 +45,34 @@
     "roster:morgantonpdnc.policetocitizen.com": 1,
     "roster:oconee-so-sc.zuercherportal.com": 1,
     "roster:onlineservices.cabarruscounty.us": 1,
+    "roster:pasquotank-911-nc.zuercherportal.com": 1,
     "roster:pickens-so-sc.zuercherportal.com": 1,
     "roster:rowancountync.policetocitizen.com": 1,
     "roster:union-so-sc.zuercherportal.com": 1,
-    "services1.arcgis.com": 49,
+    "roster:wakeso.policetocitizen.com": 1,
+    "services.nconemap.gov": 36,
+    "services1.arcgis.com": 64,
     "tax.buncombenc.gov": 1,
     "vt.ncsbe.gov": 3,
-    "www.courtlistener.com": 8,
-    "www.greenwoodsc.gov": 16
+    "www.courtlistener.com": 53,
+    "www.greenwoodsc.gov": 44
    }
   },
   "result": {
-   "checked": 6,
+   "checked": 50,
+   "refuted": 43,
+   "stale": 1,
    "unconfirmed": 6
   },
-  "seconds": 1395,
+  "seconds": 1526,
   "selection": {
    "applies": 468,
    "band_1": 3,
-   "band_4": 3,
-   "due_ttl": 6,
+   "band_4": 46,
+   "band_5": 1,
+   "due_ttl": 50,
    "not_due_retry": 151,
-   "not_due_ttl": 311
+   "not_due_ttl": 267
   },
   "source": null,
   "tier": null
@@ -75,10 +83,10 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 742596,
+   "bytes": 747850,
    "file": "000.json",
    "rows": 606,
-   "sha256": "852ff625508e925ec6166d54c46259fa83a5dcf49b6158d25ab36afd45e2200c"
+   "sha256": "07b790074feb467c718f1c3b45a7505f7a790ab2bdc45b76b7efebe34a50751b"
   }
  ],
  "signal": "bankruptcy_stay",
