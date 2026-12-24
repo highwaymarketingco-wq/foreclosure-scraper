@@ -123,6 +123,12 @@ def cleared(raw: dict, today: date, shared: tuple[int, int], roll: dict | None =
         note = dict(after[NOTE])
         note["tax_removed"] = removed
         out[NOTE] = note
+    elif roll.get("registry"):
+        removed["why"] = (f"no source: a lien-agent filing states no tax amount and nothing on the row states "
+                          f"this one; the same figure sat on {shared[0]} registry rows of {shared[1]} owners")
+        removed["removed_balance"] = removed.pop("balance")
+        removed["removed_year"] = removed.pop("year")
+        out[ROLL_NOTE] = removed
     else:
         removed["why"] = (f"another parcel's bill: the county roll states it for parcel {roll['parcel']} "
                           f"(board row {roll['id']}); it sat on {shared[0]} rows of {shared[1]} other owners")
@@ -176,6 +182,44 @@ def roll_backed(conn, spec: str):
     return roll, ok, left, (len(ok), len(owners))
 
 
+def registry_unsourced(conn, spec: str, ledger=None):
+    """--registry-unsourced 'ST,County,balance': ({id: (key, row)}, {id: why left}, (rows, owners)).
+    Lien-agent registry rows (a construction notice: the filing cannot state a tax amount) that
+    carry this balance as their own record with nothing on the row stating it, while the same
+    figure sits on rows of several other owners. A row the county has answered for (a decisive
+    tax answer in the verification ledger) is left."""
+    st, county, bal = [x.strip() for x in spec.split(",")]
+    bal = round(float(bal), 2)
+    ok, left = {}, {}
+    for i, key, src, pid, doc in conn.execute(
+            "select id, dedupe_key, source, parcel_id, doc from listings where state=? and county=? and "
+            "json_extract(doc,'$.raw.tax_owed.balance')=?", (st, county, bal)):
+        row = json.loads(doc)
+        for k, v in (("state", st), ("county", county), ("source", src), ("parcel_id", pid)):
+            row.setdefault(k, v)
+        raw = row.get("raw") or {}; to = raw.get("tax_owed") or {}
+        if "liensnc" not in str(src) or not isinstance(raw.get("liensnc"), dict):
+            left[i] = "not a lien-agent registry row"
+        elif to.get("basis") != "own_record" or to.get("kind") not in T._PROPERTY_OWED_KINDS:
+            left[i] = "balance is not an own-record property-tax balance"
+        elif T._owed_backed(raw) or stated_elsewhere(raw, bal) or stated_elsewhere({k: v for k, v in row.items() if k != "raw"}, bal):
+            left[i] = "a block on the row states the balance"
+        elif ledger is not None and ((ledger.find_row(row)[1] or {}).get("latest") or {}).get("verdict") in ("confirmed", "stale", "refuted"):
+            left[i] = "the county has answered for this row (verification ledger)"
+        else:
+            ok[i] = (key, row)
+    owners = {owner_key(r) for _, r in ok.values() if owner_key(r)}
+    if len(ok) < MIN_ROWS or len(owners) < REGISTRY_MIN_OWNERS:
+        left.update({i: f"balance shared by {len(ok)} row(s) of {len(owners)} owner(s): too few to prove" for i in ok})
+        ok = {}
+    return ok, left, (len(ok), len(owners))
+
+
+#: --registry-unsourced: one owner filing several notices can carry one real bill on every row,
+#: so the figure must sit on rows of at least this many different owners
+REGISTRY_MIN_OWNERS = 5
+
+
 def scan(conn):
     last = 0
     while True:
@@ -199,11 +243,26 @@ def main() -> int:
     ap.add_argument("--roll-backed", action="append", default=[], metavar="ST,County,balance,roll_row_id",
                     help="instead of the withdrawn-parcel scan: clear this balance from rows that carry it "
                          "while the named roll row states it for another parcel and owner (repeatable)")
+    ap.add_argument("--registry-unsourced", action="append", default=[], metavar="ST,County,balance",
+                    help="instead: clear this balance from lien-agent registry rows that carry it with "
+                         "nothing stating it, when rows of 5+ owners share it (repeatable)")
     args = ap.parse_args()
     today = date.fromisoformat(args.today) if args.today else date.today()
     ro = sqlite3.connect(f"file:{board_db.db_path()}?mode=ro", uri=True)
     groups = defaultdict(list); rows = {}; left = {}; rolls = {}
-    if args.roll_backed:
+    if args.registry_unsourced:
+        from foreclosure_scraper.verification import ledger as L
+        led = L.Ledger.load("tax_lien", strict=False)
+        ok = set()
+        for spec in args.registry_unsourced:
+            good, bad, shared = registry_unsourced(ro, spec, led)
+            g = (spec.split(",")[0].strip(), spec.split(",")[1].strip().lower(), "none (registry rows)", round(float(spec.split(",")[2]), 2))
+            rolls[g] = {"registry": True}
+            for i, (key, row) in good.items():
+                groups[g].append((i, owner_key(row))); rows[i] = (key, row, g); ok.add(i)
+            for i, why in bad.items():
+                left[i] = why; rows[i] = ("", {"county": g[1], "source": ""}, None)
+    elif args.roll_backed:
         ok = set()
         for spec in args.roll_backed:
             roll, good, bad, shared = roll_backed(ro, spec)
@@ -251,7 +310,7 @@ def main() -> int:
     if not args.apply or not plan:
         return 0
     from foreclosure_scraper.web_artifact import patch_rows_by_id
-    up = REPO / "data/undo" / f"borrowed_{'roll_backed' if args.roll_backed else 'fallback'}_tax_undo_{today.isoformat()}_{len(plan)}.jsonl"
+    up = REPO / "data/undo" / f"borrowed_{'registry' if args.registry_unsourced else 'roll_backed' if args.roll_backed else 'fallback'}_tax_undo_{today.isoformat()}_{len(plan)}.jsonl"
     up.parent.mkdir(parents=True, exist_ok=True)
     if up.exists():
         print("undo file exists, refusing:", up); return 2

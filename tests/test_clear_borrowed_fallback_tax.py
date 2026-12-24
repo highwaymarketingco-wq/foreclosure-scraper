@@ -81,3 +81,38 @@ def test_roll_backed_note_names_the_roll_row_and_needs_no_withdrawn_note():
     assert patch["tax_owed"] is DELETE_RAW_FIELD and "parcel_withdrawn_fallback_point" not in patch
     assert "146871" in patch["tax_owed_removed"]["why"] and patch["tax_owed_removed"]["removed_balance"] == 99.73
     assert "balance" not in patch["tax_owed_removed"] and "year" not in patch["tax_owed_removed"]
+
+
+def test_registry_rows_with_an_unsourced_shared_figure():
+    import sqlite3, json, types
+    from foreclosure_scraper import enrichment_tax_owed as E
+    conn = sqlite3.connect(":memory:")
+    conn.execute("create table listings (id integer primary key, dedupe_key, state, county, source, parcel_id, doc)")
+    def put(i, owner, src="counties_generic.liensnc", extra=None, bal=198.73):
+        raw = {"liensnc": {"entry_number": str(i)}, "amount_owed": {"value": bal, "source": "tax_owed"},
+               "tax_owed": {"balance": bal, "kind": "delinquent_tax", "year": None, "basis": "own_record", "source": src}}
+        raw.update(extra or {})
+        conn.execute("insert into listings values (?,?,?,?,?,?,?)", (i, f"k{i}", "NC", "Carteret", src, f"P{i}",
+                     json.dumps({"owner_name": owner, "raw": raw})))
+    for i in range(1, 7):
+        put(i, f"OWNER {i}")
+    put(7, "OWNER 7", extra={"some_tax_roll": {"total_due": 198.73}})          # a block states it
+    put(8, "OWNER 8", src="counties_nc.other_list")                             # not a registry row
+    ok, left, shared = M.registry_unsourced(conn, "NC,Carteret,198.73")
+    assert sorted(ok) == [1, 2, 3, 4, 5, 6] and shared == (6, 6)
+    assert "states the balance" in left[7] and "registry" in left[8]
+    led = types.SimpleNamespace(find_row=lambda row: ("k", {"latest": {"verdict": "confirmed"}}) if row["owner_name"] == "OWNER 2" else (None, None))
+    ok2, left2, _ = M.registry_unsourced(conn, "NC,Carteret,198.73", led)
+    assert 2 not in ok2 and "county has answered" in left2[2]
+    patch = M.cleared(ok[1][1]["raw"], M.date(2026, 12, 24), shared, {"registry": True})
+    note = patch["tax_owed_removed"]
+    assert note["removed_balance"] == 198.73 and "balance" not in note and "6 registry rows of 6 owners" in note["why"]
+    after = {k: v for k, v in ok[1][1]["raw"].items() if patch.get(k) is not M.DELETE_RAW_FIELD}; after["tax_owed_removed"] = note
+    assert "tax_owed" not in after and "amount_owed" not in after
+    li = types.SimpleNamespace(raw=after, source="counties_generic.liensnc", state="NC", county="Carteret", parcel_id="P1")
+    assert E._extract_passes(li) == (None, None, None)                           # nothing reads it back
+    # one owner with several filings is not proof
+    conn.execute("delete from listings")
+    for i in range(1, 8):
+        put(i, "ONE OWNER")
+    assert M.registry_unsourced(conn, "NC,Carteret,198.73")[0] == {}
