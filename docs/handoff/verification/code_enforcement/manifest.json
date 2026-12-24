@@ -8,12 +8,12 @@
   "unconfirmed": 42,
   "wall": 0
  },
- "generated_at": "2026-12-24T00:17:43Z",
+ "generated_at": "2026-12-24T00:51:08Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-24T00:17:42Z",
+  "at": "2026-12-24T00:51:07Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
@@ -24,15 +24,14 @@
     "roster:legacyweb.randolphcountync.gov": 1
    },
    "requests": {
-    "chesterfieldsc.wthgis.com": 102,
+    "chesterfieldsc.wthgis.com": 104,
     "devsvcs.gastonianc.gov": 236,
-    "gis.buncombecounty.org": 8,
+    "gis.buncombecounty.org": 4,
     "gis.gastoncountync.gov": 50,
     "gis.lincolncountync.gov": 1,
-    "gis.nhcgov.com": 32,
-    "meckgis.mecklenburgcountync.gov": 95,
+    "gis.nhcgov.com": 29,
+    "meckgis.mecklenburgcountync.gov": 78,
     "portal-nc.tylertech.cloud": 30,
-    "registerofdeeds.buncombenc.gov": 42,
     "roster:74.218.167.200": 1,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
@@ -57,7 +56,7 @@
    "checked": 50,
    "unconfirmed": 50
   },
-  "seconds": 1484,
+  "seconds": 1349,
   "selection": {
    "applies": 5658,
    "due_new": 40,
@@ -80,14 +79,14 @@
    "bytes": 6669333,
    "file": "000.json",
    "rows": 5872,
-   "sha256": "3500eca7997e4510f8169a5dbe228b004696ef687d30da7afae47cdcf9d50e3a"
+   "sha256": "67be8007e4c3e5851fb1ed8cf31bc6c713c2b49f5165f8ff255e5d20fe3dc81f"
   },
   {
    "bucket": 1,
    "bytes": 6968500,
    "file": "001.json",
    "rows": 6119,
-   "sha256": "e3f39b7eecd81dfe67d356a4d9252c144b9b55dc31e02bd274e69b4b1807c7e3"
+   "sha256": "3d4eae272b6f845d8837402c228cb229871d90d757abaa882fedeea333b81e53"
   }
  ],
  "signal": "code_enforcement",

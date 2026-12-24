@@ -3,17 +3,17 @@
  "counts": {
   "confirmed": 0,
   "refuted": 0,
-  "rows": 14268,
+  "rows": 14318,
   "stale": 0,
   "unconfirmed": 0,
-  "wall": 14268
+  "wall": 14318
  },
- "generated_at": "2026-12-24T00:17:48Z",
+ "generated_at": "2026-12-24T00:51:18Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-24T00:17:48Z",
+  "at": "2026-12-24T00:51:15Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
@@ -24,15 +24,14 @@
     "roster:legacyweb.randolphcountync.gov": 1
    },
    "requests": {
-    "chesterfieldsc.wthgis.com": 102,
+    "chesterfieldsc.wthgis.com": 104,
     "devsvcs.gastonianc.gov": 236,
-    "gis.buncombecounty.org": 8,
+    "gis.buncombecounty.org": 4,
     "gis.gastoncountync.gov": 50,
     "gis.lincolncountync.gov": 1,
-    "gis.nhcgov.com": 32,
-    "meckgis.mecklenburgcountync.gov": 95,
+    "gis.nhcgov.com": 29,
+    "meckgis.mecklenburgcountync.gov": 78,
     "portal-nc.tylertech.cloud": 30,
-    "registerofdeeds.buncombenc.gov": 42,
     "roster:74.218.167.200": 1,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
@@ -57,32 +56,32 @@
    "checked": 50,
    "wall": 50
   },
-  "seconds": 1484,
+  "seconds": 1349,
   "selection": {
    "applies": 9738,
-   "due_new": 1863,
-   "not_due_ttl": 7875
+   "due_new": 1813,
+   "not_due_ttl": 7925
   },
   "source": null,
   "tier": null
  },
- "rows": 14268,
+ "rows": 14318,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 5321774,
+   "bytes": 5335949,
    "file": "000.json",
-   "rows": 7044,
-   "sha256": "0d103b6486b0911354e43dec06db670027b1938821c32d316aabbb862c047925"
+   "rows": 7063,
+   "sha256": "484e9aeef95a2a83f5f1232a57568cfae3bb6afc88b85a77c5f2fd0e8ab1f4bf"
   },
   {
    "bucket": 1,
-   "bytes": 5454572,
+   "bytes": 5477714,
    "file": "001.json",
-   "rows": 7224,
-   "sha256": "2c7b67f8c5f4520fc4d6e957c0d27c3471f986044f1d809e3486a965c91e8f65"
+   "rows": 7255,
+   "sha256": "b72d4072cc8668219fc96d05b900708a7eb24a10a5150d1cc231ecc0e4ce1552"
   }
  ],
  "signal": "court_wall",

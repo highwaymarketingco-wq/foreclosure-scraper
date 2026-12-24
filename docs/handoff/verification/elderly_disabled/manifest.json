@@ -1,19 +1,19 @@
 {
  "buckets": 8,
  "counts": {
-  "confirmed": 42650,
+  "confirmed": 42700,
   "refuted": 99,
-  "rows": 44174,
+  "rows": 44224,
   "stale": 1268,
   "unconfirmed": 157,
   "wall": 0
  },
- "generated_at": "2026-12-24T00:17:53Z",
+ "generated_at": "2026-12-24T00:51:25Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-24T00:17:51Z",
+  "at": "2026-12-24T00:51:20Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
@@ -24,15 +24,14 @@
     "roster:legacyweb.randolphcountync.gov": 1
    },
    "requests": {
-    "chesterfieldsc.wthgis.com": 102,
+    "chesterfieldsc.wthgis.com": 104,
     "devsvcs.gastonianc.gov": 236,
-    "gis.buncombecounty.org": 8,
+    "gis.buncombecounty.org": 4,
     "gis.gastoncountync.gov": 50,
     "gis.lincolncountync.gov": 1,
-    "gis.nhcgov.com": 32,
-    "meckgis.mecklenburgcountync.gov": 95,
+    "gis.nhcgov.com": 29,
+    "meckgis.mecklenburgcountync.gov": 78,
     "portal-nc.tylertech.cloud": 30,
-    "registerofdeeds.buncombenc.gov": 42,
     "roster:74.218.167.200": 1,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
@@ -57,78 +56,78 @@
    "checked": 50,
    "confirmed": 50
   },
-  "seconds": 1484,
+  "seconds": 1349,
   "selection": {
    "applies": 141375,
-   "due_new": 96097,
+   "due_new": 96047,
    "due_retry": 7,
    "due_ttl": 10,
    "not_due_retry": 158,
-   "not_due_ttl": 45103,
+   "not_due_ttl": 45153,
    "same_property_queued": 5
   },
   "source": null,
   "tier": null
  },
- "rows": 44174,
+ "rows": 44224,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 5181323,
+   "bytes": 5183879,
    "file": "000.json",
-   "rows": 5452,
-   "sha256": "cc9f0bc797e6e5fbef648fa85699990e35585570c1d40bacc6be253f4113fb5d"
+   "rows": 5455,
+   "sha256": "d55fb3d67cb3826f7c93db63e26148ef2112fb586a242a87af8efe659d2d539f"
   },
   {
    "bucket": 1,
-   "bytes": 5242124,
+   "bytes": 5247996,
    "file": "001.json",
-   "rows": 5515,
-   "sha256": "229136a065c07d8d510326dccbfa84d0ff70259d212d1ce258e8ecb60c4165ec"
+   "rows": 5522,
+   "sha256": "33e60ba75e6795ee9f818487ab4c0b46357b83e58a3b97763be5b1ec80bc0903"
   },
   {
    "bucket": 2,
-   "bytes": 5252689,
+   "bytes": 5257766,
    "file": "002.json",
-   "rows": 5534,
-   "sha256": "8dd5d16e6aa62d3572655314a06a850810646dcb73204e2292cd9c55b0f37b20"
+   "rows": 5540,
+   "sha256": "e1f05e824f649c907a56b2cf2741f89ba1b908fd18fe082ca1d87a779702bf21"
   },
   {
    "bucket": 3,
-   "bytes": 5204671,
+   "bytes": 5209853,
    "file": "003.json",
-   "rows": 5508,
-   "sha256": "1c610b0aa62da30859e4dc2d846bbdabae71708d7268ab938a6602a5ef208b46"
+   "rows": 5514,
+   "sha256": "0069e6139454b8f7813686c4021af707528bd6046d9287db76b84027fded53f0"
   },
   {
    "bucket": 4,
-   "bytes": 5293052,
+   "bytes": 5298896,
    "file": "004.json",
-   "rows": 5572,
-   "sha256": "e978107fadd93beaeb306bfc881373f4a1de3ae8c9ae0b0d58a4cc9ef0575dc3"
+   "rows": 5579,
+   "sha256": "ec205d0bda1875ec90508b77712c28822a839bcd234758786f2a2c10a270c812"
   },
   {
    "bucket": 5,
-   "bytes": 5159824,
+   "bytes": 5165680,
    "file": "005.json",
-   "rows": 5453,
-   "sha256": "5303de9f5ca57f9f564b8c4dd6d84e77f5f97585e2acc5eaac5760deefd76d12"
+   "rows": 5460,
+   "sha256": "e11b9d8960b51cd382fc194777b83d311ac3e4e88661dac628bb4d494bac77a7"
   },
   {
    "bucket": 6,
-   "bytes": 5253427,
+   "bytes": 5257767,
    "file": "006.json",
-   "rows": 5550,
-   "sha256": "8efe33219f2e7be8fb74045f292fc19ffcf3708e8e6da233d5ce2441b905251f"
+   "rows": 5555,
+   "sha256": "9240940b460656c0df5c6760e4a9f4bfe920ac45adc7651fcdf5af00c688c0d4"
   },
   {
    "bucket": 7,
-   "bytes": 5293285,
+   "bytes": 5300944,
    "file": "007.json",
-   "rows": 5590,
-   "sha256": "1af27796ea9f294830b2d1dcc0598236dcea79d07971cdd0005f7c61fbc03ec8"
+   "rows": 5599,
+   "sha256": "389100ccb1946ecb28ac7ee884c4af5c092e0692659b99a81be4b85d0e83bddd"
   }
  ],
  "signal": "elderly_disabled",
