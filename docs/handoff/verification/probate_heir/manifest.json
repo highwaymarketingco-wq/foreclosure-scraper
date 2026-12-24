@@ -8,12 +8,12 @@
   "unconfirmed": 1396,
   "wall": 0
  },
- "generated_at": "2026-12-23T23:45:13Z",
+ "generated_at": "2026-12-24T00:18:02Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-23T23:45:13Z",
+  "at": "2026-12-24T00:18:02Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
@@ -21,19 +21,18 @@
   "requests": {
    "errors": {
     "roster:74.218.167.200": 1,
-    "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:legacyweb.randolphcountync.gov": 1
    },
    "requests": {
-    "chesterfieldsc.wthgis.com": 103,
+    "chesterfieldsc.wthgis.com": 102,
     "devsvcs.gastonianc.gov": 236,
-    "gis.buncombecounty.org": 4,
+    "gis.buncombecounty.org": 8,
     "gis.gastoncountync.gov": 50,
     "gis.lincolncountync.gov": 1,
-    "gis.nhcgov.com": 18,
-    "maps.wake.gov": 3,
-    "meckgis.mecklenburgcountync.gov": 47,
-    "portal-nc.tylertech.cloud": 21,
+    "gis.nhcgov.com": 32,
+    "meckgis.mecklenburgcountync.gov": 95,
+    "portal-nc.tylertech.cloud": 30,
+    "registerofdeeds.buncombenc.gov": 42,
     "roster:74.218.167.200": 1,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
@@ -54,12 +53,17 @@
     "www.courtlistener.com": 2
    }
   },
-  "result": {},
-  "seconds": 1301,
+  "result": {
+   "checked": 28,
+   "unconfirmed": 28
+  },
+  "seconds": 1484,
   "selection": {
    "applies": 2592,
-   "not_due_retry": 1163,
-   "not_due_ttl": 1429
+   "due_retry": 35,
+   "not_due_retry": 1128,
+   "not_due_ttl": 1429,
+   "same_property_queued": 7
   },
   "source": null,
   "tier": null
@@ -70,10 +74,10 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 3652238,
+   "bytes": 3655686,
    "file": "000.json",
    "rows": 2827,
-   "sha256": "22877889b1df38be80adfbbe6b12ac9c42dbc84c767ff7d8467e1a95166bd3a8"
+   "sha256": "1a6842ca77ce8097439a9cfa2d05ef9585e827b8ccd94dde1374f0ff2560886a"
   }
  ],
  "signal": "probate_heir",

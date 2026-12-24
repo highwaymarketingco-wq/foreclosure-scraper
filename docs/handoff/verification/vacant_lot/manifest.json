@@ -1,19 +1,19 @@
 {
  "buckets": 1,
  "counts": {
-  "confirmed": 3210,
+  "confirmed": 3260,
   "refuted": 31,
-  "rows": 3300,
+  "rows": 3350,
   "stale": 59,
   "unconfirmed": 0,
   "wall": 0
  },
- "generated_at": "2026-12-23T23:45:15Z",
+ "generated_at": "2026-12-24T00:18:03Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-23T23:45:13Z",
+  "at": "2026-12-24T00:18:02Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
@@ -21,19 +21,18 @@
   "requests": {
    "errors": {
     "roster:74.218.167.200": 1,
-    "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:legacyweb.randolphcountync.gov": 1
    },
    "requests": {
-    "chesterfieldsc.wthgis.com": 103,
+    "chesterfieldsc.wthgis.com": 102,
     "devsvcs.gastonianc.gov": 236,
-    "gis.buncombecounty.org": 4,
+    "gis.buncombecounty.org": 8,
     "gis.gastoncountync.gov": 50,
     "gis.lincolncountync.gov": 1,
-    "gis.nhcgov.com": 18,
-    "maps.wake.gov": 3,
-    "meckgis.mecklenburgcountync.gov": 47,
-    "portal-nc.tylertech.cloud": 21,
+    "gis.nhcgov.com": 32,
+    "meckgis.mecklenburgcountync.gov": 95,
+    "portal-nc.tylertech.cloud": 30,
+    "registerofdeeds.buncombenc.gov": 42,
     "roster:74.218.167.200": 1,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
@@ -58,25 +57,25 @@
    "checked": 50,
    "confirmed": 50
   },
-  "seconds": 1301,
+  "seconds": 1484,
   "selection": {
    "applies": 37364,
-   "due_new": 34109,
-   "not_due_ttl": 3255
+   "due_new": 34059,
+   "not_due_ttl": 3305
   },
   "source": null,
   "tier": null
  },
- "rows": 3300,
+ "rows": 3350,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 2680549,
+   "bytes": 2720244,
    "file": "000.json",
-   "rows": 3300,
-   "sha256": "dd188b28c8f007ab56505263bd4d49f933c63fa47864387f85f150b7a7f11f47"
+   "rows": 3350,
+   "sha256": "9bd27e86f0d7aefcd82d1319fbb8089fd3a7218c0a98b04b4bc181cb86df9ba4"
   }
  ],
  "signal": "vacant_lot",

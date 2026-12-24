@@ -1,19 +1,19 @@
 {
  "buckets": 1,
  "counts": {
-  "confirmed": 472,
+  "confirmed": 471,
   "refuted": 0,
   "rows": 577,
-  "stale": 26,
+  "stale": 27,
   "unconfirmed": 79,
   "wall": 0
  },
- "generated_at": "2026-12-23T23:45:04Z",
+ "generated_at": "2026-12-24T00:17:53Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-23T23:45:04Z",
+  "at": "2026-12-24T00:17:53Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
@@ -21,19 +21,18 @@
   "requests": {
    "errors": {
     "roster:74.218.167.200": 1,
-    "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:legacyweb.randolphcountync.gov": 1
    },
    "requests": {
-    "chesterfieldsc.wthgis.com": 103,
+    "chesterfieldsc.wthgis.com": 102,
     "devsvcs.gastonianc.gov": 236,
-    "gis.buncombecounty.org": 4,
+    "gis.buncombecounty.org": 8,
     "gis.gastoncountync.gov": 50,
     "gis.lincolncountync.gov": 1,
-    "gis.nhcgov.com": 18,
-    "maps.wake.gov": 3,
-    "meckgis.mecklenburgcountync.gov": 47,
-    "portal-nc.tylertech.cloud": 21,
+    "gis.nhcgov.com": 32,
+    "meckgis.mecklenburgcountync.gov": 95,
+    "portal-nc.tylertech.cloud": 30,
+    "registerofdeeds.buncombenc.gov": 42,
     "roster:74.218.167.200": 1,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
@@ -56,16 +55,18 @@
   },
   "result": {
    "checked": 50,
-   "unconfirmed": 50
+   "confirmed": 22,
+   "stale": 1,
+   "unconfirmed": 27
   },
-  "seconds": 1301,
+  "seconds": 1484,
   "selection": {
    "applies": 575,
    "due_new": 2,
    "due_retry": 67,
-   "due_ttl": 243,
+   "due_ttl": 276,
    "not_due_retry": 13,
-   "not_due_ttl": 250,
+   "not_due_ttl": 217,
    "same_property_queued": 1
   },
   "source": null,
@@ -77,10 +78,10 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 715250,
+   "bytes": 717885,
    "file": "000.json",
    "rows": 577,
-   "sha256": "4104f15bef1d1a710becd1f2185fe38941b01d796649f687bd0ab7bb7ee5701d"
+   "sha256": "642acfccad52152b6b76c095f5100f5fe8bf63094f76f1621ef333429156c836"
   }
  ],
  "signal": "foreclosure_sale_list",

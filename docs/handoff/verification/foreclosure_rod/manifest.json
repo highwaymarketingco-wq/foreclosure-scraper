@@ -8,12 +8,12 @@
   "unconfirmed": 204,
   "wall": 0
  },
- "generated_at": "2026-12-23T23:45:04Z",
+ "generated_at": "2026-12-24T00:17:53Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MBP.lan",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-23T23:45:04Z",
+  "at": "2026-12-24T00:17:53Z",
   "county": null,
   "host": "Cashs-MBP.lan",
   "max_rows": 50,
@@ -21,19 +21,18 @@
   "requests": {
    "errors": {
     "roster:74.218.167.200": 1,
-    "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:legacyweb.randolphcountync.gov": 1
    },
    "requests": {
-    "chesterfieldsc.wthgis.com": 103,
+    "chesterfieldsc.wthgis.com": 102,
     "devsvcs.gastonianc.gov": 236,
-    "gis.buncombecounty.org": 4,
+    "gis.buncombecounty.org": 8,
     "gis.gastoncountync.gov": 50,
     "gis.lincolncountync.gov": 1,
-    "gis.nhcgov.com": 18,
-    "maps.wake.gov": 3,
-    "meckgis.mecklenburgcountync.gov": 47,
-    "portal-nc.tylertech.cloud": 21,
+    "gis.nhcgov.com": 32,
+    "meckgis.mecklenburgcountync.gov": 95,
+    "portal-nc.tylertech.cloud": 30,
+    "registerofdeeds.buncombenc.gov": 42,
     "roster:74.218.167.200": 1,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
@@ -54,11 +53,15 @@
     "www.courtlistener.com": 2
    }
   },
-  "result": {},
-  "seconds": 1301,
+  "result": {
+   "checked": 4,
+   "unconfirmed": 4
+  },
+  "seconds": 1484,
   "selection": {
    "applies": 213,
-   "not_due_retry": 149,
+   "due_retry": 4,
+   "not_due_retry": 145,
    "not_due_ttl": 64
   },
   "source": null,
@@ -70,10 +73,10 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 511253,
+   "bytes": 511771,
    "file": "000.json",
    "rows": 271,
-   "sha256": "f918cc0545cd91eae803a855a5f516632790974d47a5979a3fb6334e3ef82d8d"
+   "sha256": "5424d8be84bee47f5afafb7bcc347cdd0b8c6946a0b0691d708db92f3c1a12ed"
   }
  ],
  "signal": "foreclosure_rod",
