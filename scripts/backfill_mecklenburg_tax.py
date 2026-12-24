@@ -75,7 +75,18 @@ def main() -> int:
                           "(each round is its own MAX_ROWS/BUDGET_S-capped pass over the "
                           "still-eligible rows; re-invoke the whole script across sessions to "
                           "keep grinding through the backlog)")
+    ap.add_argument("--rest-hours", type=float, default=6.0,
+                    help="after a pass that found nothing to do, later runs exit at once "
+                         "for this many hours (0 = never rest)")
     args = ap.parse_args()
+
+    # A standing wrapper starts this every 15 seconds. With no eligible row left each start
+    # still streamed the whole board (VM1, 2026-12-24: 400 runs in a row applied 0).
+    from foreclosure_scraper.patch_identity import mark_idle, resting
+    idle_marker = REPO / "logs" / "backfill_mecklenburg_tax.idle"
+    if not args.dry_run and args.rest_hours > 0 and resting(idle_marker, args.rest_hours):
+        print(f"resting: the last pass found nothing eligible ({idle_marker.name})")
+        return 0
 
     docs = REPO / "docs"
 
@@ -209,6 +220,8 @@ def main() -> int:
               "module; --dry-run here only means the board write is skipped)")
         return 0
 
+    mark_idle(idle_marker, idle=(total_applied == 0 and not total_lost
+                                 and not total_stats.get("eligible")))
     return 1 if total_lost else 0
 
 

@@ -132,7 +132,23 @@ def main() -> int:
                           "auto-resumes from logs/deed_chain_v2_resume.json, the last row "
                           "boundary this host successfully flushed. Pass 0 explicitly to force "
                           "a full fresh pass, ignoring any saved resume point.")
+    ap.add_argument("--rest-hours", type=float, default=6.0,
+                    help="after a pass that found nothing to do, later runs exit at once "
+                         "for this many hours (0 = never rest)")
+    ap.add_argument("--idle-below", type=int, default=25,
+                    help="a full pass that saved fewer rows than this counts as having "
+                         "found nothing to do")
     args = ap.parse_args()
+
+    # A standing wrapper starts a new full pass 20 seconds after the last one ends. Once the
+    # board is stamped a pass recomputes every row to save a handful (VM1, 2026-12-24: 518,826
+    # rows unchanged, 9 saved, pass after pass).
+    from foreclosure_scraper.patch_identity import mark_idle, resting
+    idle_marker = REPO / "logs" / "backfill_deed_chain_v2.idle"
+    if (not args.dry_run and args.skip_rows is None and args.rest_hours > 0
+            and not _load_resume_skip() and resting(idle_marker, args.rest_hours)):
+        print(f"resting: the last full pass saved almost nothing ({idle_marker.name})")
+        return 0
     skip_rows = args.skip_rows if args.skip_rows is not None else _load_resume_skip()
     if skip_rows:
         print(f"resuming: skipping {skip_rows:,} rows already flushed by a prior run")
@@ -328,6 +344,8 @@ def main() -> int:
         print("DRY RUN -- nothing written.")
     else:
         print(f"total applied: {total_patched:,}")
+        saved = new_count + cleared_count + changed_count
+        mark_idle(idle_marker, idle=(not skip_rows and saved < args.idle_below))
     return 0
 
 

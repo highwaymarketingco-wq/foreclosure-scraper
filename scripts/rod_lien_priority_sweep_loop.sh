@@ -26,5 +26,10 @@ while :; do
   $PY $CLI --allow-large $DRYRUN >> $LOG 2>&1
   rc=$?
   [ $rc -eq 3 ] && { echo "$(date) nothing left to do" >> $LOG; break; }
+  # While apply is paused a pass can only repeat itself: nothing is written, so the same
+  # rows are selected again (Mac, 2026-12-24: the same 53 rows about 300 passes, a 90-second
+  # board scan each). One dry pass is enough to show what is waiting; exit until the pause
+  # file is removed and the loop is restarted by hand.
+  [ -n "$DRYRUN" ] && { echo "$(date) apply is paused ($PAUSE_APPLY): one dry pass done, exiting" >> $LOG; break; }
   [ $rc -ne 0 ] && { echo "$(date) exit $rc, pausing" >> $LOG; sleep 120; }
 done

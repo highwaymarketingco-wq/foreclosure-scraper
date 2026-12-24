@@ -102,6 +102,15 @@ def takes_row(key: str, shard, done_elsewhere) -> bool:
     return in_shard(key, shard) and key not in done_elsewhere
 
 
+def finished_rows(keyed: dict, not_saved=()) -> dict:
+    """{key: finished} for the rows loaded this pass: queried, and not refused by the save."""
+    out = {}
+    for key, li in keyed.items():
+        g = li.raw.get("gis") if isinstance(li.raw, dict) else None
+        out[key] = bool(isinstance(g, dict) and g.get("queried")) and key not in not_saved
+    return out
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--dry-run", action="store_true")
@@ -118,7 +127,17 @@ def main() -> int:
     ap.add_argument("--done-elsewhere", default=str(REPO / "var" / "gis_attrs_done_elsewhere.txt"),
                     help="file of dedupe keys, one per line, that another machine has already "
                          "queried; they are skipped here. Missing file = none.")
+    ap.add_argument("--rest-hours", type=float, default=6.0,
+                    help="after a capped pass that loaded no row, later runs exit at once "
+                         "for this many hours (0 = never rest)")
     args = ap.parse_args()
+
+    from foreclosure_scraper.patch_identity import mark_idle, resting
+    idle_marker = REPO / "logs" / "backfill_gis_attrs_boardwide.idle"
+    if (args.max_rows and not args.dry_run and args.rest_hours > 0
+            and resting(idle_marker, args.rest_hours)):
+        print(f"resting: the last pass loaded no row ({idle_marker.name})")
+        return 0
 
     shard = machine_shard(REPO, args.shard, lane="gis_attrs")
     done_elsewhere = load_key_file(args.done_elsewhere)
@@ -249,16 +268,27 @@ def main() -> int:
              f"three passes that could not finish them)"
              if args.max_rows else ""))
 
+    if args.max_rows and not args.dry_run:
+        mark_idle(idle_marker, idle=not keyed)
+        if not keyed:
+            print("no row to load: resting.")
+            return 0
+
     async def run():
         return await enrich_gis_attrs(list(keyed.values()))
 
     stats = asyncio.run(run())
     print(f"enrich stats: {stats}")
 
-    if args.max_rows and not args.dry_run:
-        for key, li in keyed.items():
-            g = li.raw.get("gis") if isinstance(li.raw, dict) else None
-            unreached.record(key, finished=bool(isinstance(g, dict) and g.get("queried")))
+    def note_unreached(not_saved=()) -> None:
+        """A row is finished when it was queried AND its result reached the board. A key
+        several rows hold is refused by the save (unsafe_identity_skipped); counting such a
+        row as finished loaded it again every pass (VM1 and VM3, 2026-12-24: the same ~60
+        rows "changed", 0 applied, about 150 passes running)."""
+        if not args.max_rows or args.dry_run:
+            return
+        for key, fin in finished_rows(keyed, not_saved).items():
+            unreached.record(key, finished=fin)
         unreached.save()
 
     patches: dict[str, dict] = {}
@@ -292,6 +322,7 @@ def main() -> int:
         return 0
     if not patches:
         print("nothing to patch.")
+        note_unreached()
         return 0
 
     # Already scoped to just this write (confirmed by the 2026-11-11 investigation of the
@@ -309,6 +340,8 @@ def main() -> int:
               f"invocation's enrichment pass are lost; re-run to redo them and retry).")
         return 1
     print(f"patch_existing_rows: {pstats}")
+    refused = set(pstats.get("unsafe_identity_skipped") or [])
+    note_unreached(not_saved={k for k in patches if k in refused})
     return 0
 
 

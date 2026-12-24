@@ -58,5 +58,16 @@ while :; do
     fi
   done
   [ -e "$STOP" ] && { echo "$(date) stop file" >> "$LOG"; break; }
-  [ $any_ok -eq 0 ] && { echo "$(date) every family refused this round, pausing" >> "$LOG"; sleep 300; }
+  # Every family refused: each is benched, cooling down, or stopped at a lookup checkpoint
+  # that asks for a hand-check (--clear-checkpoint, run by whoever did the check). A checkpoint
+  # never clears by waiting, so asking again every 5 minutes only repeats the refusal (Mac,
+  # 2026-12-24: both loops refused at stop_5000 around the clock). Exit; restart the loop by
+  # hand once the checkpoint is cleared.
+  if [ $any_ok -eq 0 ]; then
+    if tail -n 12 "$LOG" | grep -q "hit checkpoint"; then
+      echo "$(date) every family refused and a checkpoint is waiting for review, exiting" >> "$LOG"
+      break
+    fi
+    echo "$(date) every family refused this round, pausing" >> "$LOG"; sleep 300
+  fi
 done

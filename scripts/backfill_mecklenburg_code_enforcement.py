@@ -155,7 +155,18 @@ def main() -> int:
                     help="Rows per live enrich_with_code_enforcement() call + checkpoint patch")
     ap.add_argument("--max-batches", type=int, default=None,
                     help="Stop after this many batches this invocation (omit = run to completion)")
+    ap.add_argument("--rest-hours", type=float, default=6.0,
+                    help="after a pass that found nothing to do, later runs exit at once "
+                         "for this many hours (0 = never rest)")
     args = ap.parse_args()
+
+    # A standing wrapper starts this every 15 seconds. With no never-screened row left each
+    # start still streamed the whole board (VM1, 2026-12-24: "nothing to do." 817 times).
+    from foreclosure_scraper.patch_identity import mark_idle, resting
+    idle_marker = REPO / "logs" / "backfill_mecklenburg_code_enforcement.idle"
+    if not args.dry_run and args.rest_hours > 0 and resting(idle_marker, args.rest_hours):
+        print(f"resting: the last pass found nothing to do ({idle_marker.name})")
+        return 0
 
     docs = REPO / "docs"
 
@@ -224,7 +235,9 @@ def main() -> int:
         return 0
     if not candidates:
         print("\nnothing to do.")
+        mark_idle(idle_marker, idle=True)
         return 0
+    mark_idle(idle_marker, idle=False)
 
     items = list(candidates.items())
     batches_run = 0
