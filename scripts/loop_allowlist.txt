@@ -1,0 +1,10 @@
+# Loops scripts/loop_launcher.sh may start (LaunchAgent co.highway.foreclosure.loops).
+# Only what is listed here is ever started. Fields, separated by "|":
+#   script | caffeinate (yes/no) | the script's own pid file | the script's own stop file (may be empty)
+# Every entry also honours var/loop_launcher/<script name without .sh>.stop, and is not started
+# after the EXPIRY= / EXPIRE_EPOCH= date written in the script.
+scripts/unattended_vm1_sync.sh|yes|var/unattended_vm1_sync/loop.pid|var/unattended_vm1_sync/STOP
+scripts/unattended_board_db_export.sh|yes|/tmp/unattended_board_db_export.lock|
+scripts/unattended_sc_divorce.sh|yes|/tmp/unattended_sc_divorce.lock|
+scripts/unattended_vm3_ledger_merge.sh|yes|/tmp/unattended_vm3_ledger_merge.pid|logs/unattended_vm3_ledger_merge.stop
+scripts/loop_memwatch.sh|no|var/loop_launcher/loop_memwatch.pid|
