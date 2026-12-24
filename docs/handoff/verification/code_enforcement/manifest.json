@@ -8,66 +8,70 @@
   "unconfirmed": 42,
   "wall": 0
  },
- "generated_at": "2026-12-24T14:44:56Z",
+ "generated_at": "2026-12-24T15:17:45Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-24T14:44:54Z",
+  "at": "2026-12-24T15:17:45Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 50,
   "recheck_only": false,
   "requests": {
-   "errors": {},
+   "errors": {
+    "roster:legacyweb.randolphcountync.gov": 1
+   },
    "requests": {
     "gis.gastoncountync.gov": 50,
-    "gis.lincolncountync.gov": 1,
-    "gis.nhcgov.com": 25,
-    "marlborosc.wthgis.com": 101,
-    "meckgis.mecklenburgcountync.gov": 91,
-    "portal-nc.tylertech.cloud": 41,
-    "roster:anderson-so-sc.zuercherportal.com": 1,
-    "roster:brunswick-so-nc.zuercherportal.com": 1,
-    "roster:cc.southernsoftware.com": 4,
+    "gis.nhcgov.com": 13,
+    "marlborosc.wthgis.com": 100,
+    "meckgis.mecklenburgcountync.gov": 87,
+    "portal-nc.tylertech.cloud": 28,
+    "roster:apps.pittcountync.gov": 1,
+    "roster:bookings.darlingtonsheriff.org": 1,
+    "roster:buncombecountyso.policetocitizen.com": 1,
+    "roster:cc.southernsoftware.com": 2,
+    "roster:cherokee-so-sc.zuercherportal.com": 1,
     "roster:cumberlandsheriffnc.gov": 1,
     "roster:forsythsheriffnc.policetocitizen.com": 1,
     "roster:guilfordcountysheriff.policetocitizen.com": 1,
+    "roster:hoke-so-nc.zuercherportal.com": 1,
     "roster:injail.catawbacountync.gov": 1,
+    "roster:inmate.lancastercountysc.net": 1,
     "roster:kershaw-so-sc.zuercherportal.com": 1,
+    "roster:legacyweb.randolphcountync.gov": 1,
     "roster:mecksheriffweb.mecklenburgcountync.gov": 1,
-    "roster:oconee-so-sc.zuercherportal.com": 1,
     "roster:onlineservices.cabarruscounty.us": 1,
-    "roster:p2c.lincolnsheriff.org": 1,
+    "roster:p2c.iredellcountync.gov": 1,
+    "roster:p2c.nhcgov.com": 1,
+    "roster:pasquotank-911-nc.zuercherportal.com": 2,
     "roster:pickens-so-sc.zuercherportal.com": 1,
-    "roster:tepsweb.cityofgastonia.com": 1,
-    "roster:union-so-sc.zuercherportal.com": 1,
+    "roster:wakeso.policetocitizen.com": 1,
+    "roster:www.johnstonnc.com": 1,
     "services1.arcgis.com": 50,
     "webgis2.durhamnc.gov": 3,
-    "www.greenwoodsc.gov": 50,
-    "www.southcarolinaprobate.net": 120
+    "www.greenwoodsc.gov": 50
    }
   },
   "result": {
    "checked": 50,
-   "confirmed": 46,
-   "refuted": 3,
-   "unconfirmed": 1
+   "confirmed": 50
   },
-  "seconds": 1296,
+  "seconds": 1126,
   "selection": {
    "applies": 5658,
-   "band_1": 1215,
+   "band_1": 1164,
    "band_2": 40,
    "band_3": 1,
-   "band_4": 1805,
+   "band_4": 1806,
    "band_5": 227,
    "due_new": 40,
    "due_retry": 63,
-   "due_ttl": 2564,
+   "due_ttl": 2514,
    "due_version": 621,
-   "not_due_retry": 215,
-   "not_due_ttl": 2155,
+   "not_due_retry": 216,
+   "not_due_ttl": 2204,
    "same_property_queued": 4
   },
   "source": null,
@@ -79,17 +83,17 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 6702878,
+   "bytes": 6706099,
    "file": "000.json",
    "rows": 5872,
-   "sha256": "cc4f12205e20a4e02bf65c28e310779f8cb2be505204668c46f83ba232b3eede"
+   "sha256": "ae01bd2c261eae40fa3c9dda887da458b43fd0b0bc962ac44641a1cf32078cc5"
   },
   {
    "bucket": 1,
-   "bytes": 7007846,
+   "bytes": 7010388,
    "file": "001.json",
    "rows": 6119,
-   "sha256": "00e76ea2af45c75a7b071a3107cab0dcf50f932ff49ab0ef5dd6151e8e19fec7"
+   "sha256": "eeff732b5c97634cd8d6d0c503e53dc03f7e31be18a8a4d831e4beffe737158a"
   }
  ],
  "signal": "code_enforcement",

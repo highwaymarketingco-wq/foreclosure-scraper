@@ -1,66 +1,73 @@
 {
  "buckets": 1,
  "counts": {
-  "confirmed": 834,
+  "confirmed": 835,
   "refuted": 25,
   "rows": 1581,
-  "stale": 315,
+  "stale": 314,
   "unconfirmed": 405,
   "wall": 0
  },
- "generated_at": "2026-12-24T14:45:12Z",
+ "generated_at": "2026-12-24T15:18:02Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-24T14:45:12Z",
+  "at": "2026-12-24T15:18:02Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 50,
   "recheck_only": false,
   "requests": {
-   "errors": {},
+   "errors": {
+    "roster:legacyweb.randolphcountync.gov": 1
+   },
    "requests": {
     "gis.gastoncountync.gov": 50,
-    "gis.lincolncountync.gov": 1,
-    "gis.nhcgov.com": 25,
-    "marlborosc.wthgis.com": 101,
-    "meckgis.mecklenburgcountync.gov": 91,
-    "portal-nc.tylertech.cloud": 41,
-    "roster:anderson-so-sc.zuercherportal.com": 1,
-    "roster:brunswick-so-nc.zuercherportal.com": 1,
-    "roster:cc.southernsoftware.com": 4,
+    "gis.nhcgov.com": 13,
+    "marlborosc.wthgis.com": 100,
+    "meckgis.mecklenburgcountync.gov": 87,
+    "portal-nc.tylertech.cloud": 28,
+    "roster:apps.pittcountync.gov": 1,
+    "roster:bookings.darlingtonsheriff.org": 1,
+    "roster:buncombecountyso.policetocitizen.com": 1,
+    "roster:cc.southernsoftware.com": 2,
+    "roster:cherokee-so-sc.zuercherportal.com": 1,
     "roster:cumberlandsheriffnc.gov": 1,
     "roster:forsythsheriffnc.policetocitizen.com": 1,
     "roster:guilfordcountysheriff.policetocitizen.com": 1,
+    "roster:hoke-so-nc.zuercherportal.com": 1,
     "roster:injail.catawbacountync.gov": 1,
+    "roster:inmate.lancastercountysc.net": 1,
     "roster:kershaw-so-sc.zuercherportal.com": 1,
+    "roster:legacyweb.randolphcountync.gov": 1,
     "roster:mecksheriffweb.mecklenburgcountync.gov": 1,
-    "roster:oconee-so-sc.zuercherportal.com": 1,
     "roster:onlineservices.cabarruscounty.us": 1,
-    "roster:p2c.lincolnsheriff.org": 1,
+    "roster:p2c.iredellcountync.gov": 1,
+    "roster:p2c.nhcgov.com": 1,
+    "roster:pasquotank-911-nc.zuercherportal.com": 2,
     "roster:pickens-so-sc.zuercherportal.com": 1,
-    "roster:tepsweb.cityofgastonia.com": 1,
-    "roster:union-so-sc.zuercherportal.com": 1,
+    "roster:wakeso.policetocitizen.com": 1,
+    "roster:www.johnstonnc.com": 1,
     "services1.arcgis.com": 50,
     "webgis2.durhamnc.gov": 3,
-    "www.greenwoodsc.gov": 50,
-    "www.southcarolinaprobate.net": 120
+    "www.greenwoodsc.gov": 50
    }
   },
   "result": {
    "checked": 50,
-   "unconfirmed": 50
+   "confirmed": 1,
+   "unconfirmed": 49
   },
-  "seconds": 1296,
+  "seconds": 1126,
   "selection": {
    "applies": 597,
-   "band_5": 250,
-   "due_retry": 247,
+   "band_3": 1,
+   "band_5": 199,
+   "due_retry": 197,
    "due_ttl": 3,
-   "not_due_retry": 179,
-   "not_due_ttl": 168,
-   "same_property_queued": 1
+   "not_due_retry": 229,
+   "not_due_ttl": 168
   },
   "source": null,
   "tier": null
@@ -71,10 +78,10 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 2467933,
+   "bytes": 2472189,
    "file": "000.json",
    "rows": 1581,
-   "sha256": "9242ac394c6f46c7ea1c8bba1603d7770549fec017c8b709dc079954433885e4"
+   "sha256": "586fc84ade5d6fd49aa0c1148858a4c64bb67808a9602a76c0dd951662ef65f5"
   }
  ],
  "signal": "jail_booking",
