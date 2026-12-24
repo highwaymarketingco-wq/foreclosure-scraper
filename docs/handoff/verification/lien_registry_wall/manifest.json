@@ -3,118 +3,135 @@
  "counts": {
   "confirmed": 0,
   "refuted": 0,
-  "rows": 40710,
+  "rows": 41210,
   "stale": 0,
   "unconfirmed": 0,
-  "wall": 40710
+  "wall": 41210
  },
- "generated_at": "2026-12-24T20:55:50Z",
+ "generated_at": "2026-12-24T23:13:42Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-24T20:55:46Z",
+  "at": "2026-12-24T23:13:38Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
-  "max_rows": 50,
+  "max_rows": 500,
+  "per_verifier_rows": null,
   "recheck_only": false,
   "requests": {
    "errors": {
-    "gisportal.dorchestercounty.net": 60
+    "devsvcs.gastonianc.gov": 2,
+    "gis.buncombecounty.org": 2,
+    "gis.charlottenc.gov": 2,
+    "gis.lincolncountync.gov": 3,
+    "gisportal.dorchestercounty.net": 3,
+    "gisweb.hendersoncountync.gov": 1,
+    "maps.spartanburgcounty.org": 1,
+    "meckgis.mecklenburgcountync.gov": 3,
+    "portal-nc.tylertech.cloud": 4,
+    "services1.arcgis.com": 1,
+    "tax.buncombenc.gov": 1,
+    "www.horrycountysc.gov": 1,
+    "www.southcarolinaprobate.net": 1
+   },
+   "not_sent_host_resting": {
+    "gisportal.dorchestercounty.net": 146
    },
    "requests": {
-    "devsvcs.gastonianc.gov": 146,
-    "gis.buncombecounty.org": 4,
-    "gis.gastoncountync.gov": 50,
-    "gis.lincolncountync.gov": 8,
-    "gis.transylvaniacounty.org": 9,
-    "gisportal.dorchestercounty.net": 61,
-    "maps.spartanburgcounty.org": 8,
-    "meckgis.mecklenburgcountync.gov": 141,
-    "portal-nc.tylertech.cloud": 37,
-    "roster:cumberlandsheriffnc.gov": 1,
-    "roster:oconee-so-sc.zuercherportal.com": 1,
-    "roster:pickens-so-sc.zuercherportal.com": 1,
-    "services.nconemap.gov": 5,
-    "services1.arcgis.com": 61,
-    "tax.buncombenc.gov": 2,
+    "devsvcs.gastonianc.gov": 23,
+    "gis.buncombecounty.org": 11,
+    "gis.charlottenc.gov": 25,
+    "gis.gastoncountync.gov": 15,
+    "gis.lincolncountync.gov": 53,
+    "gisportal.dorchestercounty.net": 3,
+    "gisweb.hendersoncountync.gov": 4,
+    "maps.spartanburgcounty.org": 51,
+    "meckgis.mecklenburgcountync.gov": 1046,
+    "portal-nc.tylertech.cloud": 173,
+    "roster:lexingtonsheriffsc.policetocitizen.com": 1,
+    "services1.arcgis.com": 116,
+    "services6.arcgis.com": 26,
+    "tax.buncombenc.gov": 3,
     "vt.ncsbe.gov": 3,
-    "www.southcarolinaprobate.net": 150
+    "www.horrycountysc.gov": 48,
+    "www.southcarolinaprobate.net": 156
    }
   },
   "result": {
-   "checked": 50,
-   "wall": 50
+   "checked": 500,
+   "wall": 500
   },
-  "seconds": 4602,
+  "seconds": 3878,
   "selection": {
-   "applies": 66498,
-   "band_2": 25270,
-   "due_new": 25270,
-   "not_due_ttl": 41228
+   "applies": 9582,
+   "band_2": 8006,
+   "due_new": 8006,
+   "not_due_ttl": 1576,
+   "same_property_queued": 1
   },
   "source": null,
   "tier": null
  },
- "rows": 40710,
+ "rows": 41210,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 4672588,
+   "bytes": 4735792,
    "file": "000.json",
-   "rows": 5218,
-   "sha256": "850012ab2b369df312928b944b56053d1928c46eaf673b8dc51825aded9d1610"
+   "rows": 5290,
+   "sha256": "1b9fb0dc974be8016ea689b34934ed7686636aff92895079252a06a013139cd5"
   },
   {
    "bucket": 1,
-   "bytes": 4537527,
+   "bytes": 4592027,
    "file": "001.json",
-   "rows": 5068,
-   "sha256": "6f649dfe23cd5254b037d8ea8d70d7510033879c53f048ed5f9449e7a3decb05"
+   "rows": 5130,
+   "sha256": "5967a71e50de7f58c9a811e8de00319f026fb705e3159ec9cd3f37c4a2c81db6"
   },
   {
    "bucket": 2,
-   "bytes": 4431229,
+   "bytes": 4486430,
    "file": "002.json",
-   "rows": 4947,
-   "sha256": "74f37d1319d1c8ba350b6abf970f1d8ffcac6dfe543db1170f0a78abf6ddc4a0"
+   "rows": 5010,
+   "sha256": "91769234429a5a3ee96d286f629bd0b53601091f7366447f1a83df7f8f2c79ef"
   },
   {
    "bucket": 3,
-   "bytes": 4528135,
+   "bytes": 4566820,
    "file": "003.json",
-   "rows": 5058,
-   "sha256": "abe3944c27f48ba86fc58aabc28b6f6961f2a117602ea7978d92192e0eada4fa"
+   "rows": 5102,
+   "sha256": "b5501d74a1b7cfa5cb8a90e34ed08d27f657ba2ab84dca15a0f96590b13279ae"
   },
   {
    "bucket": 4,
-   "bytes": 4552640,
+   "bytes": 4606793,
    "file": "004.json",
-   "rows": 5086,
-   "sha256": "6e31263441fa73960d91c7293575b8335e9a00d165aa36ccc1db511b89f57dd0"
+   "rows": 5147,
+   "sha256": "772e9e23ea0f8e0692cef7abcdab1f1c3af8cb450cc5c0f6439e25b67f3f01d9"
   },
   {
    "bucket": 5,
-   "bytes": 4604086,
+   "bytes": 4660250,
    "file": "005.json",
-   "rows": 5143,
-   "sha256": "7db428bcc040237f32dbc7c82fa2d6a6580ad541798cf3e4ff13130ea2ace27a"
+   "rows": 5207,
+   "sha256": "7b784cb0ae671300b943360cc9064e8a9b7ec09f42b68342ef81d44aff6f27e1"
   },
   {
    "bucket": 6,
-   "bytes": 4510881,
+   "bytes": 4572149,
    "file": "006.json",
-   "rows": 5041,
-   "sha256": "213c13669753d2b1d6b76696edd472a92bbf0ba31252a6797d3524dd434711ed"
+   "rows": 5111,
+   "sha256": "521de9ca76f796baa554ba5128c9bbcddc272c3872290bc6941f22e1ebbaa548"
   },
   {
    "bucket": 7,
-   "bytes": 4615336,
+   "bytes": 4671624,
    "file": "007.json",
-   "rows": 5149,
-   "sha256": "a35a136e09f206f06d25251a1b2e0d37ab950a3625d2b111c13a9660b6bba770"
+   "rows": 5213,
+   "sha256": "102ac7a60629529394a702f9a94b4b2365caa27764204887fc036eb1584507e6"
   }
  ],
  "signal": "lien_registry_wall",

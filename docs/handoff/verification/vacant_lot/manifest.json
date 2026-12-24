@@ -1,71 +1,89 @@
 {
  "buckets": 1,
  "counts": {
-  "confirmed": 4646,
-  "refuted": 36,
-  "rows": 4750,
-  "stale": 68,
+  "confirmed": 5141,
+  "refuted": 40,
+  "rows": 5250,
+  "stale": 69,
   "unconfirmed": 0,
   "wall": 0
  },
- "generated_at": "2026-12-24T20:55:55Z",
+ "generated_at": "2026-12-24T23:13:46Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-24T20:55:54Z",
+  "at": "2026-12-24T23:13:46Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
-  "max_rows": 50,
+  "max_rows": 500,
+  "per_verifier_rows": null,
   "recheck_only": false,
   "requests": {
    "errors": {
-    "gisportal.dorchestercounty.net": 60
+    "devsvcs.gastonianc.gov": 2,
+    "gis.buncombecounty.org": 2,
+    "gis.charlottenc.gov": 2,
+    "gis.lincolncountync.gov": 3,
+    "gisportal.dorchestercounty.net": 3,
+    "gisweb.hendersoncountync.gov": 1,
+    "maps.spartanburgcounty.org": 1,
+    "meckgis.mecklenburgcountync.gov": 3,
+    "portal-nc.tylertech.cloud": 4,
+    "services1.arcgis.com": 1,
+    "tax.buncombenc.gov": 1,
+    "www.horrycountysc.gov": 1,
+    "www.southcarolinaprobate.net": 1
+   },
+   "not_sent_host_resting": {
+    "gisportal.dorchestercounty.net": 146
    },
    "requests": {
-    "devsvcs.gastonianc.gov": 146,
-    "gis.buncombecounty.org": 4,
-    "gis.gastoncountync.gov": 50,
-    "gis.lincolncountync.gov": 8,
-    "gis.transylvaniacounty.org": 9,
-    "gisportal.dorchestercounty.net": 61,
-    "maps.spartanburgcounty.org": 8,
-    "meckgis.mecklenburgcountync.gov": 141,
-    "portal-nc.tylertech.cloud": 37,
-    "roster:cumberlandsheriffnc.gov": 1,
-    "roster:oconee-so-sc.zuercherportal.com": 1,
-    "roster:pickens-so-sc.zuercherportal.com": 1,
-    "services.nconemap.gov": 5,
-    "services1.arcgis.com": 61,
-    "tax.buncombenc.gov": 2,
+    "devsvcs.gastonianc.gov": 23,
+    "gis.buncombecounty.org": 11,
+    "gis.charlottenc.gov": 25,
+    "gis.gastoncountync.gov": 15,
+    "gis.lincolncountync.gov": 53,
+    "gisportal.dorchestercounty.net": 3,
+    "gisweb.hendersoncountync.gov": 4,
+    "maps.spartanburgcounty.org": 51,
+    "meckgis.mecklenburgcountync.gov": 1046,
+    "portal-nc.tylertech.cloud": 173,
+    "roster:lexingtonsheriffsc.policetocitizen.com": 1,
+    "services1.arcgis.com": 116,
+    "services6.arcgis.com": 26,
+    "tax.buncombenc.gov": 3,
     "vt.ncsbe.gov": 3,
-    "www.southcarolinaprobate.net": 150
+    "www.horrycountysc.gov": 48,
+    "www.southcarolinaprobate.net": 156
    }
   },
   "result": {
-   "checked": 50,
-   "confirmed": 50
+   "checked": 500,
+   "confirmed": 495,
+   "refuted": 4,
+   "stale": 1
   },
-  "seconds": 4602,
+  "seconds": 3878,
   "selection": {
    "applies": 37364,
-   "band_2": 32659,
-   "due_new": 32659,
-   "not_due_ttl": 4705
+   "band_2": 32609,
+   "due_new": 32609,
+   "not_due_ttl": 4755
   },
   "source": null,
   "tier": null
  },
- "rows": 4750,
+ "rows": 5250,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 3839338,
+   "bytes": 4245796,
    "file": "000.json",
-   "rows": 4750,
-   "sha256": "dd50b75602d2f9670d172c2c9912e5718d837fdce2c4bc7408f3c7fe0ef50c6b"
+   "rows": 5250,
+   "sha256": "bc1917f8dfb58d1c46776ca1fcbf835692512d1ae72256ce4c6c9b956c587662"
   }
  ],
  "signal": "vacant_lot",
