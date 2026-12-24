@@ -280,3 +280,20 @@ def test_two_machines_with_complementary_files_never_select_the_same_row(board):
     assert len(here["tax_lien"]) == len(everything["tax_lien"]) > 0
     assert there["tax_lien"] == [] and why_there["tax_lien"]["not_owned_here"] > 0
     assert why_here["tax_lien"]["not_owned_here"] == 0
+
+
+def test_a_misspelt_verifier_name_in_the_ownership_list_refuses_the_sweep(board, tmp_path, monkeypatch, capsys):
+    sw = _load_script()
+    known = {"tax_lien_ptscloud", "tax_lien_buncombe"}
+    assert sw.unknown_owner_names({"not": frozenset({"tax_lien_ptscloud"})}, known) == []
+    assert sw.unknown_owner_names({"not": frozenset({"tax_lien_ptcloud"})}, known) == ["tax_lien_ptcloud"]
+    assert sw.unknown_owner_names({"only": frozenset({"tax_lien_buncombe", "nope"})}, known) == ["nope"]
+    assert sw.unknown_owner_names({}, known) == []
+    # end to end: main() refuses before selecting anything
+    f = tmp_path / "own.json"; f.write_text(json.dumps({"not": ["tax_lien_ptcloud"]}))
+    monkeypatch.setattr(sw, "OWNERSHIP_FILE", f)
+    monkeypatch.setattr(sw, "select", lambda *a, **k: (_ for _ in ()).throw(AssertionError("selected")))
+    monkeypatch.setattr("sys.argv", ["verification_sweep.py", "--signal", "tax_lien", "--dry-run",
+                                     "--docs", str(board), "--ledger-dir", str(tmp_path / "led")])
+    assert sw.main() == 1
+    assert "not registered verifiers" in capsys.readouterr().out

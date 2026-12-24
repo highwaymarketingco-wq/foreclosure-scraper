@@ -191,6 +191,15 @@ def load_ownership(path: Path | None = None) -> dict:
     return {key: frozenset(names)}
 
 
+def unknown_owner_names(ownership: dict | None, known: set | frozenset) -> list[str]:
+    """Names in an ownership list that are not registered verifiers. A misspelt name in a "not"
+    list would silently leave this machine owning the source, and two machines would sweep it:
+    the one failure the file exists to prevent. The sweep refuses to run on any."""
+    if not ownership:
+        return []
+    return sorted(n for names in ownership.values() for n in names if n not in known)
+
+
 def owned_here(name: str, ownership: dict | None) -> bool:
     if not ownership:
         return True
@@ -609,6 +618,10 @@ def run(args) -> int:
             print(f"!! --verifier names verifiers this machine does not own: {foreign}", flush=True)
             return 1
         ownership = {"only": names}
+    bad = unknown_owner_names(ownership, {v.name for v in discover()})
+    if bad:
+        print(f"!! ownership names that are not registered verifiers, refusing to sweep: {bad}", flush=True)
+        return 1
     if ownership:
         k = "only" if "only" in ownership else "not"
         print(f"ownership on this machine: {k} {sorted(ownership[k])} (other rows: not_owned_here)", flush=True)
