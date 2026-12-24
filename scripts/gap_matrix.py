@@ -718,7 +718,11 @@ SPECS: dict[str, Spec] = {
                        ambiguity="the name may come from a court caption or notice, not the tax roll"),
     "phone": Spec(_F, "row", "contact", applies="contactable",
                   statewide=(("NC", "NC voter file (ncsbe, free download)"),),
-                  walls=(("SC", "SC voter list is sold, not free"),),
+                  # PERMANENTLY EXCLUDED (owner decision 2026-12-19, docs/DPA_LEAD_RULES.md 0.4): SC voter
+                  # data is not to be bought or scraped. The class stays "walled" (not achievable);
+                  # the text says so, so the cell is not re-investigated as open work.
+                  walls=(("SC", "permanently excluded by the owner (2026-12-19): SC voter list "
+                                "is sold, not free, and is not to be bought"),),
                   doc="raw.owner_phone.phone is non-empty",
                   ambiguity="includes phones from NC lien-agent appointment filings (liensnc) and "
                             "voter-file name matches; not every phone is proven to be the owner's"),
@@ -1231,12 +1235,16 @@ SPECS: dict[str, Spec] = {
     # commercial actor could get past by registering. Corrected wording only; still correctly
     # walled either way.
     "usps_vacancy": Spec(_S, "county", "usps", producers=("enrichment_usps_vacancy.py",),
-                         walls=(("NC", "HUD USPS vacancy data is restricted to governmental/"
-                                       "non-profit registrants (eligibility wall, not a login"
-                                       " any registrant could pass)"),
-                                ("SC", "HUD USPS vacancy data is restricted to governmental/"
-                                       "non-profit registrants (eligibility wall, not a login"
-                                       " any registrant could pass)")),
+                         # PERMANENTLY EXCLUDED (owner decision 2026-12-19, DPA_LEAD_RULES.md 0.4:
+                         # HUD sources are not scraped). Still "walled" as a class.
+                         walls=(("NC", "permanently excluded by the owner (2026-12-19): HUD USPS "
+                                       "vacancy data is restricted to governmental/non-profit "
+                                       "registrants (eligibility wall, not a login any registrant "
+                                       "could pass)"),
+                                ("SC", "permanently excluded by the owner (2026-12-19): HUD USPS "
+                                       "vacancy data is restricted to governmental/non-profit "
+                                       "registrants (eligibility wall, not a login any registrant "
+                                       "could pass)")),
                          doc="raw.usps_vacancy present"),
     "liens": Spec(_S, "row", "rod", producers=("enrichment_dew_liens.py", "enrichment_irs_lien.py",
                                                "enrichment_lien_stack.py",
