@@ -1210,7 +1210,7 @@ def _identity_keys(row) -> list[str]:
     from .verification.core import _IDENTITY_FIELDS, _fingerprint, row_keys
     keys = [k for k in row_keys(row) if k.startswith(("parcel:", "addr:"))]
     if isinstance(row, Listing):
-        row = row.model_dump(mode="json", include=set(_IDENTITY_FIELDS))
+        row = row.model_dump(mode="json", include=set(_IDENTITY_FIELDS) | {"raw"})   # raw: roll numbers
     keys.append("fp:" + _fingerprint(row))
     return keys
 

@@ -165,3 +165,50 @@ def test_an_address_without_a_real_house_number_is_not_an_identity(addr):
 def test_a_numbered_address_with_a_unit_letter_is_an_identity():
     keys = core.row_keys({"state": "NC", "county": "Buncombe", "street_address": "2514A South Blvd"})
     assert keys[0].startswith("addr:NC:buncombe:2514")
+
+
+def test_roll_rows_with_no_parcel_and_no_address_do_not_share_a_fingerprint():
+    """2026-12-24: 76 different Hyde parcels shared one ledger key, so one county answer was
+    stamped on all of them."""
+    import hashlib, json
+    from foreclosure_scraper.verification import core as c
+    SRC = "counties_nc.nc_ptscloud_delinquent_tax"
+
+    def roll(owner, num, **raw):
+        return {"source": SRC, "source_url": "https://bcpwa.ncptscloud.com/", "listing_type": "tax_lien",
+                "state": "NC", "county": "Hyde", "owner_name": owner,
+                "raw": dict({"nc_ptscloud_delinquent_tax": {"parcel_raw": num, "bill_number": "B" + num}}, **raw)}
+
+    def old(row):
+        return "row:" + hashlib.sha256(json.dumps(
+            {k: row.get(k) for k in c._IDENTITY_FIELDS if k != "parcel_id"},
+            sort_keys=True, separators=(",", ":")).encode()).hexdigest()[:32]
+
+    a, b = roll("TESTOWNER ALPHA", "12962"), roll("TESTOWNER BETA", "20417")
+    assert old(a) == old(b)                                     # the defect: one key for both
+    assert c.row_keys(a)[0].startswith("row:") and c.row_keys(a) != c.row_keys(b)
+    assert c.row_keys(a) != c.row_keys(roll("TESTOWNER ALPHA", "12963"))     # another parcel, same owner
+
+    # THE KEY IS STABLE for the same roll line: owner spelling, next year's bill number, and
+    # everything enrichment or the apply step adds later leave it alone
+    same = roll("Testowner, Alpha et al", "12-962")
+    same["raw"]["nc_ptscloud_delinquent_tax"]["bill_number"] = "B2027"
+    same["raw"].update({"tax_owed": {"parcel": "99999", "balance": 5.0, "basis": "county_site_verified"},
+                        "lrcpwa": {"reid": "777", "parcel": "888"}, "owner_mailing": {"account": "4"},
+                        "verification": [{"signal": "tax_lien", "evidence": {"tax_parcel": "555"}}]})
+    assert c.row_keys(same) == c.row_keys(a)
+
+    # withdrawn then restored: the number moves between two notes, the key does not move
+    w = {**a, "raw": {"tax_claim_withdrawn": {"roll_parcel_in_description": "12962"}}}
+    r = {**a, "raw": {"tax_claim_restored": {"roll_parcel": "12962"}}}
+    assert c.row_keys(w) == c.row_keys(r) == c.row_keys(a)
+    assert c.row_keys(w) != c.row_keys({**a, "raw": {"tax_claim_withdrawn": {"roll_parcel_in_description": "556"}}})
+
+    # a row with no roll number of its own keeps the fingerprint it always had (no other ledger
+    # moves), whatever other blocks carry
+    plain = {"source": "x.notice", "source_url": "https://x/1", "listing_type": "probate_notice", "state": "NC",
+             "owner_name": "TESTOWNER ALPHA", "raw": {"note": {"text": "t"}, "lrcpwa": {"reid": "1", "parcel": "2"},
+                                                      "tax_owed": {"parcel": "3"}}}
+    assert c.row_keys(plain) == [old(plain)]
+    assert c.row_keys({**plain, "owner_name": "SOMEONE ELSE"}) == [old(plain)]
+    assert c.row_keys({**plain, "raw": {"notice": {"amount": 5}}}) == [old(plain)]

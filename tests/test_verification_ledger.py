@@ -286,3 +286,23 @@ def test_merge_is_symmetric_where_an_older_decisive_answer_outranks_a_newer_unco
     older, newer = ("confirmed", T0, "v1"), ("unconfirmed", T0 + timedelta(days=5), "v1")
     assert _latest_after(older, newer) == _latest_after(newer, older)
     assert _latest_after(older, newer)[0] == "confirmed"
+
+
+def test_a_verdict_taken_back_in_one_copy_is_not_put_back_by_a_merge():
+    """2026-12-24: every save merges the copy on disk; a `latest` moved to `superseded` in one
+    copy came straight back from the other. A newer answer still stands."""
+    from foreclosure_scraper.verification.ledger import Ledger
+    old = {"verdict": "confirmed", "verifier": "v", "verifier_version": "v1", "checked_at": "2026-12-20T00:00:00Z"}
+    mark = {"reason": "wrong parcel", "marked_at": "2026-12-24T10:00:00Z"}
+    for taken_back_first in (True, False):
+        live = {"keys": ["row:a"], "latest": dict(old)}
+        gone = {"keys": ["row:a"], "superseded": dict(old), "recheck": dict(mark)}
+        b, o = (gone, live) if taken_back_first else (live, gone)
+        Ledger._merge_entry(b, o)
+        assert "latest" not in b and b["superseded"]["verdict"] == "confirmed" and b["recheck"] == mark
+    # a new answer stands even when it was checked BEFORE the mark was made (another machine)
+    new = dict(old, verdict="stale", verifier_version="v2", checked_at="2026-12-24T09:00:00Z")
+    for b, o in (({"keys": ["row:a"], "latest": dict(new)}, {"keys": ["row:a"], "superseded": dict(old), "recheck": dict(mark)}),
+                 ({"keys": ["row:a"], "superseded": dict(old), "recheck": dict(mark)}, {"keys": ["row:a"], "latest": dict(new)})):
+        Ledger._merge_entry(b, o)
+        assert b["latest"]["verdict"] == "stale"

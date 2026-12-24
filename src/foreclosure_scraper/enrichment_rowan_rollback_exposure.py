@@ -169,11 +169,13 @@ def _money(v: Any) -> float:
         return 0.0
 
 
-async def value_history(client: Any, sIndex: str, idx: str) -> list[dict]:
-    """The value_history table for one search result's (sIndex, idx), cached per run -- same
-    cache/session reuse discipline as tax_lien_rowan.detail()."""
+async def value_history(client: Any, parid: str, sIndex: str, idx: str) -> list[dict]:
+    """The value_history table for one search result, cached per run BY PARCEL -- (sIndex, idx) is
+    only the result's position in the session's latest search, the same for every one-hit search
+    (see tax_lien_rowan.detail(), 2026-12-24). The caller must have just searched this parcel on
+    the session: that holds at ROWAN_ROLLBACK_CONCURRENCY=1 (the default) and NOT above it."""
     run = rowan._run(client)
-    ck = ("value_history", sIndex, idx)
+    ck = ("value_history", tc.alnum(parid), sIndex, idx)
     if ck in run["cache"]:
         return run["cache"][ck]
     s, _hidden = await rowan._session(client)
@@ -267,13 +269,23 @@ async def enrich_rowan_rollback_exposure(listings: Iterable[Listing], *,
                 return
             match = matches[0]
             try:
-                vh_rows = await value_history(cli, match["sIndex"], match["idx"])
+                if rowan._run(cli)["state"].last_query != pid:
+                    # the result came from the run's cache: its position belongs to an older
+                    # search, so run this parcel's search again before reading by position
+                    rowan._run(cli)["cache"].pop(("search", pid), None)
+                    found = await rowan.search(cli, pid)
+                    matches = [r for r in found if tc.alnum(r["parcel_id"]) == norm]
+                    if len(matches) != 1:
+                        stats["errors"] += 1
+                        return
+                    match = matches[0]
+                vh_rows = await value_history(cli, match["parcel_id"], match["sIndex"], match["idx"])
             except Exception:  # noqa: BLE001
                 stats["errors"] += 1
                 return
             bills: Optional[list[dict]] = None
             try:
-                bills = await rowan.detail(cli, match["sIndex"], match["idx"])
+                bills = await rowan.detail(cli, match["parcel_id"], match["sIndex"], match["idx"], query=pid)
             except Exception:  # noqa: BLE001
                 bills = None
         block = build_block(vh_rows, bills)

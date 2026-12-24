@@ -875,6 +875,21 @@ class Ledger:
         la, lo = b.get("last_attempt") or {}, o.get("last_attempt") or {}
         if str(lo.get("checked_at") or "") > str(la.get("checked_at") or ""):
             b["last_attempt"] = copy.deepcopy(lo)
+        # A verdict one copy has taken back (`superseded` + `recheck`, no `latest`) stays taken
+        # back: the other copy's `latest` is that same older verdict, and without this the merge
+        # every save does would put it straight back (2026-12-24). Any answer checked after the
+        # one taken back is a new answer and stands, whichever machine made it and when.
+        marks = [x for x in (b, o) if isinstance(x.get("superseded"), dict)
+                 and str((x.get("recheck") or {}).get("marked_at") or "")]
+        if marks:
+            m = max(marks, key=lambda x: str(x["recheck"]["marked_at"]))
+            lat = b.get("latest")
+            if lat and str(lat.get("checked_at") or "") <= str(m["superseded"].get("checked_at") or ""):
+                b.pop("latest")
+                lat = None
+            if not lat:
+                b["superseded"] = copy.deepcopy(m["superseded"])
+                b["recheck"] = copy.deepcopy(m["recheck"])
 
 
 def migrate_to_case_scope(led: "Ledger", verifier: Any, rows: Iterable[Any], *,

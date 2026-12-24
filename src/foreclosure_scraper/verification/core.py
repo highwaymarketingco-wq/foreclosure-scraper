@@ -261,8 +261,52 @@ def row_key(row: Any) -> str:
     return row_keys(row)[0]
 
 
+#: fields of a roll row's OWN source block that hold the billing system's number for the property
+_ROLL_NUMBER_FIELDS = ("parcel_raw", "parcel", "account", "account_number")
+#: blocks scripts/withdraw_unsupported_tax_claims.py leaves on a row, and where each keeps the
+#: roll number the row was scraped with
+_ROLL_NUMBER_NOTES = (("tax_claim_withdrawn", "roll_parcel_in_description"),
+                      ("tax_claim_restored", "roll_parcel"))
+
+
+def _roll_numbers(row: Any) -> list[str]:
+    """The roll numbers the row was SCRAPED with, normalized and sorted: from the block its own
+    scraper wrote (raw[<last part of source>]) and from the withdraw/restore note. Nothing an
+    enricher or the verification apply step adds later is read (raw['tax_owed'], a land-records
+    block, a mailing block), and a bill number is not read (it changes every year), so the list,
+    and with it the row's key, stays the same for as long as the row is the same roll line."""
+    raw = _get(row, "raw")
+    if not isinstance(raw, dict):
+        return []
+    own = str(_get(row, "source") or "").rsplit(".", 1)[-1]
+    vals = []
+    blk = raw.get(own) if own else None
+    if isinstance(blk, dict):
+        vals += [blk.get(f) for f in _ROLL_NUMBER_FIELDS]
+    for name, f in _ROLL_NUMBER_NOTES:
+        if isinstance(raw.get(name), dict):
+            vals.append(raw[name].get(f))
+    out: set[str] = set()
+    for v in vals:
+        if isinstance(v, (str, int)) and not isinstance(v, bool):
+            k = "".join(ch for ch in str(v) if ch.isalnum()).upper()
+            if k and set(k) != {"0"}:
+                out.add(k)
+    return sorted(out)
+
+
 def _fingerprint(row: Any) -> str:
+    """The last-resort identity of a row with no parcel, numbered address or case.
+
+    2026-12-24: a roll row scraped with no parcel and no address has nothing in _IDENTITY_FIELDS
+    that tells it from the next row of the same roll (same source, same site URL, same type), so
+    up to 76 different Hyde parcels shared one fingerprint, one ledger entry and one county
+    answer. A row that carries a roll number (_roll_numbers) therefore adds those numbers to the
+    fingerprint. A row with none keeps the fingerprint it always had."""
     vals = {k: _get(row, k) for k in _IDENTITY_FIELDS if k != "parcel_id"}
+    nums = _roll_numbers(row)
+    if nums:
+        vals["__roll_numbers"] = nums
     blob = json.dumps(vals, sort_keys=True, separators=(",", ":"),
                       default=lambda o: o.isoformat() if hasattr(o, "isoformat") else str(o))
     return hashlib.sha256(blob.encode("utf-8")).hexdigest()[:32]

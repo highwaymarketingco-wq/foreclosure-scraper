@@ -85,7 +85,7 @@ from ..core import VerificationResult, result
 from . import _tax_common as tc
 
 SIGNAL = "tax_lien"
-VERSION = "v1"
+VERSION = "v2"         # v2 (2026-12-24): the bill page is cached by parcel, not by result position
 TTL_DAYS = 30
 RETRY_DAYS = 7
 SOURCE = "tax.rowancountync.gov (iasWorld)"
@@ -217,6 +217,7 @@ class _State:
         self.hidden: dict[str, str] = {}
         self.failures = 0
         self.dead: Optional[str] = None
+        self.last_query: Optional[str] = None     # the search this session ran last (None: none yet)
 
 
 _RUNS: "weakref.WeakKeyDictionary[Any, dict]" = weakref.WeakKeyDictionary()
@@ -251,6 +252,7 @@ async def _session(client: Any) -> tuple[Any, dict]:
             await cm.__aexit__(None, None, None)
             raise RuntimeError(f"search page HTTP {r.status}")
         st.cm, st.session, st.opened, st.hidden = cm, s, time.monotonic(), hidden_fields(r.text)
+        st.last_query = None                     # a new session has run no search
     return st.session, st.hidden
 
 
@@ -290,19 +292,41 @@ async def search(client: Any, parid: str) -> list[dict]:
         _failed(client, f"{type(exc).__name__}: {str(exc)[:120]}")
         raise
     _ok(client)
+    run["state"].last_query = parid
     run["cache"][ck] = rows
     return rows
 
 
-async def detail(client: Any, sIndex: str, idx: str) -> Optional[list[dict]]:
-    """The bill table for one search result's (sIndex, idx), cached per run. Never counts
-    against the portal's health (a session that expired between the search and this call must
-    not take the whole run down)."""
+async def detail(client: Any, parid: str, sIndex: str, idx: str,
+                 query: Optional[str] = None) -> Optional[list[dict]]:
+    """The bill table for one search result, cached per run BY PARCEL. (sIndex, idx) is only the
+    result's position in the session's latest search: every one-hit search has the same position,
+    so a cache keyed by it handed the first parcel's bills to every later parcel of the run
+    (found 2026-12-24: 2,566 of 2,592 Rowan verdicts carried another parcel's figures).
+
+    `query` is the search string that produced the result (default: the parcel). The page is only
+    fetched while that search is the session's latest one; otherwise (another parcel was searched
+    since, the session was reopened, the search came from the cache) the search is run again
+    first and the parcel's position taken from it. None when the parcel cannot be placed in a
+    fresh search or the page has no bill table. The page fetch itself never counts against the
+    portal's health (a session that expired between the search and this call must not take the
+    whole run down); a search it has to repeat counts like any search."""
     run = _run(client)
-    ck = ("detail", sIndex, idx)
+    query = parid if query is None else query
+    ck = ("detail", tc.alnum(parid))
     if ck in run["cache"]:
         return run["cache"][ck]
     s, _hidden = await _session(client)
+    if run["state"].last_query != query:
+        run["cache"].pop(("search", query), None)
+        rows = await search(client, query)
+        own = [r for r in rows if tc.alnum(r.get("parcel_id")) == tc.alnum(parid)]
+        if len(own) != 1:
+            return None
+        sIndex, idx = own[0]["sIndex"], own[0]["idx"]
+        s, _hidden = await _session(client)
+        if run["state"].last_query != query:          # the session changed under us: do not guess
+            return None
     url = f"{BASE}/Datalets/Datalet.aspx?mode=tax_bills_int&sIndex={sIndex}&idx={idx}"
     r = await s.get(url, timeout=TIMEOUT_S)
     if r.status != 200:
@@ -356,7 +380,7 @@ async def verify(row: dict, client: Any, *, today: Optional[date] = None) -> Ver
     ev["tax_parcel"] = match["parcel_id"]
 
     try:
-        bills = await detail(client, match["sIndex"], match["idx"])
+        bills = await detail(client, match["parcel_id"], match["sIndex"], match["idx"], query=pid)
     except Exception as exc:  # noqa: BLE001
         return _res("unconfirmed", dict(ev, reason="fetch_failed",
                                         error=f"{type(exc).__name__}: {str(exc)[:160]}"))

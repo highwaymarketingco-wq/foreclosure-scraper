@@ -130,7 +130,7 @@ def run(r, site, today=TODAY):
 
 def test_contract_and_registration():
     v = from_module(p)
-    assert (v.signal, v.version, v.ttl_days) == ("tax_lien", "v1", 30.0)
+    assert (v.signal, v.version, v.ttl_days) == ("tax_lien", "v2", 30.0)
     assert v.governs == tc.GOVERNS
     others = [v for v in discover() if v.signal == "tax_lien" and v.name != "tax_lien_rowan"]
     assert not any(o.source == p.SOURCE for o in others)
@@ -258,3 +258,92 @@ def test_parse_bills_reads_the_live_table_shape():
 
 def test_parse_bills_returns_none_when_the_datalet_is_absent():
     assert p.parse_bills(f"<html>{_hidden_html('x')}</html>") is None
+
+
+class LiveLikeSite(FakeSite):
+    """The live grid numbers a search's results from idx=1 every time, and the bill page is the
+    session's LATEST search at that position. Two one-hit searches therefore share (0, 1)."""
+
+    async def post_form(self, url, data, **kw):
+        r = await super().post_form(url, data, **kw)
+        want = tc.alnum(str(data.get("inpParid") or ""))
+        self._last = [pid for pid in self._order if want and want in tc.alnum(pid)]
+        rows = [{"sIndex": "0", "idx": str(i), "parcel_id": pid, "owner": self.parcels[pid]["owner"],
+                 "account": self.parcels[pid]["account"], "address": self.parcels[pid]["address"]}
+                for i, pid in enumerate(self._last, start=1)]
+        return FormResponse(r.status, url, _results_html(rows)) if r.status == 200 else r
+
+    async def get(self, url, **kw):
+        if "Datalet.aspx" in url:
+            self.asked.append(("GET", url))
+            idx = int(url.split("idx=")[1].split("&")[0])
+            return FormResponse(200, url, bills_html(self.parcels[self._last[idx - 1]]["bills"]))
+        return await super().get(url, **kw)
+
+
+def test_two_parcels_in_one_run_each_get_their_own_bills():
+    """2026-12-24: the bill page was cached by result position, so the second parcel of a run got
+    the first parcel's bills (2,566 of 2,592 Rowan verdicts)."""
+    site = LiveLikeSite({
+        "TEST001": {"owner": "TESTOWNER ALPHA", "account": "1", "address": "1 TEST ST",
+                    "bills": [(2025, 2480.87, 0, 0, 0, 0, 2480.87), (2024, 2499.35, 0, 0, 0, 0, 2499.35)]},
+        "TEST002": {"owner": "TESTOWNER BETA", "account": "2", "address": "2 TEST ST",
+                    "bills": [(2025, 251.20, 0, 0, 0, 0, 251.20)]},
+        "TEST003": {"owner": "TESTOWNER GAMMA", "account": "3", "address": "3 TEST ST",
+                    "bills": [(2025, 90.0, 0, 90.0, 0, 0, 0.0)]},
+    })
+
+    async def both():
+        return [await p.verify(row(pid, owner), site, today=TODAY)
+                for pid, owner in (("TEST001", "TESTOWNER ALPHA"), ("TEST002", "TESTOWNER BETA"),
+                                   ("TEST003", "TESTOWNER GAMMA"), ("TEST001", "TESTOWNER ALPHA"))]
+    a, b, c, a2 = asyncio.run(both())
+    assert a.evidence["total_delinquent"] == 4980.22 and a.evidence["tax_parcel"] == "TEST001"
+    assert b.verdict == "confirmed" and b.evidence["total_delinquent"] == 251.20
+    assert c.verdict != "confirmed" and not c.evidence.get("total_delinquent")      # its own page: paid
+    assert a2.evidence["total_delinquent"] == 4980.22            # the same parcel again: its own page, from the cache
+    assert sum(1 for x in site.asked if x[0] == "GET" and "Datalet" in x[1]) == 3
+
+
+def test_a_bill_page_that_failed_is_not_retried_at_a_stale_position():
+    """The first parcel's bill page fails, another parcel is checked, then the first is asked
+    again: its search comes from the run's cache, so its (sIndex, idx) now points at the OTHER
+    parcel's result. The search must be run again before the page is read."""
+    site = LiveLikeSite({
+        "TEST001": {"owner": "TESTOWNER ALPHA", "account": "1", "address": "1 TEST ST",
+                    "bills": [(2025, 4000.0, 0, 0, 0, 0, 4000.0)]},
+        "TEST002": {"owner": "TESTOWNER BETA", "account": "2", "address": "2 TEST ST",
+                    "bills": [(2025, 251.20, 0, 0, 0, 0, 251.20)]},
+    })
+    real_get, fail = site.get, {"n": 1}
+
+    async def flaky_get(url, **kw):
+        if "Datalet.aspx" in url and fail["n"]:
+            fail["n"] -= 1
+            return FormResponse(500, url, "")
+        return await real_get(url, **kw)
+    site.get = flaky_get
+
+    async def seq():
+        return [await p.verify(row(pid, owner), site, today=TODAY)
+                for pid, owner in (("TEST001", "TESTOWNER ALPHA"), ("TEST002", "TESTOWNER BETA"),
+                                   ("TEST001", "TESTOWNER ALPHA"))]
+    a, b, a2 = asyncio.run(seq())
+    assert a.verdict not in ("confirmed", "stale", "refuted")              # the page failed
+    assert b.evidence["total_delinquent"] == 251.20
+    assert a2.verdict == "confirmed" and a2.evidence["total_delinquent"] == 4000.0
+    assert a2.evidence["tax_parcel"] == "TEST001"
+    posts = [x[2].get("inpParid") for x in site.asked if x[0] == "POST"]
+    assert posts == ["TEST001", "TEST002", "TEST001"]                        # searched again, not guessed
+
+
+def test_a_reopened_session_searches_again_before_reading_a_bill_page():
+    site = LiveLikeSite({"TEST001": {"owner": "TESTOWNER ALPHA", "account": "1", "address": "1 TEST ST",
+                                     "bills": [(2025, 4000.0, 0, 0, 0, 0, 4000.0)]}})
+
+    async def seq():
+        rows = await p.search(site, "TEST001")
+        p._run(site)["state"].session = None                 # the session expired after the search
+        return await p.detail(site, "TEST001", rows[0]["sIndex"], rows[0]["idx"])
+    bills = asyncio.run(seq())
+    assert bills and [x[2].get("inpParid") for x in site.asked if x[0] == "POST"] == ["TEST001", "TEST001"]
