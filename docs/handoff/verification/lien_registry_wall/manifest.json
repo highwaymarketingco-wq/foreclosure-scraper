@@ -3,17 +3,17 @@
  "counts": {
   "confirmed": 0,
   "refuted": 0,
-  "rows": 39810,
+  "rows": 39860,
   "stale": 0,
   "unconfirmed": 0,
-  "wall": 39810
+  "wall": 39860
  },
- "generated_at": "2026-12-24T08:54:26Z",
+ "generated_at": "2026-12-24T09:27:59Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-24T08:54:21Z",
+  "at": "2026-12-24T09:27:58Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 50,
@@ -25,19 +25,18 @@
    },
    "requests": {
     "devsvcs.gastonianc.gov": 216,
-    "gis.buncombecounty.org": 75,
-    "gis.charlottenc.gov": 8,
+    "gis.berkeleycountysc.gov": 1,
+    "gis.buncombecounty.org": 4,
     "gis.cityofaikensc.gov": 8,
-    "gis.gastoncountync.gov": 53,
+    "gis.gastoncountync.gov": 50,
     "gis.lincolncountync.gov": 1,
-    "gis.nhcgov.com": 6,
+    "gis.nhcgov.com": 18,
     "gis.sumter-sc.com": 6,
-    "gisweb.hendersoncountync.gov": 6,
-    "laurenscountygis.org": 4,
-    "maps.spartanburgcounty.org": 9,
-    "meckgis.mecklenburgcountync.gov": 32,
-    "portal-nc.tylertech.cloud": 35,
-    "registerofdeeds.buncombenc.gov": 15,
+    "gisweb.hendersoncountync.gov": 30,
+    "maps.spartanburgcounty.org": 39,
+    "meckgis.mecklenburgcountync.gov": 31,
+    "portal-nc.tylertech.cloud": 33,
+    "registerofdeeds.buncombenc.gov": 3,
     "roster:74.218.167.200": 1,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
@@ -54,87 +53,88 @@
     "roster:pickens-so-sc.zuercherportal.com": 1,
     "roster:rowancountync.policetocitizen.com": 1,
     "roster:union-so-sc.zuercherportal.com": 1,
-    "services.nconemap.gov": 36,
-    "services1.arcgis.com": 64,
+    "services.nconemap.gov": 4,
+    "services1.arcgis.com": 67,
     "tax.buncombenc.gov": 1,
     "vt.ncsbe.gov": 3,
-    "www.courtlistener.com": 56,
-    "www.greenwoodsc.gov": 27
+    "www.courtlistener.com": 41,
+    "www.greenwoodsc.gov": 5,
+    "www.southcarolinaprobate.net": 87
    }
   },
   "result": {
    "checked": 50,
    "wall": 50
   },
-  "seconds": 1530,
+  "seconds": 1408,
   "selection": {
    "applies": 66624,
-   "band_2": 26171,
-   "due_new": 26171,
-   "not_due_ttl": 40453
+   "band_2": 26121,
+   "due_new": 26121,
+   "not_due_ttl": 40503
   },
   "source": null,
   "tier": null
  },
- "rows": 39810,
+ "rows": 39860,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 4569318,
+   "bytes": 4574579,
    "file": "000.json",
-   "rows": 5102,
-   "sha256": "14b47f31be8bf35a1060aea8f1a984300127e6da4e797579055879c7177e57fe"
+   "rows": 5108,
+   "sha256": "e8bedab5690ca9f2d5040aae9e065ecf724679a120ed79224164405a064f2245"
   },
   {
    "bucket": 1,
-   "bytes": 4438209,
+   "bytes": 4444183,
    "file": "001.json",
-   "rows": 4956,
-   "sha256": "abb1ea18adbb87b09e42c3c6f77de9cc38d48d314acfba6a2b16288a6b542b9c"
+   "rows": 4963,
+   "sha256": "39a006adaf50872ed358c242dc0991be26c589a8a113c4e74de630abd562e26b"
   },
   {
    "bucket": 2,
-   "bytes": 4329833,
+   "bytes": 4336735,
    "file": "002.json",
-   "rows": 4833,
-   "sha256": "4c24cd5688648b5ad1fa8fb8f50d85dc0914a17dd51f009d70cbc6e0e212369b"
+   "rows": 4841,
+   "sha256": "2e3e917ffd87eb4375478a327312a2ecefbde31406719c0fc1a87b8d9a6172d4"
   },
   {
    "bucket": 3,
-   "bytes": 4413281,
+   "bytes": 4420520,
    "file": "003.json",
-   "rows": 4930,
-   "sha256": "4cd50814adcf2e469f968aefcdb4bad5a57214da0ef4443435541886882bc2ed"
+   "rows": 4938,
+   "sha256": "376b2fd80f5d06e297e9afcb56e4783d1a0e51d024399388c51a17340690afe5"
   },
   {
    "bucket": 4,
-   "bytes": 4460632,
+   "bytes": 4465810,
    "file": "004.json",
-   "rows": 4983,
-   "sha256": "30201b358ae9569ee367640f9da698ec0579d31ad6726111a196e773abda5297"
+   "rows": 4989,
+   "sha256": "d354a5e0643a628b06719d5e9db99b40bf34621be99657e4f59c15d073d985a5"
   },
   {
    "bucket": 5,
-   "bytes": 4517594,
+   "bytes": 4521209,
    "file": "005.json",
-   "rows": 5046,
-   "sha256": "725f084c92080ead7354f9b95186ab0d261bb5bfe24d32cf474d3b86049569e5"
+   "rows": 5050,
+   "sha256": "8fe310bd80fb61e224ccfcbe874e865ff1cf30176a3ec3db955c97754e11bc15"
   },
   {
    "bucket": 6,
-   "bytes": 4409555,
+   "bytes": 4415607,
    "file": "006.json",
-   "rows": 4927,
-   "sha256": "6bb8b0c16b34e55f2d3d5fa7174df07fc46223d3fca3c8a32dde723321714a62"
+   "rows": 4934,
+   "sha256": "b41c8a76352a7de0ff9a0b635ff9fae540ced8477c26041db2fc39f8b9d067c8"
   },
   {
    "bucket": 7,
-   "bytes": 4511450,
+   "bytes": 4514915,
    "file": "007.json",
-   "rows": 5033,
-   "sha256": "30ab1eb66a01bb8c948d49d820b9460de80fa762dc8a39e736a2bb7d83ca24ff"
+   "rows": 5037,
+   "sha256": "158bd4a5c6c40fff7b915549916c4ee3047b290de33d989f68761d8f99ef1df9"
   }
  ],
  "signal": "lien_registry_wall",
