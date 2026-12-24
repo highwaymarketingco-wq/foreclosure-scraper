@@ -1,6 +1,7 @@
 """Unified listing schema."""
 from __future__ import annotations
 
+import copy
 import re
 from datetime import datetime
 from enum import Enum
@@ -222,6 +223,52 @@ _VOLATILE_HISTORY_CAP = 5
 # _deep_merge_dict already fills in a key missing on one side correctly; only a key
 # BOTH sides set to a DIFFERING value needs recency, not a blind "other wins".
 _VOLATILE_RAW_BLOCKS = {"upset_bid", "tax_owed"}
+
+# Raw blocks that SEVERAL sources write for one parcel, each stamped with the sale date of the
+# list it was read from (the county's yearly tax-sale list as a PDF and as a spreadsheet).
+# Two copies with different sale dates are two CYCLES of the same list, not two opinions
+# about one sale, so the later cycle replaces the earlier one whole: see _take_later_sale_cycle.
+_SALE_CYCLE_BLOCKS = ("charleston_delinquent_tax",)
+
+
+def _cycle_date(li: "Listing", block_key: str):
+    block = (li.raw if isinstance(li.raw, dict) else {}).get(block_key)
+    d = block.get("sale_date") if isinstance(block, dict) else None
+    return str(d)[:10] if d else None
+
+
+def _take_later_sale_cycle(out: "Listing", a: "Listing", b: "Listing") -> None:
+    """When `a` and `b` both carry one of _SALE_CYCLE_BLOCKS with DIFFERENT sale dates, make
+    `out` read the later cycle in every place a cycle shows: the block itself, raw.tax_owed,
+    the row's sale_date and its redemption_deadline. Never one without the others.
+
+    2026-12-23, Charleston: 996 rows held last cycle's PDF record (sale 2025-12-08) merged
+    with this cycle's spreadsheet record (sale 2026-11-09). The field-by-field merge kept the
+    first row's sale_date and redemption_deadline (existing value wins across sources) beside
+    the newer record's bill year and balance: a 2025 bill with a sale dated December 2025.
+    The earlier cycle's values go to raw["_volatile_history"]."""
+    for block_key in _SALE_CYCLE_BLOCKS:
+        da, db = _cycle_date(a, block_key), _cycle_date(b, block_key)
+        if not da or not db or da == db:
+            continue
+        newer, older = (a, b) if da > db else (b, a)
+        raw = out.raw if isinstance(out.raw, dict) else {}
+        merged_block = raw.get(block_key) if isinstance(raw.get(block_key), dict) else {}
+        # the newer cycle's leaves win; a leaf only the older copy has (an enrichment note) stays
+        raw[block_key] = {**merged_block, **copy.deepcopy(newer.raw[block_key])}
+        newer_owed = newer.raw.get("tax_owed")
+        if isinstance(newer_owed, dict):
+            if isinstance(older.raw.get("tax_owed"), dict) and older.raw["tax_owed"] != newer_owed:
+                _stash_volatile_history(out, "raw:tax_owed", older.raw["tax_owed"])
+            raw["tax_owed"] = copy.deepcopy(newer_owed)
+        out.raw = raw
+        for field_name in ("sale_date", "redemption_deadline"):
+            cur, new = getattr(out, field_name), getattr(newer, field_name)
+            if cur != new:
+                _stash_volatile_history(out, field_name, cur)
+                # a deadline the newer copy does not state is cleared, not kept from the old
+                # cycle: the timing pass then derives it from the new sale date
+                setattr(out, field_name, new)
 
 
 def _stash_volatile_history(out: "Listing", field_name: str, old_value) -> None:
@@ -665,6 +712,9 @@ class Listing(BaseModel):
                         continue  # one side silent on this leaf, or they agree: no conflict
                     _stash_volatile_history(out, f"raw:{block_key}:{leaf_key}", older_val)
                     out_block[leaf_key] = newer_val
+
+        # Two cycles of one yearly list (any sources): the later cycle wins as a whole.
+        _take_later_sale_cycle(out, self, other)
 
         # Re-apply the ARV trust gate to whatever survived the merge. _deep_merge_dict
         # unions DICT KEYS: it can overwrite or add a key either side names, but a key
