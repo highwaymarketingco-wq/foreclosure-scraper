@@ -543,6 +543,9 @@ def main(argv=None) -> int:
                     help="order by the verifier's own priority (tax: the '2+ years and $500' "
                          "flag) before the HOT/WARM/COLD tier")
     ap.add_argument("--dry-run", action="store_true", help="select candidates only")
+    ap.add_argument("--verifier", action="append", default=None,
+                    help="this run takes rows of these verifiers only (by name, repeatable); "
+                         "a verifier this machine does not own (var/verify_ownership.json) is refused")
     ap.add_argument("--no-rest", action="store_true",
                     help="ignore var/verify_resting.json: select rows of resting verifiers too, "
                          "and rest none this run (e.g. to try a source again by hand)")
@@ -599,6 +602,13 @@ def run(args) -> int:
     except (ValueError, OSError) as exc:
         print(f"!! ownership file unreadable, refusing to sweep: {exc}", flush=True)
         return 1
+    if args.verifier:
+        names = frozenset(n.strip() for a in args.verifier for n in a.split(",") if n.strip())
+        foreign = sorted(n for n in names if not owned_here(n, ownership))
+        if foreign:
+            print(f"!! --verifier names verifiers this machine does not own: {foreign}", flush=True)
+            return 1
+        ownership = {"only": names}
     if ownership:
         k = "only" if "only" in ownership else "not"
         print(f"ownership on this machine: {k} {sorted(ownership[k])} (other rows: not_owned_here)", flush=True)
