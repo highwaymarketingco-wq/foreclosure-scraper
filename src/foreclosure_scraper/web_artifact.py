@@ -2777,6 +2777,10 @@ RAW_KEEP = {
     # Dropping either at publish would undo the tier, or lift a hold, on the next scoring pass.
     "tax_two_year_warm": "*",
     "tax_two_year_excluded": "*",
+    # notes that say a balance or a check result was taken off the row and why: without them a
+    # later pass cannot tell "removed on purpose" from "never had one"
+    "tax_owed_removed": "*",
+    "check_cleared": "*",
     "tax_check_cleared": "*",
     # 2026-10-09 audit (call_ready): the call-ready gate {v, lane, tier, rank, reason, unmet, checks,
     # phone, dnc, mail, facts, lawyer, as_of} (call_ready.py, docs/call_ready.md). Public-safe by
