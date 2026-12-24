@@ -8,36 +8,35 @@
   "unconfirmed": 76,
   "wall": 0
  },
- "generated_at": "2026-12-24T19:26:29Z",
+ "generated_at": "2026-12-24T20:55:43Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-24T19:26:29Z",
+  "at": "2026-12-24T20:55:43Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 50,
   "recheck_only": false,
   "requests": {
-   "errors": {},
+   "errors": {
+    "gisportal.dorchestercounty.net": 60
+   },
    "requests": {
-    "devsvcs.gastonianc.gov": 164,
+    "devsvcs.gastonianc.gov": 146,
     "gis.buncombecounty.org": 4,
-    "gis.charlottenc.gov": 2,
     "gis.gastoncountync.gov": 50,
-    "gis.rutherfordcountync.gov": 36,
-    "gis.transylvaniacounty.org": 14,
-    "maps.spartanburgcounty.org": 42,
-    "meckgis.mecklenburgcountync.gov": 147,
-    "portal-nc.tylertech.cloud": 38,
-    "roster:anderson-so-sc.zuercherportal.com": 1,
-    "roster:apps.pittcountync.gov": 1,
-    "roster:brunswick-so-nc.zuercherportal.com": 1,
-    "roster:cc.southernsoftware.com": 2,
-    "roster:lexingtonsheriffsc.policetocitizen.com": 1,
+    "gis.lincolncountync.gov": 8,
+    "gis.transylvaniacounty.org": 9,
+    "gisportal.dorchestercounty.net": 61,
+    "maps.spartanburgcounty.org": 8,
+    "meckgis.mecklenburgcountync.gov": 141,
+    "portal-nc.tylertech.cloud": 37,
+    "roster:cumberlandsheriffnc.gov": 1,
     "roster:oconee-so-sc.zuercherportal.com": 1,
-    "roster:www.horrycountysc.gov": 1,
-    "services1.arcgis.com": 48,
+    "roster:pickens-so-sc.zuercherportal.com": 1,
+    "services.nconemap.gov": 5,
+    "services1.arcgis.com": 61,
     "tax.buncombenc.gov": 2,
     "vt.ncsbe.gov": 3,
     "www.southcarolinaprobate.net": 150
@@ -48,7 +47,7 @@
    "confirmed": 1,
    "unconfirmed": 2
   },
-  "seconds": 1664,
+  "seconds": 4602,
   "selection": {
    "applies": 575,
    "band_2": 2,
@@ -67,10 +66,10 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 755733,
+   "bytes": 755852,
    "file": "000.json",
    "rows": 577,
-   "sha256": "a8d69238d77257d55749e968020b9ebfec518d097e427d88ae184f601cf45c39"
+   "sha256": "2b7baf976cd332e057bd525018d17dd64b338a5d9d933dfc3106cd94ccc87425"
   }
  ],
  "signal": "foreclosure_sale_list",

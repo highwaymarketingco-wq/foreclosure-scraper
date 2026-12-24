@@ -8,55 +8,52 @@
   "unconfirmed": 402,
   "wall": 0
  },
- "generated_at": "2026-12-24T19:26:31Z",
+ "generated_at": "2026-12-24T20:55:46Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-24T19:26:31Z",
+  "at": "2026-12-24T20:55:46Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 50,
   "recheck_only": false,
   "requests": {
-   "errors": {},
+   "errors": {
+    "gisportal.dorchestercounty.net": 60
+   },
    "requests": {
-    "devsvcs.gastonianc.gov": 164,
+    "devsvcs.gastonianc.gov": 146,
     "gis.buncombecounty.org": 4,
-    "gis.charlottenc.gov": 2,
     "gis.gastoncountync.gov": 50,
-    "gis.rutherfordcountync.gov": 36,
-    "gis.transylvaniacounty.org": 14,
-    "maps.spartanburgcounty.org": 42,
-    "meckgis.mecklenburgcountync.gov": 147,
-    "portal-nc.tylertech.cloud": 38,
-    "roster:anderson-so-sc.zuercherportal.com": 1,
-    "roster:apps.pittcountync.gov": 1,
-    "roster:brunswick-so-nc.zuercherportal.com": 1,
-    "roster:cc.southernsoftware.com": 2,
-    "roster:lexingtonsheriffsc.policetocitizen.com": 1,
+    "gis.lincolncountync.gov": 8,
+    "gis.transylvaniacounty.org": 9,
+    "gisportal.dorchestercounty.net": 61,
+    "maps.spartanburgcounty.org": 8,
+    "meckgis.mecklenburgcountync.gov": 141,
+    "portal-nc.tylertech.cloud": 37,
+    "roster:cumberlandsheriffnc.gov": 1,
     "roster:oconee-so-sc.zuercherportal.com": 1,
-    "roster:www.horrycountysc.gov": 1,
-    "services1.arcgis.com": 48,
+    "roster:pickens-so-sc.zuercherportal.com": 1,
+    "services.nconemap.gov": 5,
+    "services1.arcgis.com": 61,
     "tax.buncombenc.gov": 2,
     "vt.ncsbe.gov": 3,
     "www.southcarolinaprobate.net": 150
    }
   },
   "result": {
-   "checked": 9,
-   "confirmed": 7,
-   "unconfirmed": 2
+   "checked": 4,
+   "confirmed": 1,
+   "unconfirmed": 3
   },
-  "seconds": 1664,
+  "seconds": 4602,
   "selection": {
    "applies": 595,
-   "band_1": 3,
-   "band_4": 8,
-   "due_ttl": 11,
-   "not_due_retry": 425,
-   "not_due_ttl": 159,
-   "same_property_queued": 2
+   "band_4": 4,
+   "due_ttl": 4,
+   "not_due_retry": 427,
+   "not_due_ttl": 164
   },
   "source": null,
   "tier": null
@@ -67,10 +64,10 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 2487681,
+   "bytes": 2488564,
    "file": "000.json",
    "rows": 1581,
-   "sha256": "f85c3cd3b58a0dd261509d29fbd857d2df9c40749c46c6567994912e8fcde030"
+   "sha256": "23fab71639c04c40973df8292d8c41124c71f6d96f23a81dc50edde24d1e3ab6"
   }
  ],
  "signal": "jail_booking",

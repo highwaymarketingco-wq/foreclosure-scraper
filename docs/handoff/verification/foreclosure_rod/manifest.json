@@ -8,46 +8,50 @@
   "unconfirmed": 204,
   "wall": 0
  },
- "generated_at": "2026-12-24T19:26:29Z",
+ "generated_at": "2026-12-24T20:55:43Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-24T19:26:29Z",
+  "at": "2026-12-24T20:55:43Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 50,
   "recheck_only": false,
   "requests": {
-   "errors": {},
+   "errors": {
+    "gisportal.dorchestercounty.net": 60
+   },
    "requests": {
-    "devsvcs.gastonianc.gov": 164,
+    "devsvcs.gastonianc.gov": 146,
     "gis.buncombecounty.org": 4,
-    "gis.charlottenc.gov": 2,
     "gis.gastoncountync.gov": 50,
-    "gis.rutherfordcountync.gov": 36,
-    "gis.transylvaniacounty.org": 14,
-    "maps.spartanburgcounty.org": 42,
-    "meckgis.mecklenburgcountync.gov": 147,
-    "portal-nc.tylertech.cloud": 38,
-    "roster:anderson-so-sc.zuercherportal.com": 1,
-    "roster:apps.pittcountync.gov": 1,
-    "roster:brunswick-so-nc.zuercherportal.com": 1,
-    "roster:cc.southernsoftware.com": 2,
-    "roster:lexingtonsheriffsc.policetocitizen.com": 1,
+    "gis.lincolncountync.gov": 8,
+    "gis.transylvaniacounty.org": 9,
+    "gisportal.dorchestercounty.net": 61,
+    "maps.spartanburgcounty.org": 8,
+    "meckgis.mecklenburgcountync.gov": 141,
+    "portal-nc.tylertech.cloud": 37,
+    "roster:cumberlandsheriffnc.gov": 1,
     "roster:oconee-so-sc.zuercherportal.com": 1,
-    "roster:www.horrycountysc.gov": 1,
-    "services1.arcgis.com": 48,
+    "roster:pickens-so-sc.zuercherportal.com": 1,
+    "services.nconemap.gov": 5,
+    "services1.arcgis.com": 61,
     "tax.buncombenc.gov": 2,
     "vt.ncsbe.gov": 3,
     "www.southcarolinaprobate.net": 150
    }
   },
-  "result": {},
-  "seconds": 1664,
+  "result": {
+   "checked": 1,
+   "unconfirmed": 1
+  },
+  "seconds": 4602,
   "selection": {
    "applies": 213,
-   "not_due_retry": 149,
+   "band_5": 1,
+   "due_retry": 1,
+   "not_due_retry": 148,
    "not_due_ttl": 64
   },
   "source": null,
@@ -59,10 +63,10 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 512017,
+   "bytes": 512172,
    "file": "000.json",
    "rows": 271,
-   "sha256": "a3de22cfdf2a9203a42349d1677c0c8e75e301f235435e5cd3460246d1473eb3"
+   "sha256": "7b8e00d8cd27573e3076a0a434748fdb61ba769f6a73ec1ab6a81e9be204a4cf"
   }
  ],
  "signal": "foreclosure_rod",

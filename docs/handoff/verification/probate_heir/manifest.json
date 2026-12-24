@@ -8,36 +8,35 @@
   "unconfirmed": 1396,
   "wall": 0
  },
- "generated_at": "2026-12-24T19:26:40Z",
+ "generated_at": "2026-12-24T20:55:54Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-24T19:26:39Z",
+  "at": "2026-12-24T20:55:54Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 50,
   "recheck_only": false,
   "requests": {
-   "errors": {},
+   "errors": {
+    "gisportal.dorchestercounty.net": 60
+   },
    "requests": {
-    "devsvcs.gastonianc.gov": 164,
+    "devsvcs.gastonianc.gov": 146,
     "gis.buncombecounty.org": 4,
-    "gis.charlottenc.gov": 2,
     "gis.gastoncountync.gov": 50,
-    "gis.rutherfordcountync.gov": 36,
-    "gis.transylvaniacounty.org": 14,
-    "maps.spartanburgcounty.org": 42,
-    "meckgis.mecklenburgcountync.gov": 147,
-    "portal-nc.tylertech.cloud": 38,
-    "roster:anderson-so-sc.zuercherportal.com": 1,
-    "roster:apps.pittcountync.gov": 1,
-    "roster:brunswick-so-nc.zuercherportal.com": 1,
-    "roster:cc.southernsoftware.com": 2,
-    "roster:lexingtonsheriffsc.policetocitizen.com": 1,
+    "gis.lincolncountync.gov": 8,
+    "gis.transylvaniacounty.org": 9,
+    "gisportal.dorchestercounty.net": 61,
+    "maps.spartanburgcounty.org": 8,
+    "meckgis.mecklenburgcountync.gov": 141,
+    "portal-nc.tylertech.cloud": 37,
+    "roster:cumberlandsheriffnc.gov": 1,
     "roster:oconee-so-sc.zuercherportal.com": 1,
-    "roster:www.horrycountysc.gov": 1,
-    "services1.arcgis.com": 48,
+    "roster:pickens-so-sc.zuercherportal.com": 1,
+    "services.nconemap.gov": 5,
+    "services1.arcgis.com": 61,
     "tax.buncombenc.gov": 2,
     "vt.ncsbe.gov": 3,
     "www.southcarolinaprobate.net": 150
@@ -45,14 +44,14 @@
   },
   "result": {
    "checked": 50,
-   "confirmed": 30,
-   "stale": 20
+   "confirmed": 32,
+   "stale": 18
   },
-  "seconds": 1664,
+  "seconds": 4602,
   "selection": {
    "applies": 2592,
-   "band_4": 30,
-   "band_5": 20,
+   "band_4": 32,
+   "band_5": 18,
    "due_ttl": 50,
    "not_due_retry": 1163,
    "not_due_ttl": 1379
@@ -66,10 +65,10 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 3702157,
+   "bytes": 3708185,
    "file": "000.json",
    "rows": 2827,
-   "sha256": "2f4234f975aa5aab054ce1fe73ab643463dc32789a8e6e5fd92c6bb59fb7cf86"
+   "sha256": "93946034554068bea0d49d3a1ab3e702f267fda7e695f7caf0d30b79364eaccc"
   }
  ],
  "signal": "probate_heir",
