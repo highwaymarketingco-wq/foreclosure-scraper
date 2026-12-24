@@ -1,132 +1,141 @@
 {
  "buckets": 8,
  "counts": {
-  "confirmed": 43482,
+  "confirmed": 43532,
   "refuted": 99,
-  "rows": 45010,
+  "rows": 45060,
   "stale": 1268,
   "unconfirmed": 161,
   "wall": 0
  },
- "generated_at": "2026-12-24T13:35:16Z",
+ "generated_at": "2026-12-24T14:11:51Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-24T13:35:13Z",
+  "at": "2026-12-24T14:11:47Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 50,
   "recheck_only": false,
   "requests": {
    "errors": {
-    "roster:anderson-so-sc.zuercherportal.com": 1,
-    "www.southcarolinaprobate.net": 2
+    "roster:74.218.167.200": 1,
+    "roster:legacyweb.randolphcountync.gov": 1
    },
    "requests": {
-    "devsvcs.gastonianc.gov": 145,
+    "devsvcs.gastonianc.gov": 60,
+    "gis.charlottenc.gov": 16,
     "gis.gastoncountync.gov": 50,
+    "gis.lincolncountync.gov": 1,
     "gis.nhcgov.com": 12,
-    "marionsc.wthgis.com": 14,
-    "marlborosc.wthgis.com": 58,
-    "mccormicksc.wthgis.com": 29,
-    "meckgis.mecklenburgcountync.gov": 89,
-    "portal-nc.tylertech.cloud": 42,
+    "gisweb.hendersoncountync.gov": 5,
+    "maps.wake.gov": 4,
+    "marlborosc.wthgis.com": 100,
+    "meckgis.mecklenburgcountync.gov": 77,
+    "portal-nc.tylertech.cloud": 32,
+    "roster:74.218.167.200": 1,
     "roster:anderson-so-sc.zuercherportal.com": 1,
-    "roster:apps.pittcountync.gov": 1,
-    "roster:cc.southernsoftware.com": 4,
+    "roster:apps.alamance-nc.com": 1,
+    "roster:cc.southernsoftware.com": 2,
     "roster:cherokee-so-sc.zuercherportal.com": 1,
     "roster:forsythsheriffnc.policetocitizen.com": 1,
     "roster:guilfordcountysheriff.policetocitizen.com": 1,
     "roster:injail.catawbacountync.gov": 1,
+    "roster:kershaw-so-sc.zuercherportal.com": 1,
     "roster:laurens-911-sc.zuercherportal.com": 1,
+    "roster:legacyweb.randolphcountync.gov": 1,
+    "roster:lexingtonsheriffsc.policetocitizen.com": 1,
+    "roster:mecksheriffweb.mecklenburgcountync.gov": 1,
     "roster:oconee-so-sc.zuercherportal.com": 1,
+    "roster:onlineservices.cabarruscounty.us": 1,
+    "roster:p2c.iredellcountync.gov": 1,
     "roster:p2c.nhcgov.com": 1,
-    "roster:pickens-so-sc.zuercherportal.com": 1,
-    "roster:union-so-sc.zuercherportal.com": 1,
-    "roster:www.fcso.org": 1,
-    "roster:www.horrycountysc.gov": 1,
-    "roster:www.stanlysheriff.us": 1,
+    "roster:rowancountync.policetocitizen.com": 1,
+    "roster:tepsweb.cityofgastonia.com": 1,
+    "roster:www2.dconc.gov": 1,
     "services1.arcgis.com": 50,
-    "www.southcarolinaprobate.net": 156
+    "webgis2.durhamnc.gov": 3,
+    "www.greenwoodsc.gov": 50,
+    "www.southcarolinaprobate.net": 150
    }
   },
   "result": {
    "checked": 50,
    "confirmed": 50
   },
-  "seconds": 1875,
+  "seconds": 1343,
   "selection": {
    "applies": 141375,
-   "band_2": 95261,
+   "band_2": 95211,
    "band_5": 7,
-   "due_new": 95261,
+   "due_new": 95211,
    "due_retry": 7,
    "not_due_retry": 172,
-   "not_due_ttl": 45935
+   "not_due_ttl": 45985
   },
   "source": null,
   "tier": null
  },
- "rows": 45010,
+ "rows": 45060,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 5274084,
+   "bytes": 5276687,
    "file": "000.json",
-   "rows": 5560,
-   "sha256": "e5a228633e21d2476ca4a8df0ef3c569be9a2aaf933158a3041044127736ad0c"
+   "rows": 5563,
+   "sha256": "a271004deabc87e118568b1514ed0442261fdf0ae69656f8b27369ef7e96b287"
   },
   {
    "bucket": 1,
-   "bytes": 5330504,
+   "bytes": 5338152,
    "file": "001.json",
-   "rows": 5618,
-   "sha256": "5a37d337779bb50e78caa3074bf55c68dc83d166980c6fb9edd6b14423e5f5b4"
+   "rows": 5627,
+   "sha256": "c2f70a689857347a8aeadec281e0ec8e3c0d4bd54fc6f10caad38d123ace3056"
   },
   {
    "bucket": 2,
-   "bytes": 5342955,
+   "bytes": 5348970,
    "file": "002.json",
-   "rows": 5639,
-   "sha256": "d557d5f819492ce9ba61d7113ab9601d7c2cfa80335a704c3c40c96601d68d02"
+   "rows": 5646,
+   "sha256": "928c7c60266ad9e9d0441c557384b38e0c4ec37f9e51dd1747664611b18e1f3c"
   },
   {
    "bucket": 3,
-   "bytes": 5300942,
+   "bytes": 5306099,
    "file": "003.json",
-   "rows": 5620,
-   "sha256": "c3203a274bac994c151e045edce38f934da13525557c3a37113e1c7f75e013df"
+   "rows": 5626,
+   "sha256": "1575fd67054ad08a7acd4d3c8c9a973ebd0375a7dfce59659f4800d37f95b114"
   },
   {
    "bucket": 4,
-   "bytes": 5386488,
+   "bytes": 5391618,
    "file": "004.json",
-   "rows": 5681,
-   "sha256": "54ee241c23c9bdf76ee42c7f97163d923bd8f4410a66c6da4fadebf025ea4274"
+   "rows": 5687,
+   "sha256": "2743946541e1c8530ce806d85f3fe535be85fa05d5b77162e1b6839b353b25d9"
   },
   {
    "bucket": 5,
-   "bytes": 5235975,
+   "bytes": 5241131,
    "file": "005.json",
-   "rows": 5542,
-   "sha256": "14f1401397972f9b2d62acbfe1697fdd9109a1b80ee15818a3f9168c4096b6cf"
+   "rows": 5548,
+   "sha256": "e0c242c6ef35377e12f9a3bee58fdfc2078401b6e52fa2f483072166faee17f5"
   },
   {
    "bucket": 6,
-   "bytes": 5342077,
+   "bytes": 5346368,
    "file": "006.json",
-   "rows": 5653,
-   "sha256": "100d6020f25f88c69cad03d9240cc36cffd980f8d29b5b0d76c94d484f56b6df"
+   "rows": 5658,
+   "sha256": "48f4c2c52ddbe99aea14908f19586c395177f071df4cd23fafc8dcecfc5baf93"
   },
   {
    "bucket": 7,
-   "bytes": 5384897,
+   "bytes": 5391815,
    "file": "007.json",
-   "rows": 5697,
-   "sha256": "7e0a32ae2e5854e49bc68410a93080e0dd4f99136ad2e3a4c223e598fd91fa65"
+   "rows": 5705,
+   "sha256": "af11fe1a7d09105be403218f7483baf7c607c5f1e7289ee5ec64b4db8209de42"
   }
  ],
  "signal": "elderly_disabled",
