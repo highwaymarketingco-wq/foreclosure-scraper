@@ -7,6 +7,7 @@ import gzip
 import hashlib
 import importlib.util
 import json
+import tempfile
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -24,6 +25,13 @@ def _load_script():
     spec = importlib.util.spec_from_file_location("verification_sweep", REPO / "scripts" / "verification_sweep.py")
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
+    # the machine's own state must not decide a test: on a VM the real ownership file names
+    # verifiers the fakes here do not register, and a live sweep holds the real run lock
+    scratch = Path(tempfile.mkdtemp(prefix="verify_sweep_test_"))
+    mod.OWNERSHIP_FILE = scratch / "verify_ownership.json"
+    mod.FRONT_FILE = scratch / "verify_front_keys.json"
+    mod.REST_FILE = scratch / "verify_resting.json"
+    mod.RUN_LOCK = scratch / ".verification_sweep.lock"
     return mod
 
 
