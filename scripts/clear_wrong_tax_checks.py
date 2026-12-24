@@ -191,6 +191,8 @@ def supersede(led, stamp: str, left_keys=frozenset()) -> Counter:
             why = "rowan"
         elif lat.get("verifier") == PTS and k in left_keys:
             why = "shared_key"
+        elif lat.get("verifier") == ROWAN and lat.get("verifier_version") in (None, "v1") and k in left_keys:
+            why = "rowan"             # the board shows these figures on another parcel's row too
         elif lat.get("verifier") == PTS and str(k).startswith("row:") and \
                 per_parcel[num((lat.get("evidence") or {}).get("tax_parcel"))] > MANY_ROWS and \
                 num((lat.get("evidence") or {}).get("tax_parcel")):
@@ -202,7 +204,7 @@ def supersede(led, stamp: str, left_keys=frozenset()) -> Counter:
     return n
 
 
-def wrong_entry_for(led, d: dict, why: str):
+def wrong_entry_for(led, d: dict, why: str, rec: dict = None):
     """The ledger entry key the apply step would still attach to this planned row with the same
     wrong answer, or None. (A row keyed by its case or address, or a row: key that did not change,
     is not reached by carry_over.)"""
@@ -212,7 +214,9 @@ def wrong_entry_for(led, d: dict, why: str):
     if lat.get("verdict") not in DECISIVE:
         return None
     if why == "rowan":
-        return ek if lat.get("verifier") == ROWAN and lat.get("verifier_version") in (None, "v1") else None
+        # the SAME answer the row carries; a different v1 answer in the ledger is not this stamp
+        return ek if lat.get("verifier") == ROWAN and lat.get("verifier_version") in (None, "v1") \
+            and (rec is None or figures(lat) == figures(rec)) else None
     tp = num((lat.get("evidence") or {}).get("tax_parcel"))
     return ek if lat.get("verifier") == PTS and tp and tp not in own_numbers(d) else None
 
@@ -276,6 +280,10 @@ def carry_over(led, ro, stamp: str) -> tuple[Counter, set]:
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--ledger", action="store_true")
+    ap.add_argument("--sweep-has-no-tax-signal", action="store_true",
+                    help="with --ledger --apply: go ahead although a sweep holds the run lock, because "
+                         "that sweep was started without --signal tax_lien and so never loads or "
+                         "writes the tax ledger (check its command line first)")
     ap.add_argument("--undo", default="")
     ap.add_argument("--ids", default="")
     ap.add_argument("--ids-out", default="")
@@ -292,11 +300,11 @@ def main(argv=None) -> int:
         direct = Counter()
         pre = set()
         for i, key, d, rec, why in plan_board(ro):       # before the board step: rows still stamped
-            ek = wrong_entry_for(led, d, why) if why == "shared_key" else None
+            ek = wrong_entry_for(led, d, why, rec)
             if ek:
                 pre.add(ek)
                 direct[str(ek).split(":")[0]] += 1
-        print("  planned shared-key rows whose own key (not a moved row: key) holds the wrong answer:", dict(direct))
+        print("  planned rows whose own ledger key holds the answer being taken back:", dict(direct))
         moved, left = carry_over(led, ro, stamp)
         left |= pre
         for k, v in sorted(moved.items()):
@@ -313,9 +321,11 @@ def main(argv=None) -> int:
                 try:
                     fcntl.flock(fh.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
                 except OSError:
-                    print("REFUSED: a verification sweep is running here (it would write its own "
-                          "copy of the ledger back). Run again when it has ended.")
-                    return 2
+                    if not args.sweep_has_no_tax_signal:
+                        print("REFUSED: a verification sweep is running here (it would write its own "
+                              "copy of the ledger back). Run again when it has ended.")
+                        return 2
+                    print("a sweep holds the run lock; going ahead (it has no tax signal)")
                 disk = L.Ledger.load("tax_lien", strict=True)
                 led.merge_from(disk)                               # anything written since the load
                 led.save()
@@ -358,8 +368,7 @@ def main(argv=None) -> int:
     if not args.undo and plan:
         from foreclosure_scraper.verification import ledger as L
         led = L.Ledger.load("tax_lien", strict=True)
-        again = sum(1 for i, key, d, rec, why in planned if wrong_entry_for(led, d, why)
-                    and (why != "rowan" or "latest" in (led.find_row(d)[1] or {})))
+        again = sum(1 for i, key, d, rec, why in planned if wrong_entry_for(led, d, why, rec))
         print("rows this machine's ledger would stamp with the same answer again:", again)
     print(("APPLY" if args.apply else "DRY RUN"), "| rows to write", len(plan))
     for k, v in sorted(n.items(), key=lambda x: (x[0].split(" | ")[0], -x[1])):
