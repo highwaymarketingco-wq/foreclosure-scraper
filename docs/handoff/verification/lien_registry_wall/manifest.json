@@ -3,130 +3,128 @@
  "counts": {
   "confirmed": 0,
   "refuted": 0,
-  "rows": 40360,
+  "rows": 40410,
   "stale": 0,
   "unconfirmed": 0,
-  "wall": 40360
+  "wall": 40410
  },
- "generated_at": "2026-12-24T16:19:08Z",
+ "generated_at": "2026-12-24T16:44:18Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-24T16:19:07Z",
+  "at": "2026-12-24T16:44:15Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 50,
   "recheck_only": false,
   "requests": {
    "errors": {
-    "roster:74.218.167.200": 1
+    "roster:services3.arcgis.com": 1
    },
    "requests": {
     "gis.gastoncountync.gov": 50,
     "gis.nhcgov.com": 36,
-    "marlborosc.wthgis.com": 100,
-    "meckgis.mecklenburgcountync.gov": 90,
-    "portal-nc.tylertech.cloud": 25,
-    "roster:": 1,
-    "roster:74.218.167.200": 1,
+    "gis.rutherfordcountync.gov": 4,
+    "gisweb.hendersoncountync.gov": 23,
+    "marlborosc.wthgis.com": 4,
+    "portal-nc.tylertech.cloud": 34,
+    "rockhillgis.cityofrockhill.com": 3,
     "roster:anderson-so-sc.zuercherportal.com": 1,
-    "roster:apps.pittcountync.gov": 1,
-    "roster:bookings.darlingtonsheriff.org": 1,
+    "roster:buncombecountyso.policetocitizen.com": 1,
     "roster:cc.southernsoftware.com": 3,
     "roster:cherokee-so-sc.zuercherportal.com": 1,
     "roster:cumberlandsheriffnc.gov": 1,
-    "roster:forsythsheriffnc.policetocitizen.com": 1,
-    "roster:guilfordcountysheriff.policetocitizen.com": 1,
-    "roster:inmate.lancastercountysc.net": 1,
+    "roster:hoke-so-nc.zuercherportal.com": 1,
     "roster:jail.richlandcountysc.gov": 1,
+    "roster:kershaw-so-sc.zuercherportal.com": 1,
     "roster:mecksheriffweb.mecklenburgcountync.gov": 1,
-    "roster:p2c.lincolnsheriff.org": 1,
-    "roster:p2c.nhcgov.com": 1,
+    "roster:mugshots.spartanburgsheriff.org": 1,
     "roster:pickens-so-sc.zuercherportal.com": 1,
     "roster:rowancountync.policetocitizen.com": 1,
+    "roster:services3.arcgis.com": 1,
     "roster:tepsweb.cityofgastonia.com": 1,
     "roster:wakeso.policetocitizen.com": 1,
+    "roster:www.fcso.org": 1,
     "roster:www.horrycountysc.gov": 1,
-    "roster:www2.co.davidson.nc.us": 1,
-    "roster:www2.dconc.gov": 1,
     "services1.arcgis.com": 50,
-    "webgis2.durhamnc.gov": 3
+    "webgis2.durhamnc.gov": 3,
+    "williamsburgsc.wthgis.com": 113
    }
   },
   "result": {
    "checked": 50,
    "wall": 50
   },
-  "seconds": 929,
+  "seconds": 927,
   "selection": {
    "applies": 66498,
-   "band_2": 25620,
-   "due_new": 25620,
-   "not_due_ttl": 40878
+   "band_2": 25570,
+   "due_new": 25570,
+   "not_due_ttl": 40928
   },
   "source": null,
   "tier": null
  },
- "rows": 40360,
+ "rows": 40410,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 4634388,
+   "bytes": 4644403,
    "file": "000.json",
-   "rows": 5175,
-   "sha256": "368edfd11a5c82a6b4089a4b689258764e003447369d17aa375ee4a91906a070"
+   "rows": 5186,
+   "sha256": "b39dcd56e6e50db74451e4b33be583549e123fbfb431cb978ab980e5a54c1c39"
   },
   {
    "bucket": 1,
-   "bytes": 4489993,
+   "bytes": 4494404,
    "file": "001.json",
-   "rows": 5014,
-   "sha256": "922429372704c7bab41f602015114fb5805773cd7f2ae991181dc6d0a66d3dd1"
+   "rows": 5019,
+   "sha256": "0c950b5919103b8ac7cbfad8c35337c54032374fd61613077ece1ca488c98f15"
   },
   {
    "bucket": 2,
-   "bytes": 4390710,
+   "bytes": 4393433,
    "file": "002.json",
-   "rows": 4901,
-   "sha256": "ba9b4bd9e657508b198c64d9334fb3cbc63f1366ec1cb5696d915ff5454fc65c"
+   "rows": 4904,
+   "sha256": "df175276e1a579e697efce637e110015cefd179e595394b9dcc6f9b577281dd4"
   },
   {
    "bucket": 3,
-   "bytes": 4485179,
+   "bytes": 4488776,
    "file": "003.json",
-   "rows": 5010,
-   "sha256": "3de9630ad6f7b7396c02ae34d6acb532b338853338b471f310198ef22e460d6d"
+   "rows": 5014,
+   "sha256": "23897a35826d2f782e5e16f2e99fa7d95cdd57928561762d19b66638f2399c1c"
   },
   {
    "bucket": 4,
-   "bytes": 4523172,
+   "bytes": 4526934,
    "file": "004.json",
-   "rows": 5053,
-   "sha256": "59840a9718eb17e26ce993c2d1758efc711d1868b974238c67410d72dcb6eb58"
+   "rows": 5057,
+   "sha256": "f192e6add4287d9287f44a6559d8ce5658a97b7ad22d9c3e3e9cc20edd6b0b91"
   },
   {
    "bucket": 5,
-   "bytes": 4568532,
+   "bytes": 4577463,
    "file": "005.json",
-   "rows": 5103,
-   "sha256": "e403724180cd0059556bbfbacd568a1903274b2ca960341feb2ea522048bb5e7"
+   "rows": 5113,
+   "sha256": "21174e6e9a5df43daaba54892a8ad44220b7b17771979d021676782ba77666c5"
   },
   {
    "bucket": 6,
-   "bytes": 4476511,
+   "bytes": 4481806,
    "file": "006.json",
-   "rows": 5002,
-   "sha256": "0721ee6eb8a1a82a92a5052717c072098508e206eacb4883662f04e71fbf7baa"
+   "rows": 5008,
+   "sha256": "4c9a6382128595686d5b1e16021b8e5a7beb18d31350a99a5258028b1fa1784e"
   },
   {
    "bucket": 7,
-   "bytes": 4573342,
+   "bytes": 4579537,
    "file": "007.json",
-   "rows": 5102,
-   "sha256": "0f835db575644c7e8292fd0e27ff2e9700538a476f0cd65850ad05100058b762"
+   "rows": 5109,
+   "sha256": "18da502ce6ef987e96be2f118c88469af2cab27f89e068c635744856f4e6c652"
   }
  ],
  "signal": "lien_registry_wall",
