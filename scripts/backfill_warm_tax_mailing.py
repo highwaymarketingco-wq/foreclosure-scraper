@@ -366,6 +366,67 @@ def bill_page(html):
     return lines[start:end], after("Parcel Number :"), after("Year-Bill Number :")
 
 
+def bill_mailing(lines):
+    """One mailing line from a bill page's account lines (owner names, then the address).
+
+    Unit, trailer, PMB and URB lines and "%" care-of names sit above the street line, among the
+    owner names; dropping them lost the delivery point (check 2026-12-24)."""
+    lines = [x for x in lines if not x.startswith("View ")]
+    first = next((i for i, x in enumerate(lines[1:], 1)
+                  if re.match(r"(\d|P\.?\s*O\b|C/O|%|ATTN|IN CARE OF)", x, re.I)), 1)
+    above, address = lines[1:first], lines[first:]
+    if not address:
+        return None
+    parts = [x for x in above if re.match(r"(#|(UNIT|APT|TRLR|LOT|STE|SUITE|BLDG|PMB|URB|RR|HC|PSC|CMR)\b)", x, re.I)]
+    care = [x[x.index("%"):] for x in above if "%" in x]
+    body = address[:-1] + parts + address[-1:]  # the second address line goes before city, state
+    if care:
+        body = [care[0] + ","] + body
+    return clean(" ".join(body).replace(" ,", ","))
+
+
+def cmd_its_reread(a):
+    """Re-parse the saved bill pages for rows already written: rewrite a mailing the parser now
+    reads differently, take back the ones listed in --bad-ids. Undo in data/undo."""
+    sys.path.insert(0, "src")
+    from foreclosure_scraper import board_db
+    bad = set(json.load(open(a.bad_ids)))
+    before = json.load(open(a.undo_of))
+    pages = {r["id"]: r["lines"] for r in jl(a.work + "/its_results.jsonl")}
+    conn = sqlite3.connect("file:board.db?mode=ro", uri=True)
+    shared = board_db._Shared(conn)
+    patches, undo, n = {}, {}, collections.Counter()
+    for p in jl(a.work + "/" + a.plan):
+        i = p["id"]
+        key, doc, refs = conn.execute("select dedupe_key,doc,shared_refs from listings where id=?", (i,)).fetchone()
+        row = json.loads(doc)
+        row = shared.inflate(row, refs) if refs else row
+        cur = (row.get("raw") or {}).get("owner_mailing")
+        if key != p["key"] or cur != p["om"]:
+            n["changed since, left alone"] += 1
+            continue
+        new = bill_mailing(pages[i])
+        if new and new != p["om"]["mailing"]:
+            raw = {"owner_mailing": om_block(row, new, p["om"]["source"])}
+            n["rewritten"] += 1
+        elif i in bad:
+            old = before[str(i)]["owner_mailing"]
+            raw = {"owner_mailing": board_db.DELETE_RAW_FIELD if old is None else old,
+                   "owner_mailing_removed": {"reason": "the county bill's state and ZIP disagree",
+                                             "removed": p["om"]["mailing"],
+                                             "on": time.strftime("%Y-%m-%d")}}
+            n["cleared"] += 1
+        else:
+            continue
+        print(i, p["om"]["mailing"], "->", raw["owner_mailing"].get("mailing")
+              if isinstance(raw["owner_mailing"], dict) else "cleared")
+        patches[i] = {"_expect_key": key, "raw": raw}
+        undo[i] = {"key": key, "owner_mailing": cur}
+    conn.close()
+    print("to change", len(patches), dict(n))
+    write_patches(patches, undo, "warm_mail_reread", "warm mailing re-read", a.write)
+
+
 def cmd_its_fetch(a):
     jobs = [j for j in json.load(open(a.work + "/its.json")) if host(j["base"]) in a.hosts.split(",")]
     out_path = a.work + "/its_results.jsonl"
@@ -460,9 +521,7 @@ def cmd_its_merge(a):
         elif names_agree(j["row"].get("owner_name"), lines[0]) is not True:
             n["owner differs"] += 1
         else:
-            first = next((i for i, x in enumerate(lines[1:], 1)
-                          if re.match(r"(\d|P\.?\s*O\b|C/O|%|ATTN|IN CARE OF)", x, re.I)), 1)
-            m = clean(" ".join(x for x in lines[first:] if not x.startswith("View ")).replace(" ,", ","))
+            m = bill_mailing(lines)
             if not m:
                 n["county has no usable mailing"] += 1
                 continue
@@ -581,14 +640,15 @@ def cmd_apply(a):
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("step", choices=["plan", "fetch", "merge", "apply", "its-list", "its-fetch", "its-merge", "correct"])
+    ap.add_argument("step", choices=["plan", "fetch", "merge", "apply", "its-list", "its-fetch", "its-merge", "its-reread", "correct"])
     ap.add_argument("--ids")
     ap.add_argument("--work", required=True)
     ap.add_argument("--write", action="store_true")
     ap.add_argument("--plan", default="plan.jsonl")
     ap.add_argument("--hosts", default="")
+    ap.add_argument("--bad-ids", dest="bad_ids")
     ap.add_argument("--bad-dir", dest="bad_dir")
     ap.add_argument("--undo-of", dest="undo_of")
     args = ap.parse_args()
     {"plan": cmd_plan, "fetch": cmd_fetch, "merge": cmd_merge, "apply": cmd_apply,
-     "its-list": cmd_its_list, "its-fetch": cmd_its_fetch, "its-merge": cmd_its_merge, "correct": cmd_correct}[args.step](args)
+     "its-list": cmd_its_list, "its-fetch": cmd_its_fetch, "its-merge": cmd_its_merge, "its-reread": cmd_its_reread, "correct": cmd_correct}[args.step](args)
