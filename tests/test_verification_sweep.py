@@ -182,3 +182,70 @@ def test_a_verifiers_priority_orders_rows_within_a_tier(tmp_path):
     assert tc.two_years_and_500(rows[1]) and not tc.two_years_and_500(rows[0])
     assert not tc.two_years_and_500({"raw": {"tax_aging_high": True, "tax_owed": {"balance": 499}}})
     assert v.priority_of(rows[1]) == 0 and v.priority_of({"raw": "junk"}) == 1
+
+
+# ---- queue order by band (2026-12-23) -----------------------------------------------------
+
+def test_order_band_table():
+    sw = _load_script()
+    hot, warm, cold = 0, 1, 2
+    assert sw.order_band(warm, "new", None) == 0 and sw.order_band(hot, "new", None) == 0
+    assert sw.order_band(warm, "ttl", "confirmed") == 1 and sw.order_band(warm, "version", "stale") == 1
+    assert sw.order_band(cold, "new", None) == 2
+    assert sw.order_band(warm, "retry", "unconfirmed") == 3 and sw.order_band(hot, "retry_transient", "unconfirmed") == 3
+    assert sw.order_band(cold, "ttl", "confirmed") == 4
+    assert sw.order_band(cold, "ttl", "stale") == 5 and sw.order_band(cold, "retry", "unconfirmed") == 5
+
+
+def _write_board(tmp_path, rows):
+    d = tmp_path / "bandboard"; d.mkdir()
+    with gzip.open(d / "listings.json.gz", "wt") as fh:
+        json.dump(rows, fh)
+    return d / "listings.json.gz"
+
+
+def test_a_cold_never_checked_row_goes_before_a_warm_retry_and_cold_stale_rereads_last(tmp_path):
+    sw = _load_script()
+    v = _fake_verifier([])
+    rows = [_row("2000000001", "WARM"), _row("2000000002", "COLD"), _row("2000000003", "COLD"),
+            _row("2000000004", "WARM"), _row("2000000005", "COLD")]
+    led = L.Ledger("tax_lien")
+    old = NOW - timedelta(days=400)
+    led.record(rows[0], core.result("tax_lien", "unconfirmed", {}, version="v1", verifier="fake_tax", now=old), ttl_days=30, now=NOW)
+    led.record(rows[2], core.result("tax_lien", "stale", {}, version="v1", verifier="fake_tax", now=old), ttl_days=30, now=NOW)
+    led.record(rows[3], core.result("tax_lien", "confirmed", {}, version="v1", verifier="fake_tax", now=old), ttl_days=30, now=NOW)
+    led.record(rows[4], core.result("tax_lien", "confirmed", {}, version="v1", verifier="fake_tax", now=old), ttl_days=30, now=NOW)
+    plan, why = sw.select(_write_board(tmp_path, rows), [v], {"tax_lien": led}, county=None, cap=20, now=NOW)
+    order = [r["parcel_id"][-1] for _p, _k, r, _v in plan["tax_lien"]]
+    # WARM aged-out answer, COLD never checked, WARM retry, COLD aged-out confirmed, COLD stale
+    assert order == ["4", "2", "1", "5", "3"]
+
+
+def test_warm_retries_cannot_fill_a_round(tmp_path, monkeypatch):
+    sw = _load_script()
+    monkeypatch.setattr(sw, "RETRY_SLOTS", 2)
+    v = _fake_verifier([])
+    retries = [_row(f"30000000{i:02d}", "WARM") for i in range(12)]
+    cold = [_row(f"40000000{i:02d}", "COLD") for i in range(30)]
+    led = L.Ledger("tax_lien")
+    for r in retries:
+        led.record(r, core.result("tax_lien", "unconfirmed", {}, version="v1", verifier="fake_tax",
+                                  now=NOW - timedelta(days=400)), ttl_days=30, now=NOW)
+    plan, _ = sw.select(_write_board(tmp_path, retries + cold), [v], {"tax_lien": led}, county=None, cap=20, now=NOW)
+    got = [r["parcel_id"][:2] for _p, _k, r, _v in plan["tax_lien"]]
+    assert len(got) == 20 and got.count("30") == 2 and got.count("40") == 18
+    assert got[:18] == ["40"] * 18            # never-checked COLD rows first, then the two retries
+
+
+def test_retry_slots_never_displace_a_warm_row_that_was_never_checked(tmp_path, monkeypatch):
+    sw = _load_script()
+    monkeypatch.setattr(sw, "RETRY_SLOTS", 5)
+    v = _fake_verifier([])
+    retries = [_row(f"50000000{i:02d}", "WARM") for i in range(8)]
+    fresh = [_row(f"60000000{i:02d}", "WARM") for i in range(25)]
+    led = L.Ledger("tax_lien")
+    for r in retries:
+        led.record(r, core.result("tax_lien", "unconfirmed", {}, version="v1", verifier="fake_tax",
+                                  now=NOW - timedelta(days=400)), ttl_days=30, now=NOW)
+    plan, _ = sw.select(_write_board(tmp_path, retries + fresh), [v], {"tax_lien": led}, county=None, cap=20, now=NOW)
+    assert [r["parcel_id"][:2] for _p, _k, r, _v in plan["tax_lien"]] == ["60"] * 20

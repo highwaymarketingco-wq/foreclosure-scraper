@@ -157,6 +157,32 @@ def _ident(led, rec: dict) -> str:
     return L.address_slot(rec.get("street_address")) if led.address_scoped else ""
 
 
+#: Slots of a round kept for HOT/WARM rows whose last answer was "unconfirmed" and is due for
+#: another try. 9,548 such WARM tax rows were due on 2026-12-23 and mostly failed again, filling
+#: whole rounds ahead of 69,899 never-checked COLD rows. At most this many (and at most a tenth
+#: of the round) are taken per round; they still back off by the verifier's own retry days.
+RETRY_SLOTS = int(os.environ.get("SWEEP_RETRY_SLOTS", "200"))
+
+
+def order_band(tier: int, reason: str, verdict: str | None) -> int:
+    """Which part of the queue a due row belongs to, best first (tier: core.tier_rank).
+
+      0  HOT/WARM, never checked
+      1  HOT/WARM, an answer that has aged out (or a verifier version bump)
+      2  COLD, never checked
+      3  HOT/WARM, another try at an unconfirmed answer        (RETRY_SLOTS per round)
+      4  COLD, an aged-out answer other than stale
+      5  COLD, another try, or re-reading a stale answer: a stale row is already withheld
+         from scoring, so confirming it is still gone is the least useful request
+    """
+    retry = reason in ("retry", "retry_transient")
+    if tier <= 1:
+        return 0 if reason == "new" else 3 if retry else 1
+    if reason == "new":
+        return 2
+    return 5 if retry or verdict == "stale" else 4
+
+
 def select(board_path: Path, verifiers, ledgers: dict, *, county: str | None, cap: int,
            now: datetime, recheck_only: bool = False,
            tiers: set[str] | None = None,
@@ -170,6 +196,8 @@ def select(board_path: Path, verifiers, ledgers: dict, *, county: str | None, ca
     only rows of these tiers (HOT/WARM/COLD; "-" for untiered), e.g. to sample the COLD tail.
     sources: only rows whose `source` equals one of these (e.g. re-verify one scraper)."""
     heaps: dict[str, list] = {v.signal: [] for v in verifiers}
+    retry_heaps: dict[str, list] = {v.signal: [] for v in verifiers}   # band 3 only
+    retry_cap = min(RETRY_SLOTS, cap // 10)
     inheap: dict[str, dict] = {v.signal: {} for v in verifiers}   # key -> {address identity -> item}
     why: dict[str, Counter] = {v.signal: Counter() for v in verifiers}
     want_county = county.strip().lower() if county else None
@@ -224,9 +252,13 @@ def select(board_path: Path, verifiers, ledgers: dict, *, county: str | None, ca
             # priority_first: the verifier's own priority outranks the tier, so every flagged
             # row is checked before any unflagged row of a better tier.
             lead = (pri, tier_rank(rec)) if priority_first else (tier_rank(rec), pri)
-            prio = (*lead, 0 if lt is None else 1, lt.timestamp() if lt else 0.0, order, tier_rank(rec))
+            band = order_band(tier_rank(rec), reason, ((entry or {}).get("latest") or {}).get("verdict"))
+            prio = (band, *lead, 0 if lt is None else 1, lt.timestamp() if lt else 0.0, order, tier_rank(rec))
             item = (tuple(-x for x in prio), keys[0], rec, v.name)
-            h, seen = heaps[v.signal], inheap[v.signal]
+            in_retry = band == 3
+            h, seen = (retry_heaps if in_retry else heaps)[v.signal], inheap[v.signal]
+            room = retry_cap if in_retry else cap
+            why[v.signal][f"band_{band}"] += 1
             slots = seen.setdefault(keys[0], {})        # address identity -> queued item
             ident = _ident(led, rec)
             prev = slots.get(ident)
@@ -237,8 +269,9 @@ def select(board_path: Path, verifiers, ledgers: dict, *, county: str | None, ca
                     continue
                 if "" in slots:                          # the numbered row replaces the rider
                     old = slots.pop("")
-                    h.remove(old)
-                    heapq.heapify(h)
+                    oh = _heap_holding(old, heaps[v.signal], retry_heaps[v.signal])
+                    oh.remove(old)
+                    heapq.heapify(oh)
             if prev is not None:
                 # another board row of the same property (of the same case, for a case-scoped
                 # verifier) is already queued: one check covers both (they share the ledger
@@ -247,11 +280,24 @@ def select(board_path: Path, verifiers, ledgers: dict, *, county: str | None, ca
                 # verdict is about the address it was verified for: ledger.ADDRESS_SCOPED_SIGNALS)
                 why[v.signal]["same_property_queued"] += 1
                 if item[0] > prev[0]:
-                    h[h.index(prev)] = item
-                    heapq.heapify(h)
-                    slots[ident] = item
+                    ph = _heap_holding(prev, heaps[v.signal], retry_heaps[v.signal])
+                    if ph is h:
+                        h[h.index(prev)] = item
+                        heapq.heapify(h)
+                        slots[ident] = item
+                    elif len(h) < room or (h and item[0] > h[0][0]):
+                        ph.remove(prev)                  # the better row lives in the other part
+                        heapq.heapify(ph)
+                        if len(h) < room:
+                            heapq.heappush(h, item)
+                        else:
+                            gone = heapq.heapreplace(h, item)
+                            seen.get(gone[1], {}).pop(_ident(led, gone[2]), None)
+                        slots[ident] = item
                 continue
-            if len(h) < cap:
+            if room <= 0:
+                continue
+            if len(h) < room:
                 heapq.heappush(h, item)
                 slots[ident] = item
             elif h and item[0] > h[0][0]:
@@ -261,9 +307,21 @@ def select(board_path: Path, verifiers, ledgers: dict, *, county: str | None, ca
     out = {}
     byname = {v.name: v for v in verifiers}
     for sig, h in heaps.items():
-        items = sorted(h, key=lambda i: i[0], reverse=True)       # best first
+        # the retry slots are kept against the COLD parts of the queue only: a HOT/WARM row
+        # that was never checked or whose answer aged out (bands 0 and 1) is never displaced
+        main = sorted(h, key=lambda i: i[0], reverse=True)[:cap]
+        ahead = sum(1 for i in main if -i[0][0] <= 1)
+        kept = sorted(retry_heaps[sig], key=lambda i: i[0], reverse=True)[:max(0, cap - ahead)]
+        items = sorted(main[:max(0, cap - len(kept))] + kept, key=lambda i: i[0], reverse=True)   # best first
         out[sig] = [(tuple(-x for x in i[0]), i[1], i[2], byname[i[3]]) for i in items]
     return out, why
+
+
+def _heap_holding(item, *hs):
+    for h in hs:
+        if any(x is item for x in h):
+            return h
+    raise ValueError("queued item is in neither part of the queue")
 
 
 async def _verify(v, row, fetcher, row_timeout_s: float):
