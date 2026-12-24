@@ -3,40 +3,41 @@
  "counts": {
   "confirmed": 0,
   "refuted": 0,
-  "rows": 14868,
+  "rows": 14918,
   "stale": 0,
   "unconfirmed": 0,
-  "wall": 14868
+  "wall": 14918
  },
- "generated_at": "2026-12-24T09:27:50Z",
+ "generated_at": "2026-12-24T10:09:51Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-24T09:27:49Z",
+  "at": "2026-12-24T10:09:50Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 50,
   "recheck_only": false,
   "requests": {
    "errors": {
+    "gisportal.dorchestercounty.net": 8,
     "roster:74.218.167.200": 1,
     "roster:legacyweb.randolphcountync.gov": 1
    },
    "requests": {
-    "devsvcs.gastonianc.gov": 216,
-    "gis.berkeleycountysc.gov": 1,
-    "gis.buncombecounty.org": 4,
+    "devsvcs.gastonianc.gov": 242,
+    "gis.buncombecounty.org": 3,
     "gis.cityofaikensc.gov": 8,
-    "gis.gastoncountync.gov": 50,
+    "gis.gastoncountync.gov": 54,
     "gis.lincolncountync.gov": 1,
-    "gis.nhcgov.com": 18,
+    "gis.nhcgov.com": 13,
+    "gis.rutherfordcountync.gov": 9,
     "gis.sumter-sc.com": 6,
-    "gisweb.hendersoncountync.gov": 30,
-    "maps.spartanburgcounty.org": 39,
-    "meckgis.mecklenburgcountync.gov": 31,
-    "portal-nc.tylertech.cloud": 33,
-    "registerofdeeds.buncombenc.gov": 3,
+    "gisportal.dorchestercounty.net": 9,
+    "gisweb.hendersoncountync.gov": 26,
+    "maps.spartanburgcounty.org": 12,
+    "meckgis.mecklenburgcountync.gov": 77,
+    "portal-nc.tylertech.cloud": 31,
     "roster:74.218.167.200": 1,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
@@ -53,46 +54,44 @@
     "roster:pickens-so-sc.zuercherportal.com": 1,
     "roster:rowancountync.policetocitizen.com": 1,
     "roster:union-so-sc.zuercherportal.com": 1,
-    "services.nconemap.gov": 4,
-    "services1.arcgis.com": 67,
+    "services.nconemap.gov": 9,
+    "services1.arcgis.com": 64,
     "tax.buncombenc.gov": 1,
     "vt.ncsbe.gov": 3,
-    "www.courtlistener.com": 41,
-    "www.greenwoodsc.gov": 5,
-    "www.southcarolinaprobate.net": 87
+    "www.courtlistener.com": 19
    }
   },
   "result": {
    "checked": 50,
    "wall": 50
   },
-  "seconds": 1408,
+  "seconds": 1871,
   "selection": {
    "applies": 9738,
-   "band_2": 1263,
-   "due_new": 1263,
-   "not_due_ttl": 8475
+   "band_2": 1213,
+   "due_new": 1213,
+   "not_due_ttl": 8525
   },
   "source": null,
   "tier": null
  },
- "rows": 14868,
+ "rows": 14918,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 5526582,
+   "bytes": 5547415,
    "file": "000.json",
-   "rows": 7319,
-   "sha256": "6efe84825f89eeaf88a89d2de02004253dd6989bbee942cb57ca892e061b447a"
+   "rows": 7347,
+   "sha256": "e4c5d8fbe4f52559c765359d952ae44ea73b03ffe7601cc8ae58da2297c0dcde"
   },
   {
    "bucket": 1,
-   "bytes": 5696665,
+   "bytes": 5713033,
    "file": "001.json",
-   "rows": 7549,
-   "sha256": "88701d3c054f0e4edfb8d0f04d89eb9afb9964de9842d047cff22992b25d914a"
+   "rows": 7571,
+   "sha256": "6e15704d4d9535a9ca92763e0f36d0ef4327bde03583af529cf27aa3af346050"
   }
  ],
  "signal": "court_wall",
