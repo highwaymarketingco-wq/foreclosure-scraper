@@ -8,12 +8,12 @@
   "unconfirmed": 19,
   "wall": 0
  },
- "generated_at": "2026-12-24T06:28:32Z",
+ "generated_at": "2026-12-24T07:02:00Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-24T06:28:32Z",
+  "at": "2026-12-24T07:02:00Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 50,
@@ -25,14 +25,14 @@
    },
    "requests": {
     "devsvcs.gastonianc.gov": 216,
-    "gis.buncombecounty.org": 121,
+    "gis.buncombecounty.org": 68,
     "gis.cityofaikensc.gov": 8,
     "gis.gastoncountync.gov": 50,
-    "gis.lincolncountync.gov": 13,
+    "gis.lincolncountync.gov": 1,
     "gis.sumter-sc.com": 6,
     "gisweb.hendersoncountync.gov": 1,
-    "portal-nc.tylertech.cloud": 30,
-    "registerofdeeds.buncombenc.gov": 21,
+    "portal-nc.tylertech.cloud": 29,
+    "registerofdeeds.buncombenc.gov": 9,
     "roster:74.218.167.200": 1,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
@@ -49,13 +49,13 @@
     "roster:pickens-so-sc.zuercherportal.com": 1,
     "roster:rowancountync.policetocitizen.com": 1,
     "roster:union-so-sc.zuercherportal.com": 1,
-    "services.nconemap.gov": 23,
+    "services.nconemap.gov": 36,
     "services1.arcgis.com": 64,
-    "services9.arcgis.com": 1,
     "tax.buncombenc.gov": 1,
-    "vt.ncsbe.gov": 42,
-    "www.courtlistener.com": 74,
-    "www.greenwoodsc.gov": 44
+    "vt.ncsbe.gov": 3,
+    "www.courtlistener.com": 35,
+    "www.greenwoodsc.gov": 44,
+    "www.southcarolinaprobate.net": 24
    }
   },
   "result": {
@@ -63,14 +63,14 @@
    "confirmed": 44,
    "unconfirmed": 6
   },
-  "seconds": 1755,
+  "seconds": 1392,
   "selection": {
    "applies": 1745,
-   "band_1": 47,
-   "band_4": 19,
-   "due_ttl": 66,
+   "band_1": 44,
+   "band_4": 28,
+   "due_ttl": 72,
    "not_due_retry": 19,
-   "not_due_ttl": 1660
+   "not_due_ttl": 1654
   },
   "source": null,
   "tier": null
@@ -81,10 +81,10 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 1595323,
+   "bytes": 1600427,
    "file": "000.json",
    "rows": 1745,
-   "sha256": "73ce1e3ab7648a85b96f4b65b01fe39ff8676179f6bce75c5612145a8f0fcf11"
+   "sha256": "661e4e5b79fc812896960cea76174c48bbccc447f5e54e9e412d6fe4aad8d508"
   }
  ],
  "signal": "vacant_structure",

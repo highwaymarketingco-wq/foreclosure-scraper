@@ -8,12 +8,12 @@
   "unconfirmed": 1396,
   "wall": 0
  },
- "generated_at": "2026-12-24T06:28:47Z",
+ "generated_at": "2026-12-24T07:02:23Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-24T06:28:47Z",
+  "at": "2026-12-24T07:02:23Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 50,
@@ -25,14 +25,14 @@
    },
    "requests": {
     "devsvcs.gastonianc.gov": 216,
-    "gis.buncombecounty.org": 121,
+    "gis.buncombecounty.org": 68,
     "gis.cityofaikensc.gov": 8,
     "gis.gastoncountync.gov": 50,
-    "gis.lincolncountync.gov": 13,
+    "gis.lincolncountync.gov": 1,
     "gis.sumter-sc.com": 6,
     "gisweb.hendersoncountync.gov": 1,
-    "portal-nc.tylertech.cloud": 30,
-    "registerofdeeds.buncombenc.gov": 21,
+    "portal-nc.tylertech.cloud": 29,
+    "registerofdeeds.buncombenc.gov": 9,
     "roster:74.218.167.200": 1,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
@@ -49,26 +49,29 @@
     "roster:pickens-so-sc.zuercherportal.com": 1,
     "roster:rowancountync.policetocitizen.com": 1,
     "roster:union-so-sc.zuercherportal.com": 1,
-    "services.nconemap.gov": 23,
+    "services.nconemap.gov": 36,
     "services1.arcgis.com": 64,
-    "services9.arcgis.com": 1,
     "tax.buncombenc.gov": 1,
-    "vt.ncsbe.gov": 42,
-    "www.courtlistener.com": 74,
-    "www.greenwoodsc.gov": 44
+    "vt.ncsbe.gov": 3,
+    "www.courtlistener.com": 35,
+    "www.greenwoodsc.gov": 44,
+    "www.southcarolinaprobate.net": 24
    }
   },
   "result": {
-   "checked": 7,
-   "confirmed": 7
+   "checked": 11,
+   "confirmed": 7,
+   "stale": 4
   },
-  "seconds": 1755,
+  "seconds": 1392,
   "selection": {
    "applies": 2592,
-   "band_1": 7,
-   "due_ttl": 7,
+   "band_1": 2,
+   "band_4": 5,
+   "band_5": 4,
+   "due_ttl": 11,
    "not_due_retry": 1163,
-   "not_due_ttl": 1422
+   "not_due_ttl": 1418
   },
   "source": null,
   "tier": null
@@ -79,10 +82,10 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 3659503,
+   "bytes": 3660820,
    "file": "000.json",
    "rows": 2827,
-   "sha256": "cb74a8cba2b7126b371eb7e66c2f67890d721fbb7ac5f845428bbe48451b22e9"
+   "sha256": "f6eaefcff92fc594c614c2b9648fdc4b5faa2b890b65ac827750db0b1a1e0c5a"
   }
  ],
  "signal": "probate_heir",
