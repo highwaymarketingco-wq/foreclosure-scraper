@@ -122,6 +122,8 @@ def main() -> int:
     ro = sqlite3.connect(f"file:{board_db.db_path()}?mode=ro", uri=True)
     n = Counter(); plan = {}; undo = []; calc_ids = []
     for i in sorted(set(bal) | set(args.extra_id)):
+        if args.signal_stack:
+            bal.setdefault(i, 0.0)
         key, st, doc = ro.execute("select dedupe_key, state, doc from listings where id=?", (i,)).fetchone()
         row = json.loads(doc); raw = row.get("raw") or {}
         patch: dict = {}; top: dict = {}
