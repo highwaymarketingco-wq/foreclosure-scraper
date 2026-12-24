@@ -1212,7 +1212,7 @@ def _resolved_by_name(r: dict) -> bool:
 
 class _Collected:
     """Everything one listing contributes to its parcel group."""
-    __slots__ = ("signals", "stale", "events", "stay", "big_old", "tax_standing", "tax_arrears", "held",
+    __slots__ = ("signals", "stale", "events", "stay", "big_old", "two_year", "tax_standing", "tax_arrears", "held",
                  "year_gated")
 
     def __init__(self) -> None:
@@ -1221,6 +1221,7 @@ class _Collected:
         self.events: list[tuple[str, int, bool]] = []          # (kind, days_to_event, in_foreclosure_lane)
         self.stay: Optional[dict] = None                       # a bankruptcy stay in force
         self.big_old: bool = False                             # big_old_tax, not ended by a verdict
+        self.two_year: bool = False                            # two_year_tax_hold(li) is None
         self.tax_standing: Optional[tuple] = None              # tax_years_standing() of a tax row
         self.tax_arrears: Optional[float] = None               # its stored tax balance
         self.held: list[str] = []                              # signals present but not scored, and why
@@ -1614,6 +1615,8 @@ def _collect(li: Listing, prior_price: Optional[float], today: date) -> _Collect
     # BIG_OLD_TAX_WARM_FLOOR: a big, 2+-year-late property-tax balance that no refuted/stale tax
     # verdict has ended (the same drop the tax signals above obey)
     c.big_old = not ({"recorded_debt:tax", "tax_lien", "tax_sale"} & set(drop)) and big_old_tax(li, today)
+    c.two_year = not ({"recorded_debt:tax", "tax_lien", "tax_sale"} & set(drop)) \
+        and two_year_tax_hold(li, today) is None
     if drop:
         c.signals = [x for x in c.signals if x[0] not in drop]
         c.events = [e for e in c.events if e[0] not in drop]
@@ -1811,13 +1814,123 @@ def owner_contact_on_file(active: list[Listing]) -> bool:
     return False
 
 
+#: Owner decision 2026-12-24 ("D"): an NC property two or more completed years behind on its
+#: property tax, with an unpaid 2025 bill showing, is at least WARM. The decision was made on a
+#: checked LIST of rows, so the floor is for rows that carry the approval stamp
+#: raw['tax_two_year_warm'] (scripts/apply_two_year_tax_warm.py) and only while every condition of
+#: two_year_tax_hold() still holds on the row: a later pass keeps the tier, takes it back when the
+#: row stops qualifying (paid, sold, a county check says otherwise), and never raises a row the
+#: owner has not approved. A parcel has ONE tier, so the other rows on an approved row's parcel
+#: show it too (accepted with the list, 2026-12-24). The stack records ds['tax_two_year_warm'] = 'approved' and
+#: ds['tier_floor'] = 'tax_two_year' when the floor raised the tier.
+TWO_YEAR_TAX_STAMP = "tax_two_year_warm"
+TWO_YEAR_TAX_WARM_FLOOR = "WARM"
+#: the newest bill that must still show unpaid, and the oldest year counted (older years are past
+#: North Carolina's ten-year collection limit by the time anyone acts)
+TWO_YEAR_TAX_UNPAID_BILL_YEAR = 2025
+TWO_YEAR_TAX_OLDEST_YEAR = 2017
+#: owners that are not a person to call: government, utilities, owners' associations, churches,
+#: cemeteries, lodges (call_ready.owner_kind covers 'government'; this reads the name itself)
+_NOT_A_SELLER_OWNER_RE = re.compile(
+    # whole words (a surname such as POWERS, WATERS, CHURCHILL or HOANG is a person) ...
+    r"\b(?:CHURCH|BAPTIST|METHODIST|PRESBYTERIAN|HOLINESS|A ?M ?E ZION|CEMETERY|CEM|MEMORIAL PARK|LODGE|"
+    r"MASONIC|HOA|POA|HOMEOWNERS|ASSOCIATION|ELECTRIC MEMBERSHIP|EMC|POWER|WATER|SEWER|RAILROAD|"
+    r"RAILWAY|TELEPHONE|COUNTY OF|CITY OF|TOWN OF|STATE OF|UNITED STATES|BOARD OF EDUCATION|"
+    r"HOUSING AUTHORITY|DEPT|DEPARTMENT|NCDOT|DUKE ENERGY)\b"
+    # ... and word stems
+    r"|\b(?:MINISTR|UTILIT|PROPERTY OWNERS ASS|OWNERS ASSOC)", re.I)
+#: LODGE alone is also a surname: it counts only with another word of a lodge's name
+_LODGE_SURNAME_RE = re.compile(r"^\s*LODGE\b|\bLODGE\s*(?:,|$)", re.I)
+
+
+def _year_of(v: Any) -> Optional[int]:
+    """The year in a date written 2025-06-01, 06/01/2025 or 2025."""
+    m = re.search(r"(?<!\d)(19|20)\d{2}(?!\d)", str(v or ""))
+    return int(m.group(0)) if m else None
+
+
+def _recent_deed_to_another(raw: dict, owner: Any, since_year: int) -> bool:
+    """A deed or sale dated `since_year` or later to someone who shares no name with the row's
+    owner: a grantee on a deed block, or the land records' current owner after a recorded sale."""
+    from .call_ready import names_agree
+    deeds: list[tuple[Any, str]] = []
+    dl = raw.get("deed_latest")
+    if isinstance(dl, dict):
+        deeds.append((dl.get("bound_on") or dl.get("date"), " ".join(map(str, dl.get("grantees") or []))))
+    dc = raw.get("deed_chain")
+    if isinstance(dc, dict):
+        for t in dc.get("transfers") or []:
+            if isinstance(t, dict):
+                deeds.append((t.get("date") or t.get("recorded"), str(t.get("grantee") or t.get("grantees") or "")))
+    ls = raw.get("last_sale")
+    if isinstance(ls, dict):
+        deeds.append((ls.get("date"), str(ls.get("buyer") or ls.get("grantee") or "")))
+    gis = raw.get("gis")
+    if isinstance(gis, dict) and isinstance(gis.get("last_sale"), dict):
+        deeds.append((gis["last_sale"].get("date") or gis["last_sale"].get("year"), str(gis.get("owner") or "")))
+    return any((_year_of(dt) or 0) >= since_year and str(to).strip() and names_agree(owner, to) is False
+               for dt, to in deeds)
+
+
+def two_year_tax_hold(li: Listing, today: Optional[date] = None) -> Optional[str]:
+    """Why this row does NOT get the two-year tax floor, or None when it does. Read top to bottom:
+    the first reason that applies is returned."""
+    raw = li.raw if isinstance(li.raw, dict) else {}
+    if not isinstance(raw.get(TWO_YEAR_TAX_STAMP), dict):
+        return "not_approved"
+    if str(li.state or "").upper() != "NC":
+        return "not_nc"
+    standing = tax_years_standing(li, today)
+    if not standing or standing[0] not in ("2_to_4_years", "5_plus_years"):
+        return "under_two_completed_years"
+    from .verification.core import records_of
+    checks = [r for r in records_of(raw) if r.get("signal") in ("tax_lien", "tax_sale")
+              and r.get("verdict") in ("confirmed", "stale", "refuted")]
+    if any(r.get("verdict") in ("stale", "refuted") for r in checks):
+        return "county_check_says_paid"                 # any such answer on the row, expired or not
+    cleared = raw.get("tax_check_cleared")
+    if isinstance(cleared, dict) and not any(
+            str(r.get("checked_at") or "")[:10] > str(cleared.get("at") or "9999") for r in checks):
+        # scripts/clear_wrong_tax_checks.py took a check back; only one made on a LATER day counts
+        return "county_check_taken_back"
+    st = _tax_year_status(raw, li.state, li.county, today) or {}
+    if st.get("basis") == "single_year":
+        return "years_inferred_from_one_bill"
+    from .call_ready import owner_kind
+    name = str(li.owner_name or "")
+    hit = _NOT_A_SELLER_OWNER_RE.search(name)
+    if hit and hit.group(0).upper() == "LODGE" and _LODGE_SURNAME_RE.search(name) \
+            and len(_NOT_A_SELLER_OWNER_RE.findall(name)) == 1:
+        hit = None
+    if owner_kind(li) == "government" or hit:
+        return "owner_not_a_seller"
+    years = [y for y in (st.get("delinquent_years") or []) if isinstance(y, int)]
+    if not years:
+        return "years_not_listed"
+    counted = [y for y in years if y >= TWO_YEAR_TAX_OLDEST_YEAR and _year_is_completed(y, li.state, today)]
+    if len(counted) < 2:
+        return "under_two_counted_years"
+    unpaid = set(years) | {y for y in (st.get("not_yet_late_years") or []) if isinstance(y, int)}
+    if TWO_YEAR_TAX_UNPAID_BILL_YEAR not in unpaid:
+        return "no_unpaid_latest_bill"
+    if _recent_deed_to_another(raw, li.owner_name, 2025):
+        return "possible_sale"
+    return None
+
+
 def _tier_floor(ds: dict, tier: str) -> str:
-    """BIG_OLD_TAX_WARM_FLOOR on a derived tier; records ds['tier_floor'] when it applies."""
+    """BIG_OLD_TAX_WARM_FLOOR and TWO_YEAR_TAX_WARM_FLOOR on a derived tier; records
+    ds['tier_floor'] when one applies."""
     ds.pop("tier_floor", None)
     if (tier == "COLD" and ds.get("tax_big_old") == "contact" and not ds.get("stale_reason")
             and not ds.get("scope_capped") and not ds.get("surviving_senior_debt_risk")):
         ds["tier_floor"] = "tax_big_old"
         return BIG_OLD_TAX_WARM_FLOOR
+    if (tier == "COLD" and ds.get(TWO_YEAR_TAX_STAMP) == "approved" and not ds.get("stale_reason")
+            and not ds.get("scope_capped") and not ds.get("surviving_senior_debt_risk")
+            and {"tax_lien", "tax_sale", "tax_lien_chronic"} & set(ds.get("signals") or [])):
+        ds["tier_floor"] = "tax_two_year"
+        return TWO_YEAR_TAX_WARM_FLOOR
     return tier
 
 
@@ -2128,6 +2241,7 @@ def _score_group(active: list[Listing], prior_prices: dict, today: date) -> dict
     events: list[tuple[str, int, bool]] = []
     stay: Optional[dict] = None
     big_old = False
+    two_year = False
     held: list[str] = []
     year_gated: list[tuple] = []
     tax_standing: Optional[tuple] = None
@@ -2145,6 +2259,7 @@ def _score_group(active: list[Listing], prior_prices: dict, today: date) -> dict
         events.extend(col.events)
         stay = stay or col.stay
         big_old = big_old or col.big_old
+        two_year = two_year or col.two_year
 
     names = {n for n, _c, _w, _e in sigs}
     # SCOPE GUARD for the year rule (docs/DPA_LEAD_RULES.md 1.2): it gates only a parcel whose
@@ -2347,6 +2462,8 @@ def _score_group(active: list[Listing], prior_prices: dict, today: date) -> dict
         ds["stay"] = stay
     if big_old:
         ds["tax_big_old"] = "contact" if owner_contact_on_file(active) else "no_contact"
+    if two_year:
+        ds[TWO_YEAR_TAX_STAMP] = "approved"
     if tax_sale_amount_missing(active):
         ds[TAX_SALE_NO_AMOUNT] = True
     if mailing_set_aside:
@@ -2414,7 +2531,7 @@ def score_board(listings: list[Listing], previous_path: Optional[Path] = None,
 
     hist = {"HOT": 0, "WARM": 0, "COLD": 0}
     counts = {"lane_foreclosure": 0, "stale_capped": 0, "stay_capped": 0, "scope_capped": 0, "errors": 0,
-              "tier_floor_tax_big_old": 0, TAX_SALE_NO_AMOUNT: 0}
+              "tier_floor_tax_big_old": 0, "tier_floor_tax_two_year": 0, TAX_SALE_NO_AMOUNT: 0}
     failures: list[tuple[str, str]] = []
     leave = KEEP_SCORE_SOURCES if leave_scored_sources is None else frozenset(leave_scored_sources)
     counts["score_left_standing"] = 0
@@ -2470,6 +2587,7 @@ def score_board(listings: list[Listing], previous_path: Optional[Path] = None,
         counts["stale_capped"] += bool(ds.get("stale_reason"))
         counts["stay_capped"] += bool(ds.get("stay"))
         counts["tier_floor_tax_big_old"] += ds.get("tier_floor") == "tax_big_old"
+        counts["tier_floor_tax_two_year"] += ds.get("tier_floor") == "tax_two_year"
         counts[TAX_SALE_NO_AMOUNT] += bool(ds.get(TAX_SALE_NO_AMOUNT))
     LAST_STATS.update(counts)
     LAST_STATS["tiers"] = dict(hist)

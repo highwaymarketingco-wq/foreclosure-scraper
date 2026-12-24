@@ -2771,6 +2771,12 @@ RAW_KEEP = {
     # 2026-10-08: what the county's own site said about the row's tax claim when it was checked
     # ({verdict, checked_at, detail}); tax_binding.restore_verified_tax sets the balance from it
     "tax_county_check": "*",
+    # 2026-12-24: the owner's approval stamp the two-year tax floor needs on the row
+    # (distress_score.two_year_tax_hold), and the note a taken-back county check leaves
+    # (scripts/clear_wrong_tax_checks.py), which holds that floor until the row is re-checked.
+    # Dropping either at publish would undo the tier, or lift a hold, on the next scoring pass.
+    "tax_two_year_warm": "*",
+    "tax_check_cleared": "*",
     # 2026-10-09 audit (call_ready): the call-ready gate {v, lane, tier, rank, reason, unmet, checks,
     # phone, dnc, mail, facts, lawyer, as_of} (call_ready.py, docs/call_ready.md). Public-safe by
     # construction: codes, counties, amounts and dates only (no names, phones or e-mails). Also whole
