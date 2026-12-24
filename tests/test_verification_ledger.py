@@ -52,7 +52,8 @@ def test_a_flaky_page_never_erases_a_fresh_verdict():
     t = T0 + timedelta(days=2)
     e = led.record(ROW, _res("unconfirmed", t, reason="fetch_failed"), ttl_days=30, now=t)
     assert e["latest"]["verdict"] == "refuted"
-    assert e["last_attempt"] == {"verdict": "unconfirmed", "checked_at": core.iso_z(t)}
+    assert e["last_attempt"] == {"verdict": "unconfirmed", "checked_at": core.iso_z(t),
+                                 "reason": "fetch_failed"}
     assert e["history"][0]["verdict"] == "unconfirmed"
 
 

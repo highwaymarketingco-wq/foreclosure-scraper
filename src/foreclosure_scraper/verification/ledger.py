@@ -752,6 +752,9 @@ class Ledger:
         entry["checks"] = int(entry.get("checks") or 0) + 1
         entry.setdefault("first_checked_at", rec["checked_at"])
         entry["last_attempt"] = {"verdict": rec["verdict"], "checked_at": rec["checked_at"]}
+        _why = (rec.get("evidence") or {}).get("reason")
+        if rec["verdict"] == "unconfirmed" and _why:
+            entry["last_attempt"]["reason"] = _why      # is_due(): transient or not
         cur = entry.get("latest")
         if cur is None:
             entry["latest"] = rec
@@ -1039,7 +1042,25 @@ def is_due(entry: Optional[dict], verifier: Any, now: Optional[datetime] = None
         if callable(transient) and transient(lat):
             return (age >= float(getattr(verifier, "transient_retry_days", 0.25))), "retry_transient"
         return (age >= verifier.retry_days), "retry"
-    return (age >= verifier.ttl_days), "ttl"
+    if age >= verifier.ttl_days:
+        # The answer has aged out, but a newer try may already have come back unconfirmed and
+        # been kept out of `latest` (a decisive answer outranks it there, in record() and again
+        # when _save() merges the file on disk). `latest.checked_at` then never moves, and
+        # without this the row was due again every round: on 2026-12-24 the Mac sweep had asked
+        # for the same 50 jail_booking / sale-list / code-enforcement rows 200 to 800 times each.
+        # Pace the next try by the last attempt, exactly as for a latest that is unconfirmed.
+        la = entry.get("last_attempt") or {}
+        la_age = _age_days(la.get("checked_at"), now)
+        if (la.get("verdict") == "unconfirmed" and la_age is not None
+                and str(la.get("checked_at") or "") > str(lat.get("checked_at") or "")):
+            transient = getattr(verifier, "is_transient", None)
+            probe = {"verdict": "unconfirmed", "evidence": {"reason": la.get("reason")}}
+            if callable(transient) and transient(probe):
+                return (la_age >= float(getattr(verifier, "transient_retry_days", 0.25))), \
+                    "retry_transient"
+            return (la_age >= verifier.retry_days), "retry"
+        return True, "ttl"
+    return False, "ttl"
 
 
 def load_all(directory: Optional[Path] = None) -> tuple[dict[str, Ledger], dict[str, str]]:
