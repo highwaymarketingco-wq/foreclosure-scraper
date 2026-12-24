@@ -101,3 +101,62 @@ def test_a_sale_date_still_ahead_is_scheduled_not_sold():
 def test_flc_and_the_past_redemption_stage_do_not_need_the_confirmed_flag():
     assert s.classify(2025, today=date(2026, 12, 1), sale_date=date(2026, 10, 19), flc_held=True).stage == "flc_held"
     assert s.classify(2023, today=date(2026, 1, 1), sale_date=date(2024, 10, 1)).stage == "past_redemption_unknown_sale_result"
+
+
+# ---- stage_block: the stored block, one row at a time (scripts/stamp_sc_tax_stage.py) -------
+
+D = date(2026, 12, 23)
+
+
+def _row(**kw):
+    base = {"state": "SC", "county": "Lexington", "listing_type": "tax_lien",
+            "source": "counties_sc.qpaybill_delinquent_roll", "raw": {}}
+    base.update(kw)
+    return base
+
+
+def test_block_from_the_rows_own_bill_year():
+    blk, why = s.stage_block(_row(raw={"tax_owed": {"year": 2025, "balance": 10.0}}), D)
+    assert why == "staged" and blk["stage"] == "in_execution" and blk["stage_for_bill"] == 2025
+    assert "tax_year" not in blk          # the enrichment reads any block's tax_year as a source year
+
+
+def test_greenville_layer_reads_the_year_from_the_account_number():
+    r = _row(county="Greenville", listing_type="tax_bill_not_due",
+             source="counties_generic.arcgis_distress.greenville_unpaid_tax_parcels",
+             raw={"arcgis_distress": {"ACCTNO": "202600028178377001"}})
+    blk, _ = s.stage_block(r, D)
+    assert blk["stage"] == "not_due" and blk["stage_for_bill"] == 2026
+
+
+def test_forfeited_land_commission_list_row_is_flc_held_without_a_year_or_sale_date():
+    r = _row(county="Oconee", listing_type="tax_sale", source="counties_sc.oconee_forfeited_land",
+             raw={"oconee_forfeited_land": {"layer": "Assignment", "year": None}})
+    blk, _ = s.stage_block(r, D)
+    assert blk["stage"] == "flc_held" and blk["redemption_deadline"] is None
+
+
+def test_rows_that_get_no_stage():
+    assert s.stage_block(_row(state="NC"), D)[0] is None
+    assert s.stage_block(_row(listing_type="foreclosure"), D)[0] is None
+    assert s.stage_block(_row(source="counties_sc.sc_dew_lien_registry", raw={"tax_owed": {"year": 2024}}), D)[0] is None
+    assert s.stage_block(_row(), D) == (None, "no unpaid bill year and no sale date on the row")
+
+
+def test_charleston_sale_list_rows():
+    blk_raw = {"charleston_delinquent_tax": {"sale_date": "2026-11-09", "list_xlsx": "x"}, "tax_owed": {"year": 2025}}
+    r = _row(county="Charleston", listing_type="tax_sale", source="counties_sc.charleston_tax_sale_xlsx",
+             sale_date="2026-11-09T00:00:00", raw=blk_raw)
+    blk, _ = s.stage_block(r, D)
+    assert blk["stage"] == "on_sale_list_result_unknown" and blk["sale_date"] == "2026-11-09"
+    assert s.stage_block(r, D, sale_list_verdict="stale") == (None, "sale-list row no longer listed by the county")
+    old = _row(county="Charleston", listing_type="tax_sale", source="counties_sc.charleston_delinquent_tax",
+               sale_date="2025-12-08T00:00:00", raw={"charleston_delinquent_tax": {"sale_date": "2025-12-08"}})
+    assert s.stage_block(old, D) == (None, "row of last cycle's sale list")
+
+
+def test_a_rerun_on_a_later_day_is_not_a_change():
+    r = _row(raw={"tax_owed": {"year": 2025}})
+    a, _ = s.stage_block(r, D)
+    b, _ = s.stage_block(r, date(2026, 12, 30))
+    assert a != b and s.same_stage(a, b) and not s.same_stage(None, b)

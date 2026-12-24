@@ -134,6 +134,11 @@ def classify(
             stage = "past_redemption_unknown_sale_result"
         return SCTaxStage(stage, tax_delinquent_from, redemption_deadline, tax_deed_expected)
 
+    if flc_held:
+        # On a Forfeited Land Commission list with no sale date on the row: the Commission
+        # holds it, and the redemption clock cannot be stated without the sale date.
+        return SCTaxStage("flc_held", tax_delinquent_from, None, None)
+
     if tax_year is None:
         return SCTaxStage(None, None, None, None)
 
@@ -144,3 +149,72 @@ def classify(
     else:
         stage = "in_execution"
     return SCTaxStage(stage, tax_delinquent_from, None, None)
+
+
+# ---- one row's stored stage block (scripts/stamp_sc_tax_stage.py) ---------------------------
+
+TAX_TYPES = ("tax_lien", "tax_sale", "tax_bill_not_due", "tax_one_year_late")
+#: Not county property tax: a state agency's lien registry. Never staged.
+NOT_COUNTY_TAX_SOURCES = ("sc_dew_lien_registry",)
+#: Sources that are a Forfeited Land Commission's own list: the Commission is the holder.
+FLC_SOURCE_MARKS = ("_flc", "forfeited_land")
+BASIS = ("row's oldest unpaid bill (tax_ingest_guard.unpaid_years) and, on a sale row, its own "
+         "sale date; a listed sale is not read as sold")
+
+
+def is_flc_source(source: str) -> bool:
+    last = str(source or "").rsplit(".", 1)[-1]
+    return any(m in last for m in FLC_SOURCE_MARKS)
+
+
+def _day(v) -> Optional[date]:
+    from datetime import datetime
+    try:
+        return datetime.fromisoformat(str(v)[:10]).date()
+    except (TypeError, ValueError):
+        return None
+
+
+def stage_block(row: dict, today: date, *, sale_list_verdict: Optional[str] = None
+                ) -> tuple[Optional[dict], str]:
+    """(block to store as raw.sc_tax_stage or None, why). `row` is a stored board row (dict).
+    `sale_list_verdict` is the tax verification verdict for a row of a county sale list, when
+    the caller has one: 'stale' means the county no longer listed the parcel when re-read, so
+    the row gets no stage (taken off before the sale, usually paid).
+
+    None is returned, never a guess, for: a row that is not an SC tax row; a state lien
+    registry row; a row of last cycle's sale list; a stale sale-list row; a row naming no
+    unpaid bill and no sale date (unless it is a Forfeited Land Commission list row)."""
+    from . import tax_ingest_guard as guard
+    if row.get("state") != "SC" or row.get("listing_type") not in TAX_TYPES:
+        return None, "not an SC tax row"
+    source = str(row.get("source") or "")
+    if any(source.endswith(x) for x in NOT_COUNTY_TAX_SOURCES):
+        return None, "state lien registry, not county tax"
+    raw = row.get("raw") if isinstance(row.get("raw"), dict) else {}
+    chs = raw.get("charleston_delinquent_tax") if isinstance(raw.get("charleston_delinquent_tax"), dict) else None
+    if chs is not None and sale_list_verdict == "stale":
+        return None, "sale-list row no longer listed by the county"
+    if chs is not None and (chs.get("prior_cycle_list") or (
+            source.endswith("charleston_delinquent_tax") and not chs.get("sale_date_repaired_on"))):
+        return None, "row of last cycle's sale list"
+    years = guard.unpaid_years(row)
+    sale = _day(row.get("sale_date")) if row.get("listing_type") == "tax_sale" else None
+    out = classify(min(years) if years else None, today=today, sale_date=sale,
+                   flc_held=is_flc_source(source))
+    if not out.stage:
+        return None, "no unpaid bill year and no sale date on the row"
+    blk = out.as_dict()
+    blk["stage"] = blk.pop("sc_tax_stage")
+    blk.update({"stage_for_bill": min(years) if years else None,
+                "sale_date": sale.isoformat() if sale else None,
+                "as_of": today.isoformat(), "basis": BASIS})
+    return blk, "staged"
+
+
+def same_stage(stored, new) -> bool:
+    """Equal apart from the as-of day, so a re-run rewrites only rows whose stage moved."""
+    if not isinstance(stored, dict) or not isinstance(new, dict):
+        return False
+    strip = lambda b: {k: v for k, v in b.items() if k != "as_of"}  # noqa: E731
+    return strip(stored) == strip(new)
