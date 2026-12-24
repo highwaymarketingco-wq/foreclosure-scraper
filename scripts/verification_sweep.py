@@ -164,6 +164,41 @@ def _ident(led, rec: dict) -> str:
 RETRY_SLOTS = int(os.environ.get("SWEEP_RETRY_SLOTS", "200"))
 
 
+#: Which verifiers this machine sweeps, when a source is given to exactly one machine.
+#: var/verify_ownership.json (per machine, never synced): {"only": [names]} = this machine
+#: selects rows of these verifiers and no others; {"not": [names]} = it selects every
+#: verifier's rows but these. Absent file = it owns everything (one-machine behaviour).
+#: A row of a verifier this machine does not own is counted "not_owned_here" and never
+#: selected, so two machines given complementary files cannot both ask one county's site.
+#: This is ownership only: it is not a way to send a source that refuses one machine through
+#: another (a refused source rests where it is: REST_FILE).
+OWNERSHIP_FILE = REPO / "var" / "verify_ownership.json"
+
+
+def load_ownership(path: Path | None = None) -> dict:
+    """{"only": frozenset} or {"not": frozenset} or {} (owns everything). A file that cannot be
+    read, or that names both lists, raises: guessing ownership could double a county's load."""
+    path = OWNERSHIP_FILE if path is None else path
+    if not path.exists():
+        return {}
+    data = json.loads(path.read_text())
+    if not isinstance(data, dict) or (("only" in data) == ("not" in data)):
+        raise ValueError(f"{path}: must hold exactly one of 'only' or 'not'")
+    key = "only" if "only" in data else "not"
+    names = data[key]
+    if not isinstance(names, list) or not all(isinstance(n, str) and n for n in names):
+        raise ValueError(f"{path}: '{key}' must be a list of verifier names")
+    return {key: frozenset(names)}
+
+
+def owned_here(name: str, ownership: dict | None) -> bool:
+    if not ownership:
+        return True
+    if "only" in ownership:
+        return name in ownership["only"]
+    return name not in ownership["not"]
+
+
 def order_band(tier: int, reason: str, verdict: str | None) -> int:
     """Which part of the queue a due row belongs to, best first (tier: core.tier_rank).
 
@@ -189,7 +224,8 @@ def select(board_path: Path, verifiers, ledgers: dict, *, county: str | None, ca
            sources: set[str] | None = None,
            priority_first: bool = False,
            resting: frozenset | set | dict = frozenset(),
-           held: dict | None = None) -> tuple[dict, dict]:
+           held: dict | None = None,
+           ownership: dict | None = None) -> tuple[dict, dict]:
     """One streaming pass. Returns ({signal: [(prio, key, row, verifier)] best first},
     {signal: Counter of why rows were or were not due}). recheck_only: only rows that already
     have a ledger entry (TTL / VERSION re-checks), e.g. right after a VERSION bump. tiers:
@@ -226,6 +262,9 @@ def select(board_path: Path, verifiers, ledgers: dict, *, county: str | None, ca
             if v.signal in done or not v.safe_applies(rec):
                 continue
             done.add(v.signal)             # first applicable verifier of a signal owns the row
+            if not owned_here(v.name, ownership):          # another machine sweeps it
+                why[v.signal]["not_owned_here"] += 1
+                continue
             if held and held.get(str(rec.get("source") or "")) == v.signal:   # see HELD_SOURCES
                 why[v.signal]["held_source"] += 1
                 continue
@@ -555,6 +594,14 @@ def run(args) -> int:
         print("resting (source refusing this machine, rows not selected): "
               + ", ".join(f"{n} until {e.get('until')}" for n, e in sorted(resting.items())), flush=True)
     held = {} if (args.source or args.no_rest) else held_sources(now)
+    try:
+        ownership = load_ownership()
+    except (ValueError, OSError) as exc:
+        print(f"!! ownership file unreadable, refusing to sweep: {exc}", flush=True)
+        return 1
+    if ownership:
+        k = "only" if "only" in ownership else "not"
+        print(f"ownership on this machine: {k} {sorted(ownership[k])} (other rows: not_owned_here)", flush=True)
     t0 = time.monotonic()
     plan, why = select(Path(args.docs) / "listings.json.gz", verifiers, ledgers,
                        county=args.county, cap=max(0, args.max_rows), now=now,
@@ -562,7 +609,7 @@ def run(args) -> int:
                        tiers={t.strip().upper() for a in (args.tier or []) for t in a.split(",") if t.strip()} or None,
                        sources={t.strip() for a in (args.source or []) for t in a.split(",") if t.strip()} or None,
                        priority_first=args.priority_first, resting=resting,
-                       held=held)
+                       held=held, ownership=ownership)
     scan_s = time.monotonic() - t0
     for sig in plan:
         tiers = Counter(("HOT", "WARM", "COLD", "-")[int(p[0][-1])] for p in plan[sig])

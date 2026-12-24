@@ -249,3 +249,34 @@ def test_retry_slots_never_displace_a_warm_row_that_was_never_checked(tmp_path, 
                                   now=NOW - timedelta(days=400)), ttl_days=30, now=NOW)
     plan, _ = sw.select(_write_board(tmp_path, retries + fresh), [v], {"tax_lien": led}, county=None, cap=20, now=NOW)
     assert [r["parcel_id"][:2] for _p, _k, r, _v in plan["tax_lien"]] == ["60"] * 20
+
+
+# ---- one machine per source (var/verify_ownership.json) -----------------------------------
+
+def test_ownership_file_forms(tmp_path):
+    sw = _load_script()
+    f = tmp_path / "own.json"
+    assert sw.load_ownership(f) == {} and sw.owned_here("anything", {})
+    f.write_text(json.dumps({"only": ["fake_tax"]}))
+    own = sw.load_ownership(f)
+    assert sw.owned_here("fake_tax", own) and not sw.owned_here("other", own)
+    f.write_text(json.dumps({"not": ["fake_tax"]}))
+    own = sw.load_ownership(f)
+    assert not sw.owned_here("fake_tax", own) and sw.owned_here("other", own)
+    for bad in ({"only": ["a"], "not": ["b"]}, {}, {"only": "fake_tax"}, ["fake_tax"]):
+        f.write_text(json.dumps(bad))
+        with pytest.raises(ValueError):
+            sw.load_ownership(f)
+
+
+def test_two_machines_with_complementary_files_never_select_the_same_row(board):
+    sw = _load_script()
+    v = _fake_verifier([])
+    led = L.Ledger("tax_lien")
+    kw = dict(county=None, cap=50, now=NOW)
+    here, why_here = sw.select(board / "listings.json.gz", [v], {"tax_lien": led}, ownership={"only": frozenset({"fake_tax"})}, **kw)
+    there, why_there = sw.select(board / "listings.json.gz", [v], {"tax_lien": led}, ownership={"not": frozenset({"fake_tax"})}, **kw)
+    everything, _ = sw.select(board / "listings.json.gz", [v], {"tax_lien": led}, **kw)
+    assert len(here["tax_lien"]) == len(everything["tax_lien"]) > 0
+    assert there["tax_lien"] == [] and why_there["tax_lien"]["not_owned_here"] > 0
+    assert why_here["tax_lien"]["not_owned_here"] == 0
