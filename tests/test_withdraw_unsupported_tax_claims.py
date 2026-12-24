@@ -61,3 +61,13 @@ def test_note_keeps_old_type_and_has_no_amount_keys():
     assert m["listing_type"] == "tax_one_year_late" and m["label_was_type"] == "tax_lien"
     assert m["roll_parcel_in_description"] == "25258"
     assert not set(m) & set(eto._GENERIC_KEYS)
+
+
+def test_signal_stack_loses_only_unscored_tax_signals():
+    ss = {"count": 2, "signals": ["tax_lien", "recorded_debt"], "categories": ["FINANCIAL", "LIEN"]}
+    out = w.signal_stack_without_tax(ss, {"signals": ["recorded_debt"]})
+    assert out["signals"] == ["recorded_debt"] and "tax_lien" in ss["signals"]
+    assert w.signal_stack_without_tax(ss, {"signals": ["tax_lien", "recorded_debt"]}) is None
+    assert w.signal_stack_without_tax({"count": 1, "signals": ["tax_lien"], "categories": ["FINANCIAL"]}, {"signals": []}) == {
+        "count": 0, "signals": [], "categories": []}
+    assert w.signal_stack_without_tax(None, {}) is None

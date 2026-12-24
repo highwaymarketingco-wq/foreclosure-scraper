@@ -26,6 +26,7 @@ file first, WAL checkpoint, read back. --ids FILE limits the run to those row id
 replay one machine's set on another; each row is still judged on its own content).
 
   scripts/withdraw_unsupported_tax_claims.py [--registry-ids FILE] [--ids FILE] [--ids-out FILE] [--apply]
+  scripts/withdraw_unsupported_tax_claims.py --ids FILE --signal-stack [--apply]     (after the score write)
   scripts/withdraw_unsupported_tax_claims.py --restore UNDO.jsonl [--apply]
 """
 from __future__ import annotations
@@ -109,6 +110,26 @@ def mark_block(listing_type: str, raw: dict, why: str, description: str, today: 
     return out
 
 
+TAX_SIGNALS = ("tax_lien", "tax_sale", "tax_lien_chronic")
+
+
+def signal_stack_without_tax(ss, ds):
+    """signal_stack with the tax signals the score no longer holds taken out; None = no change."""
+    if not isinstance(ss, dict):
+        return None
+    scored = {(s.get("signal") or s.get("name")) if isinstance(s, dict) else s for s in ((ds or {}).get("signals") or [])}
+    gone = [s for s in (ss.get("signals") or []) if s in TAX_SIGNALS and s not in scored]
+    if not gone:
+        return None
+    from foreclosure_scraper.enrichment_lead_signals import _category_of
+    out = dict(ss)
+    out["signals"] = [s for s in ss["signals"] if s not in gone]
+    still = {_category_of(s) for s in out["signals"]}
+    out["categories"] = [c for c in (ss.get("categories") or []) if c in still]
+    out["count"] = min(int(ss.get("count") or 0), len(out["categories"]))
+    return out
+
+
 def _ids(path: str) -> set[int]:
     return {int(x) for x in json.load(open(path))}
 
@@ -120,6 +141,8 @@ def main(argv=None) -> int:
     ap.add_argument("--ids", default="")
     ap.add_argument("--ids-out", default="")
     ap.add_argument("--restore", default="")
+    ap.add_argument("--signal-stack", action="store_true",
+                    help="after the score write: with --ids, drop the tax signals from signal_stack on withdrawn rows")
     args = ap.parse_args(argv)
     from foreclosure_scraper import board_db
     from foreclosure_scraper.board_db import DELETE_RAW_FIELD
@@ -128,7 +151,18 @@ def main(argv=None) -> int:
     plan, undo, n = {}, [], Counter()
     by = Counter()
 
-    if args.restore:
+    if args.signal_stack:
+        for i in sorted(_ids(args.ids)):
+            key, doc = ro.execute("select dedupe_key, doc from listings where id=?", (i,)).fetchone()
+            raw = json.loads(doc).get("raw") or {}
+            ss = signal_stack_without_tax(raw.get("signal_stack"), raw.get("distress_stack")) if MARK in raw else None
+            if ss is None:
+                n["signal_stack: nothing to change"] += 1
+                continue
+            n["signal_stack: tax signal taken out"] += 1
+            plan[i] = {"_expect_key": key, "raw": {"signal_stack": ss}}
+            undo.append({"id": i, "key": key, "block": "signal_stack", "before": raw.get("signal_stack")})
+    elif args.restore:
         for line in open(args.restore):
             u = json.loads(line)
             row = ro.execute("select dedupe_key, doc from listings where id=?", (u["id"],)).fetchone()
@@ -196,7 +230,8 @@ def main(argv=None) -> int:
         return 0
     from foreclosure_scraper.web_artifact import patch_rows_by_id
     if not args.restore:
-        up = REPO / "data" / "undo" / f"tax_claim_withdrawn_undo_{today.isoformat()}_{len(plan)}.jsonl"
+        tag = "signal_stack_" if args.signal_stack else ""
+        up = REPO / "data" / "undo" / f"tax_claim_withdrawn_{tag}undo_{today.isoformat()}_{len(plan)}.jsonl"
         if up.exists():
             print("REFUSED: undo file exists:", up)
             return 2
@@ -216,7 +251,7 @@ def main(argv=None) -> int:
     for i, p in plan.items():
         d = json.loads(ro2.execute("select doc from listings where id=?", (i,)).fetchone()[0])
         raw = d.get("raw") or {}
-        ok = d.get("listing_type") == p["listing_type"] and all(
+        ok = d.get("listing_type") == p.get("listing_type", d.get("listing_type")) and all(
             (k not in raw) if val is DELETE_RAW_FIELD else (raw.get(k) == val) for k, val in p["raw"].items())
         v["stored as planned" if ok else "DIFFERENT"] += 1
     print("read back:", dict(v))
