@@ -42,3 +42,21 @@ def test_signal_stack_follows_the_score():
     keep = M.fix_signal_stack({"count": 1, "signals": ["lien_claim", "recorded_debt"], "categories": ["FINANCIAL"]},
                               {"signals": ["lien_claim"]})
     assert keep["signals"] == ["lien_claim"] and keep["count"] == len(keep["categories"])
+
+
+def test_ripe_points_and_the_cap_at_100():
+    fm = {"rank": 100, "why": {"cad_strong": 25, "delinq_ripe": 33, "arrears_stated": 4, "some_owners": 8,
+                               "absentee": 8, "liquidity_major": 12, "margin_strong": 15},
+          "flags": ["delinquent_2yr_plus", "tax_arrears_known", "absentee_owner"], "years_delinquent": 10.0,
+          "two_year_plus": True, "tax_arrears": 4150.31}
+    out, why = M.fix_fullmer(fm, 4150.31)
+    assert why is None and out["rank"] == 68 and out["two_year_plus"] is False and out["flags"] == ["absentee_owner"]
+
+
+def test_leftover_ripe_points_go_unless_the_row_has_its_own_record():
+    fm = {"rank": 41, "why": {"delinq_ripe": 33, "some_owners": 8}, "flags": ["delinquent_2yr_plus"],
+          "years_delinquent": None, "two_year_plus": True, "tax_arrears": None}
+    out, why = M.fix_fullmer_residual(fm, {})
+    assert out["rank"] == 8 and out["two_year_plus"] is False and out["flags"] == []
+    assert M.fix_fullmer_residual(fm, {"two_year_delinquent": {"is_two_year_plus": True}})[0] is None
+    assert M.fix_fullmer_residual({"rank": 8, "why": {"some_owners": 8}, "tax_arrears": None, "years_delinquent": None}, {}) == (None, None)

@@ -41,8 +41,8 @@ from foreclosure_scraper import tax_binding as T  # noqa: E402
 from foreclosure_scraper.board_db import DELETE_RAW_FIELD  # noqa: E402
 
 NOTE = "parcel_withdrawn_fallback_point"
-FULLMER_WHY = ("arrears_stated", "delinq_early")
-FULLMER_FLAGS = ("tax_arrears_known", "delinquent_1yr_early")
+FULLMER_WHY = ("arrears_stated", "delinq_early", "delinq_ripe")
+FULLMER_FLAGS = ("tax_arrears_known", "delinquent_1yr_early", "delinquent_2yr_plus")
 UNSOURCED_WHY = "borrowed balance, source not established"
 
 
@@ -65,16 +65,37 @@ def fix_fullmer(fm: dict, bal: float):
     if not isinstance(fm, dict) or not isinstance(fm.get("tax_arrears"), (int, float)) \
             or round(float(fm["tax_arrears"]), 2) != bal:
         return None, None
+    return _strip(fm)
+
+
+def _strip(fm: dict):
     why = fm.get("why") if isinstance(fm.get("why"), dict) else {}
-    if fm.get("rank") != sum(why.values()):
+    if fm.get("rank") != min(100, sum(why.values())):      # fullmer_rank caps the rank at 100
         return None, "fullmer rank is not the sum of its points"
     out = copy.deepcopy(fm)
     out["tax_arrears"] = None
     out["years_delinquent"] = None
+    if "two_year_plus" in out:
+        out["two_year_plus"] = False
     out["why"] = {k: v for k, v in why.items() if k not in FULLMER_WHY}
     out["flags"] = [f for f in (fm.get("flags") or []) if f not in FULLMER_FLAGS]
-    out["rank"] = sum(out["why"].values())
+    out["rank"] = min(100, sum(out["why"].values()))
     return out, None
+
+
+def fix_fullmer_residual(fm: dict, raw: dict):
+    """A fullmer block this script already took the balance out of, which still holds the points,
+    flag or two-year mark of the borrowed bill's years. Left alone when the row has a two-year
+    record of its own (raw.two_year_delinquent) or a tax balance again."""
+    if not isinstance(fm, dict) or fm.get("tax_arrears") is not None or fm.get("years_delinquent") is not None:
+        return None, None
+    why = fm.get("why") if isinstance(fm.get("why"), dict) else {}
+    if not (set(why) & set(FULLMER_WHY) or set(fm.get("flags") or []) & set(FULLMER_FLAGS) or fm.get("two_year_plus")):
+        return None, None
+    tyd = raw.get("two_year_delinquent")
+    if isinstance(raw.get("tax_owed"), dict) or (isinstance(tyd, dict) and tyd.get("is_two_year_plus")):
+        return None, "delinquency points kept: the row has a tax record of its own"
+    return _strip(fm)
 
 
 def fix_call_ready(cr: dict, fm_old: dict, state) -> dict | None:
@@ -166,7 +187,13 @@ def main() -> int:
             fm, why = fix_fullmer(fm_old, b)
             if why:
                 n["left: " + why] += 1
-            if fm is not None:
+            if fm is None and not why:
+                fm, why = fix_fullmer_residual(fm_old, raw)
+                if why:
+                    n["left: " + why] += 1
+                if fm is not None:
+                    patch["fullmer"] = fm; n["fullmer: leftover years points, flag and two-year mark taken out"] += 1
+            elif fm is not None:
                 patch["fullmer"] = fm; n["fullmer: balance, its years, points and flags taken out"] += 1
                 cr = fix_call_ready(raw.get("call_ready"), fm_old, st)
                 if cr is not None:
