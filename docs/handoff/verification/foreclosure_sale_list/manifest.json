@@ -8,14 +8,14 @@
   "unconfirmed": 79,
   "wall": 0
  },
- "generated_at": "2026-12-24T00:51:26Z",
+ "generated_at": "2026-12-24T03:57:44Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
- "host": "Cashs-MBP.lan",
+ "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-24T00:51:26Z",
+  "at": "2026-12-24T03:57:44Z",
   "county": null,
-  "host": "Cashs-MBP.lan",
+  "host": "Cashs-MacBook-Pro.local",
   "max_rows": 50,
   "recheck_only": false,
   "requests": {
@@ -24,17 +24,16 @@
     "roster:legacyweb.randolphcountync.gov": 1
    },
    "requests": {
-    "chesterfieldsc.wthgis.com": 104,
-    "devsvcs.gastonianc.gov": 236,
-    "gis.buncombecounty.org": 4,
-    "gis.gastoncountync.gov": 50,
-    "gis.lincolncountync.gov": 1,
-    "gis.nhcgov.com": 29,
-    "meckgis.mecklenburgcountync.gov": 78,
-    "portal-nc.tylertech.cloud": 30,
+    "chesterfieldsc.wthgis.com": 106,
+    "gis.buncombecounty.org": 136,
+    "gis.gastoncountync.gov": 29,
+    "maps.spartanburgcounty.org": 50,
+    "portal-nc.tylertech.cloud": 43,
+    "registerofdeeds.buncombenc.gov": 21,
     "roster:74.218.167.200": 1,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
+    "roster:cc.southernsoftware.com": 1,
     "roster:cherokee-so-sc.zuercherportal.com": 1,
     "roster:cumberlandsheriffnc.gov": 1,
     "roster:inmate.lancastercountysc.net": 1,
@@ -48,23 +47,26 @@
     "roster:pickens-so-sc.zuercherportal.com": 1,
     "roster:rowancountync.policetocitizen.com": 1,
     "roster:union-so-sc.zuercherportal.com": 1,
-    "services1.arcgis.com": 50,
-    "www.courtlistener.com": 2
+    "services1.arcgis.com": 49,
+    "services9.arcgis.com": 5,
+    "tax.buncombenc.gov": 1,
+    "vt.ncsbe.gov": 33,
+    "www.courtlistener.com": 47,
+    "www.greenwoodsc.gov": 50
    }
   },
   "result": {
    "checked": 50,
-   "confirmed": 9,
-   "unconfirmed": 41
+   "unconfirmed": 50
   },
-  "seconds": 1349,
+  "seconds": 1391,
   "selection": {
    "applies": 575,
    "due_new": 2,
    "due_retry": 67,
-   "due_ttl": 253,
+   "due_ttl": 241,
    "not_due_retry": 13,
-   "not_due_ttl": 240,
+   "not_due_ttl": 252,
    "same_property_queued": 1
   },
   "source": null,
@@ -76,10 +78,10 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 718965,
+   "bytes": 719320,
    "file": "000.json",
    "rows": 577,
-   "sha256": "fa83365431ab468e041338cc0846267f5cc151355bd0bf43ea2a935db1e66a60"
+   "sha256": "dab95b776aca89a0b17ba356a02410c63146a6e35a01d0eea10edc3df7611b63"
   }
  ],
  "signal": "foreclosure_sale_list",
