@@ -197,18 +197,52 @@ def tenant_of(row: Any) -> tuple[Optional[str], Optional[dict]]:
     return (t, None) if t else (None, None)
 
 
+#: A roll row whose tax claim was withdrawn (scripts/withdraw_unsupported_tax_claims.py: the roll
+#: block was emptied, nothing on the row stated the claim). The withdrawal kept the roll's own
+#: parcel number, read from the row's scrape-time description. That number can still be asked of
+#: the county (owner decision 2026-12-24): a delinquent bill on it WHOSE OWNER IS THE ROW'S OWNER
+#: confirms the claim and the row gets its type back (scripts/withdraw_unsupported_tax_claims.py
+#: --restore UNDO --county-confirmed).
+#: The number alone never does: it came from a description, so it is the row's own but not exact.
+WITHDRAWN_KEY = "tax_claim_withdrawn"
+WITHDRAWN_PARCEL = "roll_parcel_in_description"
+#: the same number on a row this check already put back (the restore keeps it, so the row can be
+#: asked again when its answer ages out)
+RESTORED_KEY = "tax_claim_restored"
+RESTORED_PARCEL = "roll_parcel"
+WITHDRAWN_FROM = "withdrawn_roll_parcel"
+
+
+def withdrawn_roll_parcel(row: Any) -> Optional[str]:
+    """The roll parcel number a withdrawn roll row kept, else None. Only the roll's own row, only
+    while it has no roll block (a later scrape that restores the block is read the usual way)."""
+    if tc.g(row, "source") != ROLL_SLUG or roll_block(row) is not None:
+        return None
+    raw = tc.raw_of(row)
+    for block, field in ((WITHDRAWN_KEY, WITHDRAWN_PARCEL), (RESTORED_KEY, RESTORED_PARCEL)):
+        m = raw.get(block)
+        num = str(m.get(field) or "").strip() if isinstance(m, dict) else ""
+        if _key(num):
+            return num
+    return None
+
+
 def applies(row: dict) -> bool:
     if str(row.get("state") or "").strip().upper() != "NC":
         return False
     if str(row.get("county") or "").strip().lower() == "buncombe":
         return False                                   # tax_lien_buncombe's rows, never both
     tenant, blk = tenant_of(row)
-    return tenant is not None and tc.claims_property_tax(row, blk is not None)
+    return tenant is not None and (tc.claims_property_tax(row, blk is not None)
+                                   or withdrawn_roll_parcel(row) is not None)
 
 
 def parcel_candidates(row: Any, tenant: str, blk: Optional[dict]) -> list[tuple[str, str]]:
     """[(parcel, where it came from)], best first, distinct, placeholders dropped."""
     out: list[tuple[str, str]] = []
+    wd = withdrawn_roll_parcel(row)
+    if wd:
+        out.append((wd, WITHDRAWN_FROM))
     if blk:
         for k in ("parcel_raw", "parcel"):
             out.append((str(blk.get(k) or "").strip(), "roll_block"))
@@ -339,6 +373,7 @@ def row_parcel_ids(row: Any, tenant: str, blk: Optional[dict]) -> tuple[frozense
         moved = tenant.lower() != str(tc.g(row, "county") or "").strip().lower()
         for k in ("parcel_raw", "parcel"):
             add(blk.get(k), exact_ok=not moved)
+    add(withdrawn_roll_parcel(row), exact_ok=False)     # read from a description: never exact
     return frozenset(own), frozenset(exact)
 
 
@@ -590,8 +625,28 @@ async def verify(row: dict, client, *, today: Optional[date] = None) -> Verifica
     if found_by_owner is not None:
         # the row's parcel by its owner and advertised bill: its own, though not an exact number
         own = own | {_key(found_by_owner)}
-    return await _decide(row, client, tenant, slug, bills, claimed, today, ev, can_follow=True,
-                         own=own, exact=exact)
+    res = await _decide(row, client, tenant, slug, bills, claimed, today, ev, can_follow=True,
+                        own=own, exact=exact)
+    return withdrawn_gate(row, res)
+
+
+def withdrawn_gate(row: Any, res: VerificationResult) -> VerificationResult:
+    """A withdrawn (or since restored) roll row's number came from a description. EVERY decisive
+    answer about such a row (confirmed, and the harmful stale / refuted, which need no address on
+    a row that has none) stands only when it was read on that number itself and the county's owner
+    IS the row's owner (owner_match 'same'). An owner missing on either side, which contradicts
+    nothing elsewhere, is not a match here; neither is a parcel followed by address nor the board
+    parcel. Otherwise unconfirmed, the evidence kept. Decided on the ROW, not on the evidence: a
+    follow rewrites tax_parcel_from."""
+    if res.verdict not in ("confirmed", "stale", "refuted") or withdrawn_roll_parcel(row) is None:
+        return res
+    ev = res.evidence if isinstance(res.evidence, dict) else {}
+    if ev.get("tax_parcel_from") != WITHDRAWN_FROM or "followed_from_parcel" in ev:
+        return _res("unconfirmed", dict(ev, reason="withdrawn_row_not_read_on_its_roll_parcel",
+                                        note=f"was {res.verdict}"))
+    if ev.get("owner_match") == "same":
+        return res
+    return _res("unconfirmed", dict(ev, reason="withdrawn_parcel_owner_not_same", note=f"was {res.verdict}"))
 
 
 def _set_binding(ev: dict, how: str) -> None:

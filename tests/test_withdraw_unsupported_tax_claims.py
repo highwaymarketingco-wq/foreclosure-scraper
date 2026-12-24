@@ -86,3 +86,28 @@ def test_ledger_verdict_newer_than_the_row_stamps():
     old = {"verification": [_check("confirmed")]}
     assert w.decide_shell("tax_lien", None, old, "Madison", "stale")[0] == "withdraw"
     assert w.decide_shell("tax_lien", None, old, "Madison", "unconfirmed")[0] == "keep"
+
+
+def _entry(verdict="confirmed", verifier="tax_lien_ptscloud", **ev):
+    return {"latest": {"verdict": verdict, "verifier": verifier, "evidence": ev}}
+
+
+def test_only_a_same_owner_answer_on_the_rows_own_roll_parcel_counts_as_county_confirmed():
+    mark = {"roll_parcel_in_description": "55-501"}
+    ok = dict(tax_parcel_from="withdrawn_roll_parcel", owner_match="same", tax_parcel="55501")
+    assert w.county_confirmed_roll_parcel(_entry(**ok), mark)
+    assert not w.county_confirmed_roll_parcel(_entry(**dict(ok, owner_match="partial")), mark)
+    assert not w.county_confirmed_roll_parcel(_entry(**{k: v for k, v in ok.items() if k != "owner_match"}), mark)
+    assert not w.county_confirmed_roll_parcel(_entry(**dict(ok, tax_parcel_from="lrcpwa_reid")), mark)
+    assert not w.county_confirmed_roll_parcel(_entry("unconfirmed", **ok), mark)
+    assert not w.county_confirmed_roll_parcel(_entry(verifier="avalon_tax", **ok), mark)
+    assert not w.county_confirmed_roll_parcel(_entry(**dict(ok, tax_parcel="77777")), mark)   # another row's answer
+    assert not w.county_confirmed_roll_parcel(_entry(**ok), None) and not w.county_confirmed_roll_parcel(None, mark)
+
+
+def test_a_restored_row_is_kept_and_keeps_its_number_unless_the_county_says_paid():
+    blk = w.restored_block({"roll_parcel_in_description": "55501"}, date(2026, 12, 24))
+    assert blk["roll_parcel"] == "55501" and blk["at"] == "2026-12-24"
+    assert not {"balance", "amount", "amount_owed", "total_due", "year"} & set(blk)   # nothing a tax reader takes
+    assert w.decide_shell("tax_lien", None, {w.RESTORED: blk})[0] == "keep"
+    assert w.decide_shell("tax_lien", None, {w.RESTORED: blk}, ledger_verdict="stale")[0] == "withdraw"

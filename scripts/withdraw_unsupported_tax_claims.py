@@ -51,6 +51,34 @@ RESTORE_NOTE = "a roll scrape or county check that matches this row puts the typ
 _PARCEL_IN_TEXT = re.compile(r"\(parcel\s+([0-9A-Za-z.\- ]{1,30})\)")
 
 
+#: A withdrawn roll row the county then confirmed by its roll parcel number, with the same owner
+#: (verifier tax_lien_ptscloud, evidence tax_parcel_from "withdrawn_roll_parcel"). The restore
+#: keeps the number here so the row can be asked again later.
+RESTORED = "tax_claim_restored"
+RESTORED_WHY = "county bill search on the roll parcel number found a delinquent bill with the same owner"
+
+
+def _num(v) -> str:
+    return "".join(ch for ch in str(v or "") if ch.isalnum()).upper()
+
+
+def county_confirmed_roll_parcel(entry, mark) -> bool:
+    """The ledger entry is the bill search's `confirmed` on THIS row's roll parcel number with the
+    county's owner the same as the row's. The number is compared because rows with no parcel and
+    no address can share a ledger key (24 keys among the 960 withdrawn rows, 2026-12-24): one
+    row's answer must not restore another."""
+    lat = (entry or {}).get("latest") or {}
+    ev = lat.get("evidence") if isinstance(lat.get("evidence"), dict) else {}
+    own = _num(mark.get("roll_parcel_in_description")) if isinstance(mark, dict) else ""
+    return bool(own and lat.get("verdict") == "confirmed" and lat.get("verifier") == "tax_lien_ptscloud"
+                and ev.get("tax_parcel_from") == "withdrawn_roll_parcel" and ev.get("owner_match") == "same"
+                and _num(ev.get("tax_parcel")) == own)
+
+
+def restored_block(mark: dict, today) -> dict:
+    return {"at": today.isoformat(), "why": RESTORED_WHY, "roll_parcel": mark.get("roll_parcel_in_description")}
+
+
 def latest_decisive_tax_check(raw: dict) -> tuple[str, str] | None:
     """(verdict, checked_at) of the newest confirmed / stale / refuted tax check on the row."""
     best = None
@@ -85,6 +113,8 @@ def decide_shell(listing_type: str, parcel_id, raw: dict, county: str = "", ledg
         return "keep", "county site confirmed it"
     if check or ledger_verdict in ("stale", "refuted"):
         return "withdraw", "county site shows it paid"
+    if isinstance(raw.get(RESTORED), dict):
+        return "keep", "county confirmed its roll parcel number with the same owner"
     lrc = raw.get("lrcpwa")
     if isinstance(lrc, dict) and str(lrc.get("reid") or "").strip() and str(county or "").strip().lower() in REID_COUNTIES \
             and not ledger_verdict:
@@ -152,6 +182,11 @@ def main(argv=None) -> int:
     ap.add_argument("--ids", default="")
     ap.add_argument("--ids-out", default="")
     ap.add_argument("--restore", default="")
+    ap.add_argument("--county-confirmed", action="store_true",
+                    help="with --restore: put back only rows the county confirmed by their roll parcel "
+                         "number with the same owner (this machine's tax ledger), and keep the number")
+    ap.add_argument("--county-check-report", action="store_true",
+                    help="read-only: what the tax ledger says about every withdrawn roll row")
     ap.add_argument("--signal-stack", action="store_true",
                     help="after the score write: with --ids, drop the tax signals from signal_stack on withdrawn rows")
     args = ap.parse_args(argv)
@@ -168,6 +203,34 @@ def main(argv=None) -> int:
 
     plan, undo, n = {}, [], Counter()
     by = Counter()
+
+    if args.county_check_report:
+        ok = []
+        for i, key, county, doc in ro.execute(
+                "select id, dedupe_key, county, doc from listings where source like ? and "
+                "json_extract(doc,'$.raw.tax_claim_withdrawn') is not null", ("%" + ROLL_BLOCK,)):
+            d = json.loads(doc)
+            _k, e = led.find_row(dict(d, county=county))
+            lat = (e or {}).get("latest") or {}
+            ev = lat.get("evidence") if isinstance(lat.get("evidence"), dict) else {}
+            mark = (d.get("raw") or {}).get(MARK)
+            if county_confirmed_roll_parcel(e, mark):
+                ok.append(i)
+                what = "CONFIRMED on the roll parcel, same owner"
+            elif not e:
+                what = "not asked yet"
+            elif isinstance(mark, dict) and _num(ev.get("tax_parcel")) not in ("", _num(mark.get("roll_parcel_in_description"))):
+                what = "answer is about another row's number (shared ledger key): not asked for this row"
+            else:
+                what = f"{lat.get('verdict')}: {ev.get('reason') or ev.get('tax_parcel_from') or '-'}"
+            by[("withdrawn roll row", what, str(county or "?"))] += 1
+        print("withdrawn roll rows by county answer:")
+        for k, v in sorted(by.items(), key=lambda x: (x[0][1], -x[1])):
+            print(f"  {v:6d}  " + " | ".join(k))
+        print("confirmed, ready to restore:", len(ok))
+        if args.ids_out:
+            json.dump(sorted(ok), open(args.ids_out, "w"))
+        return 0
 
     if args.signal_stack:
         for i in sorted(_ids(args.ids)):
@@ -200,6 +263,18 @@ def main(argv=None) -> int:
                 n["left: no longer withdrawn (a fresher type is on the row)"] += 1
                 continue
             patch = {MARK: DELETE_RAW_FIELD}
+            if args.county_confirmed:
+                # --ids is the list --county-check-report wrote on the machine that asked the
+                # county. Here the ledger must agree, or (another machine's board) hold nothing.
+                _k, e = led.find_row(d)
+                if only is None or not isinstance(raw[MARK], dict):
+                    n["left: --county-confirmed needs --ids (the confirmed list) and the row's note"] += 1
+                    continue
+                if e and not county_confirmed_roll_parcel(e, raw[MARK]):
+                    n["left: this machine's ledger does not say confirmed with the same owner"] += 1
+                    continue
+                n["confirmed in this machine's ledger" if e else "confirmed on the asking machine (no entry here)"] += 1
+                patch[RESTORED] = restored_block(raw[MARK], today)
             if u.get("tax_label") is not None:
                 patch["tax_label"] = u["tax_label"]
             plan[u["id"]] = {"_expect_key": u["key"], "listing_type": u["listing_type"], "raw": patch}
