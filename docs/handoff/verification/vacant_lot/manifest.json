@@ -1,54 +1,39 @@
 {
  "buckets": 1,
  "counts": {
-  "confirmed": 4347,
+  "confirmed": 4397,
   "refuted": 36,
-  "rows": 4450,
+  "rows": 4500,
   "stale": 67,
   "unconfirmed": 0,
   "wall": 0
  },
- "generated_at": "2026-12-24T16:44:24Z",
+ "generated_at": "2026-12-24T17:11:37Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-24T16:44:21Z",
+  "at": "2026-12-24T17:11:37Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 50,
   "recheck_only": false,
   "requests": {
-   "errors": {
-    "roster:services3.arcgis.com": 1
-   },
+   "errors": {},
    "requests": {
+    "devsvcs.gastonianc.gov": 7,
+    "gis.buncombecounty.org": 50,
+    "gis.charlottenc.gov": 52,
     "gis.gastoncountync.gov": 50,
-    "gis.nhcgov.com": 36,
-    "gis.rutherfordcountync.gov": 4,
-    "gisweb.hendersoncountync.gov": 23,
-    "marlborosc.wthgis.com": 4,
+    "gis.rutherfordcountync.gov": 44,
+    "gisweb.hendersoncountync.gov": 27,
+    "maps.lex-co.com": 20,
     "portal-nc.tylertech.cloud": 34,
     "rockhillgis.cityofrockhill.com": 3,
-    "roster:anderson-so-sc.zuercherportal.com": 1,
-    "roster:buncombecountyso.policetocitizen.com": 1,
-    "roster:cc.southernsoftware.com": 3,
-    "roster:cherokee-so-sc.zuercherportal.com": 1,
-    "roster:cumberlandsheriffnc.gov": 1,
-    "roster:hoke-so-nc.zuercherportal.com": 1,
-    "roster:jail.richlandcountysc.gov": 1,
-    "roster:kershaw-so-sc.zuercherportal.com": 1,
-    "roster:mecksheriffweb.mecklenburgcountync.gov": 1,
-    "roster:mugshots.spartanburgsheriff.org": 1,
-    "roster:pickens-so-sc.zuercherportal.com": 1,
-    "roster:rowancountync.policetocitizen.com": 1,
-    "roster:services3.arcgis.com": 1,
-    "roster:tepsweb.cityofgastonia.com": 1,
-    "roster:wakeso.policetocitizen.com": 1,
-    "roster:www.fcso.org": 1,
-    "roster:www.horrycountysc.gov": 1,
-    "services1.arcgis.com": 50,
-    "webgis2.durhamnc.gov": 3,
+    "roster:union-so-sc.zuercherportal.com": 1,
+    "services3.arcgis.com": 3,
+    "tax.buncombenc.gov": 2,
+    "vt.ncsbe.gov": 87,
     "williamsburgsc.wthgis.com": 113
    }
   },
@@ -56,26 +41,26 @@
    "checked": 50,
    "confirmed": 50
   },
-  "seconds": 927,
+  "seconds": 1045,
   "selection": {
    "applies": 37364,
-   "band_2": 32959,
-   "due_new": 32959,
-   "not_due_ttl": 4405
+   "band_2": 32909,
+   "due_new": 32909,
+   "not_due_ttl": 4455
   },
   "source": null,
   "tier": null
  },
- "rows": 4450,
+ "rows": 4500,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 3600196,
+   "bytes": 3639857,
    "file": "000.json",
-   "rows": 4450,
-   "sha256": "285261e770eb57aa4b1ea2e92295f0039fea5a7c3101e1cb20b731207fb17573"
+   "rows": 4500,
+   "sha256": "b7e0086345da33fb18f6aad7d880f6a256a9069c2da527671fea7ff737527ec3"
   }
  ],
  "signal": "vacant_lot",
