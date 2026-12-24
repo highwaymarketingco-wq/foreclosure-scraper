@@ -28,7 +28,14 @@ STAGES, in the order a parcel actually passes through them:
   not_due                        today is before the 16 Jan deadline for levy year ``tax_year``
   penalty                        16 Jan <= today < 17 Mar
   in_execution                   today >= 17 Mar and no sale date is known yet
-  sold_in_redemption             a sale date is known and today is within 12 months of it
+  sale_scheduled                 the parcel is on a sale list whose date has not come yet
+  on_sale_list_result_unknown    the list's sale date has passed and nothing on record says
+                                  the parcel sold: a parcel on a list is often paid and taken
+                                  off before the auction (Charleston, Nov 2026: about half the
+                                  re-read rows were gone a week before the sale), so being
+                                  listed is never read as sold
+  sold_in_redemption             the sale is on record (``sale_confirmed``) and today is within
+                                  12 months of it
   flc_held                       a sale date is known, the FLC is confirmed the buyer, and
                                   today is within 12 months of the sale (same redemption rule)
   past_redemption_unknown_sale_result
@@ -96,12 +103,18 @@ def classify(
     today: Optional[date] = None,
     sale_date: Optional[date] = None,
     flc_held: bool = False,
+    sale_confirmed: bool = False,
 ) -> SCTaxStage:
     """Classify one SC tax row into its stage. ``tax_year`` is the levy year the bill is for
     (``Year``/``LevyYear`` in the Avalon SC proxy shape); ``sale_date`` is the county's own
     confirmed auction date for this parcel, when a reader has one (None otherwise -- never
     guessed); ``flc_held`` is True only when the row itself names the Forfeited Land
-    Commission as the buyer (e.g. Dorchester's ``FLCAcctsDelq == 'Y'``).
+    Commission as the buyer (e.g. Dorchester's ``FLCAcctsDelq == 'Y'``); ``sale_confirmed``
+    is True only when a record says the parcel actually sold on ``sale_date`` (a results
+    list, a bidder, a recorded tax-sale receipt). A row that is merely on the county's sale
+    list is not that: without it the stage is ``sale_scheduled`` before the date and
+    ``on_sale_list_result_unknown`` after it, and no redemption deadline is stated, since
+    redemption runs only from a sale that happened.
     """
     today = today or date.today()
 
@@ -110,6 +123,9 @@ def classify(
     if sale_date is not None:
         redemption_deadline = sale_date + relativedelta(months=REDEMPTION_MONTHS)
         tax_deed_expected = redemption_deadline + relativedelta(days=30)
+        if not (flc_held or sale_confirmed) and today <= redemption_deadline:
+            stage = "sale_scheduled" if today < sale_date else "on_sale_list_result_unknown"
+            return SCTaxStage(stage, tax_delinquent_from, None, None)
         if flc_held:
             stage = "flc_held"
         elif today <= redemption_deadline:
