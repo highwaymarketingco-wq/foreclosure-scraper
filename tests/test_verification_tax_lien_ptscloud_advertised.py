@@ -82,12 +82,37 @@ def test_two_parcels_of_the_owner_with_that_amount_are_ambiguous():
     assert res.evidence["advertised_matches"] == 2
 
 
-def test_a_full_page_is_never_accepted_with_or_without_a_hit():
-    filler = [bill(str(50000 + i), 2019, 10.0 + i, 0, "MARSH, OTHER PERSON") for i in range(100)]
-    assert run(row(), served(filler, total=319)).evidence["reason"] == "owner_lookup_truncated"
-    full = (MINE + filler)[:100]
-    res = run(row(), served(full, total=319, parcel_results=MINE))
+def paged(pages, parcel_results=None, parcel="4030"):
+    out = {}
+    for i, res in enumerate(pages):
+        out[url("MARSH DELIA").replace("pageIndex=0&", f"pageIndex={i}&")] = json.dumps({"totalCount": 999, "results": res})
+    if parcel_results is not None:
+        out[url(parcel)] = json.dumps({"totalCount": len(parcel_results), "results": parcel_results})
+    return ReplayFetcher(out)
+
+
+def filler(n, start=50000):
+    return [bill(str(start + i), 2019, 10.0 + i, 0, "MARSH, OTHER PERSON") for i in range(n)]
+
+
+def test_a_full_page_reads_the_following_pages():
+    # the hit is on the second page; the third is short, so the answer is complete
+    f = paged([filler(100), filler(97, 60000) + MINE, filler(5, 70000)][:2] + [[]], parcel_results=MINE)
+    res = run(row(), f)
+    assert res.verdict == "confirmed" and res.evidence["tax_parcel"] == "4030" and res.evidence["advertised_pages"] == 3
+    assert len(set(f.asked)) == 4
+    # a second parcel with the owner's amount on a later page makes it ambiguous, not confirmed
+    twin = [bill("7777", 2025, 1001.93, 1001.93, "MARSH, DELIA QUINCE")]
+    res = run(row(), paged([(MINE + filler(100))[:100], twin + filler(3)], parcel_results=MINE))
+    assert res.verdict == "unconfirmed" and res.evidence["reason"] == "owner_lookup_ambiguous"
+
+
+def test_still_full_after_the_last_page_is_cut_off_with_or_without_a_hit():
+    pages = [(MINE + filler(100, 1000 * (i + 1)))[:100] for i in range(p.OWNER_SEARCH_MAX_PAGES)]
+    f = paged(pages, parcel_results=MINE)
+    res = run(row(), f)
     assert res.verdict == "unconfirmed" and res.evidence["reason"] == "owner_lookup_truncated"
+    assert len(set(f.asked)) == p.OWNER_SEARCH_MAX_PAGES
 
 
 def test_a_total_above_a_short_page_is_not_a_cut_off_answer():

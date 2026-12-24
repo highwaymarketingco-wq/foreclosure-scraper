@@ -229,6 +229,9 @@ def parcel_candidates(row: Any, tenant: str, blk: Optional[dict]) -> list[tuple[
 
 #: pageSize in SEARCH_URL: an answer with this many results may be cut off
 SEARCH_PAGE_SIZE = 100
+#: pages of an owner search read before giving up (6 pages = 600 bills)
+OWNER_SEARCH_MAX_PAGES = 6
+assert "pageIndex=0&" in SEARCH_URL
 assert f"pageSize={SEARCH_PAGE_SIZE}&" in SEARCH_URL
 
 #: raw blocks of a published delinquent-tax LIST (a newspaper advertisement under G.S. 105-369):
@@ -485,7 +488,7 @@ _KEYS = ("reason", "url", "page_url", "tenant", "claim_county_differs", "tax_par
          "followed_because", "address_owner_match", "history_from_levy", "history_bills_read",
          "history_complete", "late_levy_years", "late_payment_dates", "chronic_claim",
          "current_claim_basis", "tax_parcel_row_own", "owner_corroborated_by",
-         "advertised_year", "advertised_matches")
+         "advertised_year", "advertised_matches", "advertised_pages")
 
 
 def public_evidence(ev: dict) -> dict:
@@ -526,24 +529,32 @@ async def verify(row: dict, client, *, today: Optional[date] = None) -> Verifica
         if len(q) < 3:
             return _res("unconfirmed", dict(ev, reason="parcel_unresolvable"))
         url = SEARCH_URL.format(q=quote(q, safe=""), tenant=quote(tenant))
-        try:
-            # health=False: a failed name search is not held against the tenant, and its error
-            # text (which can quote the URL, name included) is never kept for later rows
-            payload = await _get_json(client, url, tenant, health=False)
-        except TenantDown:
-            return _res("unconfirmed", dict(ev, reason="tenant_unhealthy"))
-        except Exception as exc:  # noqa: BLE001
-            return _res("unconfirmed", dict(ev, reason="fetch_failed", error=type(exc).__name__))
-        if not isinstance(payload, dict) or not isinstance(payload.get("results"), list):
-            return _res("unconfirmed", dict(ev, reason="unreadable_answer"))
-        hits = advertised_parcels(payload, owner, year, amounts)
+        results: list = []
+        for page in range(OWNER_SEARCH_MAX_PAGES):
+            try:
+                # health=False: a failed name search is not held against the tenant, and its error
+                # text (which can quote the URL, name included) is never kept for later rows
+                payload = await _get_json(client, url.replace("pageIndex=0&", f"pageIndex={page}&"),
+                                          tenant, health=False)
+            except TenantDown:
+                return _res("unconfirmed", dict(ev, reason="tenant_unhealthy"))
+            except Exception as exc:  # noqa: BLE001
+                return _res("unconfirmed", dict(ev, reason="fetch_failed", error=type(exc).__name__))
+            if not isinstance(payload, dict) or not isinstance(payload.get("results"), list):
+                return _res("unconfirmed", dict(ev, reason="unreadable_answer"))
+            results += payload["results"]
+            # A full page: more may follow, so the next page is read (the page length decides,
+            # not totalCount: measured on Hyde 2026-12-24, totalCount ran 1 to 6 above what came
+            # back while the next page was empty, 27 / 26 / 0, and 319 / 100 / 100 when cut off).
+            if len(payload["results"]) < SEARCH_PAGE_SIZE:
+                break
+        else:
+            # still full after the last page read: one hit would not show it is the only one
+            return _res("unconfirmed", dict(ev, reason="owner_lookup_truncated",
+                                            advertised_pages=OWNER_SEARCH_MAX_PAGES))
+        ev["advertised_pages"] = page + 1
+        hits = advertised_parcels({"results": results}, owner, year, amounts)
         ev["advertised_matches"] = len(hits)
-        if len(payload["results"]) >= SEARCH_PAGE_SIZE:
-            # a full page: only part of the answer came back, so one hit here does not show it
-            # is the only one. The page length decides, not totalCount: measured on Hyde
-            # 2026-12-24, totalCount ran 1 to 6 above what came back while the next page was
-            # empty (27 / 26 / 0, 58 / 52 / 0), and 319 / 100 / 100 when really cut off.
-            return _res("unconfirmed", dict(ev, reason="owner_lookup_truncated"))
         if len(hits) != 1:
             return _res("unconfirmed", dict(ev, reason="owner_lookup_ambiguous" if hits else "owner_lookup_no_match"))
         found_by_owner = hits[0]
