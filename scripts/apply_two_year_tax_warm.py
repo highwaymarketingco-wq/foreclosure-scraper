@@ -108,10 +108,19 @@ def main(argv=None) -> int:
             u = json.loads(line)
             r = ro.execute("select dedupe_key, doc from listings where id=?", (u["id"],)).fetchone()
             if not r or r[0] != u["key"]:
-                n["left: row not here or its key differs"] += 1
+                n["left: " + ("row not on this board" if not r else "its key differs here")] += 1
                 continue
             raw = json.loads(r[1]).get("raw") or {}
             new = {STACK: u[STACK]}
+            if u.get(EXCLUDED) and "tier_floor_withheld" not in u[STACK]:
+                new = {}            # a removed row that was not rescored: its mark only, its stack stays
+            rank = {"COLD": 0, "WARM": 1, "HOT": 2}
+            was = (raw.get(STACK) or {}).get("tier")
+            if STACK in new and rank.get(was, 0) > rank.get(new[STACK].get("tier"), 0):
+                # this board already shows the row higher, for reasons of its own: the import
+                # is there to carry the floor over, not to lower anything
+                new = {}
+                n[f"tier kept: this board has {was}, exported {u[STACK].get('tier')}"] += 1
             for k in (STAMP, EXCLUDED):
                 if u.get(k):
                     new[k] = u[k]
@@ -122,7 +131,8 @@ def main(argv=None) -> int:
             plan[u["id"]] = {"_expect_key": u["key"], "raw": new}
             undo.append({"id": u["id"], "key": u["key"], "before": {k: raw[k] for k in new if k in raw},
                          "after": new})
-            n[f"to write: tier {(raw.get(STACK) or {}).get('tier') or '-'} -> {u[STACK].get('tier')}"] += 1
+            n[f"to write: tier {(raw.get(STACK) or {}).get('tier') or '-'} -> "
+              f"{new[STACK].get('tier') if STACK in new else 'unchanged (mark only)'}"] += 1
     elif args.undo:
         kind = "undo"
         for line in open(args.undo):
