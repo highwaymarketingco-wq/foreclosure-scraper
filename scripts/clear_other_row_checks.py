@@ -18,6 +18,9 @@ Two defects, found 2026-12-24:
                  whichever parcel came first when several answer one id. v2 fixes all three. These
                  entries are wrong for every row, so the ledger step supersedes them.
 
+  other_comp_set a comps verdict on a row whose comps are a different set (ledger keyed by property;
+                 apply.py now compares the set). Badge only. The ledger entries stay.
+
   --ledger [--apply]   elderly_disabled ledger: other_owner entries, latest -> superseded (kept)
   (default) [--apply]  the board, by row id, undo first: the record leaves raw['verification'] and
                        raw['check_cleared'][signal] says what was taken. No score is written.
@@ -44,12 +47,14 @@ from foreclosure_scraper.board_db import DELETE_RAW_FIELD  # noqa: E402
 NAME = "elderly_disabled_sc_homestead"
 SIGNAL = "elderly_disabled"
 SIGNALS = ("code_enforcement", "elderly_disabled")
+COMPS = "comps"            # its records are compared by comp set (apply.answers_row), not by address
 NOTE = "check_cleared"
 WHY = "the parcel the check found belongs to another owner, so its missing flag says nothing about this row"
 WHY_ADDRESS = "the answer was checked for another address that shares this row's parcel id"
 WHYS = {"other_owner": WHY, "other_address": WHY_ADDRESS,
         "placeholder_parcel": "the row's parcel id is a placeholder ('0'), so the check read some other parcel",
-        "several_parcels_one_id": "several parcels answer this parcel id and the check read whichever came first"}
+        "several_parcels_one_id": "several parcels answer this parcel id and the check read whichever came first",
+        "other_comp_set": "the verdict is about a comp set this row does not hold"}
 TOUCHED = ("verification", NOTE)
 
 
@@ -98,8 +103,10 @@ def other_address(leds, c, L, d, rec) -> bool:
 
 
 def plan_board(ro, leds, c, L):
+    from foreclosure_scraper.verification import apply as A
+    meta = A._verifier_meta()
     q = ("select id, dedupe_key, doc from listings where "
-         + " or ".join(f"json_extract(doc,'$.raw.verification') like '%\"{s}\"%'" for s in SIGNALS))
+         + " or ".join(f"json_extract(doc,'$.raw.verification') like '%\"{s}\"%'" for s in (*SIGNALS, COMPS)))
     for i, key, doc in ro.execute(q):
         d = json.loads(doc)
         recs = (d.get("raw") or {}).get("verification")
@@ -107,6 +114,8 @@ def plan_board(ro, leds, c, L):
             continue
         bad = [(r, wrong(r) or "other_address") for r in recs
                if wrong(r) or other_address(leds, c, L, d, r)]
+        bad += [(r, "other_comp_set") for r in recs
+                if isinstance(r, dict) and r.get("signal") == COMPS and not A.answers_row(d, r, meta)]
         if bad:
             yield i, key, d, recs, bad
 
@@ -179,6 +188,10 @@ def main(argv=None) -> int:
         if missing:
             print("REFUSED: this machine's ledger.py does not scope", missing, "by address; deploy it first.")
             return 2
+        from foreclosure_scraper.verification import apply as _A
+        if not hasattr(_A, "answers_row"):
+            print("REFUSED: this machine's apply.py would show another comp set's verdict again; deploy it first.")
+            return 2
         leds = {s: L.Ledger.load(s, strict=True) for s in SIGNALS}
         for i, key, d, recs, bad in plan_board(ro, leds, c, L):
             raw = d["raw"]
@@ -190,6 +203,9 @@ def main(argv=None) -> int:
                                      "reason": why, "verifier": r.get("verifier"), "verdict_was": r.get("verdict"),
                                      "checked_at": r.get("checked_at")}
                 # would this machine's ledger hand the row the same answer again?
+                if why == "other_comp_set":             # apply.answers_row keeps it off the row
+                    n[f"{r.get('verifier')} | {why} | was {r.get('verdict')}"] += 1
+                    continue
                 _, e = leds[r["signal"]].find(c.row_keys(d), address=d.get("street_address"))
                 last = (e or {}).get("latest") or {}
                 again += bool(wrong(last) or (last.get("checked_at") == r.get("checked_at")

@@ -133,3 +133,24 @@ def test_ledger_file_is_plain_json(tmp_path):
     _ledger(tmp_path, "tax_lien", [(li, "confirmed", "tax_lien_buncombe")])
     data = json.loads((tmp_path / "tax_lien.json").read_text())
     assert data["counts"]["confirmed"] == 1
+
+
+def test_a_comps_verdict_is_not_shown_on_a_row_holding_another_comp_set(tmp_path):
+    """2026-12-24: the comps ledger is keyed by property; 4,264 rows showed the verdict of a comp
+    set they do not hold (312 of them another row's)."""
+    from foreclosure_scraper.verification.verifiers import comps_buncombe as cb
+    set_a = [{"address": "1 A St", "sold_price": 100000, "sold_date": "2026-05-01"}]
+    set_b = [{"address": "2 B St", "sold_price": 200000, "sold_date": "2026-06-01"}]
+    a, b, bare = _li(raw={"comps": set_a}), _li(raw={"comps": set_b}), _li()
+    led = L.Ledger(cb.SIGNAL)
+    led.record(a, core.result(cb.SIGNAL, "confirmed", {"comp_set_id": cb.comp_set_id(set_a)}, source="s",
+                              version=cb.VERSION, verifier="comps_buncombe", now=T0), ttl_days=30, now=T0)
+    led.save(tmp_path / f"{cb.SIGNAL}.json")
+    stale_copy = {"signal": cb.SIGNAL, "verdict": "confirmed", "verifier": "comps_buncombe",
+                  "evidence": {"comp_set_id": cb.comp_set_id(set_a)}}
+    b.raw["verification"] = [stale_copy, {"signal": "tax_lien", "verdict": "confirmed"}]
+    out = A.apply_verification([a, b, bare], tmp_path, now=T0)
+    assert [r["signal"] for r in a.raw["verification"]] == [cb.SIGNAL]
+    assert [r["signal"] for r in b.raw["verification"]] == ["tax_lien"]      # the other set's verdict is gone
+    assert [r["signal"] for r in bare.raw["verification"]] == [cb.SIGNAL]    # comps not loaded: cannot compare
+    assert out["dropped_other_comp_set"] == 1

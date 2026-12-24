@@ -88,6 +88,24 @@ def attachable(entry: dict, meta: Optional[dict] = None) -> Optional[dict]:
     return rec
 
 
+def answers_row(li: Any, rec: dict, meta: Optional[dict] = None) -> bool:
+    """False when the record is provably about something the row does not hold. Today: a comps
+    verdict (evidence comp_set_id) on a row whose own comps are a DIFFERENT set (2026-12-24:
+    the comps ledger is keyed by property, and 4,264 rows showed the verdict of another comp set,
+    312 of them another row's). A row whose comps are not loaded here cannot be compared and
+    keeps the record."""
+    cs = (rec.get("evidence") or {}).get("comp_set_id") if isinstance(rec.get("evidence"), dict) else None
+    mod = getattr((meta or {}).get(rec.get("verifier") or ""), "module", None)
+    ident, comps_of = getattr(mod, "comp_set_id", None), getattr(mod, "comps_of", None)
+    if not cs or not callable(ident) or not callable(comps_of):
+        return True
+    try:
+        comps = comps_of(li)
+        return not comps or ident(comps) == cs
+    except Exception:  # noqa: BLE001 - an odd row keeps what it has
+        return True
+
+
 def apply_verification(listings: Iterable, directory: Optional[Path] = None,
                        now: Optional[datetime] = None) -> dict:
     d = Path(directory or ledger_dir())
@@ -124,14 +142,18 @@ def apply_verification(listings: Iterable, directory: Optional[Path] = None,
                     if entry is None:
                         continue
                     rec = attachable(entry, meta)
-                    if rec is not None:
+                    if rec is not None and answers_row(li, rec, meta):
                         found[sig] = rec
-                if not found:
-                    continue
                 raw = li.raw if isinstance(getattr(li, "raw", None), dict) else None
+                had = records_of(raw) if raw is not None else []
+                other = [r for r in had if r.get("signal") not in found and not answers_row(li, r, meta)]
+                if other:                               # a stored verdict of another comp set
+                    counts["dropped_other_comp_set"] = counts.get("dropped_other_comp_set", 0) + len(other)
+                if not found and not other:
+                    continue
                 if raw is None:
                     li.raw = raw = {}
-                keep = [r for r in records_of(raw) if r.get("signal") not in found]
+                keep = [r for r in had if r.get("signal") not in found and not any(r is o for o in other)]
                 raw["verification"] = sorted(keep + list(found.values()),
                                              key=lambda r: str(r.get("signal")))
                 counts["rows"] += 1
