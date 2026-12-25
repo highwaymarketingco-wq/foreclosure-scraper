@@ -1,5 +1,5 @@
 {
-  "run_time": "2026-12-25T12:10:51.335660Z",
+  "run_time": "2026-12-25T14:19:28.469191Z",
   "total": 1023283,
   "by_source": {
     "national.auction_bank_reo": 3,
@@ -989,24 +989,24 @@
         "start": 416000,
         "end": 424000,
         "records": 8000,
-        "bytes": 3237031,
-        "sha256": "68c10ce5bd70ff40beed8243a5ceb70507d85a5369df4688825de515a2e70a0a"
+        "bytes": 3247399,
+        "sha256": "a528607f1d396187d66bd6fa75083a749bd32d1eb0129b521ff29929c833f68c"
       },
       {
         "name": "listings_part_053.json.gz",
         "start": 424000,
         "end": 432000,
         "records": 8000,
-        "bytes": 2921221,
-        "sha256": "8725c7097b987a3fbf22ec9077abc2db5a45d1e47e47551b0ee1e8ad653dc793"
+        "bytes": 2962865,
+        "sha256": "f31ae25eb571035daf9df113c3652fb10c630f9afb827f467118a67ce0f67014"
       },
       {
         "name": "listings_part_054.json.gz",
         "start": 432000,
         "end": 440000,
         "records": 8000,
-        "bytes": 2674188,
-        "sha256": "45a7c0ee520d1474b798df87f46a290a33b43bdd41671fb9167c21474d8a70b7"
+        "bytes": 2694239,
+        "sha256": "959276bdf005b7155cb7105abd2038b8a90420e01bbb5a71ed325d8e2da9243b"
       },
       {
         "name": "listings_part_055.json.gz",
@@ -1037,8 +1037,8 @@
         "start": 464000,
         "end": 472000,
         "records": 8000,
-        "bytes": 2752822,
-        "sha256": "b4dd801cbcb8b21bdf2d38ded4116e319743ec0b8f1e389cb7f0fcbf814e6dc0"
+        "bytes": 2753011,
+        "sha256": "424f51952584ed7450eb8fb0f95fb8268adaf6af18be42aa88db5e372bd94275"
       },
       {
         "name": "listings_part_059.json.gz",
@@ -1109,8 +1109,8 @@
         "start": 536000,
         "end": 544000,
         "records": 8000,
-        "bytes": 3040923,
-        "sha256": "7ec4c100aef4d5403ef67838a76c85fb9303987617ce87f0bf987a6e98accd84"
+        "bytes": 3041082,
+        "sha256": "6c15488e0cda1d5689f3d9c8ae7a8354c299171b033ba1ca2a202426273a44d6"
       },
       {
         "name": "listings_part_068.json.gz",
@@ -1285,8 +1285,8 @@
         "start": 712000,
         "end": 720000,
         "records": 8000,
-        "bytes": 8771085,
-        "sha256": "1897a794cb5c3b487e6205c6f15751350b829e74567d940fad38a5a38d14def1"
+        "bytes": 8771302,
+        "sha256": "4734a6ff17799d38b299c12bc82acf4c1570609b42b9232cc7fc9772148d82f5"
       },
       {
         "name": "listings_part_090.json.gz",
@@ -1525,16 +1525,16 @@
         "start": 952000,
         "end": 960000,
         "records": 8000,
-        "bytes": 2237514,
-        "sha256": "3ff9261a889c6b94a7ad3c4913547df2c648797815b7f5cfd44c00846f040c37"
+        "bytes": 2237532,
+        "sha256": "6df44326fcff31811893eacf3da92094a6c629411a4ddeefc7648a3f996530c3"
       },
       {
         "name": "listings_part_120.json.gz",
         "start": 960000,
         "end": 968000,
         "records": 8000,
-        "bytes": 2988378,
-        "sha256": "f92a1c1d09cce503d1013e62377e97adcb6e6e5e103979e409f81fe7a0bd0044"
+        "bytes": 2988435,
+        "sha256": "47d276079212abac3b501d48d68477a34e050c3db50c04f6b788a8cb1be34c24"
       },
       {
         "name": "listings_part_121.json.gz",
@@ -1589,8 +1589,8 @@
         "start": 1016000,
         "end": 1023283,
         "records": 7283,
-        "bytes": 3622524,
-        "sha256": "795f31d7f46c2a1bcbfd0c36d9a10c94cfb47de21ab7baa9a81ed01e744b2c52"
+        "bytes": 3624071,
+        "sha256": "cfe84f2c908a4ed8bb504df36ce2e3c2f42cd5d6ed563c27f6c2aac5a11108c7"
       }
     ]
   },
@@ -1605,7 +1605,7 @@
     "regressions"
   ],
   "health_as_of": "2026-10-16T20:24:46.640274Z",
-  "health_age_hours": 1671.77,
+  "health_age_hours": 1673.91,
   "health_stale": true,
   "source_last_success": {
     "city_websites.charlotte_open_data": "2026-10-16T20:24:46.640274Z",
