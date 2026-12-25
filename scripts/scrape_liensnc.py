@@ -20,8 +20,8 @@ from datetime import date, datetime, timedelta
 from collections import Counter
 from pathlib import Path
 
-LIENSNC_USER = os.environ.get("LIENSNC_USER", "cashhigh")
-LIENSNC_PASS = os.environ.get("LIENSNC_PASS", "!F8Bb8i8am$NtiZ")
+LIENSNC_USER = os.environ.get("LIENSNC_USER", "")
+LIENSNC_PASS = os.environ.get("LIENSNC_PASS", "")
 
 OUTPUT_FILE = "/tmp/liensnc_results.json"
 CHECKPOINT_FILE = "/tmp/liensnc_checkpoint.json"
