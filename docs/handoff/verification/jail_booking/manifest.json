@@ -8,46 +8,43 @@
   "unconfirmed": 405,
   "wall": 0
  },
- "generated_at": "2026-12-25T08:10:22Z",
+ "generated_at": "2026-12-25T08:55:28Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-25T08:10:21Z",
+  "at": "2026-12-25T08:55:28Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
   "per_verifier_rows": null,
   "recheck_only": false,
   "requests": {
-   "errors": {
-    "portal-nc.tylertech.cloud": 12
-   },
+   "errors": {},
    "requests": {
-    "devsvcs.gastonianc.gov": 403,
-    "gis.buncombecounty.org": 6,
-    "gis.charlottenc.gov": 416,
-    "gis.gastoncountync.gov": 201,
-    "gis.lincolncountync.gov": 1,
-    "gis.transylvaniacounty.org": 10,
-    "maps.spartanburgcounty.org": 69,
-    "portal-nc.tylertech.cloud": 517,
-    "rockhillgis.cityofrockhill.com": 6,
-    "services1.arcgis.com": 47,
-    "services3.arcgis.com": 3,
-    "services9.arcgis.com": 5,
+    "devsvcs.gastonianc.gov": 20,
+    "gis.buncombecounty.org": 4,
+    "gis.gastoncountync.gov": 59,
+    "gis.transylvaniacounty.org": 40,
+    "portal-nc.tylertech.cloud": 1046,
+    "roster:guilfordcountysheriff.policetocitizen.com": 1,
+    "roster:pickens-so-sc.zuercherportal.com": 1,
+    "services1.arcgis.com": 40,
     "tax.buncombenc.gov": 2,
-    "vt.ncsbe.gov": 3,
-    "webgis2.durhamnc.gov": 3,
-    "williamsburgsc.wthgis.com": 2
+    "vt.ncsbe.gov": 3
    }
   },
-  "result": {},
-  "seconds": 1270,
+  "result": {
+   "checked": 2,
+   "unconfirmed": 2
+  },
+  "seconds": 2169,
   "selection": {
-   "applies": 597,
-   "not_due_retry": 449,
-   "not_due_ttl": 148
+   "applies": 595,
+   "band_4": 2,
+   "due_ttl": 2,
+   "not_due_retry": 448,
+   "not_due_ttl": 145
   },
   "source": null,
   "tier": null
@@ -58,10 +55,10 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 2496912,
+   "bytes": 2497430,
    "file": "000.json",
    "rows": 1584,
-   "sha256": "7efb03e2eb34fe6c536821dc75436e606ecc8d81c2dbb3e92b21edecbb34d361"
+   "sha256": "f1afdd899619cf25fedaad28e09447de40447d8f80b4d19a64f7e6947ea00e24"
   }
  ],
  "signal": "jail_booking",

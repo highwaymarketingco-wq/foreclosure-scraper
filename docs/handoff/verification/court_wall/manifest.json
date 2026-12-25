@@ -8,42 +8,34 @@
   "unconfirmed": 0,
   "wall": 16081
  },
- "generated_at": "2026-12-25T08:10:12Z",
+ "generated_at": "2026-12-25T08:55:18Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-25T08:10:11Z",
+  "at": "2026-12-25T08:55:18Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
   "per_verifier_rows": null,
   "recheck_only": false,
   "requests": {
-   "errors": {
-    "portal-nc.tylertech.cloud": 12
-   },
+   "errors": {},
    "requests": {
-    "devsvcs.gastonianc.gov": 403,
-    "gis.buncombecounty.org": 6,
-    "gis.charlottenc.gov": 416,
-    "gis.gastoncountync.gov": 201,
-    "gis.lincolncountync.gov": 1,
-    "gis.transylvaniacounty.org": 10,
-    "maps.spartanburgcounty.org": 69,
-    "portal-nc.tylertech.cloud": 517,
-    "rockhillgis.cityofrockhill.com": 6,
-    "services1.arcgis.com": 47,
-    "services3.arcgis.com": 3,
-    "services9.arcgis.com": 5,
+    "devsvcs.gastonianc.gov": 20,
+    "gis.buncombecounty.org": 4,
+    "gis.gastoncountync.gov": 59,
+    "gis.transylvaniacounty.org": 40,
+    "portal-nc.tylertech.cloud": 1046,
+    "roster:guilfordcountysheriff.policetocitizen.com": 1,
+    "roster:pickens-so-sc.zuercherportal.com": 1,
+    "services1.arcgis.com": 40,
     "tax.buncombenc.gov": 2,
-    "vt.ncsbe.gov": 3,
-    "webgis2.durhamnc.gov": 3,
-    "williamsburgsc.wthgis.com": 2
+    "vt.ncsbe.gov": 3
    }
   },
   "result": {},
-  "seconds": 1270,
+  "seconds": 2169,
   "selection": {
    "applies": 9618,
    "not_due_ttl": 9618
