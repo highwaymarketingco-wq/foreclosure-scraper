@@ -760,6 +760,19 @@ def county_name(li: Any) -> str:
     return c.split(",")[0].strip()
 
 
+def fill_was_dropped(li: Any, block: Any) -> bool:
+    """The screen says the layer HAD the value (or the acreage) and the row still has none: the
+    figure was found and not saved. Until 2026-12-25 the board-wide driver left value and acreage
+    out of its patch while still saving the stamp, so such a row is due again now, not in
+    RECHECK_DAYS. (A row that already had its figure when screened also reads "found"; it is not
+    missing anything, so it does not match.)"""
+    if not isinstance(block, dict) or not block.get("found"):
+        return False
+    no_value = not (getattr(li, "assessed_value", None) or getattr(li, "market_value", None))
+    no_acres = not (getattr(li, "acreage", None) or getattr(li, "lot_size_sqft", None))
+    return (block.get("value") == "found" and no_value) or (block.get("acres") == "found" and no_acres)
+
+
 def needs(li: Any, now: datetime) -> bool:
     """A row this module should screen: NC or SC, a usable parcel id, a county it can read, not screened
     recently, and at least one field still missing."""
@@ -767,7 +780,7 @@ def needs(li: Any, now: datetime) -> bool:
     if st not in ("NC", "SC") or not _pin_ok(getattr(li, "parcel_id", None)):
         return False
     raw = _raw(li)
-    if _recent(raw.get("gis_fill"), RECHECK_DAYS, now):
+    if _recent(raw.get("gis_fill"), RECHECK_DAYS, now) and not fill_was_dropped(li, raw.get("gis_fill")):
         return False
     co = county_name(li)
     if st == "SC" and not sc_spec(co):
