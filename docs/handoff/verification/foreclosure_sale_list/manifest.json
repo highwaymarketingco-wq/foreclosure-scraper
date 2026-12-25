@@ -8,27 +8,30 @@
   "unconfirmed": 128,
   "wall": 0
  },
- "generated_at": "2026-12-25T08:55:23Z",
+ "generated_at": "2026-12-25T09:44:39Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-25T08:55:23Z",
+  "at": "2026-12-25T09:44:39Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
   "per_verifier_rows": null,
   "recheck_only": false,
   "requests": {
-   "errors": {},
+   "errors": {
+    "portal-nc.tylertech.cloud": 6
+   },
    "requests": {
-    "devsvcs.gastonianc.gov": 20,
+    "devsvcs.gastonianc.gov": 64,
     "gis.buncombecounty.org": 4,
-    "gis.gastoncountync.gov": 59,
+    "gis.gastoncountync.gov": 71,
     "gis.transylvaniacounty.org": 40,
-    "portal-nc.tylertech.cloud": 1046,
-    "roster:guilfordcountysheriff.policetocitizen.com": 1,
-    "roster:pickens-so-sc.zuercherportal.com": 1,
+    "portal-nc.tylertech.cloud": 1092,
+    "roster:buncombecountyso.policetocitizen.com": 1,
+    "roster:inmatesinjail.yorkcountygov.com": 1,
+    "roster:www2.co.davidson.nc.us": 1,
     "services1.arcgis.com": 40,
     "tax.buncombenc.gov": 2,
     "vt.ncsbe.gov": 3
@@ -38,7 +41,7 @@
    "checked": 2,
    "unconfirmed": 2
   },
-  "seconds": 2169,
+  "seconds": 2426,
   "selection": {
    "applies": 695,
    "band_2": 2,
@@ -58,7 +61,7 @@
    "bytes": 882151,
    "file": "000.json",
    "rows": 697,
-   "sha256": "1a353e976f057d4229ce868aa9dc5c524c7d6a57775fd0f2043c1a61875802ec"
+   "sha256": "c3636c4bf43bbe23546c96ebf394b45f130c8310b4d0cf483c950022f25f4cd4"
   }
  ],
  "signal": "foreclosure_sale_list",
