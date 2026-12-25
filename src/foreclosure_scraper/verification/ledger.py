@@ -314,6 +314,7 @@ class Ledger:
         self.last_run = last_run or {}
         self.generated_at: Optional[str] = None
         self._index: Optional[dict[str, str]] = None
+        self._owners: Optional[dict[str, set[str]]] = None    # index()'s working map
         #: the shard layout's bucket count (from the manifest, or the last save)
         self.buckets: Optional[int] = None
         #: {"<signal>/<file>": why} what a non-strict load could not read: save() refuses
@@ -711,7 +712,40 @@ class Ledger:
                 for k in {ek, *(e.get("keys") or [])}:
                     owners.setdefault(k, set()).add(ek)
             self._index = {k: next(iter(v)) for k, v in owners.items() if len(v) == 1}
+            self._owners = owners
         return self._index
+
+    def _reindex(self, was: list[tuple[str, set]], ek: str, entry: dict) -> None:
+        """Bring index() up to date after record() changed ONE entry, instead of throwing the
+        index away. `was` is what the touched entries claimed before (entry key, its keys); the
+        entry now sits under `ek`. record() used to set self._index = None, so the next record()
+        rebuilt the index over the whole ledger: 0.4 to 1.4 s per recorded row on the 149,000-row
+        tax ledger, on the sweep's event loop, which pinned it at 100% CPU and timed out
+        healthy hosts' connections once a round checked thousands of rows (VM1, 2026-12-25).
+        With no index built yet there is nothing to update."""
+        owners = getattr(self, "_owners", None)
+        if self._index is None or owners is None:
+            self._index = None
+            return
+        now = {ek, *(entry.get("keys") or [])}
+        touched = set(now)
+        for old_ek, claims in was:
+            touched |= claims
+            for k in claims:
+                s = owners.get(k)
+                if s is not None:
+                    s.discard(old_ek)
+        for k in now:
+            owners.setdefault(k, set()).add(ek)
+        for k in touched:
+            s = owners.get(k)
+            if not s:
+                owners.pop(k, None)
+                self._index.pop(k, None)
+            elif len(s) == 1:
+                self._index[k] = next(iter(s))
+            else:
+                self._index.pop(k, None)
 
     def find(self, keys: Iterable[str], address: Any = None
              ) -> tuple[Optional[str], Optional[dict]]:
@@ -760,15 +794,24 @@ class Ledger:
         old_key, entry = self.find(keys, address=_row_address(row))
         if entry is None and self.address_scoped and keys[0] in self.rows:
             keys = self._own_keys(keys)
+        was: list[tuple[str, set]] = []       # what the touched entry claimed before: _reindex()
+        ek = old_key
+        if entry is not None:
+            was.append((old_key, {old_key, *(entry.get("keys") or [])}))
         if entry is not None and old_key != keys[0] and keys[0] not in self.rows:
             # the row's strongest key changed (e.g. a parcel was backfilled): re-key, keep all
             self.rows[keys[0]] = self.rows.pop(old_key)
             entry = self.rows[keys[0]]
+            ek = keys[0]
         elif entry is None:
-            entry = self.rows.setdefault(keys[0], {})
-        self._index = None
+            ek = keys[0]
+            held = self.rows.get(ek)
+            if held is not None:
+                was.append((ek, {ek, *(held.get("keys") or [])}))
+            entry = self.rows.setdefault(ek, {})
         entry["keys"] = sorted(set(entry.get("keys") or []) | set(keys),
                                key=lambda k: (keys.index(k) if k in keys else 99, k))
+        self._reindex(was, ek, entry)
         case = split_key(keys[0])[0]
         if case:
             entry["case"] = case
