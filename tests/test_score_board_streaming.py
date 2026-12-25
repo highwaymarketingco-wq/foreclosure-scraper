@@ -276,3 +276,10 @@ def test_heir_estate_parcels_are_left_out_unless_included():
     assert sbs.excluded_sources(exclude=["x"]) == frozenset({heir, "x"})
     assert sbs.excluded_sources(include=[heir]) == frozenset()
     assert sbs.excluded_sources(exclude=[heir], include=[heir]) == frozenset({heir})    # an explicit exclude wins
+
+
+def test_held_row_ids_leave_their_whole_parcel_out():
+    groups = [[1, 2], [3], [4, 5, 6]]
+    kept, n = sbs.drop_held(groups, [2, 9])
+    assert kept == [[3], [4, 5, 6]] and n == 2
+    assert sbs.drop_held(groups, []) == (groups, 0)

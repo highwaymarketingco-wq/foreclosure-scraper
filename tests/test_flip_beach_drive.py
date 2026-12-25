@@ -52,7 +52,8 @@ CHARLESTON_BATTERY = (32.7706, -79.9343)        # Charleston   123 / 8571   (har
 MANTEO = (35.9080, -75.6680)                    # Dare        1486 / 6882   (Roanoke Sound shore)
 MOREHEAD_CITY = (34.7237, -76.7260)             # Carteret     237 / 3699   (Newport River / Bogue Sound)
 RAVENEL_INLAND = (32.785, -80.236)              # Charleston  17211 / 25248
-SURFSIDE_BEACH = (33.6060, -78.9670)            # Horry         224 / 366   (Horry is excluded by the owner)
+SURFSIDE_BEACH = (33.6060, -78.9670)            # Horry         224 / 366
+CONWAY_INLAND = (33.836, -79.048)               # Horry        about 20 km inland
 
 FLIPS = [ListingType.FORECLOSURE_SALE, ListingType.AUCTION, ListingType.SHERIFF_SALE,
          ListingType.HOA_SALE, ListingType.REO]
@@ -255,10 +256,27 @@ def test_bad_coordinates_are_unmeasurable_not_a_crash():
 
 # ---- the owner's other exclusions and the footprint are untouched ------------------------------------------
 
-def test_horry_is_still_excluded_at_the_beach():
-    li = _row(ListingType.FORECLOSURE_SALE, "Horry", "SC", SURFSIDE_BEACH)
-    assert flip_near_beach(*SURFSIDE_BEACH)[0] is True, "the point itself is on the beach"
-    assert _in_scope(li) is False, "Horry is excluded per the owner (2026-08-12), it is not a coastal county here"
+@pytest.mark.parametrize("lt", FLIPS)
+def test_horry_foreclosures_are_back_under_the_beach_drive_rule(lt):
+    """Owner, 2026-12-24: "you can include horry". Horry is a coastal county again, so a
+    foreclosure there is decided by the beach drive like any other coastal county's."""
+    from foreclosure_scraper.config import SCOPE_DENY_COUNTIES_NORMALIZED
+    from foreclosure_scraper.main import OCEANFRONT_COASTAL_COUNTIES
+    assert ("Horry", "SC") in OCEANFRONT_COASTAL_COUNTIES
+    assert ("Horry", "SC") not in SCOPE_DENY_COUNTIES_NORMALIZED
+    beach = _row(lt, "Horry", "SC", SURFSIDE_BEACH)
+    assert _in_scope(beach) is True and beach.raw.get("near_beach_drive")
+    assert _flip_outside_footprint(beach) is False and _denied_now(beach) is False
+    inland = _row(lt, "Horry", "SC", CONWAY_INLAND)
+    assert _in_scope(inland) is False and _denied_now(inland) is True
+    waiting = _row(lt, "Horry", "SC")
+    assert _in_scope(waiting) is True and waiting.raw.get("oceanfront_pending") is True
+
+
+@pytest.mark.parametrize("lt", DISTRESS)
+def test_a_horry_distress_lead_is_admitted_anywhere_in_the_county(lt):
+    assert _in_scope(_row(lt, "Horry", "SC", CONWAY_INLAND)) is True
+    assert _denied_now(_row(lt, "Horry", "SC", CONWAY_INLAND)) is False
 
 
 def test_footprint_flips_and_the_coastal_source_bypass_are_unchanged():
@@ -294,7 +312,8 @@ def test_quarantine_does_not_stamp_a_near_beach_flip_and_clears_a_stale_stamp(mo
     assert Q.flip_verdict("NC", "Pender", lt, None, *WILMINGTON_OLEANDER, {}) == "leak"
     assert Q.flip_verdict("NC", "Pender", lt) == "leak", "no point: nothing to measure"
     assert Q.flip_verdict("NC", "Pender", lt, None, *TOPSAIL_BLOCKS_BACK, {"geo_imprecise": "centroid_snap"}) == "leak"
-    assert Q.flip_verdict("SC", "Horry", lt, None, *SURFSIDE_BEACH, {}) == "leak"
+    assert Q.flip_verdict("SC", "Horry", lt, None, *SURFSIDE_BEACH, {}) == "near_beach"
+    assert Q.flip_verdict("SC", "Horry", lt, None, *CONWAY_INLAND, {}) == "leak"
     rows = [_row(lt, "Pender", "NC", TOPSAIL_BLOCKS_BACK, raw={"scope": Q.STAMP}),
             _row(lt, "Pender", "NC", WILMINGTON_OLEANDER, raw={}),
             _row(ListingType.TAX_LIEN, "Pender", "NC", WILMINGTON_OLEANDER, raw={})]

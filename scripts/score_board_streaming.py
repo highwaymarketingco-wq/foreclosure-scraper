@@ -292,6 +292,17 @@ def excluded_sources(exclude=(), include=()) -> frozenset:
     return frozenset(set(DEFAULT_EXCLUDED_SOURCES) - set(include)) | frozenset(exclude)
 
 
+def drop_held(groups, hold_ids):
+    """(groups without any parcel group that holds a held row id, rows left out). A held row is
+    left with its whole parcel, as a left-out source is: scoring its parcel-mates without it
+    would score them on a different parcel than the one stored."""
+    hold = set(hold_ids)
+    if not hold:
+        return groups, 0
+    kept = [g for g in groups if hold.isdisjoint(g)]
+    return kept, sum(len(g) for g in groups) - sum(len(g) for g in kept)
+
+
 def plan(conn, min_addresses: int = 4, exclude_sources=(), skip_scored_on: str | None = None):
     """(groups: list of id lists, key_of: id -> dedupe key, rows_per_key, suspicious keys).
     skip_scored_on: leave out every group whose rows all carry this scored-on date (a resumed
@@ -436,6 +447,7 @@ def main(argv=None) -> int:
     ap.add_argument("--exclude-source", action="append", default=[], help="leave rows of this source out (repeatable)")
     ap.add_argument("--include-source", action="append", default=[],
                     help="score a source that is left out by default (" + ", ".join(DEFAULT_EXCLUDED_SOURCES) + "); repeatable")
+    ap.add_argument("--hold-ids", default="", help="JSON list of row ids to leave out, each with the other rows on its parcel")
     args = ap.parse_args(argv)
     # The ledger is named explicitly, never found relative to the scorer's own code: on
     # 2026-12-23 a run from a git worktree read that worktree's 2-day-old copy and gave 713
@@ -471,6 +483,10 @@ def main(argv=None) -> int:
     if left_out:
         print(f"left out by source ({', '.join(sorted(left_out))}; with the other rows on their parcels): "
               f"{plan.excluded_rows:,} rows")
+    if args.hold_ids:
+        hold_ids = [int(x) for x in json.loads(Path(args.hold_ids).read_text())]
+        groups, n_held = drop_held(groups, hold_ids)
+        print(f"left out by --hold-ids ({len(hold_ids):,} row ids; with the other rows on their parcels): {n_held:,} rows")
     total_rows = sum(len(g) for g in groups)
     t_plan = time.time() - t0
     print(f"plan: {total_rows:,} rows in {len(groups):,} parcel groups ({sum(1 for g in groups if len(g) > 1):,} with more "

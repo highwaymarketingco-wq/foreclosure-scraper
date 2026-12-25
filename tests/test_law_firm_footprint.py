@@ -59,12 +59,12 @@ def test_coastal_counties_pass_the_gate_but_are_not_in_footprint():
         assert keep(county, state) is True
 
 
-def test_horry_is_excluded():
-    """Horry SC (Myrtle Beach) is excluded per user direction 2026-08-12 —
-    not coastal, not in footprint, and dropped by the parse-time gate."""
-    assert is_coastal("Horry", "SC") is False
+def test_horry_is_a_coastal_county_again():
+    """Horry SC (Myrtle Beach): the owner put it back in the foreclosure lane on 2026-12-24.
+    Coastal, not in the 18-county footprint, kept by the parse-time gate."""
+    assert is_coastal("Horry", "SC") is True
     assert in_footprint("Horry", "SC") is False
-    assert keep("Horry", "SC") is False
+    assert keep("Horry", "SC") is True
 
 
 def test_keep_rejects_plain_out_of_footprint_rows():

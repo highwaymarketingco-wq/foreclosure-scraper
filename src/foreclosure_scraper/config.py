@@ -179,10 +179,11 @@ SCOPE_DENY_COUNTIES: tuple[tuple[str, str], ...] = (
     # zip prefix covers Greenville too, so without explicit deny the
     # zip-fallback would re-let it in.
     ("Greenville", "SC"),
-    # 2026-08-12 — Horry SC (Myrtle Beach) excluded per user direction ("do not
-    # do myrtle beach or the county it's in"). Also removed from the oceanfront +
-    # coastal-bypass admission in main.py; this deny blocks the 295xx zip fallback.
-    ("Horry", "SC"),
+    # Horry SC (Myrtle Beach) was denied here from 2026-08-12 to 2026-12-24. The owner
+    # put it back in the foreclosure lane on 2026-12-24 ("you can include horry"): it is a
+    # coastal county again (main.OCEANFRONT_COASTAL_COUNTIES), so a foreclosure there is
+    # admitted by the beach-drive rule like Georgetown's. Distress leads were never
+    # limited by this list: every NC and SC county counts.
     # 2026-05-15 — coastal NC pruned per user direction ("anything east
     # of Charlotte should be removed"). New Hanover / Brunswick / Onslow
     # were previously in NC_COUNTIES; explicit deny ensures the 284 zip
