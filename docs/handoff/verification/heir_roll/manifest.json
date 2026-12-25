@@ -8,12 +8,12 @@
   "unconfirmed": 1476,
   "wall": 0
  },
- "generated_at": "2026-12-25T02:29:27Z",
+ "generated_at": "2026-12-25T03:31:53Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-25T02:29:19Z",
+  "at": "2026-12-25T03:31:50Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
@@ -21,54 +21,60 @@
   "recheck_only": false,
   "requests": {
    "errors": {
+    "chesterfieldsc.wthgis.com": 1,
+    "devsvcs.gastonianc.gov": 1,
     "gis.buncombecounty.org": 1,
-    "gis.charlottenc.gov": 1,
-    "gis.nhcgov.com": 2,
+    "gis.charlottenc.gov": 3,
+    "gis.nhcgov.com": 3,
     "maps.spartanburgcounty.org": 1,
-    "maps.wake.gov": 2,
-    "meckgis.mecklenburgcountync.gov": 3,
-    "portal-nc.tylertech.cloud": 4,
-    "roster:74.218.167.200": 1,
-    "services1.arcgis.com": 1,
-    "williamsburgsc.wthgis.com": 1
+    "maps.wake.gov": 3,
+    "meckgis.mecklenburgcountync.gov": 2,
+    "portal-nc.tylertech.cloud": 1,
+    "services1.arcgis.com": 1
    },
    "requests": {
-    "chesterfieldsc.wthgis.com": 449,
-    "gis.buncombecounty.org": 10,
-    "gis.charlottenc.gov": 501,
+    "chesterfieldsc.wthgis.com": 13,
+    "devsvcs.gastonianc.gov": 2,
+    "gis.buncombecounty.org": 14,
+    "gis.charlottenc.gov": 628,
     "gis.gastoncountync.gov": 60,
-    "gis.nhcgov.com": 112,
-    "maps.spartanburgcounty.org": 51,
-    "maps.wake.gov": 281,
-    "meckgis.mecklenburgcountync.gov": 349,
-    "portal-nc.tylertech.cloud": 238,
-    "roster:74.218.167.200": 1,
+    "gis.nhcgov.com": 96,
+    "maps.spartanburgcounty.org": 201,
+    "maps.wake.gov": 237,
+    "meckgis.mecklenburgcountync.gov": 307,
+    "portal-nc.tylertech.cloud": 234,
+    "rockhillgis.cityofrockhill.com": 3,
+    "roster:buncombecountyso.policetocitizen.com": 1,
+    "roster:cc.southernsoftware.com": 2,
+    "roster:cherokee-so-sc.zuercherportal.com": 1,
+    "roster:forsythsheriffnc.policetocitizen.com": 1,
+    "roster:guilfordcountysheriff.policetocitizen.com": 1,
+    "roster:p2c.lincolnsheriff.org": 1,
+    "roster:pickens-so-sc.zuercherportal.com": 1,
     "roster:tepsweb.cityofgastonia.com": 1,
-    "services.arcgis.com": 12,
-    "services1.arcgis.com": 109,
+    "roster:www2.dconc.gov": 1,
+    "services1.arcgis.com": 112,
     "tax.buncombenc.gov": 2,
-    "vt.ncsbe.gov": 3,
-    "williamsburgsc.wthgis.com": 597
+    "vt.ncsbe.gov": 3
    }
   },
   "result": {
-   "budget_stop": 1,
-   "checked": 480,
-   "confirmed": 476,
+   "checked": 5,
+   "confirmed": 3,
    "deferred": 1,
-   "unconfirmed": 4
+   "rechecked_after_deferral": 1,
+   "unconfirmed": 2
   },
-  "seconds": 5411,
+  "seconds": 3155,
   "selection": {
    "applies": 2015,
-   "band_2": 263,
-   "band_4": 220,
+   "band_4": 3,
    "band_5": 2,
-   "due_new": 263,
    "due_retry": 1,
-   "due_ttl": 221,
-   "not_due_retry": 19,
-   "not_due_ttl": 1511,
+   "due_ttl": 4,
+   "not_due_retry": 22,
+   "not_due_retry_transient": 1,
+   "not_due_ttl": 1987,
    "resting_source": 50150
   },
   "source": null,
@@ -87,24 +93,24 @@
   },
   {
    "bucket": 1,
-   "bytes": 5749201,
+   "bytes": 5749316,
    "file": "001.json",
    "rows": 5975,
-   "sha256": "bcf07c110301b070e27fdb688abc105cc469d5d5bfbc1ffe3d038b5fcc8d1654"
+   "sha256": "f88479f06e8f4c171e86281d122202493d958aa54808927497537c81e9e281aa"
   },
   {
    "bucket": 2,
-   "bytes": 5816241,
+   "bytes": 5816356,
    "file": "002.json",
    "rows": 6068,
-   "sha256": "d7227d1782663d559b5d4b3212599da4bfd06d189f8ca2b591d2c50f051b757e"
+   "sha256": "8e4d76364c06d6c9f1e97e682da57ecabc08c160ccc11f2a441c03af122f1c1e"
   },
   {
    "bucket": 3,
-   "bytes": 5716929,
+   "bytes": 5717204,
    "file": "003.json",
    "rows": 5956,
-   "sha256": "6a3e48aa0e976f6f89577063dea8b05accf9f149a8c6bd17d59e5a8e8643a45a"
+   "sha256": "015e6b32ea7896218d102614fc278cbb5b0f3ebe887a6ab7951f0b0fbc44461d"
   },
   {
    "bucket": 4,
@@ -115,10 +121,10 @@
   },
   {
    "bucket": 5,
-   "bytes": 5787988,
+   "bytes": 5788211,
    "file": "005.json",
    "rows": 6026,
-   "sha256": "eafd87a9b50c7938ccb9827f1a8431602385c6731e36cce8bde68debc2049e2f"
+   "sha256": "f99231eca17c9dc04c5943a41d9ebad4013ead38a12f0caf8285bfd97167fb70"
   },
   {
    "bucket": 6,
