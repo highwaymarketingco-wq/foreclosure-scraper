@@ -8,12 +8,12 @@
   "unconfirmed": 128,
   "wall": 0
  },
- "generated_at": "2026-12-25T13:34:06Z",
+ "generated_at": "2026-12-25T14:19:58Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-25T13:34:06Z",
+  "at": "2026-12-25T14:19:58Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
@@ -23,11 +23,16 @@
    "errors": {},
    "requests": {
     "gis.buncombecounty.org": 4,
-    "gis.lincolncountync.gov": 19,
+    "gis.gastoncountync.gov": 12,
+    "gis.lincolncountync.gov": 11,
+    "gis.transylvaniacounty.org": 2,
     "gisweb.hendersoncountync.gov": 3,
-    "portal-nc.tylertech.cloud": 997,
+    "portal-nc.tylertech.cloud": 1015,
     "roster:anderson-so-sc.zuercherportal.com": 1,
+    "roster:apps.pittcountync.gov": 1,
+    "roster:cc.southernsoftware.com": 2,
     "roster:cherokee-so-sc.zuercherportal.com": 1,
+    "roster:injail.catawbacountync.gov": 1,
     "roster:laurens-911-sc.zuercherportal.com": 1,
     "roster:oconee-so-sc.zuercherportal.com": 1,
     "roster:pickens-so-sc.zuercherportal.com": 1,
@@ -43,7 +48,7 @@
    "checked": 2,
    "unconfirmed": 2
   },
-  "seconds": 2098,
+  "seconds": 2133,
   "selection": {
    "applies": 695,
    "band_2": 2,
@@ -63,7 +68,7 @@
    "bytes": 882241,
    "file": "000.json",
    "rows": 697,
-   "sha256": "4bc659062297496768c68f4f3df44425d8636a9d9f0e90c2f1b53f9788a8334d"
+   "sha256": "6b943deec410f1da37792b3a0de4c10519ad8aa575e749cff936783c42b7e875"
   }
  ],
  "signal": "foreclosure_sale_list",

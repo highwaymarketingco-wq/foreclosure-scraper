@@ -8,12 +8,12 @@
   "unconfirmed": 405,
   "wall": 0
  },
- "generated_at": "2026-12-25T13:34:15Z",
+ "generated_at": "2026-12-25T14:20:02Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-25T13:34:15Z",
+  "at": "2026-12-25T14:20:02Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
@@ -23,11 +23,16 @@
    "errors": {},
    "requests": {
     "gis.buncombecounty.org": 4,
-    "gis.lincolncountync.gov": 19,
+    "gis.gastoncountync.gov": 12,
+    "gis.lincolncountync.gov": 11,
+    "gis.transylvaniacounty.org": 2,
     "gisweb.hendersoncountync.gov": 3,
-    "portal-nc.tylertech.cloud": 997,
+    "portal-nc.tylertech.cloud": 1015,
     "roster:anderson-so-sc.zuercherportal.com": 1,
+    "roster:apps.pittcountync.gov": 1,
+    "roster:cc.southernsoftware.com": 2,
     "roster:cherokee-so-sc.zuercherportal.com": 1,
+    "roster:injail.catawbacountync.gov": 1,
     "roster:laurens-911-sc.zuercherportal.com": 1,
     "roster:oconee-so-sc.zuercherportal.com": 1,
     "roster:pickens-so-sc.zuercherportal.com": 1,
@@ -40,19 +45,17 @@
    }
   },
   "result": {
-   "checked": 37,
-   "confirmed": 1,
-   "unconfirmed": 36
+   "checked": 42,
+   "unconfirmed": 42
   },
-  "seconds": 2098,
+  "seconds": 2133,
   "selection": {
    "applies": 597,
-   "band_4": 1,
-   "band_5": 36,
-   "due_retry": 36,
-   "due_ttl": 1,
-   "not_due_retry": 415,
-   "not_due_ttl": 145
+   "band_3": 1,
+   "band_5": 41,
+   "due_retry": 42,
+   "not_due_retry": 409,
+   "not_due_ttl": 146
   },
   "source": null,
   "tier": null
@@ -63,10 +66,10 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 2499817,
+   "bytes": 2501581,
    "file": "000.json",
    "rows": 1584,
-   "sha256": "df61e6661e1807b81d5ef036a1a0f713f03aaa82490c1edd2e75d8d30b042371"
+   "sha256": "4efdd32626b43a70b343b16cd817a22bbcfab47a3edbbc62c973eda90630afd1"
   }
  ],
  "signal": "jail_booking",
