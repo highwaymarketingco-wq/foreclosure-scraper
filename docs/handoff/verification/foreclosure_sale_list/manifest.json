@@ -8,33 +8,28 @@
   "unconfirmed": 128,
   "wall": 0
  },
- "generated_at": "2026-12-25T04:56:53Z",
+ "generated_at": "2026-12-25T05:41:42Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-25T04:56:53Z",
+  "at": "2026-12-25T05:41:42Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
   "per_verifier_rows": null,
   "recheck_only": false,
   "requests": {
-   "errors": {
-    "roster:legacyweb.randolphcountync.gov": 1
-   },
+   "errors": {},
    "requests": {
     "gis.buncombecounty.org": 4,
-    "gis.charlottenc.gov": 502,
-    "gis.gastoncountync.gov": 61,
-    "gis.nhcgov.com": 83,
-    "maps.wake.gov": 285,
-    "meckgis.mecklenburgcountync.gov": 410,
-    "portal-nc.tylertech.cloud": 496,
-    "roster:cc.southernsoftware.com": 1,
-    "roster:laurens-911-sc.zuercherportal.com": 1,
-    "roster:legacyweb.randolphcountync.gov": 1,
-    "services1.arcgis.com": 12,
+    "gis.charlottenc.gov": 1016,
+    "gis.gastoncountync.gov": 60,
+    "gis.nhcgov.com": 203,
+    "maps.wake.gov": 509,
+    "meckgis.mecklenburgcountync.gov": 630,
+    "portal-nc.tylertech.cloud": 795,
+    "services1.arcgis.com": 20,
     "tax.buncombenc.gov": 2,
     "vt.ncsbe.gov": 3
    }
@@ -43,7 +38,7 @@
    "checked": 2,
    "unconfirmed": 2
   },
-  "seconds": 1089,
+  "seconds": 2179,
   "selection": {
    "applies": 695,
    "band_2": 2,
@@ -63,7 +58,7 @@
    "bytes": 882151,
    "file": "000.json",
    "rows": 697,
-   "sha256": "e027fcaa0f21e1db959c316e9274c400c9b2e1bd013bad059026d989a4285904"
+   "sha256": "1daeefd8e8ba2034f9264813f32cf3c16ec58d1295e0b38117998c7a32f4fcd3"
   }
  ],
  "signal": "foreclosure_sale_list",
