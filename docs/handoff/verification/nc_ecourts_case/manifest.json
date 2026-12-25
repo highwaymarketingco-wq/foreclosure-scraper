@@ -1,58 +1,51 @@
 {
  "buckets": 8,
  "counts": {
-  "confirmed": 46681,
+  "confirmed": 46669,
   "refuted": 23,
   "rows": 49130,
-  "stale": 2142,
+  "stale": 2154,
   "unconfirmed": 284,
   "wall": 0
  },
- "generated_at": "2026-12-25T09:44:59Z",
+ "generated_at": "2026-12-25T10:35:51Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-25T09:44:50Z",
+  "at": "2026-12-25T10:35:43Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 2000,
   "per_verifier_rows": null,
   "recheck_only": false,
   "requests": {
-   "errors": {
-    "portal-nc.tylertech.cloud": 6
-   },
+   "errors": {},
    "requests": {
-    "devsvcs.gastonianc.gov": 64,
+    "devsvcs.gastonianc.gov": 71,
     "gis.buncombecounty.org": 4,
-    "gis.gastoncountync.gov": 71,
+    "gis.gastoncountync.gov": 65,
     "gis.transylvaniacounty.org": 40,
-    "portal-nc.tylertech.cloud": 1092,
-    "roster:buncombecountyso.policetocitizen.com": 1,
-    "roster:inmatesinjail.yorkcountygov.com": 1,
-    "roster:www2.co.davidson.nc.us": 1,
-    "services1.arcgis.com": 40,
+    "portal-nc.tylertech.cloud": 1199,
+    "services1.arcgis.com": 41,
     "tax.buncombenc.gov": 2,
     "vt.ncsbe.gov": 3
    }
   },
   "result": {
    "checked": 2000,
-   "confirmed": 1990,
-   "deferred": 6,
-   "rechecked_after_deferral": 6,
-   "stale": 10
+   "confirmed": 1988,
+   "stale": 12
   },
-  "seconds": 2426,
+  "seconds": 2486,
   "selection": {
    "applies": 49118,
-   "band_4": 12492,
-   "band_5": 1653,
+   "band_4": 10539,
+   "band_5": 1654,
    "due_retry": 273,
-   "due_ttl": 13872,
+   "due_ttl": 11920,
    "not_due_retry": 26,
-   "not_due_ttl": 34947
+   "not_due_ttl": 36899
   },
   "source": null,
   "tier": null
@@ -63,59 +56,59 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 7764340,
+   "bytes": 7794086,
    "file": "000.json",
    "rows": 6174,
-   "sha256": "4cbb187ae48a1e258badc2c249e829e27d078b937ed099a6b8f1d1d75ce1292a"
+   "sha256": "0fca4257041ec238a7bd734f83edbe0dd0a64c2aedc15bec30168f9f7e66ef74"
   },
   {
    "bucket": 1,
-   "bytes": 7581184,
+   "bytes": 7611042,
    "file": "001.json",
    "rows": 6017,
-   "sha256": "84e247a46a661ccc63dace984ec050d7d6d57015e086e707c0c683529951a134"
+   "sha256": "fcbefa3e191edd2f07e97144a4fbdc17ce2021e0c2f7b956ee15d5a674f9a3ee"
   },
   {
    "bucket": 2,
-   "bytes": 7727926,
+   "bytes": 7755722,
    "file": "002.json",
    "rows": 6143,
-   "sha256": "c59182f4d49fce8af58c199190425ed951da929dec4d193bce01ef768337d6b8"
+   "sha256": "3b7654dd7ea3df17d52903e66f50675019a5c9027ea255a700bf623f2dece250"
   },
   {
    "bucket": 3,
-   "bytes": 7592888,
+   "bytes": 7620361,
    "file": "003.json",
    "rows": 6033,
-   "sha256": "0cdd3e66e5f873a4850ebdeb0a0ba0f067ec5a0aab20d71c85dad9016f6ff236"
+   "sha256": "341f992a7dc4b11fa1c3de6bbf8d5cf9e5973515083a8263d1d87a5b757e0708"
   },
   {
    "bucket": 4,
-   "bytes": 7707568,
+   "bytes": 7733394,
    "file": "004.json",
    "rows": 6124,
-   "sha256": "692c79efd455190acb7e76375f635a2b3f45ed703ff8c223e44c544fe6cd334c"
+   "sha256": "e0433aeee06befb14c4e047b83c19b57cc6cc13ab377e3d0e6c369cff912c3ee"
   },
   {
    "bucket": 5,
-   "bytes": 7844699,
+   "bytes": 7873404,
    "file": "005.json",
    "rows": 6225,
-   "sha256": "c29a5de6a7da9a06499d712fd6ba77f876fb02d73361c00941362a2929abf8dc"
+   "sha256": "be96f0175bfee439d3d5cf73e020c2d2c319c6aac5c4d3d8c5a468aab1f6d94a"
   },
   {
    "bucket": 6,
-   "bytes": 7812985,
+   "bytes": 7840985,
    "file": "006.json",
    "rows": 6196,
-   "sha256": "c584bed75c7d537d3f2e22a6c25b4550ac1502d1081e1a078c5b66b8f77530aa"
+   "sha256": "bd97ea270aaa25c1a9fb91c88b3bd6f3d9efe9e3c268bd64f86bcfd7ab42e26c"
   },
   {
    "bucket": 7,
-   "bytes": 7828892,
+   "bytes": 7855884,
    "file": "007.json",
    "rows": 6218,
-   "sha256": "e37a1f46d5d92bef3b0e8714b36052b8b3a6c8ebd282a9da33d530f772b178f0"
+   "sha256": "b5d971c6af2a85cfc427c74a7bf684682acc3c458f5014f78971599e8d70c9d5"
   }
  ],
  "signal": "nc_ecourts_case",
