@@ -2,54 +2,62 @@
  "buckets": 4,
  "counts": {
   "confirmed": 5844,
-  "refuted": 6653,
+  "refuted": 6654,
   "rows": 18195,
   "stale": 5624,
-  "unconfirmed": 74,
+  "unconfirmed": 73,
   "wall": 0
  },
- "generated_at": "2026-12-25T14:40:28Z",
+ "generated_at": "2026-12-25T14:51:44Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-25T14:40:27Z",
+  "at": "2026-12-25T14:51:43Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 2000,
   "per_verifier_rows": null,
   "recheck_only": false,
   "requests": {
-   "errors": {
-    "roster:74.218.167.200": 1,
-    "roster:legacyweb.randolphcountync.gov": 1
-   },
+   "errors": {},
    "requests": {
     "gis.buncombecounty.org": 4,
+    "gis.charlottenc.gov": 8,
     "gis.lincolncountync.gov": 11,
     "gisweb.hendersoncountync.gov": 3,
-    "portal-nc.tylertech.cloud": 319,
-    "roster:74.218.167.200": 1,
+    "portal-nc.tylertech.cloud": 37,
     "roster:anderson-so-sc.zuercherportal.com": 1,
-    "roster:cherokee-so-sc.zuercherportal.com": 1,
+    "roster:brunswick-so-nc.zuercherportal.com": 1,
+    "roster:cc.southernsoftware.com": 4,
+    "roster:cumberlandsheriffnc.gov": 1,
+    "roster:forsythsheriffnc.policetocitizen.com": 1,
+    "roster:guilfordcountysheriff.policetocitizen.com": 1,
     "roster:injail.catawbacountync.gov": 1,
-    "roster:inmatesinjail.yorkcountygov.com": 1,
     "roster:kershaw-so-sc.zuercherportal.com": 1,
-    "roster:laurens-911-sc.zuercherportal.com": 1,
-    "roster:legacyweb.randolphcountync.gov": 1,
-    "roster:lexingtonsheriffsc.policetocitizen.com": 1,
     "roster:mecksheriffweb.mecklenburgcountync.gov": 1,
     "roster:oconee-so-sc.zuercherportal.com": 1,
+    "roster:onlineservices.cabarruscounty.us": 1,
+    "roster:p2c.lincolnsheriff.org": 1,
+    "roster:pickens-so-sc.zuercherportal.com": 1,
+    "roster:tepsweb.cityofgastonia.com": 1,
+    "roster:union-so-sc.zuercherportal.com": 1,
     "services1.arcgis.com": 40,
     "tax.buncombenc.gov": 2,
     "vt.ncsbe.gov": 3
    }
   },
-  "result": {},
-  "seconds": 689,
+  "result": {
+   "checked": 4,
+   "refuted": 1,
+   "unconfirmed": 3
+  },
+  "seconds": 156,
   "selection": {
    "applies": 11715,
-   "not_due_retry": 1745,
+   "band_5": 4,
+   "due_retry": 4,
+   "not_due_retry": 1741,
    "not_due_ttl": 9970
   },
   "source": null,
@@ -61,31 +69,31 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 4980610,
+   "bytes": 4980780,
    "file": "000.json",
    "rows": 4439,
-   "sha256": "aa012b9a31a95b44cb91c391a9e900f253b4d0ef5daa3d8b24916c9013aaf802"
+   "sha256": "95beabada8b588a9ccb1bf059f9178664da23726893bf0cd52aa113cb55e7025"
   },
   {
    "bucket": 1,
-   "bytes": 5130157,
+   "bytes": 5130327,
    "file": "001.json",
    "rows": 4572,
-   "sha256": "a9d8f32d9bc040cd7c5b30fee7fefaddb1fe9bd32ab769d7e8dd6b90f15ef527"
+   "sha256": "2955fe2e8c1c284a6e2bfb68dc1f65348f59332fcc799f5ba912943fb62a997d"
   },
   {
    "bucket": 2,
-   "bytes": 5088356,
+   "bytes": 5088526,
    "file": "002.json",
    "rows": 4526,
-   "sha256": "6a5d562f879e557fdca1e48d40d588d09d0240bcb24c460cea2f01817181fc38"
+   "sha256": "9810796958e5074a763e046a347ce34abbbbb750aab20cf89dd4459431cebae8"
   },
   {
    "bucket": 3,
-   "bytes": 5272820,
+   "bytes": 5272932,
    "file": "003.json",
    "rows": 4658,
-   "sha256": "e794e4c142c41322873b1f64a181f48af1e89e46168dfc7f09723c227bb67779"
+   "sha256": "4d06912036c1e91fb10ecaf24b7fe0c9385cfd3c055888b0124ead12785807c4"
   }
  ],
  "signal": "code_enforcement",
