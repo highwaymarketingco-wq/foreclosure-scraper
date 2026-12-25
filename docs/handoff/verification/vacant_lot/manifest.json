@@ -1,72 +1,89 @@
 {
  "buckets": 2,
  "counts": {
-  "confirmed": 16017,
-  "refuted": 143,
-  "rows": 16250,
-  "stale": 90,
+  "confirmed": 17937,
+  "refuted": 160,
+  "rows": 18250,
+  "stale": 153,
   "unconfirmed": 0,
   "wall": 0
  },
- "generated_at": "2026-12-25T05:41:56Z",
+ "generated_at": "2026-12-25T07:01:01Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-25T05:41:55Z",
+  "at": "2026-12-25T07:01:00Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 2000,
   "per_verifier_rows": null,
   "recheck_only": false,
   "requests": {
-   "errors": {},
+   "errors": {
+    "gisportal.dorchestercounty.net": 4
+   },
+   "not_sent_host_resting": {
+    "gisportal.dorchestercounty.net": 143
+   },
    "requests": {
     "gis.buncombecounty.org": 4,
-    "gis.charlottenc.gov": 1016,
-    "gis.gastoncountync.gov": 60,
-    "gis.nhcgov.com": 203,
-    "maps.wake.gov": 509,
-    "meckgis.mecklenburgcountync.gov": 630,
-    "portal-nc.tylertech.cloud": 795,
-    "services1.arcgis.com": 20,
+    "gis.charlottenc.gov": 2065,
+    "gis.gastoncountync.gov": 61,
+    "gis.lincolncountync.gov": 78,
+    "gis.morgantonnc.gov": 1,
+    "gis.nhcgov.com": 181,
+    "gisportal.dorchestercounty.net": 4,
+    "laurenscountygis.org": 10,
+    "mapping.mitchellcountync.gov": 135,
+    "maps.spartanburgcounty.org": 7,
+    "maps.wake.gov": 622,
+    "meckgis.mecklenburgcountync.gov": 746,
+    "portal-nc.tylertech.cloud": 858,
+    "roster:buncombecountyso.policetocitizen.com": 1,
+    "roster:pasquotank-911-nc.zuercherportal.com": 1,
+    "roster:wakeso.policetocitizen.com": 1,
+    "services.nconemap.gov": 15,
+    "services1.arcgis.com": 45,
+    "services6.arcgis.com": 25,
+    "services9.arcgis.com": 53,
     "tax.buncombenc.gov": 2,
     "vt.ncsbe.gov": 3
    }
   },
   "result": {
    "checked": 2000,
-   "confirmed": 1977,
-   "refuted": 20,
-   "stale": 3
+   "confirmed": 1920,
+   "refuted": 17,
+   "stale": 63
   },
-  "seconds": 2179,
+  "seconds": 4313,
   "selection": {
    "applies": 37364,
-   "band_2": 23109,
-   "due_new": 23109,
-   "not_due_ttl": 14255
+   "band_2": 21109,
+   "due_new": 21109,
+   "not_due_ttl": 16255
   },
   "source": null,
   "tier": null
  },
- "rows": 16250,
+ "rows": 18250,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 6610393,
+   "bytes": 7380147,
    "file": "000.json",
-   "rows": 8145,
-   "sha256": "4eabdff8d693de5fe8eeda5cf9610ff7ef8f52d76445918fffc67ac94a537d75"
+   "rows": 9083,
+   "sha256": "d05f2f4bf634beee8a5423493727b6cf69c592b88d802254265323f1e4af66cb"
   },
   {
    "bucket": 1,
-   "bytes": 6571945,
+   "bytes": 7445604,
    "file": "001.json",
-   "rows": 8105,
-   "sha256": "741c1c710e88ae24e2fe997a5484c76ee12aaf1f93bc5d9f0da404a22c1daf3f"
+   "rows": 9167,
+   "sha256": "98861074d8f7c9e8ba8947dab1973c5e2b2823451b1b08f29287afcda7458167"
   }
  ],
  "signal": "vacant_lot",
