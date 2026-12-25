@@ -8,12 +8,12 @@
   "unconfirmed": 1500,
   "wall": 0
  },
- "generated_at": "2026-12-25T20:33:45Z",
+ "generated_at": "2026-12-25T21:11:37Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-25T20:33:42Z",
+  "at": "2026-12-25T21:11:35Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
@@ -22,24 +22,22 @@
   "requests": {
    "errors": {},
    "requests": {
-    "gis.buncombecounty.org": 151,
-    "gis.gastoncountync.gov": 153,
-    "gis.lincolncountync.gov": 120,
-    "gis.rutherfordcountync.gov": 43,
-    "gisweb.hendersoncountync.gov": 73,
+    "devsvcs.gastonianc.gov": 84,
+    "gis.buncombecounty.org": 502,
+    "gis.gastoncountync.gov": 6,
+    "gis.rutherfordcountync.gov": 4,
+    "gisweb.hendersoncountync.gov": 26,
     "laurenscountygis.org": 3,
-    "maps.wake.gov": 1505,
-    "meckgis.mecklenburgcountync.gov": 1501,
-    "roster:apps.pittcountync.gov": 1,
-    "roster:lexingtonsheriffsc.policetocitizen.com": 1,
-    "roster:pickens-so-sc.zuercherportal.com": 1,
+    "maps.wake.gov": 881,
+    "meckgis.mecklenburgcountync.gov": 564,
+    "roster:inmatesinjail.yorkcountygov.com": 1,
     "services1.arcgis.com": 40,
     "tax.buncombenc.gov": 2,
     "vt.ncsbe.gov": 3
    }
   },
   "result": {},
-  "seconds": 3253,
+  "seconds": 1962,
   "selection": {
    "applies": 2015,
    "not_due_retry": 24,

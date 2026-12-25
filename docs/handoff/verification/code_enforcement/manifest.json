@@ -8,12 +8,12 @@
   "unconfirmed": 73,
   "wall": 0
  },
- "generated_at": "2026-12-25T20:33:11Z",
+ "generated_at": "2026-12-25T21:11:15Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-25T20:33:10Z",
+  "at": "2026-12-25T21:11:11Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 2000,
@@ -22,28 +22,34 @@
   "requests": {
    "errors": {},
    "requests": {
-    "gis.buncombecounty.org": 151,
-    "gis.gastoncountync.gov": 153,
-    "gis.lincolncountync.gov": 120,
-    "gis.rutherfordcountync.gov": 43,
-    "gisweb.hendersoncountync.gov": 73,
+    "devsvcs.gastonianc.gov": 84,
+    "gis.buncombecounty.org": 502,
+    "gis.gastoncountync.gov": 6,
+    "gis.rutherfordcountync.gov": 4,
+    "gisweb.hendersoncountync.gov": 26,
     "laurenscountygis.org": 3,
-    "maps.wake.gov": 1505,
-    "meckgis.mecklenburgcountync.gov": 1501,
-    "roster:apps.pittcountync.gov": 1,
-    "roster:lexingtonsheriffsc.policetocitizen.com": 1,
-    "roster:pickens-so-sc.zuercherportal.com": 1,
+    "maps.wake.gov": 881,
+    "meckgis.mecklenburgcountync.gov": 564,
+    "roster:inmatesinjail.yorkcountygov.com": 1,
     "services1.arcgis.com": 40,
     "tax.buncombenc.gov": 2,
     "vt.ncsbe.gov": 3
    }
   },
-  "result": {},
-  "seconds": 3253,
+  "result": {
+   "checked": 46,
+   "refuted": 20,
+   "unconfirmed": 26
+  },
+  "seconds": 1962,
   "selection": {
    "applies": 11715,
+   "band_1": 1,
+   "band_4": 24,
+   "band_5": 21,
+   "due_ttl": 46,
    "not_due_retry": 1744,
-   "not_due_ttl": 9971
+   "not_due_ttl": 9925
   },
   "source": null,
   "tier": null
@@ -54,31 +60,31 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 4980780,
+   "bytes": 4983508,
    "file": "000.json",
    "rows": 4439,
-   "sha256": "95beabada8b588a9ccb1bf059f9178664da23726893bf0cd52aa113cb55e7025"
+   "sha256": "b39e797425060e018e201c6cf10dd006399b14fa39720f5e71ff35fb29b2b3c4"
   },
   {
    "bucket": 1,
-   "bytes": 5130327,
+   "bytes": 5132769,
    "file": "001.json",
    "rows": 4572,
-   "sha256": "2955fe2e8c1c284a6e2bfb68dc1f65348f59332fcc799f5ba912943fb62a997d"
+   "sha256": "12a3f5e14d154d01a6a1739a1d73978f9240479664f121879b863d702a6cb8a6"
   },
   {
    "bucket": 2,
-   "bytes": 5088526,
+   "bytes": 5090605,
    "file": "002.json",
    "rows": 4526,
-   "sha256": "9810796958e5074a763e046a347ce34abbbbb750aab20cf89dd4459431cebae8"
+   "sha256": "7d8cc8fe74a10520c1f8e77090dee2fdeee989e334679c8aa627e7669c869af2"
   },
   {
    "bucket": 3,
-   "bytes": 5272932,
+   "bytes": 5275539,
    "file": "003.json",
    "rows": 4658,
-   "sha256": "4d06912036c1e91fb10ecaf24b7fe0c9385cfd3c055888b0124ead12785807c4"
+   "sha256": "9b337fe477454e89fee8bbf4945875bc7c0d89d7f5322e5cac011d051bc2ca2b"
   }
  ],
  "signal": "code_enforcement",
