@@ -359,6 +359,24 @@ COUNTY_GIS: dict[str, dict] = {
         "year_built": ["YearBuilt"],
         "sale": ["SalePrice"],
         "out_fields": "ParcelID,TAXMAPID,Owner1,Owner2,Owner3,MailAddr1,MailAddr2,MailApt,MailCity,MailState,MailZip,PropertyAddress,AprTotVal,FinishedSQFT,YearBuilt,SalePrice,TransferBook,TransferPage"},
+    # Chester SC (t_d201c596, 2026-12-24) -- county's own ArcGIS Online layer (rjackson_ChesCnty),
+    # 22,300 parcels, no token. Mailing block Mailing_Ad + Mailing__1 (city/state) + Zip_Code.
+    # Layer ids are dashed 3-2-2-3-3 ('047-00-00-066-000'); the board's heir-estate rows carry the
+    # same 13 digits undashed, so `pid_groups` adds the dashed LIKE candidate. No situs on layer.
+    "SC:Chester": {"url": "https://services8.arcgis.com/7uCc8YS9s04rg0sr/arcgis/rest/services/Parcels_10_7_24/FeatureServer/0",
+        "owner": ["Name_1", "Name_2"], "mail": ["Mailing_Ad", "Mailing__1", "Zip_Code"],
+        "situs": [], "parcel": "Map_Number", "pid_groups": (3, 2, 2, 3, 3),
+        "out_fields": "Map_Number,Name_1,Name_2,Mailing_Ad,Mailing__1,Zip_Code"},
+    # Hampton SC (t_d201c596) -- county's own ArcGIS Online layer (hamptoncountyscgis),
+    # 14,871 parcels, no token. Address1/Address2/ZIP_Code are the OWNER MAILING block (the
+    # layer has no state column; Address2 is 'CITY ST'). Layer ids are dashed 3-2-2-3 with a
+    # trailing dot ('009-00-00-001.'); the board's heir-estate rows are the 10 digits undashed.
+    "SC:Hampton": {"url": "https://services8.arcgis.com/6eabNhFouHU5vuYk/arcgis/rest/services/Parcels_Published_view/FeatureServer/1",
+        "owner": ["Name1", "Name2"], "mail": ["Address1", "Address2", "ZIP_Code"],
+        "situs": ["Street_Number_E911", "Street_Name_E911"], "parcel": "Parcel_polygons_TMS",
+        "pid_groups": (3, 2, 2, 3),
+        "out_fields": "Parcel_polygons_TMS,Name1,Name2,Address1,Address2,ZIP_Code,Street_Number_E911,Street_Name_E911,Tot_Market_Appr",
+        "value": ["Tot_Market_Appr"]},
     # Charleston SC — limited layer (PID, OWNER, ADDR only, no mailing).
     # Verified 2026-08-22: 10 fields, live, no auth. Parcel-match only.
     "SC:Charleston": {"url": "https://services1.arcgis.com/G0z1RCvykC1mcsVI/arcgis/rest/services/Parcels/FeatureServer/0",
@@ -483,6 +501,19 @@ def _pid_variants(parcel_id: str) -> list[str]:
     # dashless AND without the card/unit placeholder (Buncombe's tax_relief).
     _add(re.sub(r"[^A-Za-z0-9]", "", suffix_stripped))
     return out
+
+
+def _dashed_variants(parcel_id: str, groups: tuple) -> list[str]:
+    """Dashed form of an undashed all-digit id, for layers that store 'NNN-NN-NN-NNN'.
+    Only fires when the digit count equals sum(groups); otherwise returns []."""
+    d = re.sub(r"[^0-9]", "", parcel_id or "")
+    if len(d) != sum(groups):
+        return []
+    parts, i = [], 0
+    for g in groups:
+        parts.append(d[i:i + g])
+        i += g
+    return ["-".join(parts)]
 
 
 def _pid_exact(cands: list[str], value) -> bool:
@@ -1019,6 +1050,8 @@ async def _match_attrs(http: httpx.AsyncClient, li: Listing, spec: dict) -> Opti
         if spec.get("alt_parcel"):
             parcel_fields.append(spec["alt_parcel"])
         cands = _pid_variants(li.parcel_id)
+        if spec.get("pid_groups"):
+            cands = cands + _dashed_variants(li.parcel_id, spec["pid_groups"])
         # a condominium unit is keyed by its own pinnum, never by the building's pin (condo_units.py)
         unit = spec.get("unit_parcel") and condo_units.unit_pinnum(li.state, li.county, li.parcel_id)
         if unit:

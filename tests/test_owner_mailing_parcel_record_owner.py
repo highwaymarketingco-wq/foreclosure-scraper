@@ -80,3 +80,40 @@ def test_owner_of_record_differs_function_directly():
     assert OM.owner_of_record_differs("SMITH JOHN", "GRANDVIEW BAPTIST CHURCH")["class"] == "entity"
     assert OM.owner_of_record_differs(None, "SMITH JOHN") is None
     assert OM.owner_of_record_differs("SMITH JOHN", None) is None
+
+
+def test_owner_of_record_differs_entity_without_corporate_suffix():
+    """2026-12-22 parent follow-up on the Burke scale-up: a plain business
+    name with no LLC/Inc/Corp suffix ("SMITH CONTRACTING SERVICES") must
+    still classify as 'entity', not fall through to surname comparison."""
+    assert OM.owner_of_record_differs(
+        "STANSELL WILLIAM A", "SMITH CONTRACTING SERVICES")["class"] == "entity"
+    assert OM.owner_of_record_differs(
+        "JONES MARY", "RIVERSIDE HOLDINGS")["class"] == "entity"
+
+
+def test_owner_of_record_differs_government():
+    """A government body on either side gets its own class, not lumped into
+    'entity' -- the live example was Burke's 'UNITED STATES OF AMERICA'."""
+    assert OM.owner_of_record_differs(
+        "UNITED STATES OF AMERICA", "ROBERTSON CHUCK")["class"] == "government"
+    assert OM.owner_of_record_differs(
+        "SMITH JOHN", "CITY OF MORGANTON")["class"] == "government"
+    assert OM.owner_of_record_differs(
+        "SMITH JOHN", "BURKE COUNTY")["class"] == "government"
+
+
+def test_parcel_record_owner_carries_sale_date_when_given():
+    li = _lead("THOMPSON WILLIAM HAROLD")
+    res = _resolved("THOMPSON AUDREY LYNN")
+    res["_distress"] = {"last_sale_date": "2026-03-01", "deed_ref": "1234/567"}
+    asyncio.run(_run(li, res))
+    assert li.raw["parcel_record_owner"]["last_sale_date"] == "2026-03-01"
+    assert li.raw["parcel_record_owner"]["deed_ref"] == "1234/567"
+
+
+def test_parcel_record_owner_omits_sale_date_when_absent():
+    li = _lead("THOMPSON WILLIAM HAROLD")
+    asyncio.run(_run(li, _resolved("THOMPSON AUDREY LYNN")))
+    assert "last_sale_date" not in li.raw["parcel_record_owner"]
+    assert "deed_ref" not in li.raw["parcel_record_owner"]

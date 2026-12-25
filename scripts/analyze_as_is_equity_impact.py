@@ -61,7 +61,9 @@ def main(argv=None) -> int:
             continue
         if not calc or not calc.get("as_is_value"):
             continue
-        candidates.append((eq, calc))
+        tier = ((raw.get("distress_stack") or {}).get("tier")
+                if isinstance(raw.get("distress_stack"), dict) else None)
+        candidates.append((eq, calc, tier))
 
     print(json.dumps({"candidates": len(candidates)}))
     if args.sample_rows and args.sample_rows < len(candidates):
@@ -72,8 +74,9 @@ def main(argv=None) -> int:
     risk_delta_before, risk_delta_after = Counter(), Counter()
     flips = []
     underwater_before = underwater_after = 0
+    tier_band_changed = Counter()   # tier -> count whose band actually flips
 
-    for eq, calc in candidates:
+    for eq, calc, tier in candidates:
         arv_pct = eq["pct"]
         arv_underwater = bool(eq.get("is_underwater"))
         as_is_value = calc["as_is_value"]
@@ -91,13 +94,15 @@ def main(argv=None) -> int:
         underwater_before += arv_underwater
         underwater_after += as_is_underwater
 
-        if b_before != b_after and len(flips) < 20:
-            flips.append({
-                "arv_used": eq.get("arv_used"), "as_is_value": as_is_value,
-                "payoff_estimate": payoff, "senior_liens": liens,
-                "arv_pct": arv_pct, "as_is_pct": as_is_pct,
-                "band_before": b_before, "band_after": b_after,
-            })
+        if b_before != b_after:
+            tier_band_changed[tier or "untiered"] += 1
+            if len(flips) < 20:
+                flips.append({
+                    "tier": tier, "arv_used": eq.get("arv_used"), "as_is_value": as_is_value,
+                    "payoff_estimate": payoff, "senior_liens": liens,
+                    "arv_pct": arv_pct, "as_is_pct": as_is_pct,
+                    "band_before": b_before, "band_after": b_after,
+                })
 
     print(json.dumps({
         "sampled": len(candidates),
@@ -107,6 +112,7 @@ def main(argv=None) -> int:
         "risk_score_equity_term_after_as_is": dict(risk_delta_after),
         "underwater_before": underwater_before,
         "underwater_after_as_is": underwater_after,
+        "band_changed_by_tier": dict(tier_band_changed),
         "band_flip_examples": flips,
     }, indent=2))
     return 0

@@ -87,3 +87,20 @@ def test_new_queries_are_wired_and_mode_toggles_once():
 def test_ordinary_notices_are_still_not_leads():
     assert M.title_action("Office partition wall bids due Friday at the county") is None
     assert M._classify("NOTICE OF PUBLIC HEARING on the budget") is None
+
+
+def test_foreclosure_query_cap_covers_live_volume():
+    # Live 2026-12-19: "foreclosure" AND over 30 days = 618 rows = 13 pages of 50.
+    # The old 6-page cap silently dropped 51% of parseable listings.
+    foreclosure = next(q for q in M._QUERIES if q[0] == "foreclosure")
+    assert foreclosure[2] >= 14
+    assert foreclosure[2] == M._FORECLOSURE_MAX_PAGES
+
+
+def test_probed_keywords_without_volume_stay_out():
+    # Probed live 2026-12-19: all subsets of "foreclosure" or non-property noise
+    # (storage auctions, vehicle liens, adoption service); none added a lead.
+    kws = {q[0] for q in M._QUERIES}
+    for k in ("notice of sale", "execution sale", "lis pendens", "mechanics lien",
+              "service by publication", "notice of foreclosure sale", "substitute trustee"):
+        assert k not in kws

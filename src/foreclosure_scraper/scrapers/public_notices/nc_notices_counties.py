@@ -188,6 +188,8 @@ _YEAR_DAYS = "365"
 _DETAIL_FETCH_ENABLED = os.environ.get("NCNOTICES_COUNTY_DETAIL_FETCH", "1") == "1"
 _MAX_DETAIL_FETCH = int(os.environ.get("NCNOTICES_COUNTY_MAX_DETAIL_FETCH", "25"))
 
+_FORECLOSURE_MAX_PAGES = int(os.environ.get("NCNOTICES_COUNTY_FORECLOSURE_MAX_PAGES", "16"))
+
 # (keyword, match mode, page cap, lookback days). AND-mode queries run first so
 # the match-mode radio (itself a postback) is toggled exactly once for the
 # EXACT block.
@@ -202,7 +204,14 @@ _QUERIES: tuple[tuple[str, str, int, str], ...] = (
     # Catches substitute-trustee sales, upset bids, notices of default AND the
     # county-as-plaintiff tax-foreclosure suits (NCGS 105-374), which all carry
     # the word "foreclosure" in the caption.
-    ("foreclosure", "AND", _MAX_PAGES, _DAYS),
+    #
+    # Page cap is _FORECLOSURE_MAX_PAGES, not _MAX_PAGES: measured live
+    # 2026-12-19, this query returns 618 rows (13 pages of 50) over 30 days across
+    # the 62 ticked counties. The old 6-page cap kept 300 and dropped 318 rows, i.e.
+    # 256 of 505 parseable listings (51%). Every candidate keyword tried that day
+    # (substitute trustee, notice of foreclosure sale, upset bid, claim of lien...)
+    # was a subset of this population, so the gap was the cap, not a missing keyword.
+    ("foreclosure", "AND", _FORECLOSURE_MAX_PAGES, _DAYS),
     ("delinquent taxes", "AND", 3, _YEAR_DAYS),
     # 2026-10-07 title-clearing lanes (docs/new_sources_2026-10-07_liens_courts.md,
     # NC-NOTICES-TITLE): partition proceedings, quiet-title suits and the service-by-
