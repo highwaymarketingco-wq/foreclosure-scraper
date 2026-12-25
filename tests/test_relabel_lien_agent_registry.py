@@ -118,5 +118,5 @@ def test_every_note_the_guard_and_the_scorer_read_is_kept_at_publish():
     from foreclosure_scraper.web_artifact import _slim_raw
     notes = {k: {"x": 1} for k in ("tax_claim_withdrawn", "lien_agent_registry", "tax_owed_removed",
                                    "tax_two_year_warm", "tax_two_year_excluded", "tax_check_cleared",
-                                   "check_cleared")}
+                                   "check_cleared", "estate_unverified")}
     assert set(notes) <= set(_slim_raw(dict(notes)))

@@ -2786,6 +2786,8 @@ RAW_KEEP = {
     # withdrawn tax claim from a row it has never seen
     "tax_claim_withdrawn": "*",
     "tax_claim_restored": "*",
+    # owner 2026-12-24: a HOT row whose estate rests on the roll naming heirs stays HOT, marked
+    "estate_unverified": "*",
     "tax_check_cleared": "*",
     # 2026-10-09 audit (call_ready): the call-ready gate {v, lane, tier, rank, reason, unmet, checks,
     # phone, dnc, mail, facts, lawyer, as_of} (call_ready.py, docs/call_ready.md). Public-safe by
