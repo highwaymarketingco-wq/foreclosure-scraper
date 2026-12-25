@@ -1,19 +1,19 @@
 {
  "buckets": 4,
  "counts": {
-  "confirmed": 29684,
-  "refuted": 204,
-  "rows": 30250,
-  "stale": 362,
+  "confirmed": 31671,
+  "refuted": 211,
+  "rows": 32250,
+  "stale": 368,
   "unconfirmed": 0,
   "wall": 0
  },
- "generated_at": "2026-12-25T11:22:53Z",
+ "generated_at": "2026-12-25T12:08:11Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-25T11:22:52Z",
+  "at": "2026-12-25T12:08:10Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 2000,
@@ -22,10 +22,17 @@
   "requests": {
    "errors": {},
    "requests": {
+    "gis.berkeleycountysc.gov": 37,
     "gis.buncombecounty.org": 4,
-    "gis.gastoncountync.gov": 50,
+    "gis.gastoncountync.gov": 90,
+    "gis.lincolncountync.gov": 24,
+    "gis.nhcgov.com": 14,
     "gis.transylvaniacounty.org": 40,
-    "portal-nc.tylertech.cloud": 1104,
+    "gisweb.hendersoncountync.gov": 3,
+    "maps.wake.gov": 15,
+    "meckgis.mecklenburgcountync.gov": 20,
+    "portal-nc.tylertech.cloud": 1119,
+    "roster:oconee-so-sc.zuercherportal.com": 1,
     "services1.arcgis.com": 40,
     "tax.buncombenc.gov": 2,
     "vt.ncsbe.gov": 3
@@ -34,50 +41,50 @@
   "result": {
    "checked": 2000,
    "confirmed": 1987,
-   "refuted": 3,
-   "stale": 10
+   "refuted": 7,
+   "stale": 6
   },
-  "seconds": 2311,
+  "seconds": 2350,
   "selection": {
    "applies": 37364,
-   "band_2": 9109,
-   "due_new": 9109,
-   "not_due_ttl": 28255
+   "band_2": 7109,
+   "due_new": 7109,
+   "not_due_ttl": 30255
   },
   "source": null,
   "tier": null
  },
- "rows": 30250,
+ "rows": 32250,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 6242738,
+   "bytes": 6677389,
    "file": "000.json",
-   "rows": 7602,
-   "sha256": "1af93b64ec2aec3365673615ff333fd497d9c3009191675c58d0a7aa3005e87d"
+   "rows": 8125,
+   "sha256": "8c65b32d0e384e5f3517d649c8efda5ce1b00a64354050b8db65eee5448677f3"
   },
   {
    "bucket": 1,
-   "bytes": 6198488,
+   "bytes": 6598332,
    "file": "001.json",
-   "rows": 7551,
-   "sha256": "527e86186afe975029ee48a182bf7b470e924d62ecc7b56e15deba94214d23d0"
+   "rows": 8032,
+   "sha256": "2a6655639e5bd7d5dd9e6d8a6138be178c51401f48d94ee5529bd78c3a81c46d"
   },
   {
    "bucket": 2,
-   "bytes": 6148726,
+   "bytes": 6553752,
    "file": "002.json",
-   "rows": 7489,
-   "sha256": "798453f54d9407091accbac9e3262bb61d1eab6e88a95dfdbbf1db538db0f814"
+   "rows": 7976,
+   "sha256": "6b8c970622da251dc6dc30f2dea11d02298ad628f06cc529a77378d4875ff101"
   },
   {
    "bucket": 3,
-   "bytes": 6244241,
+   "bytes": 6667617,
    "file": "003.json",
-   "rows": 7608,
-   "sha256": "6ac794137ab009270ef760d753d84b39f67061ad7429bc8fa00b4ddca08d6f9a"
+   "rows": 8117,
+   "sha256": "abab24097ef5bf05d7adc92c5f0354fff11c643d5d79a370ddd2b7a8d243fee4"
   }
  ],
  "signal": "vacant_lot",

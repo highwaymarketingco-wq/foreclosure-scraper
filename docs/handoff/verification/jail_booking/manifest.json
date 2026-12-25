@@ -8,12 +8,12 @@
   "unconfirmed": 405,
   "wall": 0
  },
- "generated_at": "2026-12-25T11:22:41Z",
+ "generated_at": "2026-12-25T12:08:02Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-25T11:22:40Z",
+  "at": "2026-12-25T12:08:02Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
@@ -22,21 +22,33 @@
   "requests": {
    "errors": {},
    "requests": {
+    "gis.berkeleycountysc.gov": 37,
     "gis.buncombecounty.org": 4,
-    "gis.gastoncountync.gov": 50,
+    "gis.gastoncountync.gov": 90,
+    "gis.lincolncountync.gov": 24,
+    "gis.nhcgov.com": 14,
     "gis.transylvaniacounty.org": 40,
-    "portal-nc.tylertech.cloud": 1104,
+    "gisweb.hendersoncountync.gov": 3,
+    "maps.wake.gov": 15,
+    "meckgis.mecklenburgcountync.gov": 20,
+    "portal-nc.tylertech.cloud": 1119,
+    "roster:oconee-so-sc.zuercherportal.com": 1,
     "services1.arcgis.com": 40,
     "tax.buncombenc.gov": 2,
     "vt.ncsbe.gov": 3
    }
   },
-  "result": {},
-  "seconds": 2311,
+  "result": {
+   "checked": 2,
+   "unconfirmed": 2
+  },
+  "seconds": 2350,
   "selection": {
-   "applies": 595,
-   "not_due_retry": 450,
-   "not_due_ttl": 145
+   "applies": 597,
+   "band_5": 2,
+   "due_retry": 2,
+   "not_due_retry": 449,
+   "not_due_ttl": 146
   },
   "source": null,
   "tier": null
@@ -47,10 +59,10 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 2497760,
+   "bytes": 2497830,
    "file": "000.json",
    "rows": 1584,
-   "sha256": "a7b1c97610fc965882b9b978045d8c5e20d4aae955c832fcf5ae055ed08d7cf8"
+   "sha256": "256c4228b84f6dd070fea1aeff6a5dbb60d5391a80a431d24733ee16c841c944"
   }
  ],
  "signal": "jail_booking",
