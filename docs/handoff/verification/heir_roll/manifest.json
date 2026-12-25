@@ -1,19 +1,19 @@
 {
  "buckets": 8,
  "counts": {
-  "confirmed": 46438,
+  "confirmed": 46439,
   "refuted": 18,
   "rows": 48229,
   "stale": 272,
-  "unconfirmed": 1501,
+  "unconfirmed": 1500,
   "wall": 0
  },
- "generated_at": "2026-12-25T07:41:45Z",
+ "generated_at": "2026-12-25T08:10:21Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-25T07:41:37Z",
+  "at": "2026-12-25T08:10:19Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
@@ -21,38 +21,37 @@
   "recheck_only": false,
   "requests": {
    "errors": {
-    "gisccapps.charlestoncounty.org": 54
+    "portal-nc.tylertech.cloud": 12
    },
    "requests": {
-    "devsvcs.gastonianc.gov": 480,
-    "gis.berkeleycountysc.gov": 3,
-    "gis.buncombecounty.org": 37,
-    "gis.charlottenc.gov": 921,
-    "gis.gastoncountync.gov": 195,
+    "devsvcs.gastonianc.gov": 403,
+    "gis.buncombecounty.org": 6,
+    "gis.charlottenc.gov": 416,
+    "gis.gastoncountync.gov": 201,
     "gis.lincolncountync.gov": 1,
-    "gis.nhcgov.com": 156,
-    "gisccapps.charlestoncounty.org": 54,
-    "gisweb.hendersoncountync.gov": 2,
-    "laurenscountygis.org": 4,
-    "maps.spartanburgcounty.org": 417,
-    "maps.wake.gov": 6,
-    "meckgis.mecklenburgcountync.gov": 286,
-    "portal-nc.tylertech.cloud": 534,
+    "gis.transylvaniacounty.org": 10,
+    "maps.spartanburgcounty.org": 69,
+    "portal-nc.tylertech.cloud": 517,
     "rockhillgis.cityofrockhill.com": 6,
-    "roster:buncombecountyso.policetocitizen.com": 1,
-    "services1.arcgis.com": 48,
+    "services1.arcgis.com": 47,
     "services3.arcgis.com": 3,
+    "services9.arcgis.com": 5,
     "tax.buncombenc.gov": 2,
     "vt.ncsbe.gov": 3,
-    "webgis2.durhamnc.gov": 3
+    "webgis2.durhamnc.gov": 3,
+    "williamsburgsc.wthgis.com": 2
    }
   },
-  "result": {},
-  "seconds": 1941,
+  "result": {
+   "checked": 1,
+   "confirmed": 1
+  },
+  "seconds": 1270,
   "selection": {
    "applies": 2015,
+   "band_5": 1,
+   "due_retry_transient": 1,
    "not_due_retry": 24,
-   "not_due_retry_transient": 1,
    "not_due_ttl": 1990,
    "resting_source": 50150
   },
@@ -100,10 +99,10 @@
   },
   {
    "bucket": 5,
-   "bytes": 5791872,
+   "bytes": 5792087,
    "file": "005.json",
    "rows": 6027,
-   "sha256": "2f7bc18e8624256739d1009a2689efe6208a3ff9aef3cf92a3ac48bbc32373ca"
+   "sha256": "992c4736e41db6b5de6090dfbcfe081621485e37cf15e2ca31616b02fefac1bf"
   },
   {
    "bucket": 6,
