@@ -8,40 +8,38 @@
   "unconfirmed": 0,
   "wall": 48710
  },
- "generated_at": "2026-12-25T19:27:00Z",
+ "generated_at": "2026-12-25T20:33:52Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-25T19:26:58Z",
+  "at": "2026-12-25T20:33:45Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 2000,
   "per_verifier_rows": null,
   "recheck_only": false,
   "requests": {
-   "errors": {
-    "gis.nhcgov.com": 5
-   },
+   "errors": {},
    "requests": {
-    "gis.berkeleycountysc.gov": 15,
-    "gis.buncombecounty.org": 102,
-    "gis.gastoncountync.gov": 56,
-    "gis.lincolncountync.gov": 44,
-    "gis.nhcgov.com": 875,
-    "gis.rutherfordcountync.gov": 10,
-    "gisweb.hendersoncountync.gov": 47,
-    "laurenscountygis.org": 17,
-    "maps.wake.gov": 867,
-    "meckgis.mecklenburgcountync.gov": 1070,
-    "portal-nc.tylertech.cloud": 32,
+    "gis.buncombecounty.org": 151,
+    "gis.gastoncountync.gov": 153,
+    "gis.lincolncountync.gov": 120,
+    "gis.rutherfordcountync.gov": 43,
+    "gisweb.hendersoncountync.gov": 73,
+    "laurenscountygis.org": 3,
+    "maps.wake.gov": 1505,
+    "meckgis.mecklenburgcountync.gov": 1501,
+    "roster:apps.pittcountync.gov": 1,
+    "roster:lexingtonsheriffsc.policetocitizen.com": 1,
+    "roster:pickens-so-sc.zuercherportal.com": 1,
     "services1.arcgis.com": 40,
     "tax.buncombenc.gov": 2,
     "vt.ncsbe.gov": 3
    }
   },
   "result": {},
-  "seconds": 3189,
+  "seconds": 3253,
   "selection": {
    "applies": 9582,
    "not_due_ttl": 9582
