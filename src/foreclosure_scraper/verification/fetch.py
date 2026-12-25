@@ -249,6 +249,7 @@ class Fetcher:
         self.resting_hosts: dict = load_resting_hosts(self.host_rest_file)
         self.rest_refusals: Counter = Counter()
         self._unanswered: Counter = Counter()
+        self._stall_end = 0.0          # time.monotonic() when this program last stopped stalling
         # hosts with an entry in the file, resting or not (an ended rest keeps its count)
         self._known_rests: set = set(_rest_file_state(self.host_rest_file))
         self.min_interval_s = float(os.environ.get("VERIFY_HOST_MIN_INTERVAL_S",
@@ -288,13 +289,21 @@ class Fetcher:
             if host in _rest_file_state(self.host_rest_file):
                 self._save_rest(host, None)     # it answers again: its count starts over
 
-    def _failed(self, host: str, exc: BaseException) -> None:
+    def note_stall(self, end: Optional[float] = None) -> None:
+        """This program itself just stood still until `end` (a long ledger save on the event
+        loop): a request in flight across it that then times out says nothing about its host."""
+        self._stall_end = max(self._stall_end, time.monotonic() if end is None else end)
+
+    def _failed(self, host: str, exc: BaseException, started: Optional[float] = None) -> None:
         self.errors[host] += 1
         if self.host_rest_file is None:
             return
         if not _unreachable(exc):
             self._unanswered.pop(host, None)    # an error page is an answer: "in a row" restarts
             return
+        if started is not None and started < self._stall_end:
+            return      # our own stall ate its time: not the host's silence (found 2026-12-25:
+                        # VM1 rested 8 healthy tax hosts while a 220 MB ledger save held the loop)
         self._unanswered[host] += 1
         if self._unanswered[host] >= HOST_REST_AFTER and host not in self.resting_hosts:
             now = datetime.now(timezone.utc)
@@ -344,11 +353,12 @@ class Fetcher:
         await self._pace(host)
         self._gate(host)                     # it may have gone to rest while this call waited
         self.requests[host] += 1
+        started = time.monotonic()
         try:
             text = await get_text(url, timeout=timeout or self.timeout, headers=headers,
                                   impersonate=impersonate)
         except BaseException as exc:    # BaseException: the row deadline cancels a hung request
-            self._failed(host, exc)
+            self._failed(host, exc, started)
             raise
         self._answered(host)
         self._capture(url, text)
@@ -373,10 +383,11 @@ class Fetcher:
         await self._pace(host)
         self._gate(host)
         self.requests[host] += 1
+        started = time.monotonic()
         try:
             data = await get_bytes(url, timeout=timeout or self.timeout, impersonate=impersonate)
         except BaseException as exc:
-            self._failed(host, exc)
+            self._failed(host, exc, started)
             raise
         self._answered(host)
         return data

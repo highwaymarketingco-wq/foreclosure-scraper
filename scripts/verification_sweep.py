@@ -573,6 +573,7 @@ async def run_checks(plan: dict, ledgers: dict, fetcher, *, budget_s: float, sav
         led = ledgers[sig]
         tally = tallies[sig]
         since_save = 0
+        last_save = [time.monotonic()]
 
         def record(prio, key, row, v, res, note: str = "") -> None:
             nonlocal since_save
@@ -594,9 +595,10 @@ async def run_checks(plan: dict, ledgers: dict, fetcher, *, budget_s: float, sav
                   f"[{('HOT', 'WARM', 'COLD', '-')[int(prio[-1])]}] {note}"
                   f"{_brief(res.evidence)}", flush=True)
             since_save += 1
-            if since_save >= save_every:
-                _save(led, host)
+            if since_save >= save_every and time.monotonic() - last_save[0] >= SAVE_MIN_SECONDS:
+                _save_noting_stall(led, host, fetcher)
                 since_save = 0
+                last_save[0] = time.monotonic()
 
         deferred: list = []
 
@@ -667,7 +669,7 @@ async def run_checks(plan: dict, ledgers: dict, fetcher, *, budget_s: float, sav
                 if not _transient(v, again):
                     answered.add(v.name)
                 record(prio, key, row, v, again, note="(re-check) ")
-        _save(led, host)
+        _save_noting_stall(led, host, fetcher)
 
     if concurrent:
         done = await asyncio.gather(*(one_signal(s, i) for s, i in plan.items()),
@@ -703,6 +705,21 @@ def _brief(ev: dict) -> str:
         if c.get("paid_late"):
             bits.append(f"paid_late {c.get('year')} on {c.get('paid_on')}")
     return " ".join(bits)
+
+
+#: A mid-run save re-reads and rewrites the whole ledger on the event loop (tax_lien: 220 MB,
+#: several seconds), and every request in flight stands still meanwhile. Every --save-every rows
+#: was fine at 500 rows a round; at 2,000+ it pinned the loop at 100% CPU and timed out healthy
+#: hosts' connections (VM1, 2026-12-25). So also no more often than this; a crash loses at most
+#: this many seconds of checks, which are simply due again.
+SAVE_MIN_SECONDS = float(os.environ.get("VERIFY_SAVE_MIN_SECONDS", "180"))
+
+
+def _save_noting_stall(led, host: str, fetcher) -> None:
+    _save(led, host)
+    note = getattr(fetcher, "note_stall", None)
+    if note is not None:
+        note()      # requests that were in flight across the save do not count against a host
 
 
 def _save(led, host: str) -> None:

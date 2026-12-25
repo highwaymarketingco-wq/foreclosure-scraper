@@ -465,3 +465,52 @@ def test_an_error_page_between_timeouts_restarts_the_count(tmp_path, monkeypatch
                 await f.get_text("https://x.example/q")
     asyncio.run(go())
     assert not f.resting_hosts
+
+
+# ------------------------------------------------------------------ our own stalls (2026-12-25)
+
+def test_a_request_that_timed_out_across_our_own_stall_does_not_count_against_its_host(tmp_path, monkeypatch):
+    import foreclosure_scraper.http_client as hc
+    f = fetch.Fetcher(min_interval_s=0, host_rest_file=tmp_path / "hosts.json")
+
+    async def stalled(url, **kw):
+        f.note_stall()                        # a ledger save held the loop while this was in flight
+        raise TimeoutError("connect timed out")
+    monkeypatch.setattr(hc, "get_text", stalled)
+
+    async def go(n):
+        for _ in range(n):
+            with pytest.raises(TimeoutError):
+                await f.get_text("https://slow.example/q")
+    asyncio.run(go(6))
+    assert not f.resting_hosts and not (tmp_path / "hosts.json").exists()
+
+    async def silent(url, **kw):
+        raise TimeoutError("connect timed out")
+    monkeypatch.setattr(hc, "get_text", silent)
+    asyncio.run(go(3))                        # no stall: the host's own silence still rests it
+    assert set(f.resting_hosts) == {"slow.example"}
+
+
+def test_the_ledger_is_saved_mid_run_no_more_often_than_the_minimum_gap(tmp_path, net, monkeypatch):
+    sw = _load_script()
+    rows = [_row(f"B{i:09d}", "Berkeley", "heir_roll") for i in range(40)]
+    board = _board(tmp_path, rows)
+    v = _layer_verifier(sw)
+    saves, stalls = [], []
+    monkeypatch.setattr(sw, "_save", lambda led, host: saves.append(1))
+
+    def run(gap):
+        saves.clear()
+        stalls.clear()
+        monkeypatch.setattr(sw, "SAVE_MIN_SECONDS", gap)
+        led = L.Ledger("heir_roll")
+        plan, _ = sw.select(board, [v], {"heir_roll": led}, county=None, cap=100, now=NOW)
+        f = fetch.Fetcher(min_interval_s=0)
+        monkeypatch.setattr(f, "note_stall", lambda end=None: stalls.append(1))
+        asyncio.run(sw.run_checks(plan, {"heir_roll": led}, f, budget_s=60, save_every=10,
+                                  row_timeout_s=5, host="h", defer_wait_s=0))
+        return len(saves)
+    assert run(0) == 5                        # every 10 rows, and once at the end of the signal
+    assert len(stalls) == 5                   # each save is reported to the fetcher as a stall
+    assert run(3600) == 1                     # inside the gap: only the save at the end
