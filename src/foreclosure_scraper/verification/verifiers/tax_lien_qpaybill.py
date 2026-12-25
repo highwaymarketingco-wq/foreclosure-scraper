@@ -349,6 +349,25 @@ def search_data(state: dict, value: str, criteria: str = "Map") -> dict:
             **_fields(value, criteria), "ctl00$MainContent$btnSearch": "Search"}
 
 
+_GRID_TARGET = "ctl00$MainContent$gvSearchResults"
+#: pages read for one parcel (25 rows each): a parcel with more than 100 bills stays page_capped
+MAX_PAGES = 4
+
+
+def next_page(text: str, current: int) -> Optional[int]:
+    """The number of the grid page after `current`, when the answer's pager links to it
+    (__doPostBack('...gvSearchResults','Page$N')); None on the last page / no pager."""
+    nums = {int(n) for n in re.findall(r"Page\$(\d+)", text)}
+    return current + 1 if (current + 1) in nums else None
+
+
+def page_data(state: dict, page: int, value: str, criteria: str = "Map") -> dict:
+    """The postback that turns the grid to page `page` (the search fields ride along, as the
+    browser's form posts them)."""
+    return {"__EVENTTARGET": _GRID_TARGET, "__EVENTARGUMENT": f"Page${page}", "__LASTFOCUS": "",
+            **state, **_fields(value, criteria)}
+
+
 def _clean(x: str) -> str:
     x = re.sub(r"(?i)<br\s*/?>", "\n", x)
     x = _html.unescape(re.sub(r"<[^>]+>", " ", x))
@@ -785,7 +804,29 @@ async def search(client: Any, county: str, sub: str, value: str, criteria: str =
         new = viewstate(r.text)
         if new.get("__VIEWSTATE"):
             s.state = new
-        out = {"rows": g["rows"], "no_match": g["no_match"], "capped": len(g["rows"]) >= PAGE_CAP}
+        rows = list(g["rows"])
+        capped = len(rows) >= PAGE_CAP
+        page = 1
+        # A full page with a pager: read the next pages (older years) so a long-lived parcel is
+        # decided on its whole history. Any failure, or MAX_PAGES reached, leaves the answer
+        # page_capped, the same unconfirmed answer as before the pager was read.
+        while capped and page < MAX_PAGES and (nxt := next_page(r.text, page)) is not None:
+            try:
+                r2 = await s.session.post_form(t.url, page_data(s.state, nxt, value, criteria),
+                                               timeout=POST_TIMEOUT_S)
+                g2 = parse_grid(r2.text) if _problem(r2) is None else None
+            except Exception:  # noqa: BLE001 - stays capped
+                g2 = None
+            if not g2 or not g2["grid"] or not g2["rows"]:
+                break
+            new = viewstate(r2.text)
+            if new.get("__VIEWSTATE"):
+                s.state = new
+            rows += g2["rows"]
+            r, page = r2, nxt
+            # the last page read is short, or carries no link to a further page: whole history read
+            capped = len(g2["rows"]) >= PAGE_CAP and next_page(r.text, page) is not None
+        out = {"rows": rows, "no_match": g["no_match"], "capped": capped}
         t.cache[key] = out
         return out
 
