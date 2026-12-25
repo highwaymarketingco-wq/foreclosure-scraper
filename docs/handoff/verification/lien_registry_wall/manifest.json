@@ -3,135 +3,143 @@
  "counts": {
   "confirmed": 0,
   "refuted": 0,
-  "rows": 41210,
+  "rows": 42210,
   "stale": 0,
   "unconfirmed": 0,
-  "wall": 41210
+  "wall": 42210
  },
- "generated_at": "2026-12-24T23:13:42Z",
+ "generated_at": "2026-12-25T00:53:41Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-24T23:13:38Z",
+  "at": "2026-12-25T00:53:37Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
-  "max_rows": 500,
+  "max_rows": 1000,
   "per_verifier_rows": null,
   "recheck_only": false,
   "requests": {
    "errors": {
-    "devsvcs.gastonianc.gov": 2,
-    "gis.buncombecounty.org": 2,
+    "gis.buncombecounty.org": 3,
     "gis.charlottenc.gov": 2,
-    "gis.lincolncountync.gov": 3,
-    "gisportal.dorchestercounty.net": 3,
+    "gis.nhcgov.com": 1,
+    "gis.rutherfordcountync.gov": 1,
     "gisweb.hendersoncountync.gov": 1,
     "maps.spartanburgcounty.org": 1,
+    "maps.wake.gov": 3,
     "meckgis.mecklenburgcountync.gov": 3,
-    "portal-nc.tylertech.cloud": 4,
+    "portal-nc.tylertech.cloud": 2,
+    "roster:guilfordcountysheriff.policetocitizen.com": 1,
     "services1.arcgis.com": 1,
-    "tax.buncombenc.gov": 1,
-    "www.horrycountysc.gov": 1,
-    "www.southcarolinaprobate.net": 1
-   },
-   "not_sent_host_resting": {
-    "gisportal.dorchestercounty.net": 146
+    "williamsburgsc.wthgis.com": 3
    },
    "requests": {
-    "devsvcs.gastonianc.gov": 23,
-    "gis.buncombecounty.org": 11,
-    "gis.charlottenc.gov": 25,
-    "gis.gastoncountync.gov": 15,
-    "gis.lincolncountync.gov": 53,
-    "gisportal.dorchestercounty.net": 3,
-    "gisweb.hendersoncountync.gov": 4,
-    "maps.spartanburgcounty.org": 51,
-    "meckgis.mecklenburgcountync.gov": 1046,
-    "portal-nc.tylertech.cloud": 173,
-    "roster:lexingtonsheriffsc.policetocitizen.com": 1,
-    "services1.arcgis.com": 116,
-    "services6.arcgis.com": 26,
-    "tax.buncombenc.gov": 3,
-    "vt.ncsbe.gov": 3,
-    "www.horrycountysc.gov": 48,
-    "www.southcarolinaprobate.net": 156
+    "gis.buncombecounty.org": 227,
+    "gis.charlottenc.gov": 502,
+    "gis.gastoncountync.gov": 30,
+    "gis.nhcgov.com": 62,
+    "gis.rutherfordcountync.gov": 47,
+    "gisweb.hendersoncountync.gov": 8,
+    "maps.spartanburgcounty.org": 101,
+    "maps.wake.gov": 191,
+    "meckgis.mecklenburgcountync.gov": 261,
+    "portal-nc.tylertech.cloud": 201,
+    "registerofdeeds.buncombenc.gov": 18,
+    "roster:": 1,
+    "roster:anderson-so-sc.zuercherportal.com": 1,
+    "roster:buncombecountyso.policetocitizen.com": 1,
+    "roster:cc.southernsoftware.com": 2,
+    "roster:cherokee-so-sc.zuercherportal.com": 1,
+    "roster:forsythsheriffnc.policetocitizen.com": 1,
+    "roster:guilfordcountysheriff.policetocitizen.com": 1,
+    "roster:inmate.lancastercountysc.net": 1,
+    "roster:laurens-911-sc.zuercherportal.com": 1,
+    "roster:oconee-so-sc.zuercherportal.com": 1,
+    "roster:pasquotank-911-nc.zuercherportal.com": 1,
+    "roster:pickens-so-sc.zuercherportal.com": 1,
+    "roster:www.fcso.org": 1,
+    "roster:www.gcsheriff.org": 1,
+    "services1.arcgis.com": 111,
+    "tax.buncombenc.gov": 2,
+    "vt.ncsbe.gov": 30,
+    "williamsburgsc.wthgis.com": 1148,
+    "www.southcarolinaprobate.net": 21
    }
   },
   "result": {
-   "checked": 500,
-   "wall": 500
+   "checked": 1000,
+   "wall": 1000
   },
-  "seconds": 3878,
+  "seconds": 5071,
   "selection": {
    "applies": 9582,
-   "band_2": 8006,
-   "due_new": 8006,
-   "not_due_ttl": 1576,
-   "same_property_queued": 1
+   "band_2": 7505,
+   "due_new": 7505,
+   "not_due_ttl": 2077
   },
   "source": null,
   "tier": null
  },
- "rows": 41210,
+ "rows": 42210,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 4735792,
+   "bytes": 4850270,
    "file": "000.json",
-   "rows": 5290,
-   "sha256": "1b9fb0dc974be8016ea689b34934ed7686636aff92895079252a06a013139cd5"
+   "rows": 5422,
+   "sha256": "68ce36c496a0a6378cd3117c948685e7fb45025ddff519ac7f835d1a810c1d0e"
   },
   {
    "bucket": 1,
-   "bytes": 4592027,
+   "bytes": 4707366,
    "file": "001.json",
-   "rows": 5130,
-   "sha256": "5967a71e50de7f58c9a811e8de00319f026fb705e3159ec9cd3f37c4a2c81db6"
+   "rows": 5263,
+   "sha256": "46ae044cf889c26ef23155cecfac7f5550192e496671aeb1828f39f33a0a283f"
   },
   {
    "bucket": 2,
-   "bytes": 4486430,
+   "bytes": 4588657,
    "file": "002.json",
-   "rows": 5010,
-   "sha256": "91769234429a5a3ee96d286f629bd0b53601091f7366447f1a83df7f8f2c79ef"
+   "rows": 5128,
+   "sha256": "460d2d23234f1959e74774874b92ef97d391a40395190a1dafdf1fc8cd8a5828"
   },
   {
    "bucket": 3,
-   "bytes": 4566820,
+   "bytes": 4669853,
    "file": "003.json",
-   "rows": 5102,
-   "sha256": "b5501d74a1b7cfa5cb8a90e34ed08d27f657ba2ab84dca15a0f96590b13279ae"
+   "rows": 5221,
+   "sha256": "abf704b97174906c240a7c7c3d139de2154f98d352844c28c50e3a18d9d3d002"
   },
   {
    "bucket": 4,
-   "bytes": 4606793,
+   "bytes": 4712792,
    "file": "004.json",
-   "rows": 5147,
-   "sha256": "772e9e23ea0f8e0692cef7abcdab1f1c3af8cb450cc5c0f6439e25b67f3f01d9"
+   "rows": 5270,
+   "sha256": "29e6201784420c483d62c7f25891ba0bc0405778b57f55288e8a5f918be5b3f1"
   },
   {
    "bucket": 5,
-   "bytes": 4660250,
+   "bytes": 4761575,
    "file": "005.json",
-   "rows": 5207,
-   "sha256": "7b784cb0ae671300b943360cc9064e8a9b7ec09f42b68342ef81d44aff6f27e1"
+   "rows": 5324,
+   "sha256": "2f2b5dfda47e46252a03752669e9bf6cb4363547d0b8b13389d3893cff370929"
   },
   {
    "bucket": 6,
-   "bytes": 4572149,
+   "bytes": 4692461,
    "file": "006.json",
-   "rows": 5111,
-   "sha256": "521de9ca76f796baa554ba5128c9bbcddc272c3872290bc6941f22e1ebbaa548"
+   "rows": 5250,
+   "sha256": "e23d17571dca20ccd0daa02a879d1eee0a9abdfb95d30c46ce16beb8d8c48272"
   },
   {
    "bucket": 7,
-   "bytes": 4671624,
+   "bytes": 4774755,
    "file": "007.json",
-   "rows": 5213,
-   "sha256": "102ac7a60629529394a702f9a94b4b2365caa27764204887fc036eb1584507e6"
+   "rows": 5332,
+   "sha256": "be770df758e131efbc06c3ef6ab8a3121558a96b8c1d106036214b0b6aa61b21"
   }
  ],
  "signal": "lien_registry_wall",
