@@ -8,12 +8,12 @@
   "unconfirmed": 1396,
   "wall": 0
  },
- "generated_at": "2026-12-25T10:35:51Z",
+ "generated_at": "2026-12-25T11:22:51Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-25T10:35:51Z",
+  "at": "2026-12-25T11:22:51Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
@@ -22,18 +22,17 @@
   "requests": {
    "errors": {},
    "requests": {
-    "devsvcs.gastonianc.gov": 71,
     "gis.buncombecounty.org": 4,
-    "gis.gastoncountync.gov": 65,
+    "gis.gastoncountync.gov": 50,
     "gis.transylvaniacounty.org": 40,
-    "portal-nc.tylertech.cloud": 1199,
-    "services1.arcgis.com": 41,
+    "portal-nc.tylertech.cloud": 1104,
+    "services1.arcgis.com": 40,
     "tax.buncombenc.gov": 2,
     "vt.ncsbe.gov": 3
    }
   },
   "result": {},
-  "seconds": 2486,
+  "seconds": 2311,
   "selection": {
    "applies": 2592,
    "not_due_retry": 1163,

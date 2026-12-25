@@ -1,19 +1,19 @@
 {
  "buckets": 4,
  "counts": {
-  "confirmed": 27697,
-  "refuted": 201,
-  "rows": 28250,
-  "stale": 352,
+  "confirmed": 29684,
+  "refuted": 204,
+  "rows": 30250,
+  "stale": 362,
   "unconfirmed": 0,
   "wall": 0
  },
- "generated_at": "2026-12-25T10:35:53Z",
+ "generated_at": "2026-12-25T11:22:53Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-25T10:35:52Z",
+  "at": "2026-12-25T11:22:52Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 2000,
@@ -22,63 +22,62 @@
   "requests": {
    "errors": {},
    "requests": {
-    "devsvcs.gastonianc.gov": 71,
     "gis.buncombecounty.org": 4,
-    "gis.gastoncountync.gov": 65,
+    "gis.gastoncountync.gov": 50,
     "gis.transylvaniacounty.org": 40,
-    "portal-nc.tylertech.cloud": 1199,
-    "services1.arcgis.com": 41,
+    "portal-nc.tylertech.cloud": 1104,
+    "services1.arcgis.com": 40,
     "tax.buncombenc.gov": 2,
     "vt.ncsbe.gov": 3
    }
   },
   "result": {
    "checked": 2000,
-   "confirmed": 1985,
-   "refuted": 4,
-   "stale": 11
+   "confirmed": 1987,
+   "refuted": 3,
+   "stale": 10
   },
-  "seconds": 2486,
+  "seconds": 2311,
   "selection": {
    "applies": 37364,
-   "band_2": 11109,
-   "due_new": 11109,
-   "not_due_ttl": 26255
+   "band_2": 9109,
+   "due_new": 9109,
+   "not_due_ttl": 28255
   },
   "source": null,
   "tier": null
  },
- "rows": 28250,
+ "rows": 30250,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 5811672,
+   "bytes": 6242738,
    "file": "000.json",
-   "rows": 7084,
-   "sha256": "93e8313f36507e80b491e68945a29c29da23b67675595018728d123e742da71c"
+   "rows": 7602,
+   "sha256": "1af93b64ec2aec3365673615ff333fd497d9c3009191675c58d0a7aa3005e87d"
   },
   {
    "bucket": 1,
-   "bytes": 5830404,
+   "bytes": 6198488,
    "file": "001.json",
-   "rows": 7109,
-   "sha256": "f104db69105ffb762ed46f9a26c205d3fecaf4de91d3a12f008e10553dc5c008"
+   "rows": 7551,
+   "sha256": "527e86186afe975029ee48a182bf7b470e924d62ecc7b56e15deba94214d23d0"
   },
   {
    "bucket": 2,
-   "bytes": 5713185,
+   "bytes": 6148726,
    "file": "002.json",
-   "rows": 6966,
-   "sha256": "219ecec17ca1cd4b5032579a3fb7885d02d8367831e9eb8a2be4e3513096c64e"
+   "rows": 7489,
+   "sha256": "798453f54d9407091accbac9e3262bb61d1eab6e88a95dfdbbf1db538db0f814"
   },
   {
    "bucket": 3,
-   "bytes": 5813895,
+   "bytes": 6244241,
    "file": "003.json",
-   "rows": 7091,
-   "sha256": "3472d51e21b12d1d2fa3144b38390c097565390001596df58c845a1bb1da2a74"
+   "rows": 7608,
+   "sha256": "6ac794137ab009270ef760d753d84b39f67061ad7429bc8fa00b4ddca08d6f9a"
   }
  ],
  "signal": "vacant_lot",
