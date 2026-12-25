@@ -144,7 +144,6 @@
   <div class="stat"><div class="stat-num grade-A-text" id="stat-a">—</div><div class="stat-lbl">A grade</div></div>
   <div class="stat"><div class="stat-num grade-B-text" id="stat-b">—</div><div class="stat-lbl">B grade</div></div>
   <div class="stat"><div class="stat-num grade-C-text" id="stat-c">—</div><div class="stat-lbl">C grade</div></div>
-  <div class="stat"><div class="stat-num" id="stat-positive-roi">—</div><div class="stat-lbl">positive ROI</div></div>
   <div class="stat"><div class="stat-num" id="stat-with-bid">—</div><div class="stat-lbl">with opening bid</div></div>
   <div class="stat"><div class="stat-num" id="stat-sources">—</div><div class="stat-lbl">sources</div></div>
 </section>
@@ -243,14 +242,6 @@
     </select>
   </div>
   <div class="filter-group">
-    <label>ARV quality</label>
-    <select id="filter-arv">
-      <option value="">Any ARV</option>
-      <option value="comp">Comp-backed only (HIGH)</option>
-      <option value="noproxy">Exclude proxy (hide LOW)</option>
-    </select>
-  </div>
-  <div class="filter-group">
     <label>Source</label>
     <select id="filter-source"><option value="">All sources</option></select>
   </div>
@@ -298,16 +289,6 @@
     </select>
   </div>
   <div class="filter-group">
-    <label>Min ROI</label>
-    <select id="filter-roi">
-      <option value="">Any</option>
-      <option value="40">40%+ (excellent)</option>
-      <option value="25">25%+ (strong)</option>
-      <option value="10">10%+ (decent)</option>
-      <option value="0">Positive only</option>
-    </select>
-  </div>
-  <div class="filter-group">
     <label>View</label>
     <div class="view-toggle">
       <button class="view-btn active" data-view="table">Table</button>
@@ -339,10 +320,7 @@
         <option value="city">City</option>
         <option value="listing_type">Type</option>
         <option value="opening_bid">Bid</option>
-        <option value="_arv">Est. ARV</option>
         <option value="_rehab">Est. Rehab</option>
-        <option value="_max_bid">Max Bid (70%)</option>
-        <option value="_roi">ROI</option>
         <option value="bedrooms">Bd</option>
         <option value="bathrooms">Ba</option>
         <option value="living_sqft">SqFt</option>
@@ -363,10 +341,7 @@
           <th data-sort="city">City</th>
           <th data-sort="listing_type">Type</th>
           <th data-sort="opening_bid" class="num">Bid</th>
-          <th data-sort="_arv" class="num">Est. ARV</th>
           <th data-sort="_rehab" class="num">Est. Rehab</th>
-          <th data-sort="_max_bid" class="num">Max Bid (70%)</th>
-          <th data-sort="_roi" class="num">ROI</th>
           <th data-sort="bedrooms" class="num">Bd</th>
           <th data-sort="bathrooms" class="num">Ba</th>
           <th data-sort="living_sqft" class="num">SqFt</th>
@@ -573,7 +548,7 @@
 </footer>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<script src="dashboard.js?v=20261217"></script>
+<script src="dashboard.js?v=20261224"></script>
 <script>
   // Theme toggle wiring (kept separate from dashboard.js so data/render logic stays untouched)
   (function () {

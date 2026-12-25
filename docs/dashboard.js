@@ -1280,22 +1280,19 @@ async function loadBuyerRegistry() {
 function fillStats() {
   $("stat-total").textContent = LISTINGS.length;
   const byGrade = { A: 0, B: 0, C: 0, D: 0, F: 0 };
-  let posRoi = 0, withBid = 0;
+  let withBid = 0;
   // One pass. The source Set used to be a separate `.map().filter()` here,
   // which allocated two throwaway 38,500-element arrays on every dataset load.
   const sources = new Set();
   LISTINGS.forEach((l) => {
     const g = getGrade(l);
     if (g && g.overall) byGrade[g.overall] = (byGrade[g.overall] || 0) + 1;
-    const c = getCalc(l);
-    if (c && c.roi_pct != null && c.roi_pct > 0) posRoi += 1;
     if (l.opening_bid) withBid += 1;
     if (l.source) sources.add(l.source);
   });
   $("stat-a").textContent = byGrade.A;
   $("stat-b").textContent = byGrade.B;
   $("stat-c").textContent = byGrade.C;
-  $("stat-positive-roi").textContent = posRoi;
   $("stat-with-bid").textContent = withBid;
   $("stat-sources").textContent = sources.size;
 
@@ -1347,8 +1344,8 @@ function paintFreshness() {
 // ------------- Filter init ---------------------------------------------------
 // Every control except #search. #search is bound separately, debounced.
 const FILTER_IDS = ["filter-state", "filter-county", "filter-category", "filter-type", "filter-contact",
-  "filter-land", "filter-strategy", "filter-arv", "filter-source", "filter-distress",
-  "filter-signals", "filter-intent", "filter-grade", "filter-window", "filter-roi"];
+  "filter-land", "filter-strategy", "filter-source", "filter-distress",
+  "filter-signals", "filter-intent", "filter-grade", "filter-window"];
 // The listener half of initFilters() must run EXACTLY once. It used to run on
 // every call, and initFilters() is called from both loadDataset() branches, so
 // after k dataset-pill clicks every keystroke ran applyFilters k+1 times and
@@ -1504,7 +1501,7 @@ function initMobileShell() {
   // per key. The th handler defaults every new key to "asc" (:753), which is
   // right for an address and wrong for every quality/money column.
   const SORT_DESC_FIRST = {
-    _deadline: 1, _grade: 1, _roi: 1, _arv: 1, _max_bid: 1, _rehab: 1,
+    _deadline: 1, _grade: 1, _rehab: 1,
     opening_bid: 1, living_sqft: 1, year_built: 1, bedrooms: 1, bathrooms: 1,
   };
   const sortSel = $("sort-mobile");
@@ -2760,14 +2757,12 @@ function applyFilters() {
   const src = $("filter-source").value;
   const contact = $("filter-contact").value;
   const strategy = ($("filter-strategy") || {}).value || "";
-  const arvc = ($("filter-arv") || {}).value || "";
   const distress = $("filter-distress").value;
   const minSignals = $("filter-signals") ? parseInt($("filter-signals").value) || 0 : 0;
   const minIntent = $("filter-intent") ? parseInt($("filter-intent").value) || 0 : 0;
   const minGrade = $("filter-grade").value;
   const minGradeRank = minGrade ? gradeOrder[minGrade] : 0;
   const win = parseInt($("filter-window").value);
-  const minRoi = $("filter-roi").value === "" ? null : parseFloat($("filter-roi").value);
   const now = Date.now();
   const wmax = win ? now + win * 86400000 : 0;
 
@@ -2818,20 +2813,6 @@ function applyFilters() {
       if (strategy === "_buyers") { if (!buyerCountForListing(l)) return false; }
       else if (!(sf && sf.tags && sf.tags.includes(strategy))) return false;
     }
-    if (arvc) {
-      const cc = (l.raw && l.raw.calc) || {};
-      if (arvc === "comp" && cc.arv_confidence !== "HIGH") return false;
-      // "Comp-backed only (HIGH)" is a trust claim, so it must not hand back a
-      // valuation this page prints in red. Measured on a full recompute: 804
-      // leads are HIGH confidence and 14 of them render "do not bid off this"
-      // — arv_confidence describes how the number was BUILT, not whether
-      // another record contradicts it. (0 of the 804 are weak, so nothing else
-      // moves.) The "Exclude proxy (hide LOW)" option is deliberately left
-      // alone: it says "hide LOW confidence", not "hide flagged", and 8,723 of
-      // its 12,940 leads are the weak tier the board keeps on purpose.
-      if (arvc === "comp" && arvTrust(l).level === "bad") return false;
-      if (arvc === "noproxy" && (cc.arv_confidence === "LOW" || !cc.arv_expected)) return false;
-    }
     if (contact) {
       const r = l.raw || {};
       const om = r.owner_mailing || {};
@@ -2874,11 +2855,6 @@ function applyFilters() {
       const g = getGrade(l);
       const r = g && g.overall ? gradeOrder[g.overall] : 0;
       if (r < minGradeRank) return false;
-    }
-    if (minRoi !== null) {
-      const c = getCalc(l);
-      const r = c ? c.roi_pct : null;
-      if (r == null || r < minRoi) return false;
     }
     if (q && !searchBlob(l).includes(q)) return false;
     const _tier = (getDistress(l) || {}).tier;
@@ -3029,11 +3005,6 @@ function distressChips(ds) {
   if (ds.absentee) tags.push(`<span class="distress-chip absentee">absentee</span>`);
   if (ds.out_of_state) tags.push(`<span class="distress-chip absentee">out-of-state</span>`);
   return `<div class="distress-chips">${chips}${tags.join("")}</div>`;
-}
-function roiCell(roi) {
-  if (roi == null) return "";
-  const cls = roi > 0 ? "roi-pos" : "roi-neg";
-  return `<span class="${cls}">${roi.toFixed(1)}%</span>`;
 }
 
 // ===========================================================================
@@ -3772,86 +3743,8 @@ function arvTrustTitle(t) {
     + detail;
 }
 
-/**
- * The ARV cell for the table.
- *
- * An absent ARV used to render `<td class="num"></td>` — visually identical to
- * a lead nobody has priced. Measured on a full recompute: 553 leads had no ARV,
- * no `arv_withheld` and a live calc flag, and 374 of them rendered that empty
- * cell (2085 SOUTHPORT RD among them). Absence is now always explicit and
- * always carries its reason.
- */
-function arvCell(c, t) {
-  const title = _attr(arvTrustTitle(t) || "No ARV computed for this lead.");
-  const v = c.arv_expected;
-  if (!v) {   // 0 is not a valuation — see the `!arv` note in arvTrust()
-    if (t.absent === "withheld") {
-      return `<td class="num dq-arv-bad" title="${title}"><span class="dq-arv-mark">&#9888;&#xFE0E;</span>withheld</td>`;
-    }
-    if (t.absent === "refused") {
-      return `<td class="num dq-arv-bad" title="${title}"><span class="dq-arv-mark">&#9888;&#xFE0E;</span>not published</td>`;
-    }
-    // Genuinely unpriced. Still not blank: a blank cell is indistinguishable
-    // from a render failure, and the reason (calc's own note) is worth a hover.
-    const why = t.notes.length ? t.notes[0] : "No ARV computed — not enough data to value this property.";
-    return `<td class="num dq-none" title="${_attr(why)}">&mdash;</td>`;
-  }
-  if (t.level === "bad") {
-    return `<td class="num dq-arv-bad" title="${title}"><span class="dq-arv-mark">&#9888;&#xFE0E;</span>${fmtMoney(v)}</td>`;
-  }
-  if (t.level === "weak") {
-    return `<td class="num dq-arv-weak" title="${title}">&#8776;${fmtMoney(v)}</td>`;
-  }
-  if (t.level === "proxy") {
-    return `<td class="num dq-arv-proxy" title="${title}">~${fmtMoney(v)}</td>`;
-  }
-  return `<td class="num">${fmtMoney(v)}</td>`;
-}
 
-/**
- * Money derived from the ARV.
- *
- * "bad": dimmed and labelled. "weak": the number is real but it is a band, so
- * it renders in the caveat colour with a "≈" and says why on hover — a plain
- * black $947,700 next to an ARV the engine has already doubted is the specific
- * thing this round is closing (16,310 leads publish a max bid and an ROI off a
- * flagged ARV; 287 of them are max bids of $500,000 or more).
- */
-function derivedCell(inner, t) {
-  if (!inner) return `<td class="num"></td>`;
-  if (t.level === "bad") {
-    return `<td class="num dq-dim" title="${_attr("Derived from an ARV flagged as unreliable. " + arvTrustTitle(t))}">${inner}</td>`;
-  }
-  if (t.level === "weak") {
-    return `<td class="num dq-soft" title="${_attr(arvTrustTitle(t))}">&#8776;${inner}</td>`;
-  }
-  return `<td class="num">${inner}</td>`;
-}
 
-/**
- * The max-bid cell. derivedCell() plus the rehab question, because the rehab
- * question is about THIS number and nothing else.
- *
- * 70% rule = ARV × 0.70 − rehab. On 9,190 of the 21,847 published max bids
- * there was no rehab estimate, so the subtraction was of zero and the cell is a
- * pre-repair ceiling wearing the clothes of a bid. That does not belong in a
- * notes line at the bottom of a panel; it belongs on the figure, in the column
- * a bidder reads across. The marker is "†" — deliberately not "⚠" or "≈", both
- * of which already mean something specific about the ARV in this file, and a
- * fourth meaning on the same two glyphs is how a warning stops being read.
- *
- * The 10,063 LAND rows are left completely alone: a vacant parcel correctly
- * deducts no rehab, and a caveat on a number that is right is how the caveat on
- * numbers that are wrong becomes wallpaper.
- */
-function maxBidCell(c, t, l) {
-  const cell = derivedCell(fmtMoney(c.max_bid_70), t);
-  if (c.max_bid_70 == null || rehabTrust(l).state !== "unknown") return cell;
-  const ttl = _attr(REHAB_UNKNOWN_NOTE);
-  return cell
-    .replace('<td class="num', '<td class="num rehab-unknown')
-    .replace("</td>", `<span class="rehab-dag" title="${ttl}">&dagger;</span></td>`);
-}
 
 /**
  * A few words naming why the valuation is caveated, for a card chip or a badge.
@@ -4254,14 +4147,9 @@ function renderTable() {
       // Bid and ROI columns are all hidden, so the amber "≈" on those cells is
       // invisible on a phone. "≈" is one vocabulary across this file — it means
       // "a band, not a number" wherever it appears.
-      const arvMark = at.level === "bad"
-        ? `<span class="dq-warn-mark" title="${_attr(arvTrustTitle(at))}">&#9888;&#xFE0E; </span>`
-        : at.level === "weak"
-          ? `<span class="dq-soft-mark" title="${_attr(arvTrustTitle(at))}">&#8776; </span>`
-          : "";
       const addrCell = isBkSource
-        ? `${arvMark}🏛 ${cl.chapter && cl.chapter !== "?" ? `Ch.${cl.chapter} ` : ""}${(l.defendant || "Bankruptcy filing").slice(0, 60)}`
-        : `${arvMark}${bkXref ? "🏛 " : ""}${l.street_address ? _txt(l.street_address) : NO_ADDR_HTML}`;
+        ? `🏛 ${cl.chapter && cl.chapter !== "?" ? `Ch.${cl.chapter} ` : ""}${(l.defendant || "Bankruptcy filing").slice(0, 60)}`
+        : `${bkXref ? "🏛 " : ""}${l.street_address ? _txt(l.street_address) : NO_ADDR_HTML}`;
       let dateCell = isBkSource && cl && cl.date_filed ? cl.date_filed : fmtDate(l.sale_date);
       // Days to go, in a pill, in every view: the clock is the point of a
       // foreclosure lead, not one column of seventeen. State flags (stayed,
@@ -4307,10 +4195,7 @@ function renderTable() {
       <td>${l.city || ""}</td>
       <td>${fmtType(l.listing_type)}</td>
       <td class="num">${fmtMoney(l.opening_bid)}</td>
-      ${arvCell(c, at)}
       <td class="num">${fmtMoney(c.rehab_expected)}</td>
-      ${maxBidCell(c, at, l)}
-      ${derivedCell(roiCell(c.roi_pct), at)}
       <td class="num">${fmtNum(l.bedrooms)}</td>
       <td class="num">${fmtNum(l.bathrooms)}</td>
       <td class="num">${l.living_sqft ? Math.round(l.living_sqft).toLocaleString() : ""}</td>
@@ -4335,10 +4220,6 @@ function strategyBuyerChips(l) {
       const m = STRATEGY_META[t];
       if (m) chips.push(`<span class="strat-chip ${m.cls}" title="${(sf.reasons && sf.reasons[t]) || t}">${m.label}</span>`);
     });
-  }
-  const cc = (l.raw && l.raw.calc) || {};
-  if (cc.arv_confidence === "HIGH") {
-    chips.push(`<span class="strat-chip strat-comp" title="ARV grounded in real sold comps — not a Zestimate/assessed-value proxy">✓ comp-backed ARV</span>`);
   }
   const bt = buyersForListing(l);
   const bcount = Object.values(bt).reduce((n, a) => n + a.length, 0);
@@ -4746,8 +4627,6 @@ function renderCards() {
       if (l.living_sqft) meta.push(`${Math.round(l.living_sqft).toLocaleString()} sqft`);
       if (l.year_built) meta.push(`${l.year_built}`);
       if (l.acreage) meta.push(`${l.acreage} ac`);
-      const roi = c.roi_pct;
-      const roiCls = roi == null ? "" : roi > 0 ? "roi-pos" : "roi-neg";
       // ARV proxy caveat: when the ARV is LOW-confidence (no real comps / no sqft)
       // mirror the detail panel — append " (proxy)" to the ARV chip and dim the ROI
       // chip so a guessed ARV never reads as a verified value.
@@ -4756,9 +4635,6 @@ function renderCards() {
       // derived ROI line rather than dimming it, because a dimmed number is
       // still a number someone can read off the card.
       const at = arvTrust(l);
-      const lowArv = at.level === "proxy";
-      const badArv = at.level === "bad";
-      const weakArv = at.level === "weak";
       // Bankruptcy listings: show debtor + chapter as the "address"
       const cardAddr = isBkSource
         ? `🏛 ${cl && cl.chapter && cl.chapter !== "?" ? `Ch.${cl.chapter}` : "Bankruptcy"} · ${(l.defendant || "filing").slice(0, 50)}`
@@ -4783,17 +4659,6 @@ function renderCards() {
       nameMatchList(l).forEach((m) => {
         signalChips.push(`<span class="distress-chip nm-chip" title="${_attr(m.detail)}">${_txt(m.short)}</span>`);
       });
-      // (0b) Flagged valuation — first chip after the signal stack, because
-      //      every money figure on this card descends from it.
-      if (badArv) {
-        signalChips.push(`<span class="arv-flag-chip" title="${_attr(arvTrustTitle(at))}">&#9888;&#xFE0E; ARV flagged${arvShortWhy(at) ? " · " + arvShortWhy(at) : ""}</span>`);
-      } else if (weakArv) {
-        // The reason, not just the severity. 94 Long Ridge Road publishes a
-        // $947,700 max bid off an ARV whose only flag is land_comps_rejected —
-        // and calc's own note says "none within 5x the subject's 2.60 ac". The
-        // chip names it; the tooltip quotes the note verbatim.
-        signalChips.push(`<span class="arv-weak-chip" title="${_attr(arvTrustTitle(at))}">${arvWeakLabel(at, "chip")}${arvShortWhy(at) ? " · " + arvShortWhy(at) : ""}</span>`);
-      }
       // (0c) Stamped-value cluster on a comp-grounded ARV — the 255 leads that
       //      keep every dollar. The panel says it in full; the card says it too,
       //      because the card is where a bid list gets built and 11 of these
@@ -4876,25 +4741,11 @@ function renderCards() {
             ${(l.raw && l.raw.property_category) ? '<span class="cat-badge" style="background:'+({"foreclosure":"#e74c3c","preforeclosure":"#f39c12","tax_delinquency":"#9b59b6","distressed_property":"#3498db"}[l.raw.property_category.category]||"#7f8c8d")+';color:#fff;padding:1px 6px;border-radius:3px;font-size:10px;font-weight:600;text-transform:uppercase;">'+l.raw.property_category.category.replace(/_/g," ")+'</span>' : ""}
             ${fmtType(l.listing_type)}
             ${l.opening_bid ? `<span>Bid ${fmtMoney(l.opening_bid)}</span>` : ""}
-            ${c.arv_expected
-              ? `<span${badArv ? ` class="dq-warn-mark" title="${_attr(arvTrustTitle(at))}"` : weakArv ? ` class="dq-soft-mark" title="${_attr(arvTrustTitle(at))}"` : ""}>ARV ${badArv ? "&#9888;&#xFE0E; " : weakArv ? "&#8776;" : ""}${fmtMoney(c.arv_expected)}${lowArv ? " (proxy)" : ""}</span>`
-              : (at.absent === "withheld" || at.absent === "refused"
-                  ? `<span class="dq-warn-mark" title="${_attr(arvTrustTitle(at))}">ARV &#9888;&#xFE0E; ${at.absent === "withheld" ? "withheld" : "not published"}</span>`
-                  : "")}
             ${lastSaleChip(l, c)}
             ${l.sale_date ? `<span>${fmtDate(l.sale_date)}</span>` : ""}
             ${meta.length ? `<span>${meta.join(" · ")}</span>` : ""}
           </div>
           ${(l.raw && l.raw.also_seen_in && l.raw.also_seen_in.length) ? `<div class="card-sources" style="font-size:11px;opacity:.7;margin-top:2px">also at: ${l.raw.also_seen_in.map((s) => `<a href="${s.url}" target="_blank" rel="noopener" onclick="event.stopPropagation()">${(s.source || "source").split(".").pop()}</a>`).join(", ")}</div>` : ""}
-          ${roi == null ? "" : badArv
-            ? `<div class="card-roi" style="opacity:.5;font-weight:600" title="ROI withheld — it is derived from an ARV flagged as unreliable">ROI — <span style="font-weight:400">unreliable ARV</span></div>`
-            : weakArv
-              // Kept, because the pipeline keeps it and blanking two thirds of
-              // the board's economics would delete the board — but it renders
-              // in the caveat colour with "≈" and says why, so it can never be
-              // read as plain fact.
-              ? `<div class="card-roi" style="color:var(--dq-soft);font-weight:600" title="${_attr(arvTrustTitle(at))}">ROI &#8776;${roi.toFixed(1)}%${c.cash_on_cash_pct != null ? ` · CoC &#8776;${c.cash_on_cash_pct.toFixed(0)}%` : ""} <span style="font-weight:400">— band, not a number</span></div>`
-              : `<div class="card-roi ${roiCls}"${lowArv ? ` style="opacity:.45" title="ROI suppressed — derived from a low-confidence (proxy) ARV"` : ""}>ROI ${roi.toFixed(1)}%${c.cash_on_cash_pct != null ? ` · CoC ${c.cash_on_cash_pct.toFixed(0)}%` : ""}</div>`}
         </div>
       </div>`;
     })
@@ -4911,8 +4762,7 @@ function markerTip(l) {
   const g = getGrade(l) || {};
   const c = getCalc(l) || {};
   return `<strong>${g.overall || "—"}</strong> · ${l.street_address ? _txt(l.street_address) : "no property address"}<br>` +
-    `Bid: ${fmtMoney(l.opening_bid) || "(no bid)"}<br>` +
-    `${c.roi_pct != null ? `ROI: ${c.roi_pct.toFixed(1)}%` : ""}`;
+    `Bid: ${fmtMoney(l.opening_bid) || "(no bid)"}`;
 }
 
 function initMap() {
@@ -5491,59 +5341,6 @@ function renderDetail(l, detailState) {
     // plain words, so it opens the block the numbers live in.
     const _dqLine = dqSummaryLine(l);
     if (_dqLine) rows.push(_dqLine);
-    // calc's own explanation of the flags, quoted rather than paraphrased.
-    const _quote = _at.notes.length
-      ? `<span class="arv-note-quote">The engine's note: ${_at.notes.map(_attr).join("<br>")}</span>` : "";
-    // The big number carries the caveat itself. A note further down the panel
-    // loses to a $780,300 in 28px type — the number anchors first and the prose
-    // arrives after the reader has already decided.
-    if (c.arv_expected || _at.level === "bad" || _at.level === "weak") {
-      const _absentWord = _at.absent === "withheld" ? "withheld"
-        : _at.absent === "refused" ? "not published" : "unverified";
-      rows.push(`
-        <div class="calc-row">
-          <div class="lbl">Est. ARV</div>
-          <div>
-            <div class="val big${_at.level === "bad" ? " dq-warn-mark" : _at.level === "weak" ? " dq-soft-mark" : ""}">${
-              _at.level === "bad" ? "&#9888;&#xFE0E; " : _at.level === "weak" ? "&#8776;" : _at.level === "proxy" ? "~" : ""
-            }${c.arv_expected ? fmtMoney(c.arv_expected) : _absentWord}</div>
-            ${c.arv_expected ? `<div class="calc-range">range: <b>${fmtMoney(c.arv_low)}</b> – <b>${fmtMoney(c.arv_high)}</b></div>` : ""}
-            ${_at.absent === "withheld" || _at.absent === "refused"
-              ? `<div class="arv-flag-note"><strong>No ARV published — the engine computed one and refused it.</strong> ${
-                  _at.why.length ? _cap(_attr(_at.why.join("; "))) : "It failed a valuation sanity check"
-                }. Max bid, ROI and profit are blank on purpose, not missing.${_quote}</div>`
-              : _at.level === "bad"
-                ? `<div class="arv-flag-note"><strong>Do not bid off this number.</strong> ${
-                    _at.why.length ? _cap(_attr(_at.why.join("; "))) : "It failed a valuation sanity check"
-                  }. Max bid, ROI and profit below are all derived from it.${_quote}</div>`
-                : _at.level === "weak"
-                  ? `<div class="arv-weak-note"><strong>${arvWeakLabel(_at, "note")}</strong> ${
-                      _cap(_attr(_at.why.join("; ")))
-                    }. ${_at.subject === "bid"
-                      ? "The ARV itself is not disputed. The figures below are still shown, but ROI, profit and bid/ARV are measured against that placeholder bid and no deal verdict is published."
-                      : "Nothing disputes the magnitude, so the figures below are still shown, but they are this number restated and no deal verdict is published."}${_quote}</div>`
-                  : _at.level === "proxy"
-                    ? `<div class="calc-range">Proxy value — estimated without usable comps or a known square footage.</div>`
-                    : ""}
-            ${
-              // calc.arv_vs_assessed: WRITTEN ON 23,156 LEADS, READ BY NOBODY.
-              // It is the ratio of the published ARV to the county's own
-              // assessed value — the one cross-check on this page that comes
-              // from a source the valuation did not produce, and it was
-              // reaching no device at all. A 1.0 says the county agrees; a 4.5
-              // says one of the two records is about a different building, and
-              // that is exactly the failure this whole round is about.
-              typeof c.arv_vs_assessed === "number" && c.arv_expected
-                ? `<div class="calc-range ${c.arv_vs_assessed >= 3 || c.arv_vs_assessed <= 0.34 ? "dq-soft-mark" : ""}" title="${_attr(
-                    "The published ARV divided by the county's assessed value. Near 1.0 means the county's own record agrees with this valuation. Far from 1.0 means they disagree, and one of the two is describing a different property.")}">`
-                  + `vs county assessment: <b>${c.arv_vs_assessed.toFixed(2)}×</b>`
-                  + (c.arv_vs_assessed >= 3 ? " — the county values this at a third of the ARV or less"
-                    : c.arv_vs_assessed <= 0.34 ? " — the county values this at three times the ARV or more" : "")
-                  + `</div>`
-                : ""}
-          </div>
-        </div>`);
-    }
     // THE STAMPED-VALUE CLUSTER, on the leads that KEEP their money.
     //
     // On the 1,451 leads whose ARV was built on the stamp, calc.notes already
@@ -5582,55 +5379,6 @@ function renderDetail(l, detailState) {
     }
     if (l.opening_bid) {
       rows.push(`<div class="calc-row"><div class="lbl">Opening Bid</div><div class="val big">${fmtMoney(l.opening_bid)}</div></div>`);
-    }
-    // Everything below is arv_expected restated. On the contradicted tier the
-    // pipeline has already deleted these fields, so this only reaches the two
-    // cases where money survives a caveat: the weak tier (kept on purpose) and
-    // the $2M / ROI>400% layer, which grading.py withholds the LETTER for but
-    // not the figures. Either way the number must not render as plain fact.
-    const _derived = (v, extraCls) => {
-      const cls = _at.level === "bad" ? " dq-warn-mark" : _at.level === "weak" ? " dq-soft-mark" : "";
-      const pre = _at.level === "weak" ? "&#8776;" : "";
-      const ttl = cls ? ` title="${_attr(arvTrustTitle(_at))}"` : "";
-      return `<div class="val ${extraCls || ""}${cls}"${ttl}>${pre}${v}</div>`;
-    };
-    if (c.max_bid_70 != null) {
-      // The 70% rule is ARV × 0.70 − rehab. When there was no rehab estimate
-      // the engine subtracted $0, so this is a ceiling before repairs. Said
-      // here, under the number, rather than in the notes block below where the
-      // reader arrives after they have already read the figure.
-      const _rt = rehabTrust(l).state;
-      rows.push(`<div class="calc-row"><div class="lbl">Max Bid (70% rule)</div><div>${
-        _derived(fmtMoney(c.max_bid_70) + (_rt === "unknown" ? `<span class="rehab-dag">&dagger;</span>` : ""), "big")
-      }${_rt === "unknown"
-        ? `<div class="rehab-note"><strong>&dagger; No rehab was deducted.</strong> ${_txt(REHAB_UNKNOWN_BODY)}</div>`
-        : _rt === "land"
-          ? `<div class="calc-range">No rehab deducted — this is land, so there is nothing to repair.</div>`
-          : ""}${
-        // The asking-price cap, in calc's own words. Plain muted styling, not
-        // the amber caveat vocabulary: this number is RIGHT, it just is not the
-        // 70%-rule output, and a reader doing the arithmetic themselves would
-        // otherwise find a discrepancy with no explanation on screen.
-        (() => { const _cap = bidCapNote(l); return _cap ? `<div class="calc-range">${_txt(_cap)}</div>` : ""; })()
-      }</div></div>`);
-    }
-    if (c.bid_to_arv_pct != null) {
-      rows.push(`<div class="calc-row"><div class="lbl">Bid / ARV</div>${_derived(c.bid_to_arv_pct.toFixed(1) + "%")}</div>`);
-    }
-    if (c.total_investment != null) {
-      rows.push(`<div class="calc-row"><div class="lbl">Total Investment</div>${_derived(fmtMoney(c.total_investment))}</div>`);
-    }
-    if (c.estimated_profit != null) {
-      const cls = _at.level === "bad" || _at.level === "weak" ? "big" : "big " + (c.estimated_profit > 0 ? "pos" : "neg");
-      rows.push(`<div class="calc-row"><div class="lbl">Est. Profit</div>${_derived(fmtMoney(c.estimated_profit), cls)}</div>`);
-    }
-    if (c.roi_pct != null) {
-      const cls = _at.level === "bad" || _at.level === "weak" ? "big" : "big " + (c.roi_pct > 0 ? "pos" : "neg");
-      rows.push(`<div class="calc-row"><div class="lbl">ROI</div>${_derived(c.roi_pct.toFixed(1) + "%", cls)}</div>`);
-    }
-    if (c.cash_on_cash_pct != null) {
-      const cls = _at.level === "bad" || _at.level === "weak" ? "" : (c.cash_on_cash_pct > 0 ? "pos" : "neg");
-      rows.push(`<div class="calc-row"><div class="lbl">Cash-on-Cash</div>${_derived(c.cash_on_cash_pct.toFixed(1) + "%", cls)}</div>`);
     }
     const _eq = _nonEmpty(l.raw && l.raw.equity) ? l.raw.equity : null;
     // equityView() is the trust gate plus the basis: "from recorded debt" (a
@@ -5672,10 +5420,6 @@ function renderDetail(l, detailState) {
     const _mv = (l.raw && l.raw.market_velocity) || null;
     if (_mv && _mv.moi != null) {
       rows.push(`<div class="calc-row"><div class="lbl">Market (months of inventory)</div><div class="val">${_mv.moi} mo → ${_mv.holding_months_est}-mo hold</div></div>`);
-    }
-    rows.push(`<div class="calc-row"><div class="lbl">Confidence</div><div class="val"><span class="confidence-pill confidence-${c.confidence || "LOW"}">${c.confidence || "LOW"}</span></div></div>`);
-    if (c.notes && c.notes.length) {
-      rows.push(`<div class="calc-notes">${c.notes.map((n) => "• " + n).join("<br>")}</div>`);
     }
     $("d-calc").innerHTML = rows.join("");
   } else {
@@ -6134,19 +5878,6 @@ function renderDetail(l, detailState) {
 
   // ARV / max bid / ROI summary chips
   const _bat = arvTrust(l);
-  const _batTtl = _attr(arvTrustTitle(_bat));
-  const _batWhy = arvShortWhy(_bat);
-  if (_bat.absent === "withheld" || _bat.absent === "refused") {
-    badges.push(`<span class="qbadge neg" title="${_batTtl}">⚠ No ARV published${_batWhy ? " — " + _batWhy : ""}</span>`);
-  } else if (_bat.level === "bad") {
-    badges.push(`<span class="qbadge neg" title="${_batTtl}">⚠ ARV flagged — do not bid off it${_batWhy ? " · " + _batWhy : ""}</span>`);
-  } else if (_bat.level === "weak") {
-    // Amber, and it names the reason. "warn-light" rather than "neg": nothing
-    // contradicts this number, the evidence just does not describe this exact
-    // property, and rendering that identically to a contradicted ARV is how a
-    // real warning turns into wallpaper.
-    badges.push(`<span class="qbadge warn-light dq-weak" title="${_batTtl}">${arvWeakLabel(_bat, "badge")}${_batWhy ? " · " + _batWhy : ""}</span>`);
-  }
   // Stamped-value cluster, comp-grounded. Amber, not red: the valuation is
   // sound and the money below it stands — what is unverified is the COUNTY
   // record, which is a different subject and gets different words. On the 1,451
@@ -6154,47 +5885,12 @@ function renderDetail(l, detailState) {
   // flagged — do not bid off it", so this stays quiet there.
   const _scb = stampCluster(l);
   if (_scb.inCluster && !_scb.arvDerivedFromStamp) {
-    badges.push(`<span class="qbadge warn-light dq-weak" title="${_attr(STAMP_CLUSTER_NOTE)}">🧬 County value stamped across parcels · ARV is comp-based, money stands</span>`);
+    badges.push(`<span class="qbadge warn-light dq-weak" title="${_attr(STAMP_CLUSTER_NOTE)}">🧬 County value stamped across parcels</span>`);
   }
   // `dq-weak` repaints warn-light into the weak vocabulary — see injectDashStyles.
   // It is added only where warn-light MEANS "caveated", never where it is just
   // the palette for a middling ROI, so the two can be told apart.
   const _weakCls = "warn-light dq-weak";
-  if (calc.arv_expected) {
-    const lowArv = _bat.level === "proxy";
-    const cls = _bat.level === "bad" ? "neg" : _bat.level === "weak" ? _weakCls : "info";
-    // One glyph vocabulary across the whole file: ⚠ = do not bid off it,
-    // ≈ = a band not a number, ~ = a proxy estimate. This badge used "~" for
-    // the BAD tier too, which said "rough estimate" on the one tier that means
-    // "another record disputes this".
-    const mark = _bat.level === "bad" ? "&#9888;&#xFE0E; " : _bat.level === "weak" ? "≈" : "~";
-    badges.push(`<span class="qbadge ${cls}" title="${_attr(_bat.level === "ok" ? ((calc.notes && calc.notes[0]) || "") : arvTrustTitle(_bat))}">ARV ${mark}$${Number(calc.arv_expected).toLocaleString()}${lowArv ? " (proxy)" : ""}</span>`);
-  }
-  if (calc.max_bid_70) {
-    const cls = _bat.level === "bad" ? "neg" : _bat.level === "weak" ? _weakCls : "info";
-    // The reason, in the badge itself. A bidder reading "Max bid (70%) $947,700"
-    // on a phone gets no hover, so "— band, not a number" was the only thing on
-    // screen saying the number was caveated and it did not say WHY. 94 Long
-    // Ridge Road now reads "≈$947,700 — band, not a number · land comps
-    // rejected", and the tooltip still quotes calc's note verbatim.
-    const tail = _bat.level === "bad"
-      ? " — from a flagged ARV" + (_batWhy ? " · " + _batWhy : "")
-      : _bat.level === "weak"
-        ? " — band, not a number" + (_batWhy ? " · " + _batWhy : "")
-        : "";
-    // The rehab caveat rides the badge too. This chip row is what a phone sees
-    // above the fold; a bidder who never scrolls to the calculator still gets
-    // told that the subtraction was of zero.
-    const _rbt = rehabTrust(l).state;
-    const _rtail = _rbt === "unknown" ? " † no rehab deducted" : "";
-    const _rttl = _rbt === "unknown" ? _attr(REHAB_UNKNOWN_NOTE) : _batTtl;
-    badges.push(`<span class="qbadge ${cls}${_rbt === "unknown" ? " rehab-unknown" : ""}" title="${_rttl}">Max bid (70%) ${_bat.level === "weak" ? "≈" : ""}$${Number(calc.max_bid_70).toLocaleString()}${tail}${_rtail}</span>`);
-  }
-  if (calc.roi_pct != null) {
-    const cls = _bat.level === "bad" ? "neg" : _bat.level === "weak" ? _weakCls
-      : calc.roi_pct > 25 ? "pos" : calc.roi_pct > 10 ? "warn-light" : "neg";
-    badges.push(`<span class="qbadge ${cls}" title="${_batTtl}">ROI ${_bat.level === "weak" ? "≈" : ""}${calc.roi_pct.toFixed(0)}%</span>`);
-  }
 
   // Flood
   if (flood.in_sfha) {
@@ -6740,12 +6436,12 @@ function exportCsv() {
     "rod_mortgage", "rod_adverse", "equity_band", "senior_debt_risk",
     "sale_date", "days_to_auction", "stale_case", "geo_quality",
     "state", "county", "street_address", "city", "zip_code", "listing_type",
-    "opening_bid", "arv_expected", "rehab_expected", "max_bid_70", "roi_pct", "cash_on_cash_pct",
+    "opening_bid", "rehab_expected",
     "bedrooms", "bathrooms", "living_sqft", "year_built", "acreage", "zoning",
     "case_number", "plaintiff", "defendant", "trustee", "source", "source_url",
     // 2026-06-19: data-quality caveats so the export never presents a placeholder
     // address or proxy ARV as a verified value (the "nothing made up" rule).
-    "address_quality", "arv_confidence", "data_quality_note",
+    "address_quality", "data_quality_note",
     // APPENDED, deliberately at the end so no existing column moves.
     //   skiptrace_locale   what the people-search URL actually searched
     //   city_may_be_county "yes" when `city` equals `county` and could be a
@@ -6754,7 +6450,7 @@ function exportCsv() {
     //                      they disagree with owner_name (16,512 leads)
     //   rehab_deducted     whether max_bid_70 subtracted a rehab cost
     "truepeoplesearch_url", "skiptrace_locale", "city_may_be_county",
-    "owner_name_conflict", "rehab_deducted",
+    "owner_name_conflict",
     // APPENDED (audit F2/F3/F15): the clock as the screen shows it, computed from
     // the dates at export time: stayed, presumed withdrawn, sale date passed,
     // window closed, or the live deadline. days_to_auction is now a calendar-day
@@ -6800,8 +6496,7 @@ function exportCsv() {
     // scratchpad/b/harness.mjs over the real board.
     const row = {
       grade_overall: g.overall,
-      arv_expected: c.arv_expected, rehab_expected: c.rehab_expected,
-      max_bid_70: c.max_bid_70, roi_pct: c.roi_pct, cash_on_cash_pct: c.cash_on_cash_pct,
+      rehab_expected: c.rehab_expected,
       // contact + signal block
       distress_tier: ds.tier || "", distress_score: ds.score != null ? ds.score : "",
       contactable: ds.contactable ? "yes" : "",
@@ -6826,18 +6521,12 @@ function exportCsv() {
       truepeoplesearch_url: tps,
       address_quality: dqf.includes("synthetic_address") ? "placeholder"
                        : dqf.includes("approximate_address") ? "approximate" : "verified",
-      arv_confidence: c.arv_confidence || "",
       data_quality_note: dq.summary || "",
       skiptrace_locale: tps ? _plc.label : "",
       city_may_be_county: (l.city && l.county && String(l.city).trim().toLowerCase() === String(l.county).trim().toLowerCase()) ? "yes" : "",
       owner_name_conflict: (() => {
         const o = ownerNames(l);
         return o.conflict ? o.all.slice(1).map((x) => `${x.name} (${x.src})`).join(" | ") : "";
-      })(),
-      rehab_deducted: (() => {
-        if (c.max_bid_70 == null) return "";
-        const rt = rehabTrust(l).state;
-        return rt === "deducted" ? "yes" : rt === "land" ? "n/a (land)" : "NO — bid deducted $0";
       })(),
       // the 21 columns the `...l` spread used to supply, in its precedence
       owner_name: l.owner_name, sale_date: l.sale_date, state: l.state, county: l.county,

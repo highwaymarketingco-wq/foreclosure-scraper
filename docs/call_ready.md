@@ -14,7 +14,7 @@ Code: `src/foreclosure_scraper/call_ready.py` (pure, no network). Published on e
 
 | Lane | For | Every condition below must hold |
 |---|---|---|
-| **A** owner call: delinquent tax | a living owner who owes county property tax | the county's own tax site **confirmed** late years and an amount on the row's **own parcel**, checked **within 30 days**, by a checker version without the known wrong-parcel defects; balance at least $25 and at least one completed late year; **not paid, not sold at a tax sale, no bankruptcy** on record; the owner of record is an **individual** (no company, trust, estate or government) with **no death record**; a **phone a closer may dial** (tied to the record, or a name match flagged as such; never an agent's, a people-search result, a do-not-dial or a DNC-registered number); a **sane mailing address** on the county record (a number or box and a ZIP or state; not "UNKNOWN", not 99999, not another property's or person's record) |
+| **A** owner call: delinquent tax | a living owner who owes county property tax | the county's own tax site **confirmed** late years and an amount on the row's **own parcel**, checked **within 30 days**, by a checker version without the known wrong-parcel defects; balance at least $25 and at least one completed late year; **not paid, not sold at a tax sale, no bankruptcy** on record; the owner of record is an **individual** (no company, trust, estate or government) with **no death record**; a **phone a closer may dial** (tied to the record, or a name match flagged as such; never an agent's, a people-search result, a do-not-dial or a DNC-registered number; tier A and B also need a clear Do Not Call result); a **sane mailing address** on the county record (a number or box and a ZIP or state; not "UNKNOWN", not 99999, not another property's or person's record) |
 | **B** heir lane: open estate | a dead owner whose estate is open | the owner of record is dead **on a record** (the roll's HEIRS / ESTATE / DECEASED wording, a probate record or notice, McDowell's deceased-owner roll, the county death index); the row names a **property** (a parcel or a numbered street address); the **county roll owner of that parcel is the dead person** (first and last name); a **probate record with a personal representative** (or an heir with a stated relation) seen **within 365 days** (older: "check the clerk's index"); no deed recorded after the death |
 | **C** quiet-title lawyer lane | a dead owner, no estate on file (the title sits in the dead owner's name) | the same death and property conditions as B, no open estate, and **the attorney's intake list complete, every item sourced** (next section) |
 | **D** foreclosure flip | a foreclosure, auction, sheriff or HOA sale in the **18 original counties** (`config.in_scope`) | the sale date is ahead **or** the upset-bid window is open; the source **re-listed it within 7 days** (or a court bid lookup did); not pulled, withdrawn, dismissed, postponed or stayed; the register of deeds does not show the foreclosure ended |
@@ -33,10 +33,11 @@ ranked, with the list of what is missing.
 | **C** | mail | the conditions hold and the contact is a mailing address (lane E; a representative's address in lane B; heirs care-of in lane C) |
 | **D** | research | at least one condition is not met; `unmet` says which, in order |
 
-The Do Not Call scrub: no registry file is loaded today (`data/dnc_registry.csv` is absent; `raw.dnc_scrub`
-is on 0 rows of the live board), so every phone's `dnc` is `not_scrubbed` and `dnc_not_scrubbed` is
-listed. It is a dial-time step and does not lower the tier; a phone the scrub marks `registered` or
-`do_not_dial` is never in tier A or B (the lead moves to mail).
+**Tier A and B need a clear Do Not Call result** for that phone (2026-12-24). On the registry or the
+company's own not-call list (`data/internal_dnc.csv`), flagged `do_not_dial`, not scrubbed, unverified, or
+a clear result older than 31 days: never a call tier (the lead moves to mail or research, with
+`dnc_not_scrubbed` or `dnc_registered` listed). No registry file is loaded today
+(`data/dnc_registry.csv` is absent), so no row is "call now" until it is.
 
 ## The published block (`raw.call_ready`, public-safe)
 
@@ -152,8 +153,7 @@ has not reached those rows.
    chain from the register of deeds), a dated probate check (NC estate files: a person's lane), and a
    dated obituary check even when nothing is found. Today 0 lane C leads are complete.
 4. **Sale dates** on 634 sale-type rows in the original counties.
-5. **The DNC registry file** (an owner step), so tier A and B numbers can be dialed without a manual
-   scrub.
+5. **The DNC registry file** (an owner step), without it no row reaches tier A or B.
 
 ## Fullmer's ten underwriting items (Dirty Deeds ep 019) mapped to the board
 
@@ -241,7 +241,7 @@ to write inside the repository.
 
 ## Not verified / open
 
-* The DNC scrub: no registry file; every phone is `not_scrubbed` (an owner step: register with the
+* The DNC scrub: no registry file; every phone is `not_scrubbed` (an owner step, and required for any call tier: register with the
   FTC and save the list as `data/dnc_registry.csv`).
 * The 7-day status recheck of lane D trusts the row's `last_seen` (the run that last saw the sale);
   a sale pulled after that run shows as live until the next run.

@@ -184,8 +184,8 @@ def before_dialing(row: dict, blk: dict, shared: int) -> str:
                      f"confirm the unpaid years still show (checked {f.get('tax_checked_on')}); skip if paid.")
     if blk.get("lane") == "B":
         steps.append("Confirm the estate is still open on the clerk's estate index before writing or calling.")
-    if blk.get("tier") in ("A", "B") and blk.get("dnc") in (None, "not_scrubbed", "unverified"):
-        steps.append("Scrub the number against the National Do Not Call list first.")
+    if blk.get("phone") in ("tied", "name_match_only") and blk.get("dnc") != "clear":
+        steps.append("Do not call: no clear Do Not Call result for this number. Scrub it first.")
     if blk.get("tier") == "C":
         steps.append("Mail first (no phone a closer may dial is tied to this lead); use the opener if they call back.")
     if blk.get("tier") == "B":
@@ -243,7 +243,8 @@ def sheet_row(row: dict, blk: dict, shared: int) -> dict:
     om = raw.get("owner_mailing") if isinstance(raw.get("owner_mailing"), dict) else {}
     f = blk.get("facts") or {}
     rec = CR.record(raw, "tax_lien") or {}
-    usable_phone = blk.get("phone") in ("tied", "name_match_only")
+    # a number with no clear Do Not Call result is never printed on a call sheet
+    usable_phone = blk.get("phone") in ("tied", "name_match_only") and blk.get("dnc") == "clear"
     return {
         "state": row.get("state"), "county": row.get("county"), "parcel_id": row.get("parcel_id"),
         "property_address": row.get("street_address"), "owner_of_record": row.get("owner_name"),
