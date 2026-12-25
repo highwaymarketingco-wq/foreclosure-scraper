@@ -8,12 +8,12 @@
   "unconfirmed": 128,
   "wall": 0
  },
- "generated_at": "2026-12-25T21:11:35Z",
+ "generated_at": "2026-12-25T21:44:24Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-25T21:11:35Z",
+  "at": "2026-12-25T21:44:23Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
@@ -22,15 +22,16 @@
   "requests": {
    "errors": {},
    "requests": {
-    "devsvcs.gastonianc.gov": 84,
-    "gis.buncombecounty.org": 502,
-    "gis.gastoncountync.gov": 6,
+    "gis.berkeleycountysc.gov": 110,
+    "gis.buncombecounty.org": 650,
+    "gis.gastoncountync.gov": 499,
+    "gis.lincolncountync.gov": 7,
     "gis.rutherfordcountync.gov": 4,
-    "gisweb.hendersoncountync.gov": 26,
+    "gisweb.hendersoncountync.gov": 3,
     "laurenscountygis.org": 3,
-    "maps.wake.gov": 881,
-    "meckgis.mecklenburgcountync.gov": 564,
-    "roster:inmatesinjail.yorkcountygov.com": 1,
+    "portal-nc.tylertech.cloud": 35,
+    "roster:oconee-so-sc.zuercherportal.com": 1,
+    "roster:pickens-so-sc.zuercherportal.com": 1,
     "services1.arcgis.com": 40,
     "tax.buncombenc.gov": 2,
     "vt.ncsbe.gov": 3
@@ -40,7 +41,7 @@
    "checked": 2,
    "unconfirmed": 2
   },
-  "seconds": 1962,
+  "seconds": 1485,
   "selection": {
    "applies": 695,
    "band_2": 2,
@@ -60,7 +61,7 @@
    "bytes": 882239,
    "file": "000.json",
    "rows": 697,
-   "sha256": "b25090f37f3aa557894fc53e028d2d34c908e1108fab5472318559f2788c81d6"
+   "sha256": "3d268276cf5318bb60f9e7ff928140ad135e3c60456fb5368a1b4b24aa762af7"
   }
  ],
  "signal": "foreclosure_sale_list",
