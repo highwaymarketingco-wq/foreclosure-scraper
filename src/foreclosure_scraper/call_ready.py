@@ -42,12 +42,12 @@ TIERS (how ready the lead is)
                                   contact is a mailing address (an estate's representative).
   D  research                     a gate condition is not met (the list says which).
 
-A phone on the national Do Not Call registry or the company's own list, or flagged do-not-dial,
-never makes tier A or B (the lead is mailed). The scrub (enrichment_dnc, run in the tail just before
-this gate) reads data/dnc_registry.csv and data/internal_dnc.csv when the operator has put them
-there: with no registry file every phone stays 'unverified', 'dnc_not_scrubbed' is listed and does
-not lower the tier (the scrub is then a dial-time step). A 'clear' older than 31 days
-(enrichment_dnc.RESCRUB_DAYS) is read as 'unverified'.
+Tier A and B need a CLEAR Do Not Call answer for that phone. A phone on the national registry or
+the company's own not-call list (data/internal_dnc.csv), flagged do-not-dial, or with no clear
+answer at all (not scrubbed, unverified, or a clear older than enrichment_dnc.RESCRUB_DAYS = 31
+days) never makes tier A or B: the lead is mailed (C) or researched (D). The scrub
+(enrichment_dnc, run in the tail just before this gate) reads data/dnc_registry.csv; with no
+registry file every phone stays 'unverified', so no row is "call now".
 
 RANK (0-100, ORDER within a tier, never a filter; Fullmer ranks, he does not delete): ripeness by
 years delinquent (fullmer_rank.delinq_ripeness_points: year 1 is early, 2 is the base, ramping to
@@ -119,7 +119,7 @@ UNMET_WORDS = {
     "phone_not_owner": "the phone on the row is an agent's, a people-search result or marked do-not-dial",
     "phone_unlinked": "nothing ties the phone on the row to the owner (no parcel, address or name match)",
     "dnc_registered": "the phone is on the Do Not Call registry or the company's do-not-call list, or blocked; mail instead",
-    "dnc_not_scrubbed": "the phone has not been scrubbed against the Do Not Call registry in the last 31 days (do it before dialing)",
+    "dnc_not_scrubbed": "no clear Do Not Call result for the phone in the last 31 days: do not call until it is scrubbed",
     "mailing_missing": "no mailing address on the county record",
     "mailing_other_record": "the mailing address on the row is another property's or person's record",
     "mailing_malformed": "the mailing address is incomplete (no number, box or ZIP)",
@@ -902,11 +902,11 @@ def _contact_tier(phone: dict, mail: dict, unmet: list[str]) -> str:
     link = phone.get("link")
     dnc = phone.get("dnc")
     blocked = dnc in DNC_BLOCKED
-    if link in ("tied", "name_match_only") and not blocked:
-        if dnc in (None, "not_scrubbed", "unverified"):
-            unmet.append("dnc_not_scrubbed")
+    if link in ("tied", "name_match_only") and dnc == "clear":
         return "A" if link == "tied" else "B"
-    if blocked:
+    if link in ("tied", "name_match_only") and not blocked:
+        unmet.append("dnc_not_scrubbed")       # no clear answer: never a call tier
+    elif blocked:
         unmet.append("dnc_registered")
     elif link == "other_record":
         unmet.append("phone_other_record")
@@ -1194,9 +1194,9 @@ def unmet_words(codes: Iterable[str]) -> list[str]:
     return [UNMET_WORDS.get(c, c) for c in codes]
 
 
-#: codes listed for the closer's information that never lower a tier: the DNC scrub is a dial-time
-#: step; in the mail lane (E) the missing phone is why it is the mail lane
-INFORMATIONAL = frozenset({"dnc_not_scrubbed"})
+#: codes listed for the closer's information that never lower a tier. None today (a missing Do Not
+#: Call answer lowers the tier); in the mail lane (E) the missing phone is why it is the mail lane
+INFORMATIONAL: frozenset = frozenset()
 MAIL_LANE_INFO = frozenset({"no_dialable_phone", "phone_unlinked", "phone_other_record", "phone_not_owner",
                             "dnc_registered"})
 

@@ -453,7 +453,7 @@ def test_f4_the_equity_engine_keeps_publishing_the_numbers_and_stamps_whether_th
     assert _equity_band(assumed) == "high"                    # the band is still computed, as before
 
 
-def test_f4_a_missing_provenance_is_not_evidence_and_the_roi_fallback_never_is():
+def test_f4_a_missing_provenance_is_not_evidence_and_there_is_no_roi_fallback():
     bare = L(LT.TAX_LIEN, parcel="P400003", raw={"owner_mailing": dict(MAIL), "equity": {"pct": 0.8},
                                                  "probate": {"case_number": "22E1"}})
     assert ds_of(bare)["tier"] == "WARM"
@@ -461,7 +461,8 @@ def test_f4_a_missing_provenance_is_not_evidence_and_the_roi_fallback_never_is()
                                                 "calc": {"arv_expected": 300000.0, "roi_pct": 90.0},
                                                 "probate": {"case_number": "22E1"}})
     ds = ds_of(roi)
-    assert ds["equity_band"] == "high" and ds["equity_evidenced"] is False and ds["tier"] == "WARM"
+    # the flip-ROI fallback is gone: after-repair money is not the owner's equity
+    assert ds.get("equity_band") is None and not ds.get("equity_evidenced") and ds["tier"] == "WARM"
 
 
 # ===========================================================================

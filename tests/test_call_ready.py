@@ -3,13 +3,20 @@ from __future__ import annotations
 
 import copy
 import json
-from datetime import date
+from datetime import date, datetime, timezone
 
 import pytest
 
 from foreclosure_scraper import call_ready as CR
 
 TODAY = date(2026, 10, 8)
+
+
+def clear_scrub():
+    """Both fixture numbers, checked today against the registry: the only state that allows a call."""
+    now = datetime.now(timezone.utc).isoformat()
+    return [{"phone": p, "dnc_status": "clear", "dnc_registered": False, "scrubbed_at": now}
+            for p in ("8285550142", "8285550199")]
 
 
 def tax_record(verdict="confirmed", checked="2026-10-06T04:00:00Z", years=3, total=4321.0, own=True,
@@ -28,7 +35,7 @@ def row(**kw):
             "state": "NC", "county": "Buncombe", "parcel_id": "9999-11-2222-00000",
             "street_address": "12 TEST HOLLOW RD", "owner_name": "DOE, JANE Q",
             "first_seen": "2026-09-15T00:00:00", "last_seen": "2026-10-07T00:00:00",
-            "raw": {"entity_type": "individual",
+            "raw": {"entity_type": "individual", "dnc_scrub": clear_scrub(),
                     "gis": {"owner": "DOE, JANE Q", "mailing": "12 TEST HOLLOW RD FAIRVIEW NC 28730"},
                     "owner_mailing": {"mailing": "12 TEST HOLLOW RD FAIRVIEW NC 28730", "absentee": False,
                                       "source": "county_gis"},
@@ -61,7 +68,6 @@ def test_lane_a_tier_a_when_everything_is_checked_and_the_phone_is_tied():
     assert (b["lane"], b["tier"]) == ("A", "A")
     assert b["phone"] == "tied" and b["mail"] == "ok"
     assert b["facts"]["years_delinquent"] == 3 and b["facts"]["tax_checked_on"] == "2026-10-06"
-    assert "dnc_not_scrubbed" in b["unmet"]           # listed, never lowers the tier
     assert CR.hard_unmet(b) == []
     assert "past due over 3 years" in b["reason"] and "tied to this property" in b["reason"]
 
@@ -117,6 +123,17 @@ def test_dnc_registered_phone_goes_to_mail():
                  "dnc_scrub": [{"phone": "8285550142", "dnc_status": "registered"}]})
     b = CR.call_ready(r, TODAY)
     assert b["lane"] == "E" and b["tier"] == "C" and "dnc_registered" in b["unmet"]
+
+
+@pytest.mark.parametrize("scrub, code", [
+    ([], "dnc_not_scrubbed"),
+    ([{"phone": "8285550142", "dnc_status": "unverified"}], "dnc_not_scrubbed"),
+    ([{"phone": "8285550142", "dnc_status": "clear", "scrubbed_at": "2026-01-01T00:00:00Z"}], "dnc_not_scrubbed"),
+    ([{"phone": "8285550142", "dnc_status": "on_internal_dnc"}], "dnc_registered"),
+])
+def test_without_a_clear_dnc_result_a_phone_is_never_a_call_tier(scrub, code):
+    b = CR.call_ready(row(raw={"owner_phone": accela_phone(), "dnc_scrub": scrub}), TODAY)
+    assert b["tier"] == "C" and code in b["unmet"]
 
 
 def test_bad_mailing_keeps_a_tied_phone_out_of_tier_a():

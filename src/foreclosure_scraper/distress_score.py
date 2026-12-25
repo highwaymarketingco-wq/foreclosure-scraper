@@ -2009,13 +2009,13 @@ def retract_equity_rank(li: Listing) -> bool:
 
 def _equity_info(li: Listing) -> tuple[Optional[str], bool, bool]:
     """(band, evidenced, value_conflict): the seller's REAL equity (as-is − payoff − liens,
-    preferring the as-is anchor over ARV -- see equity_pct_for_ranking) banded, whether the
+    see equity_pct_for_ranking) banded, whether the
     payoff behind it is a recorded fact (F4), and whether the as-is anchor itself failed its
     own sanity check (enrichment_equity.as_is_value_implausible) -- in which case band is
     always None: a value conflict publishes no band at all, not even the ROI fallback.
 
-    Falls back to flip-ROI only when equity could not be computed; the ROI fallback is
-    never evidenced (it is ARV minus costs over cash in, not a fact about the debt).
+    No equity figure means no band. The flip-ROI fallback was removed (as-is only: ROI is
+    after-repair value minus costs, not the owner's equity).
 
     ARV TRUST GATE — the ranking half of the same decision enrichment_equity
     makes about the figure. BOTH inputs to this function are ARV-derived:
@@ -2080,14 +2080,7 @@ def _equity_info(li: Listing) -> tuple[Optional[str], bool, bool]:
         if pct >= 0.15:
             return "med", evidenced, False
         return "low", evidenced, False   # includes underwater (negative pct)
-    roi = (raw.get("calc") or {}).get("roi_pct")
-    if roi is None:
-        return None, False, False
-    if roi >= 50:
-        return "high", False, False
-    if roi >= 20:
-        return "med", False, False
-    return "low", False, False
+    return None, False, False
 
 
 def _equity_band(li: Listing) -> Optional[str]:

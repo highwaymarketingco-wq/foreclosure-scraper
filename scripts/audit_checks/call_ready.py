@@ -138,8 +138,8 @@ class CallEvidence(_Check):
         if not op.get("phone") or owner_phone_block_reason(op):
             self.bad(row, "phone_blocked_or_absent")
             return
-        if CR.dnc_status(raw, op.get("phone")) in ("registered", "do_not_dial", "not_owner_contact"):
-            self.bad(row, "dnc_registered")
+        if CR.dnc_status(raw, op.get("phone")) != "clear":
+            self.bad(row, "dnc_not_clear")
             return
         if b["tier"] == "A" and b.get("phone") != "tied":
             self.bad(row, "tier_a_phone_not_tied")
