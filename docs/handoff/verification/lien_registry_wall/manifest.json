@@ -3,143 +3,128 @@
  "counts": {
   "confirmed": 0,
   "refuted": 0,
-  "rows": 42210,
+  "rows": 44210,
   "stale": 0,
   "unconfirmed": 0,
-  "wall": 42210
+  "wall": 44210
  },
- "generated_at": "2026-12-25T00:53:41Z",
+ "generated_at": "2026-12-25T02:29:31Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-25T00:53:37Z",
+  "at": "2026-12-25T02:29:28Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
-  "max_rows": 1000,
+  "max_rows": 2000,
   "per_verifier_rows": null,
   "recheck_only": false,
   "requests": {
    "errors": {
-    "gis.buncombecounty.org": 3,
-    "gis.charlottenc.gov": 2,
-    "gis.nhcgov.com": 1,
-    "gis.rutherfordcountync.gov": 1,
-    "gisweb.hendersoncountync.gov": 1,
+    "gis.buncombecounty.org": 1,
+    "gis.charlottenc.gov": 1,
+    "gis.nhcgov.com": 2,
     "maps.spartanburgcounty.org": 1,
-    "maps.wake.gov": 3,
+    "maps.wake.gov": 2,
     "meckgis.mecklenburgcountync.gov": 3,
-    "portal-nc.tylertech.cloud": 2,
-    "roster:guilfordcountysheriff.policetocitizen.com": 1,
+    "portal-nc.tylertech.cloud": 4,
+    "roster:74.218.167.200": 1,
     "services1.arcgis.com": 1,
-    "williamsburgsc.wthgis.com": 3
+    "williamsburgsc.wthgis.com": 1
    },
    "requests": {
-    "gis.buncombecounty.org": 227,
-    "gis.charlottenc.gov": 502,
-    "gis.gastoncountync.gov": 30,
-    "gis.nhcgov.com": 62,
-    "gis.rutherfordcountync.gov": 47,
-    "gisweb.hendersoncountync.gov": 8,
-    "maps.spartanburgcounty.org": 101,
-    "maps.wake.gov": 191,
-    "meckgis.mecklenburgcountync.gov": 261,
-    "portal-nc.tylertech.cloud": 201,
-    "registerofdeeds.buncombenc.gov": 18,
-    "roster:": 1,
-    "roster:anderson-so-sc.zuercherportal.com": 1,
-    "roster:buncombecountyso.policetocitizen.com": 1,
-    "roster:cc.southernsoftware.com": 2,
-    "roster:cherokee-so-sc.zuercherportal.com": 1,
-    "roster:forsythsheriffnc.policetocitizen.com": 1,
-    "roster:guilfordcountysheriff.policetocitizen.com": 1,
-    "roster:inmate.lancastercountysc.net": 1,
-    "roster:laurens-911-sc.zuercherportal.com": 1,
-    "roster:oconee-so-sc.zuercherportal.com": 1,
-    "roster:pasquotank-911-nc.zuercherportal.com": 1,
-    "roster:pickens-so-sc.zuercherportal.com": 1,
-    "roster:www.fcso.org": 1,
-    "roster:www.gcsheriff.org": 1,
-    "services1.arcgis.com": 111,
+    "chesterfieldsc.wthgis.com": 449,
+    "gis.buncombecounty.org": 10,
+    "gis.charlottenc.gov": 501,
+    "gis.gastoncountync.gov": 60,
+    "gis.nhcgov.com": 112,
+    "maps.spartanburgcounty.org": 51,
+    "maps.wake.gov": 281,
+    "meckgis.mecklenburgcountync.gov": 349,
+    "portal-nc.tylertech.cloud": 238,
+    "roster:74.218.167.200": 1,
+    "roster:tepsweb.cityofgastonia.com": 1,
+    "services.arcgis.com": 12,
+    "services1.arcgis.com": 109,
     "tax.buncombenc.gov": 2,
-    "vt.ncsbe.gov": 30,
-    "williamsburgsc.wthgis.com": 1148,
-    "www.southcarolinaprobate.net": 21
+    "vt.ncsbe.gov": 3,
+    "williamsburgsc.wthgis.com": 597
    }
   },
   "result": {
-   "checked": 1000,
-   "wall": 1000
+   "checked": 2000,
+   "wall": 2000
   },
-  "seconds": 5071,
+  "seconds": 5411,
   "selection": {
    "applies": 9582,
-   "band_2": 7505,
-   "due_new": 7505,
-   "not_due_ttl": 2077
+   "band_2": 6505,
+   "due_new": 6505,
+   "not_due_ttl": 3077,
+   "same_property_queued": 1
   },
   "source": null,
   "tier": null
  },
- "rows": 42210,
+ "rows": 44210,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 4850270,
+   "bytes": 5069310,
    "file": "000.json",
-   "rows": 5422,
-   "sha256": "68ce36c496a0a6378cd3117c948685e7fb45025ddff519ac7f835d1a810c1d0e"
+   "rows": 5676,
+   "sha256": "bc30a2f85b2fcb635fa6b911d111e9bee2db5f102c4ceb9fb3b7a5d31ba15154"
   },
   {
    "bucket": 1,
-   "bytes": 4707366,
+   "bytes": 4918330,
    "file": "001.json",
-   "rows": 5263,
-   "sha256": "46ae044cf889c26ef23155cecfac7f5550192e496671aeb1828f39f33a0a283f"
+   "rows": 5507,
+   "sha256": "f8cf29976f30822bb4fd1606c66a0eae0b57f1ce40ed133d3ffdf5c13ae9ea59"
   },
   {
    "bucket": 2,
-   "bytes": 4588657,
+   "bytes": 4823975,
    "file": "002.json",
-   "rows": 5128,
-   "sha256": "460d2d23234f1959e74774874b92ef97d391a40395190a1dafdf1fc8cd8a5828"
+   "rows": 5400,
+   "sha256": "7bb8d9736acb53f04eb0f1f1381e23c48aae0b384367e8b4e89cd6fdfb521fe6"
   },
   {
    "bucket": 3,
-   "bytes": 4669853,
+   "bytes": 4876815,
    "file": "003.json",
-   "rows": 5221,
-   "sha256": "abf704b97174906c240a7c7c3d139de2154f98d352844c28c50e3a18d9d3d002"
+   "rows": 5460,
+   "sha256": "8d35d4ff7712834a11354b23831b96e6ad26ad9f8cf175e2b2296e3995467803"
   },
   {
    "bucket": 4,
-   "bytes": 4712792,
+   "bytes": 4937186,
    "file": "004.json",
-   "rows": 5270,
-   "sha256": "29e6201784420c483d62c7f25891ba0bc0405778b57f55288e8a5f918be5b3f1"
+   "rows": 5529,
+   "sha256": "18884c714fc7a2741609106faf943a35fbfb5c19ed20e40e9a87ee076f728fb2"
   },
   {
    "bucket": 5,
-   "bytes": 4761575,
+   "bytes": 4961883,
    "file": "005.json",
-   "rows": 5324,
-   "sha256": "2f2b5dfda47e46252a03752669e9bf6cb4363547d0b8b13389d3893cff370929"
+   "rows": 5556,
+   "sha256": "5086531228396b71e377c2614abd3dd477787953fbd74e55d8c0f2645a36fdba"
   },
   {
    "bucket": 6,
-   "bytes": 4692461,
+   "bytes": 4892947,
    "file": "006.json",
-   "rows": 5250,
-   "sha256": "e23d17571dca20ccd0daa02a879d1eee0a9abdfb95d30c46ce16beb8d8c48272"
+   "rows": 5482,
+   "sha256": "e31e384ed5fe9400e923e7632aceb5364eb14c2f96f5445fdb8c9c3c3a1ce62f"
   },
   {
    "bucket": 7,
-   "bytes": 4774755,
+   "bytes": 5006392,
    "file": "007.json",
-   "rows": 5332,
-   "sha256": "be770df758e131efbc06c3ef6ab8a3121558a96b8c1d106036214b0b6aa61b21"
+   "rows": 5600,
+   "sha256": "47cd143cc808d849532e8618b7c66f94b095d67e3353e8e860ccd94067f15e17"
   }
  ],
  "signal": "lien_registry_wall",

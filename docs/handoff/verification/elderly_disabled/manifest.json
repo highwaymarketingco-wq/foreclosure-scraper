@@ -1,19 +1,19 @@
 {
  "buckets": 8,
  "counts": {
-  "confirmed": 45080,
+  "confirmed": 45578,
   "refuted": 99,
-  "rows": 46626,
+  "rows": 47124,
   "stale": 94,
   "unconfirmed": 179,
   "wall": 0
  },
- "generated_at": "2026-12-25T00:53:34Z",
+ "generated_at": "2026-12-25T02:29:19Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-25T00:53:30Z",
+  "at": "2026-12-25T02:29:11Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
@@ -21,134 +21,118 @@
   "recheck_only": false,
   "requests": {
    "errors": {
-    "gis.buncombecounty.org": 3,
-    "gis.charlottenc.gov": 2,
-    "gis.nhcgov.com": 1,
-    "gis.rutherfordcountync.gov": 1,
-    "gisweb.hendersoncountync.gov": 1,
+    "gis.buncombecounty.org": 1,
+    "gis.charlottenc.gov": 1,
+    "gis.nhcgov.com": 2,
     "maps.spartanburgcounty.org": 1,
-    "maps.wake.gov": 3,
+    "maps.wake.gov": 2,
     "meckgis.mecklenburgcountync.gov": 3,
-    "portal-nc.tylertech.cloud": 2,
-    "roster:guilfordcountysheriff.policetocitizen.com": 1,
+    "portal-nc.tylertech.cloud": 4,
+    "roster:74.218.167.200": 1,
     "services1.arcgis.com": 1,
-    "williamsburgsc.wthgis.com": 3
+    "williamsburgsc.wthgis.com": 1
    },
    "requests": {
-    "gis.buncombecounty.org": 227,
-    "gis.charlottenc.gov": 502,
-    "gis.gastoncountync.gov": 30,
-    "gis.nhcgov.com": 62,
-    "gis.rutherfordcountync.gov": 47,
-    "gisweb.hendersoncountync.gov": 8,
-    "maps.spartanburgcounty.org": 101,
-    "maps.wake.gov": 191,
-    "meckgis.mecklenburgcountync.gov": 261,
-    "portal-nc.tylertech.cloud": 201,
-    "registerofdeeds.buncombenc.gov": 18,
-    "roster:": 1,
-    "roster:anderson-so-sc.zuercherportal.com": 1,
-    "roster:buncombecountyso.policetocitizen.com": 1,
-    "roster:cc.southernsoftware.com": 2,
-    "roster:cherokee-so-sc.zuercherportal.com": 1,
-    "roster:forsythsheriffnc.policetocitizen.com": 1,
-    "roster:guilfordcountysheriff.policetocitizen.com": 1,
-    "roster:inmate.lancastercountysc.net": 1,
-    "roster:laurens-911-sc.zuercherportal.com": 1,
-    "roster:oconee-so-sc.zuercherportal.com": 1,
-    "roster:pasquotank-911-nc.zuercherportal.com": 1,
-    "roster:pickens-so-sc.zuercherportal.com": 1,
-    "roster:www.fcso.org": 1,
-    "roster:www.gcsheriff.org": 1,
-    "services1.arcgis.com": 111,
+    "chesterfieldsc.wthgis.com": 449,
+    "gis.buncombecounty.org": 10,
+    "gis.charlottenc.gov": 501,
+    "gis.gastoncountync.gov": 60,
+    "gis.nhcgov.com": 112,
+    "maps.spartanburgcounty.org": 51,
+    "maps.wake.gov": 281,
+    "meckgis.mecklenburgcountync.gov": 349,
+    "portal-nc.tylertech.cloud": 238,
+    "roster:74.218.167.200": 1,
+    "roster:tepsweb.cityofgastonia.com": 1,
+    "services.arcgis.com": 12,
+    "services1.arcgis.com": 109,
     "tax.buncombenc.gov": 2,
-    "vt.ncsbe.gov": 30,
-    "williamsburgsc.wthgis.com": 1148,
-    "www.southcarolinaprobate.net": 21
+    "vt.ncsbe.gov": 3,
+    "williamsburgsc.wthgis.com": 597
    }
   },
   "result": {
    "checked": 500,
-   "confirmed": 493,
+   "confirmed": 498,
    "deferred": 1,
    "rechecked_after_deferral": 1,
-   "unconfirmed": 7
+   "unconfirmed": 2
   },
-  "seconds": 5071,
+  "seconds": 5411,
   "selection": {
    "applies": 141375,
    "band_0": 1,
-   "band_2": 96540,
+   "band_2": 96042,
    "band_4": 39506,
    "band_5": 90,
-   "due_new": 96541,
+   "due_new": 96043,
    "due_retry": 4,
    "due_version": 39592,
-   "not_due_retry": 122,
-   "not_due_ttl": 5116
+   "not_due_retry": 127,
+   "not_due_ttl": 5609
   },
   "source": null,
   "tier": null
  },
- "rows": 46626,
+ "rows": 47124,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 5487048,
+   "bytes": 5547094,
    "file": "000.json",
-   "rows": 5777,
-   "sha256": "4a2e193c45ed202441229aa32053c231dabe3e224110c46c16a5d15811623333"
+   "rows": 5846,
+   "sha256": "c0a5e8aa9903f089fcb76aa1ccb67077014fc1e53f645d98340250a9fb4badb0"
   },
   {
    "bucket": 1,
-   "bytes": 5533479,
+   "bytes": 5596135,
    "file": "001.json",
-   "rows": 5824,
-   "sha256": "413a64081fdeb2c2717bb5defe858e32321d51788e5f5a53cf43d85f6b3cac6e"
+   "rows": 5896,
+   "sha256": "e0d8fde1ae1f6b16868a6e8f0c00270700abf45750a78e2a7842aecae1943f30"
   },
   {
    "bucket": 2,
-   "bytes": 5542432,
+   "bytes": 5596369,
    "file": "002.json",
-   "rows": 5836,
-   "sha256": "03651e43e090344e3fa1239acf3388bfed677cb178453cef202d1416a0372439"
+   "rows": 5898,
+   "sha256": "8d9401fad1b24d40466c0cb26a8a41646eaa1dc38c6d957f23040ad1f17e6274"
   },
   {
    "bucket": 3,
-   "bytes": 5489553,
+   "bytes": 5544461,
    "file": "003.json",
-   "rows": 5808,
-   "sha256": "fbd1c9972de99612ca3bd5afb4751b664b44ef54d1bec69546b068f5b914c3f9"
+   "rows": 5871,
+   "sha256": "e456bebceff8bc47415885b5f5709dfe9bc689b923c3cc245a604f0ae681bec9"
   },
   {
    "bucket": 4,
-   "bytes": 5574693,
+   "bytes": 5638429,
    "file": "004.json",
-   "rows": 5864,
-   "sha256": "cf2b2f295019ceaae7aa70dbb689478d23f26b50426f1ec17ed1c4aa2965971a"
+   "rows": 5937,
+   "sha256": "8eb0db998685c02e7619a85332c02c31e4b0fa35ec098c6a6e29896b4ea7de4a"
   },
   {
    "bucket": 5,
-   "bytes": 5440761,
+   "bytes": 5482578,
    "file": "005.json",
-   "rows": 5749,
-   "sha256": "22ac56fb3f48583a381686cc8eac9f93a1e0719cd8663bba5ca90a50b85f5ed2"
+   "rows": 5797,
+   "sha256": "1d6def5f67d8ddf28515fc27bb45442beb7590191e05d63028f36ba19bade516"
   },
   {
    "bucket": 6,
-   "bytes": 5555942,
+   "bytes": 5597532,
    "file": "006.json",
-   "rows": 5873,
-   "sha256": "06760b0e5a6a50d5156099caeda1f4a7222b69b736ec46bc6069d843f004f76a"
+   "rows": 5921,
+   "sha256": "1321db3e85a6d54d96a01e001a367d23957a2657ec7c57880621e2d74c919ccc"
   },
   {
    "bucket": 7,
-   "bytes": 5582452,
+   "bytes": 5637453,
    "file": "007.json",
-   "rows": 5895,
-   "sha256": "9bb1bf1b647d98adbba76cc3b5d1c29ee27673edad36051f8210d9a9e42b8627"
+   "rows": 5958,
+   "sha256": "b675fd5a94c33773e835599dff195312d04c953c0881154005d5332956cb5790"
   }
  ],
  "signal": "elderly_disabled",
