@@ -8,12 +8,12 @@
   "unconfirmed": 1501,
   "wall": 0
  },
- "generated_at": "2026-12-25T07:00:52Z",
+ "generated_at": "2026-12-25T07:41:45Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-25T07:00:47Z",
+  "at": "2026-12-25T07:41:37Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
@@ -21,59 +21,40 @@
   "recheck_only": false,
   "requests": {
    "errors": {
-    "gisportal.dorchestercounty.net": 4
-   },
-   "not_sent_host_resting": {
-    "gisportal.dorchestercounty.net": 143
+    "gisccapps.charlestoncounty.org": 54
    },
    "requests": {
-    "gis.buncombecounty.org": 4,
-    "gis.charlottenc.gov": 2065,
-    "gis.gastoncountync.gov": 61,
-    "gis.lincolncountync.gov": 78,
-    "gis.morgantonnc.gov": 1,
-    "gis.nhcgov.com": 181,
-    "gisportal.dorchestercounty.net": 4,
-    "laurenscountygis.org": 10,
-    "mapping.mitchellcountync.gov": 135,
-    "maps.spartanburgcounty.org": 7,
-    "maps.wake.gov": 622,
-    "meckgis.mecklenburgcountync.gov": 746,
-    "portal-nc.tylertech.cloud": 858,
+    "devsvcs.gastonianc.gov": 480,
+    "gis.berkeleycountysc.gov": 3,
+    "gis.buncombecounty.org": 37,
+    "gis.charlottenc.gov": 921,
+    "gis.gastoncountync.gov": 195,
+    "gis.lincolncountync.gov": 1,
+    "gis.nhcgov.com": 156,
+    "gisccapps.charlestoncounty.org": 54,
+    "gisweb.hendersoncountync.gov": 2,
+    "laurenscountygis.org": 4,
+    "maps.spartanburgcounty.org": 417,
+    "maps.wake.gov": 6,
+    "meckgis.mecklenburgcountync.gov": 286,
+    "portal-nc.tylertech.cloud": 534,
+    "rockhillgis.cityofrockhill.com": 6,
     "roster:buncombecountyso.policetocitizen.com": 1,
-    "roster:pasquotank-911-nc.zuercherportal.com": 1,
-    "roster:wakeso.policetocitizen.com": 1,
-    "services.nconemap.gov": 15,
-    "services1.arcgis.com": 45,
-    "services6.arcgis.com": 25,
-    "services9.arcgis.com": 53,
+    "services1.arcgis.com": 48,
+    "services3.arcgis.com": 3,
     "tax.buncombenc.gov": 2,
-    "vt.ncsbe.gov": 3
+    "vt.ncsbe.gov": 3,
+    "webgis2.durhamnc.gov": 3
    }
   },
-  "result": {
-   "checked": 328,
-   "confirmed": 301,
-   "deferred": 25,
-   "left_for_a_resting_host": 72,
-   "left_for_a_resting_source": 100,
-   "unconfirmed": 27
-  },
-  "seconds": 4313,
+  "result": {},
+  "seconds": 1941,
   "selection": {
-   "applies": 52165,
-   "band_1": 303,
-   "band_2": 4013,
-   "band_3": 169,
-   "band_4": 10698,
-   "band_5": 1148,
-   "due_new": 4013,
-   "due_retry": 873,
-   "due_retry_transient": 424,
-   "due_ttl": 11021,
-   "not_due_retry": 205,
+   "applies": 2015,
+   "not_due_retry": 24,
    "not_due_retry_transient": 1,
-   "not_due_ttl": 35628
+   "not_due_ttl": 1990,
+   "resting_source": 50150
   },
   "source": null,
   "tier": null

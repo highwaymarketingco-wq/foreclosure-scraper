@@ -1,19 +1,19 @@
 {
  "buckets": 4,
  "counts": {
-  "confirmed": 5577,
-  "refuted": 6548,
-  "rows": 17384,
-  "stale": 5194,
-  "unconfirmed": 65,
+  "confirmed": 5877,
+  "refuted": 6627,
+  "rows": 18195,
+  "stale": 5624,
+  "unconfirmed": 67,
   "wall": 0
  },
- "generated_at": "2026-12-25T07:00:35Z",
+ "generated_at": "2026-12-25T07:41:19Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-25T07:00:34Z",
+  "at": "2026-12-25T07:41:12Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 2000,
@@ -21,91 +21,87 @@
   "recheck_only": false,
   "requests": {
    "errors": {
-    "gisportal.dorchestercounty.net": 4
-   },
-   "not_sent_host_resting": {
-    "gisportal.dorchestercounty.net": 143
+    "gisccapps.charlestoncounty.org": 54
    },
    "requests": {
-    "gis.buncombecounty.org": 4,
-    "gis.charlottenc.gov": 2065,
-    "gis.gastoncountync.gov": 61,
-    "gis.lincolncountync.gov": 78,
-    "gis.morgantonnc.gov": 1,
-    "gis.nhcgov.com": 181,
-    "gisportal.dorchestercounty.net": 4,
-    "laurenscountygis.org": 10,
-    "mapping.mitchellcountync.gov": 135,
-    "maps.spartanburgcounty.org": 7,
-    "maps.wake.gov": 622,
-    "meckgis.mecklenburgcountync.gov": 746,
-    "portal-nc.tylertech.cloud": 858,
+    "devsvcs.gastonianc.gov": 480,
+    "gis.berkeleycountysc.gov": 3,
+    "gis.buncombecounty.org": 37,
+    "gis.charlottenc.gov": 921,
+    "gis.gastoncountync.gov": 195,
+    "gis.lincolncountync.gov": 1,
+    "gis.nhcgov.com": 156,
+    "gisccapps.charlestoncounty.org": 54,
+    "gisweb.hendersoncountync.gov": 2,
+    "laurenscountygis.org": 4,
+    "maps.spartanburgcounty.org": 417,
+    "maps.wake.gov": 6,
+    "meckgis.mecklenburgcountync.gov": 286,
+    "portal-nc.tylertech.cloud": 534,
+    "rockhillgis.cityofrockhill.com": 6,
     "roster:buncombecountyso.policetocitizen.com": 1,
-    "roster:pasquotank-911-nc.zuercherportal.com": 1,
-    "roster:wakeso.policetocitizen.com": 1,
-    "services.nconemap.gov": 15,
-    "services1.arcgis.com": 45,
-    "services6.arcgis.com": 25,
-    "services9.arcgis.com": 53,
+    "services1.arcgis.com": 48,
+    "services3.arcgis.com": 3,
     "tax.buncombenc.gov": 2,
-    "vt.ncsbe.gov": 3
+    "vt.ncsbe.gov": 3,
+    "webgis2.durhamnc.gov": 3
    }
   },
   "result": {
    "checked": 2000,
-   "confirmed": 505,
-   "refuted": 23,
-   "stale": 1463,
-   "unconfirmed": 9
+   "confirmed": 960,
+   "refuted": 311,
+   "stale": 430,
+   "unconfirmed": 299
   },
-  "seconds": 4313,
+  "seconds": 1941,
   "selection": {
    "applies": 11715,
-   "band_2": 2811,
+   "band_2": 811,
    "band_4": 2258,
    "band_5": 241,
-   "due_new": 2811,
+   "due_new": 811,
    "due_retry": 62,
    "due_ttl": 2155,
    "due_version": 282,
-   "not_due_retry": 869,
-   "not_due_ttl": 5536,
+   "not_due_retry": 878,
+   "not_due_ttl": 7527,
    "same_property_queued": 9
   },
   "source": null,
   "tier": null
  },
- "rows": 17384,
+ "rows": 18195,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 4692413,
+   "bytes": 4924547,
    "file": "000.json",
-   "rows": 4250,
-   "sha256": "4332b14a813d8be1f4cb1000893948d042d39efd96b8d7fea3e124c9b7de64f2"
+   "rows": 4439,
+   "sha256": "c0e104adaebfed0311de496ce7c3c25ff95f53f8e8dd7bec650024641a336498"
   },
   {
    "bucket": 1,
-   "bytes": 4815331,
+   "bytes": 5073260,
    "file": "001.json",
-   "rows": 4355,
-   "sha256": "db5bea959a8277793632dd0902df310cc98d5866e1c5cf4664e37f2ed2c0ef8f"
+   "rows": 4572,
+   "sha256": "13d0067e2a8740e09793f0097e419546ad2cab4a8ad2d25b1a0a1d2dba717141"
   },
   {
    "bucket": 2,
-   "bytes": 4786990,
+   "bytes": 5029481,
    "file": "002.json",
-   "rows": 4324,
-   "sha256": "d034f608ba18c4af937f7919339a890a63088cb4951f35e15eb33efd2476eefc"
+   "rows": 4526,
+   "sha256": "e3eeb0379a33bec8fa3bc73135ad8c85f022ce352dcc6f98e84046187f86073b"
   },
   {
    "bucket": 3,
-   "bytes": 4960953,
+   "bytes": 5204310,
    "file": "003.json",
-   "rows": 4455,
-   "sha256": "c1dfeb29556b9668a3312872512b8668de58a000c61c81781a19c122c8d299d4"
+   "rows": 4658,
+   "sha256": "0a374ed3fffe63349b50774381f63888f4fa1660f8591f75f48c5c2c78238fd0"
   }
  ],
  "signal": "code_enforcement",

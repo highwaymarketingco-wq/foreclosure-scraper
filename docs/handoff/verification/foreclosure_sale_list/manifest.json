@@ -8,12 +8,12 @@
   "unconfirmed": 128,
   "wall": 0
  },
- "generated_at": "2026-12-25T07:00:47Z",
+ "generated_at": "2026-12-25T07:41:37Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-25T07:00:47Z",
+  "at": "2026-12-25T07:41:37Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
@@ -21,41 +21,37 @@
   "recheck_only": false,
   "requests": {
    "errors": {
-    "gisportal.dorchestercounty.net": 4
-   },
-   "not_sent_host_resting": {
-    "gisportal.dorchestercounty.net": 143
+    "gisccapps.charlestoncounty.org": 54
    },
    "requests": {
-    "gis.buncombecounty.org": 4,
-    "gis.charlottenc.gov": 2065,
-    "gis.gastoncountync.gov": 61,
-    "gis.lincolncountync.gov": 78,
-    "gis.morgantonnc.gov": 1,
-    "gis.nhcgov.com": 181,
-    "gisportal.dorchestercounty.net": 4,
-    "laurenscountygis.org": 10,
-    "mapping.mitchellcountync.gov": 135,
-    "maps.spartanburgcounty.org": 7,
-    "maps.wake.gov": 622,
-    "meckgis.mecklenburgcountync.gov": 746,
-    "portal-nc.tylertech.cloud": 858,
+    "devsvcs.gastonianc.gov": 480,
+    "gis.berkeleycountysc.gov": 3,
+    "gis.buncombecounty.org": 37,
+    "gis.charlottenc.gov": 921,
+    "gis.gastoncountync.gov": 195,
+    "gis.lincolncountync.gov": 1,
+    "gis.nhcgov.com": 156,
+    "gisccapps.charlestoncounty.org": 54,
+    "gisweb.hendersoncountync.gov": 2,
+    "laurenscountygis.org": 4,
+    "maps.spartanburgcounty.org": 417,
+    "maps.wake.gov": 6,
+    "meckgis.mecklenburgcountync.gov": 286,
+    "portal-nc.tylertech.cloud": 534,
+    "rockhillgis.cityofrockhill.com": 6,
     "roster:buncombecountyso.policetocitizen.com": 1,
-    "roster:pasquotank-911-nc.zuercherportal.com": 1,
-    "roster:wakeso.policetocitizen.com": 1,
-    "services.nconemap.gov": 15,
-    "services1.arcgis.com": 45,
-    "services6.arcgis.com": 25,
-    "services9.arcgis.com": 53,
+    "services1.arcgis.com": 48,
+    "services3.arcgis.com": 3,
     "tax.buncombenc.gov": 2,
-    "vt.ncsbe.gov": 3
+    "vt.ncsbe.gov": 3,
+    "webgis2.durhamnc.gov": 3
    }
   },
   "result": {
    "checked": 2,
    "unconfirmed": 2
   },
-  "seconds": 4313,
+  "seconds": 1941,
   "selection": {
    "applies": 695,
    "band_2": 2,
@@ -75,7 +71,7 @@
    "bytes": 882151,
    "file": "000.json",
    "rows": 697,
-   "sha256": "a0243061422b83d44746f1833fac3768ba43c8b1d490350e3030d5461a13cae5"
+   "sha256": "8d875e51de3396c13d654d9abc057f338c6f8848aca30971eae89dc74db91c6e"
   }
  ],
  "signal": "foreclosure_sale_list",
