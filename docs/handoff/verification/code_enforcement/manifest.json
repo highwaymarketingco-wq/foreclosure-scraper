@@ -8,12 +8,12 @@
   "unconfirmed": 73,
   "wall": 0
  },
- "generated_at": "2026-12-26T16:04:08Z",
+ "generated_at": "2026-12-26T17:44:23Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-26T16:04:06Z",
+  "at": "2026-12-26T17:44:21Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 2000,
@@ -24,29 +24,43 @@
     "roster:legacyweb.randolphcountync.gov": 1
    },
    "requests": {
-    "gis.buncombecounty.org": 8,
+    "gis.buncombecounty.org": 16,
     "gis.charlottenc.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
     "laurenscountygis.org": 3,
-    "meckgis.mecklenburgcountync.gov": 2480,
-    "portal-nc.tylertech.cloud": 41,
-    "roster:": 1,
+    "maps.lex-co.com": 33,
+    "meckgis.mecklenburgcountync.gov": 2473,
+    "portal-nc.tylertech.cloud": 28,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:apps.pittcountync.gov": 1,
-    "roster:cc.southernsoftware.com": 2,
+    "roster:bookings.darlingtonsheriff.org": 1,
+    "roster:brunswick-so-nc.zuercherportal.com": 1,
+    "roster:buncombecountyso.policetocitizen.com": 1,
+    "roster:cc.southernsoftware.com": 5,
     "roster:cherokee-so-sc.zuercherportal.com": 1,
+    "roster:cumberlandsheriffnc.gov": 1,
+    "roster:forsythsheriffnc.policetocitizen.com": 1,
+    "roster:guilfordcountysheriff.policetocitizen.com": 1,
+    "roster:hoke-so-nc.zuercherportal.com": 1,
     "roster:injail.catawbacountync.gov": 1,
+    "roster:inmate.lancastercountysc.net": 1,
     "roster:kershaw-so-sc.zuercherportal.com": 1,
-    "roster:laurens-911-sc.zuercherportal.com": 1,
     "roster:legacyweb.randolphcountync.gov": 1,
+    "roster:mecksheriffweb.mecklenburgcountync.gov": 1,
     "roster:oconee-so-sc.zuercherportal.com": 1,
-    "roster:p2c.clevelandcounty.com": 1,
+    "roster:onlineservices.cabarruscounty.us": 1,
+    "roster:p2c.iredellcountync.gov": 1,
+    "roster:p2c.lincolnsheriff.org": 1,
+    "roster:p2c.nhcgov.com": 1,
+    "roster:pasquotank-911-nc.zuercherportal.com": 2,
     "roster:pickens-so-sc.zuercherportal.com": 1,
+    "roster:tepsweb.cityofgastonia.com": 1,
     "roster:union-so-sc.zuercherportal.com": 1,
-    "roster:www.horrycountysc.gov": 1,
-    "services1.arcgis.com": 41,
-    "tax.buncombenc.gov": 2,
-    "vt.ncsbe.gov": 3
+    "roster:wakeso.policetocitizen.com": 1,
+    "roster:www.johnstonnc.com": 1,
+    "services1.arcgis.com": 10,
+    "tax.buncombenc.gov": 23,
+    "vt.ncsbe.gov": 15
    }
   },
   "result": {
@@ -54,7 +68,7 @@
    "confirmed": 2,
    "stale": 2
   },
-  "seconds": 5421,
+  "seconds": 5416,
   "selection": {
    "applies": 11715,
    "band_2": 4,
@@ -78,10 +92,10 @@
   },
   {
    "bucket": 1,
-   "bytes": 5168684,
+   "bytes": 5169052,
    "file": "001.json",
    "rows": 4575,
-   "sha256": "b5ce058a244a9b7ee8d185f4f8024c4e2850180cfcbaf56af3c92d9384a3527d"
+   "sha256": "fa43e8a8f216e101485e18e884e15f8eb2e67399fd0b66ecf7d16e59f555d354"
   },
   {
    "bucket": 2,
@@ -92,10 +106,10 @@
   },
   {
    "bucket": 3,
-   "bytes": 5313249,
+   "bytes": 5313369,
    "file": "003.json",
    "rows": 4659,
-   "sha256": "e9dbea8314887e650a2788c26880307b3f842a03e2bbfbb14ded3e08c8791e5b"
+   "sha256": "d7f0cd1891f581be47ad97e9dc3b7c4ac113abda97179f757f5ec8d00fce2a82"
   }
  ],
  "signal": "code_enforcement",
