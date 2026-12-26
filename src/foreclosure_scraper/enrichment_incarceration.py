@@ -490,7 +490,9 @@ async def _scdc_match(http: httpx.AsyncClient, last: str, first: str) -> Optiona
 
 def _owner_of(li: Listing) -> Optional[str]:
     om = mailing_dict(li)
-    return om.get("owner") or li.defendant or None
+    # owner_name last: the 2026-12-22 cleanup blanked `defendant` where it only repeated
+    # owner_name, so a row can carry its owner there and nowhere else.
+    return om.get("owner") or li.defendant or getattr(li, "owner_name", None) or None
 
 
 def _owner_still_supports_match(li: Listing) -> bool:

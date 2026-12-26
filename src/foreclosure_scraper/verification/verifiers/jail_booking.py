@@ -175,10 +175,10 @@ def _raw(row: dict) -> dict:
 
 def as_listing(row: dict) -> SimpleNamespace:
     """The attributes the jail module's helpers read off a Listing (state, county, raw,
-    defendant), for a board dict as board_stream yields it."""
+    defendant, owner_name), for a board dict as board_stream yields it."""
     return SimpleNamespace(state=str(row.get("state") or "").strip().upper(),
                            county=row.get("county"), raw=_raw(row),
-                           defendant=row.get("defendant"))
+                           defendant=row.get("defendant"), owner_name=row.get("owner_name"))
 
 
 def applies(row: dict) -> bool:
