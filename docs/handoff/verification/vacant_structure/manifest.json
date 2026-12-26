@@ -8,28 +8,31 @@
   "unconfirmed": 19,
   "wall": 0
  },
- "generated_at": "2026-12-26T04:23:44Z",
+ "generated_at": "2026-12-26T06:04:10Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-26T04:23:43Z",
+  "at": "2026-12-26T06:04:10Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
   "per_verifier_rows": null,
   "recheck_only": false,
   "requests": {
-   "errors": {
-    "roster:74.218.167.200": 1
-   },
+   "errors": {},
    "requests": {
-    "devsvcs.gastonianc.gov": 4,
+    "devsvcs.gastonianc.gov": 55,
     "gis.buncombecounty.org": 8,
     "gisweb.hendersoncountync.gov": 3,
     "laurenscountygis.org": 3,
-    "meckgis.mecklenburgcountync.gov": 2500,
-    "roster:74.218.167.200": 1,
+    "meckgis.mecklenburgcountync.gov": 2455,
+    "portal-nc.tylertech.cloud": 29,
+    "roster:buncombecountyso.policetocitizen.com": 1,
+    "roster:cc.southernsoftware.com": 2,
+    "roster:cherokee-so-sc.zuercherportal.com": 1,
+    "roster:p2c.clevelandcounty.com": 1,
+    "roster:p2c.lincolnsheriff.org": 1,
     "roster:tepsweb.cityofgastonia.com": 1,
     "services1.arcgis.com": 40,
     "tax.buncombenc.gov": 2,
@@ -37,7 +40,7 @@
    }
   },
   "result": {},
-  "seconds": 5410,
+  "seconds": 5418,
   "selection": {
    "applies": 2132,
    "not_due_retry": 29,
