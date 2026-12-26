@@ -8,12 +8,12 @@
   "unconfirmed": 19,
   "wall": 0
  },
- "generated_at": "2026-12-26T11:04:06Z",
+ "generated_at": "2026-12-26T12:43:44Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-26T11:04:05Z",
+  "at": "2026-12-26T12:43:43Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
@@ -21,33 +21,24 @@
   "recheck_only": false,
   "requests": {
    "errors": {
-    "gisportal.dorchestercounty.net": 3
-   },
-   "not_sent_host_resting": {
-    "gisportal.dorchestercounty.net": 142
+    "gis.buncombecounty.org": 9
    },
    "requests": {
-    "devsvcs.gastonianc.gov": 95,
-    "gis.buncombecounty.org": 8,
+    "devsvcs.gastonianc.gov": 176,
+    "gis.buncombecounty.org": 9,
     "gis.charlottenc.gov": 4,
-    "gisportal.dorchestercounty.net": 3,
     "gisweb.hendersoncountync.gov": 3,
     "laurenscountygis.org": 3,
-    "meckgis.mecklenburgcountync.gov": 2469,
-    "portal-nc.tylertech.cloud": 29,
-    "roster:guilfordcountysheriff.policetocitizen.com": 1,
-    "roster:injail.catawbacountync.gov": 1,
-    "roster:mecksheriffweb.mecklenburgcountync.gov": 1,
-    "roster:pickens-so-sc.zuercherportal.com": 1,
-    "services.nconemap.gov": 210,
-    "services1.arcgis.com": 40,
-    "services6.arcgis.com": 25,
-    "tax.buncombenc.gov": 2,
-    "vt.ncsbe.gov": 3
+    "meckgis.mecklenburgcountync.gov": 2482,
+    "portal-nc.tylertech.cloud": 86,
+    "roster:lexingtonsheriffsc.policetocitizen.com": 1,
+    "roster:p2c.lincolnsheriff.org": 1,
+    "roster:www.horrycountysc.gov": 1,
+    "services1.arcgis.com": 44
    }
   },
   "result": {},
-  "seconds": 5416,
+  "seconds": 5418,
   "selection": {
    "applies": 2132,
    "not_due_retry": 29,

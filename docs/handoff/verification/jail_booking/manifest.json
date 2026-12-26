@@ -1,19 +1,19 @@
 {
  "buckets": 1,
  "counts": {
-  "confirmed": 845,
+  "confirmed": 846,
   "refuted": 26,
-  "rows": 1600,
+  "rows": 1602,
   "stale": 316,
-  "unconfirmed": 411,
+  "unconfirmed": 412,
   "wall": 0
  },
- "generated_at": "2026-12-26T11:04:52Z",
+ "generated_at": "2026-12-26T12:44:28Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-26T11:04:52Z",
+  "at": "2026-12-26T12:44:28Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
@@ -21,44 +21,33 @@
   "recheck_only": false,
   "requests": {
    "errors": {
-    "gisportal.dorchestercounty.net": 3
-   },
-   "not_sent_host_resting": {
-    "gisportal.dorchestercounty.net": 142
+    "gis.buncombecounty.org": 9
    },
    "requests": {
-    "devsvcs.gastonianc.gov": 95,
-    "gis.buncombecounty.org": 8,
+    "devsvcs.gastonianc.gov": 176,
+    "gis.buncombecounty.org": 9,
     "gis.charlottenc.gov": 4,
-    "gisportal.dorchestercounty.net": 3,
     "gisweb.hendersoncountync.gov": 3,
     "laurenscountygis.org": 3,
-    "meckgis.mecklenburgcountync.gov": 2469,
-    "portal-nc.tylertech.cloud": 29,
-    "roster:guilfordcountysheriff.policetocitizen.com": 1,
-    "roster:injail.catawbacountync.gov": 1,
-    "roster:mecksheriffweb.mecklenburgcountync.gov": 1,
-    "roster:pickens-so-sc.zuercherportal.com": 1,
-    "services.nconemap.gov": 210,
-    "services1.arcgis.com": 40,
-    "services6.arcgis.com": 25,
-    "tax.buncombenc.gov": 2,
-    "vt.ncsbe.gov": 3
+    "meckgis.mecklenburgcountync.gov": 2482,
+    "portal-nc.tylertech.cloud": 86,
+    "roster:lexingtonsheriffsc.policetocitizen.com": 1,
+    "roster:p2c.lincolnsheriff.org": 1,
+    "roster:www.horrycountysc.gov": 1,
+    "services1.arcgis.com": 44
    }
   },
   "result": {
-   "checked": 4,
+   "checked": 3,
    "confirmed": 2,
-   "stale": 1,
    "unconfirmed": 1
   },
-  "seconds": 5416,
+  "seconds": 5418,
   "selection": {
-   "applies": 600,
-   "band_2": 1,
-   "band_5": 3,
-   "due_new": 1,
-   "due_retry": 2,
+   "applies": 599,
+   "band_1": 1,
+   "band_2": 2,
+   "due_new": 2,
    "due_ttl": 1,
    "not_due_retry": 442,
    "not_due_ttl": 154
@@ -66,16 +55,16 @@
   "source": null,
   "tier": null
  },
- "rows": 1600,
+ "rows": 1602,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 2538226,
+   "bytes": 2540689,
    "file": "000.json",
-   "rows": 1600,
-   "sha256": "ed8ea92f57e747e86c7eebf1a2a1f72d93c2a25db582ee3e62bd935157e42828"
+   "rows": 1602,
+   "sha256": "72882809343a51b9f8b2a6b011864774b566814da7ae1cbfb4ea93268701f58b"
   }
  ],
  "signal": "jail_booking",
