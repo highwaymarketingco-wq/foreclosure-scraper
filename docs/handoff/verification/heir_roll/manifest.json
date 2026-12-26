@@ -8,12 +8,12 @@
   "unconfirmed": 1550,
   "wall": 0
  },
- "generated_at": "2026-12-26T23:36:41Z",
+ "generated_at": "2026-12-26T23:51:35Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-26T23:36:37Z",
+  "at": "2026-12-26T23:51:33Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
@@ -27,13 +27,14 @@
     "gisweb.hendersoncountync.gov": 3,
     "laurenscountygis.org": 3,
     "maps.lex-co.com": 40,
-    "meckgis.mecklenburgcountync.gov": 159,
+    "meckgis.mecklenburgcountync.gov": 184,
+    "roster:lexingtonsheriffsc.policetocitizen.com": 1,
     "tax.buncombenc.gov": 2,
     "vt.ncsbe.gov": 3
    }
   },
   "result": {},
-  "seconds": 395,
+  "seconds": 455,
   "selection": {
    "applies": 2015,
    "not_due_retry": 24,

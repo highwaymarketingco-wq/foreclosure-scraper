@@ -8,12 +8,12 @@
   "unconfirmed": 73,
   "wall": 0
  },
- "generated_at": "2026-12-26T23:35:50Z",
+ "generated_at": "2026-12-26T23:51:06Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-26T23:35:49Z",
+  "at": "2026-12-26T23:51:02Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 2000,
@@ -27,7 +27,8 @@
     "gisweb.hendersoncountync.gov": 3,
     "laurenscountygis.org": 3,
     "maps.lex-co.com": 40,
-    "meckgis.mecklenburgcountync.gov": 159,
+    "meckgis.mecklenburgcountync.gov": 184,
+    "roster:lexingtonsheriffsc.policetocitizen.com": 1,
     "tax.buncombenc.gov": 2,
     "vt.ncsbe.gov": 3
    }
@@ -37,7 +38,7 @@
    "confirmed": 2,
    "stale": 2
   },
-  "seconds": 395,
+  "seconds": 455,
   "selection": {
    "applies": 11715,
    "band_2": 4,
@@ -64,7 +65,7 @@
    "bytes": 5169791,
    "file": "001.json",
    "rows": 4575,
-   "sha256": "daa140a98de350ed83b474fda6076fd12d344d31c7b77d3dd49f30e2d4ab894f"
+   "sha256": "683dcbfff6386ec4247578d970adb8fb492740b6f6f344d9d179c9e11944d38b"
   },
   {
    "bucket": 2,
@@ -78,7 +79,7 @@
    "bytes": 5313610,
    "file": "003.json",
    "rows": 4659,
-   "sha256": "cb2aa39cfdee318e69c11e6dce2466bff72ad1a296e44960270c3097849c5326"
+   "sha256": "22767bfcf4164ab8198fc2f0be89a0c72e75273d1e5e81da422cba637b3cc5e3"
   }
  ],
  "signal": "code_enforcement",
