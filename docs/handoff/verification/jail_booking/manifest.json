@@ -1,19 +1,19 @@
 {
  "buckets": 1,
  "counts": {
-  "confirmed": 852,
+  "confirmed": 855,
   "refuted": 28,
-  "rows": 1604,
+  "rows": 1608,
   "stale": 318,
-  "unconfirmed": 404,
+  "unconfirmed": 405,
   "wall": 0
  },
- "generated_at": "2026-12-26T21:04:52Z",
+ "generated_at": "2026-12-26T22:41:13Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-26T21:04:52Z",
+  "at": "2026-12-26T22:41:07Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
@@ -22,37 +22,55 @@
   "requests": {
    "errors": {},
    "requests": {
-    "gis.buncombecounty.org": 8,
+    "gis.berkeleycountysc.gov": 139,
+    "gis.buncombecounty.org": 11,
     "gis.charlottenc.gov": 4,
-    "gisweb.hendersoncountync.gov": 3,
-    "laurenscountygis.org": 3,
-    "maps.lex-co.com": 40,
-    "meckgis.mecklenburgcountync.gov": 2467,
-    "portal-nc.tylertech.cloud": 71,
+    "gis.gastoncountync.gov": 81,
+    "gis.nhcgov.com": 6,
+    "gis.rutherfordcountync.gov": 4,
+    "gisweb.hendersoncountync.gov": 7,
+    "laurenscountygis.org": 8,
+    "maps.lex-co.com": 114,
+    "maps.wake.gov": 3,
+    "meckgis.mecklenburgcountync.gov": 2369,
+    "portal-nc.tylertech.cloud": 53,
+    "roster:apps.pittcountync.gov": 1,
+    "roster:cc.southernsoftware.com": 1,
+    "roster:lexingtonsheriffsc.policetocitizen.com": 1,
+    "roster:mugshots.spartanburgsheriff.org": 1,
+    "roster:pickens-so-sc.zuercherportal.com": 1,
     "tax.buncombenc.gov": 2,
     "vt.ncsbe.gov": 3
    }
   },
-  "result": {},
-  "seconds": 5420,
+  "result": {
+   "checked": 7,
+   "confirmed": 6,
+   "unconfirmed": 1
+  },
+  "seconds": 5218,
   "selection": {
-   "applies": 599,
-   "not_due_retry": 332,
-   "not_due_ttl": 267
+   "applies": 604,
+   "band_2": 4,
+   "band_5": 3,
+   "due_new": 4,
+   "due_retry": 3,
+   "not_due_retry": 329,
+   "not_due_ttl": 268
   },
   "source": null,
   "tier": null
  },
- "rows": 1604,
+ "rows": 1608,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 2556905,
+   "bytes": 2561486,
    "file": "000.json",
-   "rows": 1604,
-   "sha256": "9800fb96041e77ab0de798b78d56ff971de06f595f9e4134e0d423388ba91569"
+   "rows": 1608,
+   "sha256": "2be68418bee93844a748e69754d6c23c9f03b0779d3bc194c6da4aa412283da5"
   }
  ],
  "signal": "jail_booking",
