@@ -8,12 +8,12 @@
   "unconfirmed": 73,
   "wall": 0
  },
- "generated_at": "2026-12-26T22:40:27Z",
+ "generated_at": "2026-12-26T23:08:12Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-26T22:40:25Z",
+  "at": "2026-12-26T23:08:03Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 2000,
@@ -22,22 +22,16 @@
   "requests": {
    "errors": {},
    "requests": {
-    "gis.berkeleycountysc.gov": 139,
-    "gis.buncombecounty.org": 11,
+    "gis.berkeleycountysc.gov": 509,
+    "gis.buncombecounty.org": 14,
     "gis.charlottenc.gov": 4,
-    "gis.gastoncountync.gov": 81,
-    "gis.nhcgov.com": 6,
-    "gis.rutherfordcountync.gov": 4,
-    "gisweb.hendersoncountync.gov": 7,
-    "laurenscountygis.org": 8,
-    "maps.lex-co.com": 114,
-    "maps.wake.gov": 3,
-    "meckgis.mecklenburgcountync.gov": 2369,
-    "portal-nc.tylertech.cloud": 53,
-    "roster:apps.pittcountync.gov": 1,
-    "roster:cc.southernsoftware.com": 1,
-    "roster:lexingtonsheriffsc.policetocitizen.com": 1,
-    "roster:mugshots.spartanburgsheriff.org": 1,
+    "gis.lincolncountync.gov": 6,
+    "gis.nhcgov.com": 78,
+    "gisweb.hendersoncountync.gov": 3,
+    "laurenscountygis.org": 3,
+    "maps.lex-co.com": 40,
+    "meckgis.mecklenburgcountync.gov": 169,
+    "portal-nc.tylertech.cloud": 29,
     "roster:pickens-so-sc.zuercherportal.com": 1,
     "tax.buncombenc.gov": 2,
     "vt.ncsbe.gov": 3
@@ -48,7 +42,7 @@
    "confirmed": 2,
    "stale": 2
   },
-  "seconds": 5218,
+  "seconds": 1151,
   "selection": {
    "applies": 11715,
    "band_2": 4,
@@ -75,7 +69,7 @@
    "bytes": 5169788,
    "file": "001.json",
    "rows": 4575,
-   "sha256": "688561392c33aaeafc1c044f74fbf2cb4d8c625ce27373a3bd3d2753eb9b181a"
+   "sha256": "03d67b243cd03a07ed6f5cc074a0ca47811b7671e936d11b31354902621e1a06"
   },
   {
    "bucket": 2,
@@ -89,7 +83,7 @@
    "bytes": 5313609,
    "file": "003.json",
    "rows": 4659,
-   "sha256": "df456ee76d345c47b3297e15267065e637ca5c09631fb51cb768bfe6e85e5677"
+   "sha256": "71f29e82e04841f369769768638bf98c6c2bb3b0e5fbeb5d6309017b856249d4"
   }
  ],
  "signal": "code_enforcement",
