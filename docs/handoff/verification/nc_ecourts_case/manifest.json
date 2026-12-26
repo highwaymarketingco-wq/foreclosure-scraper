@@ -8,59 +8,40 @@
   "unconfirmed": 275,
   "wall": 0
  },
- "generated_at": "2026-12-26T02:44:51Z",
+ "generated_at": "2026-12-26T04:24:40Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-26T02:44:49Z",
+  "at": "2026-12-26T04:24:37Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 2000,
   "per_verifier_rows": null,
   "recheck_only": false,
   "requests": {
-   "errors": {},
+   "errors": {
+    "roster:74.218.167.200": 1
+   },
    "requests": {
-    "devsvcs.gastonianc.gov": 89,
+    "devsvcs.gastonianc.gov": 4,
     "gis.buncombecounty.org": 8,
     "gisweb.hendersoncountync.gov": 3,
     "laurenscountygis.org": 3,
-    "meckgis.mecklenburgcountync.gov": 2502,
-    "portal-nc.tylertech.cloud": 97,
-    "roster:": 1,
-    "roster:anderson-so-sc.zuercherportal.com": 1,
-    "roster:buncombecountyso.policetocitizen.com": 1,
-    "roster:cc.southernsoftware.com": 2,
-    "roster:cherokee-so-sc.zuercherportal.com": 1,
-    "roster:forsythsheriffnc.policetocitizen.com": 1,
-    "roster:guilfordcountysheriff.policetocitizen.com": 1,
-    "roster:inmate.lancastercountysc.net": 1,
-    "roster:laurens-911-sc.zuercherportal.com": 1,
-    "roster:mecksheriffweb.mecklenburgcountync.gov": 1,
-    "roster:oconee-so-sc.zuercherportal.com": 1,
-    "roster:pasquotank-911-nc.zuercherportal.com": 1,
-    "roster:pickens-so-sc.zuercherportal.com": 1,
-    "roster:www.fcso.org": 1,
-    "roster:www.gcsheriff.org": 1,
+    "meckgis.mecklenburgcountync.gov": 2500,
+    "roster:74.218.167.200": 1,
+    "roster:tepsweb.cityofgastonia.com": 1,
     "services1.arcgis.com": 40,
     "tax.buncombenc.gov": 2,
     "vt.ncsbe.gov": 3
    }
   },
-  "result": {
-   "checked": 137,
-   "confirmed": 130,
-   "stale": 7
-  },
-  "seconds": 5411,
+  "result": {},
+  "seconds": 5410,
   "selection": {
    "applies": 49118,
-   "band_4": 132,
-   "band_5": 5,
-   "due_ttl": 137,
    "not_due_retry": 291,
-   "not_due_ttl": 48690
+   "not_due_ttl": 48827
   },
   "source": null,
   "tier": null
