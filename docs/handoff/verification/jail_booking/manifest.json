@@ -1,19 +1,19 @@
 {
  "buckets": 1,
  "counts": {
-  "confirmed": 846,
+  "confirmed": 847,
   "refuted": 26,
-  "rows": 1602,
+  "rows": 1603,
   "stale": 316,
   "unconfirmed": 412,
   "wall": 0
  },
- "generated_at": "2026-12-26T14:25:05Z",
+ "generated_at": "2026-12-26T16:04:45Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-26T14:25:05Z",
+  "at": "2026-12-26T16:04:45Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
@@ -24,60 +24,60 @@
     "roster:legacyweb.randolphcountync.gov": 1
    },
    "requests": {
-    "devsvcs.gastonianc.gov": 24,
     "gis.buncombecounty.org": 8,
     "gis.charlottenc.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
     "laurenscountygis.org": 3,
-    "meckgis.mecklenburgcountync.gov": 2465,
-    "portal-nc.tylertech.cloud": 72,
+    "meckgis.mecklenburgcountync.gov": 2480,
+    "portal-nc.tylertech.cloud": 41,
+    "roster:": 1,
     "roster:anderson-so-sc.zuercherportal.com": 1,
-    "roster:buncombecountyso.policetocitizen.com": 1,
+    "roster:apps.pittcountync.gov": 1,
+    "roster:cc.southernsoftware.com": 2,
     "roster:cherokee-so-sc.zuercherportal.com": 1,
-    "roster:cumberlandsheriffnc.gov": 1,
+    "roster:injail.catawbacountync.gov": 1,
+    "roster:kershaw-so-sc.zuercherportal.com": 1,
     "roster:laurens-911-sc.zuercherportal.com": 1,
     "roster:legacyweb.randolphcountync.gov": 1,
-    "roster:lexingtonsheriffsc.policetocitizen.com": 1,
-    "roster:mecksheriffweb.mecklenburgcountync.gov": 1,
-    "roster:morgantonpdnc.policetocitizen.com": 1,
     "roster:oconee-so-sc.zuercherportal.com": 1,
-    "roster:onlineservices.cabarruscounty.us": 1,
     "roster:p2c.clevelandcounty.com": 1,
     "roster:pickens-so-sc.zuercherportal.com": 1,
-    "roster:rowancountync.policetocitizen.com": 1,
     "roster:union-so-sc.zuercherportal.com": 1,
-    "services1.arcgis.com": 44,
+    "roster:www.horrycountysc.gov": 1,
+    "services1.arcgis.com": 41,
     "tax.buncombenc.gov": 2,
     "vt.ncsbe.gov": 3
    }
   },
   "result": {
-   "checked": 49,
-   "confirmed": 23,
-   "unconfirmed": 26
+   "checked": 102,
+   "confirmed": 79,
+   "unconfirmed": 23
   },
-  "seconds": 5419,
+  "seconds": 5421,
   "selection": {
    "applies": 599,
-   "band_3": 3,
-   "band_5": 46,
-   "due_retry": 49,
-   "not_due_retry": 394,
-   "not_due_ttl": 156
+   "band_2": 1,
+   "band_3": 2,
+   "band_5": 99,
+   "due_new": 1,
+   "due_retry": 101,
+   "not_due_retry": 317,
+   "not_due_ttl": 180
   },
   "source": null,
   "tier": null
  },
- "rows": 1602,
+ "rows": 1603,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 2540002,
+   "bytes": 2539315,
    "file": "000.json",
-   "rows": 1602,
-   "sha256": "5384636bb393b4030fc2a3103e2cbee34431729aa13a0a59f0bf20261865813e"
+   "rows": 1603,
+   "sha256": "afd6f4f86a7237ce4fe2bea387f2ab880c38bd9db6085c9ccc9ef64777c96504"
   }
  ],
  "signal": "jail_booking",
