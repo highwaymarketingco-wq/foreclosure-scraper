@@ -222,7 +222,7 @@ def test_roster_host_matches_the_host_the_adapter_calls():
     got = {(s, c): bjr.roster_host(v, t) for s, c, v, t in ROSTERS}
     assert got[("SC", "Laurens")] == "laurens-911-sc.zuercherportal.com"
     assert got[("NC", "Transylvania")] == "cc.southernsoftware.com"
-    assert got[("NC", "Cleveland")] == "74.218.167.200"
+    assert got[("NC", "Cleveland")] == "p2c.clevelandcounty.com"
     assert got[("NC", "Lincoln")] == "p2c.lincolnsheriff.org"
     assert got[("NC", "Buncombe")] == "buncombecountyso.policetocitizen.com"
     assert got[("NC", "Gaston")] == "tepsweb.cityofgastonia.com"

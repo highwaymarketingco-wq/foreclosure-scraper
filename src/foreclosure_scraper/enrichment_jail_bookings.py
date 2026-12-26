@@ -320,7 +320,7 @@ log = structlog.get_logger()
 ROSTERS = [
     ("SC", "Cherokee", "zuercher", "cherokee-so-sc"),
     ("SC", "Anderson", "zuercher", "anderson-so-sc"),
-    ("NC", "Cleveland", "p2c_jqgrid", "http://74.218.167.200/p2c"),
+    ("NC", "Cleveland", "p2c_jqgrid", "https://p2c.clevelandcounty.com"),
     ("NC", "Buncombe", "p2c_centralsquare",
      "https://buncombecountyso.policetocitizen.com|23"),
     ("NC", "Henderson", "citizen_connect", "HendersonCoNC|NC0450000"),

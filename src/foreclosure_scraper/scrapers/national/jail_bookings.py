@@ -122,7 +122,7 @@ ROSTERS: list[tuple[str, str, str, str]] = [
 
     # Cleveland NC — CentralSquare P2C jqGrid (classic ASP.NET)
     # Verified live: jqGrid JSON endpoint at /jqHandler.ashx?op=s
-    ("NC", "Cleveland", "p2c_jqgrid", "http://74.218.167.200/p2c"),
+    ("NC", "Cleveland", "p2c_jqgrid", "https://p2c.clevelandcounty.com"),
 
     # Cherokee SC — Zuercher Portal
     # Verified live: JSON API at /api/portal/inmates/load
