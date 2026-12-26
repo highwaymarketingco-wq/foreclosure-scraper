@@ -8,12 +8,12 @@
   "unconfirmed": 73,
   "wall": 0
  },
- "generated_at": "2026-12-26T23:08:12Z",
+ "generated_at": "2026-12-26T23:21:58Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-26T23:08:03Z",
+  "at": "2026-12-26T23:21:56Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 2000,
@@ -22,17 +22,15 @@
   "requests": {
    "errors": {},
    "requests": {
-    "gis.berkeleycountysc.gov": 509,
-    "gis.buncombecounty.org": 14,
+    "gis.buncombecounty.org": 8,
     "gis.charlottenc.gov": 4,
-    "gis.lincolncountync.gov": 6,
-    "gis.nhcgov.com": 78,
     "gisweb.hendersoncountync.gov": 3,
     "laurenscountygis.org": 3,
     "maps.lex-co.com": 40,
-    "meckgis.mecklenburgcountync.gov": 169,
-    "portal-nc.tylertech.cloud": 29,
-    "roster:pickens-so-sc.zuercherportal.com": 1,
+    "meckgis.mecklenburgcountync.gov": 185,
+    "roster:injail.catawbacountync.gov": 1,
+    "roster:inmatesinjail.yorkcountygov.com": 1,
+    "roster:mugshots.spartanburgsheriff.org": 1,
     "tax.buncombenc.gov": 2,
     "vt.ncsbe.gov": 3
    }
@@ -42,7 +40,7 @@
    "confirmed": 2,
    "stale": 2
   },
-  "seconds": 1151,
+  "seconds": 459,
   "selection": {
    "applies": 11715,
    "band_2": 4,
@@ -66,10 +64,10 @@
   },
   {
    "bucket": 1,
-   "bytes": 5169788,
+   "bytes": 5169791,
    "file": "001.json",
    "rows": 4575,
-   "sha256": "03d67b243cd03a07ed6f5cc074a0ca47811b7671e936d11b31354902621e1a06"
+   "sha256": "6036d770accb7b39669f2c933fe5dc51cd39a57a9d25d64ce8161db6dd0e5efb"
   },
   {
    "bucket": 2,
@@ -80,10 +78,10 @@
   },
   {
    "bucket": 3,
-   "bytes": 5313609,
+   "bytes": 5313610,
    "file": "003.json",
    "rows": 4659,
-   "sha256": "71f29e82e04841f369769768638bf98c6c2bb3b0e5fbeb5d6309017b856249d4"
+   "sha256": "f242708e9ae4c9ca536c46080c3fe6d407d51e2cd25ccd66210f85891397b6c8"
   }
  ],
  "signal": "code_enforcement",
