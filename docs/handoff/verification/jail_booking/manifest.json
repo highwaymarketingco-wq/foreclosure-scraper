@@ -3,58 +3,79 @@
  "counts": {
   "confirmed": 845,
   "refuted": 26,
-  "rows": 1599,
+  "rows": 1600,
   "stale": 316,
-  "unconfirmed": 410,
+  "unconfirmed": 411,
   "wall": 0
  },
- "generated_at": "2026-12-26T09:24:41Z",
+ "generated_at": "2026-12-26T11:04:52Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-26T09:24:41Z",
+  "at": "2026-12-26T11:04:52Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
   "per_verifier_rows": null,
   "recheck_only": false,
   "requests": {
-   "errors": {},
+   "errors": {
+    "gisportal.dorchestercounty.net": 3
+   },
+   "not_sent_host_resting": {
+    "gisportal.dorchestercounty.net": 142
+   },
    "requests": {
-    "arcserver2.oconeesc.com": 3,
-    "devsvcs.gastonianc.gov": 120,
+    "devsvcs.gastonianc.gov": 95,
     "gis.buncombecounty.org": 8,
+    "gis.charlottenc.gov": 4,
+    "gisportal.dorchestercounty.net": 3,
     "gisweb.hendersoncountync.gov": 3,
-    "laurenscountygis.org": 30,
-    "meckgis.mecklenburgcountync.gov": 2464,
-    "portal-nc.tylertech.cloud": 40,
-    "services.nconemap.gov": 465,
-    "services1.arcgis.com": 54,
+    "laurenscountygis.org": 3,
+    "meckgis.mecklenburgcountync.gov": 2469,
+    "portal-nc.tylertech.cloud": 29,
+    "roster:guilfordcountysheriff.policetocitizen.com": 1,
+    "roster:injail.catawbacountync.gov": 1,
+    "roster:mecksheriffweb.mecklenburgcountync.gov": 1,
+    "roster:pickens-so-sc.zuercherportal.com": 1,
+    "services.nconemap.gov": 210,
+    "services1.arcgis.com": 40,
+    "services6.arcgis.com": 25,
     "tax.buncombenc.gov": 2,
     "vt.ncsbe.gov": 3
    }
   },
-  "result": {},
+  "result": {
+   "checked": 4,
+   "confirmed": 2,
+   "stale": 1,
+   "unconfirmed": 1
+  },
   "seconds": 5416,
   "selection": {
-   "applies": 598,
-   "not_due_retry": 444,
+   "applies": 600,
+   "band_2": 1,
+   "band_5": 3,
+   "due_new": 1,
+   "due_retry": 2,
+   "due_ttl": 1,
+   "not_due_retry": 442,
    "not_due_ttl": 154
   },
   "source": null,
   "tier": null
  },
- "rows": 1599,
+ "rows": 1600,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 2536993,
+   "bytes": 2538226,
    "file": "000.json",
-   "rows": 1599,
-   "sha256": "05e7ecf73a336a315bcfd2ebdf3a2eab10bbed662d53ac19b89c1a47eb8e4617"
+   "rows": 1600,
+   "sha256": "ed8ea92f57e747e86c7eebf1a2a1f72d93c2a25db582ee3e62bd935157e42828"
   }
  ],
  "signal": "jail_booking",
