@@ -652,7 +652,7 @@ ROSTERS: list[tuple[str, str, str, str]] = [
     # source's only real value today is name + demographics + a real per-row dedupe id
     # (OBJECTID, 100% populated/unique across all 112 rows, used as book_id).
     ("SC", "Jasper", "jasper_arcgis",
-     "https://services3.arcgis.com/oJaBluQKw5aLHpzj/arcgis/rest/services/Map2/FeatureServer/3/query"),
+     "https://services3.arcgis.com/oJaBluQKw5aLHpzj/arcgis/rest/services/Map2/FeatureServer/4/query"),
 
     # Spartanburg SC -- bespoke static-HTML booking gallery (county-built, no vendor match;
     # found via live web research 2026-11-05). This was the single biggest jail_booking gap
@@ -4163,8 +4163,8 @@ async def _fetch_jasper_arcgis(target: str) -> list[dict]:
     """Jasper County SC jail roster -- Esri ArcGIS Online Hosted Feature Service, no vendor-
     product match in this file (a bespoke county-run ArcGIS "PrisonerDataTable" layer, not one of
     the 6 vendors above). `target` is the full FeatureServer layer query URL, e.g.
-    "https://services3.arcgis.com/oJaBluQKw5aLHpzj/arcgis/rest/services/Map2/FeatureServer/3/
-    query" (layer index 3 on that service is "PrisonerDataTable"; layer 0 "Test" is an unrelated
+    "https://services3.arcgis.com/oJaBluQKw5aLHpzj/arcgis/rest/services/Map2/FeatureServer/4/
+    query" (layer index 4 on that service is "PrisonerDataTable", moved from 3 about 2026-12-21; layer 0 "Test" is an unrelated
     empty placeholder). No auth, no handshake -- a plain GET with where=1=1&outFields=*&f=json
     returns the whole table as JSON (confirmed live 2026-11-05: returnCountOnly=112,
     maxRecordCount=2000, so one request is the whole table -- paging below is defensive only).

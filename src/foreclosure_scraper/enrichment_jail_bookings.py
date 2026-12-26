@@ -397,7 +397,7 @@ ROSTERS = [
     ("NC", "Orange", "orange_pdf_viewer", "https://www.ocsonc.com/detention/current-detainees"),
     ("SC", "Richland", "richland_kendo", "https://jail.richlandcountysc.gov"),
     ("SC", "Jasper", "jasper_arcgis",
-     "https://services3.arcgis.com/oJaBluQKw5aLHpzj/arcgis/rest/services/Map2/FeatureServer/3/query"),
+     "https://services3.arcgis.com/oJaBluQKw5aLHpzj/arcgis/rest/services/Map2/FeatureServer/4/query"),
     ("SC", "Spartanburg", "spartanburg_mugshots", "https://mugshots.spartanburgsheriff.org/bookings/"),
     # ROSTER SYNC 2026-11-06 -- the 2026-11-05 sync above (19->31) only covered
     # commit 120c0c77 (13:17). It missed 5cb87592 (11:38, same day), a separate
