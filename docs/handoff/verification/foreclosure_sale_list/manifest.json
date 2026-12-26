@@ -8,12 +8,12 @@
   "unconfirmed": 128,
   "wall": 0
  },
- "generated_at": "2026-12-25T23:24:52Z",
+ "generated_at": "2026-12-26T01:04:58Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-25T23:24:52Z",
+  "at": "2026-12-26T01:04:58Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
@@ -22,15 +22,19 @@
   "requests": {
    "errors": {},
    "requests": {
-    "devsvcs.gastonianc.gov": 71,
-    "gis.berkeleycountysc.gov": 215,
-    "gis.buncombecounty.org": 11,
+    "devsvcs.gastonianc.gov": 52,
+    "gis.buncombecounty.org": 8,
     "gisweb.hendersoncountync.gov": 3,
     "laurenscountygis.org": 3,
-    "maps.wake.gov": 3,
     "meckgis.mecklenburgcountync.gov": 2495,
-    "portal-nc.tylertech.cloud": 32,
-    "roster:www.stanlysheriff.us": 1,
+    "roster:brunswick-so-nc.zuercherportal.com": 1,
+    "roster:cc.southernsoftware.com": 2,
+    "roster:dcn.leecountync.gov": 1,
+    "roster:forsythsheriffnc.policetocitizen.com": 1,
+    "roster:laurens-911-sc.zuercherportal.com": 1,
+    "roster:lexingtonsheriffsc.policetocitizen.com": 1,
+    "roster:p2c.iredellcountync.gov": 1,
+    "roster:webapps.moorecountync.gov": 1,
     "services1.arcgis.com": 40,
     "tax.buncombenc.gov": 2,
     "vt.ncsbe.gov": 3
@@ -40,7 +44,7 @@
    "checked": 2,
    "unconfirmed": 2
   },
-  "seconds": 5419,
+  "seconds": 5414,
   "selection": {
    "applies": 695,
    "band_2": 2,
@@ -60,7 +64,7 @@
    "bytes": 882239,
    "file": "000.json",
    "rows": 697,
-   "sha256": "f695a4c31c9e55b9de1a92951f351c8c02a72f554bfe66fa0d5644995f7aa35b"
+   "sha256": "3d9586c9de0aa1aa62796bb0afc7f668f8bffdc7fb105636e3a9bb50b2669874"
   }
  ],
  "signal": "foreclosure_sale_list",
