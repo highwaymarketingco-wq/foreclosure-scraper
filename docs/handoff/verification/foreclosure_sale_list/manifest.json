@@ -8,12 +8,12 @@
   "unconfirmed": 128,
   "wall": 0
  },
- "generated_at": "2026-12-26T01:04:58Z",
+ "generated_at": "2026-12-26T02:44:41Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-26T01:04:58Z",
+  "at": "2026-12-26T02:44:41Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
@@ -22,34 +22,45 @@
   "requests": {
    "errors": {},
    "requests": {
-    "devsvcs.gastonianc.gov": 52,
+    "devsvcs.gastonianc.gov": 89,
     "gis.buncombecounty.org": 8,
     "gisweb.hendersoncountync.gov": 3,
     "laurenscountygis.org": 3,
-    "meckgis.mecklenburgcountync.gov": 2495,
-    "roster:brunswick-so-nc.zuercherportal.com": 1,
+    "meckgis.mecklenburgcountync.gov": 2502,
+    "portal-nc.tylertech.cloud": 97,
+    "roster:": 1,
+    "roster:anderson-so-sc.zuercherportal.com": 1,
+    "roster:buncombecountyso.policetocitizen.com": 1,
     "roster:cc.southernsoftware.com": 2,
-    "roster:dcn.leecountync.gov": 1,
+    "roster:cherokee-so-sc.zuercherportal.com": 1,
     "roster:forsythsheriffnc.policetocitizen.com": 1,
+    "roster:guilfordcountysheriff.policetocitizen.com": 1,
+    "roster:inmate.lancastercountysc.net": 1,
     "roster:laurens-911-sc.zuercherportal.com": 1,
-    "roster:lexingtonsheriffsc.policetocitizen.com": 1,
-    "roster:p2c.iredellcountync.gov": 1,
-    "roster:webapps.moorecountync.gov": 1,
+    "roster:mecksheriffweb.mecklenburgcountync.gov": 1,
+    "roster:oconee-so-sc.zuercherportal.com": 1,
+    "roster:pasquotank-911-nc.zuercherportal.com": 1,
+    "roster:pickens-so-sc.zuercherportal.com": 1,
+    "roster:www.fcso.org": 1,
+    "roster:www.gcsheriff.org": 1,
     "services1.arcgis.com": 40,
     "tax.buncombenc.gov": 2,
     "vt.ncsbe.gov": 3
    }
   },
   "result": {
-   "checked": 2,
-   "unconfirmed": 2
+   "checked": 5,
+   "unconfirmed": 5
   },
-  "seconds": 5414,
+  "seconds": 5411,
   "selection": {
    "applies": 695,
    "band_2": 2,
+   "band_3": 2,
+   "band_5": 1,
    "due_new": 2,
-   "not_due_retry": 244,
+   "due_retry": 3,
+   "not_due_retry": 241,
    "not_due_ttl": 449
   },
   "source": null,
@@ -61,10 +72,10 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 882239,
+   "bytes": 882329,
    "file": "000.json",
    "rows": 697,
-   "sha256": "3d9586c9de0aa1aa62796bb0afc7f668f8bffdc7fb105636e3a9bb50b2669874"
+   "sha256": "fb9279d37aacebb5f784563010fa8be1260cea695cf05526c26ad897290e871f"
   }
  ],
  "signal": "foreclosure_sale_list",
