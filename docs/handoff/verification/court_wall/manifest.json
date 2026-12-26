@@ -8,12 +8,12 @@
   "unconfirmed": 0,
   "wall": 16081
  },
- "generated_at": "2026-12-26T23:22:20Z",
+ "generated_at": "2026-12-26T23:36:17Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-26T23:22:16Z",
+  "at": "2026-12-26T23:36:10Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
@@ -27,16 +27,13 @@
     "gisweb.hendersoncountync.gov": 3,
     "laurenscountygis.org": 3,
     "maps.lex-co.com": 40,
-    "meckgis.mecklenburgcountync.gov": 185,
-    "roster:injail.catawbacountync.gov": 1,
-    "roster:inmatesinjail.yorkcountygov.com": 1,
-    "roster:mugshots.spartanburgsheriff.org": 1,
+    "meckgis.mecklenburgcountync.gov": 159,
     "tax.buncombenc.gov": 2,
     "vt.ncsbe.gov": 3
    }
   },
   "result": {},
-  "seconds": 459,
+  "seconds": 395,
   "selection": {
    "applies": 9618,
    "not_due_ttl": 9618
