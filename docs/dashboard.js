@@ -6030,7 +6030,7 @@ function renderDetail(l, detailState) {
   // 3,840 voter numbers before the county-phone lane added ~2,100 more.
   const _op = (l.raw && l.raw.owner_phone) || {};
   const _phone = _op.phone
-    ? `${_op.phone} (${_op.source || "unknown source"}${_op.line_type && _op.line_type !== "unknown" ? ", " + _op.line_type : ""}${_op.needs_dnc_scrub ? " — DNC scrub required" : ""})`
+    ? `${_op.phone} (${_op.source || "unknown source"}${_op.line_type && _op.line_type !== "unknown" ? ", " + _op.line_type : ""}${_op.needs_dnc_scrub ? " — Do Not Call list not checked yet" : ""})`
     : _st.phone;
   const _alts = (_op.alternates || []).map((a) => a && a.phone ? `${a.phone} (${a.source || "?"})` : null).filter(Boolean);
   // A phone the gate blocks is shown struck through under a DO NOT DIAL badge with

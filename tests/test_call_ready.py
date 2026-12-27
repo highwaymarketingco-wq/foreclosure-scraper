@@ -131,9 +131,21 @@ def test_dnc_registered_phone_goes_to_mail():
     ([{"phone": "8285550142", "dnc_status": "clear", "scrubbed_at": "2026-01-01T00:00:00Z"}], "dnc_not_scrubbed"),
     ([{"phone": "8285550142", "dnc_status": "on_internal_dnc"}], "dnc_registered"),
 ])
-def test_without_a_clear_dnc_result_a_phone_is_never_a_call_tier(scrub, code):
+def test_without_a_clear_dnc_result_a_phone_is_never_a_call_tier(scrub, code, monkeypatch):
+    monkeypatch.setenv("CALL_REQUIRES_DNC", "1")
     b = CR.call_ready(row(raw={"owner_phone": accela_phone(), "dnc_scrub": scrub}), TODAY)
     assert b["tier"] == "C" and code in b["unmet"]
+
+
+@pytest.mark.parametrize("status, callable_", [
+    (None, True), ("unverified", True),
+    ("on_registry", False), ("on_internal_dnc", False), ("do_not_dial", False),
+])
+def test_owner_2026_12_27_unchecked_is_callable_known_blocked_is_not(status, callable_, monkeypatch):
+    monkeypatch.delenv("CALL_REQUIRES_DNC", raising=False)
+    scrub = [{"phone": "8285550142", "dnc_status": status}] if status else []
+    b = CR.call_ready(row(raw={"owner_phone": accela_phone(), "dnc_scrub": scrub}), TODAY)
+    assert (b["tier"] in ("A", "B")) is callable_
 
 
 def test_bad_mailing_keeps_a_tied_phone_out_of_tier_a():

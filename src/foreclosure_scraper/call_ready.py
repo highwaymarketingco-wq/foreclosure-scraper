@@ -62,6 +62,7 @@ A row with no lane gets the short form {v, lane: "", tier: "D", unmet: [...]}.
 """
 from __future__ import annotations
 
+import os
 import re
 from datetime import date, datetime, timezone
 from typing import Any, Iterable, Optional
@@ -608,6 +609,16 @@ def _digits10(v: Any) -> str:
 DNC_BLOCKED = frozenset({"on_registry", "registered", "on_internal_dnc", "do_not_dial", "not_owner_contact"})
 
 
+#: Owner decision 2026-12-27 (on their lawyer's advice): until the Do Not Call check is done, a
+#: number with no answer counts as callable. The row keeps its real dnc value ('not_scrubbed' /
+#: 'unverified') so it can be found and checked later. A number KNOWN to be blocked still is.
+#: Set CALL_REQUIRES_DNC=1 to require a clear answer again.
+def dnc_allows_call(dnc: Any) -> bool:
+    if dnc in DNC_BLOCKED:
+        return False
+    return dnc == "clear" or os.environ.get("CALL_REQUIRES_DNC") != "1"
+
+
 def dnc_status(raw: dict, phone: Any, now: Optional[datetime] = None) -> str:
     """raw['dnc_scrub']'s status for this phone: clear | on_registry | on_internal_dnc | unverified |
     do_not_dial | not_owner_contact, or 'not_scrubbed' when the scrub never ran for it. A clear
@@ -902,7 +913,7 @@ def _contact_tier(phone: dict, mail: dict, unmet: list[str]) -> str:
     link = phone.get("link")
     dnc = phone.get("dnc")
     blocked = dnc in DNC_BLOCKED
-    if link in ("tied", "name_match_only") and dnc == "clear":
+    if link in ("tied", "name_match_only") and dnc_allows_call(dnc):
         return "A" if link == "tied" else "B"
     if link in ("tied", "name_match_only") and not blocked:
         unmet.append("dnc_not_scrubbed")       # no clear answer: never a call tier

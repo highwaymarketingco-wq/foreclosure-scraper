@@ -616,6 +616,12 @@ A vendor's scoring figures are the vendor's unaudited claims. The founder's own 
 
 ---
 
+### Calling before the Do Not Call check (owner, 2026-12-27)
+
+On their lawyer's advice the owner treats a number with no Do Not Call answer as callable for now.
+The check is still to be done. A number known to be on the registry or the company's own list, or
+marked do-not-dial, is still blocked. `CALL_REQUIRES_DNC=1` restores the old rule.
+
 ### Call-sheet checklists (owner approved 2026-12-27)
 
 Checked by a person on the call sheet. **Neither list changes a score or a tier.** An item with no data is written "not checked", never "no".
