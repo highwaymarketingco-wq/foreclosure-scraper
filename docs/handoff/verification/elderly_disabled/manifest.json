@@ -8,12 +8,12 @@
   "unconfirmed": 1359,
   "wall": 0
  },
- "generated_at": "2026-12-27T13:11:28Z",
+ "generated_at": "2026-12-27T13:24:09Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-27T13:11:17Z",
+  "at": "2026-12-27T13:23:50Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 2000,
@@ -22,13 +22,12 @@
   "requests": {
    "errors": {},
    "requests": {
-    "devsvcs.gastonianc.gov": 31,
-    "gis.buncombecounty.org": 9,
+    "devsvcs.gastonianc.gov": 114,
+    "gis.buncombecounty.org": 10,
     "gis.charlottenc.gov": 4,
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
     "laurenscountygis.org": 3,
-    "portal-nc.tylertech.cloud": 9,
     "tax.buncombenc.gov": 2,
     "vt.ncsbe.gov": 3
    }
@@ -37,7 +36,7 @@
    "checked": 2,
    "unconfirmed": 2
   },
-  "seconds": 108,
+  "seconds": 278,
   "selection": {
    "applies": 141375,
    "band_0": 1,
@@ -72,7 +71,7 @@
    "bytes": 4311385,
    "file": "002.json",
    "rows": 4467,
-   "sha256": "8ed763e645534d435754b13d15557c490e2c162a893ca394957a0c2b000f8d8f"
+   "sha256": "46403b17b6c8b764904db81b5c111eaee80f2f7239a7a2587da7fae1ce557bdd"
   },
   {
    "bucket": 3,
