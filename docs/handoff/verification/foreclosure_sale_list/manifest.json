@@ -8,12 +8,12 @@
   "unconfirmed": 128,
   "wall": 0
  },
- "generated_at": "2026-12-27T03:11:52Z",
+ "generated_at": "2026-12-27T03:21:44Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-27T03:11:52Z",
+  "at": "2026-12-27T03:21:43Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
@@ -22,20 +22,16 @@
   "requests": {
    "errors": {},
    "requests": {
-    "gis.berkeleycountysc.gov": 23,
-    "gis.buncombecounty.org": 13,
+    "gis.buncombecounty.org": 12,
     "gis.charlottenc.gov": 4,
-    "gis.gastoncountync.gov": 3,
+    "gis.gastoncountync.gov": 4,
     "gis.lincolncountync.gov": 6,
-    "gis.nhcgov.com": 3,
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 6,
-    "laurenscountygis.org": 25,
-    "maps.lex-co.com": 2,
-    "maps.spartanburgcounty.org": 27,
-    "maps.wake.gov": 3,
+    "laurenscountygis.org": 3,
+    "maps.spartanburgcounty.org": 40,
     "meckgis.mecklenburgcountync.gov": 3,
-    "services1.arcgis.com": 12,
+    "portal-nc.tylertech.cloud": 29,
     "tax.buncombenc.gov": 2,
     "vt.ncsbe.gov": 3
    }
@@ -44,7 +40,7 @@
    "checked": 2,
    "unconfirmed": 2
   },
-  "seconds": 145,
+  "seconds": 132,
   "selection": {
    "applies": 695,
    "band_2": 2,
@@ -64,7 +60,7 @@
    "bytes": 901623,
    "file": "000.json",
    "rows": 697,
-   "sha256": "0f571b07320bc3a663d99c7d5f05acb162d2e94e66b37f9fdd2d39a5e381849f"
+   "sha256": "891b5341ffca16d459930f46b3d234904518dc8677f15846728b19f4cbabcbe7"
   }
  ],
  "signal": "foreclosure_sale_list",
