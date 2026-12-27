@@ -8,12 +8,12 @@
   "unconfirmed": 1359,
   "wall": 0
  },
- "generated_at": "2026-12-27T20:08:52Z",
+ "generated_at": "2026-12-27T20:31:23Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-27T20:08:42Z",
+  "at": "2026-12-27T20:31:09Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 2000,
@@ -22,17 +22,16 @@
   "requests": {
    "errors": {},
    "requests": {
-    "gis.buncombecounty.org": 10,
+    "devsvcs.gastonianc.gov": 146,
+    "gis.buncombecounty.org": 7,
     "gis.charlottenc.gov": 4,
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
     "laurenscountygis.org": 3,
-    "portal-nc.tylertech.cloud": 27,
-    "roster:brunswick-so-nc.zuercherportal.com": 1,
-    "roster:cc.southernsoftware.com": 2,
-    "roster:oconee-so-sc.zuercherportal.com": 1,
-    "roster:www.horrycountysc.gov": 1,
-    "services.nconemap.gov": 500,
+    "portal-nc.tylertech.cloud": 16,
+    "roster:mugshots.spartanburgsheriff.org": 1,
+    "services.nconemap.gov": 167,
+    "services6.arcgis.com": 26,
     "tax.buncombenc.gov": 2,
     "vt.ncsbe.gov": 3
    }
@@ -41,7 +40,7 @@
    "checked": 2,
    "unconfirmed": 2
   },
-  "seconds": 2046,
+  "seconds": 979,
   "selection": {
    "applies": 141375,
    "band_0": 1,
@@ -76,7 +75,7 @@
    "bytes": 4311385,
    "file": "002.json",
    "rows": 4467,
-   "sha256": "4dfeda61828851c240d6e9a753f2ec8d0df504f7efcc8b20f2dad531071a2169"
+   "sha256": "a1dc97f920281d376e7ef9c2e4bb0d21f1681c0dd290dc3da4f77ded044cac82"
   },
   {
    "bucket": 3,

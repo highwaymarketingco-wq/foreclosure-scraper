@@ -1,19 +1,19 @@
 {
  "buckets": 1,
  "counts": {
-  "confirmed": 863,
+  "confirmed": 864,
   "refuted": 28,
-  "rows": 1619,
+  "rows": 1620,
   "stale": 317,
   "unconfirmed": 409,
   "wall": 0
  },
- "generated_at": "2026-12-27T20:09:01Z",
+ "generated_at": "2026-12-27T20:31:27Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-27T20:09:01Z",
+  "at": "2026-12-27T20:31:27Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
@@ -22,49 +22,45 @@
   "requests": {
    "errors": {},
    "requests": {
-    "gis.buncombecounty.org": 10,
+    "devsvcs.gastonianc.gov": 146,
+    "gis.buncombecounty.org": 7,
     "gis.charlottenc.gov": 4,
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
     "laurenscountygis.org": 3,
-    "portal-nc.tylertech.cloud": 27,
-    "roster:brunswick-so-nc.zuercherportal.com": 1,
-    "roster:cc.southernsoftware.com": 2,
-    "roster:oconee-so-sc.zuercherportal.com": 1,
-    "roster:www.horrycountysc.gov": 1,
-    "services.nconemap.gov": 500,
+    "portal-nc.tylertech.cloud": 16,
+    "roster:mugshots.spartanburgsheriff.org": 1,
+    "services.nconemap.gov": 167,
+    "services6.arcgis.com": 26,
     "tax.buncombenc.gov": 2,
     "vt.ncsbe.gov": 3
    }
   },
   "result": {
-   "checked": 6,
-   "confirmed": 5,
-   "unconfirmed": 1
+   "checked": 1,
+   "confirmed": 1
   },
-  "seconds": 2046,
+  "seconds": 979,
   "selection": {
    "applies": 610,
-   "band_1": 2,
-   "band_4": 6,
-   "due_ttl": 8,
-   "not_due_retry": 324,
-   "not_due_ttl": 278,
-   "same_property_queued": 2
+   "band_2": 1,
+   "due_new": 1,
+   "not_due_retry": 327,
+   "not_due_ttl": 282
   },
   "source": null,
   "tier": null
  },
- "rows": 1619,
+ "rows": 1620,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 2589000,
+   "bytes": 2590327,
    "file": "000.json",
-   "rows": 1619,
-   "sha256": "712501625279339b57eeafccedec9f53eabcfc36146da2e1821ee2928b891614"
+   "rows": 1620,
+   "sha256": "ebbc007af34d4ee54e5bdf2eac4b4c37fdf0dcccecf8b42ee302ac9f0a665362"
   }
  ],
  "signal": "jail_booking",
