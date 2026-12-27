@@ -8,12 +8,12 @@
   "unconfirmed": 73,
   "wall": 0
  },
- "generated_at": "2026-12-27T00:16:39Z",
+ "generated_at": "2026-12-27T01:21:05Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-27T00:16:37Z",
+  "at": "2026-12-27T01:21:03Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 2000,
@@ -22,17 +22,18 @@
   "requests": {
    "errors": {},
    "requests": {
-    "gis.buncombecounty.org": 14,
+    "gis.berkeleycountysc.gov": 3,
+    "gis.buncombecounty.org": 75,
     "gis.charlottenc.gov": 4,
-    "gis.gastoncountync.gov": 3,
-    "gis.lincolncountync.gov": 6,
-    "gis.nhcgov.com": 3,
-    "gis.rutherfordcountync.gov": 4,
-    "gisweb.hendersoncountync.gov": 6,
-    "laurenscountygis.org": 7,
+    "gis.gastoncountync.gov": 115,
+    "gis.lincolncountync.gov": 13,
+    "gis.nhcgov.com": 19,
+    "gis.rutherfordcountync.gov": 42,
+    "gisweb.hendersoncountync.gov": 84,
+    "laurenscountygis.org": 56,
     "maps.lex-co.com": 40,
-    "maps.wake.gov": 39,
-    "meckgis.mecklenburgcountync.gov": 55,
+    "maps.wake.gov": 85,
+    "meckgis.mecklenburgcountync.gov": 1522,
     "tax.buncombenc.gov": 2,
     "vt.ncsbe.gov": 3
    }
@@ -42,7 +43,7 @@
    "confirmed": 2,
    "stale": 2
   },
-  "seconds": 151,
+  "seconds": 3430,
   "selection": {
    "applies": 11715,
    "band_2": 4,
@@ -69,7 +70,7 @@
    "bytes": 5169791,
    "file": "001.json",
    "rows": 4575,
-   "sha256": "9d981e78d74738c1770906345f218ef73db0d01a1163c409ec9e93f76952022d"
+   "sha256": "66744ad5d9a9a38cb336dda460f807ea7e1b58ed0031cf09f6446c5cefe90e05"
   },
   {
    "bucket": 2,
@@ -83,7 +84,7 @@
    "bytes": 5313610,
    "file": "003.json",
    "rows": 4659,
-   "sha256": "284d0563c5b6ae2fc41f3798a6252249703f20b12332726d12a41020e643fec1"
+   "sha256": "0d09d4648800263357feb5d6af03619aa817dcf225933f6f316fa9c787604d4a"
   }
  ],
  "signal": "code_enforcement",
