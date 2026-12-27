@@ -1,19 +1,19 @@
 {
  "buckets": 1,
  "counts": {
-  "confirmed": 1129,
+  "confirmed": 1168,
   "refuted": 3,
-  "rows": 2827,
+  "rows": 2866,
   "stale": 299,
   "unconfirmed": 1396,
   "wall": 0
  },
- "generated_at": "2026-12-27T21:02:00Z",
+ "generated_at": "2026-12-27T21:18:12Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-27T21:02:00Z",
+  "at": "2026-12-27T21:18:12Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
@@ -22,36 +22,43 @@
   "requests": {
    "errors": {},
    "requests": {
-    "gis.buncombecounty.org": 7,
+    "gis.buncombecounty.org": 10,
     "gis.charlottenc.gov": 4,
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
     "laurenscountygis.org": 3,
-    "roster:cumberlandsheriffnc.gov": 1,
-    "tax.buncombenc.gov": 2,
-    "vt.ncsbe.gov": 3
+    "tax.buncombenc.gov": 1,
+    "vt.ncsbe.gov": 3,
+    "www.southcarolinaprobate.net": 60
    }
   },
-  "result": {},
-  "seconds": 108,
+  "result": {
+   "checked": 39,
+   "confirmed": 39,
+   "deferred": 2,
+   "rechecked_after_deferral": 2
+  },
+  "seconds": 474,
   "selection": {
-   "applies": 2592,
+   "applies": 2631,
+   "band_2": 39,
+   "due_new": 39,
    "not_due_retry": 1163,
    "not_due_ttl": 1429
   },
   "source": null,
   "tier": null
  },
- "rows": 2827,
+ "rows": 2866,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 3715906,
+   "bytes": 3746569,
    "file": "000.json",
-   "rows": 2827,
-   "sha256": "95d80d18cf4e98a95b3c4ae720e7c1db950a231aa251e124823a455f342175b6"
+   "rows": 2866,
+   "sha256": "61b41944ff1cd46678f3f612a8d8705170393ccc1271a1e0e6b6dfff1890ae40"
   }
  ],
  "signal": "probate_heir",
