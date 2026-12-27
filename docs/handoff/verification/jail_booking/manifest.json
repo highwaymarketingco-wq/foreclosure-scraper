@@ -8,12 +8,12 @@
   "unconfirmed": 409,
   "wall": 0
  },
- "generated_at": "2026-12-27T17:55:49Z",
+ "generated_at": "2026-12-27T18:08:38Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-27T17:55:49Z",
+  "at": "2026-12-27T18:08:38Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
@@ -22,20 +22,51 @@
   "requests": {
    "errors": {},
    "requests": {
+    "devsvcs.gastonianc.gov": 17,
     "gis.buncombecounty.org": 11,
     "gis.charlottenc.gov": 4,
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
     "laurenscountygis.org": 3,
+    "portal-nc.tylertech.cloud": 18,
+    "roster:": 1,
+    "roster:anderson-so-sc.zuercherportal.com": 1,
+    "roster:buncombecountyso.policetocitizen.com": 1,
+    "roster:cc.southernsoftware.com": 4,
+    "roster:cherokee-so-sc.zuercherportal.com": 1,
+    "roster:cumberlandsheriffnc.gov": 1,
+    "roster:forsythsheriffnc.policetocitizen.com": 1,
+    "roster:guilfordcountysheriff.policetocitizen.com": 1,
+    "roster:inmatesinjail.yorkcountygov.com": 1,
+    "roster:jail.richlandcountysc.gov": 1,
+    "roster:lexingtonsheriffsc.policetocitizen.com": 1,
+    "roster:mecksheriffweb.mecklenburgcountync.gov": 1,
+    "roster:p2c.clevelandcounty.com": 1,
+    "roster:p2c.lincolnsheriff.org": 1,
+    "roster:p2c.nhcgov.com": 1,
+    "roster:pasquotank-911-nc.zuercherportal.com": 1,
+    "roster:pickens-so-sc.zuercherportal.com": 1,
+    "roster:rowancountync.policetocitizen.com": 1,
+    "roster:tepsweb.cityofgastonia.com": 1,
+    "roster:wakeso.policetocitizen.com": 1,
+    "roster:www.stanlysheriff.us": 1,
+    "roster:www2.co.davidson.nc.us": 1,
+    "roster:www2.dconc.gov": 1,
     "tax.buncombenc.gov": 2,
     "vt.ncsbe.gov": 3
    }
   },
-  "result": {},
-  "seconds": 100,
+  "result": {
+   "checked": 83,
+   "unconfirmed": 83
+  },
+  "seconds": 290,
   "selection": {
    "applies": 610,
-   "not_due_retry": 324,
+   "band_3": 3,
+   "band_5": 80,
+   "due_retry": 83,
+   "not_due_retry": 241,
    "not_due_ttl": 286
   },
   "source": null,
@@ -47,10 +78,10 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 2582156,
+   "bytes": 2588093,
    "file": "000.json",
    "rows": 1619,
-   "sha256": "a8f044b2684396de2562272087237ae749e89e18cf84ffcaaf16d29c97b50dd1"
+   "sha256": "dc2fe33a1418ed454fe5436151198de15661aeb210e7e6f94ce70640756faf53"
   }
  ],
  "signal": "jail_booking",
