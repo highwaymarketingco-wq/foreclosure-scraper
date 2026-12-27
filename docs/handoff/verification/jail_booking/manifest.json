@@ -8,36 +8,50 @@
   "unconfirmed": 409,
   "wall": 0
  },
- "generated_at": "2026-12-27T14:30:40Z",
+ "generated_at": "2026-12-27T14:40:47Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-27T14:30:40Z",
+  "at": "2026-12-27T14:40:47Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
   "per_verifier_rows": null,
   "recheck_only": false,
   "requests": {
-   "errors": {},
+   "errors": {
+    "roster:legacyweb.randolphcountync.gov": 1
+   },
    "requests": {
-    "gis.buncombecounty.org": 10,
+    "gis.buncombecounty.org": 9,
     "gis.charlottenc.gov": 4,
-    "gis.lincolncountync.gov": 1,
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
     "laurenscountygis.org": 3,
-    "portal-nc.tylertech.cloud": 6,
+    "portal-nc.tylertech.cloud": 19,
+    "roster:anderson-so-sc.zuercherportal.com": 1,
+    "roster:cherokee-so-sc.zuercherportal.com": 1,
+    "roster:kershaw-so-sc.zuercherportal.com": 1,
+    "roster:laurens-911-sc.zuercherportal.com": 1,
+    "roster:legacyweb.randolphcountync.gov": 1,
+    "roster:oconee-so-sc.zuercherportal.com": 1,
+    "roster:p2c.clevelandcounty.com": 1,
     "tax.buncombenc.gov": 2,
     "vt.ncsbe.gov": 3
    }
   },
-  "result": {},
-  "seconds": 73,
+  "result": {
+   "checked": 23,
+   "unconfirmed": 23
+  },
+  "seconds": 82,
   "selection": {
    "applies": 603,
-   "not_due_retry": 325,
+   "band_3": 1,
+   "band_5": 22,
+   "due_retry": 23,
+   "not_due_retry": 302,
    "not_due_ttl": 278
   },
   "source": null,
@@ -49,10 +63,10 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 2572456,
+   "bytes": 2572464,
    "file": "000.json",
    "rows": 1614,
-   "sha256": "9327dec6a38f83ae4c566f4dd02d7a707e6d8f8977c417460e5467353271b2e2"
+   "sha256": "5d339aeac0325211e1c3d49b4bda322b34a1e3e6800fc50dc3f0631fd657e822"
   }
  ],
  "signal": "jail_booking",

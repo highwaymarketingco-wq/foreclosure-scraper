@@ -8,27 +8,35 @@
   "unconfirmed": 54017,
   "wall": 0
  },
- "generated_at": "2026-12-27T14:30:18Z",
+ "generated_at": "2026-12-27T14:40:21Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-27T14:30:04Z",
+  "at": "2026-12-27T14:40:07Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 2000,
   "per_verifier_rows": null,
   "recheck_only": false,
   "requests": {
-   "errors": {},
+   "errors": {
+    "roster:legacyweb.randolphcountync.gov": 1
+   },
    "requests": {
-    "gis.buncombecounty.org": 10,
+    "gis.buncombecounty.org": 9,
     "gis.charlottenc.gov": 4,
-    "gis.lincolncountync.gov": 1,
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
     "laurenscountygis.org": 3,
-    "portal-nc.tylertech.cloud": 6,
+    "portal-nc.tylertech.cloud": 19,
+    "roster:anderson-so-sc.zuercherportal.com": 1,
+    "roster:cherokee-so-sc.zuercherportal.com": 1,
+    "roster:kershaw-so-sc.zuercherportal.com": 1,
+    "roster:laurens-911-sc.zuercherportal.com": 1,
+    "roster:legacyweb.randolphcountync.gov": 1,
+    "roster:oconee-so-sc.zuercherportal.com": 1,
+    "roster:p2c.clevelandcounty.com": 1,
     "tax.buncombenc.gov": 2,
     "vt.ncsbe.gov": 3
    }
@@ -38,7 +46,7 @@
    "confirmed": 2,
    "unconfirmed": 2
   },
-  "seconds": 73,
+  "seconds": 82,
   "selection": {
    "applies": 155094,
    "band_2": 4,
@@ -254,7 +262,7 @@
    "bytes": 4622185,
    "file": "028.json",
    "rows": 2400,
-   "sha256": "7ca2ba3839e71140c45846a5c6d3aed1a7c6f470ded16a750a1ce98560ea7b47"
+   "sha256": "cca836541d0fd0b6ffd212cda3bdcf02172cdb977ebc72a5426ca885a9e40504"
   },
   {
    "bucket": 29,
@@ -422,7 +430,7 @@
    "bytes": 4584208,
    "file": "052.json",
    "rows": 2369,
-   "sha256": "daa131051e4168a892c4aaf9b7ddbec458eac489bcaddbb50048c20490bfa4e4"
+   "sha256": "1d66417319b97a3ca6e6ff0547432ce5dca98f21931247f7a7232e4a948f6405"
   },
   {
    "bucket": 53,
@@ -471,7 +479,7 @@
    "bytes": 4479699,
    "file": "059.json",
    "rows": 2327,
-   "sha256": "6a5bcc6a4e2d5bd7033e7bace6efd563650d53408ca62a446f3aa8668c046653"
+   "sha256": "d5f339558aa3d4b5b201f947e2f498daba06769d872079e9c43a8004b3c87dfe"
   },
   {
    "bucket": 60,
@@ -492,7 +500,7 @@
    "bytes": 4714050,
    "file": "062.json",
    "rows": 2437,
-   "sha256": "d3219798109bd40ade773b52e2697dfad4440b37f9891eb1dbc7fbbe64080438"
+   "sha256": "75cb08a8742d7a58f0527f9c0db4dc2bb0dda3cbde4d0368bcba9cc191fa0ec7"
   },
   {
    "bucket": 63,
