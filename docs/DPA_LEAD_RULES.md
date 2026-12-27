@@ -622,6 +622,21 @@ On their lawyer's advice the owner treats a number with no Do Not Call answer as
 The check is still to be done. A number known to be on the registry or the company's own list, or
 marked do-not-dial, is still blocked. `CALL_REQUIRES_DNC=1` restores the old rule.
 
+### Owner decisions, 2026-12-27 (second set)
+
+Where these differ from a proposal elsewhere in this file, these win. Not all are in code yet.
+
+- HOT does not require two stacked problems.
+- NC rows with an unknown number of unpaid tax years are all held until the data pull establishes it.
+- A vacant lot alone does not lift a row to WARM; show it as a label.
+- An entity that took title within 24 months is labelled, not removed.
+- Missing addresses are filled from sources other than HUD data.
+- No automatic texts or call openers until the board is finished. Letters are revisited then.
+- The $7,000 floor for a big old tax bill stays.
+- Resale is assumed at 0.85 of as-is value.
+- Registry liens get their own category.
+- Still open: whether a name-only match stops counting.
+
 ### Call-sheet checklists (owner approved 2026-12-27)
 
 Checked by a person on the call sheet. **Neither list changes a score or a tier.** An item with no data is written "not checked", never "no".
