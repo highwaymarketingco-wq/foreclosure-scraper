@@ -8,12 +8,12 @@
   "unconfirmed": 1350,
   "wall": 0
  },
- "generated_at": "2026-12-27T08:11:37Z",
+ "generated_at": "2026-12-27T08:21:56Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-27T08:11:28Z",
+  "at": "2026-12-27T08:21:46Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 2000,
@@ -22,33 +22,34 @@
   "requests": {
    "errors": {},
    "requests": {
-    "gis.buncombecounty.org": 10,
+    "gis.buncombecounty.org": 7,
     "gis.charlottenc.gov": 4,
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
     "laurenscountygis.org": 3,
-    "maps.spartanburgcounty.org": 40,
+    "maps.lex-co.com": 1,
+    "maps.spartanburgcounty.org": 39,
     "tax.buncombenc.gov": 2,
     "vt.ncsbe.gov": 3
    }
   },
   "result": {
    "checked": 2000,
-   "confirmed": 1998,
-   "unconfirmed": 2
+   "confirmed": 1997,
+   "unconfirmed": 3
   },
-  "seconds": 123,
+  "seconds": 122,
   "selection": {
    "applies": 141375,
    "band_0": 1,
    "band_2": 1,
-   "band_4": 12665,
+   "band_4": 10667,
    "band_5": 174,
    "due_new": 2,
    "due_retry": 88,
-   "due_version": 12751,
+   "due_version": 10753,
    "not_due_retry": 1229,
-   "not_due_ttl": 127305,
+   "not_due_ttl": 129303,
    "same_property_queued": 1
   },
   "source": null,
@@ -60,227 +61,227 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 4157717,
+   "bytes": 4167573,
    "file": "000.json",
    "rows": 4376,
-   "sha256": "b97b44406be08b7190fb31a86d423ee5aa54a9f7c7681c0db45f1348fc3cc0fe"
+   "sha256": "0ef8442d2d0dc2b6f5e243a5e86e6b7cab59d4f8cc1bb8a3217a57197cb0529a"
   },
   {
    "bucket": 1,
-   "bytes": 4253445,
+   "bytes": 4264474,
    "file": "001.json",
    "rows": 4489,
-   "sha256": "ca976f664671879b6e560dc58a2efd39ac8cc85cb5250f78be522f04beb34123"
+   "sha256": "3a1bb80a83735241561549bbcf8288856bfbe37b568dca6711c41452196508b8"
   },
   {
    "bucket": 2,
-   "bytes": 4258930,
+   "bytes": 4267708,
    "file": "002.json",
    "rows": 4467,
-   "sha256": "4bde03e502a6708965d269689f6bc39141da562e1d0e8a025bb2557a081750f3"
+   "sha256": "4b9d1dee64f5b24ba02e11b8712f4e6bcf960e9f9b6cb9ea31387bc13e0bef47"
   },
   {
    "bucket": 3,
-   "bytes": 4143133,
+   "bytes": 4152219,
    "file": "003.json",
    "rows": 4370,
-   "sha256": "c6cc71127c189f5265d3b85bba1cf478054276af03c05f2f41cd6e627d43c56d"
+   "sha256": "74f62f27f7d4cbf21e35063ca98ef556a5b0fa305999b70ba9ba81380d4c1574"
   },
   {
    "bucket": 4,
-   "bytes": 4167044,
+   "bytes": 4178533,
    "file": "004.json",
    "rows": 4366,
-   "sha256": "12789e530fe1a1cc21a6160263f71ddd4452862dbb535437fca6cae250ecb200"
+   "sha256": "30e1ac5ae119a39481e9402b91d42555c98b67ac1ffa79ea108170c533eaa542"
   },
   {
    "bucket": 5,
-   "bytes": 4167407,
+   "bytes": 4176339,
    "file": "005.json",
    "rows": 4385,
-   "sha256": "4456b7d029928dea675d41aa0207ae26637751d917557bba0e11818273ee6b7e"
+   "sha256": "eaa73d3196f9d7a74aefd270a914d28cee17a135f4a16a28c1345281914aae95"
   },
   {
    "bucket": 6,
-   "bytes": 4206432,
+   "bytes": 4216442,
    "file": "006.json",
    "rows": 4438,
-   "sha256": "fc5d7738138d992b23ef45cafbbb1c55c6d7856fe1caed84be33f1ee60e47a80"
+   "sha256": "f964520d5f296f8f34eb0e3da0d689468849d2a2412a922c0cd6c7423c4d4920"
   },
   {
    "bucket": 7,
-   "bytes": 4286670,
+   "bytes": 4297433,
    "file": "007.json",
    "rows": 4512,
-   "sha256": "ee53f28004cad2e6c53db21708b865e2e605ada1c9f3add97541f8aa7c9c9389"
+   "sha256": "e8a73d2bb627188cd739c68fe852a0e68c83123ff2fcaa387bf8309024546c12"
   },
   {
    "bucket": 8,
-   "bytes": 4250306,
+   "bytes": 4258930,
    "file": "008.json",
    "rows": 4472,
-   "sha256": "d1dd5ae200ebc4034e70a16facc9bb7ec7063022de285f1b0269de3164f30277"
+   "sha256": "b5c2979e7335228bc7ee2e021719e94028d2ac88aa8adf647d21154c2c2868a2"
   },
   {
    "bucket": 9,
-   "bytes": 4195155,
+   "bytes": 4203009,
    "file": "009.json",
    "rows": 4406,
-   "sha256": "655177b4bdd77021e121c0b9ae9e77cd9da32bc5142300f46d97cf19c40cd07c"
+   "sha256": "df5721dbc6fb7b0834c44b539564919c5beddb62fd2b32bf68bf240937d02077"
   },
   {
    "bucket": 10,
-   "bytes": 4224295,
+   "bytes": 4233286,
    "file": "010.json",
    "rows": 4440,
-   "sha256": "c13999e6813caddeb11fc28469c63d97f35bd394b2bc202f228f30f2d4bbffc1"
+   "sha256": "9dbef405db09a98f49bfc7f193a917a124205fc9957c07108e1590e47fc9004e"
   },
   {
    "bucket": 11,
-   "bytes": 4247016,
+   "bytes": 4256564,
    "file": "011.json",
    "rows": 4480,
-   "sha256": "6fbf68ff1a947d0773d2da866159441f808cca9504194fccb6382e91d2149647"
+   "sha256": "c436698ee4a822f5d4a17bda25e4feda35851f9f68023f2fe97c749f0a01fe27"
   },
   {
    "bucket": 12,
-   "bytes": 4168702,
+   "bytes": 4177326,
    "file": "012.json",
    "rows": 4386,
-   "sha256": "488fc06bfb57cab62f3cd878b825732e6fa013e18d88ef249e1771b1fb2d4543"
+   "sha256": "e5dbe37bdb42c5dca5db5580eeb2ba2ea4b45e5a2142eb2a4e9ffcf002e88018"
   },
   {
    "bucket": 13,
-   "bytes": 4167985,
+   "bytes": 4178149,
    "file": "013.json",
    "rows": 4393,
-   "sha256": "d687005ca0149fa6deb583b69c17ffd4035f010cb6753fe523ffd5635bb08d6d"
+   "sha256": "f5137f6262894198badd95a8a7c02d4cb1ef55b6f27b8be93ab8521cf7ad03b9"
   },
   {
    "bucket": 14,
-   "bytes": 4229233,
+   "bytes": 4238877,
    "file": "014.json",
    "rows": 4459,
-   "sha256": "cc03ecc92f1eb057217b627042de3cc48144ad53284e1f9c9927266c24a1fed0"
+   "sha256": "df6a34db19407bc24f522751803406791ab4362f6727da77f98dccd7909b3daa"
   },
   {
    "bucket": 15,
-   "bytes": 4288177,
+   "bytes": 4296493,
    "file": "015.json",
    "rows": 4509,
-   "sha256": "49c1894b4300a34e552b81d855da5ca0aa94307258070f51759b41a8a0b78c2b"
+   "sha256": "a9f46db938fe8b9c47789f92ad3759f44e574e665fff6a0ba96007c009eb544d"
   },
   {
    "bucket": 16,
-   "bytes": 4248222,
+   "bytes": 4257462,
    "file": "016.json",
    "rows": 4465,
-   "sha256": "56e68fc23df5b2c89ad1dd28b4d971aab7c0d6b7a6ce216991b4d0d812526b83"
+   "sha256": "813e87e23727554386e072ad1c9f1c4c922a5e30e45b1b88cf3a0e602303a0f9"
   },
   {
    "bucket": 17,
-   "bytes": 4221318,
+   "bytes": 4233333,
    "file": "017.json",
    "rows": 4440,
-   "sha256": "29b21ae536425e03555604568b7b4ed86ebf84e5a3a0cd7ed47d8af1187b3074"
+   "sha256": "8c9d7b98add7eb3b619f71857e0debf1daf1e7fba8987fa1469ebbf3a9e83563"
   },
   {
    "bucket": 18,
-   "bytes": 4299276,
+   "bytes": 4308519,
    "file": "018.json",
    "rows": 4525,
-   "sha256": "f5e97f531a0dabb14939f7b2e4f7c3a674e35bc080d1f5bda8748d9d84d53f6a"
+   "sha256": "46ec02ae188011f92e4dc8727e9e6df87daeff6a9833df2f6c2cfc99fd76c95b"
   },
   {
    "bucket": 19,
-   "bytes": 4173558,
+   "bytes": 4182182,
    "file": "019.json",
    "rows": 4391,
-   "sha256": "fbef4ad579254027209b07adb8f4bddfa2f82489b48995534eddf8cad2e9fb58"
+   "sha256": "c16141a5da91fc85082c8263689894a4bac773fced85301033be752ef74f2b10"
   },
   {
    "bucket": 20,
-   "bytes": 4153767,
+   "bytes": 4164239,
    "file": "020.json",
    "rows": 4358,
-   "sha256": "2b4b9b05a42d41888e5cfe4c32f45f000fd3b2d6919261c3f67bd959bf8d12b2"
+   "sha256": "3cc89f5083bb445d64adc017294d4cc8fe7d2f309df5b14b95a5059a763108ba"
   },
   {
    "bucket": 21,
-   "bytes": 4184887,
+   "bytes": 4194070,
    "file": "021.json",
    "rows": 4406,
-   "sha256": "950d109e16d458f2d97e41bdaca24c8d6ce56d5ecb8e305a11a42c124243dc4a"
+   "sha256": "b0957ebd86a2221931da7e8bca09af285c48ecb7740750368d9fd7de51efb134"
   },
   {
    "bucket": 22,
-   "bytes": 4233794,
+   "bytes": 4242418,
    "file": "022.json",
    "rows": 4449,
-   "sha256": "7514c22a15efe1a48b0cd9ed233425c67d294416098192bbfdacc342e755130e"
+   "sha256": "e2e9fa0ee9fbc5afc8809a22e545262bfbd9d47447fc95b1dba9f2f00c7041b0"
   },
   {
    "bucket": 23,
-   "bytes": 4238916,
+   "bytes": 4248464,
    "file": "023.json",
    "rows": 4456,
-   "sha256": "150ff2d6b33eb21dcc6a4236868d273b5494839ea3466e8084775a4f01329c3f"
+   "sha256": "26cf6dfd4a6fe127e743040f78fbf98262de30e150c60a909010f9431af09750"
   },
   {
    "bucket": 24,
-   "bytes": 4179064,
+   "bytes": 4187226,
    "file": "024.json",
    "rows": 4395,
-   "sha256": "185c8cc21e6a7ddfe143f0b0e5cddb3cddafb9d5eab95fedf1c3286339bd7d40"
+   "sha256": "e03fe1c97ad7ee6a7edc89f2fa0a2a01a6227fd9ebacf83caf99763a40947d6d"
   },
   {
    "bucket": 25,
-   "bytes": 4139720,
+   "bytes": 4149884,
    "file": "025.json",
    "rows": 4342,
-   "sha256": "6573ec2f49f0f7b239dd7b223e0e81a83ce7f0ea3012a6e340b0f78a5d7d4678"
+   "sha256": "9f868e1d1a8dcf7da2199a3202c822fe7d63c64e3e0496503f524a981cfbde38"
   },
   {
    "bucket": 26,
-   "bytes": 4144431,
+   "bytes": 4155211,
    "file": "026.json",
    "rows": 4368,
-   "sha256": "76184320c227cf521fed5811beb7a2cdf5a2e584ff572bb066580908b6dc88b4"
+   "sha256": "ca7198a23cb86875fda143fcd54de8c878bb2667f5c78c34a68643cb3a864c5d"
   },
   {
    "bucket": 27,
-   "bytes": 4262711,
+   "bytes": 4273648,
    "file": "027.json",
    "rows": 4475,
-   "sha256": "0011b1e3bd3018db773ca5a4b76c3e210aa67e881c5618e3e394fd1912fc9025"
+   "sha256": "920b551512ce8178d8743759cae6cf8643fde51299be908aed106c8acff75740"
   },
   {
    "bucket": 28,
-   "bytes": 4204959,
+   "bytes": 4215277,
    "file": "028.json",
    "rows": 4421,
-   "sha256": "0550ab9d643731676435869a405809b7bad721604640f9ba1a3a11b6970a1b54"
+   "sha256": "93eec0c3e3c944c7a24c46078b3a2e759b85395bdc530f5a6b697901d98dbdda"
   },
   {
    "bucket": 29,
-   "bytes": 4078013,
+   "bytes": 4087561,
    "file": "029.json",
    "rows": 4291,
-   "sha256": "81b3310a24f3417bc5e83fa35560adf83bf7b201d978ee65b7c324bb00687552"
+   "sha256": "c7f6fa14971fef3be0606f71a66d8d5f0c4b9bc660b6cb8bafdff233915bb72d"
   },
   {
    "bucket": 30,
-   "bytes": 4179551,
+   "bytes": 4189561,
    "file": "030.json",
    "rows": 4390,
-   "sha256": "274875ca1c6bc034daa51568bf87942a25e12a5d6e2796f0b107cf41542552aa"
+   "sha256": "b61b88050ae4f343144879e9e1fcdcb2056381ffe61fcd0d5dfe9352b73e58f7"
   },
   {
    "bucket": 31,
-   "bytes": 4142474,
+   "bytes": 4152022,
    "file": "031.json",
    "rows": 4358,
-   "sha256": "766ff9579841a4c6445d6b3fdfb4bb5973b27382d5c39e29ed4fc46143234b3b"
+   "sha256": "3319dabd2558912f5c590a43ad5dfb5defac805cf79bbf251a4e5ee5da3d19e7"
   }
  ],
  "signal": "elderly_disabled",
