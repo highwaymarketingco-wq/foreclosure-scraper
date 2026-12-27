@@ -8,12 +8,12 @@
   "unconfirmed": 128,
   "wall": 0
  },
- "generated_at": "2026-12-27T20:31:24Z",
+ "generated_at": "2026-12-27T20:41:49Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-27T20:31:24Z",
+  "at": "2026-12-27T20:41:49Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
@@ -22,16 +22,11 @@
   "requests": {
    "errors": {},
    "requests": {
-    "devsvcs.gastonianc.gov": 146,
-    "gis.buncombecounty.org": 7,
+    "gis.buncombecounty.org": 12,
     "gis.charlottenc.gov": 4,
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
     "laurenscountygis.org": 3,
-    "portal-nc.tylertech.cloud": 16,
-    "roster:mugshots.spartanburgsheriff.org": 1,
-    "services.nconemap.gov": 167,
-    "services6.arcgis.com": 26,
     "tax.buncombenc.gov": 2,
     "vt.ncsbe.gov": 3
    }
@@ -40,7 +35,7 @@
    "checked": 2,
    "unconfirmed": 2
   },
-  "seconds": 979,
+  "seconds": 91,
   "selection": {
    "applies": 695,
    "band_2": 2,
@@ -60,7 +55,7 @@
    "bytes": 901623,
    "file": "000.json",
    "rows": 697,
-   "sha256": "6d311e3e8f12df799860900731109aa7adb383e32ad3c161577267179f5a01da"
+   "sha256": "e5e883a7687aaad6e4dc21aaa468a4fb2577032b1c86c23816fa0a53da8399c1"
   }
  ],
  "signal": "foreclosure_sale_list",
