@@ -8,12 +8,12 @@
   "unconfirmed": 128,
   "wall": 0
  },
- "generated_at": "2026-12-27T13:24:10Z",
+ "generated_at": "2026-12-27T13:31:23Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-27T13:24:10Z",
+  "at": "2026-12-27T13:31:23Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
@@ -22,12 +22,19 @@
   "requests": {
    "errors": {},
    "requests": {
-    "devsvcs.gastonianc.gov": 114,
-    "gis.buncombecounty.org": 10,
+    "gis.buncombecounty.org": 8,
     "gis.charlottenc.gov": 4,
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
     "laurenscountygis.org": 3,
+    "portal-nc.tylertech.cloud": 14,
+    "roster:cc.southernsoftware.com": 2,
+    "roster:forsythsheriffnc.policetocitizen.com": 1,
+    "roster:guilfordcountysheriff.policetocitizen.com": 1,
+    "roster:p2c.nhcgov.com": 1,
+    "roster:pickens-so-sc.zuercherportal.com": 1,
+    "roster:www.fcso.org": 1,
+    "roster:www.stanlysheriff.us": 1,
     "tax.buncombenc.gov": 2,
     "vt.ncsbe.gov": 3
    }
@@ -36,7 +43,7 @@
    "checked": 2,
    "unconfirmed": 2
   },
-  "seconds": 278,
+  "seconds": 122,
   "selection": {
    "applies": 695,
    "band_2": 2,
@@ -56,7 +63,7 @@
    "bytes": 901623,
    "file": "000.json",
    "rows": 697,
-   "sha256": "5f8ddf7ec3cdd159df3fdc67aa88579361051ac4abe423c3dd0a2da2f7056571"
+   "sha256": "fdca6b1c93ff4597824448ad29cdecd52b88aa6036d1d2cba01164e959c2610d"
   }
  ],
  "signal": "foreclosure_sale_list",
