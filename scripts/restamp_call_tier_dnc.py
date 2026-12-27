@@ -48,9 +48,26 @@ def restamp(blk: dict) -> dict | None:
     return out
 
 
+def allow(blk: dict) -> dict | None:
+    """Owner 2026-12-27: a lead held back ONLY by the missing Do Not Call answer becomes callable.
+    A blocked number never carries 'dnc_not_scrubbed', and any other unmet code keeps the row."""
+    if blk.get("unmet") != ["dnc_not_scrubbed"] or blk.get("phone") not in ("tied", "name_match_only"):
+        return None
+    if blk.get("dnc") not in (None, "unverified", "not_scrubbed"):
+        return None
+    tied = blk["phone"] == "tied"
+    reason = str(blk.get("reason") or "").replace(" Mail the owner at the mailing address on record.", "")
+    for t in TAILS:
+        reason = reason.replace(t, "")
+    return dict(blk, tier="A" if tied else "B", unmet=[],
+                reason=reason + TAILS[0 if tied else 1] + " Do Not Call list not checked yet.")
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--write", action="store_true")
+    ap.add_argument("--allow-unchecked", action="store_true",
+                    help="the reverse move: unchecked numbers become callable (owner 2026-12-27)")
     a = ap.parse_args()
     db = os.environ.get("BOARD_DB") or str(ROOT / "board.db")
     os.environ.setdefault("BOARD_DB", db)
@@ -58,12 +75,13 @@ def main() -> int:
     patches, undo, n = {}, {}, collections.Counter()
     for i, key, block in conn.execute(
             "SELECT id, dedupe_key, json_extract(doc, '$.raw.call_ready') FROM listings "
-            "WHERE json_extract(doc, '$.raw.call_ready.tier') IN ('A','B')"):
+            "WHERE json_extract(doc, '$.raw.call_ready.tier') IN "
+            + ("('C','D') AND instr(doc,'dnc_not_scrubbed')>0" if a.allow_unchecked else "('A','B')")):
         old = json.loads(block)
-        new = restamp(old)
-        n["call tier rows"] += 1
+        new = (allow if a.allow_unchecked else restamp)(old)
+        n["rows looked at"] += 1
         if new is None:
-            n["clear result, left alone"] += 1
+            n["left alone"] += 1
             continue
         n[f"{old.get('lane')}/{old['tier']}->{new['tier']}"] += 1
         patches[i] = {"_expect_key": key, "raw": {"call_ready": new}}

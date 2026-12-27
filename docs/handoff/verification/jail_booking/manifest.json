@@ -4,16 +4,16 @@
   "confirmed": 864,
   "refuted": 28,
   "rows": 1620,
-  "stale": 317,
-  "unconfirmed": 409,
+  "stale": 318,
+  "unconfirmed": 408,
   "wall": 0
  },
- "generated_at": "2026-12-27T21:01:50Z",
+ "generated_at": "2026-12-27T23:33:21Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-27T21:01:50Z",
+  "at": "2026-12-27T23:33:21Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
@@ -22,27 +22,28 @@
   "requests": {
    "errors": {},
    "requests": {
-    "gis.buncombecounty.org": 7,
+    "gis.buncombecounty.org": 11,
     "gis.charlottenc.gov": 4,
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
     "laurenscountygis.org": 3,
-    "roster:cumberlandsheriffnc.gov": 1,
+    "portal-nc.tylertech.cloud": 15,
+    "roster:injail.catawbacountync.gov": 1,
     "tax.buncombenc.gov": 2,
     "vt.ncsbe.gov": 3
    }
   },
   "result": {
    "checked": 1,
-   "confirmed": 1
+   "stale": 1
   },
-  "seconds": 108,
+  "seconds": 149,
   "selection": {
-   "applies": 610,
-   "band_4": 1,
-   "due_ttl": 1,
-   "not_due_retry": 327,
-   "not_due_ttl": 282
+   "applies": 609,
+   "band_5": 1,
+   "due_retry": 1,
+   "not_due_retry": 325,
+   "not_due_ttl": 283
   },
   "source": null,
   "tier": null
@@ -53,10 +54,10 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 2590437,
+   "bytes": 2590539,
    "file": "000.json",
    "rows": 1620,
-   "sha256": "1c9cf1c5b75f86a1f3db17c36af750440c6f36c3398a56465202e59ae9347f44"
+   "sha256": "ab1e17e647efc539c5531cfa8a04a55b17a9fc84ad68add56bb4dd10c9538c7d"
   }
  ],
  "signal": "jail_booking",

@@ -8,12 +8,12 @@
   "unconfirmed": 73,
   "wall": 0
  },
- "generated_at": "2026-12-27T21:01:04Z",
+ "generated_at": "2026-12-27T23:32:36Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-27T21:01:03Z",
+  "at": "2026-12-27T23:32:34Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 2000,
@@ -22,12 +22,13 @@
   "requests": {
    "errors": {},
    "requests": {
-    "gis.buncombecounty.org": 7,
+    "gis.buncombecounty.org": 11,
     "gis.charlottenc.gov": 4,
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
     "laurenscountygis.org": 3,
-    "roster:cumberlandsheriffnc.gov": 1,
+    "portal-nc.tylertech.cloud": 15,
+    "roster:injail.catawbacountync.gov": 1,
     "tax.buncombenc.gov": 2,
     "vt.ncsbe.gov": 3
    }
@@ -37,7 +38,7 @@
    "confirmed": 2,
    "stale": 2
   },
-  "seconds": 108,
+  "seconds": 149,
   "selection": {
    "applies": 11715,
    "band_2": 4,
@@ -54,31 +55,31 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 5025949,
+   "bytes": 5038865,
    "file": "000.json",
    "rows": 4439,
-   "sha256": "8b8dc9b44e7f8a433586f0878c813c6ef660fa99b0a075754d9bf53d12b7a500"
+   "sha256": "f51af570879ba40ad47b13a31f3c79a162efdacfd9050f79aff138ea5a448832"
   },
   {
    "bucket": 1,
-   "bytes": 5179241,
+   "bytes": 5192281,
    "file": "001.json",
    "rows": 4575,
-   "sha256": "1d882b2e12779d3ba6947d2c0cbe8f2c611b086708b6f8fa9bc44e57bc336ca8"
+   "sha256": "a80737409a96d495b029dac3d8f474e5421fd4f8722de240643840ccbdfde19f"
   },
   {
    "bucket": 2,
-   "bytes": 5130474,
+   "bytes": 5146864,
    "file": "002.json",
    "rows": 4526,
-   "sha256": "f49097135b8cb5c39d67702dcafed979c06164259c26176bd592c2735d5f9f2c"
+   "sha256": "0ca4952ef2133ef705dbafd94d932a86d52efcae8b7192f64091d8923ff61ea5"
   },
   {
    "bucket": 3,
-   "bytes": 5325801,
+   "bytes": 5340881,
    "file": "003.json",
    "rows": 4659,
-   "sha256": "e91a7b141683e3339748aca62a374489f8e64faa5ca7432e1800a73810f2b1eb"
+   "sha256": "e9da059ee3ec7576bd1ca28c871a8ea9ad3daac42446e1177f2c0333a37ef3eb"
   }
  ],
  "signal": "code_enforcement",

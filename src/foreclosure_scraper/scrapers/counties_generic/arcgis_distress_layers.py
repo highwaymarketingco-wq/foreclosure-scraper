@@ -76,9 +76,10 @@ from typing import Iterable, NamedTuple, Optional
 import structlog
 
 from ...base_scraper import BaseScraper
+from ...dedupe import source_feature_sig
 from ...http_client import client
 from ...layer_guard import LayerHarvest
-from ...models import Listing, ListingType, PropertyKind
+from ...models import Listing, ListingType, PropertyKind, record_url
 from ...sensitive_fields import drop_sensitive
 
 log = structlog.get_logger()
@@ -1413,9 +1414,23 @@ def _to_listing(a: dict, lay: Layer, photos: Optional[list[str]] = None) -> Opti
                 "out_of_state": bool(mail_state and mail_state != lay.state),
                 "source": lay.mailing_source or lay.slug,
             }
+    source = f"counties_generic.arcgis_distress.{lay.slug}"
+    source_url = lay.source_page or lay.url
+    # Three layers publish one page for every feature and carry unmailable addresses
+    # ('99999 X RD', 'x=..., y=...') that the publish step nulls. The nulled row then keyed as
+    # url:<that one page>, never matched its own re-scrape, and was appended again on every
+    # pass (2026-12: about 3,700 repeat copies). Give each feature its own url: key, and drop
+    # the unmailable address HERE so a fresh row and its published copy key the same way.
+    # The raw block and the description still carry the county's address text.
+    fid = source_feature_sig(source, raw)
+    if fid:
+        from ...web_artifact import _is_valid_street_address  # lazy: heavy module
+        source_url = record_url(source_url, *fid[2:])
+        if situs and not _is_valid_street_address(situs):
+            situs = None
     return Listing(
-        source=f"counties_generic.arcgis_distress.{lay.slug}",
-        source_url=lay.source_page or lay.url,
+        source=source,
+        source_url=source_url,
         listing_type=lay.listing_type,
         property_kind=PropertyKind.UNKNOWN,
         state=lay.state, county=lay.county,
