@@ -8,12 +8,12 @@
   "unconfirmed": 128,
   "wall": 0
  },
- "generated_at": "2026-12-27T05:26:17Z",
+ "generated_at": "2026-12-27T06:12:26Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-27T05:26:17Z",
+  "at": "2026-12-27T06:12:26Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
@@ -22,14 +22,15 @@
   "requests": {
    "errors": {},
    "requests": {
-    "gis.buncombecounty.org": 1429,
+    "gis.buncombecounty.org": 878,
     "gis.charlottenc.gov": 4,
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
     "laurenscountygis.org": 3,
     "maps.spartanburgcounty.org": 40,
-    "portal-nc.tylertech.cloud": 25,
-    "roster:cc.southernsoftware.com": 1,
+    "portal-nc.tylertech.cloud": 44,
+    "roster:buncombecountyso.policetocitizen.com": 1,
+    "roster:nash-911-nc.zuercherportal.com": 1,
     "tax.buncombenc.gov": 2,
     "vt.ncsbe.gov": 3
    }
@@ -38,7 +39,7 @@
    "checked": 2,
    "unconfirmed": 2
   },
-  "seconds": 3392,
+  "seconds": 2268,
   "selection": {
    "applies": 695,
    "band_2": 2,
@@ -58,7 +59,7 @@
    "bytes": 901623,
    "file": "000.json",
    "rows": 697,
-   "sha256": "a3088883cdf52c763c33287f22b2a1e7f49439d08dc84990e8134cd066c226b2"
+   "sha256": "38fb209e8853e493486b2f7ccbf288766b9225fd654a60ad3e6d60bfb43aed73"
   }
  ],
  "signal": "foreclosure_sale_list",
