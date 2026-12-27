@@ -8,12 +8,12 @@
   "unconfirmed": 54017,
   "wall": 0
  },
- "generated_at": "2026-12-27T18:45:27Z",
+ "generated_at": "2026-12-27T18:55:43Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-27T18:45:09Z",
+  "at": "2026-12-27T18:55:27Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 2000,
@@ -22,8 +22,7 @@
   "requests": {
    "errors": {},
    "requests": {
-    "devsvcs.gastonianc.gov": 154,
-    "gis.buncombecounty.org": 8,
+    "gis.buncombecounty.org": 9,
     "gis.charlottenc.gov": 4,
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
@@ -37,7 +36,7 @@
    "confirmed": 2,
    "unconfirmed": 2
   },
-  "seconds": 375,
+  "seconds": 88,
   "selection": {
    "applies": 155094,
    "band_2": 4,
@@ -253,7 +252,7 @@
    "bytes": 4622186,
    "file": "028.json",
    "rows": 2400,
-   "sha256": "769799ae632b4f7621ccb54e7946f3b81cdeb40c30dc5c42bb070c1b7f3a25a6"
+   "sha256": "cc7f05bbaafb63cabcd94460ac48ddfceb2f68b96537dcd27f4833d2ccc3d52a"
   },
   {
    "bucket": 29,
@@ -421,7 +420,7 @@
    "bytes": 4584208,
    "file": "052.json",
    "rows": 2369,
-   "sha256": "35e595960c10e2c02494b63f9e86d15fc1d0a7d3335a635c56f6e3bbdabbdba6"
+   "sha256": "2c0b65c960006f7a7f0464c0d41921780214105ae31fa85bda430a677490c243"
   },
   {
    "bucket": 53,
@@ -470,7 +469,7 @@
    "bytes": 4479700,
    "file": "059.json",
    "rows": 2327,
-   "sha256": "2524468393f2e3642132bfb7752d905a7c001e11edfb35efc2f3a356a9b8e4fa"
+   "sha256": "cd67af33083ef3f0693f00260a9389372ff9048fc05f8e22976db1fda16d6afa"
   },
   {
    "bucket": 60,
@@ -491,7 +490,7 @@
    "bytes": 4714051,
    "file": "062.json",
    "rows": 2437,
-   "sha256": "f5a074abd3dbefced1fbc72efd1c1b6efe0cef3e890eab11b3d31fbc49f138e6"
+   "sha256": "12ce1a390d96762082f587e1c05483480878d2bf698f0b49fc8bf407a0b2015f"
   },
   {
    "bucket": 63,
