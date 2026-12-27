@@ -8,12 +8,12 @@
   "unconfirmed": 54017,
   "wall": 0
  },
- "generated_at": "2026-12-27T12:42:15Z",
+ "generated_at": "2026-12-27T12:51:08Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-27T12:42:02Z",
+  "at": "2026-12-27T12:50:54Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 2000,
@@ -22,12 +22,21 @@
   "requests": {
    "errors": {},
    "requests": {
-    "devsvcs.gastonianc.gov": 76,
     "gis.buncombecounty.org": 9,
     "gis.charlottenc.gov": 4,
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
     "laurenscountygis.org": 3,
+    "roster:buncombecountyso.policetocitizen.com": 1,
+    "roster:cc.southernsoftware.com": 1,
+    "roster:guilfordcountysheriff.policetocitizen.com": 1,
+    "roster:injail.catawbacountync.gov": 1,
+    "roster:mecksheriffweb.mecklenburgcountync.gov": 1,
+    "roster:morgantonpdnc.policetocitizen.com": 1,
+    "roster:p2c.nhcgov.com": 1,
+    "roster:rowancountync.policetocitizen.com": 1,
+    "roster:tepsweb.cityofgastonia.com": 1,
+    "roster:www2.dconc.gov": 1,
     "tax.buncombenc.gov": 2,
     "vt.ncsbe.gov": 3
    }
@@ -37,7 +46,7 @@
    "confirmed": 2,
    "unconfirmed": 2
   },
-  "seconds": 197,
+  "seconds": 104,
   "selection": {
    "applies": 155094,
    "band_2": 4,
@@ -253,7 +262,7 @@
    "bytes": 4622187,
    "file": "028.json",
    "rows": 2400,
-   "sha256": "0ab948bf1a1fc1bb69798b4f0eddfe844955f9b4046535349d0edd88994a1c25"
+   "sha256": "5310c61a44578afe5144cdb920684d5c750c8e35ccf3cb82afbef530401bdd78"
   },
   {
    "bucket": 29,
@@ -421,7 +430,7 @@
    "bytes": 4584208,
    "file": "052.json",
    "rows": 2369,
-   "sha256": "7cd2af3cc446cdbe6a0a9c9efc62f151e5eff3af713d88e9d2a1c5bae2d5b047"
+   "sha256": "b6b513ba6ac32c6123cd738c77f87cebaacdaaec4693e9d096ef4985378038c2"
   },
   {
    "bucket": 53,
@@ -470,7 +479,7 @@
    "bytes": 4479699,
    "file": "059.json",
    "rows": 2327,
-   "sha256": "dae8d8394fc2ebffc17ef84ca84841bcffe2a30a3f1db4d37797332ae55ebcb5"
+   "sha256": "3b596f0dc74ac92c0c7e10a5e5b2721c40fb0df89dee771ea497a8bcd1c85a65"
   },
   {
    "bucket": 60,
@@ -491,7 +500,7 @@
    "bytes": 4714050,
    "file": "062.json",
    "rows": 2437,
-   "sha256": "bce08d1057605d09c5955f8988b78656ef7c01c8922def4577f7300636cebdf4"
+   "sha256": "f0357ea0cd987aa1228c2ea585fb4f672f448694269f1251e4fc610c1805cb2e"
   },
   {
    "bucket": 63,

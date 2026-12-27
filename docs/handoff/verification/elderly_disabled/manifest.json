@@ -8,12 +8,12 @@
   "unconfirmed": 1359,
   "wall": 0
  },
- "generated_at": "2026-12-27T12:42:30Z",
+ "generated_at": "2026-12-27T12:51:24Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-27T12:42:21Z",
+  "at": "2026-12-27T12:51:11Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 2000,
@@ -22,12 +22,21 @@
   "requests": {
    "errors": {},
    "requests": {
-    "devsvcs.gastonianc.gov": 76,
     "gis.buncombecounty.org": 9,
     "gis.charlottenc.gov": 4,
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
     "laurenscountygis.org": 3,
+    "roster:buncombecountyso.policetocitizen.com": 1,
+    "roster:cc.southernsoftware.com": 1,
+    "roster:guilfordcountysheriff.policetocitizen.com": 1,
+    "roster:injail.catawbacountync.gov": 1,
+    "roster:mecksheriffweb.mecklenburgcountync.gov": 1,
+    "roster:morgantonpdnc.policetocitizen.com": 1,
+    "roster:p2c.nhcgov.com": 1,
+    "roster:rowancountync.policetocitizen.com": 1,
+    "roster:tepsweb.cityofgastonia.com": 1,
+    "roster:www2.dconc.gov": 1,
     "tax.buncombenc.gov": 2,
     "vt.ncsbe.gov": 3
    }
@@ -36,7 +45,7 @@
    "checked": 2,
    "unconfirmed": 2
   },
-  "seconds": 197,
+  "seconds": 104,
   "selection": {
    "applies": 141375,
    "band_0": 1,
@@ -68,10 +77,10 @@
   },
   {
    "bucket": 2,
-   "bytes": 4311383,
+   "bytes": 4311385,
    "file": "002.json",
    "rows": 4467,
-   "sha256": "4b731f5ed7f80ca965f60ff7f172566362be1e053c774f5300f5b800bec0bf5d"
+   "sha256": "ed614bebdecbfafa150aafa9ecd436a70530a505f77859c0982356365e27a1a2"
   },
   {
    "bucket": 3,
