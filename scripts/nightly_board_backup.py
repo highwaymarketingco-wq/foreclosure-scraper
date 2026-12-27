@@ -193,7 +193,21 @@ def restore_test(target, name, need, rows):
     log(f"restore test OK on {target.name}: quick_check=ok rows={res['rows']} ({time.time()-t0:.0f}s)")
 
 
-def snapshot(dst_path):
+def snapshot(dst_path, tries=5, wait=60):
+    """Snapshot the board, retrying: on 2026-12-27 one momentary "unable to open database
+    file" cost the whole night's backup."""
+    for attempt in range(1, tries + 1):
+        try:
+            return _snapshot_once(dst_path)
+        except sqlite3.OperationalError as exc:
+            if attempt == tries:
+                raise
+            log(f"snapshot attempt {attempt}/{tries} failed ({exc}); retrying in {wait}s")
+            dst_path.unlink(missing_ok=True)
+            time.sleep(wait)
+
+
+def _snapshot_once(dst_path):
     src = sqlite3.connect(f"file:{DB}?mode=ro", uri=True, timeout=600)
     dst = sqlite3.connect(dst_path)
     try:
