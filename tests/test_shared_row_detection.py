@@ -401,7 +401,8 @@ def test_equity_band_refuses_a_figure_with_no_arv_behind_it():
     stale = _lead(raw={"equity": {"pct": 0.55},
                        "calc": {"rehab_expected": 1000.0, "roi_pct": 90}})
     assert _equity_band(stale) is None
-    ok = _lead(raw={"equity": {"pct": 0.55},
+    # a distressed row ranks on as-is equity only (2026-12-27), so the figure says which it is
+    ok = _lead(raw={"equity": {"pct": 0.55, "pct_as_is": 0.55},
                     "calc": {"arv_expected": 250000.0, "roi_pct": 90}})
     assert _equity_band(ok) == "high"
 

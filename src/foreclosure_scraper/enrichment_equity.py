@@ -34,7 +34,11 @@ from datetime import date
 from .models import Listing
 from .valuation.amortize import _as_date, estimate_current_balance
 from .valuation.calc import RETAIL_PRICE_SOURCES
-from .valuation.grading import ARV_TRUST_BLOCKS_DERIVED, arv_trust
+from .valuation.grading import (
+    ARV_TRUST_BLOCKS_DERIVED,
+    AS_IS_FLAGS_CONTRADICTED,
+    arv_trust,
+)
 
 log = structlog.get_logger()
 
@@ -227,7 +231,9 @@ def as_is_value_implausible(as_is_value, pct_as_is, assessed_value) -> Optional[
 
 def equity_is_evidenced(eq) -> bool:
     """True when raw['equity'] rests on a fact about the debt, not on an assumed payoff."""
-    if not isinstance(eq, dict) or eq.get("pct") is None:
+    if not isinstance(eq, dict) or (eq.get("pct") is None and eq.get("pct_as_is") is None):
+        return False
+    if eq.get("payoff_is_tax_balance"):
         return False
     src = str(eq.get("payoff_source") or "")
     if src.startswith(_NON_MORTGAGE_PAYOFF_SOURCES):
@@ -235,6 +241,40 @@ def equity_is_evidenced(eq) -> bool:
     if src.startswith(_EVIDENCED_PAYOFF_SOURCES):
         return True
     return str(eq.get("confidence") or "").strip().lower() in ("medium", "high")
+
+
+#: row types whose judgment or bid can be the debt being foreclosed. On any other row (tax roll,
+#: estate, code, registry, listing) that amount is a tax balance, an ask or unexplained.
+_FORECLOSURE_DEBT_TYPES = frozenset({"foreclosure_sale", "sheriff_sale", "hoa_sale", "lis_pendens",
+                                     "auction", "upset_bid"})
+#: payoff sources read off judgment_amount / opening_bid / raw['amount_owed']
+_AMOUNT_PAYOFF_SOURCES = ("amount_owed:judgment", "amount_owed:opening_bid", "foreclosure_proxy:")
+
+
+def debt_is_tax_balance(li: Listing, source) -> bool:
+    """True when the payoff with this `source` cannot be told apart from a property-tax balance,
+    whatever label carries it. A tax balance is never evidence of the mortgage or total payoff."""
+    src = str(source or "")
+    if src.startswith(_NON_MORTGAGE_PAYOFF_SOURCES):
+        return True
+    if not src.startswith(_AMOUNT_PAYOFF_SOURCES):
+        return False
+    lt = getattr(li.listing_type, "value", li.listing_type)
+    if str(lt or "") not in _FORECLOSURE_DEBT_TYPES:
+        return True
+    raw = li.raw if isinstance(li.raw, dict) else {}
+    if src.startswith("amount_owed:"):
+        amount = (raw.get("amount_owed") or {}).get("value")
+    else:
+        amount = li.judgment_amount or li.opening_bid
+    for block, key in (("tax_owed", "balance"), ("tax_owed_removed", "removed_balance")):
+        blk = raw.get(block)
+        try:
+            if isinstance(blk, dict) and abs(float(amount) - float(blk.get(key))) < 0.01:
+                return True
+        except (TypeError, ValueError):
+            continue
+    return False
 
 
 def _assumed_note_date() -> date:
@@ -362,6 +402,10 @@ def withhold_equity(li: Listing, level: str = "contradicted",
     Retraction is safe to do late: it only ever deletes, and the sole pass
     after board QA is the writer.
 
+    Only the ARV figures are retracted: the as-is half of the block is re-picked and kept
+    (distressed lane, owner rule 2026-12-27), unless a flag impugns the county anchor itself
+    (AS_IS_FLAGS_CONTRADICTED), in which case it goes too.
+
     Writes the marker ONLY where a figure actually existed. On a lead that had
     no equity anyway, "withheld because the ARV is contradicted" is not an
     explanation, it is a guess at someone else's reason — the equity is far more
@@ -369,16 +413,20 @@ def withhold_equity(li: Listing, level: str = "contradicted",
     board are in that position inside the stamped clusters. Same judgement as
     `_would_have_published` above: retract loudly, stay silent otherwise.
 
-    Returns True when a figure was actually removed, so the caller can count
-    the retractions rather than guess at them.
+    Returns True when a figure was actually removed (ARV, or a contradicted as-is one), so
+    the caller can count the retractions rather than guess at them.
     """
     raw = li.raw if isinstance(li.raw, dict) else {}
     if not isinstance(li.raw, dict):
         li.raw = raw = {}
     prior = raw.get("equity")
-    if not isinstance(prior, dict) or prior.get("value") is None:
+    if not isinstance(prior, dict):
+        return False
+    as_is_bad = bool(set(flags or ()) & AS_IS_FLAGS_CONTRADICTED)
+    if prior.get("value") is None and not (as_is_bad and prior.get("pct_as_is") is not None):
         return False          # nothing published (or already withheld) — say nothing
-    raw["equity"] = _withheld_block(level, sorted(flags or []))
+    as_is = {} if as_is_bad else _as_is_fields(li)
+    raw["equity"] = {**_withheld_block(level, sorted(flags or [])), **as_is}
     raw.pop("_equity_amortization", None)
     return True
 
@@ -565,6 +613,49 @@ def _payoff(li: Listing, arv: float) -> tuple[Optional[float], str, str]:
     return None, "unknown", "none"
 
 
+def _as_is_fields(li: Listing) -> dict:
+    """The as-is half of an equity block. The payoff is picked AGAIN against the as-is value (the
+    bounds in `_payoff` are relative to the value it is given, so the ARV pick can be one as-is
+    value would refuse). Also kept on a WITHHELD block: a bad or missing ARV says nothing about the
+    county's as-is value. No `value` / `pct`: those are the ARV figures. {} with no as-is value."""
+    raw = li.raw if isinstance(li.raw, dict) else {}
+    calc = raw.get("calc") if isinstance(raw.get("calc"), dict) else {}
+    av = calc.get("as_is_value")
+    if not av or av <= 0 or set(calc.get("arv_flags") or ()) & AS_IS_FLAGS_CONTRADICTED:
+        return {}
+    payoff, src, conf = _payoff(li, av)
+    if isinstance(li.raw, dict):
+        li.raw.pop("_equity_amortization", None)
+    out = {"value_as_is": None, "pct_as_is": None, "as_is_conflict": False,
+           "as_is_conflict_reason": None, "payoff_estimate_as_is": None,
+           "payoff_source_as_is": src, "confidence_as_is": conf, "evidenced_as_is": False}
+    if payoff is None:
+        return out
+    seniors = _senior_liens(li.raw)
+    value = round(av - payoff - seniors, -2)
+    pct = round(value / av, 3)
+    conflict = as_is_value_implausible(av, pct, li.assessed_value)
+    tax = debt_is_tax_balance(li, src)
+    out.update(value_as_is=None if conflict else value, pct_as_is=None if conflict else pct,
+               as_is_conflict=bool(conflict), as_is_conflict_reason=conflict,
+               payoff_estimate_as_is=round(payoff, -2),
+               evidenced_as_is=not tax and equity_is_evidenced(
+                   {"pct": pct, "payoff_source": src, "confidence": conf}))
+    if tax:
+        out["payoff_is_tax_balance_as_is"] = True
+    return out
+
+
+def _as_is_only_block(li: Listing) -> Optional[dict]:
+    """The block for a row with no ARV figure to publish (no value reference, or no payoff the
+    ARV would accept): as-is fields only. None when there is no as-is payoff either."""
+    as_is = _as_is_fields(li)
+    if as_is.get("payoff_estimate_as_is") is None:
+        return None
+    return {"senior_liens": round(_senior_liens(li.raw), -2), "payoff_is_estimate": True,
+            "payoff_label": "estimated balance", **as_is}
+
+
 def _would_have_published(li: Listing) -> bool:
     """True when the market_value / tax_value fallback WOULD have yielded equity.
 
@@ -609,7 +700,8 @@ def enrich_equity(listings: list[Listing]) -> dict:
             if not isinstance(li.raw, dict):
                 li.raw = {}
                 raw0 = li.raw
-            raw0["equity"] = _withheld_block(_level, _flags)
+            as_is = _as_is_fields(li)
+            raw0["equity"] = {**_withheld_block(_level, _flags), **as_is}
             withheld += 1
             continue
         # THE SILENT NO-ARV CASE. `arv_trust` cannot see it: with no
@@ -640,22 +732,24 @@ def enrich_equity(listings: list[Listing]) -> dict:
             # the live board have no ARV, and only 26 of them published equity.
             # So retract loudly where there is something to retract, and quietly
             # everywhere else.
-            if _would_have_published(li):
-                raw0["equity"] = _withheld_block("withheld", _flags)
+            as_is = _as_is_fields(li)
+            if as_is.get("payoff_estimate_as_is") is not None or _would_have_published(li):
+                raw0["equity"] = {**_withheld_block("withheld", _flags), **as_is}
                 withheld_no_arv += 1
             else:
                 raw0.pop("equity", None)
             raw0.pop("_equity_amortization", None)
             continue
         arv = _arv(li)
-        if not arv or arv <= 0:
-            raw0.pop("equity", None)  # never leave a stale equity we can't recompute
-            continue
-        payoff, src, conf = _payoff(li, arv)
+        payoff, src, conf = _payoff(li, arv) if arv and arv > 0 else (None, "unknown", "none")
         if payoff is None:
-            # e.g. a corrupt last-sale amount the upper-bound gate now rejects —
-            # clear any prior (possibly billion-dollar) value rather than keep it.
-            raw0.pop("equity", None)
+            # no ARV, or a corrupt amount the upper-bound gate rejects: never leave a stale
+            # (possibly billion-dollar) ARV figure. The as-is half is picked on its own value.
+            block = _as_is_only_block(li)
+            if block:
+                li.raw["equity"] = block
+            else:
+                raw0.pop("equity", None)
             raw0.pop("_equity_amortization", None)
             continue
         seniors = _senior_liens(li.raw if isinstance(li.raw, dict) else {})
@@ -672,31 +766,15 @@ def enrich_equity(listings: list[Listing]) -> dict:
             arv_source = "market_value"
         else:
             arv_source = "tax_value"
-        # AS-IS equity, same payoff/liens, just priced off calc.as_is_value instead of the
-        # ARV -- docs/DPA_LEAD_RULES.md rule 12/item 4: value is as-is, never after-repair.
-        # value/pct above stay ARV-based (unrenamed -- see the reader/writer-mismatch
-        # warning atop this file) and are now the SECONDARY figure; equity_pct_for_ranking()
-        # below is the one function every reader should call.
-        as_is_value = calc.get("as_is_value")
-        value_as_is = pct_as_is = None
-        as_is_conflict_reason = None
-        if as_is_value and as_is_value > 0:
-            value_as_is = round(as_is_value - payoff - seniors, -2)
-            pct_as_is = round(value_as_is / as_is_value, 3)
-            as_is_conflict_reason = as_is_value_implausible(as_is_value, pct_as_is, li.assessed_value)
-            if as_is_conflict_reason:
-                # Unreliable anchor: don't publish a band off it (equity_pct_for_ranking
-                # reads as_is_conflict and returns no pct at all, not even the ARV one --
-                # a conflict here says "don't trust this row's valuation", not "use the
-                # other number"). Keep value_as_is/pct_as_is None, same as "no as_is_value".
-                value_as_is = pct_as_is = None
+        # AS-IS equity, priced off calc.as_is_value with a payoff picked against it --
+        # docs/DPA_LEAD_RULES.md rule 12/item 4: value is as-is, never after-repair.
+        # value/pct stay ARV-based and are the foreclosure lane's figure only;
+        # equity_pct_for_ranking() is the one function every reader should call.
+        as_is = _as_is_fields(li)
+        value_as_is = as_is.get("value_as_is")
         raw["equity"] = {
             "value": equity,
             "pct": round(equity / arv, 3),
-            "value_as_is": value_as_is,
-            "pct_as_is": pct_as_is,
-            "as_is_conflict": bool(as_is_conflict_reason),
-            "as_is_conflict_reason": as_is_conflict_reason,
             "arv_used": round(arv, -2),
             "arv_source": arv_source,
             "payoff_estimate": round(payoff, -2),
@@ -712,7 +790,14 @@ def enrich_equity(listings: list[Listing]) -> dict:
                 "ESTIMATE ONLY — a true payoff is borrower-only under TILA/RESPA "
                 "and includes escrow, arrears and fees we cannot see"),
             "amortization": amort,
+            "value_as_is": None,
+            "pct_as_is": None,
+            "as_is_conflict": False,
+            "as_is_conflict_reason": None,
+            **as_is,
         }
+        if debt_is_tax_balance(li, src):
+            raw["equity"]["payoff_is_tax_balance"] = True
         # F4: lets the tier tell a payoff taken from a recorded fact from one assumed off
         # the assessed value. The figure is published either way.
         raw["equity"]["evidenced"] = equity_is_evidenced(raw["equity"])

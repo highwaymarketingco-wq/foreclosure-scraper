@@ -475,16 +475,23 @@ def _strip_equity_note_from_grade(raw: dict) -> bool:
     if not isinstance(g, dict) or not isinstance(g.get("rationale"), list):
         return False
     rationale = g["rationale"]
+    eq = raw.get("equity")
+    # a note priced on as-is value survives an ARV retraction, while its figure does
+    as_is_stands = isinstance(eq, dict) and eq.get("pct_as_is") is not None
+
+    def _retracted(p: str) -> bool:
+        return "real equity" in p and not (as_is_stands and p.endswith("as-is)"))
+
     removed_delta = 0
     changed = False
     for i, entry in enumerate(rationale):
         parts = [p for p in str(entry).split("; ") if p]
-        kept = [p for p in parts if "real equity" not in p]
+        kept = [p for p in parts if not _retracted(p)]
         if len(kept) == len(parts):
             continue
         changed = True
         for p in parts:
-            if "real equity" not in p:
+            if not _retracted(p):
                 continue
             if p.startswith("underwater"):
                 removed_delta -= 12

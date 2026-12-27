@@ -63,13 +63,14 @@ from .sc_tax_stage import SOLD_OUT_OF_DISTRESS, sc_tax_sale_status
 from .models import Listing
 from .name_normalize import caption_case_agrees, party_middle_verdict
 from .enrichment_equity import (
-    equity_is_evidenced, is_countable_debt, valuation_ran_without_arv,
-)
+    equity_is_evidenced, is_countable_debt, valuation_ran_without_arv, debt_is_tax_balance)
 from .signal_freshness import (
     bankruptcy_lapsed, code_enforcement_open, has_real_probate, incarceration_active, to_date,
     incarceration_held_reason, owner_names_a_death,
 )
 from .valuation.grading import ARV_TRUST_BLOCKS_DERIVED, arv_trust, equity_pct_for_ranking
+from .value_basis import (
+    ARV, AS_IS, BOTH, distress_story, foreclosure_stage, no_lane, reader_basis, value_basis)
 from .verification.core import block_suppressed, qualifiers, suppressed_scorer_signals
 from .enrichment_amount_owed import is_standing_tax_roll_row
 from .enrichment_tax_owed import tax_not_yet_late as _tax_not_yet_late_raw
@@ -2014,6 +2015,13 @@ def retract_equity_rank(li: Listing) -> bool:
     if not isinstance(ds, dict) or ds.get("equity_band") is None:
         return False
     ds = dict(ds)
+    ds.pop("equity_band_fc", None)
+    eq = raw.get("equity")
+    if (reader_basis(li) != ARV and isinstance(eq, dict) and eq.get("pct_as_is") is not None
+            and not eq.get("as_is_conflict")):
+        # an ARV retraction: the as-is band it did not build on stands
+        raw["distress_stack"] = ds
+        return False
     ds["equity_band"] = None
     ds["equity_retracted"] = True
     ds["equity_evidenced"] = False
@@ -2022,9 +2030,10 @@ def retract_equity_rank(li: Listing) -> bool:
     return True
 
 
-def _equity_info(li: Listing) -> tuple[Optional[str], bool, bool]:
-    """(band, evidenced, value_conflict): the seller's REAL equity (as-is − payoff − liens,
-    see equity_pct_for_ranking) banded, whether the
+def _equity_info(li: Listing, basis: Optional[str] = None) -> tuple[Optional[str], bool, bool]:
+    """(band, evidenced, value_conflict): the seller's equity (equity − payoff − liens, priced
+    on `basis`: ARV for the foreclosure lane, as-is for the distressed lane, see value_basis
+    and equity_pct_for_ranking; None = decide from the row) banded, whether the
     payoff behind it is a recorded fact (F4), and whether the as-is anchor itself failed its
     own sanity check (enrichment_equity.as_is_value_implausible) -- in which case band is
     always None: a value conflict publishes no band at all, not even the ROI fallback.
@@ -2068,27 +2077,39 @@ def _equity_info(li: Listing) -> tuple[Optional[str], bool, bool]:
     """
     raw = li.raw or {}
     calc = raw.get("calc") or {}
-    if isinstance(calc, dict):
-        if arv_trust(calc.get("arv_flags"), calc.get("arv_expected"),
-                     calc.get("arv_withheld")) in ARV_TRUST_BLOCKS_DERIVED:
-            return None, False, False
-    if valuation_ran_without_arv(li):
-        return None, False, False
+    basis = basis or value_basis(li)
     eqb = raw.get("equity") or {}
-    if eqb.get("withheld"):
-        return None, False, False
+    # The ARV gate applies to the ARV basis only: a bad ARV says nothing about as-is value.
+    if basis == ARV:
+        if isinstance(calc, dict):
+            if arv_trust(calc.get("arv_flags"), calc.get("arv_expected"),
+                         calc.get("arv_withheld")) in ARV_TRUST_BLOCKS_DERIVED:
+                return None, False, False
+        if valuation_ran_without_arv(li):
+            return None, False, False
+        if eqb.get("withheld"):
+            return None, False, False
     if eqb.get("as_is_conflict"):
         # The as-is anchor failed its own sanity check (enrichment_equity.
         # as_is_value_implausible). "Don't trust this row's valuation" -- not "fall
         # back to ROI", which is just as ARV-derived as the figure we are distrusting.
         return None, False, True
-    pct, _is_as_is = equity_pct_for_ranking(eqb)
+    pct, is_as_is = equity_pct_for_ranking(eqb, basis, calc=calc, assessed=li.assessed_value)
+    if basis == AS_IS and not is_as_is and valuation_ran_without_arv(li):
+        return None, False, False      # a figure with no first term on file (see above)
     if pct is not None:
-        evidenced = eqb["evidenced"] if isinstance(eqb.get("evidenced"), bool) else equity_is_evidenced(eqb)
-        if evidenced and eqb.get("payoff_source") == "amount_owed:judgment" and is_standing_tax_roll_row(li):
-            # a roll balance an earlier pass labelled `judgment` is not a fact about a mortgage (a
-            # delinquent-tax payoff is "NON_MORTGAGE", equity_is_evidenced): the stored flag was
-            # computed from that label, so a stale checkpoint cannot open HOT on it
+        # as-is ranking reads the payoff picked against as-is value, when the block has one
+        own = basis == AS_IS and "payoff_estimate_as_is" in eqb
+        src = eqb.get("payoff_source_as_is" if own else "payoff_source")
+        flag = eqb.get("evidenced_as_is" if own else "evidenced")
+        if isinstance(flag, bool):
+            evidenced = flag
+        else:       # an older block with no flag
+            evidenced = equity_is_evidenced({"pct": pct, "payoff_source": src,
+                                             "confidence": eqb.get("confidence")})
+        # a tax balance is never evidence of the mortgage or total payoff, whatever it is labelled
+        # (checked here as well: a stored flag may have been computed before this rule)
+        if evidenced and debt_is_tax_balance(li, src):
             evidenced = False
         if pct >= 0.40:
             return "high", evidenced, False
@@ -2280,6 +2301,13 @@ def _tax_caution(active: list[Listing], arrears: Optional[float]) -> dict:
     return out
 
 
+def _pick_equity(infos: list) -> tuple:
+    """Best (band, evidenced, conflict) across a parcel's rows."""
+    return (next((i for i in infos if i[0] in ("high", "med") and i[1]), None)
+            or next((i for i in infos if i[0] in ("high", "med")), None)
+            or next((i for i in infos if i[0]), (None, False, False)))
+
+
 def _score_group(active: list[Listing], prior_prices: dict, today: date) -> dict:
     """The `distress_stack` of one parcel group (every listing on it, sold ones excluded)."""
     sigs: list[tuple[str, str, int, str]] = []
@@ -2402,11 +2430,19 @@ def _score_group(active: list[Listing], prior_prices: dict, today: date) -> dict
     # A group keyed by a REAL parcel_id (see `_parcel_key`) can never contain an unlocatable
     # listing (only a listing with no valid parcel_id falls back to the `id:` singleton key),
     # so this is a no-op for every ordinarily-grouped parcel and only bites the singletons.
-    infos = [_equity_info(li) for li in active if (li.street_address or li.parcel_id)]
-    pick = (next((i for i in infos if i[0] in ("high", "med") and i[1]), None)
-            or next((i for i in infos if i[0] in ("high", "med")), None)
-            or next((i for i in infos if i[0]), (None, False, False)))
-    eq, eq_evidenced, _picked_conflict = pick
+    located = [li for li in active if (li.street_address or li.parcel_id)]
+    # Value basis, per parcel (owner decision 2026-12-27): ARV only for a foreclosure-lane parcel
+    # with no distress story. A parcel in both lanes keeps as-is for its band and tier, and
+    # carries the ARV band beside it for the foreclosure side (equity_band_fc).
+    sold = sc_tax_sale_status(
+        [(li.raw, li.redemption_deadline, li.source, li.sale_date) for li in active
+         if (li.state or "").upper() == "SC"], today)
+    fc = any(foreclosure_stage(li, names, today, sold) for li in active)
+    story = any(distress_story(li, names, today, sold) for li in active)
+    basis = ARV if fc and not story else AS_IS
+    infos = [_equity_info(li, basis) for li in located]
+    eq, eq_evidenced, _picked_conflict = _pick_equity(infos)
+    eq_fc = _pick_equity([_equity_info(li, ARV) for li in located])[0] if fc and story else None
     # Visibility, independent of which row's info got picked for the band itself (a
     # conflicted row's info is never picked over a real band, since conflict always
     # means band=None -- see _equity_info): did ANY row in this group have an as-is
@@ -2487,6 +2523,10 @@ def _score_group(active: list[Listing], prior_prices: dict, today: date) -> dict
         ds["equity_evidenced"] = bool(eq_evidenced)
     if any_equity_conflict:
         ds["equity_value_conflict"] = True
+    if fc:
+        ds["value_basis"] = BOTH if story else ARV     # absent means as-is, no ARV shown
+    if eq_fc is not None:
+        ds["equity_band_fc"] = eq_fc               # ARV band, foreclosure side of a both-lane parcel
     if sigs and not non_attribute:
         ds["non_attribute"] = False
     if lane == "foreclosure":
@@ -2526,8 +2566,6 @@ def _score_group(active: list[Listing], prior_prices: dict, today: date) -> dict
         ds["tax_years_late"] = tax_standing[1]
         if tax_standing[1] >= TAX_CAUTION_YEARS:
             ds["tax_caution"] = _tax_caution(active, tax_arrears)
-    sold = sc_tax_sale_status(
-        [(li.raw, li.redemption_deadline, li.source, li.sale_date) for li in active if (li.state or "").upper() == "SC"], today)
     if sold and sold["status"] != "redeemed":
         ds["sc_sold"] = sold                       # label: sold["label"], deadline: sold["redeem_by"]
         if sold["status"] in SOLD_OUT_OF_DISTRESS:
@@ -2634,6 +2672,9 @@ def score_board(listings: list[Listing], previous_path: Optional[Path] = None,
             # each listing gets its OWN copy: a shared dict meant enrich_board_quality's
             # in-place downrank on one sibling re-tiered every other listing on the parcel (F9)
             li.raw["distress_stack"] = _copy_ds(ds)
+            if no_lane(li):                    # not a lead: neither lane, so no ARV shown
+                li.raw["distress_stack"].pop("value_basis", None)
+                li.raw["distress_stack"].pop("equity_band_fc", None)
             if ds.get("tier_floor") == "tax_two_year" and isinstance(li.raw.get(TWO_YEAR_TAX_EXCLUDED), dict):
                 # a row the list check removed does not ride its parcel's floor (the floor is the
                 # only thing that raised this stack: without it the tier is COLD)

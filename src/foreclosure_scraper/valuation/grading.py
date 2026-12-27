@@ -49,6 +49,7 @@ from dataclasses import dataclass, asdict
 from datetime import datetime
 
 from ..models import Listing, PropertyKind
+from ..value_basis import ARV, reader_basis
 from . import calc as _calc
 
 
@@ -422,31 +423,58 @@ def arv_trust(arv_flags, arv_expected, arv_withheld=None) -> str:
     return _TRUST_OK
 
 
-def equity_pct_for_ranking(eq) -> tuple[float | None, bool]:
-    """(pct, is_as_is) -- the ONE equity percentage every reader that ranks on equity
-    (this module's _risk_score, distress_score._equity_info, enrichment_strategy_fit's
-    _equity_pct) should use, so the three cannot drift onto different bases the way the
-    ARV-only `pct` drifted onto an unreviewed one for years. Prefers pct_as_is
-    (docs/DPA_LEAD_RULES.md: value is as-is, never after-repair); falls back to the
-    ARV-based `pct` -- now the secondary, not-independently-as-is-anchored figure -- only
-    when as_is_value was not available (no calc, or calc published no as_is_value) to
-    compute pct_as_is from. Lives here, not in enrichment_equity.py, purely to avoid a
-    circular import (enrichment_equity already imports arv_trust from this module). Does
-    NOT itself apply the ARV trust gate; callers already do that before this ever runs.
+def equity_pct_for_ranking(eq, basis: str = "as_is", calc=None,
+                           assessed=None) -> tuple[float | None, bool]:
+    """(pct, is_as_is): the ONE equity percentage every reader that ranks on equity uses.
+    `basis` comes from value_basis.value_basis (owner decision 2026-12-27):
 
-    as_is_conflict (added 2026-12-22, enrichment_equity.as_is_value_implausible): the as-is
-    anchor failed its own sanity check (under a quarter of assessed_value, or an as-is equity
-    worse than -100%). That says "don't trust this row's valuation", not "use the ARV figure
-    instead" -- so this returns no pct at all, same as a row with no equity data, rather than
-    silently falling back to the exact figure the as-is switch was meant to stop ranking on."""
-    if not isinstance(eq, dict):
+      "as_is" (distressed lane): pct_as_is; on a block written before it existed, derived from
+          calc.as_is_value less the stored payoff and senior liens. Never the ARV pct: `pct` is
+          used only when its first term was not an ARV (county market, tax or assessed value).
+      "arv" (foreclosure lane): `pct`, the ARV equity.
+
+    as_is_conflict (enrichment_equity.as_is_value_implausible) returns no pct at all on either
+    basis: the row's valuation is not trusted. The ARV trust gate is the caller's job (arv
+    basis only)."""
+    if not isinstance(eq, dict) or eq.get("as_is_conflict"):
         return None, False
-    if eq.get("as_is_conflict"):
+    if basis == "arv":
+        return eq.get("pct"), False
+    calc = calc if isinstance(calc, dict) else {}
+    if set(calc.get("arv_flags") or ()) & AS_IS_FLAGS_CONTRADICTED:
         return None, False
     pct_as_is = eq.get("pct_as_is")
+    if "payoff_estimate_as_is" in eq:       # payoff picked against as-is value
+        return (pct_as_is, True) if pct_as_is is not None else (None, False)
+    # An older block: its one payoff was picked against the ARV. Refuse it where the payoff
+    # engine's own bounds, applied to the as-is value, would not have picked it.
+    av, payoff = calc.get("as_is_value"), eq.get("payoff_estimate")
+    if av and av > 0 and payoff is not None and _payoff_over_as_is(eq.get("payoff_source"), payoff, av):
+        return None, False
     if pct_as_is is not None:
         return pct_as_is, True
+    if av and av > 0 and payoff is not None:
+        pct = round((av - payoff - (eq.get("senior_liens") or 0)) / av, 3)
+        # the same two sanity checks as enrichment_equity.as_is_value_implausible
+        if pct < -1.0 or (assessed and assessed > 0 and av < 0.25 * assessed):
+            return None, False
+        return pct, True
+    src = eq.get("arv_source")
+    if src == "calc_arv" or (not src and calc.get("arv_expected")):
+        return None, False
     return eq.get("pct"), False
+
+
+def _payoff_over_as_is(source, payoff, as_is_value) -> bool:
+    """enrichment_equity._payoff's upper bounds per source, against the as-is value."""
+    src = str(source or "")
+    if src.startswith("foreclosure_proxy:"):
+        return payoff > 3.0 * as_is_value
+    if src.startswith("last_sale"):
+        return payoff > 2.0 * as_is_value
+    if src == "assessed_value_estimate":
+        return payoff >= as_is_value
+    return False
 
 
 # ===========================================================================
@@ -1126,10 +1154,13 @@ def _risk_score(li: Listing, c: "_calc.Calc | None" = None) -> tuple[int, str]:
     # nothing (Pass-2 reconcile).
     flag_set = set(flags)
     eq = (li.raw or {}).get("equity") if isinstance(li.raw, dict) else None
-    eq_pct, eq_is_as_is = equity_pct_for_ranking(eq)
+    vb = reader_basis(li)
+    eq_pct, _ = equity_pct_for_ranking(eq, vb, calc=(li.raw or {}).get("calc"),
+                                       assessed=li.assessed_value)
     if eq_pct is not None:
-        basis = "after payoff + liens, as-is" if eq_is_as_is else "after payoff + liens, ARV — secondary"
-        if eq.get("is_underwater"):
+        basis = ("after payoff + liens, ARV estimate, foreclosure lane" if vb == "arv"
+                 else "after payoff + liens, as-is")
+        if eq_pct < 0:
             score -= 12
             notes.append(f"underwater — real equity {eq_pct * 100:.0f}% ({basis})")
         elif eq_pct >= 0.40:
@@ -1140,7 +1171,7 @@ def _risk_score(li: Listing, c: "_calc.Calc | None" = None) -> tuple[int, str]:
         # the engine figure nor the legacy flags (both stay unscored, see docstring
         # above): "don't trust this row's valuation" is the whole story here.
         notes.append(f"equity unknown — value conflict ({eq.get('as_is_conflict_reason')})")
-    else:
+    elif vb == "arv" or not (li.raw or {}).get("calc"):
         if "high_equity" in flag_set:
             score += 6
             notes.append("high equity (likely 1st-mortgage foreclosure)")
@@ -1154,7 +1185,7 @@ def _risk_score(li: Listing, c: "_calc.Calc | None" = None) -> tuple[int, str]:
     # Soft downgrade, never a hard veto: lien position is unverified, so a
     # senior-lien foreclosure that wipes junior liens can still be a real deal.
     # Don't double-count with the negative_equity flag — cap this concern at -15.
-    if c is not None:
+    if c is not None and vb == "arv":
         lt_uw = (li.listing_type.value if hasattr(li.listing_type, "value")
                  else str(li.listing_type)).lower()
         jud = li.judgment_amount or 0
@@ -1260,8 +1291,12 @@ def grade(li: Listing, c: _calc.Calc | None = None) -> Grade:
     # deal_status is no longer ARV's to withhold at all; those three anomaly
     # flags still null the secondary money (they are members of
     # ARV_FLAGS_CONTRADICTED), they simply no longer reach this letter.
-    suspect_asis = set(getattr(c, "arv_flags", None) or []) & (
-        AS_IS_FLAGS_CONTRADICTED | AS_IS_FLAGS_WEAK | LETTER_ANOMALY_FLAGS)
+    # 2026-12-27: LETTER_ANOMALY_FLAGS are claims about the ARV/bid arithmetic only, so they
+    # unrate only a row priced on ARV; a distressed row's letter is an as-is letter.
+    unrating = AS_IS_FLAGS_CONTRADICTED | AS_IS_FLAGS_WEAK
+    if reader_basis(li) == ARV:
+        unrating |= LETTER_ANOMALY_FLAGS
+    suspect_asis = set(getattr(c, "arv_flags", None) or []) & unrating
     anomalous = bool(suspect_asis)
     if anomalous:
         why = ("Unrated — the as-is anchor failed a sanity check ("

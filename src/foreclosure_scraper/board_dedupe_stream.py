@@ -134,7 +134,7 @@ _DEDUPE_SCALAR_FIELDS = ("source", "source_url", "listing_type", "street_address
 _SCORE_SCALAR_FIELDS = ("source", "source_url", "listing_type", "property_kind",
                         "street_address", "city", "state", "zip_code", "county", "parcel_id",
                         "case_number", "sale_date", "opening_bid", "judgment_amount", "owner_name",
-                        "redemption_deadline")
+                        "redemption_deadline", "assessed_value", "description")
 
 #: raw sub-keys distress_score.py actually reads -- grepped exhaustively against every
 #: `r.get("...")`/`raw.get("...")` call site in distress_score.py (2026-10-01), not assumed from
@@ -150,6 +150,17 @@ SCORE_RAW_KEYS = frozenset({
     # owner decisions the scorer reads per row (2026-12-24): the WARM approval stamp, its removal
     # mark, and the unscored board category. Without them this path would drop approved tiers.
     "tax_two_year_warm", "tax_two_year_excluded", "board_category",
+    # read by value_basis and the equity band (2026-12-27): the lane and the tax-balance payoff test
+    "heir_estate", "nc_ecourts", "not_a_lead_reason", "tax_owed_removed",
+    # found missing by the full-vs-stream comparison on the board (2026-12-27); without them the
+    # streamed rescore dropped signals the full scorer scores
+    "also_seen_in", "arcgis_distress", "county_deed_ref", "court_record", "deed_chain", "gis",
+    "greenville_mie", "greenville_tax_history", "life_events", "liens", "liensnc",
+    "nc_ptscloud_delinquent_tax", "qpaybill_roll", "skip_trace", "vacant_lot", "verification",
+    "florence_tax_inquiry", "horry_delinquent_xlsx", "tax_aging_surfaced", "two_year_delinquent",
+    # the stack on the board: KEEP_SCORE_SOURCES parcels are left standing by score_board
+    "distress_stack",
+    "demolition_permit", "gis_attrs", "gis_attrs_full",
     "amount_owed", "bankruptcy", "bankruptcy_stay", "calc", "code_enforcement", "condemned",
     "condition_cama", "court_sale_status", "distressed", "divorce", "equity", "estate",
     "helene", "homeharvest", "incarceration", "jail_booking", "market_velocity",
@@ -202,14 +213,6 @@ def _light_listing_for_dedupe(rec: dict, prov_hash: str) -> Optional[Listing]:
         return None
 
 
-#: blocks the sold-at-tax-sale rule reads on SC rows (sc_tax_stage.sc_tax_sale_status), besides
-#: every tax source block: sale evidence, and every bill that shows the owner was billed later
-_SC_SOLD_KEYS = frozenset({"verification", "qpaybill_roll", "greenville_tax_history",
-                           "tax_sale_overage", "pickens_tax_sale", "florence_tax_inquiry",
-                           "tax_aging_surfaced", "two_year_delinquent", "horry_delinquent_xlsx",
-                           "arcgis_distress"})
-
-
 def _light_listing_for_scoring(rec: dict) -> Optional[Listing]:
     """A lightweight Listing carrying only the scalar fields and SCORE_RAW_KEYS raw sub-keys
     distress_score.py reads -- sufficient for score_board() to compute the identical
@@ -220,9 +223,8 @@ def _light_listing_for_scoring(rec: dict) -> Optional[Listing]:
     raw = rec.get("raw")
     fields["raw"] = ({k: raw[k] for k in SCORE_RAW_KEYS if k in raw}
                      if isinstance(raw, dict) else {})
-    if isinstance(raw, dict) and str(rec.get("state") or "").upper() == "SC":
-        fields["raw"].update({k: v for k, v in raw.items()
-                              if k in _SC_SOLD_KEYS or _is_tax_source_block(k)})
+    if isinstance(raw, dict):      # every source's own tax block, whatever its name
+        fields["raw"].update({k: v for k, v in raw.items() if _is_tax_source_block(k)})
     try:
         return Listing.model_validate(fields)
     except Exception:  # noqa: BLE001 - a row too malformed to score is simply skipped

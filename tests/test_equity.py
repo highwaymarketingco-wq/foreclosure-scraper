@@ -165,7 +165,7 @@ def test_equity_band_uses_real_equity_not_roi():
     # ARV behind it was computed off the market_value fallback — see the
     # `valuation_ran_without_arv` block in enrichment_equity). The assertion
     # this test actually makes — equity pct beats roi_pct — is unchanged.
-    li = Listing(source="x", source_url="u", listing_type=ListingType.REO, state="NC",
+    li = Listing(source="x", source_url="u", listing_type=ListingType.FORECLOSURE_SALE, state="NC",
                  county="Gaston",
                  raw={"equity": {"pct": 0.55},
                       "calc": {"arv_expected": 250000.0, "roi_pct": 5}})

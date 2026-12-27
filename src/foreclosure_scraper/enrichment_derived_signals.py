@@ -27,6 +27,7 @@ import structlog
 
 from .models import Listing
 from .valuation.calc import RETAIL_PRICE_SOURCES
+from .value_basis import ARV, reader_basis
 
 log = structlog.get_logger()
 
@@ -41,7 +42,9 @@ _RETAIL_SOURCES = RETAIL_PRICE_SOURCES
 
 
 def _discount_to_arv(li: Listing) -> Optional[dict]:
-    """bid / arv on a non-retail listing with a trustworthy ARV."""
+    """bid / arv on a non-retail listing with a trustworthy ARV. Foreclosure lane only."""
+    if reader_basis(li) != ARV:
+        return None
     raw = li.raw if isinstance(li.raw, dict) else {}
     calc = raw.get("calc") or {}
     bid = li.opening_bid
@@ -72,8 +75,14 @@ def _lien_to_value(li: Listing) -> Optional[dict]:
     eq = raw.get("equity")
     if not isinstance(eq, dict):
         return None
-    arv = eq.get("arv_used")
     payoff = eq.get("payoff_estimate")
+    confidence = eq.get("confidence")
+    if reader_basis(li) == ARV:
+        arv = eq.get("arv_used")
+    else:                                   # distressed lane: loan to AS-IS value
+        arv = (raw.get("calc") or {}).get("as_is_value")
+        if "payoff_estimate_as_is" in eq:   # and the payoff picked against it
+            payoff, confidence = eq.get("payoff_estimate_as_is"), eq.get("confidence_as_is")
     seniors = eq.get("senior_liens") or 0
     if not (arv and arv > 0 and payoff is not None):
         return None
@@ -84,7 +93,7 @@ def _lien_to_value(li: Listing) -> Optional[dict]:
         band = "moderate_equity"
     else:
         band = "deep_equity"      # lots of room — best buy-below-market candidate
-    return {"ltv": round(ltv, 3), "band": band, "confidence": eq.get("confidence")}
+    return {"ltv": round(ltv, 3), "band": band, "confidence": confidence}
 
 
 def enrich_derived_signals(listings: list[Listing]) -> dict:

@@ -69,6 +69,8 @@ from typing import Any, Iterable, Optional
 VERSION = 1
 
 #: the owner's rule: a county-site check older than this is not a reason to call today
+from .valuation.grading import ARV_TRUST_BLOCKS_DERIVED, arv_trust  # noqa: E402
+from .value_basis import ARV, reader_basis  # noqa: E402
 from .tax_calendar import TAX_LEAD_MIN_COMPLETED_YEARS  # noqa: E402
 CHECK_MAX_AGE_DAYS = 30
 #: lane D: the sale must have been re-seen at its source this recently
@@ -883,6 +885,13 @@ def rank(row: Any, lane: str, tax: dict, sale: Optional[dict]) -> int:
     pts += 15 if (cov or 0) >= MARGIN_COVERAGE_GOOD else 8 if (cov or 0) >= MARGIN_COVERAGE_MIN \
         else 4 if cov is None else 0                                                           # 0-15
     cad = _num(fm.get("cad_value"))
+    if lane == "D" and reader_basis(row) == ARV:
+        # foreclosure lane only: after-repair value (owner, 2026-12-27), when trusted. A parcel in
+        # both lanes is also distressed, so ARV does not rank it
+        calc = raw.get("calc") if isinstance(raw.get("calc"), dict) else {}
+        if arv_trust(calc.get("arv_flags"), calc.get("arv_expected"),
+                     calc.get("arv_withheld")) not in ARV_TRUST_BLOCKS_DERIVED:
+            cad = _num(calc.get("arv_expected")) or cad
     pts += 10 if (cad or 0) >= CAD_STRONG else 5 if (cad or 0) >= CAD_WEAK else 0               # 0-10
     oc = fm.get("owner_count")
     pts += 5 if isinstance(oc, int) and 0 < oc <= 4 else 0                                     # 0-5

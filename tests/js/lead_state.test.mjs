@@ -46,7 +46,7 @@ function load(now = new Date(2026, 8, 21, 15, 0, 0)) {   // 2026-09-21 15:00 loc
     "equityView", "propertyAddress", "dataFreshness", "fmtAgeHours", "stageOf", "deadlineInfo",
     "clockOf", "CLOCK_SORT_HORIZON_DAYS", "UPSET_BID_EST_DAYS", "FRESHNESS_STALE_HOURS",
     "scoredEvent", "stackTooltip", "bankruptcyLapsed", "BK_TTL_DAYS_CH7", "BK_TTL_DAYS_OTHER",
-    "FILING_DATE_SOURCES",
+    "FILING_DATE_SOURCES", "valueBasis", "arvEstimate",
   ];
   const code = `"use strict";\n${stub}\n${SLICE}\n;({ ${exportNames.join(", ")} })`;
   return vm.runInContext(code, sandbox);
@@ -341,23 +341,23 @@ test("name matches are listed wherever a lead leans on one, and only then", () =
 // F19
 test("F19: equity carries its basis and is hidden when the trust gate refuses", () => {
   const S = load();
-  const eq = (o) => lead({ raw: { equity: { value: 80000, pct: 0.4, ...o } } });
+  const eq = (o) => lead({ raw: { distress_stack: { value_basis: "arv" }, equity: { value: 80000, pct: 0.4, ...o } } });
   const recorded = S.equityView(eq({ payoff_source: "recorded_deed_of_trust", confidence: "high" }), { level: "ok" });
   assert.equal(recorded.shown, true);
   assert.equal(recorded.basis, "recorded");
-  assert.equal(recorded.label, "from recorded debt, high confidence");
+  assert.equal(recorded.label, "on ARV estimate, from recorded debt, high confidence");
   const judgment = S.equityView(eq({ payoff_source: "amount_owed:judgment", confidence: "medium" }), { level: "ok" });
   assert.equal(judgment.basis, "recorded");
   const est = S.equityView(eq({ payoff_source: "assessed_value_estimate", confidence: "low" }), { level: "ok" });
   assert.equal(est.basis, "estimated");
-  assert.equal(est.label, "estimated, low confidence");
+  assert.equal(est.label, "on ARV estimate, estimated, low confidence");
   assert.equal(S.equityView(eq({ payoff_source: "foreclosure_proxy:opening_bid", confidence: "low" }), { level: "weak" }).basis, "estimated");
   // Trust gate.
   assert.equal(S.equityView(eq({ payoff_source: "recorded_deed_of_trust" }), { level: "bad" }).shown, false);
   assert.equal(S.equityView(eq({ payoff_source: "recorded_deed_of_trust" }), { level: "bad" }).why, "arv_trust");
   assert.equal(S.equityView(eq({ payoff_source: "x" }), { level: "ok", absent: "withheld" }).shown, false);
   // A withheld block carries no value.
-  const w = S.equityView(lead({ raw: { equity: { withheld: true, withheld_reason: "why" } } }), { level: "ok" });
+  const w = S.equityView(lead({ raw: { distress_stack: { value_basis: "arv" }, equity: { withheld: true, withheld_reason: "why" } } }), { level: "ok" });
   assert.equal(w.shown, false);
   assert.equal(w.reason, "why");
   assert.equal(S.equityView(lead(), { level: "ok" }).shown, false);
@@ -643,4 +643,40 @@ test("wiring: chip text, badge tooltip and panel use the new pieces", () => {
   assert.match(JS, /class="stack-notes"/);
   assert.match(JS, /stay lapsed/);
   assert.match(HTML, /Min distress categories/);
+});
+
+test("value basis: the dashboard reads the scorer's one field; distressed equity is as-is", () => {
+  const S = load();
+  const raw = (stamp) => ({
+    distress_stack: stamp ? { value_basis: stamp } : {},
+    calc: { arv_expected: 250000, as_is_value: 100000, arv_confidence: "HIGH" },
+    equity: { value: 155000, pct: 0.62, arv_source: "calc_arv", payoff_estimate: 95000, senior_liens: 0,
+      payoff_source: "recorded_deed_of_trust", confidence: "high" },
+  });
+  const fc = lead({ raw: raw("arv") });
+  const dpa = lead({ listing_type: "tax_lien", raw: raw() });
+  const both = lead({ raw: raw("both") });
+  assert.equal(S.valueBasis(fc), "arv");
+  assert.equal(S.arvEstimate(fc, { level: "ok" }).value, 250000);
+  assert.equal(S.equityView(fc, { level: "ok" }).value, 155000);
+  assert.equal(S.arvEstimate(dpa, { level: "ok" }), null);
+  assert.equal(S.equityView(dpa, { level: "ok" }).value, 5000);
+  assert.equal(S.equityView(dpa, { level: "bad" }).value, 5000);   // a bad ARV does not hide as-is
+  assert.equal(S.valueBasis(both), "as_is");
+  assert.equal(S.equityView(both, { level: "ok" }).value, 5000);
+  assert.equal(S.arvEstimate(both, { level: "ok" }).both, true);
+  // no stamp, no ARV: the client derives no lane of its own
+  assert.equal(S.arvEstimate(lead({ raw: raw() }), { level: "ok" }), null);
+  const noAsIs = raw(); delete noAsIs.calc.as_is_value;
+  assert.equal(S.equityView(lead({ listing_type: "tax_lien", raw: noAsIs }), { level: "ok" }).shown, false);
+  assert.equal(S.arvEstimate(fc, { level: "bad" }), null);
+  // the payoff picked against as-is value is the one shown on an as-is lead
+  const own = raw();
+  Object.assign(own.equity, { payoff_estimate_as_is: 60000, payoff_source_as_is: "amount_owed:judgment",
+    value_as_is: 40000, pct_as_is: 0.4, evidenced_as_is: false, payoff_is_tax_balance_as_is: true });
+  const v = S.equityView(lead({ listing_type: "estate_lead", raw: own }), { level: "ok" });
+  assert.equal(v.value, 40000);
+  assert.equal(v.payoff, 60000);
+  assert.equal(v.basis, "estimated");
+  assert.match(v.label, /tax balance only/);
 });
