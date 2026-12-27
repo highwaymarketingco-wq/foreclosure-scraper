@@ -8,12 +8,12 @@
   "unconfirmed": 73,
   "wall": 0
  },
- "generated_at": "2026-12-27T13:30:42Z",
+ "generated_at": "2026-12-27T13:39:51Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-27T13:30:40Z",
+  "at": "2026-12-27T13:39:50Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 2000,
@@ -22,19 +22,11 @@
   "requests": {
    "errors": {},
    "requests": {
-    "gis.buncombecounty.org": 8,
+    "gis.buncombecounty.org": 9,
     "gis.charlottenc.gov": 4,
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
     "laurenscountygis.org": 3,
-    "portal-nc.tylertech.cloud": 14,
-    "roster:cc.southernsoftware.com": 2,
-    "roster:forsythsheriffnc.policetocitizen.com": 1,
-    "roster:guilfordcountysheriff.policetocitizen.com": 1,
-    "roster:p2c.nhcgov.com": 1,
-    "roster:pickens-so-sc.zuercherportal.com": 1,
-    "roster:www.fcso.org": 1,
-    "roster:www.stanlysheriff.us": 1,
     "tax.buncombenc.gov": 2,
     "vt.ncsbe.gov": 3
    }
@@ -44,7 +36,7 @@
    "confirmed": 2,
    "stale": 2
   },
-  "seconds": 122,
+  "seconds": 93,
   "selection": {
    "applies": 11715,
    "band_2": 4,
@@ -71,7 +63,7 @@
    "bytes": 5173492,
    "file": "001.json",
    "rows": 4575,
-   "sha256": "9607bb099cfcdf6ba9f72063e161bbe8429f2df5ed76b481a87f5a896c719064"
+   "sha256": "be8da20afd216e018700a7fffc52b0fed6d7a8f9384f5db91327b446f13e28ca"
   },
   {
    "bucket": 2,
@@ -85,7 +77,7 @@
    "bytes": 5318205,
    "file": "003.json",
    "rows": 4659,
-   "sha256": "18152d5f575c23ccba4833a0748ca772eed3385421ff3d11978a646d830fb961"
+   "sha256": "5c97b9e9c1715de9a7ec26d18982bd89e00f7b6f3de76bfa4378329b1947942b"
   }
  ],
  "signal": "code_enforcement",
