@@ -8,12 +8,12 @@
   "unconfirmed": 54017,
   "wall": 0
  },
- "generated_at": "2026-12-27T11:20:48Z",
+ "generated_at": "2026-12-27T11:30:52Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-27T11:20:33Z",
+  "at": "2026-12-27T11:30:38Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 2000,
@@ -22,12 +22,12 @@
   "requests": {
    "errors": {},
    "requests": {
-    "gis.buncombecounty.org": 8,
+    "gis.buncombecounty.org": 10,
     "gis.charlottenc.gov": 4,
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
     "laurenscountygis.org": 3,
-    "roster:www.horrycountysc.gov": 1,
+    "portal-nc.tylertech.cloud": 20,
     "tax.buncombenc.gov": 2,
     "vt.ncsbe.gov": 3
    }
@@ -37,7 +37,7 @@
    "confirmed": 2,
    "unconfirmed": 2
   },
-  "seconds": 87,
+  "seconds": 93,
   "selection": {
    "applies": 155094,
    "band_2": 4,
@@ -250,10 +250,10 @@
   },
   {
    "bucket": 28,
-   "bytes": 4622179,
+   "bytes": 4622181,
    "file": "028.json",
    "rows": 2400,
-   "sha256": "b75850b6b9c839ed433fbc06479a6c00b01548d2e533a563fdea1e1d3555b677"
+   "sha256": "a63588f3fc96c1a9a8b4da62ed26ee247c415b903bf50c69ca13445e4b7e037b"
   },
   {
    "bucket": 29,
@@ -421,7 +421,7 @@
    "bytes": 4584208,
    "file": "052.json",
    "rows": 2369,
-   "sha256": "b42491b1879b9a3eaf854854f0dc09e5eae0f8f180574f4db16c89b1900ac402"
+   "sha256": "a9fca53ce2b41e5e79e785575e819b948a3ccc4cf65db8e5aec87c39d4bd6537"
   },
   {
    "bucket": 53,
@@ -470,7 +470,7 @@
    "bytes": 4479699,
    "file": "059.json",
    "rows": 2327,
-   "sha256": "59bac1dd8337d9b1f4e58d906fb5832f9d3da20c01b89bf097b2d140d4d86277"
+   "sha256": "26c89b5c604d903597b884e59d30076b96d5511968f7e2a5baafb7f834b38a8f"
   },
   {
    "bucket": 60,
@@ -491,7 +491,7 @@
    "bytes": 4714050,
    "file": "062.json",
    "rows": 2437,
-   "sha256": "0b0bdbd4150386cb290d3298e7984dc3a1a2db2eafb1495f548548d2b86ab3ba"
+   "sha256": "18214087ad9e7b5d9230d9d773aaa2eb985edcb1faa38e498eb418427f91955a"
   },
   {
    "bucket": 63,
