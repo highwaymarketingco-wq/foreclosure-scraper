@@ -616,6 +616,24 @@ A vendor's scoring figures are the vendor's unaudited claims. The founder's own 
 
 ---
 
+### Call-sheet checklists (owner approved 2026-12-27)
+
+Checked by a person on the call sheet. **Neither list changes a score or a tier.** An item with no data is written "not checked", never "no".
+
+**Value-add screen** (used to rank deals against each other; source: interview 008)
+- [ ] Zoning allows a better use
+- [ ] Land can be split, or is made of old lots of record
+- [ ] Frontage on a second road
+- [ ] A neighbouring strip could be bought or combined
+
+**Heir traps** (check before treating a family tree as complete)
+- [ ] Children from an earlier marriage (interviews 005, 008)
+- [ ] Informally adopted or step children (interview 003)
+- [ ] A spouse's disclaimer of interest in the probate file (interview 004)
+- [ ] Any heir who caused the owner's death, who may be barred from inheriting (interview 007)
+
+---
+
 ## 7. Fields the board must hold
 
 From the specs' field table (146 rows; most are the note writers' derivations from the steps, a few are fields a speaker said they keep). This is the subset the rules above depend on.
