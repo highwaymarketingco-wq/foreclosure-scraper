@@ -8,12 +8,12 @@
   "unconfirmed": 73,
   "wall": 0
  },
- "generated_at": "2026-12-27T14:01:45Z",
+ "generated_at": "2026-12-27T14:10:53Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-27T14:01:44Z",
+  "at": "2026-12-27T14:10:52Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 2000,
@@ -22,31 +22,37 @@
   "requests": {
    "errors": {},
    "requests": {
-    "devsvcs.gastonianc.gov": 60,
-    "gis.buncombecounty.org": 9,
+    "gis.buncombecounty.org": 10,
     "gis.charlottenc.gov": 4,
-    "gis.lincolncountync.gov": 1,
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
     "laurenscountygis.org": 3,
+    "roster:apps.alamance-nc.com": 1,
+    "roster:cc.southernsoftware.com": 2,
+    "roster:forsythsheriffnc.policetocitizen.com": 1,
+    "roster:guilfordcountysheriff.policetocitizen.com": 1,
+    "roster:mecksheriffweb.mecklenburgcountync.gov": 1,
+    "roster:onlineservices.cabarruscounty.us": 1,
+    "roster:p2c.iredellcountync.gov": 1,
+    "roster:p2c.nhcgov.com": 1,
+    "roster:rowancountync.policetocitizen.com": 1,
+    "roster:tepsweb.cityofgastonia.com": 1,
+    "roster:www2.dconc.gov": 1,
     "tax.buncombenc.gov": 2,
     "vt.ncsbe.gov": 3
    }
   },
   "result": {
-   "checked": 42,
+   "checked": 4,
    "confirmed": 2,
-   "stale": 2,
-   "unconfirmed": 38
+   "stale": 2
   },
-  "seconds": 179,
+  "seconds": 108,
   "selection": {
    "applies": 11715,
    "band_2": 4,
-   "band_3": 39,
    "due_new": 4,
-   "due_retry": 39,
-   "not_due_retry": 2033,
+   "not_due_retry": 2072,
    "not_due_ttl": 9639
   },
   "source": null,
@@ -68,7 +74,7 @@
    "bytes": 5174238,
    "file": "001.json",
    "rows": 4575,
-   "sha256": "0ee57fa2c0a73f5ec5b63d4279b62ba51a29530a37a594948ee1f73524d0000d"
+   "sha256": "01b1bf69fe6e14ea10599fe124e00d0551ada2dc66bffe002952d3e81f68c7ed"
   },
   {
    "bucket": 2,
@@ -82,7 +88,7 @@
    "bytes": 5319675,
    "file": "003.json",
    "rows": 4659,
-   "sha256": "964f1de81ba5c846dde4b119691062a81104fb2dce555231626e91a07e1a283a"
+   "sha256": "089c101579854b21a267892120e018531739b8099fa67d69f94ac89d56a6fc31"
   }
  ],
  "signal": "code_enforcement",
