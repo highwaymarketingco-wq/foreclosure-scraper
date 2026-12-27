@@ -218,3 +218,234 @@ def same_stage(stored, new) -> bool:
         return False
     strip = lambda b: {k: v for k, v in b.items() if k != "as_of"}  # noqa: E731
     return strip(stored) == strip(new)
+
+
+# ---- truly sold at tax sale (owner decision 2026-12-27) -------------------------------------
+#
+# A parcel TRULY sold (a sale the county confirms, a known sale date more than 12 months before
+# today, no newer or undated sold levy year, no redemption or void evidence) is no longer a
+# distressed (DPA lane) lead. Sold within 12 months: out of the distressed lane, kept visible as
+# "sold, can still redeem". Sold with no known sale date: tier kept, labelled "sold, date
+# unknown". The sale of levy year Y happens in Y+1 or later, so a sale dated in year D covers
+# sold levy years below D only.
+
+SOLD_OUT_OF_DISTRESS = ("over",)   # owner 2026-12-27: only TRULY sold leaves; redeemable is labelled, tier kept
+SOLD_LABELS = {"over": "sold at tax sale, redemption over", "redeemable": "sold, can still redeem",
+               "date_unknown": "sold, date unknown"}
+_REDEEM_FLAGS = ("redeemed_from_tax_sale", "tax_sale_voided", "tax_sale_void")
+
+
+def _int_year(v) -> Optional[int]:
+    try:
+        y = int(str(v).strip()[:4])
+    except ValueError:
+        return None
+    return y if 1990 <= y <= 2100 else None
+
+
+def _sale_day(v) -> tuple[Optional[date], Optional[int]]:
+    """(exact day, year only) of a sale-date value: ISO, US, or a bare year."""
+    from datetime import datetime
+    s = str(v or "").strip()
+    for text, fmt in ((s[:10], "%Y-%m-%d"), (s, "%m/%d/%Y"), (s, "%m/%d/%y"), (s, "%B %d, %Y")):
+        try:
+            return datetime.strptime(text, fmt).date(), None
+        except ValueError:
+            pass
+    return None, _int_year(s) if len(s) == 4 else None
+
+
+#: verification reasons that say nothing about the row: the source could not be read
+NO_INFO_REASONS = frozenset({"fetch_failed", "portal_unhealthy", "tenant_unhealthy", "verifier_error",
+                             "address_search_failed", "address_search_unavailable",
+                             "address_parcel_fetch_failed", "layer_unavailable"})
+#: evidence keys that name a levy year the searched account was billed for, paid or owed
+_BILLED_KEYS = ("latest_levy_year", "claimed_years", "delinquent_by_year", "not_yet_delinquent_due",
+                "not_yet_delinquent_years", "pending_years", "late_levy_years", "years", "all_years",
+                "bills_checked", "rollback_bills_checked")
+
+
+def settled_record(rec) -> bool:
+    """True when a verification record settled WHICH account it read: a decisive verdict, or the
+    'sold at tax sale, nothing else owed' answer. address_not_found, page_capped and the like did
+    not, so their sale dates and years are not this row's facts."""
+    if not isinstance(rec, dict):
+        return False
+    if rec.get("verdict") in ("confirmed", "stale", "refuted"):
+        return True
+    ev = rec.get("evidence")
+    return rec.get("verdict") == "unconfirmed" and isinstance(ev, dict) \
+        and ev.get("reason") == "sold_at_tax_sale"
+
+
+def holds_sale_facts(rec) -> bool:
+    """A settled record that carries the account's own tax-sale facts (ledger: never displaced by
+    an attempt that could not read the source)."""
+    ev = rec.get("evidence") if isinstance(rec, dict) else None
+    return isinstance(ev, dict) and settled_record(rec) and bool(
+        ev.get("sold_at_tax_sale_years") or ev.get("sold_at_tax_sale_on")
+        or ev.get("reason") == "sold_at_tax_sale")
+
+
+def _listed_years(v) -> set[int]:
+    """Levy years from an int/str, a list (of years or {"year": ...} bills) or a {year: amount}."""
+    items = v if isinstance(v, (list, dict)) else [v]
+    out = {_int_year(x.get("year") if isinstance(x, dict) else x) for x in items}
+    return out - {None}
+
+
+def _records(raw: dict) -> list:
+    v = raw.get("verification")
+    return [e for e in (v.values() if isinstance(v, dict) else v or []) if isinstance(e, dict)]
+
+
+def _billed_years(raw: dict, source: str) -> set[int]:
+    """Every levy year the row shows a bill for, paid or owed (never the parent account's)."""
+    from .tax_ingest_guard import unpaid_years
+    years = set(unpaid_years({"raw": raw, "source": source}))
+    for name in ("tax_aging_surfaced", "two_year_delinquent", "horry_delinquent_xlsx"):
+        blk = raw.get(name)
+        if isinstance(blk, dict) and blk.get("tax_year"):
+            years |= _listed_years(blk["tax_year"])
+    for name, keys in (("tax_owed", ("years", "unpaid_bill_years", "not_yet_late_years",
+                                     "delinquent_years")),
+                       ("qpaybill_roll", ("years_unpaid", "all_unpaid_years")),
+                       ("florence_tax_inquiry", ("years",)),
+                       ("greenville_tax_history", ("bills",))):
+        blk = raw.get(name)
+        if isinstance(blk, dict):
+            for k in keys:
+                if isinstance(blk.get(k), list):
+                    years |= _listed_years(blk[k])
+    for rec in _records(raw):
+        ev = rec.get("evidence")
+        if isinstance(ev, dict):
+            for k in _BILLED_KEYS:
+                if ev.get(k):
+                    years |= _listed_years(ev[k])
+    return years
+
+
+def sc_tax_sale_status(rows, today: date) -> Optional[dict]:
+    """Classify one parcel from its SC rows, given as (raw, redemption_deadline[, source[, sale_date]]).
+
+    None when nothing says the parcel sold; else {"status", "label", "sale_date", "redeem_by"}
+    with status 'over', 'redeemable', 'date_unknown', or 'redeemed' (sold evidence beside
+    redemption or void evidence: not truly sold, no label).
+
+    "When in doubt, date_unknown" (tier kept). Sale dates and years are read only from a record
+    that settled the account (settled_record), never from evidence related_account (a parent
+    account): those only say that something sold. 'over' is further blocked by any billing for a
+    levy year at or after the sale's year, or by sales in several different years.
+
+    Pickens' results rows carry no sale date (their deadline is an assumed 31 Dec), so on their
+    own they are 'date_unknown'."""
+    sold = redeemed = bare = False
+    days: list[date] = []
+    levy: set[int] = set()
+    year_only: set[int] = set()
+    billed: set[int] = set()
+    listed: list[date] = []       # the rows' own sale dates: a later list puts 'over' in doubt
+    for raw, deadline, *source in rows:
+        if not isinstance(raw, dict):
+            continue
+        billed |= _billed_years(raw, str(source[0] or "") if source else "")
+        if len(source) > 1 and source[1]:
+            d, _ = _sale_day(source[1])
+            listed += [d] if d else []
+        for e in _records(raw):
+            ev = e.get("evidence")
+            if not isinstance(ev, dict):
+                continue
+            if any(f in _REDEEM_FLAGS for f in ev.get("flags") or []):
+                redeemed = True
+            related = ev.get("related_account")
+            if ev.get("reason") == "sold_at_tax_sale" or (isinstance(related, dict) and (
+                    related.get("sold_at_tax_sale_years") or related.get("sold_at_tax_sale_on"))):
+                sold = True
+            years, dates = ev.get("sold_at_tax_sale_years") or [], ev.get("sold_at_tax_sale_on") or []
+            if years or dates:
+                sold = True
+            if not settled_record(e):
+                continue
+            levy |= _listed_years(list(years))
+            for s in dates:
+                d, yo = _sale_day(s)
+                days += [d] if d else []
+                year_only |= {yo} if yo else set()
+        gvl = raw.get("greenville_tax_history")
+        for b in (gvl.get("bills") or []) if isinstance(gvl, dict) else []:
+            if isinstance(b, dict) and b.get("sold_at_tax_sale"):
+                sold = True
+                if _int_year(b.get("year")):
+                    levy.add(_int_year(b.get("year")))
+                else:
+                    bare = True
+        roll = raw.get("qpaybill_roll")
+        if isinstance(roll, dict):
+            statuses = [str(s).lower() for s in roll.get("statuses") or []]
+            if any("sold" in s for s in statuses):
+                sold = True
+                years = [y for y in map(_int_year, roll.get("all_unpaid_years")
+                                        or roll.get("years_unpaid") or []) if y]
+                if all("sold" in s for s in statuses):
+                    levy.update(years)
+                    bare = bare or not years
+                elif years:
+                    # which of the unpaid years sold is not recorded: the newest one could be it
+                    levy.add(max(years))
+                else:
+                    bare = True
+        over = raw.get("tax_sale_overage")
+        if over:
+            sold = True
+            d, yo = _sale_day(over.get("tax_sale_date") if isinstance(over, dict) else None)
+            if d:
+                days.append(d)
+            elif yo:
+                year_only.add(yo)
+            else:
+                bare = True
+        pk = raw.get("pickens_tax_sale")
+        if isinstance(pk, dict):
+            if pk.get("disposition") == "redeemed_or_pulled":
+                redeemed = True
+            else:
+                sold = True
+                dl, _ = _sale_day(deadline)
+                if dl:
+                    levy.add(dl.year - 2)     # sale of year S sells levy S-1; deadline S+1
+                else:
+                    bare = True
+    if not sold:
+        return None
+
+    def out(status: str, sale: Optional[date] = None, why: Optional[str] = None) -> dict:
+        # the date is often a portal's payment date, not the auction day: show it as "about"
+        return {"status": status, "label": SOLD_LABELS.get(status), "why": why,
+                "redeem_by_is_approximate": bool(sale),
+                "sale_date": sale.isoformat() if sale else None,
+                "redeem_by": (sale + relativedelta(months=REDEMPTION_MONTHS)).isoformat()
+                if sale else None}
+
+    if redeemed:
+        return out("redeemed")
+    days = [d for d in days if d <= today]
+    if not days:
+        return out("date_unknown", why="no_own_sale_date")
+    last = max(days)
+    if last + relativedelta(months=REDEMPTION_MONTHS) >= today:
+        return out("redeemable", last)
+    if bare:
+        return out("date_unknown", why="undated_sale")
+    if any(y >= last.year for y in levy) or any(y > last.year for y in year_only):
+        return out("date_unknown", why="newer_sold_levy")
+    if any(y >= last.year for y in billed):
+        return out("date_unknown", why="billed_at_or_after_sale")
+    # one sale takes one levy year (a neighbouring one can carry the same date); sale dates in two
+    # years, or sold levies two or more years apart, mean the parcel was sold more than once
+    if len({d.year for d in days} | year_only) > 1 or (levy and max(levy) - min(levy) >= 2):
+        return out("date_unknown", why="sales_in_several_years")
+    if any(d > last + relativedelta(days=31) for d in listed):
+        return out("date_unknown", why="listed_for_a_later_sale")
+    return out("over", last)

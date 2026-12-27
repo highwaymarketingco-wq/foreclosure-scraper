@@ -85,6 +85,7 @@ from typing import Any, Iterable, Optional
 from .core import (DECISIVE, VERDICTS, VerificationResult, address_relation, compact, iso_z,
                    parse_ts, property_part, row_keys, row_summary, scoped_keys, split_key,
                    utc_now)
+from ..sc_tax_stage import NO_INFO_REASONS, holds_sale_facts
 
 SCHEMA = 1
 KIND = "verification_ledger"
@@ -837,6 +838,9 @@ class Ledger:
         keep = (rec["verdict"] not in DECISIVE and cur.get("verdict") in DECISIVE
                 and cur.get("verifier_version") == rec.get("verifier_version")
                 and not _expired(cur, entry.get("ttl_days"), now))
+        # an attempt that could not read the source never drops recorded tax-sale facts (they
+        # keep a sold parcel off the lead lists; a real later answer still replaces them)
+        keep = keep or (_no_info(rec) and holds_sale_facts(cur))
         hist = list(entry.get("history") or [])
         if keep:
             hist.insert(0, _hist(rec))
@@ -1079,12 +1083,25 @@ def _expired(rec: dict, ttl_days: Optional[float], now: datetime) -> bool:
     return ttl_days is not None and age is not None and age >= float(ttl_days)
 
 
+def _no_info(rec: dict) -> bool:
+    """An answer that says nothing about the row: a wall, or the source could not be read."""
+    if rec.get("verdict") == "wall":
+        return True
+    ev = rec.get("evidence")
+    reason = ev.get("reason") if isinstance(ev, dict) else rec.get("reason")
+    return rec.get("verdict") == "unconfirmed" and reason in NO_INFO_REASONS
+
+
 def _better(a: dict, b: dict) -> bool:
     """Should latest `a` replace latest `b`? A decisive answer beats a non-decisive one OF THE
     SAME verifier and VERSION (record()'s rule); otherwise, and among the same class, the newer
     wins. Without the version condition a VERSION bump could never retract a verdict: _save()
     merges the file on disk back in and the old version's decisive answer beat the new
     version's unconfirmed one (bankruptcy_stay v1 -> v2, 2026-10-06)."""
+    if _no_info(a) and holds_sale_facts(b):
+        return False
+    if _no_info(b) and holds_sale_facts(a):
+        return True
     ad, bd = a.get("verdict") in DECISIVE, b.get("verdict") in DECISIVE
     if ad != bd and (a.get("verifier"), a.get("verifier_version")) == \
             (b.get("verifier"), b.get("verifier_version")):
@@ -1121,6 +1138,16 @@ def is_due(entry: Optional[dict], verifier: Any, now: Optional[datetime] = None
         return True, "new"
     now = now or utc_now()
     lat = entry["latest"]
+    la = entry.get("last_attempt") or {}
+    if (holds_sale_facts(lat) and _no_info(la)
+            and str(la.get("checked_at") or "") > str(lat.get("checked_at") or "")):
+        # the sale record was kept over a failed read: pace the next try by that read
+        la_age = _age_days(la.get("checked_at"), now)
+        transient = getattr(verifier, "is_transient", None)
+        if callable(transient) and transient({"verdict": "unconfirmed",
+                                              "evidence": {"reason": la.get("reason")}}):
+            return la_age >= float(getattr(verifier, "transient_retry_days", 0.25)), "retry_transient"
+        return la_age >= verifier.retry_days, "retry"
     if lat.get("verifier") != verifier.name or lat.get("verifier_version") != verifier.version:
         return True, "version"
     age = _age_days(lat.get("checked_at"), now)

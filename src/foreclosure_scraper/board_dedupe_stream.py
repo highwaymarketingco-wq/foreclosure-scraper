@@ -114,6 +114,7 @@ from typing import Optional
 from .board_stream import iter_board_rows
 from .dedupe import dedupe
 from .distress_score import score_board
+from .enrichment_tax_owed import _is_tax_source_block
 from .models import Listing, ListingType, PropertyKind
 from .placeholder_twins import IDENTITY_RAW_KEYS
 from .web_artifact import row_identity_hash
@@ -201,6 +202,14 @@ def _light_listing_for_dedupe(rec: dict, prov_hash: str) -> Optional[Listing]:
         return None
 
 
+#: blocks the sold-at-tax-sale rule reads on SC rows (sc_tax_stage.sc_tax_sale_status), besides
+#: every tax source block: sale evidence, and every bill that shows the owner was billed later
+_SC_SOLD_KEYS = frozenset({"verification", "qpaybill_roll", "greenville_tax_history",
+                           "tax_sale_overage", "pickens_tax_sale", "florence_tax_inquiry",
+                           "tax_aging_surfaced", "two_year_delinquent", "horry_delinquent_xlsx",
+                           "arcgis_distress"})
+
+
 def _light_listing_for_scoring(rec: dict) -> Optional[Listing]:
     """A lightweight Listing carrying only the scalar fields and SCORE_RAW_KEYS raw sub-keys
     distress_score.py reads -- sufficient for score_board() to compute the identical
@@ -211,6 +220,9 @@ def _light_listing_for_scoring(rec: dict) -> Optional[Listing]:
     raw = rec.get("raw")
     fields["raw"] = ({k: raw[k] for k in SCORE_RAW_KEYS if k in raw}
                      if isinstance(raw, dict) else {})
+    if isinstance(raw, dict) and str(rec.get("state") or "").upper() == "SC":
+        fields["raw"].update({k: v for k, v in raw.items()
+                              if k in _SC_SOLD_KEYS or _is_tax_source_block(k)})
     try:
         return Listing.model_validate(fields)
     except Exception:  # noqa: BLE001 - a row too malformed to score is simply skipped

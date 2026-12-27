@@ -59,6 +59,7 @@ import structlog
 
 from .mailing_shape import mailing_dict
 from .quiet_title.names import roll_markers as _roll_markers
+from .sc_tax_stage import SOLD_OUT_OF_DISTRESS, sc_tax_sale_status
 from .models import Listing
 from .name_normalize import caption_case_agrees, party_middle_verdict
 from .enrichment_equity import (
@@ -1974,8 +1975,22 @@ def _tier_floor(ds: dict, tier: str) -> str:
 
 def _derive_tier(ds: dict, eq_ok: bool, eq_evidenced: Optional[bool]) -> str:
     """The FULL tier of a published `distress_stack`: _derive_base_tier, then the floors
-    (_tier_floor). `score_board` and `retract_equity_rank` both come through here."""
-    return _tier_floor(ds, _derive_base_tier(ds, eq_ok, eq_evidenced))
+    (_tier_floor), then the SC sold-at-tax-sale cap. `score_board` and `retract_equity_rank` both
+    come through here."""
+    return _sold_cap(ds, _tier_floor(ds, _derive_base_tier(ds, eq_ok, eq_evidenced)))
+
+
+def _sold_cap(ds: dict, tier: str) -> str:
+    """Owner decision 2026-12-27: an SC parcel sold at tax sale (redemption over, or still
+    running) is not a distressed-lane lead, whatever else is on it (sc_tax_stage.
+    sc_tax_sale_status). The row and its facts stay; the foreclosure lane is untouched."""
+    sold = ds.get("sc_sold")
+    if not sold or sold.get("status") not in SOLD_OUT_OF_DISTRESS or ds.get("lane") == "foreclosure":
+        return tier
+    if tier != "COLD":
+        ds["tier_withheld"] = tier
+        ds.pop("tier_floor", None)
+    return "COLD"
 
 
 def retract_equity_rank(li: Listing) -> bool:
@@ -2511,6 +2526,12 @@ def _score_group(active: list[Listing], prior_prices: dict, today: date) -> dict
         ds["tax_years_late"] = tax_standing[1]
         if tax_standing[1] >= TAX_CAUTION_YEARS:
             ds["tax_caution"] = _tax_caution(active, tax_arrears)
+    sold = sc_tax_sale_status(
+        [(li.raw, li.redemption_deadline, li.source, li.sale_date) for li in active if (li.state or "").upper() == "SC"], today)
+    if sold and sold["status"] != "redeemed":
+        ds["sc_sold"] = sold                       # label: sold["label"], deadline: sold["redeem_by"]
+        if sold["status"] in SOLD_OUT_OF_DISTRESS:
+            ds["distress_excluded"] = "sc_tax_sale_sold"
     ds["tier"] = _derive_tier(ds, eq in ("high", "med"), bool(eq_evidenced) if eq else None)
     return ds
 
