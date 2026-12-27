@@ -8,47 +8,70 @@
   "unconfirmed": 73,
   "wall": 0
  },
- "generated_at": "2026-12-27T01:21:05Z",
+ "generated_at": "2026-12-27T01:32:20Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-27T01:21:03Z",
+  "at": "2026-12-27T01:32:18Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 2000,
   "per_verifier_rows": null,
   "recheck_only": false,
   "requests": {
-   "errors": {},
+   "errors": {
+    "roster:anderson-so-sc.zuercherportal.com": 1
+   },
    "requests": {
-    "gis.berkeleycountysc.gov": 3,
-    "gis.buncombecounty.org": 75,
+    "devsvcs.gastonianc.gov": 68,
+    "gis.buncombecounty.org": 8,
     "gis.charlottenc.gov": 4,
-    "gis.gastoncountync.gov": 115,
-    "gis.lincolncountync.gov": 13,
-    "gis.nhcgov.com": 19,
-    "gis.rutherfordcountync.gov": 42,
-    "gisweb.hendersoncountync.gov": 84,
-    "laurenscountygis.org": 56,
+    "gis.gastoncountync.gov": 6,
+    "gis.lincolncountync.gov": 7,
+    "gis.nhcgov.com": 4,
+    "gis.rutherfordcountync.gov": 41,
+    "gisweb.hendersoncountync.gov": 8,
+    "laurenscountygis.org": 3,
     "maps.lex-co.com": 40,
-    "maps.wake.gov": 85,
-    "meckgis.mecklenburgcountync.gov": 1522,
+    "maps.wake.gov": 9,
+    "meckgis.mecklenburgcountync.gov": 8,
+    "portal-nc.tylertech.cloud": 12,
+    "roster:": 1,
+    "roster:anderson-so-sc.zuercherportal.com": 1,
+    "roster:buncombecountyso.policetocitizen.com": 1,
+    "roster:cc.southernsoftware.com": 2,
+    "roster:cherokee-so-sc.zuercherportal.com": 1,
+    "roster:forsythsheriffnc.policetocitizen.com": 1,
+    "roster:guilfordcountysheriff.policetocitizen.com": 1,
+    "roster:inmate.lancastercountysc.net": 1,
+    "roster:laurens-911-sc.zuercherportal.com": 1,
+    "roster:mecksheriffweb.mecklenburgcountync.gov": 1,
+    "roster:oconee-so-sc.zuercherportal.com": 1,
+    "roster:p2c.lincolnsheriff.org": 1,
+    "roster:pasquotank-911-nc.zuercherportal.com": 1,
+    "roster:pickens-so-sc.zuercherportal.com": 1,
+    "roster:wakeso.policetocitizen.com": 1,
+    "roster:www.fcso.org": 1,
+    "roster:www.gcsheriff.org": 1,
     "tax.buncombenc.gov": 2,
     "vt.ncsbe.gov": 3
    }
   },
   "result": {
-   "checked": 4,
+   "checked": 22,
    "confirmed": 2,
-   "stale": 2
+   "stale": 2,
+   "unconfirmed": 18
   },
-  "seconds": 3430,
+  "seconds": 187,
   "selection": {
    "applies": 11715,
    "band_2": 4,
+   "band_5": 18,
    "due_new": 4,
-   "not_due_retry": 2072,
+   "due_retry": 18,
+   "not_due_retry": 2054,
    "not_due_ttl": 9639
   },
   "source": null,
@@ -60,31 +83,31 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 5016915,
+   "bytes": 5017131,
    "file": "000.json",
    "rows": 4439,
-   "sha256": "4e9318670733816ea4c3a8ce0ef1e6ef74a82ce408456d66e7fc8f68276fa923"
+   "sha256": "c82da874254f4422c692cd5b613cd5a0701442d049d737ab0b604db441e8049d"
   },
   {
    "bucket": 1,
-   "bytes": 5169791,
+   "bytes": 5169971,
    "file": "001.json",
    "rows": 4575,
-   "sha256": "66744ad5d9a9a38cb336dda460f807ea7e1b58ed0031cf09f6446c5cefe90e05"
+   "sha256": "4d0a4f8bc0440d72cd79199f26d1a54aaf07efa579c3b6c9f35e1b34b52b4d5e"
   },
   {
    "bucket": 2,
-   "bytes": 5122159,
+   "bytes": 5122267,
    "file": "002.json",
    "rows": 4526,
-   "sha256": "c76025e9bbb3adbc3b3d56c5109caf94de55666822e59036aa96409b99535569"
+   "sha256": "e51871ac320dcf55a2389d9d00ec2f5ce795f391e97c508d785f856a529bc7de"
   },
   {
    "bucket": 3,
-   "bytes": 5313610,
+   "bytes": 5313754,
    "file": "003.json",
    "rows": 4659,
-   "sha256": "0d09d4648800263357feb5d6af03619aa817dcf225933f6f316fa9c787604d4a"
+   "sha256": "7600ba49ff4b78816f7b030df174b23b98a081974c66f9d977f0aef7b0f7a197"
   }
  ],
  "signal": "code_enforcement",
