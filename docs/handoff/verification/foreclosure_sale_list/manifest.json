@@ -8,12 +8,12 @@
   "unconfirmed": 128,
   "wall": 0
  },
- "generated_at": "2026-12-27T07:52:53Z",
+ "generated_at": "2026-12-27T08:01:54Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-27T07:52:53Z",
+  "at": "2026-12-27T08:01:54Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
@@ -22,15 +22,12 @@
   "requests": {
    "errors": {},
    "requests": {
-    "gis.buncombecounty.org": 181,
+    "gis.buncombecounty.org": 8,
     "gis.charlottenc.gov": 4,
-    "gis.nhcgov.com": 123,
-    "gis.rutherfordcountync.gov": 111,
+    "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
     "laurenscountygis.org": 3,
-    "maps.lex-co.com": 1,
-    "maps.spartanburgcounty.org": 39,
-    "maps.wake.gov": 3,
+    "maps.spartanburgcounty.org": 40,
     "tax.buncombenc.gov": 2,
     "vt.ncsbe.gov": 3
    }
@@ -39,7 +36,7 @@
    "checked": 2,
    "unconfirmed": 2
   },
-  "seconds": 498,
+  "seconds": 138,
   "selection": {
    "applies": 695,
    "band_2": 2,
@@ -59,7 +56,7 @@
    "bytes": 901623,
    "file": "000.json",
    "rows": 697,
-   "sha256": "ac70bfd03d55382ccd6a4d6e01b72c14d6db7be20ba18d41ea75209be9a94098"
+   "sha256": "94793a8861ffd5b9ff68eb71321d6adb852acaf1ec9bcd6d5a0739910eaa5114"
   }
  ],
  "signal": "foreclosure_sale_list",
