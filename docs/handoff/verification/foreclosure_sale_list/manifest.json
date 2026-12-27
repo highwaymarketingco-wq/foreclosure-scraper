@@ -8,35 +8,32 @@
   "unconfirmed": 128,
   "wall": 0
  },
- "generated_at": "2026-12-27T07:09:20Z",
+ "generated_at": "2026-12-27T07:36:35Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-27T07:09:17Z",
+  "at": "2026-12-27T07:36:35Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
   "per_verifier_rows": null,
   "recheck_only": false,
   "requests": {
-   "errors": {
-    "roster:legacyweb.randolphcountync.gov": 1
-   },
+   "errors": {},
    "requests": {
-    "gis.buncombecounty.org": 35,
+    "gis.berkeleycountysc.gov": 2,
+    "gis.buncombecounty.org": 8,
     "gis.charlottenc.gov": 4,
-    "gis.gastoncountync.gov": 17,
-    "gis.rutherfordcountync.gov": 4,
-    "gisweb.hendersoncountync.gov": 3,
-    "laurenscountygis.org": 3,
+    "gis.gastoncountync.gov": 28,
+    "gis.lincolncountync.gov": 46,
+    "gis.nhcgov.com": 249,
+    "gis.rutherfordcountync.gov": 65,
+    "gisweb.hendersoncountync.gov": 63,
+    "laurenscountygis.org": 36,
     "maps.spartanburgcounty.org": 40,
-    "roster:laurens-911-sc.zuercherportal.com": 1,
-    "roster:legacyweb.randolphcountync.gov": 1,
-    "roster:p2c.clevelandcounty.com": 1,
-    "roster:pasquotank-911-nc.zuercherportal.com": 1,
-    "roster:wakeso.policetocitizen.com": 1,
-    "roster:www.johnstonnc.com": 1,
+    "maps.wake.gov": 108,
+    "meckgis.mecklenburgcountync.gov": 3,
     "tax.buncombenc.gov": 2,
     "vt.ncsbe.gov": 3
    }
@@ -45,7 +42,7 @@
    "checked": 2,
    "unconfirmed": 2
   },
-  "seconds": 307,
+  "seconds": 1050,
   "selection": {
    "applies": 695,
    "band_2": 2,
@@ -65,7 +62,7 @@
    "bytes": 901623,
    "file": "000.json",
    "rows": 697,
-   "sha256": "84c195f4e228ffd75260585fd0a30260f0092a90e30a4fe98351ccbf9e10da9c"
+   "sha256": "12d961e998c117ee85139a3396602079193b8d6fa0068b5f8c77513e61744901"
   }
  ],
  "signal": "foreclosure_sale_list",

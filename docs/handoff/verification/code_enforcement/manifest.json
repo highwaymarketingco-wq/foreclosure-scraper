@@ -8,35 +8,32 @@
   "unconfirmed": 73,
   "wall": 0
  },
- "generated_at": "2026-12-27T07:08:47Z",
+ "generated_at": "2026-12-27T07:36:05Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-27T07:08:46Z",
+  "at": "2026-12-27T07:36:03Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 2000,
   "per_verifier_rows": null,
   "recheck_only": false,
   "requests": {
-   "errors": {
-    "roster:legacyweb.randolphcountync.gov": 1
-   },
+   "errors": {},
    "requests": {
-    "gis.buncombecounty.org": 35,
+    "gis.berkeleycountysc.gov": 2,
+    "gis.buncombecounty.org": 8,
     "gis.charlottenc.gov": 4,
-    "gis.gastoncountync.gov": 17,
-    "gis.rutherfordcountync.gov": 4,
-    "gisweb.hendersoncountync.gov": 3,
-    "laurenscountygis.org": 3,
+    "gis.gastoncountync.gov": 28,
+    "gis.lincolncountync.gov": 46,
+    "gis.nhcgov.com": 249,
+    "gis.rutherfordcountync.gov": 65,
+    "gisweb.hendersoncountync.gov": 63,
+    "laurenscountygis.org": 36,
     "maps.spartanburgcounty.org": 40,
-    "roster:laurens-911-sc.zuercherportal.com": 1,
-    "roster:legacyweb.randolphcountync.gov": 1,
-    "roster:p2c.clevelandcounty.com": 1,
-    "roster:pasquotank-911-nc.zuercherportal.com": 1,
-    "roster:wakeso.policetocitizen.com": 1,
-    "roster:www.johnstonnc.com": 1,
+    "maps.wake.gov": 108,
+    "meckgis.mecklenburgcountync.gov": 3,
     "tax.buncombenc.gov": 2,
     "vt.ncsbe.gov": 3
    }
@@ -46,7 +43,7 @@
    "confirmed": 2,
    "stale": 2
   },
-  "seconds": 307,
+  "seconds": 1050,
   "selection": {
    "applies": 11715,
    "band_2": 4,
@@ -73,7 +70,7 @@
    "bytes": 5169971,
    "file": "001.json",
    "rows": 4575,
-   "sha256": "27fe4cbfd303e0be01d8f1d6fd198d8a05ed6a23c911953387640c702d76280b"
+   "sha256": "71ec1cf02d2b9b52dcd92718844385005681ffd2210ab50a755b2bfb5f240b4d"
   },
   {
    "bucket": 2,
@@ -87,7 +84,7 @@
    "bytes": 5313754,
    "file": "003.json",
    "rows": 4659,
-   "sha256": "2aa543b68e6c666a4dbe8aeb1d0aeb2d2e778f2a42f5d8d754ccb54c2a6131b8"
+   "sha256": "1be3ce4449f21885448fe916ec389c2acab69a12eaa4204f4b5c64a40828ba7c"
   }
  ],
  "signal": "code_enforcement",
