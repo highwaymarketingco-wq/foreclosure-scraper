@@ -635,7 +635,8 @@ Where these differ from a proposal elsewhere in this file, these win. Not all ar
 - The $7,000 floor for a big old tax bill stays.
 - Resale is assumed at 0.85 of as-is value.
 - Registry liens get their own category.
-- Still open: whether a name-only match stops counting.
+- A name-only match stops counting only after every available second check has been tried (address or
+  mailing link, date of birth, parcel or deed link) and none confirms it. It stays visible, marked not confirmed.
 
 ### Call-sheet checklists (owner approved 2026-12-27)
 
