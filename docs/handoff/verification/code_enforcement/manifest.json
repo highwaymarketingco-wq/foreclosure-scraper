@@ -8,12 +8,12 @@
   "unconfirmed": 73,
   "wall": 0
  },
- "generated_at": "2026-12-27T07:36:05Z",
+ "generated_at": "2026-12-27T07:52:23Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-27T07:36:03Z",
+  "at": "2026-12-27T07:52:22Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 2000,
@@ -22,18 +22,15 @@
   "requests": {
    "errors": {},
    "requests": {
-    "gis.berkeleycountysc.gov": 2,
-    "gis.buncombecounty.org": 8,
+    "gis.buncombecounty.org": 181,
     "gis.charlottenc.gov": 4,
-    "gis.gastoncountync.gov": 28,
-    "gis.lincolncountync.gov": 46,
-    "gis.nhcgov.com": 249,
-    "gis.rutherfordcountync.gov": 65,
-    "gisweb.hendersoncountync.gov": 63,
-    "laurenscountygis.org": 36,
-    "maps.spartanburgcounty.org": 40,
-    "maps.wake.gov": 108,
-    "meckgis.mecklenburgcountync.gov": 3,
+    "gis.nhcgov.com": 123,
+    "gis.rutherfordcountync.gov": 111,
+    "gisweb.hendersoncountync.gov": 3,
+    "laurenscountygis.org": 3,
+    "maps.lex-co.com": 1,
+    "maps.spartanburgcounty.org": 39,
+    "maps.wake.gov": 3,
     "tax.buncombenc.gov": 2,
     "vt.ncsbe.gov": 3
    }
@@ -43,7 +40,7 @@
    "confirmed": 2,
    "stale": 2
   },
-  "seconds": 1050,
+  "seconds": 498,
   "selection": {
    "applies": 11715,
    "band_2": 4,
@@ -70,7 +67,7 @@
    "bytes": 5169971,
    "file": "001.json",
    "rows": 4575,
-   "sha256": "71ec1cf02d2b9b52dcd92718844385005681ffd2210ab50a755b2bfb5f240b4d"
+   "sha256": "32050a70cb762f3c8bdcdd50845211e3fb44706d88f456309bf287789f55b0ec"
   },
   {
    "bucket": 2,
@@ -84,7 +81,7 @@
    "bytes": 5313754,
    "file": "003.json",
    "rows": 4659,
-   "sha256": "1be3ce4449f21885448fe916ec389c2acab69a12eaa4204f4b5c64a40828ba7c"
+   "sha256": "7d5be37271939591786dc88f40253846174602029df427bce58e0ff6a5654b6d"
   }
  ],
  "signal": "code_enforcement",
