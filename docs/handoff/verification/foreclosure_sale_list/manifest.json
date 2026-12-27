@@ -8,12 +8,12 @@
   "unconfirmed": 128,
   "wall": 0
  },
- "generated_at": "2026-12-27T08:01:54Z",
+ "generated_at": "2026-12-27T08:11:38Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-27T08:01:54Z",
+  "at": "2026-12-27T08:11:38Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
@@ -22,7 +22,7 @@
   "requests": {
    "errors": {},
    "requests": {
-    "gis.buncombecounty.org": 8,
+    "gis.buncombecounty.org": 10,
     "gis.charlottenc.gov": 4,
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
@@ -36,7 +36,7 @@
    "checked": 2,
    "unconfirmed": 2
   },
-  "seconds": 138,
+  "seconds": 123,
   "selection": {
    "applies": 695,
    "band_2": 2,
@@ -56,7 +56,7 @@
    "bytes": 901623,
    "file": "000.json",
    "rows": 697,
-   "sha256": "94793a8861ffd5b9ff68eb71321d6adb852acaf1ec9bcd6d5a0739910eaa5114"
+   "sha256": "789cfc31f1addff670d99e5468980e83017b13ea8102177e9e32492f1e4573de"
   }
  ],
  "signal": "foreclosure_sale_list",
