@@ -8,36 +8,49 @@
   "unconfirmed": 275,
   "wall": 0
  },
- "generated_at": "2026-12-27T06:55:27Z",
+ "generated_at": "2026-12-27T07:09:31Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-27T06:55:17Z",
+  "at": "2026-12-27T07:09:25Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 2000,
   "per_verifier_rows": null,
   "recheck_only": false,
   "requests": {
-   "errors": {},
+   "errors": {
+    "roster:legacyweb.randolphcountync.gov": 1
+   },
    "requests": {
-    "gis.buncombecounty.org": 889,
+    "gis.buncombecounty.org": 35,
     "gis.charlottenc.gov": 4,
+    "gis.gastoncountync.gov": 17,
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
     "laurenscountygis.org": 3,
     "maps.spartanburgcounty.org": 40,
-    "roster:buncombecountyso.policetocitizen.com": 1,
+    "roster:laurens-911-sc.zuercherportal.com": 1,
+    "roster:legacyweb.randolphcountync.gov": 1,
+    "roster:p2c.clevelandcounty.com": 1,
+    "roster:pasquotank-911-nc.zuercherportal.com": 1,
+    "roster:wakeso.policetocitizen.com": 1,
+    "roster:www.johnstonnc.com": 1,
     "tax.buncombenc.gov": 2,
     "vt.ncsbe.gov": 3
    }
   },
-  "result": {},
-  "seconds": 2136,
+  "result": {
+   "checked": 3,
+   "unconfirmed": 3
+  },
+  "seconds": 307,
   "selection": {
    "applies": 49118,
-   "not_due_retry": 291,
+   "band_5": 3,
+   "due_retry": 3,
+   "not_due_retry": 288,
    "not_due_ttl": 48827
   },
   "source": null,
@@ -70,10 +83,10 @@
   },
   {
    "bucket": 3,
-   "bytes": 7786540,
+   "bytes": 7786572,
    "file": "003.json",
    "rows": 6033,
-   "sha256": "8a28edcadac1efb5fa065a17e28be6ae88ab6becdd1cb01f2c7f79fa60a7a491"
+   "sha256": "3726d60c9aead9116635ee1a56ffb1b2d2763966e0c8495d9d352cacbe2aac63"
   },
   {
    "bucket": 4,
@@ -84,10 +97,10 @@
   },
   {
    "bucket": 5,
-   "bytes": 8046004,
+   "bytes": 8046068,
    "file": "005.json",
    "rows": 6226,
-   "sha256": "851a2980c167a52bf8b9dbfe694a62fd7e13dff35ef22c9a2c7f0f68e9fc6185"
+   "sha256": "d7547c6800e6e71faee840f1548748e371adcc081778954577493a1a540b9356"
   },
   {
    "bucket": 6,

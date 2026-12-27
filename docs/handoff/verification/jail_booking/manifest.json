@@ -8,42 +8,53 @@
   "unconfirmed": 409,
   "wall": 0
  },
- "generated_at": "2026-12-27T06:55:14Z",
+ "generated_at": "2026-12-27T07:09:23Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-27T06:55:13Z",
+  "at": "2026-12-27T07:09:23Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
   "per_verifier_rows": null,
   "recheck_only": false,
   "requests": {
-   "errors": {},
+   "errors": {
+    "roster:legacyweb.randolphcountync.gov": 1
+   },
    "requests": {
-    "gis.buncombecounty.org": 889,
+    "gis.buncombecounty.org": 35,
     "gis.charlottenc.gov": 4,
+    "gis.gastoncountync.gov": 17,
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
     "laurenscountygis.org": 3,
     "maps.spartanburgcounty.org": 40,
-    "roster:buncombecountyso.policetocitizen.com": 1,
+    "roster:laurens-911-sc.zuercherportal.com": 1,
+    "roster:legacyweb.randolphcountync.gov": 1,
+    "roster:p2c.clevelandcounty.com": 1,
+    "roster:pasquotank-911-nc.zuercherportal.com": 1,
+    "roster:wakeso.policetocitizen.com": 1,
+    "roster:www.johnstonnc.com": 1,
     "tax.buncombenc.gov": 2,
     "vt.ncsbe.gov": 3
    }
   },
   "result": {
-   "checked": 1,
-   "confirmed": 1
+   "checked": 10,
+   "deferred": 1,
+   "rechecked_after_deferral": 1,
+   "unconfirmed": 10
   },
-  "seconds": 2136,
+  "seconds": 307,
   "selection": {
    "applies": 604,
-   "band_4": 1,
-   "due_ttl": 1,
-   "not_due_retry": 325,
-   "not_due_ttl": 278
+   "band_3": 1,
+   "band_5": 9,
+   "due_retry": 10,
+   "not_due_retry": 315,
+   "not_due_ttl": 279
   },
   "source": null,
   "tier": null
@@ -54,10 +65,10 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 2569590,
+   "bytes": 2570481,
    "file": "000.json",
    "rows": 1614,
-   "sha256": "f4b20445c22f60b352b2351ac2e096b156c54c4cd6c2818121fff379c446e372"
+   "sha256": "61c80cb33de4f91f35cc6c82b1162b14b736d99cb7b2e51ef8f873b82638463f"
   }
  ],
  "signal": "jail_booking",

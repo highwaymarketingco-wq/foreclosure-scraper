@@ -8,27 +8,35 @@
   "unconfirmed": 73,
   "wall": 0
  },
- "generated_at": "2026-12-27T06:54:21Z",
+ "generated_at": "2026-12-27T07:08:47Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-27T06:54:19Z",
+  "at": "2026-12-27T07:08:46Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 2000,
   "per_verifier_rows": null,
   "recheck_only": false,
   "requests": {
-   "errors": {},
+   "errors": {
+    "roster:legacyweb.randolphcountync.gov": 1
+   },
    "requests": {
-    "gis.buncombecounty.org": 889,
+    "gis.buncombecounty.org": 35,
     "gis.charlottenc.gov": 4,
+    "gis.gastoncountync.gov": 17,
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
     "laurenscountygis.org": 3,
     "maps.spartanburgcounty.org": 40,
-    "roster:buncombecountyso.policetocitizen.com": 1,
+    "roster:laurens-911-sc.zuercherportal.com": 1,
+    "roster:legacyweb.randolphcountync.gov": 1,
+    "roster:p2c.clevelandcounty.com": 1,
+    "roster:pasquotank-911-nc.zuercherportal.com": 1,
+    "roster:wakeso.policetocitizen.com": 1,
+    "roster:www.johnstonnc.com": 1,
     "tax.buncombenc.gov": 2,
     "vt.ncsbe.gov": 3
    }
@@ -38,7 +46,7 @@
    "confirmed": 2,
    "stale": 2
   },
-  "seconds": 2136,
+  "seconds": 307,
   "selection": {
    "applies": 11715,
    "band_2": 4,
@@ -65,7 +73,7 @@
    "bytes": 5169971,
    "file": "001.json",
    "rows": 4575,
-   "sha256": "554734921f38deacf36209296c3645cd6c70482ac44340db8ee4c33d06bbbcad"
+   "sha256": "27fe4cbfd303e0be01d8f1d6fd198d8a05ed6a23c911953387640c702d76280b"
   },
   {
    "bucket": 2,
@@ -79,7 +87,7 @@
    "bytes": 5313754,
    "file": "003.json",
    "rows": 4659,
-   "sha256": "6964ca151cda41d561fa9944e29375ce9e7dc746f59a2241faac8532ad9df2e3"
+   "sha256": "2aa543b68e6c666a4dbe8aeb1d0aeb2d2e778f2a42f5d8d754ccb54c2a6131b8"
   }
  ],
  "signal": "code_enforcement",
