@@ -8,12 +8,12 @@
   "unconfirmed": 128,
   "wall": 0
  },
- "generated_at": "2026-12-27T01:41:24Z",
+ "generated_at": "2026-12-27T01:58:10Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-27T01:41:24Z",
+  "at": "2026-12-27T01:58:10Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
@@ -22,19 +22,18 @@
   "requests": {
    "errors": {},
    "requests": {
-    "gis.berkeleycountysc.gov": 3,
-    "gis.buncombecounty.org": 21,
+    "gis.buncombecounty.org": 8,
     "gis.charlottenc.gov": 4,
-    "gis.gastoncountync.gov": 20,
-    "gis.lincolncountync.gov": 28,
-    "gis.nhcgov.com": 14,
-    "gis.rutherfordcountync.gov": 11,
-    "gisweb.hendersoncountync.gov": 18,
-    "laurenscountygis.org": 13,
-    "maps.lex-co.com": 40,
-    "maps.wake.gov": 3,
-    "meckgis.mecklenburgcountync.gov": 15,
-    "roster:cc.southernsoftware.com": 1,
+    "gis.gastoncountync.gov": 6,
+    "gis.lincolncountync.gov": 9,
+    "gis.nhcgov.com": 4,
+    "gis.rutherfordcountync.gov": 7,
+    "gisweb.hendersoncountync.gov": 8,
+    "laurenscountygis.org": 3,
+    "maps.lex-co.com": 16,
+    "maps.spartanburgcounty.org": 205,
+    "maps.wake.gov": 9,
+    "meckgis.mecklenburgcountync.gov": 8,
     "tax.buncombenc.gov": 2,
     "vt.ncsbe.gov": 3
    }
@@ -43,7 +42,7 @@
    "checked": 2,
    "unconfirmed": 2
   },
-  "seconds": 143,
+  "seconds": 533,
   "selection": {
    "applies": 695,
    "band_2": 2,
@@ -63,7 +62,7 @@
    "bytes": 901623,
    "file": "000.json",
    "rows": 697,
-   "sha256": "c55f00a35ba346c9aa804abceac52004c7fc4b685affceb14dbb3e362c5578c1"
+   "sha256": "1d649f83f70620e0c3c07c1826bb9bd41a80629e2224cc151e448f363cc6e81a"
   }
  ],
  "signal": "foreclosure_sale_list",
