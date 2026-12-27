@@ -8,38 +8,49 @@
   "unconfirmed": 409,
   "wall": 0
  },
- "generated_at": "2026-12-27T19:19:44Z",
+ "generated_at": "2026-12-27T20:09:01Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-27T19:19:44Z",
+  "at": "2026-12-27T20:09:01Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
   "per_verifier_rows": null,
   "recheck_only": false,
   "requests": {
-   "errors": {
-    "vt.ncsbe.gov": 1
-   },
+   "errors": {},
    "requests": {
-    "devsvcs.gastonianc.gov": 124,
-    "gis.buncombecounty.org": 8,
+    "gis.buncombecounty.org": 10,
     "gis.charlottenc.gov": 4,
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
     "laurenscountygis.org": 3,
+    "portal-nc.tylertech.cloud": 27,
+    "roster:brunswick-so-nc.zuercherportal.com": 1,
+    "roster:cc.southernsoftware.com": 2,
+    "roster:oconee-so-sc.zuercherportal.com": 1,
+    "roster:www.horrycountysc.gov": 1,
+    "services.nconemap.gov": 500,
     "tax.buncombenc.gov": 2,
-    "vt.ncsbe.gov": 1
+    "vt.ncsbe.gov": 3
    }
   },
-  "result": {},
-  "seconds": 297,
+  "result": {
+   "checked": 6,
+   "confirmed": 5,
+   "unconfirmed": 1
+  },
+  "seconds": 2046,
   "selection": {
    "applies": 610,
+   "band_1": 2,
+   "band_4": 6,
+   "due_ttl": 8,
    "not_due_retry": 324,
-   "not_due_ttl": 286
+   "not_due_ttl": 278,
+   "same_property_queued": 2
   },
   "source": null,
   "tier": null
@@ -50,10 +61,10 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 2588191,
+   "bytes": 2589000,
    "file": "000.json",
    "rows": 1619,
-   "sha256": "b81c6571d63e67e9c6c855606eccf04037db17bbb4950cdfc0de32f9378dbd86"
+   "sha256": "712501625279339b57eeafccedec9f53eabcfc36146da2e1821ee2928b891614"
   }
  ],
  "signal": "jail_booking",

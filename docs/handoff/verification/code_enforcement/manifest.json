@@ -8,46 +8,46 @@
   "unconfirmed": 73,
   "wall": 0
  },
- "generated_at": "2026-12-27T19:19:04Z",
+ "generated_at": "2026-12-27T20:08:20Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-27T19:19:03Z",
+  "at": "2026-12-27T20:08:19Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 2000,
   "per_verifier_rows": null,
   "recheck_only": false,
   "requests": {
-   "errors": {
-    "vt.ncsbe.gov": 1
-   },
+   "errors": {},
    "requests": {
-    "devsvcs.gastonianc.gov": 124,
-    "gis.buncombecounty.org": 8,
+    "gis.buncombecounty.org": 10,
     "gis.charlottenc.gov": 4,
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
     "laurenscountygis.org": 3,
+    "portal-nc.tylertech.cloud": 27,
+    "roster:brunswick-so-nc.zuercherportal.com": 1,
+    "roster:cc.southernsoftware.com": 2,
+    "roster:oconee-so-sc.zuercherportal.com": 1,
+    "roster:www.horrycountysc.gov": 1,
+    "services.nconemap.gov": 500,
     "tax.buncombenc.gov": 2,
-    "vt.ncsbe.gov": 1
+    "vt.ncsbe.gov": 3
    }
   },
   "result": {
-   "checked": 42,
+   "checked": 4,
    "confirmed": 2,
-   "stale": 2,
-   "unconfirmed": 38
+   "stale": 2
   },
-  "seconds": 297,
+  "seconds": 2046,
   "selection": {
    "applies": 11715,
    "band_2": 4,
-   "band_3": 38,
    "due_new": 4,
-   "due_retry": 38,
-   "not_due_retry": 2034,
+   "not_due_retry": 2072,
    "not_due_ttl": 9639
   },
   "source": null,
@@ -69,7 +69,7 @@
    "bytes": 5177863,
    "file": "001.json",
    "rows": 4575,
-   "sha256": "a40b2333650b8e9bf38da16b918b3edd956f613b77e5f1de6dd1b138b2dea995"
+   "sha256": "305cfa80c98eede82f4e586580f0e1f323cbffad7b6c286aff1ea04e84fbaf3c"
   },
   {
    "bucket": 2,
@@ -83,7 +83,7 @@
    "bytes": 5323425,
    "file": "003.json",
    "rows": 4659,
-   "sha256": "d58fd7aef49cccc6c43efabc56ed93739f1b0faa7e6e408f7eca82caf3a0dc95"
+   "sha256": "82ae7a5366dc27ca2e191695454484feb25f68cd187dd936b6742d0f49722ae7"
   }
  ],
  "signal": "code_enforcement",
