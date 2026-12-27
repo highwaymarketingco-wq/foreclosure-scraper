@@ -8,12 +8,12 @@
   "unconfirmed": 54017,
   "wall": 0
  },
- "generated_at": "2026-12-27T12:30:55Z",
+ "generated_at": "2026-12-27T12:42:15Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-27T12:30:41Z",
+  "at": "2026-12-27T12:42:02Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 2000,
@@ -22,8 +22,8 @@
   "requests": {
    "errors": {},
    "requests": {
-    "devsvcs.gastonianc.gov": 33,
-    "gis.buncombecounty.org": 8,
+    "devsvcs.gastonianc.gov": 76,
+    "gis.buncombecounty.org": 9,
     "gis.charlottenc.gov": 4,
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
@@ -37,7 +37,7 @@
    "confirmed": 2,
    "unconfirmed": 2
   },
-  "seconds": 110,
+  "seconds": 197,
   "selection": {
    "applies": 155094,
    "band_2": 4,
@@ -253,7 +253,7 @@
    "bytes": 4622187,
    "file": "028.json",
    "rows": 2400,
-   "sha256": "fa70d6f655f740c8ab1fcb057bdfb52f6b843550ab50ce21e0b109c899ef2cb9"
+   "sha256": "0ab948bf1a1fc1bb69798b4f0eddfe844955f9b4046535349d0edd88994a1c25"
   },
   {
    "bucket": 29,
@@ -421,7 +421,7 @@
    "bytes": 4584208,
    "file": "052.json",
    "rows": 2369,
-   "sha256": "b7f2e18d70880b94b30b251dfa66fd0f32de8823853944a6bafde549242eaecd"
+   "sha256": "7cd2af3cc446cdbe6a0a9c9efc62f151e5eff3af713d88e9d2a1c5bae2d5b047"
   },
   {
    "bucket": 53,
@@ -470,7 +470,7 @@
    "bytes": 4479699,
    "file": "059.json",
    "rows": 2327,
-   "sha256": "3a95248a81290498d9499009701be27990c1cbed094994ceca78593b2851b267"
+   "sha256": "dae8d8394fc2ebffc17ef84ca84841bcffe2a30a3f1db4d37797332ae55ebcb5"
   },
   {
    "bucket": 60,
@@ -491,7 +491,7 @@
    "bytes": 4714050,
    "file": "062.json",
    "rows": 2437,
-   "sha256": "45130e7f9a26c04b114f1c1ae42c53d3e4be3c0ef5dc5a561c3f8c095a0e6953"
+   "sha256": "bce08d1057605d09c5955f8988b78656ef7c01c8922def4577f7300636cebdf4"
   },
   {
    "bucket": 63,
