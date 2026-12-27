@@ -8,12 +8,12 @@
   "unconfirmed": 73,
   "wall": 0
  },
- "generated_at": "2026-12-27T02:41:51Z",
+ "generated_at": "2026-12-27T02:50:48Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-27T02:41:50Z",
+  "at": "2026-12-27T02:50:46Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 2000,
@@ -22,20 +22,19 @@
   "requests": {
    "errors": {},
    "requests": {
-    "gis.berkeleycountysc.gov": 72,
-    "gis.buncombecounty.org": 34,
+    "gis.buncombecounty.org": 11,
     "gis.charlottenc.gov": 4,
-    "gis.gastoncountync.gov": 71,
-    "gis.lincolncountync.gov": 37,
-    "gis.nhcgov.com": 16,
-    "gis.rutherfordcountync.gov": 35,
-    "gisweb.hendersoncountync.gov": 38,
-    "laurenscountygis.org": 22,
-    "maps.lex-co.com": 9,
-    "maps.spartanburgcounty.org": 1012,
-    "maps.wake.gov": 17,
-    "meckgis.mecklenburgcountync.gov": 16,
-    "services1.arcgis.com": 8,
+    "gis.gastoncountync.gov": 3,
+    "gis.lincolncountync.gov": 6,
+    "gis.nhcgov.com": 3,
+    "gis.rutherfordcountync.gov": 4,
+    "gisweb.hendersoncountync.gov": 6,
+    "laurenscountygis.org": 3,
+    "maps.lex-co.com": 5,
+    "maps.spartanburgcounty.org": 15,
+    "maps.wake.gov": 3,
+    "meckgis.mecklenburgcountync.gov": 3,
+    "services1.arcgis.com": 23,
     "tax.buncombenc.gov": 2,
     "vt.ncsbe.gov": 3
    }
@@ -45,7 +44,7 @@
    "confirmed": 2,
    "stale": 2
   },
-  "seconds": 2289,
+  "seconds": 129,
   "selection": {
    "applies": 11715,
    "band_2": 4,
@@ -72,7 +71,7 @@
    "bytes": 5169971,
    "file": "001.json",
    "rows": 4575,
-   "sha256": "7ffe136ca1fdaa0b8b249e2b0f053ae71d202da09279b407174a0180e7bba6b9"
+   "sha256": "6231ae28868f5331fd5066490d5a129a68d720f7548b63394ae5dc3149723c76"
   },
   {
    "bucket": 2,
@@ -86,7 +85,7 @@
    "bytes": 5313754,
    "file": "003.json",
    "rows": 4659,
-   "sha256": "44683081045dae8557a2c9b3de883d5ac1de9fc2496baa37310e1716f6bc9731"
+   "sha256": "403cf698883964aaabbec8bd1e6e4d62fd98bbcf59e88e2130f0a01aad50abe5"
   }
  ],
  "signal": "code_enforcement",
