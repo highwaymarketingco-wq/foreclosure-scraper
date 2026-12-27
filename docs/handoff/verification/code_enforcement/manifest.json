@@ -8,12 +8,12 @@
   "unconfirmed": 73,
   "wall": 0
  },
- "generated_at": "2026-12-27T03:21:13Z",
+ "generated_at": "2026-12-27T03:31:13Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-27T03:21:12Z",
+  "at": "2026-12-27T03:31:11Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 2000,
@@ -22,16 +22,15 @@
   "requests": {
    "errors": {},
    "requests": {
-    "gis.buncombecounty.org": 12,
+    "gis.buncombecounty.org": 8,
     "gis.charlottenc.gov": 4,
-    "gis.gastoncountync.gov": 4,
-    "gis.lincolncountync.gov": 6,
-    "gis.rutherfordcountync.gov": 4,
-    "gisweb.hendersoncountync.gov": 6,
+    "gis.nhcgov.com": 3,
+    "gis.rutherfordcountync.gov": 5,
+    "gisweb.hendersoncountync.gov": 3,
     "laurenscountygis.org": 3,
     "maps.spartanburgcounty.org": 40,
+    "maps.wake.gov": 4,
     "meckgis.mecklenburgcountync.gov": 3,
-    "portal-nc.tylertech.cloud": 29,
     "tax.buncombenc.gov": 2,
     "vt.ncsbe.gov": 3
    }
@@ -41,7 +40,7 @@
    "confirmed": 2,
    "stale": 2
   },
-  "seconds": 132,
+  "seconds": 124,
   "selection": {
    "applies": 11715,
    "band_2": 4,
@@ -68,7 +67,7 @@
    "bytes": 5169971,
    "file": "001.json",
    "rows": 4575,
-   "sha256": "35b2f2d7b71b45960c12df3b752f0e2837a5fceeb17275666a615940f077e1ec"
+   "sha256": "ca939bac808f3cb7443988f50db8851a625f2d377f886776b9e0dc52b92490aa"
   },
   {
    "bucket": 2,
@@ -82,7 +81,7 @@
    "bytes": 5313754,
    "file": "003.json",
    "rows": 4659,
-   "sha256": "9bdbcf82d9189064c12de8d952e4fc8c391ca33bdf30ae573108a6a7d0a47ab3"
+   "sha256": "7d3f970fdef0e8db2d50db76a8ed590833ef03896daa8a76e7f30cf1cab4c1d7"
   }
  ],
  "signal": "code_enforcement",
