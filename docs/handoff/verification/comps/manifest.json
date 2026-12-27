@@ -8,12 +8,12 @@
   "unconfirmed": 54017,
   "wall": 0
  },
- "generated_at": "2026-12-27T23:19:45Z",
+ "generated_at": "2026-12-27T23:33:00Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-27T23:19:21Z",
+  "at": "2026-12-27T23:32:36Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 2000,
@@ -27,16 +27,18 @@
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
     "laurenscountygis.org": 3,
+    "portal-nc.tylertech.cloud": 15,
+    "roster:injail.catawbacountync.gov": 1,
     "tax.buncombenc.gov": 2,
     "vt.ncsbe.gov": 3
    }
   },
   "result": {
    "checked": 4,
-   "confirmed": 3,
-   "unconfirmed": 1
+   "confirmed": 2,
+   "unconfirmed": 2
   },
-  "seconds": 130,
+  "seconds": 149,
   "selection": {
    "applies": 155094,
    "band_2": 4,
@@ -249,10 +251,10 @@
   },
   {
    "bucket": 28,
-   "bytes": 4622161,
+   "bytes": 4622188,
    "file": "028.json",
    "rows": 2400,
-   "sha256": "1d882b8d950f494ec99a020bf8691af5e27baf45a8ead03f52c66ad9ac3771b3"
+   "sha256": "8d32d0cbec7af10fb05331e961b2981d76264fb08e0ac8c5bde97c8070fe3492"
   },
   {
    "bucket": 29,
@@ -420,7 +422,7 @@
    "bytes": 4584208,
    "file": "052.json",
    "rows": 2369,
-   "sha256": "3d61b374622bd2566c659c6949c5c8f357d2263c812c51b335743509551498a1"
+   "sha256": "8051fe2a46a72b3eb66b4d14b772e618105ab98b5651931fb7a667544e24c813"
   },
   {
    "bucket": 53,
@@ -469,7 +471,7 @@
    "bytes": 4479700,
    "file": "059.json",
    "rows": 2327,
-   "sha256": "8441a377ade4b1b78f5b4f621728b8fd33f08bb8c986b3b6f30554ad64a8a11d"
+   "sha256": "ea0fedc7c8200e6cf292a21f375ba88ef4f5c781611a18f6beeb7c32a84b7203"
   },
   {
    "bucket": 60,
@@ -490,7 +492,7 @@
    "bytes": 4714051,
    "file": "062.json",
    "rows": 2437,
-   "sha256": "446196db1c8ec95b4088930198d62ea201ab89cd527660e52d66c96dd14dbef8"
+   "sha256": "82df086d6bcabcde82fcc31872c0ab38d106d8137446eb43233de80555ef9d9c"
   },
   {
    "bucket": 63,
