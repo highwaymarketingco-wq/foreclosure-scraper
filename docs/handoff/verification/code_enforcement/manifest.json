@@ -8,12 +8,12 @@
   "unconfirmed": 71,
   "wall": 0
  },
- "generated_at": "2026-12-28T15:40:08Z",
+ "generated_at": "2026-12-28T15:50:13Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-28T15:40:06Z",
+  "at": "2026-12-28T15:50:12Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 2000,
@@ -36,7 +36,7 @@
    "confirmed": 2,
    "stale": 2
   },
-  "seconds": 72,
+  "seconds": 69,
   "selection": {
    "applies": 11715,
    "band_2": 4,
@@ -63,7 +63,7 @@
    "bytes": 5217594,
    "file": "001.json",
    "rows": 4575,
-   "sha256": "9fbeae0dadd978680c03ae24d1774a3bbebb20981226b38b9dd16cd28bb6b674"
+   "sha256": "7a2f248ef3f418738c75d6b436c0b6e7954ecc0146c9c042eb90bac2765c6d5d"
   },
   {
    "bucket": 2,
@@ -77,7 +77,7 @@
    "bytes": 5368389,
    "file": "003.json",
    "rows": 4659,
-   "sha256": "731b3d24ea3777464cf2a822e6fcaa5520aa10d7f9a2290d7213faf02c142205"
+   "sha256": "a3e4cae384f4e8a034548500215cb7b717dad42fc024cb1802e2418f76dd303a"
   }
  ],
  "signal": "code_enforcement",
