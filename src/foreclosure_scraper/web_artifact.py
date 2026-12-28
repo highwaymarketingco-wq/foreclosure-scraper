@@ -2220,6 +2220,7 @@ RAW_KEEP = {
     # unrelated to this scraper, fixed here rather than left for a future "why is
     # landed_by empty on every landed row" investigation.
     "landed_by": "*",
+    "landed_enrich": "*",   # scripts/enrich_landed.py: per-step result or "unknown: reason" on pull-landed rows
     # 2026-12-22 case-type mislabel fix: "criminal case" / "minor party" (SC Public
     # Index relabel) -- held out of lead views and both scores (distress_score._collect,
     # enrichment_equity.enrich_equity). Must survive publish for the lead-view filter to
