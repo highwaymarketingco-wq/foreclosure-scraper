@@ -8,12 +8,12 @@
   "unconfirmed": 1359,
   "wall": 0
  },
- "generated_at": "2026-12-28T16:30:58Z",
+ "generated_at": "2026-12-28T16:45:10Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-28T16:30:49Z",
+  "at": "2026-12-28T16:44:58Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 2000,
@@ -21,7 +21,7 @@
   "recheck_only": false,
   "requests": {
    "errors": {
-    "roster:legacyweb.randolphcountync.gov": 1
+    "roster:buncombecountyso.policetocitizen.com": 1
    },
    "requests": {
     "gis.buncombecounty.org": 8,
@@ -29,11 +29,30 @@
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
     "laurenscountygis.org": 3,
-    "roster:cc.southernsoftware.com": 1,
+    "roster:anderson-so-sc.zuercherportal.com": 1,
+    "roster:apps.pittcountync.gov": 1,
+    "roster:bookings.darlingtonsheriff.org": 1,
+    "roster:brunswick-so-nc.zuercherportal.com": 1,
+    "roster:buncombecountyso.policetocitizen.com": 1,
+    "roster:cc.southernsoftware.com": 5,
+    "roster:cherokee-so-sc.zuercherportal.com": 1,
+    "roster:cumberlandsheriffnc.gov": 1,
     "roster:forsythsheriffnc.policetocitizen.com": 1,
-    "roster:legacyweb.randolphcountync.gov": 1,
-    "roster:p2c.lincolnsheriff.org": 1,
+    "roster:guilfordcountysheriff.policetocitizen.com": 1,
+    "roster:hoke-so-nc.zuercherportal.com": 1,
+    "roster:inmate.lancastercountysc.net": 1,
+    "roster:kershaw-so-sc.zuercherportal.com": 1,
+    "roster:mecksheriffweb.mecklenburgcountync.gov": 1,
+    "roster:oconee-so-sc.zuercherportal.com": 1,
+    "roster:onlineservices.cabarruscounty.us": 1,
+    "roster:p2c.iredellcountync.gov": 1,
+    "roster:p2c.nhcgov.com": 1,
+    "roster:pasquotank-911-nc.zuercherportal.com": 2,
     "roster:pickens-so-sc.zuercherportal.com": 1,
+    "roster:tepsweb.cityofgastonia.com": 1,
+    "roster:union-so-sc.zuercherportal.com": 1,
+    "roster:wakeso.policetocitizen.com": 1,
+    "roster:www.johnstonnc.com": 1,
     "tax.buncombenc.gov": 2,
     "vt.ncsbe.gov": 3
    }
@@ -42,7 +61,7 @@
    "checked": 2,
    "unconfirmed": 2
   },
-  "seconds": 84,
+  "seconds": 350,
   "selection": {
    "applies": 141375,
    "band_0": 1,
@@ -77,7 +96,7 @@
    "bytes": 4311385,
    "file": "002.json",
    "rows": 4467,
-   "sha256": "7d2c5a6ef8f5e106c1ab33400fefe2801df9f43df7bcbdd82e76982cc838d4ae"
+   "sha256": "71f1cd29ebd83a0abd38c2d00bf29ef6c082612229ec788f4ccd6071d88c342b"
   },
   {
    "bucket": 3,
