@@ -8,42 +8,34 @@
   "unconfirmed": 1359,
   "wall": 0
  },
- "generated_at": "2026-12-28T15:11:50Z",
+ "generated_at": "2026-12-28T15:20:56Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-28T15:11:40Z",
+  "at": "2026-12-28T15:20:47Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 2000,
   "per_verifier_rows": null,
   "recheck_only": false,
   "requests": {
-   "errors": {
-    "vt.ncsbe.gov": 1
-   },
+   "errors": {},
    "requests": {
     "gis.buncombecounty.org": 8,
     "gis.charlottenc.gov": 4,
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
     "laurenscountygis.org": 3,
-    "roster:cc.southernsoftware.com": 2,
-    "roster:cumberlandsheriffnc.gov": 1,
-    "roster:forsythsheriffnc.policetocitizen.com": 1,
-    "roster:mecksheriffweb.mecklenburgcountync.gov": 1,
-    "roster:oconee-so-sc.zuercherportal.com": 1,
-    "roster:www2.dconc.gov": 1,
     "tax.buncombenc.gov": 2,
-    "vt.ncsbe.gov": 1
+    "vt.ncsbe.gov": 3
    }
   },
   "result": {
    "checked": 2,
    "unconfirmed": 2
   },
-  "seconds": 141,
+  "seconds": 71,
   "selection": {
    "applies": 141375,
    "band_0": 1,
@@ -75,10 +67,10 @@
   },
   {
    "bucket": 2,
-   "bytes": 4311363,
+   "bytes": 4311385,
    "file": "002.json",
    "rows": 4467,
-   "sha256": "ccfd8095c9066d4b5ecefaa9155e1f737383981cf12cc919c191224049cf3ce6"
+   "sha256": "4afdebaadfb6091c74294219db01ca7ceec4e4979a4d2a5cee99d01c7cc3c893"
   },
   {
    "bucket": 3,
