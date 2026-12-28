@@ -8,12 +8,12 @@
   "unconfirmed": 54017,
   "wall": 0
  },
- "generated_at": "2026-12-28T00:08:29Z",
+ "generated_at": "2026-12-28T00:16:57Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-28T00:08:13Z",
+  "at": "2026-12-28T00:16:38Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 2000,
@@ -27,6 +27,8 @@
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
     "laurenscountygis.org": 3,
+    "portal-nc.tylertech.cloud": 12,
+    "roster:lexingtonsheriffsc.policetocitizen.com": 1,
     "tax.buncombenc.gov": 2,
     "vt.ncsbe.gov": 3
    }
@@ -36,7 +38,7 @@
    "confirmed": 3,
    "unconfirmed": 1
   },
-  "seconds": 99,
+  "seconds": 88,
   "selection": {
    "applies": 155094,
    "band_2": 4,
@@ -249,10 +251,10 @@
   },
   {
    "bucket": 28,
-   "bytes": 4622159,
+   "bytes": 4622157,
    "file": "028.json",
    "rows": 2400,
-   "sha256": "f8c7a2e237bcbf681af0c589d47bf443f58641bd5b544f9fcb63a7708c40bcac"
+   "sha256": "5fcfb763ca46ff56e7d965d9e0803f4d9c0d93ba51a9eccd07cc73ad7fefbb28"
   },
   {
    "bucket": 29,
@@ -420,7 +422,7 @@
    "bytes": 4584208,
    "file": "052.json",
    "rows": 2369,
-   "sha256": "e530b09989c7f372167d3bdf39db11d552c437e35a784d37643d12338ec40e3d"
+   "sha256": "a2c4bbd21098f45a7aa0014a2c1c1b5d06c11889c55147de13a04c82e90ea1bf"
   },
   {
    "bucket": 53,
@@ -469,7 +471,7 @@
    "bytes": 4479700,
    "file": "059.json",
    "rows": 2327,
-   "sha256": "9d0cc5cfa27e1f59affc54c402d1c7f2d9af535d22ce281bc831b6ba65f7a58e"
+   "sha256": "c8c2ff57d13bd1ef9dac62d0b2d982ca27e1dc992e37ffbda65c66401f9144d8"
   },
   {
    "bucket": 60,
@@ -490,7 +492,7 @@
    "bytes": 4714051,
    "file": "062.json",
    "rows": 2437,
-   "sha256": "61fee8fa2614d5583bb7114e72fc794e06bf210861630a63cf0c9d5ebcd8205d"
+   "sha256": "c8ee9732fa5f6afa349fabaa72bfedef2ec84c729ed980405ff27e55f02e0076"
   },
   {
    "bucket": 63,
