@@ -8,12 +8,12 @@
   "unconfirmed": 411,
   "wall": 0
  },
- "generated_at": "2026-12-28T15:50:51Z",
+ "generated_at": "2026-12-28T16:01:20Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-28T15:50:50Z",
+  "at": "2026-12-28T16:01:20Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
@@ -27,16 +27,26 @@
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
     "laurenscountygis.org": 3,
+    "portal-nc.tylertech.cloud": 17,
+    "roster:brunswick-so-nc.zuercherportal.com": 1,
+    "roster:forsythsheriffnc.policetocitizen.com": 1,
+    "roster:pasquotank-911-nc.zuercherportal.com": 1,
+    "roster:pender-so-nc.zuercherportal.com": 1,
     "tax.buncombenc.gov": 2,
     "vt.ncsbe.gov": 3
    }
   },
-  "result": {},
-  "seconds": 69,
+  "result": {
+   "checked": 4,
+   "confirmed": 4
+  },
+  "seconds": 83,
   "selection": {
    "applies": 612,
+   "band_4": 4,
+   "due_ttl": 4,
    "not_due_retry": 326,
-   "not_due_ttl": 286
+   "not_due_ttl": 282
   },
   "source": null,
   "tier": null
@@ -47,10 +57,10 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 2602566,
+   "bytes": 2603006,
    "file": "000.json",
    "rows": 1626,
-   "sha256": "fe0529414a8867ced8b43dd75b3a2cf95ff3368d3475af1d0d0b83a6a7646bbf"
+   "sha256": "b73630956000250634f5ea6d63e61350de87eb025857327d3b3f8df0f5bc46b5"
   }
  ],
  "signal": "jail_booking",
