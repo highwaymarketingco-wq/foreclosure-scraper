@@ -3,17 +3,17 @@
  "counts": {
   "confirmed": 1168,
   "refuted": 3,
-  "rows": 2867,
+  "rows": 2901,
   "stale": 299,
-  "unconfirmed": 1397,
+  "unconfirmed": 1431,
   "wall": 0
  },
- "generated_at": "2026-12-28T23:23:03Z",
+ "generated_at": "2026-12-28T23:58:58Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-28T23:23:03Z",
+  "at": "2026-12-28T23:58:58Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
@@ -22,35 +22,52 @@
   "requests": {
    "errors": {},
    "requests": {
-    "gis.buncombecounty.org": 12,
+    "devsvcs.gastonianc.gov": 52,
+    "gis.buncombecounty.org": 8,
     "gis.charlottenc.gov": 4,
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
     "laurenscountygis.org": 3,
+    "portal-nc.tylertech.cloud": 385,
+    "registerofdeeds.buncombenc.gov": 118,
+    "roster:brunswick-so-nc.zuercherportal.com": 1,
+    "roster:cc.southernsoftware.com": 2,
+    "roster:dcn.leecountync.gov": 1,
+    "roster:forsythsheriffnc.policetocitizen.com": 1,
+    "roster:laurens-911-sc.zuercherportal.com": 1,
+    "roster:p2c.iredellcountync.gov": 1,
+    "roster:webapps.moorecountync.gov": 1,
     "tax.buncombenc.gov": 2,
     "vt.ncsbe.gov": 3
    }
   },
-  "result": {},
-  "seconds": 105,
+  "result": {
+   "checked": 84,
+   "unconfirmed": 84
+  },
+  "seconds": 837,
   "selection": {
-   "applies": 2632,
-   "not_due_retry": 1164,
+   "applies": 2666,
+   "band_2": 34,
+   "band_5": 50,
+   "due_new": 34,
+   "due_retry": 50,
+   "not_due_retry": 1114,
    "not_due_ttl": 1468
   },
   "source": null,
   "tier": null
  },
- "rows": 2867,
+ "rows": 2901,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 3786008,
+   "bytes": 3838357,
    "file": "000.json",
-   "rows": 2867,
-   "sha256": "6dcd35907e4591bc2c267642a6d9e24ef42ba86c9267c22278f9510d84d29d26"
+   "rows": 2901,
+   "sha256": "7a273c2d62f14ea7f2ef9110cbce744ee586b187661175259a413592d67b9008"
   }
  ],
  "signal": "probate_heir",

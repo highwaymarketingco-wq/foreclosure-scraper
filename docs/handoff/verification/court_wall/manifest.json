@@ -3,17 +3,17 @@
  "counts": {
   "confirmed": 0,
   "refuted": 0,
-  "rows": 16401,
+  "rows": 16778,
   "stale": 0,
   "unconfirmed": 0,
-  "wall": 16401
+  "wall": 16778
  },
- "generated_at": "2026-12-28T23:22:20Z",
+ "generated_at": "2026-12-28T23:58:32Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-28T23:22:18Z",
+  "at": "2026-12-28T23:58:31Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
@@ -22,41 +22,56 @@
   "requests": {
    "errors": {},
    "requests": {
-    "gis.buncombecounty.org": 12,
+    "devsvcs.gastonianc.gov": 52,
+    "gis.buncombecounty.org": 8,
     "gis.charlottenc.gov": 4,
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
     "laurenscountygis.org": 3,
+    "portal-nc.tylertech.cloud": 385,
+    "registerofdeeds.buncombenc.gov": 118,
+    "roster:brunswick-so-nc.zuercherportal.com": 1,
+    "roster:cc.southernsoftware.com": 2,
+    "roster:dcn.leecountync.gov": 1,
+    "roster:forsythsheriffnc.policetocitizen.com": 1,
+    "roster:laurens-911-sc.zuercherportal.com": 1,
+    "roster:p2c.iredellcountync.gov": 1,
+    "roster:webapps.moorecountync.gov": 1,
     "tax.buncombenc.gov": 2,
     "vt.ncsbe.gov": 3
    }
   },
-  "result": {},
-  "seconds": 105,
+  "result": {
+   "checked": 377,
+   "wall": 377
+  },
+  "seconds": 837,
   "selection": {
-   "applies": 9938,
-   "not_due_ttl": 9938
+   "applies": 10317,
+   "band_2": 377,
+   "due_new": 377,
+   "not_due_ttl": 9940
   },
   "source": null,
   "tier": null
  },
- "rows": 16401,
+ "rows": 16778,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 6091320,
+   "bytes": 6233281,
    "file": "000.json",
-   "rows": 8073,
-   "sha256": "bab59f960c1a98828769d60360b62cb708b49d41bfe0922b28fcc4d3ff6deac6"
+   "rows": 8261,
+   "sha256": "b1833afb0cbb2fd748beaf9ee6f0c06ccd5611d6ada66272059b13e785e15f56"
   },
   {
    "bucket": 1,
-   "bytes": 6280337,
+   "bytes": 6422714,
    "file": "001.json",
-   "rows": 8328,
-   "sha256": "05f81a1c4621f508df4bbad1cfa6718556ea5e44da63c285d5f7d4a763d851e5"
+   "rows": 8517,
+   "sha256": "3ce27244cb51bf948d0d1b071ffc3d24e3ef858f3a7613a66045286563990b2e"
   }
  ],
  "signal": "court_wall",
