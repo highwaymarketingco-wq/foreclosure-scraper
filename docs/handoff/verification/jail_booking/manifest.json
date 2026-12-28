@@ -8,12 +8,12 @@
   "unconfirmed": 411,
   "wall": 0
  },
- "generated_at": "2026-12-28T08:14:58Z",
+ "generated_at": "2026-12-28T08:29:22Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-28T08:14:58Z",
+  "at": "2026-12-28T08:29:22Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
@@ -22,28 +22,21 @@
   "requests": {
    "errors": {},
    "requests": {
-    "devsvcs.gastonianc.gov": 279,
+    "devsvcs.gastonianc.gov": 113,
     "gis.buncombecounty.org": 8,
-    "gis.charlottenc.gov": 4,
+    "gis.charlottenc.gov": 24,
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
     "laurenscountygis.org": 3,
-    "portal-nc.tylertech.cloud": 16,
-    "roster:oconee-so-sc.zuercherportal.com": 1,
     "tax.buncombenc.gov": 2,
     "vt.ncsbe.gov": 3
    }
   },
-  "result": {
-   "checked": 2,
-   "unconfirmed": 2
-  },
-  "seconds": 601,
+  "result": {},
+  "seconds": 275,
   "selection": {
    "applies": 612,
-   "band_2": 2,
-   "due_new": 2,
-   "not_due_retry": 323,
+   "not_due_retry": 325,
    "not_due_ttl": 287
   },
   "source": null,
