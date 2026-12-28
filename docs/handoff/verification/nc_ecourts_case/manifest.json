@@ -8,50 +8,43 @@
   "unconfirmed": 263,
   "wall": 0
  },
- "generated_at": "2026-12-28T14:51:05Z",
+ "generated_at": "2026-12-28T15:01:31Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-28T14:51:02Z",
+  "at": "2026-12-28T15:01:29Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 2000,
   "per_verifier_rows": null,
   "recheck_only": false,
   "requests": {
-   "errors": {
-    "roster:legacyweb.randolphcountync.gov": 1
-   },
+   "errors": {},
    "requests": {
-    "gis.buncombecounty.org": 8,
-    "gis.charlottenc.gov": 4,
+    "gis.buncombecounty.org": 11,
+    "gis.charlottenc.gov": 10,
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
     "laurenscountygis.org": 3,
-    "portal-nc.tylertech.cloud": 2,
-    "roster:anderson-so-sc.zuercherportal.com": 1,
-    "roster:cherokee-so-sc.zuercherportal.com": 1,
-    "roster:kershaw-so-sc.zuercherportal.com": 1,
-    "roster:laurens-911-sc.zuercherportal.com": 1,
-    "roster:legacyweb.randolphcountync.gov": 1,
-    "roster:oconee-so-sc.zuercherportal.com": 1,
-    "roster:p2c.clevelandcounty.com": 1,
-    "tax.buncombenc.gov": 2,
-    "vt.ncsbe.gov": 3
+    "portal-nc.tylertech.cloud": 18
    }
   },
   "result": {
-   "checked": 9,
-   "unconfirmed": 9
+   "checked": 48,
+   "confirmed": 46,
+   "stale": 1,
+   "unconfirmed": 1
   },
-  "seconds": 69,
+  "seconds": 98,
   "selection": {
    "applies": 49118,
-   "band_5": 9,
-   "due_retry": 9,
-   "not_due_retry": 258,
-   "not_due_ttl": 48851
+   "band_4": 46,
+   "band_5": 2,
+   "due_retry": 1,
+   "due_ttl": 47,
+   "not_due_retry": 266,
+   "not_due_ttl": 48804
   },
   "source": null,
   "tier": null
@@ -62,59 +55,59 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 7991060,
+   "bytes": 7991399,
    "file": "000.json",
    "rows": 6174,
-   "sha256": "c93732eb020891960654ba67b83185fac3e27d102e8b7ccdc1741b3308860c47"
+   "sha256": "529c91180e4edbafffaa11fa3b3f2f55554726bd8ceae117ab50c351ba68587d"
   },
   {
    "bucket": 1,
-   "bytes": 7797218,
+   "bytes": 7798009,
    "file": "001.json",
    "rows": 6016,
-   "sha256": "0101a071abfebdb0357125a9c3597c4c974a9d1c46e70429aa3bd1fe7a3708e5"
+   "sha256": "89b94823cd8e21aa363591986ecdff78ec5c277869888bd4864c52e07ba9c098"
   },
   {
    "bucket": 2,
-   "bytes": 7948253,
+   "bytes": 7948705,
    "file": "002.json",
    "rows": 6144,
-   "sha256": "abdb8005d1673931bceaf5ffe6d11b98cf7d112c7670cb049f5495ab6810ccb0"
+   "sha256": "8616e3cebc1caee073087bcfcc783cbfb6db80a2d2cfae0da59bced688ba445d"
   },
   {
    "bucket": 3,
-   "bytes": 7811043,
+   "bytes": 7811721,
    "file": "003.json",
    "rows": 6034,
-   "sha256": "425a70386e8dc471865bf1c69edc66b01d8d6a8a88ced5ea6d3cd2fe1d567489"
+   "sha256": "7130b2b688594a3096ef1a347068406cf9717fb528fd967c67c5538446d6871b"
   },
   {
    "bucket": 4,
-   "bytes": 7927065,
+   "bytes": 7927630,
    "file": "004.json",
    "rows": 6125,
-   "sha256": "b601e8e44c2952d7a3a8622a4014a3c064b4e459558180898b738ad157d59b9e"
+   "sha256": "3a70c7e9f25d25365fa7410f4196b17540e5de8b37a88c5f2e5b86cf892e5de1"
   },
   {
    "bucket": 5,
-   "bytes": 8077486,
+   "bytes": 8078386,
    "file": "005.json",
    "rows": 6229,
-   "sha256": "07a37dc51531c927019f0ad010d9f417db9f0492577eeef5be638ba6d66f0c02"
+   "sha256": "9af9f75c30b5351b314e54a15016306ccac83e625c6ce71789f4011e2eb67b0c"
   },
   {
    "bucket": 6,
-   "bytes": 8030439,
+   "bytes": 8031343,
    "file": "006.json",
    "rows": 6196,
-   "sha256": "20e51670c8455b06613ae7e04bce9f6dcfac051bb3fabf5440e0134264d2622c"
+   "sha256": "6cb6d9565520052398e9a071e07ace66519e46404e6d314032084495172048c9"
   },
   {
    "bucket": 7,
-   "bytes": 8042098,
+   "bytes": 8042891,
    "file": "007.json",
    "rows": 6212,
-   "sha256": "9de1198fdd1e063a5379c82b9afa067cbc0d1e44a9c4b53b191b4f36e1090a79"
+   "sha256": "0f784c653e1a3a008d2f4a463957c337533e4585e9b79bb66437d99db112daa9"
   }
  ],
  "signal": "nc_ecourts_case",
