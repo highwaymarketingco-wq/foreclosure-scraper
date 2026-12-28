@@ -47,6 +47,7 @@ import structlog
 
 from . import tax_calendar as _cal
 from .models import Listing
+from .sc_current_year import as_of, split_years
 from .tax_binding import (
     VERIFIED_SOURCE, _EXTRA_TAX_BLOCKS, drop_derived_tax, scrub_unbound_tax, usable_id,
 )
@@ -556,8 +557,12 @@ def tax_year_status(raw: dict, state: Optional[str], county: Optional[str],
         late_years = [y for y in (_cal.levy_year(v) for v in to.get("delinquent_years") or []) if y]
         n = to.get("years_delinquent")
         n = int(n) if isinstance(n, int) and not isinstance(n, bool) and n > 0 else len(late_years)
-        pending = [y for y in (_cal.levy_year(v) for v in to.get("not_yet_late_years") or [])
-                   if y is not None and not late(y)]
+        later = []
+        if (state or "").strip().upper() == "SC":   # never a year that was not late when read
+            late_years, later = split_years(late_years, as_of(to.get("checked_at"), today))
+            n = max(0, n - len(later))
+        pending = sorted({y for y in [*(_cal.levy_year(v) for v in to.get("not_yet_late_years") or []),
+                                      *later] if y is not None and not late(y)})
         return {"basis": "verified", "unpaid_bill_years": n + len(pending), "years_delinquent": n,
                 "delinquent_years": late_years, "not_yet_late_years": pending}
     years = unpaid_levy_years(raw)

@@ -59,6 +59,7 @@ from typing import Any, Iterable, Optional
 
 from . import parcel_alias
 from .models import _normalize_parcel
+from .sc_current_year import clean_stored_owed, drop_stored_owed
 from .verification.core import address_key, address_relation
 
 #: block name -> the fields that name the parcel (or roll account) its bill is for, checked
@@ -805,6 +806,10 @@ def restore_verified_tax(listings: Iterable[Any], now=None) -> dict:
              "notes_cleared": 0}
     for li in listings:
         raw = _raw(li)
+        # an earlier run's balance that was only a bill not yet late (SC) goes first
+        if raw and clean_stored_owed(raw.get("tax_owed"))[0] == "gone":
+            drop_stored_owed(raw)
+            stats["current_bill_only_removed"] = stats.get("current_bill_only_removed", 0) + 1
         rec = decisive_tax_record(raw, now) if raw else None
         if rec is None:
             if raw.pop("tax_county_check", None) is not None:   # an expired check says nothing now
