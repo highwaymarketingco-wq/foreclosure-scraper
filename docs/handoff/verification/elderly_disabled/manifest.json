@@ -8,12 +8,12 @@
   "unconfirmed": 1359,
   "wall": 0
  },
- "generated_at": "2026-12-28T01:46:21Z",
+ "generated_at": "2026-12-28T01:55:24Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-28T01:46:08Z",
+  "at": "2026-12-28T01:55:12Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 2000,
@@ -27,15 +27,6 @@
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
     "laurenscountygis.org": 3,
-    "roster:": 1,
-    "roster:anderson-so-sc.zuercherportal.com": 1,
-    "roster:buncombecountyso.policetocitizen.com": 1,
-    "roster:cc.southernsoftware.com": 2,
-    "roster:forsythsheriffnc.policetocitizen.com": 1,
-    "roster:guilfordcountysheriff.policetocitizen.com": 1,
-    "roster:pickens-so-sc.zuercherportal.com": 1,
-    "roster:www.fcso.org": 1,
-    "roster:www.gcsheriff.org": 1,
     "tax.buncombenc.gov": 2,
     "vt.ncsbe.gov": 3
    }
@@ -44,7 +35,7 @@
    "checked": 2,
    "unconfirmed": 2
   },
-  "seconds": 123,
+  "seconds": 70,
   "selection": {
    "applies": 141375,
    "band_0": 1,
@@ -79,7 +70,7 @@
    "bytes": 4311385,
    "file": "002.json",
    "rows": 4467,
-   "sha256": "d5a50eb03ece2e5957e7965ce578a3b01a9ee51d0cc31f0f12a5fe00252eeebe"
+   "sha256": "844293337dd1e57492171ffdaa2aa0125dc818cdef91dd7ea8bf42e8b6bb06a2"
   },
   {
    "bucket": 3,
