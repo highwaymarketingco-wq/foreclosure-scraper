@@ -10,6 +10,10 @@ LOGFILE=logs/unattended_sc_divorce.log
 EXPIRE_EPOCH=$(date -j -f "%Y-%m-%d %H:%M:%S" "2027-01-24 10:00:00" "+%s")
 
 mkdir -p logs
+# Off switch (2026-12-28): every pass dropped all patches as key collisions, and it was
+# restarted after being stopped. Remove the file to turn the loop back on.
+STOPFILE=logs/unattended_sc_divorce.stop
+[ -f "$STOPFILE" ] && { echo "$(date) stop file present, not starting" >> "$LOGFILE"; exit 0; }
 
 if [ -f "$LOCKFILE" ]; then
     oldpid=$(cat "$LOCKFILE" 2>/dev/null)
@@ -25,6 +29,7 @@ fail_count=0
 round=0
 
 while true; do
+    [ -f "$STOPFILE" ] && { echo "$(date) stop file present, stopping" >> "$LOGFILE"; break; }
     now_epoch=$(date "+%s")
     if [ "$now_epoch" -ge "$EXPIRE_EPOCH" ]; then
         echo "$(date) reached expiry, stopping" >> "$LOGFILE"
