@@ -8,44 +8,47 @@
   "unconfirmed": 128,
   "wall": 0
  },
- "generated_at": "2026-12-28T16:21:29Z",
+ "generated_at": "2026-12-28T16:30:59Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-28T16:21:29Z",
+  "at": "2026-12-28T16:30:59Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
   "per_verifier_rows": null,
   "recheck_only": false,
   "requests": {
-   "errors": {},
+   "errors": {
+    "roster:legacyweb.randolphcountync.gov": 1
+   },
    "requests": {
     "gis.buncombecounty.org": 8,
     "gis.charlottenc.gov": 4,
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
     "laurenscountygis.org": 3,
+    "roster:cc.southernsoftware.com": 1,
+    "roster:forsythsheriffnc.policetocitizen.com": 1,
+    "roster:legacyweb.randolphcountync.gov": 1,
+    "roster:p2c.lincolnsheriff.org": 1,
+    "roster:pickens-so-sc.zuercherportal.com": 1,
     "tax.buncombenc.gov": 2,
     "vt.ncsbe.gov": 3
    }
   },
   "result": {
-   "checked": 109,
-   "unconfirmed": 109
+   "checked": 2,
+   "unconfirmed": 2
   },
-  "seconds": 73,
+  "seconds": 84,
   "selection": {
    "applies": 695,
    "band_2": 2,
-   "band_3": 6,
-   "band_5": 102,
    "due_new": 2,
-   "due_retry": 108,
-   "not_due_retry": 136,
-   "not_due_ttl": 449,
-   "same_property_queued": 1
+   "not_due_retry": 244,
+   "not_due_ttl": 449
   },
   "source": null,
   "tier": null
@@ -59,7 +62,7 @@
    "bytes": 912644,
    "file": "000.json",
    "rows": 697,
-   "sha256": "dd6e4df00a0076a4ee702eb5427949313fc4d6a3debce2a8c7755ad048a6c351"
+   "sha256": "07e6ab5f8722b5121ea48834717fb81b027dbd6ee97c312a5a840acc621b1d0d"
   }
  ],
  "signal": "foreclosure_sale_list",

@@ -8,25 +8,32 @@
   "unconfirmed": 54034,
   "wall": 0
  },
- "generated_at": "2026-12-28T16:21:12Z",
+ "generated_at": "2026-12-28T16:30:42Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-28T16:20:58Z",
+  "at": "2026-12-28T16:30:28Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 2000,
   "per_verifier_rows": null,
   "recheck_only": false,
   "requests": {
-   "errors": {},
+   "errors": {
+    "roster:legacyweb.randolphcountync.gov": 1
+   },
    "requests": {
     "gis.buncombecounty.org": 8,
     "gis.charlottenc.gov": 4,
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
     "laurenscountygis.org": 3,
+    "roster:cc.southernsoftware.com": 1,
+    "roster:forsythsheriffnc.policetocitizen.com": 1,
+    "roster:legacyweb.randolphcountync.gov": 1,
+    "roster:p2c.lincolnsheriff.org": 1,
+    "roster:pickens-so-sc.zuercherportal.com": 1,
     "tax.buncombenc.gov": 2,
     "vt.ncsbe.gov": 3
    }
@@ -36,7 +43,7 @@
    "confirmed": 3,
    "unconfirmed": 1
   },
-  "seconds": 73,
+  "seconds": 84,
   "selection": {
    "applies": 155391,
    "band_2": 4,
@@ -252,7 +259,7 @@
    "bytes": 4622149,
    "file": "028.json",
    "rows": 2400,
-   "sha256": "ee588186bd2cdb101632cd2885c020abb6aab09f74c152e73b8a1064e269fb4b"
+   "sha256": "7468aa8a9c3e003025de4cb5b604a064467077f63167b892ccc9dc11ff19480e"
   },
   {
    "bucket": 29,
@@ -420,7 +427,7 @@
    "bytes": 4584209,
    "file": "052.json",
    "rows": 2369,
-   "sha256": "cedcf788b4a2284ac681b7cf3204fa89d18661d4704de14d56c468c65b176870"
+   "sha256": "cee1f18fe05a375da2c82bcab4147afaa2a56a1a767f6ee700663786aeef3c96"
   },
   {
    "bucket": 53,
@@ -469,7 +476,7 @@
    "bytes": 4479700,
    "file": "059.json",
    "rows": 2327,
-   "sha256": "e4159fd57fc4e537134a72b0ba55107bb98448f8863bf65eb69445f0ebfb9ad0"
+   "sha256": "9dc0b9e0ccee2af55039fbb9cb494a0724ab91d87a32f9c5e3a62cb302adeb88"
   },
   {
    "bucket": 60,
@@ -490,7 +497,7 @@
    "bytes": 4714051,
    "file": "062.json",
    "rows": 2437,
-   "sha256": "6e399baee3ec4ebb630d758eeb00d18a9ae1b85be56000c922b99724274f1b33"
+   "sha256": "3a0386b5cefcf0b916efc8e2b49d20d45ce4d3cdb101570e1014ccc533debdb8"
   },
   {
    "bucket": 63,

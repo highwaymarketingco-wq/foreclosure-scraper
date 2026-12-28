@@ -8,35 +8,49 @@
   "unconfirmed": 411,
   "wall": 0
  },
- "generated_at": "2026-12-28T16:21:34Z",
+ "generated_at": "2026-12-28T16:31:04Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-28T16:21:34Z",
+  "at": "2026-12-28T16:31:04Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
   "per_verifier_rows": null,
   "recheck_only": false,
   "requests": {
-   "errors": {},
+   "errors": {
+    "roster:legacyweb.randolphcountync.gov": 1
+   },
    "requests": {
     "gis.buncombecounty.org": 8,
     "gis.charlottenc.gov": 4,
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
     "laurenscountygis.org": 3,
+    "roster:cc.southernsoftware.com": 1,
+    "roster:forsythsheriffnc.policetocitizen.com": 1,
+    "roster:legacyweb.randolphcountync.gov": 1,
+    "roster:p2c.lincolnsheriff.org": 1,
+    "roster:pickens-so-sc.zuercherportal.com": 1,
     "tax.buncombenc.gov": 2,
     "vt.ncsbe.gov": 3
    }
   },
-  "result": {},
-  "seconds": 73,
+  "result": {
+   "checked": 5,
+   "unconfirmed": 5
+  },
+  "seconds": 84,
   "selection": {
    "applies": 612,
-   "not_due_retry": 326,
-   "not_due_ttl": 286
+   "band_3": 3,
+   "band_5": 3,
+   "due_retry": 6,
+   "not_due_retry": 320,
+   "not_due_ttl": 286,
+   "same_property_queued": 1
   },
   "source": null,
   "tier": null
@@ -47,10 +61,10 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 2603006,
+   "bytes": 2603121,
    "file": "000.json",
    "rows": 1626,
-   "sha256": "b73630956000250634f5ea6d63e61350de87eb025857327d3b3f8df0f5bc46b5"
+   "sha256": "4c334feed730b2125de83c1e2134fc87f5004bf1985474fc43ac7d9c6f8936eb"
   }
  ],
  "signal": "jail_booking",
