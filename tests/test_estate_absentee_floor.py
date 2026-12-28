@@ -292,3 +292,12 @@ def test_the_heirs_name_stays_otherwise(v):
     ds = stack(row("TESTOWNER HEIRS", parcel=GROUP, heir_estate=dict(HEIR), verification=v),
                row("TESTOWNER HEIRS", parcel=GROUP))
     assert ds["estate_proof"] == ["county_heir_roll", "owner_name"] and floored(ds), ds
+
+
+def test_a_company_or_church_name_is_not_proof_of_a_death():
+    from foreclosure_scraper.distress_score import _name_proves_estate
+    for name in ("HEIR PROPERTIES LLC", "JOINT HEIRS MINISTRIES INC", "ESTATE OF MIND LLC",
+                 "HEIRS OF GRACE CHURCH"):
+        assert not _name_proves_estate(name), name
+    for name in ("ESTATE OF JOHN DOE", "DOE JOHN HEIRS", "DOE JANE DECEASED"):
+        assert _name_proves_estate(name), name

@@ -1853,9 +1853,9 @@ def _name_proves_estate(owner_name: Optional[str]) -> bool:
     """"heirs", "estate of" or "deceased" in the owner name (the roll's "(HRS)", "EST OF" and
     "DECD" forms included). A bare ESTATE, a life estate, "et al" / "et ux" are not proof."""
     name = _NOT_DEATH_WORDING_RE.sub(" ", str(owner_name or ""))
-    if owner_names_a_death(name):
-        return True
-    return not _is_entity_name(name) and bool(set(_roll_markers(name)) - {"ESTATE"})
+    if _is_entity_name(name):
+        return False                  # "HEIR PROPERTIES LLC", a church: nobody has died
+    return owner_names_a_death(name) or bool(set(_roll_markers(name)) - {"ESTATE"})
 
 
 def _case_proves_estate(li: Listing, drop) -> bool:
