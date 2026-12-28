@@ -8,49 +8,48 @@
   "unconfirmed": 128,
   "wall": 0
  },
- "generated_at": "2026-12-28T01:37:35Z",
+ "generated_at": "2026-12-28T01:46:22Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-28T01:37:32Z",
+  "at": "2026-12-28T01:46:21Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
   "per_verifier_rows": null,
   "recheck_only": false,
   "requests": {
-   "errors": {
-    "vt.ncsbe.gov": 1
-   },
+   "errors": {},
    "requests": {
     "gis.buncombecounty.org": 8,
     "gis.charlottenc.gov": 4,
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
     "laurenscountygis.org": 3,
-    "roster:cc.southernsoftware.com": 1,
-    "roster:mecksheriffweb.mecklenburgcountync.gov": 1,
-    "roster:p2c.lincolnsheriff.org": 1,
-    "roster:pasquotank-911-nc.zuercherportal.com": 1,
-    "roster:wakeso.policetocitizen.com": 1,
+    "roster:": 1,
+    "roster:anderson-so-sc.zuercherportal.com": 1,
+    "roster:buncombecountyso.policetocitizen.com": 1,
+    "roster:cc.southernsoftware.com": 2,
+    "roster:forsythsheriffnc.policetocitizen.com": 1,
+    "roster:guilfordcountysheriff.policetocitizen.com": 1,
+    "roster:pickens-so-sc.zuercherportal.com": 1,
+    "roster:www.fcso.org": 1,
+    "roster:www.gcsheriff.org": 1,
     "tax.buncombenc.gov": 2,
-    "vt.ncsbe.gov": 1
+    "vt.ncsbe.gov": 3
    }
   },
   "result": {
-   "checked": 5,
-   "unconfirmed": 5
+   "checked": 2,
+   "unconfirmed": 2
   },
-  "seconds": 91,
+  "seconds": 123,
   "selection": {
    "applies": 695,
    "band_2": 2,
-   "band_3": 2,
-   "band_5": 1,
    "due_new": 2,
-   "due_retry": 3,
-   "not_due_retry": 241,
+   "not_due_retry": 244,
    "not_due_ttl": 449
   },
   "source": null,
@@ -65,7 +64,7 @@
    "bytes": 901623,
    "file": "000.json",
    "rows": 697,
-   "sha256": "699ef1ae74f311e0bbf260858c1dcb28166f58a8dbfc0d632a7b1927f078910f"
+   "sha256": "c5cf1b5bad7c57f954c1a731850a51c0f600b9ad261c7189742c506d916010b7"
   }
  ],
  "signal": "foreclosure_sale_list",
