@@ -238,3 +238,57 @@ def test_life_estate_wording_in_the_roll_block_is_not_proof(oor):
 def test_heirs_beside_a_life_estate_is_still_roll_proof():
     ds = stack(row(heir_estate={"owner_of_record": "ALPHA HEIRS (LIFE EST)", "match": "heirs"}))
     assert ds["estate_proof"] == ["county_heir_roll"] and floored(ds), ds
+
+
+# --- an ended roll claim is not revived by "HEIRS" in an owner name ---------------------------
+
+GROUP = "2370-11-2222"         # long enough for the scorer to group sibling rows on it
+
+
+@pytest.mark.parametrize("answer", ["refuted", "stale"])
+@pytest.mark.parametrize("claim", [
+    dict(heir_estate=dict(HEIR)),
+    dict(source="counties_nc.nc_heir_estate_parcels", listing_type="estate_lead"),
+    dict(source="counties_sc.sc_heir_estate_parcel_cache", listing_type="estate_lead"),
+])
+def test_an_ended_roll_claim_takes_the_heirs_name_with_it(answer, claim):
+    v = verdict(("estate_lead",), answer)
+    li = row("TESTOWNER HEIRS", verification=v, **claim)
+    assert D.estate_proof(li, {"estate_lead"}) == set()
+    ds = stack(li)
+    assert "estate_proof" not in ds and not_floored(ds) and ds["tier"] == "COLD", ds
+
+
+@pytest.mark.parametrize("sibling_first", [False, True])
+def test_an_ended_roll_claim_covers_the_sibling_row_name(sibling_first):
+    rows = [heir_row(parcel=GROUP, verification=verdict(("estate_lead",))),
+            row("TESTOWNER HEIRS", parcel=GROUP)]
+    ds = stack(*(rows[::-1] if sibling_first else rows))
+    assert rows[1].raw["distress_stack"] == ds                 # one parcel group
+    assert "estate_proof" not in ds and not_floored(ds) and ds["tier"] == "COLD", ds
+
+
+def test_an_ended_roll_claim_leaves_another_parcel_alone():
+    other = row("TESTOWNER HEIRS", parcel="9990-11-2222")
+    stack(heir_row(parcel=GROUP, verification=verdict(("estate_lead",))), other)
+    assert floored(other.raw["distress_stack"])
+
+
+def test_a_probate_case_survives_an_ended_roll_claim():
+    case = row("TESTOWNER HEIRS", street="0 TEST ST", mail=OUT, parcel=GROUP,
+               probate={"decedent": "Alpha Testowner", "es_case_number": "2026ES0000001"})
+    roll = row("TESTOWNER HEIRS", street="0 TEST ST", mail=OUT, parcel=GROUP, heir_estate=dict(HEIR),
+               verification=verdict(("estate_lead",)))
+    ds = stack(roll, case)
+    assert ds["estate_proof"] == ["probate_case"] and ds["tier"] == "WARM", ds
+
+
+@pytest.mark.parametrize("v", [
+    verdict(("probate_deed",)),
+    verdict(("estate_lead",), expires="2026-12-01"),
+    verdict(("estate_lead",), answer="confirmed"),
+])
+def test_the_heirs_name_stays_otherwise(v):
+    ds = stack(row("TESTOWNER HEIRS", parcel=GROUP, heir_estate=dict(HEIR), verification=v),
+               row("TESTOWNER HEIRS", parcel=GROUP))
+    assert ds["estate_proof"] == ["county_heir_roll", "owner_name"] and floored(ds), ds

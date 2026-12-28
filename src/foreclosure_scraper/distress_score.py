@@ -1356,7 +1356,7 @@ class _Collected:
     """Everything one listing contributes to its parcel group."""
     __slots__ = ("signals", "stale", "events", "stay", "big_old", "two_year", "tax_standing", "tax_arrears", "held",
                  "year_gated", "years_unknown", "recheck", "life_estate", "name_matched", "methods",
-                 "estate_proof")
+                 "estate_proof", "roll_claim_ended")
 
     def __init__(self) -> None:
         self.signals: list[tuple[str, str, int, str]] = []    # (name, category, weight, evidence)
@@ -1375,6 +1375,7 @@ class _Collected:
         self.name_matched: set[str] = set()                    # signals this row supports by a name match only
         self.methods: set[str] = set()                         # how that name match was made
         self.estate_proof: set[str] = set()                    # estate_proof(): the absentee-estate floor
+        self.roll_claim_ended: bool = False                    # roll_claim_ended(): for the whole group
 
 
 def _stay_block(r: dict, today: date) -> Optional[dict]:
@@ -1801,6 +1802,7 @@ def _collect(li: Listing, prior_price: Optional[float], today: date) -> _Collect
         c.held.append(RELATIONSHIP_HELD_NO_PROPERTY)
     _mark_name_matches(li, r, c)
     c.estate_proof = estate_proof(li, drop)
+    c.roll_claim_ended = roll_claim_ended(li, drop)
     return c
 
 
@@ -1877,11 +1879,20 @@ def _case_proves_estate(li: Listing, drop) -> bool:
                for t, srcs in records)
 
 
+def roll_claim_ended(li: Listing, drop=()) -> bool:
+    """A current county verdict ended this row's heir-roll claim (estate_lead in `drop` on a row
+    that carries that claim). "HEIRS" in an owner name is the same claim, so it stops being proof
+    too, on every row of the parcel group."""
+    return ("estate_lead" in set(drop or ())
+            and (county_roll_death(li) or any("sc_heir_estate_parcel_cache" in p for p in _slugs(li))))
+
+
 def estate_proof(li: Listing, drop=()) -> set[str]:
     """The solid proof of an estate property on this row (owner, 2026-12-28), empty when none:
     'county_heir_roll', 'probate_case', 'owner_name'. Narrower than death_or_estate_fact: a bare
     life-event tag, a deed keyword, a life estate and a bare word ESTATE in a name do not count.
-    A verdict that drops estate_lead takes the county heir roll with it."""
+    A verdict that drops estate_lead takes the county heir roll with it, and the owner name
+    (roll_claim_ended); a probate case stays."""
     raw = li.raw if isinstance(li.raw, dict) else {}
     out: set[str] = set()
     he = raw.get("heir_estate")
@@ -1895,7 +1906,7 @@ def estate_proof(li: Listing, drop=()) -> set[str]:
         out.add("county_heir_roll")
     if _case_proves_estate(li, drop):
         out.add("probate_case")
-    if _name_proves_estate(li.owner_name):
+    if _name_proves_estate(li.owner_name) and not roll_claim_ended(li, drop):
         out.add("owner_name")
     return out
 
@@ -2770,6 +2781,7 @@ def _score_group(active: list[Listing], prior_prices: dict, today: date) -> dict
     record_matched: set[str] = set()
     methods: set[str] = set()
     proof: set[str] = set()
+    roll_ended = False
     tax_standing: Optional[tuple] = None
     tax_arrears: Optional[float] = None
     for li in active:
@@ -2783,6 +2795,7 @@ def _score_group(active: list[Listing], prior_prices: dict, today: date) -> dict
         name_matched |= col.name_matched
         methods |= col.methods
         proof |= col.estate_proof
+        roll_ended = roll_ended or col.roll_claim_ended
         record_matched |= {x[0] for x in (*col.signals, *col.year_gated)} - col.name_matched
         # the parcel's late-year count is the largest any of its tax rows shows
         if col.tax_standing and (col.tax_standing[1] or 0) > ((tax_standing or (None, 0))[1] or 0):
@@ -2794,6 +2807,8 @@ def _score_group(active: list[Listing], prior_prices: dict, today: date) -> dict
         big_old = big_old or col.big_old
         two_year = two_year or col.two_year
 
+    if roll_ended:                       # a sibling's owner name repeats the ended roll claim
+        proof.discard("owner_name")
     names = {n for n, _c, _w, _e in sigs}
     # SCOPE GUARD for the year rule (docs/DPA_LEAD_RULES.md 1.2): it gates only a parcel whose
     # sole reason is a plain tax balance. Beside a death or estate fact, or any foreclosure
