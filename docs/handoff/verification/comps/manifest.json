@@ -8,12 +8,12 @@
   "unconfirmed": 54034,
   "wall": 0
  },
- "generated_at": "2026-12-28T05:00:12Z",
+ "generated_at": "2026-12-28T05:15:25Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-28T04:59:57Z",
+  "at": "2026-12-28T05:15:10Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 2000,
@@ -23,11 +23,12 @@
    "errors": {},
    "requests": {
     "gis.buncombecounty.org": 8,
-    "gis.charlottenc.gov": 4,
+    "gis.charlottenc.gov": 14,
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
     "laurenscountygis.org": 3,
     "portal-nc.tylertech.cloud": 2,
+    "roster:lexingtonsheriffsc.policetocitizen.com": 1,
     "tax.buncombenc.gov": 2,
     "vt.ncsbe.gov": 3
    }
@@ -37,7 +38,7 @@
    "confirmed": 3,
    "unconfirmed": 1
   },
-  "seconds": 65,
+  "seconds": 75,
   "selection": {
    "applies": 155391,
    "band_2": 4,
@@ -253,7 +254,7 @@
    "bytes": 4622151,
    "file": "028.json",
    "rows": 2400,
-   "sha256": "065fae8beb81cd921d910f3220cb0584b98a38277d93ab346e2125d7bab09bc1"
+   "sha256": "9951a27f76bbe14e4accad5ebabd304aa6f51c39dba7249494eafe0a1670cdfa"
   },
   {
    "bucket": 29,
@@ -421,7 +422,7 @@
    "bytes": 4584209,
    "file": "052.json",
    "rows": 2369,
-   "sha256": "f358d9e841ecac94a10d4a834a1031c317ead5b12f6be960b847b287dcbe361d"
+   "sha256": "4da66bf3f1ab1b4beaad57779fad51347c5c326f4ae367e759110c436c3ea27e"
   },
   {
    "bucket": 53,
@@ -470,7 +471,7 @@
    "bytes": 4479700,
    "file": "059.json",
    "rows": 2327,
-   "sha256": "9aeb2be2893c10ea1c89882eb6b9c5e3c2a032602f34aa92945b21b1340c9d55"
+   "sha256": "e1f71862e26b2f4f50fdd09b6b23812d74cee0fe8e44391e9eeaf8f2c25b1613"
   },
   {
    "bucket": 60,
@@ -491,7 +492,7 @@
    "bytes": 4714051,
    "file": "062.json",
    "rows": 2437,
-   "sha256": "1fe29732df766aafc48b674cde559d6a5b109e36a21e930e16608502047d8f31"
+   "sha256": "1e99a228c303323a98e21254bfbc6378b3b2bcfeb704d180000b858143815b84"
   },
   {
    "bucket": 63,
