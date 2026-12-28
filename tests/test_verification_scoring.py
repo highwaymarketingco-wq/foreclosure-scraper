@@ -13,6 +13,13 @@ from foreclosure_scraper.models import Listing, ListingType
 from foreclosure_scraper.verification import core
 from foreclosure_scraper.verification.verifiers import tax_lien_buncombe as tlb
 
+@pytest.fixture(autouse=True)
+def _before_unknown_years_hold(monkeypatch):
+    """These rows carry a bare tax balance to stand for "a tax signal"; the 2026-12-27 hold on
+    unestablished years is tested in test_owner_rules_2026_12_27.py."""
+    monkeypatch.setenv("TAX_UNKNOWN_YEARS_HOLD", "0")
+
+
 TODAY = date(2026, 10, 5)
 
 

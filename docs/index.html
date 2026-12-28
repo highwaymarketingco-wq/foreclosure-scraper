@@ -234,6 +234,16 @@
     </select>
   </div>
   <div class="filter-group">
+    <label>Board category</label>
+    <select id="filter-board-category">
+      <option value="">Lead views</option>
+      <option value="all">All categories</option>
+      <option value="bank_owned">Bank-owned</option>
+      <option value="listed_for_sale">Listed for sale</option>
+      <option value="registry_lien">Registry liens</option>
+    </select>
+  </div>
+  <div class="filter-group">
     <label>Strategy</label>
     <select id="filter-strategy">
       <option value="">All strategies</option>
@@ -548,7 +558,7 @@
 </footer>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<script src="dashboard.js?v=20261224"></script>
+<script src="dashboard.js?v=20261227"></script>
 <script>
   // Theme toggle wiring (kept separate from dashboard.js so data/render logic stays untouched)
   (function () {

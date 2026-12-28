@@ -20,6 +20,8 @@ import re
 from typing import Iterable
 
 from .models import Listing
+from .value_basis import ARV, reader_basis
+from .valuation.grading import equity_pct_for_ranking
 
 NEGATIVE_KEYWORDS = (
     "fire damage", "burned", "smoke damage", "water damage", "flood",
@@ -56,6 +58,13 @@ def _flag_keywords(text: str) -> list[str]:
     return out
 
 
+def _evidenced(li: Listing, eq: dict) -> bool:
+    """The evidenced flag of the payoff this row's lane is priced on."""
+    if reader_basis(li) != ARV and "payoff_estimate_as_is" in eq:
+        return eq.get("evidenced_as_is") is True
+    return eq.get("evidenced") is True
+
+
 def _flag_one(li: Listing) -> list[str]:
     flags: list[str] = list(li.raw.get("flags", []) if isinstance(li.raw, dict) else [])
 
@@ -72,11 +81,12 @@ def _flag_one(li: Listing) -> list[str]:
     # and are still in raw['flags'] are dropped, so a stale `high_equity` cannot survive.
     flags = [f for f in flags if f not in _EQUITY_FLAGS]
     eq = li.raw.get("equity") if isinstance(li.raw, dict) else None
-    pct = eq.get("pct") if isinstance(eq, dict) else None
+    pct, _ = equity_pct_for_ranking(eq, reader_basis(li), calc=(li.raw or {}).get("calc"),
+                                    assessed=li.assessed_value)
     if isinstance(pct, (int, float)):
-        if eq.get("is_underwater") or pct <= 0:
+        if pct <= 0:
             flags.append("negative_equity")
-        elif pct >= 0.50 and eq.get("evidenced") is True:
+        elif pct >= 0.50 and _evidenced(li, eq):
             flags.append("high_equity")
         elif pct < 0.20:
             flags.append("low_equity")

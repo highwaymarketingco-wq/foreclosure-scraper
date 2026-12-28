@@ -27,6 +27,13 @@ from foreclosure_scraper.models import Listing, ListingType, PropertyKind
 from foreclosure_scraper.verification import core
 from foreclosure_scraper.verification.verifiers import tax_lien_buncombe as tlb
 
+@pytest.fixture(autouse=True)
+def _before_unknown_years_hold(monkeypatch):
+    """These rows carry a bare tax balance to stand for "a tax signal"; the 2026-12-27 hold on
+    unestablished years is tested in test_owner_rules_2026_12_27.py."""
+    monkeypatch.setenv("TAX_UNKNOWN_YEARS_HOLD", "0")
+
+
 TODAY = date(2026, 10, 7)
 _NOW = datetime(2026, 10, 7)
 
@@ -51,7 +58,7 @@ def _roll(owed, *, source="counties_nc.rutherford_tax", label="judgment", vacant
         {"value": owed, "source": label, "label": "Delinquent property tax owed",
          "confidence": "high", "is_actual_debt": True},
         "owner_mailing": {"mailing": "259 TEST RD RUTHERFORDTON", "absentee": True},
-        "calc": {"arv_expected": arv},
+        "calc": {"arv_expected": arv, "as_is_value": arv},
     }
     if vacant:
         raw["vacant_lot"] = {"land_use": "VACANT", "source": "parcel_cache_landuse"}
@@ -80,11 +87,12 @@ def _tail(li):
 
 
 # ---- the old behaviour, pinned so the fix is visible --------------------------------------------
-def test_the_checkpoint_shape_is_evidenced_equity_on_a_tax_bill():
+def test_the_checkpoint_shape_is_a_tax_bill_labelled_judgment_and_is_not_evidence():
     li = _roll(1770.17)
     assert li.raw["amount_owed"]["source"] == "judgment"
     assert li.raw["equity"]["payoff_source"] == "amount_owed:judgment"
-    assert li.raw["equity"]["evidenced"] is True
+    assert li.raw["equity"]["evidenced"] is False          # any label (2026-12-27)
+    assert li.raw["equity"]["payoff_is_tax_balance"] is True
 
 
 # ---- the tail: promote relabels, equity stops reading it as a mortgage, the row is WARM -------

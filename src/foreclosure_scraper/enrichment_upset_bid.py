@@ -8,11 +8,9 @@ NC upset-bid mechanics:
 
 In practice we only know the sale_date, not the report-of-sale filing
 date. The conservative operational model that NC foreclosure investors
-use is **14 calendar days from sale_date** (assumes ~4 days for the
-report to be filed, leaving 10 days from filing). Some sales — where
-the trustee files the report same-day — have a tighter 10-11 day
-window from sale; some — where the report is filed late — have up to
-15. 14 is the standard honest estimate when you only know sale_date.
+use is the statutory 10 days, counted from the sale date (state_law.
+NC_UPSET_PERIOD_DAYS). Where the report of sale is filed later, or an upset bid restarts the
+period, the true close is later; the block says its basis so it is read as an estimate.
 
 This is one of the highest-leverage foreclosure plays — the property
 is already under court oversight, the sale price is public, and the
@@ -67,15 +65,15 @@ import structlog
 
 from .distress_score import sale_date_is_event
 from .models import TERMINAL_AUCTION_STATUSES, Listing
+from .state_law import NC_UPSET_PERIOD_DAYS
 
 log = structlog.get_logger()
 
 
-# NCGS §45-21.27 strict reading: 10 days from filing of report of sale.
-# Combined with §45-21.26's 5-day filing deadline, the practical window
-# from the actual sale date is up to 15 days. We use 14 as the operational
-# threshold investors typically work with.
-UPSET_BID_WINDOW_DAYS = 14
+# NCGS §45-21.27: 10 days from filing of the report of sale (state_law). The row carries only the
+# sale date, so sale + 10 is the EARLIEST the first window can close; §45-21.26 allows 5 days to
+# file the report. A published close date always wins over this estimate.
+UPSET_BID_WINDOW_DAYS = NC_UPSET_PERIOD_DAYS
 
 # DPA audit 2026-12-22: a label, never an override. A published upset-bid block
 # (raw.upset_bid["source"] == "published", e.g. zacchaeus.py / law_firms.hutchens / national.
@@ -224,6 +222,7 @@ def enrich_upset_bid(listings: list[Listing], now: datetime | None = None) -> di
                 "days_since_sale": days_since_sale,
                 "sale_occurred_on_iso": sd.isoformat(),
                 "statute": "NCGS §45-21.27",
+                "deadline_basis": "estimated from the sale date; runs from the report of sale",
                 "confidence": _confidence_for(li),
                 "source_signal": li.source,
                 "as_of": as_of,

@@ -20,10 +20,17 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+
 from foreclosure_scraper.distress_score import _signals_for, evidence_of, score_board
 from foreclosure_scraper.models import Listing, ListingType
 
 NOPE = Path("/nonexistent/listings.json")   # score_board must never read the real board
+
+
+@pytest.fixture(autouse=True)
+def _before_unknown_years_hold(monkeypatch):
+    monkeypatch.setenv("TAX_UNKNOWN_YEARS_HOLD", "0")
 
 
 def _lead(raw, lt=ListingType.DISTRESSED, source="counties_generic.test", owner_name=None):
@@ -103,18 +110,14 @@ def test_vacant_lot_stacks_with_a_financial_signal_to_form_stack_two():
 # ---------------------------------------------------------------------------
 # life_estate
 # ---------------------------------------------------------------------------
-def test_life_estate_scores_as_a_life_event_signal():
+def test_life_estate_adds_no_points_and_is_a_caution():
+    """Rule 82 (2026-12-27): it was an 8-point signal; now a caution on the row."""
     li = _lead({"life_events": ["life_estate"]})
-    assert ("life_estate", "LIFE_EVENT", 8) in _signals_for(li)
-
-
-def test_life_estate_evidence_is_inferred_not_record():
-    li = _lead({"life_events": ["life_estate"]})
+    assert "life_estate" not in _names(li)
     score_board([li], previous_path=NOPE)
     ds = li.raw["distress_stack"]
-    assert "life_estate" in ds["signals"]
-    assert evidence_of(ds, "life_estate") == "inferred"
-    assert ds.get("evidence", {}).get("life_estate") == "inferred"
+    assert "life_estate" not in ds["signals"] and "LIFE_EVENT" not in ds["categories"]
+    assert any(c.startswith("life estate") for c in ds["cautions"])
 
 
 def test_other_life_events_tokens_do_not_score_life_estate():
@@ -131,30 +134,3 @@ def test_legacy_int_shape_life_events_does_not_crash_or_score():
     credit it cannot actually verify from a bare count."""
     li = _lead({"life_events": 3})
     assert "life_estate" not in _names(li)
-
-
-def test_life_estate_alone_is_too_weak_for_the_absentee_warm_route():
-    """Weight 8, the same bucket as senior_exemption -- an attribute, not an event; F16's
-    non_attribute gate must block the absentee WARM route on this signal alone."""
-    li = _lead({"life_events": ["life_estate"],
-                "owner_mailing": {"mailing": "1 Elsewhere Rd", "absentee": True}})
-    score_board([li], previous_path=NOPE)
-    ds = li.raw["distress_stack"]
-    assert ds["stack"] == 1
-    assert ds["non_attribute"] is False
-    assert ds["tier"] == "COLD"
-
-
-def test_life_estate_stacks_with_a_financial_signal_to_form_stack_two():
-    li = _lead({"life_events": ["life_estate"],
-                "amount_owed": {"value": 9000, "source": "judgment", "is_actual_debt": True}},
-               lt=ListingType.TAX_LIEN)
-    score_board([li], previous_path=NOPE)
-    ds = li.raw["distress_stack"]
-    assert ds["stack"] == 2
-    assert {"LIFE_EVENT", "FINANCIAL"} <= set(ds["categories"])
-    # the group's strong (record-linked) category is FINANCIAL (recorded_debt); life_estate's
-    # own evidence is 'inferred', which is NOT in _WEAK_EVIDENCE, so it still counts toward the
-    # stack directly -- unlike a name_joined/name_only signal, which would need 2 strong
-    # categories already present before it could lengthen the stack.
-    assert ds.get("record_linked", True) is True

@@ -253,7 +253,9 @@ def render(row: dict, blk: dict, shared: int, meta: dict) -> str:
         h.append("</table>")
     if blk.get("lane") in ("A", "B", "D", "E") and blk.get("tier") in ("A", "B", "C"):
         title = "Call opener" if blk.get("tier") in ("A", "B") else "Opener (for the letter, or if they call back)"
-        h.append(f"<h2>{title}</h2><div class='say'>{esc(DL.say_this(row, blk))}</div>")
+        opener = DL.say_this(row, blk)      # empty while openers are off (outreach_gate)
+        if opener:
+            h.append(f"<h2>{title}</h2><div class='say'>{esc(opener)}</div>")
         h.append(f"<h2>Before dialing or writing</h2><div>{esc(DL.before_dialing(row, blk, shared))}</div>")
     if blk.get("unmet"):
         h.append("<h2>Not yet met</h2><ul>" + "".join(f"<li>{esc(w)}</li>" for w in CR.unmet_words(blk["unmet"])) + "</ul>")

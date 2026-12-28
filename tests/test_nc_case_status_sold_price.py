@@ -232,4 +232,4 @@ def test_enrich_handles_empty_sold_pool():
 def test_upset_bid_deadline_is_iso_date():
     sd = datetime(2026, 5, 1)
     out = _status_from_sale_date(sd, datetime(2026, 5, 8))
-    assert out["upset_bid_deadline"] == "2026-05-15"
+    assert out["upset_bid_deadline"] == "2026-05-11"

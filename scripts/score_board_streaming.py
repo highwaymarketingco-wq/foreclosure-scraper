@@ -40,6 +40,11 @@ LIMITS, counted in the output:
 
     python scripts/score_board_streaming.py --sample-rows 5000            # dry run on a sample
     python scripts/score_board_streaming.py --sample-rows 5000 --apply    # write the sample
+
+--refresh-equity recomputes raw['equity'] before scoring, as the pipeline does (needed after a
+change to the equity engine); it requires --by-id. A dry run opens the database read-only.
+--docs-dir names the docs/ directory the database was imported from, when this checkout is not it.
+--restore UNDO.jsonl puts an undo file back (dry run unless --apply), by row id and dedupe_key.
 """
 from __future__ import annotations
 
@@ -51,6 +56,7 @@ import random
 import re
 import resource
 import shutil
+import sqlite3
 import sys
 import time
 from collections import Counter, defaultdict
@@ -65,6 +71,7 @@ from foreclosure_scraper.dedupe import _norm_addr  # noqa: E402
 from foreclosure_scraper.enrichment_board_quality import _stale_reason  # noqa: E402
 from foreclosure_scraper.distress_score import _PARCEL_JUNK, ScoreBoardError, _mls_fields, score_board  # noqa: E402
 from foreclosure_scraper.models import Listing, ListingType, PropertyKind  # noqa: E402
+from foreclosure_scraper.enrichment_equity import enrich_equity  # noqa: E402
 from foreclosure_scraper.tax_binding import restore_verified_tax  # noqa: E402
 from foreclosure_scraper.verification.apply import apply_verification  # noqa: E402
 from foreclosure_scraper.verification.core import row_keys  # noqa: E402
@@ -248,12 +255,62 @@ def route_writes(by_key: dict, per_key, in_batch, c, *, by_id: bool = False):
     return patches, id_patches, undo
 
 
-def check_ids(id_patches: dict) -> Counter:
+def open_board(write: bool):
+    """The board database; read-only (no pragma, no schema statement) unless `write`."""
+    if write:
+        return board_db.connect()
+    return sqlite3.connect(f"file:{board_db.db_path()}?mode=ro", uri=True)
+
+
+def refresh_equity(lis, c: Counter) -> dict:
+    """Run enrich_equity row by row. {id(listing): (raw update, old values)} for changed blocks."""
+    out = {}
+    for li in lis:
+        old = copy.deepcopy(li.raw.get("equity"))
+        try:
+            enrich_equity([li])
+        except Exception:  # noqa: BLE001 - counted; the stored block stays
+            c["equity refresh failed: stored block kept"] += 1
+            if old is not None:
+                li.raw["equity"] = old
+            continue
+        new = li.raw.get("equity")
+        if new != old:
+            out[id(li)] = ({"equity": board_db.DELETE_RAW_FIELD if new is None else new}, {"equity": old})
+    return out
+
+
+def restore(path: str, docs: Path, apply: bool) -> int:
+    """Put an undo file's old values back, by row id, refusing a row whose dedupe_key differs.
+    The first line for an id is its value before the run."""
+    first: dict = {}
+    for line in open(path):
+        u = json.loads(line)
+        if u["id"] not in first:
+            first[u["id"]] = u
+        else:
+            first[u["id"]]["raw"] = {**u["raw"], **first[u["id"]]["raw"]}
+    patches = {lid: {"_expect_key": u["key"],
+                     "raw": {k: board_db.DELETE_RAW_FIELD if v is None else v for k, v in u["raw"].items()}}
+               for lid, u in first.items()}
+    conn = open_board(False)
+    print("rows in the undo file:", len(patches), "| checked:", dict(check_ids(patches, conn)))
+    conn.close()
+    if not apply:
+        print("DRY RUN: nothing written.")
+        return 0
+    with board_lock(docs.parent, owner="score_board_streaming restore", wait=1800, poll=10):
+        res = patch_rows_by_id(patches, {"score_board_streaming_restore": f"{len(patches)} ids"}, docs_dir=docs)
+    print("restored:", {k: res.get(k) for k in ("applied", "stale", "not_found")})
+    return 0
+
+
+def check_ids(id_patches: dict, conn=None) -> Counter:
     """What patch_rows_by_id would find for these ids, read-only: the row is there and still has
     the key it was read under (ok), the id is gone (not found), or the key changed (stale)."""
-    from foreclosure_scraper import board_db
     out = Counter()
-    conn = board_db.connect()
+    own = conn is None
+    conn = conn or open_board(False)
     try:
         for lid, p in id_patches.items():
             row = conn.execute("SELECT dedupe_key FROM listings WHERE id=?", (lid,)).fetchone()
@@ -264,7 +321,8 @@ def check_ids(id_patches: dict) -> Counter:
             else:
                 out["ok"] += 1
     finally:
-        conn.close()
+        if own:
+            conn.close()
     return out
 
 
@@ -448,7 +506,16 @@ def main(argv=None) -> int:
     ap.add_argument("--include-source", action="append", default=[],
                     help="score a source that is left out by default (" + ", ".join(DEFAULT_EXCLUDED_SOURCES) + "); repeatable")
     ap.add_argument("--hold-ids", default="", help="JSON list of row ids to leave out, each with the other rows on its parcel")
+    ap.add_argument("--refresh-equity", action="store_true", help="recompute raw['equity'] before scoring (needs --by-id)")
+    ap.add_argument("--docs-dir", default="", help="the docs/ directory the board database was imported from")
+    ap.add_argument("--restore", default="", help="put back the old values in this undo file (dry run unless --apply)")
     args = ap.parse_args(argv)
+    docs = Path(args.docs_dir).resolve() if args.docs_dir else REPO / "docs"
+    if args.restore:
+        return restore(args.restore, docs, args.apply)
+    if args.refresh_equity and not args.by_id:
+        print("REFUSED: --refresh-equity needs --by-id (every row checked against the key it was read under).")
+        return 2
     # The ledger is named explicitly, never found relative to the scorer's own code: on
     # 2026-12-23 a run from a git worktree read that worktree's 2-day-old copy and gave 713
     # rows back a tax signal their paid verdicts had removed.
@@ -463,7 +530,10 @@ def main(argv=None) -> int:
         return 2
     today = date.fromisoformat(args.as_of) if args.as_of else date.today()
     t0 = time.time()
-    conn = board_db.connect()
+    if args.apply and not board_db.routes(docs):
+        print(f"REFUSED: the board database is not the one imported from {docs}; pass --docs-dir.")
+        return 2
+    conn = open_board(args.apply)
     if not args.no_verification:
         n_led, led_at = ledger_newest(ledger_dir_)
         board_at = board_newest_verdict(conn)
@@ -549,6 +619,7 @@ def main(argv=None) -> int:
             c["rows a verdict was attached to"] += int(v.get("rows") or 0)
         # before the scorer, as main.py does: the county's own answer decides the row's tax debt
         tax_changes = restore_county_tax(lis, c)
+        equity_changes = refresh_equity(lis, c) if args.refresh_equity else {}
         try:
             score_board(lis, previous_path=Path("/nonexistent/previous.json"), today=today, suspicious_keys=suspicious, leave_scored_sources=())
         except ScoreBoardError as exc:
@@ -630,6 +701,10 @@ def main(argv=None) -> int:
             tax_upd, tax_old = tax_changes.get(id(li), ({}, {}))
             if tax_upd:
                 c["rows whose tax fields changed from the county check"] += 1
+            if id(li) in equity_changes:      # a data fix: written even where the score is held
+                eq_upd, eq_old = equity_changes[id(li)]
+                c["rows whose equity block changed"] += 1
+                tax_upd, tax_old = {**tax_upd, **eq_upd}, {**tax_old, **eq_old}
             if new_ds is None and old_ds is not None:
                 if tax_upd:
                     by_key[key_of[lid]].append((tax_upd, tax_old, lid))
@@ -674,16 +749,16 @@ def main(argv=None) -> int:
                 for u in undo:
                     fh.write(json.dumps(u, default=str) + "\n")
             try:
-                with board_lock(REPO, owner="score_board_streaming", wait=1800, poll=10):
+                with board_lock(docs.parent, owner="score_board_streaming", wait=1800, poll=10):
                     res = patch_existing_rows(patches, {"score_board_streaming": f"{len(patches)} keys"},
-                                              docs_dir=REPO / "docs") if patches else {}
+                                              docs_dir=docs) if patches else {}
                     # a weak key the patch path refused: the same rows, by id
                     for key in res.get("unsafe_identity_skipped") or []:
                         for u, _old, lid_ in by_key.get(key, []):
                             id_patches[lid_] = {"_expect_key": key, "raw": u}
                     if id_patches:
                         rid = patch_rows_by_id(id_patches, {"score_board_streaming": f"{len(id_patches)} ids"},
-                                               docs_dir=REPO / "docs")
+                                               docs_dir=docs)
                         c["rows written by row id"] += int(rid.get("applied") or 0)
                         c["by row id: stale or missing id, not written"] += int(rid.get("stale") or 0) + int(rid.get("not_found") or 0)
             except BoardLockBusy as exc:

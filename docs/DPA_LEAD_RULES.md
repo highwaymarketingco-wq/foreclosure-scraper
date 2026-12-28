@@ -624,11 +624,12 @@ marked do-not-dial, is still blocked. `CALL_REQUIRES_DNC=1` restores the old rul
 
 ### Owner decisions, 2026-12-27 (second set)
 
-Where these differ from a proposal elsewhere in this file, these win. Not all are in code yet.
+Where these differ from a proposal elsewhere in this file, these win. What is in code is listed below.
 
 - HOT does not require two stacked problems.
 - NC rows with an unknown number of unpaid tax years are all held until the data pull establishes it.
-- A vacant lot alone does not lift a row to WARM; show it as a label.
+- A vacant lot alone does not lift a row to WARM; show it as a label. (2026-12-28: a lot that also
+  owes 2+ years of taxes, or has an heir or estate fact, stays WARM.)
 - An entity that took title within 24 months is labelled, not removed.
 - Missing addresses are filled from sources other than HUD data.
 - No automatic texts or call openers until the board is finished. Letters are revisited then.
@@ -637,6 +638,18 @@ Where these differ from a proposal elsewhere in this file, these win. Not all ar
 - Registry liens get their own category.
 - A name-only match stops counting only after every available second check has been tried (address or
   mailing link, date of birth, parcel or deed link) and none confirms it. It stays visible, marked not confirmed.
+
+In code (`distress_score.py`, takes effect at the next re-score):
+
+- Unknown NC years: the tax signal and the tax balance are held, on any row type, with the one-year
+  rule's exemption (death or estate fact, life estate, or a sale stage); an exempted row says so.
+  `TAX_UNKNOWN_YEARS_HOLD=0` restores the old rule.
+- Vacant lot: it cannot be what lifts a row to WARM. Heir-estate parcels keep the 12/24 score.
+- Recent entity owner, vacant lot: `labels`. Owner count above 5 (strong from 10), government lien,
+  life estate (no points now), estate: `cautions`. Sale within 14 days: `sale_near`.
+- Registry liens: `board_category` `registry_lien` (still scored). Surplus rows: not scored.
+- Name-only matches (name resolver, lis pendens resolver, court-index probate, probate search,
+  obituary) are labelled name-based. None is demoted yet. County-roll heir wording is a record.
 
 ### Call-sheet checklists (owner approved 2026-12-27)
 

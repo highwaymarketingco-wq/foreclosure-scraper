@@ -8,6 +8,14 @@ from datetime import date
 from foreclosure_scraper import distress_score as ds
 from foreclosure_scraper.enrichment_tax_owed import enrich_tax_owed
 from foreclosure_scraper.models import Listing, ListingType
+import pytest
+
+@pytest.fixture(autouse=True)
+def _before_unknown_years_hold(monkeypatch):
+    """These rows carry a bare tax balance to stand for "a tax signal"; the 2026-12-27 hold on
+    unestablished years is tested in test_owner_rules_2026_12_27.py."""
+    monkeypatch.setenv("TAX_UNKNOWN_YEARS_HOLD", "0")
+
 
 TODAY = date(2026, 12, 23)
 SOURCE = "counties_nc.nc_columbus_tax"      # lists every unpaid year

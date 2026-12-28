@@ -27,6 +27,13 @@ from foreclosure_scraper.scrapers.counties_nc import hendersonville_vacant_struc
 
 from tests._arcgis_fakes import FakeHttp
 
+@pytest.fixture(autouse=True)
+def _before_unknown_years_hold(monkeypatch):
+    """These rows carry a bare tax balance to stand for "a tax signal"; the 2026-12-27 hold on
+    unestablished years is tested in test_owner_rules_2026_12_27.py."""
+    monkeypatch.setenv("TAX_UNKNOWN_YEARS_HOLD", "0")
+
+
 FIX = Path(__file__).parent / "fixtures"
 
 EMAIL_PAT = re.compile(r"\b[\w.+-]+@[\w-]+(?:\.[\w-]+)+\b")

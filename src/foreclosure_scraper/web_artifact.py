@@ -2828,6 +2828,7 @@ RAW_KEEP = {
     # Registered before the scraper's first live run, learning from every "160 keys
     # dropped at publish" entry already in this file.
     "billtrax_dorchester_delinquent_tax": "*",
+    "dorchester_advertised_tax_list": "*",   # rule 96: parcel, printed unpaid years, total due
     # Greenwood County SC delinquent real-property tax roll via the county's CORE/eGov
     # payment portal (counties_sc.greenwood_corebtpay_delinquent_tax, added 2026-09-30,
     # commit e38c1ec9): parcel_id/owner/service_address/bills/total_due -- the same shape

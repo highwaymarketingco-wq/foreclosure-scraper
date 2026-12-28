@@ -35,6 +35,7 @@ from .block_binding import roll_owners
 from .call_ready import names_agree
 from .identity import _LIEN_FILING_SOURCES, rod_chain_conveyance_owner, suspicious_owner_name
 from .models import Listing
+from .outreach_gate import texts_and_openers_enabled
 
 log = structlog.get_logger()
 
@@ -332,12 +333,14 @@ def generate_outreach(listings: list[Listing]) -> dict:
 
         # Channel priority: phone (fastest) > mail (reliable) > none.
         channels = []
-        if contact["phones"]:
+        texts = texts_and_openers_enabled()
+        if contact["phones"] and texts:
             channels.append("sms")
         if contact["mailing_address"]:
             channels.append("mail")
         channels.append("email")  # always draftable
 
+        prior = li.raw.get("outreach") or {}
         li.raw["outreach"] = {
             "owner": contact["owner"],
             "mailing_address": contact["mailing_address"],
@@ -346,8 +349,12 @@ def generate_outreach(listings: list[Listing]) -> dict:
             "channels": channels,
             "letter": letter_text(li),
             "email": email_text(li),
-            "sms": sms_text(li),
         }
+        if texts:
+            li.raw["outreach"]["sms"] = sms_text(li)
+        elif prior.get("sms") and prior.get("owner") == contact["owner"]:
+            # Not regenerated, and not cleared: an earlier draft to the same owner stays stored.
+            li.raw["outreach"]["sms"] = prior["sms"]
 
         # CRM: keyed by stable dedupe identity so status survives re-scrapes.
         key = li.dedupe_key()

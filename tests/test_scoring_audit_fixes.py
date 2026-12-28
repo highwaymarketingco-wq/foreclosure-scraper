@@ -25,6 +25,13 @@ from foreclosure_scraper.enrichment_equity import enrich_equity, equity_is_evide
 from foreclosure_scraper.mailing_shape import mailing_of
 from foreclosure_scraper.models import Listing, ListingType as LT
 
+@pytest.fixture(autouse=True)
+def _before_unknown_years_hold(monkeypatch):
+    """These rows carry a bare tax balance to stand for "a tax signal"; the 2026-12-27 hold on
+    unestablished years is tested in test_owner_rules_2026_12_27.py."""
+    monkeypatch.setenv("TAX_UNKNOWN_YEARS_HOLD", "0")
+
+
 NOPE = Path("/nonexistent/listings.json")        # score_board must never read the real board
 TODAY = date(2026, 9, 21)
 # situs with a real house number: without one the absentee flag is unknown (2026-12-23)

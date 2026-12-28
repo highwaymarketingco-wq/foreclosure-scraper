@@ -1344,7 +1344,7 @@ function paintFreshness() {
 // ------------- Filter init ---------------------------------------------------
 // Every control except #search. #search is bound separately, debounced.
 const FILTER_IDS = ["filter-state", "filter-county", "filter-category", "filter-type", "filter-contact",
-  "filter-land", "filter-strategy", "filter-source", "filter-distress",
+  "filter-land", "filter-board-category", "filter-strategy", "filter-source", "filter-distress",
   "filter-signals", "filter-intent", "filter-grade", "filter-window"];
 // The listener half of initFilters() must run EXACTLY once. It used to run on
 // every call, and initFilters() is called from both loadDataset() branches, so
@@ -1679,10 +1679,10 @@ function phoneBlockText(reason) {
 // a 00:00 UTC sale date cannot flip a day early or late depending on the
 // viewer's timezone.
 const MS_DAY = 86400000;
-// Mirrors enrichment_upset_bid.UPSET_BID_WINDOW_DAYS. Only used when a window is
-// tagged open and no deadline was published. NCGS 45-21.27 gives 10 days from
-// the report of sale and each upset bid restarts the clock; the engine assumes 14.
-const UPSET_BID_EST_DAYS = 14;
+// Mirrors state_law.NC_UPSET_PERIOD_DAYS. Only used when no deadline was
+// published. NCGS 45-21.27 gives 10 days from the report of sale and each upset
+// bid restarts the clock; counted from the sale date it is an estimate.
+const UPSET_BID_EST_DAYS = 10;
 // The "Closing Soon" horizon. A live deadline inside it leads the default sort;
 // a redemption date 300 days out does not outrank a HOT lead with no date.
 const CLOCK_SORT_HORIZON_DAYS = 45;
@@ -1792,13 +1792,13 @@ function redemptionState(l, nowMs) {
  * raw.upset_bid may only ever CLOSE a window (F2): a block whose in_window is not
  * exactly true is closed, whatever its deadline says. It never keeps one open on
  * its own, because in_window and days_remaining are frozen when the enricher
- * ran. The deadline (upset_bid_deadline, else sale date + 14 d) decides the rest.
+ * ran. The deadline (upset_bid_deadline, else sale date + 10 d) decides the rest.
  *
  *   tagged        raw.upset_bid exists
  *   open          tagged (or carrying a published deadline) and the deadline is today or later
  *   closed        the enricher closed it, or the deadline is behind us
  *   pending       the enricher has not opened it yet (the sale is still ahead)
- *   estimatedOpen NOT tagged, NC, sold within the last 14 days: an estimate only
+ *   estimatedOpen NOT tagged, NC, sold within the last 10 days: an estimate only
  *   unverified    tagged open but no date to check it against
  */
 function upsetBidState(l, nowMs) {
@@ -2025,7 +2025,7 @@ function clockBadges(l, clock, nowMs) {
       title: "The engine flagged this window open but stored no deadline, so it cannot be confirmed today." });
   } else if (upset.estimatedOpen) {
     out.push({ kind: "upset_est", tone: "warn", text: `upset-bid window probably open, about ${_plural(Math.max(0, upset.days), "day")} left`,
-      title: "Estimated from a sale date in the last 14 days. NC allows 10 days from the report of sale, restarted by each upset bid. Confirm at the clerk." });
+      title: "Estimated from a sale date in the last 10 days. NC allows 10 days from the report of sale, restarted by each upset bid. Confirm at the clerk." });
   } else if (upset.closed && upset.has) {
     out.push({ kind: "upset_closed", tone: "muted",
       text: upset.deadlineDay != null ? `window closed ${_dayLabel(upset.deadlineDay, today)}` : "window closed",
@@ -2164,6 +2164,11 @@ function stackTooltip(l, nowMs, scoredAtMs) {
   const sigs = signalTipText(stackSignals(ds, raw));
   lines.push(`${sigs || "single signal"}; score ${ds.score == null ? "?" : ds.score}`);
   if (ds.stale_reason) lines.push(`event ended: ${ds.stale_reason}`);
+  const near = _obj(ds.sale_near);
+  if (near) lines.push(`SALE NEAR: ${near.sale_date}`);
+  (Array.isArray(ds.cautions) ? ds.cautions : []).forEach((c) => lines.push(`caution: ${c}`));
+  (Array.isArray(ds.labels) ? ds.labels : []).forEach((c) => lines.push(c));
+  if (ds.unscored_category) lines.push(`not scored: ${String(ds.unscored_category).replace(/_/g, " ")}`);
   const st = _obj(ds.stay);
   if (st) {
     const ch = String(st.chapter == null ? "" : st.chapter).trim();
@@ -2224,6 +2229,69 @@ function nameMatchList(l) {
   return out;
 }
 
+// Value basis (owner decision 2026-12-27): one field, computed by the scorer
+// (value_basis.py) and stamped on distress_stack. "arv" = foreclosure lane only;
+// "both" = ranked as-is, ARV shown in a labelled foreclosure section; absent = as-is.
+function _basisStamp(l) {
+  const ds = _obj(_rawOf(l).distress_stack);
+  return (ds && ds.value_basis) || "as_is";
+}
+
+function valueBasis(l) {
+  return _basisStamp(l) === "arv" ? "arv" : "as_is";
+}
+
+/** Equity priced on the county's as-is value, or null. Never falls back to an ARV figure. */
+function asIsEquity(l, eq) {
+  if (eq.as_is_conflict) return null;
+  const calc = _obj(_rawOf(l).calc) || {};
+  const flags = calc.arv_flags || [];
+  if (flags.indexOf("anchor_shared_across_parcels") >= 0) return null;
+  const av = calc.as_is_value;
+  if ("payoff_estimate_as_is" in eq) {       // payoff picked against as-is value
+    if (eq.value_as_is == null || eq.pct_as_is == null) return null;
+    return { value: eq.value_as_is, pct: eq.pct_as_is, payoff: eq.payoff_estimate_as_is,
+      source: eq.payoff_source_as_is, confidence: eq.confidence_as_is,
+      evidenced: eq.evidenced_as_is, taxBalance: !!eq.payoff_is_tax_balance_as_is };
+  }
+  // Older block: one payoff, picked against the ARV (grading._payoff_over_as_is).
+  const src = String(eq.payoff_source || ""), p = eq.payoff_estimate;
+  if (av > 0 && p != null && ((src.indexOf("foreclosure_proxy:") === 0 && p > 3 * av)
+      || (src.indexOf("last_sale") === 0 && p > 2 * av) || (src === "assessed_value_estimate" && p >= av))) {
+    return null;
+  }
+  const old = { payoff: p, source: eq.payoff_source, confidence: eq.confidence, evidenced: eq.evidenced,
+    taxBalance: !!eq.payoff_is_tax_balance };
+  if (eq.value_as_is != null && eq.pct_as_is != null) return { ...old, value: eq.value_as_is, pct: eq.pct_as_is };
+  if (av > 0 && p != null) {
+    const value = av - p - (eq.senior_liens || 0);
+    const assessed = l && l.assessed_value;
+    if (value / av < -1 || (assessed > 0 && av < 0.25 * assessed)) return null;
+    return { ...old, value, pct: value / av };
+  }
+  const arvBased = eq.arv_source === "calc_arv" || (!eq.arv_source && !!calc.arv_expected);
+  if (arvBased || eq.withheld || eq.value == null) return null;
+  return { ...old, value: eq.value, pct: eq.pct };
+}
+
+/**
+ * The after-repair value, for a foreclosure-lane lead only. Internal estimate: never shown on a
+ * distressed-only lead, never wording for a seller.
+ */
+function arvEstimate(l, trust) {
+  const stamp = _basisStamp(l);
+  if (stamp !== "arv" && stamp !== "both") return null;
+  const c = _obj(_rawOf(l).calc) || {};
+  const tl = trust && trust.level, ta = trust && trust.absent;
+  if (!c.arv_expected || tl === "bad" || ta === "withheld" || ta === "refused") return null;
+  return {
+    value: c.arv_expected, low: c.arv_low, high: c.arv_high,
+    confidence: String(c.arv_confidence || "").toLowerCase(),
+    unverified: tl === "weak" || tl === "proxy",
+    both: stamp === "both",
+  };
+}
+
 /**
  * Equity as it may be shown. `trust` is arvTrust(l), passed in so this stays
  * pure. Hidden when the block is withheld or the ARV trust gate refuses; when
@@ -2231,19 +2299,40 @@ function nameMatchList(l) {
  */
 function equityView(l, trust) {
   const eq = _obj(_rawOf(l).equity);
-  const out = { shown: false, why: "", reason: "" };
+  const basis = valueBasis(l);
+  const out = { shown: false, why: "", reason: "", valueBasis: basis };
   if (!eq) return out;
-  if (eq.withheld || eq.value == null) { out.why = "withheld"; out.reason = eq.withheld_reason || ""; return out; }
-  const tl = trust && trust.level, ta = trust && trust.absent;
-  if (tl === "bad" || ta === "withheld" || ta === "refused") { out.why = "arv_trust"; return out; }
-  const src = String(eq.payoff_source || "");
-  const conf = String(eq.confidence || "").toLowerCase();
-  const recorded = src === "recorded_deed_of_trust" || src.indexOf("amount_owed:") === 0;
+  let value = eq.value, pct = eq.pct, underwater = !!eq.is_underwater;
+  let debt = { payoff: eq.payoff_estimate, source: eq.payoff_source, confidence: eq.confidence,
+    evidenced: eq.evidenced, taxBalance: !!eq.payoff_is_tax_balance };
+  if (basis === "as_is") {
+    // Distressed lane: as-is value only, never ARV. The ARV trust gate does not apply.
+    const a = asIsEquity(l, eq);
+    if (!a) { out.why = "no_as_is"; return out; }
+    value = a.value; pct = a.pct; underwater = a.value < 0; debt = a;
+  } else {
+    if (eq.withheld || eq.value == null) { out.why = "withheld"; out.reason = eq.withheld_reason || ""; return out; }
+    const tl = trust && trust.level, ta = trust && trust.absent;
+    if (tl === "bad" || ta === "withheld" || ta === "refused") { out.why = "arv_trust"; return out; }
+  }
+  const src = String(debt.source || "");
+  const conf = String(debt.confidence || "").toLowerCase();
+  // A tax balance is never the mortgage or total payoff, whatever label it came in under.
+  const ds = _obj(_rawOf(l).distress_stack) || {};
+  const taxDebt = debt.taxBalance || src.indexOf("amount_owed:tax_owed") === 0
+    || src.indexOf("amount_owed:estimated_tax") === 0;
+  const recorded = !taxDebt && debt.evidenced !== false && ds.equity_evidenced !== false
+    && (src === "recorded_deed_of_trust" || src.indexOf("amount_owed:") === 0);
   out.shown = true;
-  out.value = eq.value; out.pct = eq.pct; out.underwater = !!eq.is_underwater;
+  out.value = value; out.pct = pct; out.underwater = underwater; out.payoff = debt.payoff;
   out.source = src; out.confidence = conf; out.basis = recorded ? "recorded" : "estimated";
-  out.basisText = recorded ? "from recorded debt" : "estimated";
-  out.label = out.basisText + (conf && conf !== "none" ? `, ${conf} confidence` : "");
+  out.basisText = recorded ? "from recorded debt" : taxDebt ? "tax balance only, mortgage unknown" : "estimated";
+  out.label = (basis === "as_is" ? "as-is, " : "on ARV estimate, ")
+    + out.basisText + (conf && conf !== "none" ? `, ${conf} confidence` : "");
+  // Rule 44: a figure that rests on the assessed value says so.
+  if (src === "assessed_value_estimate" || (basis !== "as_is" && eq.arv_source === "assessed_value")) {
+    out.label += " (assessed, unverified)";
+  }
   return out;
 }
 
@@ -2747,12 +2836,24 @@ function maybeRenderCards() {
   if (v && v.classList.contains("active")) renderCards();
 }
 
+// Bank-owned and listed-for-sale rows stay on the board but out of the lead
+// views (docs/DPA_LEAD_RULES.md 1.0 items 5 and 6). "" = lead views, "all" =
+// everything, otherwise only that board_category.
+const OUT_OF_LEAD_VIEWS = ["bank_owned", "listed_for_sale"];
+function boardCategoryShown(l, choice) {
+  const c = (l.raw && l.raw.board_category) || (l.listing_type === "reo" ? "bank_owned" : "");
+  if (choice === "all") return true;
+  if (choice) return c === choice;
+  return OUT_OF_LEAD_VIEWS.indexOf(c) < 0;
+}
+
 function applyFilters() {
   const q = $("search").value.toLowerCase();
   const st = $("filter-state").value;
   const co = $("filter-county").value;
   const ty = $("filter-type").value;
   const cat = ($("filter-category") || {}).value || "";
+  const boardCat = ($("filter-board-category") || {}).value || "";
   const land = $("filter-land").value;
   const src = $("filter-source").value;
   const contact = $("filter-contact").value;
@@ -2772,6 +2873,7 @@ function applyFilters() {
   filtered = LISTINGS.filter((l) => {
     // Court-confirmed sales already sold at auction — not opportunities. Hide.
     if (l.raw && l.raw.sold_confirmed) return false;
+    if (!boardCategoryShown(l, boardCat)) return false;
     if (STAGE === "deadline") {
       const d = deadlineInfo(l);
       if (!d || d.days > DEADLINE_WINDOW_DAYS) return false;
@@ -4673,12 +4775,17 @@ function renderCards() {
       //     gate; an "estimated" figure is a payoff guessed from assessed value or
       //     the last sale, not a mortgage of record (audit F4/F19), so it is drawn
       //     in the caveat colour rather than success green.
+      const arvE = arvEstimate(l, at);
+      if (arvE) {
+        signalChips.push(`<span class="distress-chip" title="${_attr("After-repair value estimate, foreclosure lane only. Internal screening figure, not a quote for a seller."
+          + (arvE.unverified ? " Unverified." : ""))}">${_txt(`Foreclosure lane · est. ARV ${fmtMoney(arvE.value)} (estimate)`)}</span>`);
+      }
       const eqv = equityView(l, at);
       if (eqv.shown) {
         const eqColor = eqv.underwater ? "var(--danger)" : eqv.basis === "recorded" ? "var(--success)" : "var(--dq-soft)";
         const eqPct = eqv.pct != null ? ` (${Math.round(eqv.pct * 100)}%)` : "";
         const eqLabel = `${eqv.underwater ? "Underwater" : "Equity"} ${fmtMoney(eqv.value)}${eqPct} · ${eqv.label}`;
-        const eqTip = `Equity is the ARV minus an estimated payoff. Payoff basis: ${String(eqv.source || "unknown").replace(/[_:]/g, " ")}. `
+        const eqTip = `Equity is the ${eqv.valueBasis === "arv" ? "after-repair value estimate" : "county as-is value"} minus an estimated payoff. Payoff basis: ${String(eqv.source || "unknown").replace(/[_:]/g, " ")}. `
           + (eqv.basis === "recorded" ? "Built from a debt figure on record." : "No mortgage of record was used; the payoff is a statistical guess.");
         signalChips.push(`<span class="distress-chip" style="color:${eqColor};border-color:${eqColor}" title="${_attr(eqTip)}">${_txt(eqLabel)}</span>`);
       }
@@ -5377,6 +5484,16 @@ function renderDetail(l, detailState) {
           </div>
         </div>`);
     }
+    const _arvE = arvEstimate(l, _at);
+    if (_arvE) {
+      const range = _arvE.low && _arvE.high ? ` <span class="muted">range ${fmtMoney(_arvE.low)} to ${fmtMoney(_arvE.high)}</span>` : "";
+      rows.push(`<div class="fc-lane-section" style="border:1px solid var(--border);border-radius:6px;padding:6px 8px;margin:6px 0">`
+        + `<div class="lbl"><strong>Foreclosure lane</strong>${_arvE.both
+          ? ` <span class="muted">also a distressed lead, which ranks on as-is value only</span>` : ""}</div>`
+        + `<div class="calc-row"><div class="lbl">Est. ARV (after repair)</div>`
+        + `<div class="val big">${fmtMoney(_arvE.value)} <span class="muted">estimate${_arvE.confidence ? `, ${_txt(_arvE.confidence)} confidence` : ""}`
+        + `${_arvE.unverified ? ", unverified" : ""} · internal, not for sellers</span>${range}</div></div></div>`);
+    }
     if (l.opening_bid) {
       rows.push(`<div class="calc-row"><div class="lbl">Opening Bid</div><div class="val big">${fmtMoney(l.opening_bid)}</div></div>`);
     }
@@ -5386,11 +5503,13 @@ function renderDetail(l, detailState) {
     // value, an amortised last sale). Only the first can look like a strong
     // number; an estimate is drawn plainly and says so (audit F4/F19).
     const _evw = equityView(l, _at);
-    if (_eq && _eq.value != null && _evw.shown) {
-      const ec = _eq.is_underwater ? "neg" : (_evw.basis === "recorded" && (_eq.pct || 0) >= 0.4 ? "pos" : "");
-      rows.push(`<div class="calc-row"><div class="lbl">Owner Equity</div><div class="val big ${ec}">${fmtMoney(_eq.value)} <span class="muted">(${Math.round((_eq.pct || 0) * 100)}%) · ${_txt(_evw.label)}</span></div></div>`);
-      rows.push(`<div class="calc-row"><div class="lbl">Est. Payoff</div><div class="val">${fmtMoney(_eq.payoff_estimate)} <span class="muted">${String(_eq.payoff_source || "").replace(/_/g, " ")} · ${_eq.confidence || ""}</span></div></div>`);
+    if (_eq && _evw.shown) {
+      const ec = _evw.underwater ? "neg" : (_evw.basis === "recorded" && (_evw.pct || 0) >= 0.4 ? "pos" : "");
+      rows.push(`<div class="calc-row"><div class="lbl">Owner Equity</div><div class="val big ${ec}">${fmtMoney(_evw.value)} <span class="muted">(${Math.round((_evw.pct || 0) * 100)}%) · ${_txt(_evw.label)}</span></div></div>`);
+      rows.push(`<div class="calc-row"><div class="lbl">Est. Payoff</div><div class="val">${fmtMoney(_evw.payoff)} <span class="muted">${String(_evw.source || "").replace(/_/g, " ")} · ${_evw.confidence || ""}</span></div></div>`);
       if (_eq.senior_liens) rows.push(`<div class="calc-row"><div class="lbl">Senior Liens</div><div class="val neg">${fmtMoney(_eq.senior_liens)}</div></div>`);
+    } else if (_eq && _evw.why === "no_as_is") {
+      rows.push(`<div class="calc-row"><div class="lbl">Owner Equity</div><div class="val">not available <span class="muted">no as-is equity on file</span></div></div>`);
     } else if (_eq && _eq.value != null && _evw.why === "arv_trust") {
       rows.push(`<div class="calc-row"><div class="lbl">Owner Equity</div><div>`
         + `<div class="val big dq-warn-mark">not shown</div>`

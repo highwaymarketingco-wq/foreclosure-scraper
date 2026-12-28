@@ -46,6 +46,7 @@ from urllib.parse import urlparse
 import structlog
 
 from .models import Listing
+from .state_law import NC_UPSET_PERIOD_DAYS
 
 log = structlog.get_logger()
 
@@ -954,14 +955,14 @@ def _parse_case_detail_html(html: str) -> Optional[dict]:
         info["last_event_text"] = last_event[1].strip()[:200]
 
     in_window = status == "upset_bid" or (
-        status == "sold" and last_event and _within_n_days(last_event[0], 14)
+        status == "sold" and last_event and _within_n_days(last_event[0], NC_UPSET_PERIOD_DAYS)
     )
     info["in_upset_bid_window"] = in_window
     if last_event and in_window:
         for fmt in ("%m/%d/%Y", "%m/%d/%y"):
             try:
                 d = datetime.strptime(last_event[0], fmt)
-                info["upset_bid_deadline"] = (d + timedelta(days=14)).date().isoformat()
+                info["upset_bid_deadline"] = (d + timedelta(days=NC_UPSET_PERIOD_DAYS)).date().isoformat()
                 break
             except ValueError:
                 continue

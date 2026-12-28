@@ -27,6 +27,7 @@ from typing import Iterable
 from .models import Listing
 from .signal_freshness import has_real_probate, owner_names_a_death
 from .valuation.grading import equity_pct_for_ranking
+from .value_basis import reader_basis
 
 _ENABLED = os.environ.get("STRATEGY_FIT") != "0"
 
@@ -61,9 +62,9 @@ def _is_land(li: Listing) -> bool:
     return "vacant lot" in desc or "vacant land" in desc or "vacant parcel" in desc
 
 
-def _equity_pct(raw: dict):
+def _equity_pct(raw: dict, basis: str = "as_is", assessed=None):
     eq = raw.get("equity") or {}
-    p, _is_as_is = equity_pct_for_ranking(eq)
+    p, _is_as_is = equity_pct_for_ranking(eq, basis, calc=raw.get("calc"), assessed=assessed)
     p = _f(p)
     if p is not None and p > 1:   # stored as 0-100 in some paths
         p = p / 100.0
@@ -84,7 +85,7 @@ def enrich_strategy_fit(listings: Iterable[Listing]) -> dict:
         tenure = raw.get("tenure") or {}
         long_tenure = bool(tenure.get("long_tenure"))
         probate = _is_probate(li, lt, raw)
-        eq = _equity_pct(raw)
+        eq = _equity_pct(raw, reader_basis(li), li.assessed_value)
         cond = (raw.get("condition_tier") or "").lower()
         is_land = _is_land(li)
         is_foreclosure = lt in ("foreclosure_sale", "lis_pendens", "notice_of_sale", "sheriff_sale")

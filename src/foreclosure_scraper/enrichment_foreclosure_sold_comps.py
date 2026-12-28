@@ -57,6 +57,7 @@ from typing import Optional
 import structlog
 
 from .models import Listing, ListingType, PropertyKind
+from .state_law import SALE_GRACE_DAYS, SC_TAX_REDEMPTION_DAYS
 
 log = structlog.get_logger()
 
@@ -139,18 +140,16 @@ FORECLOSURE_SALE_SOURCES = frozenset({
 })
 
 
-# F8 (audit 2026-09-21): how long after the sale a lead is still ACTIONABLE, by state.
-# NC: the 10-day upset-bid window after the report of sale (NCGS 45-21.27), operationally
-# 14 days from the sale date. SC: main._active_only has always granted 14 (its
-# confirmation window is longer). Anything else keeps the 2 day grace _active_only gives.
+# F8 (audit 2026-09-21): how long after the sale a lead is still ACTIONABLE, by state
+# (state_law.SALE_GRACE_DAYS: NC 14 covers the report of sale plus the 10-day upset period; SC 14
+# is main._active_only's long-standing confirmation grace). Anything else keeps the 2 day grace _active_only gives.
 # main._active_only reads THIS table, so the sold-pool partition and the active filter can
 # never disagree about where "actionable" ends: a lead is active while
 # `now - sale <= window` and sold-pool material strictly after it.
-UPSET_WINDOW_DAYS: dict[str, int] = {"NC": 14, "SC": 14}
+UPSET_WINDOW_DAYS: dict[str, int] = SALE_GRACE_DAYS   # a convention, not the statute period
 DEFAULT_UPSET_WINDOW_DAYS = 2
 # SC tax sale: the sale conveys only a certificate; the owner keeps title and can redeem
 # for ~12 months (SC Code 12-51-90). Same figure enrichment_process_timing uses.
-SC_TAX_REDEMPTION_DAYS = 365
 
 
 def state_upset_window_days(state: str | None) -> int:

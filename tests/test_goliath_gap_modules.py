@@ -124,7 +124,8 @@ class TestCampaignExport:
         from foreclosure_scraper.campaign_export import export_campaigns
         assert callable(export_campaigns)
 
-    def test_campaign_sms_export(self, tmp_path):
+    def test_campaign_sms_export(self, tmp_path, monkeypatch):
+        monkeypatch.setenv("OUTREACH_TEXTS_AND_OPENERS", "1")     # off by default
         from foreclosure_scraper.campaign_export import export_campaigns
         listing = _make_listing(
             owner_name="SMITH JOHN",
