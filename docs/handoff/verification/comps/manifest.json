@@ -8,61 +8,34 @@
   "unconfirmed": 54034,
   "wall": 0
  },
- "generated_at": "2026-12-28T16:44:52Z",
+ "generated_at": "2026-12-28T16:55:38Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-28T16:44:38Z",
+  "at": "2026-12-28T16:55:24Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 2000,
   "per_verifier_rows": null,
   "recheck_only": false,
   "requests": {
-   "errors": {
-    "roster:buncombecountyso.policetocitizen.com": 1
-   },
+   "errors": {},
    "requests": {
-    "gis.buncombecounty.org": 8,
+    "gis.buncombecounty.org": 10,
     "gis.charlottenc.gov": 4,
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
     "laurenscountygis.org": 3,
-    "roster:anderson-so-sc.zuercherportal.com": 1,
-    "roster:apps.pittcountync.gov": 1,
-    "roster:bookings.darlingtonsheriff.org": 1,
-    "roster:brunswick-so-nc.zuercherportal.com": 1,
-    "roster:buncombecountyso.policetocitizen.com": 1,
-    "roster:cc.southernsoftware.com": 5,
-    "roster:cherokee-so-sc.zuercherportal.com": 1,
-    "roster:cumberlandsheriffnc.gov": 1,
-    "roster:forsythsheriffnc.policetocitizen.com": 1,
-    "roster:guilfordcountysheriff.policetocitizen.com": 1,
-    "roster:hoke-so-nc.zuercherportal.com": 1,
-    "roster:inmate.lancastercountysc.net": 1,
-    "roster:kershaw-so-sc.zuercherportal.com": 1,
-    "roster:mecksheriffweb.mecklenburgcountync.gov": 1,
-    "roster:oconee-so-sc.zuercherportal.com": 1,
-    "roster:onlineservices.cabarruscounty.us": 1,
-    "roster:p2c.iredellcountync.gov": 1,
-    "roster:p2c.nhcgov.com": 1,
-    "roster:pasquotank-911-nc.zuercherportal.com": 2,
-    "roster:pickens-so-sc.zuercherportal.com": 1,
-    "roster:tepsweb.cityofgastonia.com": 1,
-    "roster:union-so-sc.zuercherportal.com": 1,
-    "roster:wakeso.policetocitizen.com": 1,
-    "roster:www.johnstonnc.com": 1,
-    "tax.buncombenc.gov": 2,
-    "vt.ncsbe.gov": 3
+    "portal-nc.tylertech.cloud": 14
    }
   },
   "result": {
    "checked": 4,
-   "confirmed": 3,
-   "unconfirmed": 1
+   "confirmed": 2,
+   "unconfirmed": 2
   },
-  "seconds": 350,
+  "seconds": 88,
   "selection": {
    "applies": 155391,
    "band_2": 4,
@@ -275,10 +248,10 @@
   },
   {
    "bucket": 28,
-   "bytes": 4622149,
+   "bytes": 4622178,
    "file": "028.json",
    "rows": 2400,
-   "sha256": "d6ac2234c28dc7e01a766fb355c88bcd69441baf6e84063939d802c6cc17f42b"
+   "sha256": "abd4f3d41dd40b6e45f5ef18939958e969a66e34fc05be1e223d893ff01e15b2"
   },
   {
    "bucket": 29,
@@ -446,7 +419,7 @@
    "bytes": 4584209,
    "file": "052.json",
    "rows": 2369,
-   "sha256": "52110bf3923dd2e930f37344939d71ae8d522e4d184ec668ec730696ecc3771e"
+   "sha256": "ad1723914fc9662c432935b529255b82433bef0ce87c49576d981de4937dbfe1"
   },
   {
    "bucket": 53,
@@ -495,7 +468,7 @@
    "bytes": 4479700,
    "file": "059.json",
    "rows": 2327,
-   "sha256": "6b87f946655212790c85b235fecf04eb8530260c24a7a7a72afe571cfa7e38da"
+   "sha256": "672bfc27dda940f06c2d2cf3cb0f0019760ee25a7eed227ad2be82f32a4a11aa"
   },
   {
    "bucket": 60,
@@ -516,7 +489,7 @@
    "bytes": 4714051,
    "file": "062.json",
    "rows": 2437,
-   "sha256": "4d0bc3437ca807f9522d26ded7281c5eef52e119c151f4fbc8bc519f21943d83"
+   "sha256": "c0f5d2eb5d7c679877718dc59cfb11740146caaca44d56515e1cbc48edc5df9e"
   },
   {
    "bucket": 63,
