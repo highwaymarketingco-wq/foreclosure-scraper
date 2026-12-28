@@ -2037,10 +2037,27 @@ def _signals_for(li: Listing, prior_price: Optional[float] = None,
 # ---------------------------------------------------------------------------
 # The tier rule, in ONE place
 # ---------------------------------------------------------------------------
+#: Owner decision 2026-12-27: HOT does not require two stacked problems.
+RULE_HOT_ONE_PROBLEM = True
+#: the weight from which a signal is a problem of its own rather than an attribute (the line F16
+#: already draws for `non_attribute`)
+_HOT_PROBLEM_MIN_WEIGHT = 12
+
+
+def hot_problem_on_record(sigs: list) -> bool:
+    """Is one of these (name, category, weight, evidence) signals a problem that can carry HOT by
+    itself: a record (not a name match or an inference), not an attribute (a vacant lot, a senior
+    exemption, a generic distressed tag) and not a divorce, which is never a qualifier alone.
+    A debt figure with no problem signal beside it does not count either: on a listing-site row
+    that figure is the asking price, never a payoff (owner 2026-12-22, item 6)."""
+    return any(w >= _HOT_PROBLEM_MIN_WEIGHT and e == REC and n not in _DIVORCE_SIGNALS and n != "recorded_debt"
+               for n, _c, w, e in sigs)
+
+
 def _tier(stack: int, score: float, eq_ok: bool, mailable: bool,
           absentee: bool, senior_survives: bool, *,
           eq_evidenced: Optional[bool] = None, record_linked: bool = True,
-          non_attribute: bool = True) -> str:
+          non_attribute: bool = True, hot_problem: bool = True) -> str:
     """The distressed-lane HOT/WARM/COLD rule.
 
     Extracted from `score_board` so `retract_equity_rank` can re-derive a tier
@@ -2054,9 +2071,13 @@ def _tier(stack: int, score: float, eq_ok: bool, mailable: bool,
       record_linked HOT needs at least one signal that is a record about the property (F6).
       non_attribute the absentee route to WARM needs an event, not just an 8-point attribute
                     such as a senior exemption (F16).
+      hot_problem   HOT on ONE problem (owner 2026-12-27: two stacked problems are not
+                    required) needs that problem to be a real one on a record, not an
+                    attribute of the property or owner (hot_problem_on_record).
     """
     hot_eq = eq_ok and (eq_evidenced is not False)
-    if stack >= 2 and hot_eq and mailable and not senior_survives and record_linked:
+    problems = stack >= 2 or (RULE_HOT_ONE_PROBLEM and stack >= 1 and hot_problem)
+    if problems and hot_eq and mailable and not senior_survives and record_linked:
         return "HOT"
     if stack >= 2 or (score >= 28 and eq_ok) or (absentee and stack >= 1 and score >= 20 and non_attribute):
         return "WARM"
@@ -2085,7 +2106,7 @@ def _derive_base_tier(ds: dict, eq_ok: bool, eq_evidenced: Optional[bool]) -> st
     tier = _tier(ds.get("stack") or 0, ds.get("score") or 0, eq_ok,
                  bool(ds.get("contactable")), bool(ds.get("absentee")), senior,
                  eq_evidenced=eq_evidenced, record_linked=ds.get("record_linked", True),
-                 non_attribute=ds.get("non_attribute", True))
+                 non_attribute=ds.get("non_attribute", True), hot_problem=ds.get("hot_problem", True))
     if bidder:
         if senior:
             return "COLD"                          # F18
@@ -2160,6 +2181,10 @@ TWO_YEAR_TAX_EXCLUDED = "tax_two_year_excluded"
 #: raw['board_category']; a row typed reo is bank-owned whether or not the pass has reached it.
 #: Such a row stays on the board with its facts and never sits above COLD.
 UNSCORED_CATEGORIES = frozenset({"bank_owned", "listed_for_sale", "registry_site", "personal_property_bill"})
+
+
+#: rules 20, 21, 23, 35 and 73: an unscored row has no score either, not only a COLD tier
+RULE_UNSCORED_ZERO_SCORE = True
 
 
 def unscored_category(li) -> str | None:
@@ -3060,6 +3085,9 @@ def _score_group(active: list[Listing], prior_prices: dict, today: date) -> dict
         ds["sc_sold"] = sold                       # label: sold["label"], deadline: sold["redeem_by"]
         if sold["status"] in SOLD_OUT_OF_DISTRESS:
             ds["distress_excluded"] = "sc_tax_sale_sold"
+    # written only where it decides the tier: one problem, with the equity and mailing HOT needs
+    if stack == 1 and mailable and eq in ("high", "med") and not hot_problem_on_record(sigs):
+        ds["hot_problem"] = False
     ds["tier"] = _derive_tier(ds, eq in ("high", "med"), bool(eq_evidenced) if eq else None)
     return ds
 
@@ -3178,13 +3206,19 @@ def score_board(listings: list[Listing], previous_path: Optional[Path] = None,
                 li.raw.setdefault("board_category", REGISTRY_LIEN_CATEGORY)
                 li.raw["distress_stack"]["lien_category"] = REGISTRY_LIEN_CATEGORY
             _cat = unscored_category(li)
-            if _cat and li.raw["distress_stack"].get("tier") in ("HOT", "WARM"):
+            if _cat:
                 own = li.raw["distress_stack"]
-                own["tier_withheld"] = own["tier"]          # what the stack alone would have given
-                own["tier"] = "COLD"
-                own["unscored_category"] = _cat
-                _drop_floor(own)
-                counts["unscored_category_capped"] = counts.get("unscored_category_capped", 0) + 1
+                if RULE_UNSCORED_ZERO_SCORE and _cat == "bank_owned":
+                    li.raw.setdefault("board_category", _cat)      # label the REO row
+                ranked = own.get("tier") in ("HOT", "WARM")
+                if ranked:
+                    own["tier_withheld"] = own["tier"]      # what the stack alone would have given
+                    own["tier"] = "COLD"
+                    own["unscored_category"] = _cat
+                    _drop_floor(own)
+                    counts["unscored_category_capped"] = counts.get("unscored_category_capped", 0) + 1
+                if RULE_UNSCORED_ZERO_SCORE and (ranked or own.get("score") or own.get("stack")):
+                    own.update(score=0, stack=0, unscored_category=_cat)   # the facts stay
         hist[ds["tier"]] += 1
         counts["lane_foreclosure"] += ds.get("lane") == "foreclosure"
         counts["stale_capped"] += bool(ds.get("stale_reason"))

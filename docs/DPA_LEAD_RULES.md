@@ -648,6 +648,13 @@ In code (`distress_score.py`, takes effect at the next re-score):
 - Recent entity owner, vacant lot: `labels`. Owner count above 5 (strong from 10), government lien,
   life estate (no points now), estate: `cautions`. Sale within 14 days: `sale_near`.
 - Registry liens: `board_category` `registry_lien` (still scored). Surplus rows: not scored.
+- HOT on one problem (in code 2026-12-28): one problem carries HOT when it is a record of weight 12
+  or more (not an attribute such as a vacant lot or senior exemption, not a name match, not a divorce,
+  not a debt figure with no problem signal beside it).
+  Equity on a recorded fact, a usable mailing and no surviving senior lien are still required; a vacant
+  lot beside tax signals only is still not HOT (2026-12-22). The weight line is the board's own.
+- Bank-owned, listed, registry-site, personal-property and surplus rows have score 0 and stack 0
+  (in code 2026-12-28); their facts stay. REO rows are labelled `bank_owned`.
 - Name-only matches (name resolver, lis pendens resolver, court-index probate, probate search,
   obituary) are labelled name-based. None is demoted yet. County-roll heir wording is a record.
 
