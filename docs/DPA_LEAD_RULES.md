@@ -651,6 +651,33 @@ In code (`distress_score.py`, takes effect at the next re-score):
 - Name-only matches (name resolver, lis pendens resolver, court-index probate, probate search,
   obituary) are labelled name-based. None is demoted yet. County-roll heir wording is a record.
 
+### Estate property, owner mails elsewhere (owner, 2026-12-28)
+
+An estate property whose owner's mail goes elsewhere is **WARM**, labelled **"death not verified"**,
+only with solid proof.
+
+Proof (any one):
+
+- county heir-roll records (a life-estate entry on the roll is not proof);
+- a probate or estate case or notice;
+- "heirs", "estate of" or "deceased" in the owner name (and the roll's "(HRS)", "EST OF", "DECD").
+
+Not proof on their own: a life estate in the name, "et al" / "et ux", a bare life-event tag, a deed
+keyword, an obituary match, an estate-sale listing, a bare word "ESTATE" without "of".
+
+In code (`distress_score.py`, `estate_proof` and `_tier_floor`; takes effect at the next re-score):
+
+- "Mail goes elsewhere" is the existing absentee test, or a usable out-of-state mailing even when
+  the property has no house number. No new mailing source was added.
+- A floor only: COLD to WARM. It never lowers a tier and never opens HOT.
+- It does not lift a row held at COLD by an ended event, a surviving senior lien, the footprint
+  cap, an unscored category or an SC tax sale. A tax hold does not block it.
+- The row must have a parcel or a street address.
+- Implementation choice, not an owner ruling: a case that reached the property only by a name
+  search (name resolver, lis pendens resolver, probate search, court-index match) is not counted.
+- The stack records `estate_proof`, `tier_floor: estate_absentee` and the label.
+- Heir-estate parcels already scored keep their 12/24 score (`KEEP_SCORE_SOURCES`).
+
 ### Call-sheet checklists (owner approved 2026-12-27)
 
 Checked by a person on the call sheet. **Neither list changes a score or a tier.** An item with no data is written "not checked", never "no".
