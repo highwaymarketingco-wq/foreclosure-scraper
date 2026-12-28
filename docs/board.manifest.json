@@ -1,15 +1,15 @@
 {
  "schema": "board-manifest-v1",
- "written_at": "2026-12-28T08:34:50.753956Z",
- "run_time": "2026-12-28T08:34:49.230719Z",
+ "written_at": "2026-12-28T10:55:54.684736Z",
+ "run_time": "2026-12-28T10:55:53.058109Z",
  "count": 1020295,
  "detail_count": 1020295,
  "slim_count": 968261,
  "shards": null,
  "files": {
   "listings.json": {
-   "bytes": 10268066459,
-   "sha256": "63cd7707f098fa0c8a2d16c876667b9dcecec2d9d3ed53d75b7011f0edd2adce",
+   "bytes": 10268107909,
+   "sha256": "e30ce0f86611834717a28f20e2335825cdd2d12f3d0cc1b4d25f60c677eea4a8",
    "records": 1020295
   },
   "listings_detail.json": {
@@ -34,7 +34,7 @@
   },
   "run_meta.json": {
    "bytes": 69606,
-   "sha256": "90abb6f9d325bea5b6c80a2deb23a2b15339176ff3f57aecb675e5a32d4d37d7"
+   "sha256": "0f34f1ad99e14c368758251c6a19017192314da48998a4dfdb99b84a5598d919"
   },
   "listings_part_000.json.gz": {
    "bytes": 12419958,
@@ -366,8 +366,8 @@
    "end": 376000
   },
   "listings_part_047.json.gz": {
-   "bytes": 18123961,
-   "sha256": "2972af5b1637e81cec3c9427b28059f8b6a3319ab3339171bcee288b0c25a5b6",
+   "bytes": 18123963,
+   "sha256": "246c86ec4078ca71a89db5c0bf2a982c73ab9f1187d4b96ace99ce0b3aeaff5c",
    "records": 8000,
    "start": 376000,
    "end": 384000
@@ -926,8 +926,8 @@
    "end": 1016000
   },
   "listings_part_127.json.gz": {
-   "bytes": 2956592,
-   "sha256": "a2eb65dee23ac97b000afd7cead0921d41583ae50e82902378538e679647132f",
+   "bytes": 2960462,
+   "sha256": "2dadbd03ecf3df67f440ff422bc3a8e4b2c8943c1ad1bf3949b473647e5591d0",
    "records": 4295,
    "start": 1016000,
    "end": 1020295
@@ -5281,8 +5281,8 @@
     "start": 376000,
     "end": 384000,
     "records": 8000,
-    "bytes": 18123961,
-    "sha256": "2972af5b1637e81cec3c9427b28059f8b6a3319ab3339171bcee288b0c25a5b6"
+    "bytes": 18123963,
+    "sha256": "246c86ec4078ca71a89db5c0bf2a982c73ab9f1187d4b96ace99ce0b3aeaff5c"
    },
    {
     "name": "listings_part_048.json.gz",
@@ -5921,8 +5921,8 @@
     "start": 1016000,
     "end": 1020295,
     "records": 4295,
-    "bytes": 2956592,
-    "sha256": "a2eb65dee23ac97b000afd7cead0921d41583ae50e82902378538e679647132f"
+    "bytes": 2960462,
+    "sha256": "2dadbd03ecf3df67f440ff422bc3a8e4b2c8943c1ad1bf3949b473647e5591d0"
    }
   ]
  },
