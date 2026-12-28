@@ -51,14 +51,14 @@ import gzip
 import json
 import os
 import re
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Iterator, Optional
 
 import structlog
 
 from .mailing_shape import mailing_dict
-from .quiet_title.names import roll_markers as _roll_markers
+from .quiet_title.names import is_entity as _is_entity_name, roll_markers as _roll_markers
 from .sc_tax_stage import SOLD_OUT_OF_DISTRESS, sc_tax_sale_status
 from .models import Listing
 from .name_normalize import caption_case_agrees, party_middle_verdict
@@ -902,6 +902,81 @@ YEAR_ENUMERATING_SOURCES = frozenset({
 })
 
 
+#: held beside TAX_HELD_UNKNOWN_YEARS when only an expired county check showed two late years
+TAX_HELD_EXPIRED_CHECK = "tax: an expired county check showed two or more late years, needs a re-check"
+
+
+def _listed_years(ev: dict) -> Optional[list]:
+    """The unpaid levy years one tax verdict's evidence names; None
+    when the verdict states no years."""
+    for key in ("delinquent_by_year", "late_years_owed"):
+        v = ev.get(key)
+        if isinstance(v, dict) and v:
+            return [y for y, amt in v.items() if amt and str(y).isdigit()]
+    for key in ("years", "delinquent_years"):
+        v = ev.get(key)
+        if isinstance(v, list):
+            return [y for y in v if str(y).isdigit()]
+    return None
+
+
+def county_late_answers(li: Listing, today: Optional[date] = None) -> list[tuple[str, int, bool]]:
+    """[(date, completed late years, expired)] of every county answer on the row that states how
+    many years are unpaid: confirmed tax verdicts, the webtaxpay screen and the multi-year block's
+    matured years. An undated answer has date "" and never expires."""
+    from .verification.core import is_expired, records_of
+    today = today or date.today()
+    now = datetime(today.year, today.month, today.day, tzinfo=timezone.utc)
+
+    def done(years) -> int:
+        return len({int(y) for y in years if str(y).isdigit() and _year_is_completed(int(y), li.state, today)})
+
+    raw = li.raw if isinstance(li.raw, dict) else {}
+    out: list[tuple[str, int, bool]] = []
+    for rec in records_of(raw):
+        if rec.get("signal") not in ("tax_lien", "tax_sale") or rec.get("verdict") != "confirmed":
+            continue
+        ev = rec.get("evidence") if isinstance(rec.get("evidence"), dict) else {}
+        years = _listed_years(ev)
+        n = done(years) if years is not None else ev.get("years_delinquent")
+        if isinstance(n, int) and not isinstance(n, bool):
+            out.append((str(rec.get("checked_at") or "")[:10], n, is_expired(rec, now)))
+    for block, key, when in (("webtaxpay_screen", "matured_unpaid_years", "fetched"),
+                             ("multi_year_delinquent_tax", "matured_years", "checked_at")):
+        b = raw.get(block)
+        if isinstance(b, dict) and isinstance(b.get(key), list):
+            out.append((str(b.get(when) or "")[:10], done(b[key]), False))
+    return out
+
+
+def county_late_years(li: Listing, today: Optional[date] = None) -> tuple[Optional[int], Optional[int]]:
+    """(newest, established) for a row in a year-rule state.
+
+      newest       0 or 1 when the newest DATED county answer shows fewer than two late years:
+                   it wins over every older count. Otherwise None.
+      established  2 or more when an unexpired county answer shows that many (and no newer dated
+                   answer shows fewer). An expired verdict alone establishes nothing.
+    """
+    if str(li.state or "").upper() not in YEAR_RULE_STATES or other_lien_listing(li):
+        return None, None
+    answers = county_late_answers(li, today)
+    dated = [a for a in answers if a[0]]
+    if dated:
+        last = max(a[0] for a in dated)
+        n = max(a[1] for a in dated if a[0] == last)
+        if n < TAX_LEAD_MIN_COMPLETED_YEARS:
+            return n, None
+    live = [a for a in answers if not a[2] and a[1] >= TAX_LEAD_MIN_COMPLETED_YEARS]
+    return None, (max(live, key=lambda a: a[0])[1] if live else None)
+
+
+def county_check_expired_two_years(li: Listing, today: Optional[date] = None) -> bool:
+    """Only an expired county check shows two late years: it needs a re-check."""
+    newest, established = county_late_years(li, today)
+    return newest is None and established is None and any(
+        a[2] and a[1] >= TAX_LEAD_MIN_COMPLETED_YEARS for a in county_late_answers(li, today))
+
+
 def tax_years_standing(li: Listing, today: Optional[date] = None) -> Optional[tuple[str, Optional[int]]]:
     """(standing, completed late years) for a property-tax row, None for any other row.
 
@@ -909,6 +984,8 @@ def tax_years_standing(li: Listing, today: Optional[date] = None) -> Optional[tu
       one_year_late  exactly one completed late year, from a source that lists every year
       2_to_4_years / 5_plus_years
       years_unknown  no year on the row, or one year from a source that shows one levy only
+
+    A county answer (county_late_years) outranks the roll in a year-rule state.
     """
     lt = li.listing_type.value if hasattr(li.listing_type, "value") else str(li.listing_type or "")
     if lt not in _TAX_ROW_TYPES or other_lien_listing(li):
@@ -923,6 +1000,14 @@ def tax_years_standing(li: Listing, today: Optional[date] = None) -> Optional[tu
         # credit. The late-year count is still reported for the row's own information.
         n_sc = int((st or {}).get("years_delinquent") or 0)
         return "stage_rule_state", (n_sc or None)
+    newest, established = county_late_years(li, today)
+    if newest is not None:
+        # the county's newest answer shows fewer than two late years: it wins over the roll
+        if newest == 1 and one_year_rule_on():
+            return "one_year_late", 1
+        return "years_unknown", None
+    if established and int((st or {}).get("years_delinquent") or 0) < established:
+        return ("5_plus_years" if established >= TAX_CAUTION_YEARS else "2_to_4_years"), established
     if not st:
         return "years_unknown", None
     n = int(st.get("years_delinquent") or 0)
@@ -974,6 +1059,13 @@ def _county_tax_years(li: Listing, today: Optional[date] = None) -> Optional[str
         if st[0] == "one_year_late":
             return "one_year"
         return "unknown" if unknown_years_hold_on() else None
+    newest, established = county_late_years(li, today)
+    if newest == 1:
+        return "one_year"
+    if newest == 0:
+        return "unknown" if unknown_years_hold_on() else None
+    if established:
+        return "established"
     raw = li.raw if isinstance(li.raw, dict) else {}
     ys = _tax_year_status(raw, li.state, li.county, today) or {}
     listed = [y for y in (ys.get("delinquent_years") or []) if isinstance(y, int)]
@@ -1261,7 +1353,7 @@ def _resolved_by_name(r: dict) -> bool:
 class _Collected:
     """Everything one listing contributes to its parcel group."""
     __slots__ = ("signals", "stale", "events", "stay", "big_old", "two_year", "tax_standing", "tax_arrears", "held",
-                 "year_gated", "years_unknown", "life_estate", "name_matched", "methods")
+                 "year_gated", "years_unknown", "recheck", "life_estate", "name_matched", "methods")
 
     def __init__(self) -> None:
         self.signals: list[tuple[str, str, int, str]] = []    # (name, category, weight, evidence)
@@ -1275,6 +1367,7 @@ class _Collected:
         self.held: list[str] = []                              # signals present but not scored, and why
         self.year_gated: list[tuple] = []                      # a one-year or unknown-years tax signal, pending the scope guard
         self.years_unknown: bool = False                       # one of them is held for unknown years
+        self.recheck: bool = False                             # only an expired county check shows 2+ years
         self.life_estate: bool = False                         # a caution, not a signal (rule 82)
         self.name_matched: set[str] = set()                    # signals this row supports by a name match only
         self.methods: set[str] = set()                         # how that name match was made
@@ -1688,6 +1781,11 @@ def _collect(li: Listing, prior_price: Optional[float], today: date) -> _Collect
     if drop:
         c.signals = [x for x in c.signals if x[0] not in drop]
         c.events = [e for e in c.events if e[0] not in drop]
+        # a held tax signal is added back in _score_group under the year-rule exemption, so a
+        # refuted or stale verdict has to take it out here too
+        c.year_gated = [x for x in c.year_gated if x[0] not in drop]
+        c.years_unknown = c.years_unknown and bool(c.year_gated)
+    c.recheck = c.years_unknown and county_check_expired_two_years(li, today)
     # A probate or divorce signal on a row with no parcel and no address locates a person, not a
     # property: it does not score (15 of 15 court or notice based probate signals hand-read on
     # 2026-12-22 carried no parcel). Mac dry run 2026-12-23: 62 WARM rows to COLD, no HOT row.
@@ -1709,6 +1807,20 @@ def county_roll_death(li: Listing) -> bool:
     raw = li.raw if isinstance(li.raw, dict) else {}
     return (isinstance(raw.get("heir_estate"), dict)
             or any("nc_heir_estate_parcels" in p for p in _slugs(li)))
+
+
+def death_or_estate_fact(li: Listing) -> bool:
+    """Any heir or estate fact on the row, for the year-rule exemption: the county roll's heir
+    block, an estate or multiple-heirs life event, or heirs / estate / deceased wording (the
+    "(HRS)" form included) in the owner of record. A company name is not read for the looser
+    words."""
+    raw = li.raw if isinstance(li.raw, dict) else {}
+    tags = raw.get("life_events")
+    if isinstance(tags, (list, tuple, set)) and {"estate_probate", "multiple_heirs"} & set(tags):
+        return True
+    name = str(li.owner_name or "")
+    return (county_roll_death(li) or owner_names_a_death(name)
+            or bool(not _is_entity_name(name) and _roll_markers(name)))
 
 
 def name_match_methods(li: Listing) -> tuple[set[str], set[str]]:
@@ -2036,7 +2148,9 @@ def two_year_tax_hold(li: Listing, today: Optional[date] = None) -> Optional[str
     if str(li.state or "").upper() != "NC":
         return "not_nc"
     standing = tax_years_standing(li, today)
-    if not standing or standing[0] not in ("2_to_4_years", "5_plus_years"):
+    under_two = not standing or standing[0] not in ("2_to_4_years", "5_plus_years")
+    county_says_one = county_late_years(li, today)[0] is not None
+    if under_two and not county_says_one:
         return "under_two_completed_years"
     from .verification.core import records_of
     checks = [r for r in records_of(raw) if r.get("signal") in ("tax_lien", "tax_sale")
@@ -2055,6 +2169,8 @@ def two_year_tax_hold(li: Listing, today: Optional[date] = None) -> Optional[str
                 <= str(TWO_YEAR_TAX_UNPAID_BILL_YEAR)]
         if str(TWO_YEAR_TAX_UNPAID_BILL_YEAR) not in {str(y) for y in by_year} or len(late) < 2:
             return "county_check_contradicts"
+    if under_two:
+        return "county_check_contradicts"      # the county's newest answer shows one year
     cleared = raw.get("tax_check_cleared")
     if isinstance(cleared, dict) and not any(
             str(r.get("checked_at") or "")[:10] > str(cleared.get("at") or "9999") for r in checks):
@@ -2551,6 +2667,7 @@ def _score_group(active: list[Listing], prior_prices: dict, today: date) -> dict
     held: list[str] = []
     year_gated: list[tuple] = []
     years_unknown = False
+    recheck = False
     life_estate = False
     name_matched: set[str] = set()
     record_matched: set[str] = set()
@@ -2563,6 +2680,7 @@ def _score_group(active: list[Listing], prior_prices: dict, today: date) -> dict
         held.extend(col.held)
         year_gated.extend(col.year_gated)
         years_unknown = years_unknown or col.years_unknown
+        recheck = recheck or col.recheck
         life_estate = life_estate or col.life_estate
         name_matched |= col.name_matched
         methods |= col.methods
@@ -2586,13 +2704,15 @@ def _score_group(active: list[Listing], prior_prices: dict, today: date) -> dict
         established = bool(tax_standing and (tax_standing[1] or 0) >= TAX_LEAD_MIN_COMPLETED_YEARS
                            and tax_standing[0] != "stage_rule_state") or "tax_lien_chronic" in names
         beside = (bool(names & YEAR_GATE_EXEMPT) or life_estate
-                  or any(owner_names_a_death(li.owner_name) for li in active))
+                  or any(death_or_estate_fact(li) for li in active))
         if established or beside:
             sigs.extend(year_gated)
             names = {n for n, _c, _w, _e in sigs}
             unknown_exempt = years_unknown and not established
         else:
             held.append(TAX_HELD_UNKNOWN_YEARS if years_unknown else TAX_HELD_ONE_YEAR)
+            if recheck:
+                held.append(TAX_HELD_EXPIRED_CHECK)
     # A divorce is a modifier, never a qualifier: with no tax or title story on the parcel it
     # earns nothing (owner decision 2026-12-22; docs/DPA_LEAD_RULES.md 2.8, Part 7 item 12).
     if names & _DIVORCE_SIGNALS and not names & _STORY_SIGNALS:
