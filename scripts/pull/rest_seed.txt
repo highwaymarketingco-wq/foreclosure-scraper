@@ -1,0 +1,13 @@
+# Refused (or held) before the pull started: <slug> <rest until, UTC yyyymmddHH>.
+# From VM1 var/verify_resting.json and the plan's skip list, read 2026-12-28.
+# lane.sh reads this file and the pull's own rest.txt; nothing else needs copying.
+counties_sc.sc_catalis_delinquent_roll 2027010409
+counties_nc.nc_avalon_tax 2027010409
+counties_nc.rutherford_wildfire_tax 2027010409
+counties_nc.burke_wildfire_tax 2027010409
+counties_nc.cleveland_wildfire_tax 2027010409
+counties_sc.berkeley_paystar_tax 2027010408
+counties_sc.abbeville_delinquent_tax 2027010408
+counties_nc.polk_tax 2026122917
+newspapers.daily_courier 2027011700
+national.legacy_obituaries 2027011700

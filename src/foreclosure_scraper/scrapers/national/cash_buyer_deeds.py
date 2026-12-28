@@ -346,8 +346,7 @@ VENDOR_DISPATCH: tuple[tuple[str, str, callable], ...] = (
     ("Buncombe", "NC", _aumentum_recent),
     # Gaston removed 2026-10-03 — dead Aumentum host, see module docstring.
     ("Henderson", "NC", _cchs_recent),
-    ("Cleveland", "NC", _cchs_recent),
-    ("Burke", "NC", _cchs_recent),
+    # Burke and Cleveland (us5) removed 2026-12-28: refused (403), rest on every machine.
     ("Lincoln", "NC", _cchs_recent),
     ("McDowell", "NC", _logan_recent),
     ("Polk", "NC", _cott_recent),
@@ -592,7 +591,7 @@ def _source_url(state: str, county: str) -> str:
 # --------------------------------------------------------------------------- #
 class CashBuyerDeeds(BaseScraper):
     slug = "national.cash_buyer_deeds"
-    name = "Cash Buyer Deeds (NC ROD: 10 counties)"
+    name = "Cash Buyer Deeds (NC ROD: 8 counties)"
     category = "cash_buyer"
     expected_min_count = 0
     # 2026-12-17: raised 300 -> 900 (3x), same proven-shape justification as
@@ -609,8 +608,8 @@ class CashBuyerDeeds(BaseScraper):
         # counties finished before the cut-off had produced theirs.
         out = self.partial
         # 2026-10-14 (silent-failure sweep follow-up item 1): CCHS (Burke/Cleveland/
-        # Lincoln/Henderson) is a Cloudflare-fronted vendor shared by 4 of this
-        # scraper's 10 counties. Before this fix, a vendor-wide CCHS wall (the whole
+        # Lincoln/Henderson) is a Cloudflare-fronted vendor shared by 2 of this
+        # scraper's 8 counties (Burke and Cleveland rest). Before this fix, a vendor-wide CCHS wall (the whole
         # host answering 403/challenge, not merely "no new recordings") landed in the
         # same `except Exception: continue` as a genuine zero-result county, so a
         # fully-blocked CCHS leg silently shrank the total instead of being visible.
@@ -661,7 +660,7 @@ class CashBuyerDeeds(BaseScraper):
             self.last_outcome = OUTCOME_PARTIAL if out else OUTCOME_BLOCKED
             self.last_reason = (
                 f"CCHS vendor wall-blocked for all {cchs_walled} CCHS counties in "
-                f"this sweep (Burke/Cleveland/Henderson/Lincoln) — other, non-CCHS "
+                f"this sweep (Henderson/Lincoln) — other, non-CCHS "
                 f"counties in this run are unaffected")
             log.warning("cash_buyer_deeds.cchs_all_walled", walled=cchs_walled,
                         attempted=cchs_attempted, total_rows=len(out))

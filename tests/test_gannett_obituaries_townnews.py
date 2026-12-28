@@ -165,6 +165,7 @@ def test_full_fetch_routes_thedigitalcourier_through_townnews(monkeypatch):
 
     monkeypatch.setattr(M, "client", fake_client)
     monkeypatch.setattr(M, "get_text", fake_get_text)
+    monkeypatch.setattr(M, "is_rested", lambda host: False)   # the host rests in real runs
     monkeypatch.setattr(M, "PAPERS", {
         "thedigitalcourier.com": ("Rutherford", "NC"),
         "citizen-times.com": ("Buncombe", "NC"),

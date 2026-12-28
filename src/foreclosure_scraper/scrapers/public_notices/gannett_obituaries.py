@@ -96,6 +96,7 @@ from tenacity import (
 from ...base_scraper import BaseScraper
 from ...http_client import client, get_text
 from ...models import Listing, ListingType, PropertyKind
+from ...rested_hosts import is_rested
 
 log = structlog.get_logger()
 
@@ -410,6 +411,8 @@ class GannettObituaries(BaseScraper):
             # their whole lists were lost (39 rows, down from ~140).
             to_detail: list[list[tuple[Listing, str]]] = []
             for host, (county, state) in PAPERS.items():
+                if is_rested(host):
+                    continue
                 if host in _TOWNNEWS_RSS_HOSTS:
                     got = await _fetch_townnews_host(host, county, state, now, self.slug)
                     out.extend(got)

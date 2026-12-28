@@ -177,6 +177,15 @@ def take_block_signal() -> "tuple[int, str] | None":
     return h[0] if h else None   # first block recorded this run
 
 
+def take_refusal_signal() -> "str | None":
+    """The first 401/403/406/429 recorded this run, even when the scraper still returned rows.
+    A 5xx or 409 is not a refusal."""
+    for code, why in _block_holder.get() or []:
+        if code in (401, 403, 406, 429):
+            return why
+    return None
+
+
 def clear_block_signal() -> None:
     """Forget blocks recorded so far — for a scraper that RECOVERED from one.
 

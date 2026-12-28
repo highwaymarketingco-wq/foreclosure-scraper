@@ -35,8 +35,8 @@ def test_sources_cover_in_scope_nc_counties():
     """
     counties = {county for county, _, _ in SOURCES}
     assert counties == {
-        "Buncombe", "Polk", "Rutherford", "Burke", "Cleveland",
-        "Lincoln", "Henderson",
+        "Buncombe", "Polk", "Rutherford",
+        "Lincoln", "Henderson",   # Burke and Cleveland rest: us5 refused (403)
     }
 
 
@@ -296,8 +296,8 @@ def test_former_owner_uses_vendor_kind_flag_not_just_name_text():
 # ---- CCHS vendor-wide wall visibility (2026-10-14, silent-failure sweep follow-up item 1) ----
 
 def test_fetch_flags_partial_when_every_cchs_county_is_walled_but_others_ship_rows(monkeypatch):
-    """4 of this scraper's 7 counties (Burke/Cleveland/Lincoln/Henderson) are CCHS. If
-    the CCHS vendor's Cloudflare wall blocks all 4 while Buncombe/Polk/Rutherford still
+    """2 of this scraper's 5 counties (Lincoln/Henderson) are CCHS. If
+    the CCHS vendor's Cloudflare wall blocks both while Buncombe/Polk/Rutherford still
     produce real rows, the run must say so distinctly (OUTCOME_PARTIAL) instead of
     looking like a smaller but otherwise-ordinary OK run."""
     from foreclosure_scraper.rod import aumentum, cchs, cott
@@ -324,8 +324,8 @@ def test_fetch_flags_partial_when_every_cchs_county_is_walled_but_others_ship_ro
     out = asyncio.run(s.fetch())
     assert len(out) == 1  # Buncombe's row still shipped
     assert s.last_outcome == OUTCOME_PARTIAL
-    assert "CCHS" in s.last_reason and "4" in s.last_reason
-    for county in ("Burke", "Cleveland", "Lincoln", "Henderson"):
+    assert "CCHS" in s.last_reason and "2" in s.last_reason
+    for county in ("Lincoln", "Henderson"):
         assert county in s.last_reason
 
 

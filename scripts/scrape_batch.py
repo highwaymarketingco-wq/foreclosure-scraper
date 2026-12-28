@@ -28,6 +28,7 @@ sys.path.insert(0, str(ROOT / "src"))
 
 from foreclosure_scraper import no_browser_guard as guard  # noqa: E402
 from foreclosure_scraper import stealth_handoff_store as store  # noqa: E402
+from foreclosure_scraper.http_client import take_refusal_signal  # noqa: E402
 from foreclosure_scraper.scrapers._registry import all_scrapers  # noqa: E402
 from foreclosure_scraper.source_split import needs_mac  # noqa: E402
 
@@ -59,15 +60,19 @@ async def run_batch(scrapers: list, out: Path) -> dict:
             print(f"  {s.slug}: skipped ({reason})", flush=True)
             continue
         rows = list(await s.safe_run())
+        # Refused after some rows: safe_run says OK then, so it is read off the block signal.
+        refused = take_refusal_signal()
+        outcome = "PARTIAL" if refused and s.last_outcome == "OK" else s.last_outcome
         for li in rows:
             li.source = li.source or s.slug
         lines_by_slug[s.slug] = [li.model_dump_json() for li in rows]
-        entry = {"slug": s.slug, "count": len(rows), "outcome": s.last_outcome,
-                 "reason": s.last_reason, "expected_min": s.expected_min_count,
+        entry = {"slug": s.slug, "count": len(rows), "outcome": outcome,
+                 "reason": s.last_reason or (f"refused after some rows: {refused}" if refused else ""),
+                 "refused": bool(refused), "expected_min": s.expected_min_count,
                  "row_sources": sorted({li.source for li in rows}),
                  "blocked": s.slug in guard.blocked_sources}
         run_log.append(entry)
-        print(f"  {s.slug}: {len(rows)} ({s.last_outcome}, expected >= {s.expected_min_count})"
+        print(f"  {s.slug}: {len(rows)} ({outcome}, expected >= {s.expected_min_count})"
               + (" browser/solver step refused" if entry["blocked"] else ""), flush=True)
     meta = {"generated_at": datetime.now(timezone.utc).isoformat(), "host": os.uname().nodename,
             "sources_run": len(run_log), "by_source": run_log}
@@ -96,7 +101,7 @@ def main(argv: list[str] | None = None) -> int:
     if unknown:
         ap.error(f"unknown or unloadable slugs: {unknown}")
     manifest = asyncio.run(run_batch([by_slug[s] for s in dict.fromkeys(want)], out))
-    refused = [e["slug"] for e in manifest["by_source"] if e["outcome"] == "BLOCKED"]
+    refused = [e["slug"] for e in manifest["by_source"] if e["outcome"] == "BLOCKED" or e.get("refused")]
     print(f"wrote {manifest['lead_count']} leads to {store.shard_dir(out)}")
     print(f"rest list (refused, do not retry anywhere): {refused or 'none'}")
     return 0

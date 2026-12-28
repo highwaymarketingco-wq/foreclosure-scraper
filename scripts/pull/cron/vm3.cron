@@ -1,0 +1,5 @@
+# /etc/cron.d/pull on VM3 (mode 0644, root owned). Nothing in the repo installs it.
+*/30 * * * * opc /usr/bin/flock -n -o /tmp/pull_c.lock /usr/bin/bash /home/opc/pull/code/scripts/pull/lane.sh c 2026122922 >> /home/opc/pull/c.log 2>&1
+*/30 * * * * opc /usr/bin/flock -n -o /tmp/pull_a.lock /usr/bin/bash /home/opc/pull/code/scripts/pull/lane.sh a 2026123010 >> /home/opc/pull/a.log 2>&1
+*/30 * * * * opc /usr/bin/flock -n -o /tmp/pull_b.lock /usr/bin/bash /home/opc/pull/code/scripts/pull/lane.sh b 2026123010 >> /home/opc/pull/b.log 2>&1
+*/30 * * * * opc /usr/bin/flock -n -o /tmp/pull_s.lock /usr/bin/bash /home/opc/pull/code/scripts/pull/lane.sh s 2026123010 daily >> /home/opc/pull/s.log 2>&1

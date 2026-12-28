@@ -43,6 +43,7 @@ from tenacity import AsyncRetrying, retry_if_exception_type, stop_after_attempt,
 
 from ...base_scraper import BaseScraper
 from ...quiet_title.fetch import Walled
+from ...rested_hosts import is_rested
 from ._obit_common import PoliteFetcher, decedent_from_title, looks_like_obituary, obituary_listing
 
 try:
@@ -193,6 +194,9 @@ class ObituaryFeeds(BaseScraper):
         stats: dict[str, dict] = {}
         async with PoliteFetcher() as pf:
             for feed in FEEDS:
+                if is_rested(feed.host):
+                    stats[feed.host] = {"rested": True}
+                    continue
                 st = stats.setdefault(feed.host, {"items": 0, "rows": 0, "detail": 0, "with_survivors": 0})
                 try:
                     # Retried up to 3 times (short exponential-jitter backoff) on a transport

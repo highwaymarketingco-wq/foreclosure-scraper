@@ -98,6 +98,11 @@ def _publish(lead_count: int, run_log: list[dict]) -> None:
 
 async def main() -> int:
     res = residential_slugs()
+    # Avalon host d1ebsyxxbc7tep.cloudfront.net refused VM1 on 12/28: rest it on every machine.
+    from datetime import datetime as _dt, timezone as _tz
+    if _dt.now(_tz.utc) < _dt(2027, 1, 4, 9, 15, tzinfo=_tz.utc):
+        res = res - {"counties_nc.nc_avalon_tax", "counties_nc.rutherford_wildfire_tax",
+                     "counties_nc.burke_wildfire_tax", "counties_nc.cleveland_wildfire_tax"}
     by_slug = {s.slug: s for s in all_scrapers() if s.slug in res}
     print(f"stealth sources to run: {len(by_slug)}", flush=True)
 

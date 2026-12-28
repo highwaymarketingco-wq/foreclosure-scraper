@@ -1,0 +1,2 @@
+# /etc/cron.d/pull on VM2 (mode 0644, root owned). Nothing in the repo installs it.
+*/30 * * * * opc VMEM_KB=6000000 /usr/bin/flock -n -o /tmp/pull_d.lock /usr/bin/bash /home/opc/pull/code/scripts/pull/lane.sh d 2026122922 daily >> /home/opc/pull/d.log 2>&1

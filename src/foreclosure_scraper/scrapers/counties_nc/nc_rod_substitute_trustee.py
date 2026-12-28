@@ -97,10 +97,10 @@ SOURCES: list[tuple[str, object, str]] = [
     # Gaston removed 2026-10-03 — dead Aumentum host, see module docstring.
     ("Polk",       cott,   "cott"),
     ("Rutherford", cott,   "cott"),
-    ("Burke",     cchs,    "cchs"),
-    ("Cleveland", cchs,    "cchs"),
+    # Burke and Cleveland (us5) removed 2026-12-28: that host refused (403), so both counties
+    # rest on every machine. See docs/handoff/us5_burke_cleveland_403_wall_2026-12-23.md.
     # Lincoln and Henderson run the SAME classic-ASP CCHS SearchService.asp flow
-    # as Burke/Cleveland (rod/cchs.py CCHS_COUNTIES has both, verified live
+    # as the us5 tenants (rod/cchs.py CCHS_COUNTIES has both, verified live
     # 2026-07-27 and 2026-06-30 respectively, re-verified 2026-09-28) — they were
     # missing here only because this list wasn't updated after cchs.py grew them.
     ("Lincoln",    cchs,   "cchs"),
@@ -320,7 +320,7 @@ class NCRodSubstituteTrustee(BaseScraper):
     rod/aumentum + rod/cott + rod/cchs."""
 
     slug = "counties_nc.nc_rod_substitute_trustee"
-    name = "NC ROD pre-foreclosure recordings (8 in-scope counties)"
+    name = "NC ROD pre-foreclosure recordings (5 in-scope counties)"
     category = "register_of_deeds"
     expected_min_count = 0
     requires_apify = False
@@ -336,8 +336,8 @@ class NCRodSubstituteTrustee(BaseScraper):
         per_county_pre: dict[str, int] = {}
         per_county_post: dict[str, int] = {}
         # 2026-10-14 (silent-failure sweep follow-up item 1): CCHS (Burke/Cleveland/
-        # Lincoln/Henderson) is a Cloudflare-fronted vendor shared by 4 of this
-        # scraper's 8 counties. A vendor-wide CCHS wall used to land in the same
+        # Lincoln/Henderson) is a Cloudflare-fronted vendor shared by 2 of this
+        # scraper's 5 counties (Burke and Cleveland rest). A vendor-wide CCHS wall used to land in the same
         # `except Exception` as a genuine zero-result county, so it never showed up
         # as anything but a slightly smaller total. rod/cchs.py's _cchs_fetch now
         # raises CchsWall specifically for that case, counted here per county

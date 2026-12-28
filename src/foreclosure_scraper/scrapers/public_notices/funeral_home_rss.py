@@ -203,6 +203,7 @@ import structlog
 from ...base_scraper import BaseScraper
 from ...http_client import get_text
 from ...models import Listing, ListingType, PropertyKind
+from ...rested_hosts import is_rested
 
 try:  # feedparser handles entity decoding + malformed feeds; stdlib fallback below
     import feedparser  # type: ignore
@@ -498,7 +499,8 @@ class FuneralHomeRss(BaseScraper):
         # One task per host (different hosts, one request each): the run costs the
         # slowest host, not the sum, and a hung host cannot starve the others.
         tasks = [asyncio.ensure_future(self._fetch_feed(host, kind))
-                 for host, (_county, _state, kind) in HOMES.items()]
+                 for host, (_county, _state, kind) in HOMES.items()
+                 if not is_rested(host)]
         try:
             for fut in asyncio.as_completed(tasks):
                 host, url, text = await fut

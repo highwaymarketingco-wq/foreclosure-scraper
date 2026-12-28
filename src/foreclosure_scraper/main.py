@@ -1054,6 +1054,7 @@ DATELESS_OK_SOURCES = {
     "counties_sc.sc_coastal_rosters",             # coastal foreclosure rosters (sale_date best-effort)
     "counties_nc.cleveland_tax",                  # Cleveland NC tax/lis-pendens rows (dateless) — leak fix
     "counties_sc.sc_state_tax_lien",              # SC DOR state tax-lien registry (dateless) — leak fix
+    "counties_sc.sc_dor_tax_lien",                # SC DOR delinquent-tax name-pair search (dateless) — leak fix
     "counties_sc.charleston_mie",                 # Charleston MIE roster rows (case#-only, dateless)
     # 2026-06-30 — built-but-not-landing sources: their leads are dateless distress
     # signals (elderly owners, storm damage, delinquent tax, obituaries) and were
