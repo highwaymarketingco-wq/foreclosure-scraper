@@ -856,6 +856,7 @@ from .tax_calendar import TAX_CAUTION_YEARS, TAX_LEAD_MIN_COMPLETED_YEARS  # noq
 from .tax_calendar import levy_year_is_delinquent as _cal_late  # noqa: E402
 from .tax_calendar import YEAR_RULE_STATES, year_is_completed as _year_is_completed  # noqa: E402
 TAX_CAUTION_TEXT = "check equity and occupancy"
+JAIL_NAME_ONLY_HELD = "jail roster name only: not a property, nothing scores"
 INCARCERATION_LOCATING_ONLY = "incarceration: county agrees; a locating fact, not a score"
 TAX_LABELS = {"not_due": "tax_bill_not_due", "one_year_late": "tax_one_year_late"}
 #: tax_lien / tax_sale and the two types a tax_lien row is moved to while it is not a lead
@@ -1428,6 +1429,11 @@ def _collect(li: Listing, prior_price: Optional[float], today: date) -> _Collect
     not_a_lead_reason = r.get("not_a_lead_reason")
     if not_a_lead_reason:
         c.held.append(f"not_a_lead: {not_a_lead_reason}")
+        return c
+    # A jail-roster row with no parcel and no house-numbered address is a name and nothing else:
+    # nothing on it scores, not even a name-matched filing.
+    if "jail_bookings" in str(li.source or "") and not has_property_address(li):
+        c.held.append(JAIL_NAME_ONLY_HELD)
         return c
     lt = _ltype(li)
     # court_signals 2026-10-09: an NC Judgment Search claim of lien or transcript of judgment still
