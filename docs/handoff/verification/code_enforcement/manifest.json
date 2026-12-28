@@ -8,12 +8,12 @@
   "unconfirmed": 71,
   "wall": 0
  },
- "generated_at": "2026-12-28T23:09:07Z",
+ "generated_at": "2026-12-28T23:21:52Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-28T23:09:05Z",
+  "at": "2026-12-28T23:21:50Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 2000,
@@ -27,11 +27,6 @@
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
     "laurenscountygis.org": 3,
-    "portal-nc.tylertech.cloud": 24,
-    "registerofdeeds.buncombenc.gov": 18,
-    "roster:guilfordcountysheriff.policetocitizen.com": 1,
-    "roster:pickens-so-sc.zuercherportal.com": 1,
-    "roster:tepsweb.cityofgastonia.com": 1,
     "tax.buncombenc.gov": 2,
     "vt.ncsbe.gov": 3
    }
@@ -41,7 +36,7 @@
    "confirmed": 2,
    "stale": 2
   },
-  "seconds": 110,
+  "seconds": 105,
   "selection": {
    "applies": 11715,
    "band_2": 4,
@@ -68,7 +63,7 @@
    "bytes": 5219094,
    "file": "001.json",
    "rows": 4575,
-   "sha256": "cbc07fde0ef7f36e1aa21169a35c8940bd1e5df3f1bd885d79d78fabb8e9db47"
+   "sha256": "f22efd53c5dff7123c278090e8b642099d2e249ea4eda6c58715d4c370bdf9e5"
   },
   {
    "bucket": 2,
@@ -82,7 +77,7 @@
    "bytes": 5370639,
    "file": "003.json",
    "rows": 4659,
-   "sha256": "c3b55f0387c87367bee7a64ea9d1ccc36fed2c2732cb3e62701ddba3b3dda9da"
+   "sha256": "bc9c6080d6edca2a3544d84fc152a5b133567f0c9ef8b75933184e6bb911131f"
   }
  ],
  "signal": "code_enforcement",
