@@ -19,6 +19,7 @@ import re
 from typing import Optional
 
 from .situs_match import _SUFFIX, _SUFFIXES  # one suffix table for every same-house test
+from .suffix_state_cities import CITIES
 
 _DIR = {"NORTH": "N", "SOUTH": "S", "EAST": "E", "WEST": "W", "N": "N", "S": "S", "E": "E", "W": "W",
         "NE": "NE", "NW": "NW", "SE": "SE", "SW": "SW"}
@@ -229,13 +230,44 @@ def _just_the_street(line: str, streets) -> bool:
     return any(s and words(str(s).split(",")[0]) in forms for s in streets)
 
 
+# Words that end a street's name. Narrower than _SUFFIXES: HILL, PARK, FIELD or HTS are as often
+# part of a name ('AUSTIN FIELD CT').
+_STRONG_SUFFIX = frozenset("ST STREET RD ROAD DR DRIVE AVE AV AVENUE LN LANE BLVD BOULEVARD CT COURT CIR CIRCLE PL PLACE "
+                           "TER TERR TERRACE TR TRL TRAIL WAY HWY HIGHWAY PIKE PKWY PKY PARKWAY".split())
+# what may stand between the suffix and the city: a unit, a building, a directional
+_UNIT_WORDS = frozenset("APT UNIT STE SUITE LOT BLDG TRLR FL FLOOR REAR FRONT NE NW SE SW".split())
+
+
+def _city_ending(line: str, code: str) -> bool:
+    """Does the line end '<street name> <suffix> [unit] <city of `code`> <code>', or
+    'BOX <n> <city> <code>'? '307 NEW HAVEN CT' is a court named New Haven: no suffix before it."""
+    words = re.sub(r"[^A-Z0-9]+", " ", line).split()
+    while words and words[-1].isdigit():                      # a '00000' or a zip tail
+        words.pop()
+    if not words or words.pop() != code:
+        return False
+    for n in (1, 2, 3):
+        if len(words) <= n or " ".join(words[-n:]) not in CITIES.get(code, ()):
+            continue
+        head = words[:-n]
+        if len(head) > 1 and head[-2] == "BOX" and head[-1].isdigit():
+            return True
+        i = len(head) - 1
+        while i >= 0 and (head[i] in _UNIT_WORDS or len(head[i]) == 1 or any(c.isdigit() for c in head[i])):
+            i -= 1
+        if i >= 2 and head[i] in _STRONG_SUFFIX:          # a number and a name before it
+            return True
+    return False
+
+
 def other_state_code(om, prop_state, *streets) -> Optional[str]:
     """The other state this owner_mailing block shows the owner mails to, or None.
 
     The code (mail_state, else the block's state field, else the end of the mailing line) must be
     a real US state or territory other than the property's, and the mailing line must not be just
     one of the property `streets`. A code in _SUFFIX_LIKE that the line ends in also needs a zip
-    of that state, or the block's separate `state` field saying the same."""
+    of that state, or the block's separate `state` field saying the same, or, with no zip at all,
+    a street suffix followed by a city of that state (_city_ending)."""
     if not isinstance(om, dict):
         return None
     home = str(prop_state or "").strip().upper()[:2]
@@ -249,8 +281,9 @@ def other_state_code(om, prop_state, *streets) -> Optional[str]:
         m = _STATE_TAIL.search(line)
         # a line that does not end in the code got it from a state column, not from the line
         if m and m.group(1) == code:
-            zips = (m.group(2), om.get("zip"), om.get("mail_zip"))
-            if not any(_zip5(z).startswith(_SUFFIX_LIKE[code]) for z in zips):
+            zips = [z for z in map(_zip5, (m.group(2), om.get("zip"), om.get("mail_zip"))) if z.strip("0")]
+            # a zip of another state outweighs the city
+            if not (any(z.startswith(_SUFFIX_LIKE[code]) for z in zips) if zips else _city_ending(line, code)):
                 return None
     return code
 

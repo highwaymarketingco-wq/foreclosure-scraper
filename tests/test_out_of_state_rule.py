@@ -28,7 +28,14 @@ def om(mailing, st, **kw):
     om("40 OTHER CT", "CT"),                                  # court, no zip
     om("40 OTHER CT 29715", "CT"),                            # the zip is not a Connecticut zip
     om("40 OTHER PATH PA", "PA"),
-    om("40 OTHER RD SAMPLEVILLE MD", "MD"),
+    om("40 OTHER RD SAMPLEVILLE MD", "MD"),                   # not a town of Maryland
+    om("307 NEW HAVEN CT", "CT"),                             # a court named New Haven
+    om("12 OTHER PARK MANCHESTER CT", "CT"),                  # PARK is part of a name here
+    om("12 OAK HILL BRISTOL CT", "CT"),
+    om("105 AUSTIN FIELD CT", "CT"),
+    om("40 OTHER RD HARTFORD CT 29715", "CT"),                # a zip of another state wins
+    om("40 OTHER RD BALTIMORE PA", "PA"),                     # not a town of that state
+    om("40 OTHER PIEDMONT ROAD NE", "NE"),
     om(STREET, "CT"),                                         # the property street itself
     om(STREET, "GA"),
     om("12 SAMPLE COURT 28801", "CT"),
@@ -46,7 +53,16 @@ def test_false_out_of_state_is_dropped(block):
     om("40 OTHER RD SAMPLEVILLE GA 30301", "GA"),
     om("40 OTHER RD SAMPLEVILLE GA", "GA"),
     om("40 OTHER RD SAMPLEVILLE CT 06001", "CT"),
-    om("40 OTHER RD SAMPLEVILLE CT 6001", "CT"),              # leading zero dropped by the roll
+    om("40 OTHER RD SAMPLEVILLE CT 6001", "CT"),
+    om("40 OTHER RD BALTIMORE MD", "MD"),                     # city and state, no zip
+    om("40 OTHER AVE PHILADELPHIA PA", "PA"),
+    om("40 OTHER RD NEW BRITAIN CT", "CT"),
+    om("40 OTHER DR APT F UPPER MARLBORO MD", "MD"),
+    om("40 OTHER PL, BIRMINGHAM, AL", "AL"),
+    om("40 OTHER ST PHILADELPHIA PA 00000", "PA"),
+    om("PO BOX 9 PHILADELPHIA PA", "PA"),
+    om("40 OTHER CT NEW HAVEN CT", "CT"),
+    om("502 N 34TH ST PHILADELPHIA PA", "PA"),                # a numbered street              # leading zero dropped by the roll
     om("40 OTHER RD SAMPLEVILLE CT 060011234", "CT"),
     om("40 OTHER RD SAMPLEVILLE CT", "CT", state="CT"),       # a separate state field says so
     om("40 OTHER RD SAMPLEVILLE CT", "CT", zip="06001"),
@@ -58,6 +74,13 @@ def test_false_out_of_state_is_dropped(block):
 ])
 def test_real_other_state_still_counts(block):
     assert out_of_state_owner(block, "NC", STREET) is True
+
+
+def test_city_ending_with_no_zip_scores_and_is_produced():
+    block = om("40 OTHER RD NEW HAVEN CT", "CT", absentee=True)
+    assert scored(block)["out_of_state"] is True
+    assert "out_of_state_owner" in _signal_stack(lead(block), TODAY)["signals"]
+    assert line_state("40 OTHER RD BALTIMORE MD", "NC") == "MD"
 
 
 def test_never_sets_a_flag():
