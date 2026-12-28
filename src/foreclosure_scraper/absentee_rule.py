@@ -19,6 +19,7 @@ import re
 from typing import Optional
 
 from .situs_match import _SUFFIX, _SUFFIXES  # one suffix table for every same-house test
+from .suffix_state_cities import CITIES
 
 _DIR = {"NORTH": "N", "SOUTH": "S", "EAST": "E", "WEST": "W", "N": "N", "S": "S", "E": "E", "W": "W",
         "NE": "NE", "NW": "NW", "SE": "SE", "SW": "SW"}
@@ -199,6 +200,108 @@ def mail_state_of(mailing) -> Optional[str]:
     """The state a mailing line ends in ('... LAS VEGAS NV 89140-1624'), or None."""
     m = re.search(r"\b([A-Z]{2})[ ,]*(?:\d{5}(?:-?\d{4})?)?\s*$", str(mailing or "").upper())
     return m.group(1) if m and m.group(1) in _STATES else None
+
+
+# --- out of state (2026-12-28) ------------------------------------------------------------------
+# Some producers took the last two letters of a mailing line as its state: 'RD', 'DR', 'ST', 'LN'
+# and 'CT' were stored as mail_state with out_of_state True for owners who live locally.
+_US_CODES = _STATES | frozenset("PR VI GU AS MP AA AE AP".split())
+# State codes that also end a street line (court, lane, path, way, alley, mount, key) or a name
+# (MD, PA, NE), with the zip prefixes of the state. A line ending in one needs a zip of that state.
+_SUFFIX_LIKE = {"CT": ("06",), "MD": ("20", "21"), "PA": ("15", "16", "17", "18", "19"),
+                "LA": ("70", "71"), "WY": ("82", "83"), "AL": ("35", "36"), "NE": ("68", "69"),
+                "KY": ("40", "41", "42"), "MT": ("59",)}
+# the code and zip a line ends in; a roll may drop a zip's leading zero or the zip+4 hyphen
+_STATE_TAIL = re.compile(r"\b([A-Z]{2})[ ,.]*(\d{4,9}(?:-\d{4})?)?[ .]*$")
+_LOCAL_ZIP_TAIL = re.compile(r"[\s,]*\b2[789]\d{3}(?:-?\d{4})?\s*$")     # an NC or SC zip
+
+
+def _zip5(z) -> str:
+    d = str(z or "").strip().split("-")[0]
+    if len(d) in (8, 9):
+        d = d[:-4]
+    return d.zfill(5) if len(d) in (4, 5) and d.isdigit() else ""
+
+
+def _just_the_street(line: str, streets) -> bool:
+    def words(v):
+        return _canon(_tokens(v))
+    forms = [words(line), words(_LOCAL_ZIP_TAIL.sub("", line))]
+    return any(s and words(str(s).split(",")[0]) in forms for s in streets)
+
+
+# Words that end a street's name. Narrower than _SUFFIXES: HILL, PARK, FIELD or HTS are as often
+# part of a name ('AUSTIN FIELD CT').
+_STRONG_SUFFIX = frozenset("ST STREET RD ROAD DR DRIVE AVE AV AVENUE LN LANE BLVD BOULEVARD CT COURT CIR CIRCLE PL PLACE "
+                           "TER TERR TERRACE TR TRL TRAIL WAY HWY HIGHWAY PIKE PKWY PKY PARKWAY".split())
+# what may stand between the suffix and the city: a unit, a building, a directional
+_UNIT_WORDS = frozenset("APT UNIT STE SUITE LOT BLDG TRLR FL FLOOR REAR FRONT NE NW SE SW".split())
+
+
+def _city_ending(line: str, code: str) -> bool:
+    """Does the line end '<street name> <suffix> [unit] <city of `code`> <code>', or
+    'BOX <n> <city> <code>'? '307 NEW HAVEN CT' is a court named New Haven: no suffix before it."""
+    words = re.sub(r"[^A-Z0-9]+", " ", line).split()
+    while words and words[-1].isdigit():                      # a '00000' or a zip tail
+        words.pop()
+    if not words or words.pop() != code:
+        return False
+    for n in (1, 2, 3):
+        if len(words) <= n or " ".join(words[-n:]) not in CITIES.get(code, ()):
+            continue
+        head = words[:-n]
+        if len(head) > 1 and head[-2] == "BOX" and head[-1].isdigit():
+            return True
+        i = len(head) - 1
+        while i >= 0 and (head[i] in _UNIT_WORDS or len(head[i]) == 1 or any(c.isdigit() for c in head[i])):
+            i -= 1
+        if i >= 2 and head[i] in _STRONG_SUFFIX:          # a number and a name before it
+            return True
+    return False
+
+
+def other_state_code(om, prop_state, *streets) -> Optional[str]:
+    """The other state this owner_mailing block shows the owner mails to, or None.
+
+    The code (mail_state, else the block's state field, else the end of the mailing line) must be
+    a real US state or territory other than the property's, and the mailing line must not be just
+    one of the property `streets`. A code in _SUFFIX_LIKE that the line ends in also needs a zip
+    of that state, or the block's separate `state` field saying the same, or, with no zip at all,
+    a street suffix followed by a city of that state (_city_ending)."""
+    if not isinstance(om, dict):
+        return None
+    home = str(prop_state or "").strip().upper()[:2]
+    line = str(usable_mailing_line(om) or om.get("mailing") or "").upper().strip()
+    field = str(om.get("state") or "").strip().upper()
+    code = next((c for c in (str(om.get("mail_state") or "").strip().upper(), field, mail_state_of(line))
+                 if c in _US_CODES), None)
+    if not home or not code or code == home or _just_the_street(line, streets):
+        return None
+    if code in _SUFFIX_LIKE and field != code:
+        m = _STATE_TAIL.search(line)
+        # a line that does not end in the code got it from a state column, not from the line
+        if m and m.group(1) == code:
+            zips = [z for z in map(_zip5, (m.group(2), om.get("zip"), om.get("mail_zip"))) if z.strip("0")]
+            # a zip of another state outweighs the city
+            if not (any(z.startswith(_SUFFIX_LIKE[code]) for z in zips) if zips else _city_ending(line, code)):
+                return None
+    return code
+
+
+def out_of_state_owner(om, prop_state, *streets) -> bool:
+    """A stored out_of_state flag, kept only when other_state_code() backs it. It only clears a
+    flag: it never sets one, and the stored block is not changed."""
+    return bool(isinstance(om, dict) and om.get("out_of_state")
+                and other_state_code(om, prop_state, *streets))
+
+
+def line_state(mailing, prop_state=None, street=None) -> Optional[str]:
+    """For producers that have only the mailing line: the state it ends in, under the same rules;
+    the property's own state is returned as read."""
+    st = mail_state_of(mailing)
+    if st is None or st == str(prop_state or "").upper()[:2]:
+        return st
+    return other_state_code({"mailing": mailing, "mail_state": st}, prop_state or "??", street)
 
 
 _PLACEHOLDER = re.compile(r"^\s*(?:EXEMPT ACCOUNT|NVA|N/?A|UNKNOWN(?: ADDRESS)?|NONE|0+|(?:X\s*)+|TBD\b.*)\s*$", re.I)

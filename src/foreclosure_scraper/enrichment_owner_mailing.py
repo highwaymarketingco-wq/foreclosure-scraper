@@ -35,6 +35,7 @@ from tenacity import (
 
 from . import condo_units
 from .models import Listing, ListingType
+from .absentee_rule import line_state
 from .gis_fill import plausible_value
 from .enrichment_arcgis import (  # SCDOT circuit-breaker
     scdot_walled, mark_host_walled, is_token_error,
@@ -1159,9 +1160,7 @@ def _build_result(li: Listing, spec: dict, attrs: dict) -> Optional[dict]:
     # Layers without a discrete state field (e.g. SCDOT, where CITY is
     # "ANDERSON  SC") — recover the 2-letter state from the mailing tail.
     if not mail_state and mailing:
-        m = re.search(r"\b([A-Z]{2})\b(?:\s+\d{5}(?:-\d{4})?)?\s*$", mailing.upper())
-        if m:
-            mail_state = m.group(1)
+        mail_state = line_state(mailing, li.state, situs or li.street_address)
     value = _extract_value(attrs)
     # Discard only when the matched row carries NOTHING usable. This attrs dict
     # only exists because _match_attrs already found a genuine parcel (by

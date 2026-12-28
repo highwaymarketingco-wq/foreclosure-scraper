@@ -45,7 +45,8 @@ a hot lead you can't reach isn't actionable. Already-sold properties
 (sold_confirmed) are excluded. Pure computation over the board; no scraping.
 """
 from __future__ import annotations
-from .absentee_rule import absentee_reason, mail_state_of, mailing_usable, usable_mailing_line
+from .absentee_rule import (absentee_reason, mailing_usable, other_state_code, out_of_state_owner,
+                            usable_mailing_line)
 
 import gzip
 import json
@@ -283,9 +284,9 @@ def heir_roll_mailing(li: "Listing", om: dict) -> dict:
         return om
     mail = he["mailing"]
     flag, _why = absentee_reason(absentee_situs(li, om), mail, li.city, li.zip_code, li.state)
-    ms = mail_state_of(mail)
     return {"mailing": mail, "absentee": flag, "source": "heir_estate",
-            "out_of_state": bool(ms and li.state and ms != str(li.state).upper()[:2])}
+            "out_of_state": bool(other_state_code({"mailing": mail}, li.state, absentee_situs(li, om),
+                                                  li.street_address))}
 
 
 def mailed_to_the_property(li: "Listing", om: dict) -> bool:
@@ -1355,7 +1356,8 @@ def _resolved_by_name(r: dict) -> bool:
 class _Collected:
     """Everything one listing contributes to its parcel group."""
     __slots__ = ("signals", "stale", "events", "stay", "big_old", "two_year", "tax_standing", "tax_arrears", "held",
-                 "year_gated", "years_unknown", "recheck", "life_estate", "name_matched", "methods")
+                 "year_gated", "years_unknown", "recheck", "life_estate", "name_matched", "methods",
+                 "estate_proof", "roll_claim_ended")
 
     def __init__(self) -> None:
         self.signals: list[tuple[str, str, int, str]] = []    # (name, category, weight, evidence)
@@ -1373,6 +1375,8 @@ class _Collected:
         self.life_estate: bool = False                         # a caution, not a signal (rule 82)
         self.name_matched: set[str] = set()                    # signals this row supports by a name match only
         self.methods: set[str] = set()                         # how that name match was made
+        self.estate_proof: set[str] = set()                    # estate_proof(): the absentee-estate floor
+        self.roll_claim_ended: bool = False                    # roll_claim_ended(): for the whole group
 
 
 def _stay_block(r: dict, today: date) -> Optional[dict]:
@@ -1798,6 +1802,8 @@ def _collect(li: Listing, prior_price: Optional[float], today: date) -> _Collect
         c.events = [e for e in c.events if e[0] not in RELATIONSHIP_SIGNALS]
         c.held.append(RELATIONSHIP_HELD_NO_PROPERTY)
     _mark_name_matches(li, r, c)
+    c.estate_proof = estate_proof(li, drop)
+    c.roll_claim_ended = roll_claim_ended(li, drop)
     return c
 
 
@@ -1823,6 +1829,87 @@ def death_or_estate_fact(li: Listing) -> bool:
     name = str(li.owner_name or "")
     return (county_roll_death(li) or owner_names_a_death(name)
             or bool(not _is_entity_name(name) and _roll_markers(name)))
+
+
+#: Owner decision 2026-12-28: an estate property whose owner mails from elsewhere is WARM,
+#: labelled "death not verified", ONLY with solid proof (estate_proof). See _tier_floor.
+ESTATE_ABSENTEE_WARM_FLOOR = "WARM"
+LABEL_DEATH_NOT_VERIFIED = "death not verified"
+#: sources whose probate_notice / estate_lead row IS a probate or estate court record or legal
+#: notice. Obituaries, deed-keyword rows (ROD sweeps, derived.probate_deed) and estate-sale
+#: company listings carry the same listing types and are left out on purpose.
+ESTATE_CASE_SOURCES = frozenset({
+    "nc_tylertech_estates", "nc_ecourts_estates", "mcdowell_probate", "nc_heir_notices",
+    "nc_notices_counties", "ncnotices", "ncpublicnotices", "column_legal_notices",
+    "publicnoticesc_estates", "sc_public_notices", "sc_probate_notices", "sc_probate_net",
+    "sc_richland_probate", "horry_probate", "lexington_probate", "newberry_probate",
+    "greenwood_probate", "greenville_probate", "spartan_weekly_legals"})
+_ESTATE_CASE_TYPES = frozenset({"probate_notice", "estate_lead"})
+_LIFE_ESTATE_RE = re.compile(r"\bLIFE[\s\-]*EST", re.I)
+#: wording that looks like a death word and is not one
+_NOT_DEATH_WORDING_RE = re.compile(r"\bLIFE[\s\-]*EST(?:ATE)?(?:\s+OF)?\b|\bREAL\s+ESTATE(?:\s+OF)?\b", re.I)
+
+
+def _name_proves_estate(owner_name: Optional[str]) -> bool:
+    """"heirs", "estate of" or "deceased" in the owner name (the roll's "(HRS)", "EST OF" and
+    "DECD" forms included). A bare ESTATE, a life estate, "et al" / "et ux" are not proof."""
+    name = _NOT_DEATH_WORDING_RE.sub(" ", str(owner_name or ""))
+    if _is_entity_name(name):
+        return False                  # "HEIR PROPERTIES LLC", a church: nobody has died
+    return owner_names_a_death(name) or bool(set(_roll_markers(name)) - {"ESTATE"})
+
+
+def _case_proves_estate(li: Listing, drop) -> bool:
+    """A probate or estate case or notice on this row. Not one that reached the property only by
+    a name search (name resolver, lis pendens resolver, probate search, court-index match)."""
+    if name_match_methods(li)[0]:
+        return False
+    raw = li.raw if isinstance(li.raw, dict) else {}
+    drop = set(drop or ())
+    if "probate" not in drop:
+        for key in ("probate", "estate"):
+            b = raw.get(key)
+            if has_real_probate(b) and "case_count" not in b and not b.get("match_confidence"):
+                return True
+    net = raw.get("sc_probate_net")
+    if isinstance(net, dict) and net.get("record_kind") != "probate":
+        return False                                   # that source types marriage licences too
+    lt = _ltype(li)
+    records = [(lt, _slugs(li))] + absorbed_life_types(raw, lt)
+    return any(t in _ESTATE_CASE_TYPES and t not in drop and ESTATE_CASE_SOURCES & set(srcs)
+               for t, srcs in records)
+
+
+def roll_claim_ended(li: Listing, drop=()) -> bool:
+    """A current county verdict ended this row's heir-roll claim (estate_lead in `drop` on a row
+    that carries that claim). "HEIRS" in an owner name is the same claim, so it stops being proof
+    too, on every row of the parcel group."""
+    return ("estate_lead" in set(drop or ())
+            and (county_roll_death(li) or any("sc_heir_estate_parcel_cache" in p for p in _slugs(li))))
+
+
+def estate_proof(li: Listing, drop=()) -> set[str]:
+    """The solid proof of an estate property on this row (owner, 2026-12-28), empty when none:
+    'county_heir_roll', 'probate_case', 'owner_name'. Narrower than death_or_estate_fact: a bare
+    life-event tag, a deed keyword, a life estate and a bare word ESTATE in a name do not count.
+    A verdict that drops estate_lead takes the county heir roll with it, and the owner name
+    (roll_claim_ended); a probate case stays."""
+    raw = li.raw if isinstance(li.raw, dict) else {}
+    out: set[str] = set()
+    he = raw.get("heir_estate")
+    life = False
+    if isinstance(he, dict):
+        # some producers write neither key, only the wording; heirs beside it is still proof
+        oor = str(he.get("owner_of_record") or "")
+        life = bool(he.get("life_estate") or he.get("match") == "life_estate"
+                    or (_LIFE_ESTATE_RE.search(oor) and not _name_proves_estate(oor)))
+    if county_roll_death(li) and not life and "estate_lead" not in set(drop or ()):
+        out.add("county_heir_roll")
+    if _case_proves_estate(li, drop):
+        out.add("probate_case")
+    if _name_proves_estate(li.owner_name) and not roll_claim_ended(li, drop):
+        out.add("owner_name")
+    return out
 
 
 def name_match_methods(li: Listing) -> tuple[set[str], set[str]]:
@@ -2203,10 +2290,22 @@ def two_year_tax_hold(li: Listing, today: Optional[date] = None) -> Optional[str
     return None
 
 
-def _tier_floor(ds: dict, tier: str) -> str:
-    """BIG_OLD_TAX_WARM_FLOOR and TWO_YEAR_TAX_WARM_FLOOR on a derived tier; records
-    ds['tier_floor'] when one applies."""
+def _drop_floor(ds: dict) -> None:
+    """Take a floor and its label off a stack (a new list: stacks share nothing)."""
     ds.pop("tier_floor", None)
+    labels = ds.get("labels")
+    if labels and LABEL_DEATH_NOT_VERIFIED in labels:
+        rest = [x for x in labels if x != LABEL_DEATH_NOT_VERIFIED]
+        if rest:
+            ds["labels"] = rest
+        else:
+            ds.pop("labels")
+
+
+def _tier_floor(ds: dict, tier: str) -> str:
+    """BIG_OLD_TAX_WARM_FLOOR, TWO_YEAR_TAX_WARM_FLOOR and ESTATE_ABSENTEE_WARM_FLOOR on a derived
+    tier; records ds['tier_floor'] when one applies."""
+    _drop_floor(ds)
     if (tier == "COLD" and ds.get("tax_big_old") == "contact" and not ds.get("stale_reason")
             and not ds.get("scope_capped") and not ds.get("surviving_senior_debt_risk")):
         ds["tier_floor"] = "tax_big_old"
@@ -2216,6 +2315,14 @@ def _tier_floor(ds: dict, tier: str) -> str:
             and {"tax_lien", "tax_sale", "tax_lien_chronic"} & set(ds.get("signals") or [])):
         ds["tier_floor"] = "tax_two_year"
         return TWO_YEAR_TAX_WARM_FLOOR
+    # estate_proof is on the stack only for a parcel with a property to go to. A tax hold does not
+    # block this floor: it rests on the estate fact, not on the tax.
+    if (tier == "COLD" and ds.get("estate_proof") and (ds.get("absentee") or ds.get("out_of_state"))
+            and not ds.get("stale_reason") and not ds.get("scope_capped")
+            and not ds.get("surviving_senior_debt_risk")):
+        ds["tier_floor"] = "estate_absentee"
+        ds["labels"] = [*(ds.get("labels") or []), LABEL_DEATH_NOT_VERIFIED]
+        return ESTATE_ABSENTEE_WARM_FLOOR
     return tier
 
 
@@ -2237,7 +2344,7 @@ def _sold_cap(ds: dict, tier: str) -> str:
         return tier
     if tier != "COLD":
         ds["tier_withheld"] = tier
-        ds.pop("tier_floor", None)
+        _drop_floor(ds)
     return "COLD"
 
 
@@ -2674,6 +2781,8 @@ def _score_group(active: list[Listing], prior_prices: dict, today: date) -> dict
     name_matched: set[str] = set()
     record_matched: set[str] = set()
     methods: set[str] = set()
+    proof: set[str] = set()
+    roll_ended = False
     tax_standing: Optional[tuple] = None
     tax_arrears: Optional[float] = None
     for li in active:
@@ -2686,6 +2795,8 @@ def _score_group(active: list[Listing], prior_prices: dict, today: date) -> dict
         life_estate = life_estate or col.life_estate
         name_matched |= col.name_matched
         methods |= col.methods
+        proof |= col.estate_proof
+        roll_ended = roll_ended or col.roll_claim_ended
         record_matched |= {x[0] for x in (*col.signals, *col.year_gated)} - col.name_matched
         # the parcel's late-year count is the largest any of its tax rows shows
         if col.tax_standing and (col.tax_standing[1] or 0) > ((tax_standing or (None, 0))[1] or 0):
@@ -2697,6 +2808,8 @@ def _score_group(active: list[Listing], prior_prices: dict, today: date) -> dict
         big_old = big_old or col.big_old
         two_year = two_year or col.two_year
 
+    if roll_ended:                       # a sibling's owner name repeats the ended roll claim
+        proof.discard("owner_name")
     names = {n for n, _c, _w, _e in sigs}
     # SCOPE GUARD for the year rule (docs/DPA_LEAD_RULES.md 1.2): it gates only a parcel whose
     # sole reason is a plain tax balance. Beside a death or estate fact, or any foreclosure
@@ -2808,12 +2921,16 @@ def _score_group(active: list[Listing], prior_prices: dict, today: date) -> dict
     # A mailing line counts only when mail can go there (absentee_rule.mailing_usable: a street
     # number or a box). "TRYON 28782", a care-of line alone or a placeholder is not an address,
     # so it makes a row neither contactable nor out of state.
+    # A stored out_of_state counts only with a real other-state code behind it (absentee_rule.
+    # other_state_code): a street suffix read as a state is not one.
+    _oos = [out_of_state_owner(om, li.state, absentee_situs(li, om), li.street_address)
+            for li, om in zip(active, _oms)]
     if RULE_MAILING_MUST_BE_USABLE:
         _usable = [bool(usable_mailing_line(om)) for om in _oms]
-        oos = any(om.get("out_of_state") and u for om, u in zip(_oms, _usable))
+        oos = any(o and u for o, u in zip(_oos, _usable))
         mailable = any(_usable)
     else:
-        oos = any(om.get("out_of_state") for om in _oms)
+        oos = any(_oos)
         mailable = any(om.get("mailing") for om in _oms)
     if absentee:
         score += 8
@@ -2910,6 +3027,9 @@ def _score_group(active: list[Listing], prior_prices: dict, today: date) -> dict
         ds[TWO_YEAR_TAX_STAMP] = "approved"
     if tax_sale_amount_missing(active):
         ds[TAX_SALE_NO_AMOUNT] = True
+    # "mail goes elsewhere": absentee, or a usable out-of-state mailing even with no house number
+    if proof and (absentee or oos) and any(li.parcel_id or li.street_address for li in active):
+        ds["estate_proof"] = sorted(proof)
     if mailing_set_aside:
         ds["mailing_set_aside"] = PERMIT_MAILING_SET_ASIDE
     if absentee_set_aside:
@@ -2991,7 +3111,8 @@ def score_board(listings: list[Listing], previous_path: Optional[Path] = None,
 
     hist = {"HOT": 0, "WARM": 0, "COLD": 0}
     counts = {"lane_foreclosure": 0, "stale_capped": 0, "stay_capped": 0, "scope_capped": 0, "errors": 0,
-              "tier_floor_tax_big_old": 0, "tier_floor_tax_two_year": 0, TAX_SALE_NO_AMOUNT: 0}
+              "tier_floor_tax_big_old": 0, "tier_floor_tax_two_year": 0, "tier_floor_estate_absentee": 0,
+              TAX_SALE_NO_AMOUNT: 0}
     failures: list[tuple[str, str]] = []
     leave = KEEP_SCORE_SOURCES if leave_scored_sources is None else frozenset(leave_scored_sources)
     counts["score_left_standing"] = 0
@@ -3062,7 +3183,7 @@ def score_board(listings: list[Listing], previous_path: Optional[Path] = None,
                 own["tier_withheld"] = own["tier"]          # what the stack alone would have given
                 own["tier"] = "COLD"
                 own["unscored_category"] = _cat
-                own.pop("tier_floor", None)
+                _drop_floor(own)
                 counts["unscored_category_capped"] = counts.get("unscored_category_capped", 0) + 1
         hist[ds["tier"]] += 1
         counts["lane_foreclosure"] += ds.get("lane") == "foreclosure"
@@ -3070,6 +3191,7 @@ def score_board(listings: list[Listing], previous_path: Optional[Path] = None,
         counts["stay_capped"] += bool(ds.get("stay"))
         counts["tier_floor_tax_big_old"] += ds.get("tier_floor") == "tax_big_old"
         counts["tier_floor_tax_two_year"] += ds.get("tier_floor") == "tax_two_year"
+        counts["tier_floor_estate_absentee"] += ds.get("tier_floor") == "estate_absentee"
         counts[TAX_SALE_NO_AMOUNT] += bool(ds.get(TAX_SALE_NO_AMOUNT))
     LAST_STATS.update(counts)
     LAST_STATS["tiers"] = dict(hist)

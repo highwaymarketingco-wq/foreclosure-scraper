@@ -45,15 +45,7 @@ from typing import Callable, Iterable, Optional
 from . import parcel_cache as pc
 from .models import Listing, ListingType
 from .gis_fill import plausible_value
-
-_MAIL_STATE_RE = re.compile(r"\b([A-Z]{2})\b(?:\s+\d{5}(?:-\d{4})?)?\s*$")
-
-
-def mail_state(mailing: str) -> Optional[str]:
-    """Two-letter state from the tail of a mailing string ('... SUMTER SC 29150' -> 'SC')."""
-    m = _MAIL_STATE_RE.search((mailing or "").strip().upper())
-    return m.group(1) if m else None
-
+from .absentee_rule import line_state as mail_state   # a street suffix is not a state
 
 def _int(v) -> Optional[int]:
     try:
@@ -93,7 +85,7 @@ def apply_hit(li: Listing, hit: dict, c: Counter) -> None:
             om.setdefault("source", "parcel_cache")
             situs = hit.get("address") or li.street_address
             om["absentee"] = _is_absentee(situs, mailing, li.city, li.zip_code, li.state)
-            st = mail_state(mailing)
+            st = mail_state(mailing, li.state, situs)
             if st:
                 om["mail_state"] = st
                 om["out_of_state"] = bool(li.state and st != li.state)
