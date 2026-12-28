@@ -8,12 +8,12 @@
   "unconfirmed": 128,
   "wall": 0
  },
- "generated_at": "2026-12-28T03:02:37Z",
+ "generated_at": "2026-12-28T03:12:04Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-28T03:02:37Z",
+  "at": "2026-12-28T03:12:04Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
@@ -27,8 +27,14 @@
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
     "laurenscountygis.org": 3,
-    "services.nconemap.gov": 176,
-    "services6.arcgis.com": 26,
+    "portal-nc.tylertech.cloud": 23,
+    "roster:cc.southernsoftware.com": 2,
+    "roster:forsythsheriffnc.policetocitizen.com": 1,
+    "roster:guilfordcountysheriff.policetocitizen.com": 1,
+    "roster:p2c.lincolnsheriff.org": 1,
+    "roster:pickens-so-sc.zuercherportal.com": 1,
+    "roster:tepsweb.cityofgastonia.com": 1,
+    "services1.arcgis.com": 3,
     "tax.buncombenc.gov": 2,
     "vt.ncsbe.gov": 3
    }
@@ -37,7 +43,7 @@
    "checked": 2,
    "unconfirmed": 2
   },
-  "seconds": 1088,
+  "seconds": 105,
   "selection": {
    "applies": 695,
    "band_2": 2,
@@ -57,7 +63,7 @@
    "bytes": 901623,
    "file": "000.json",
    "rows": 697,
-   "sha256": "27d7ba0936386d204cf4169ae0f8a3f2c1bed49f4465bd6452ee20b9518bbf4e"
+   "sha256": "2a47a734d21bcd2c3c8f24d74ea4bda87c0bdc30644e92df8047083cbe8cebf7"
   }
  ],
  "signal": "foreclosure_sale_list",
