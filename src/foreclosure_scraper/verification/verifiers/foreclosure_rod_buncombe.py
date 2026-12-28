@@ -686,12 +686,16 @@ def gis_url_address(house: str, street: str) -> str:
         "returnGeometry": "false", "f": "json"}))
 
 
-def parcel_from_gis(data: Any) -> tuple[Optional[dict], int]:
+def parcel_from_gis(data: Any, street: Optional[str] = None) -> tuple[Optional[dict], int]:
     """(the one parcel's attributes, feature count). A count other than 1 is no identity."""
     feats = (data or {}).get("features") if isinstance(data, dict) else None
     if not isinstance(feats, list):
         return None, -1
     attrs = [f.get("attributes") or {} for f in feats if isinstance(f, dict)]
+    if street:
+        # "streetname LIKE 'OAK%'" also returns OAK HILL: only the street asked for counts
+        attrs = [a for a in attrs
+                 if " ".join(str(a.get("streetname") or "").upper().split()) in ("", street)]
     pins = {(a.get("pin"), a.get("pinext")) for a in attrs}
     if len(pins) != 1:
         return None, len(pins)
@@ -1377,7 +1381,7 @@ async def find_parcel(row: dict, client) -> tuple[Optional[dict], Optional[str]]
             return parcel, "pin"
     hs = house_and_street(row.get("street_address"))
     if hs:
-        parcel, _ = parcel_from_gis(await client.get_json(gis_url_address(*hs)))
+        parcel, _ = parcel_from_gis(await client.get_json(gis_url_address(*hs)), hs[1])
         if parcel:
             return parcel, "address"
     return None, None

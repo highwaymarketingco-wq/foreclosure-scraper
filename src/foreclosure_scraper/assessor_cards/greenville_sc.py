@@ -27,6 +27,7 @@ from datetime import datetime
 from selectolax.parser import HTMLParser
 
 from ..http_client import client
+from ..situs_match import exact_house_street
 from .base import CardResult, CardSale, money
 
 _BASE = "https://www.greenvillecounty.org/appsas400/RealProperty"
@@ -75,7 +76,7 @@ async def _resolve_by_street(c, li) -> str | None:
         if r.status_code != 200:
             continue
         tree = HTMLParser(r.text)
-        rows: list[tuple[str, str]] = []   # (map_number, row_address_text)
+        hits: list[str] = []   # map numbers of rows with a cell that IS this address
         for a in tree.css("a[href*='Details.aspx']"):
             m = _LINK_RE.search(a.attributes.get("href") or "")
             if not m:
@@ -83,19 +84,12 @@ async def _resolve_by_street(c, li) -> str | None:
             tr = a.parent
             while tr is not None and tr.tag != "tr":
                 tr = tr.parent
-            row_txt = _norm_addr(tr.text()) if tr is not None else ""
-            rows.append((m.group(1), row_txt))
-        if not rows:
-            continue
-        if len(rows) == 1:
-            return rows[0][0]
-        # Match on the leading house number + first street word for precision.
-        want = _norm_addr(street)
-        want_tokens = [t for t in want.split() if t][:2]
-        for mn, row_txt in rows:
-            if want_tokens and all(t in row_txt for t in want_tokens):
-                return mn
-        return rows[0][0]   # last-resort: first result
+            cells = [_norm_addr(td.text()) for td in tr.css("td")] if tr is not None else []
+            if any(exact_house_street(street, c) for c in cells) and m.group(1) not in hits:
+                hits.append(m.group(1))
+        if len(hits) == 1:
+            return hits[0]
+        # no row, or two parcels, at this address: never the first result
     return None
 
 

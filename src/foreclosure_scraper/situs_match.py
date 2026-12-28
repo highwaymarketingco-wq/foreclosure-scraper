@@ -53,3 +53,47 @@ def same_street_address(a, b) -> Optional[bool]:
     if not pa or not pb:
         return None
     return pa[0] == pb[0] and pa[1] == pb[1] and (pa[2] == pb[2] or not pa[2] or not pb[2])
+
+
+_HALF = re.compile(r"\b\d+\s*/\s*\d+\b")
+
+
+def _drop_city(address: str, city: str) -> str:
+    """`address` without the known city written right after its street suffix or direction and
+    before any comma ('10 OAK ST SHELBY, NC' -> '10 OAK ST, NC'). Never the street's own name."""
+    head, sep, rest = address.partition(",")
+    words, tail = head.split(), city.upper().split()
+    n = len(tail)
+    if n and len(words) > n + 2 and [w.upper().strip(".") for w in words[-n:]] == tail:
+        before = words[-n - 1].upper().strip(".")
+        if _SUFFIX.get(before, before) in _SUFFIXES or before in _DIRECTIONS or before == "BV":
+            return " ".join(words[:-n]) + sep + rest
+    return address
+
+
+def exact_house_street(a, b, *, city=None) -> bool:
+    """True only when both addresses carry a house number and name the same house on the same
+    street (2026-12-28). This is the test every matcher that COPIES data from a record must use:
+    a substring or keyword test reads '1 Elm St' inside '11 Elm St'.
+
+    Built on verification.core.address_relation: house number equal, whole street name equal,
+    suffix and direction equal or missing on one side, city/state/zip tail and unit dropped.
+    A street named for a direction or a type ('6700 South Blvd') has no name words there; it
+    matches only when the remaining words are identical on both sides. Anything that cannot be
+    compared is False."""
+    from .verification.core import address_key, address_relation
+
+    a, b = (str(x or "").replace("'", "") for x in (a, b))
+    # "1 ELM ST SHELBY, NC": the state after the comma says the words past the suffix are a city
+    a, b = (re.sub(r"^([^,]*),(\s*(?:NC|SC)\b)", r"\1 \2", x, flags=re.I) for x in (a, b))
+    if city:
+        a, b = (_drop_city(x, str(city).replace("'", "")) for x in (a, b))
+    heads = [x.split(",")[0] for x in (a, b)]
+    if bool(_HALF.search(heads[0])) != bool(_HALF.search(heads[1])):
+        return False
+    relation = address_relation(a, b)
+    if relation != "unknown":
+        return relation == "match"
+    na, sa, ta = address_key(a)
+    nb, sb, tb = address_key(b)
+    return bool(na and na == nb and not sa and not sb and ta and ta == tb)

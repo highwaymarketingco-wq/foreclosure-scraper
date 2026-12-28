@@ -58,7 +58,7 @@ def owner_mailing(owner: Optional[str], parts: Iterable[Any], mail_state: Any,
         "situs": situs,
         "parcel_id": parcel,
         "mail_state": st,
-        "absentee": bool(situs and norm_addr(situs) not in norm_addr(mailing)),
+        "absentee": bool(situs and f" {norm_addr(situs)} " not in f" {norm_addr(mailing)} "),
         "out_of_state": bool(st and st != home_state),
         "source": source,
     }

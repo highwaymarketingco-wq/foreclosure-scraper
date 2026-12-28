@@ -82,10 +82,9 @@ def _street_parts(s) -> tuple[str, set]:
 
 
 def addresses_agree(lead_street, cache_situs) -> bool:
-    """Same house number and at least one shared street word. Both must be present."""
-    n1, w1 = _street_parts(lead_street)
-    n2, w2 = _street_parts(cache_situs)
-    return bool(n1 and n2 and n1 == n2 and (w1 & w2))
+    """Same house number and whole street name. Both must be present."""
+    from foreclosure_scraper.situs_match import exact_house_street
+    return exact_house_street(lead_street, cache_situs)
 
 
 def _candidates_dry(rows):

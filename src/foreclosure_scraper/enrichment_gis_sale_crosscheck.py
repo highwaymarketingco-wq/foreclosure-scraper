@@ -208,6 +208,11 @@ def narrow_candidates(feats: list[dict], parts: dict) -> list[dict]:
     letter, the direction. Never the layer's CityName/Address (the owner's mailing address).
     What is still ambiguous after this is left to _disambiguate()'s deed-date pin."""
     out = list(feats)
+    want_street = parts.get("street")
+    if want_street:
+        # the LIKE query returns OAK HILL for OAK: the layer's street name must be this one.
+        # (A different suffix, 'HEMLOCK RD' against 'HEMLOCK DR', still passes here.)
+        out = [f for f in out if _norm(f.get("streetname")) in ("", _norm(want_street))]
     for col, want in (("streetname", parts.get("street")), ("StreetType", parts.get("street_type")),
                       ("NumberSuffix", parts.get("number_suffix")),
                       ("direction", parts.get("direction"))):

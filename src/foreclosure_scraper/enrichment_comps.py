@@ -31,6 +31,7 @@ from . import enrichment_gis_sale_crosscheck as gis_crosscheck
 from .config import in_scope_distressed
 from .http_client import client
 from .models import Listing, PropertyKind
+from .situs_match import exact_house_street
 from .validation import normalize_county
 
 log = structlog.get_logger()
@@ -257,30 +258,64 @@ def _classify_kind(row: dict | Listing) -> str:
     return "unknown"
 
 
-# ---- Spec backfill (best-effort match by exact street) ---------------------
+# ---- Spec backfill (exact house number + street, plus ZIP or city) ---------
+
+def _pool_text(v) -> str:
+    """A pool cell as text; a pandas NaN or None is empty."""
+    return "" if v is None or v != v else str(v).strip()
+
+
+def _unit_key(v) -> str:
+    return re.sub(r"^(?:UNIT|APT|STE|SUITE|LOT)|[^A-Z0-9]", "", _pool_text(v).upper())
+
+
+def _same_property(li: Listing, s: dict) -> bool:
+    """The sold record is this row's own property: same house number and whole street, same ZIP
+    (city when either side has no ZIP), and no different unit number."""
+    street = _pool_text(s.get("street"))
+    if not exact_house_street(li.street_address, street):
+        return False
+    lz = str(li.zip_code or "").strip()[:5]
+    sz = _pool_text(s.get("zip_code")).split(".")[0][:5]
+    if lz and sz:
+        if lz != sz:
+            return False
+    else:
+        lc = str(li.city or "").strip().casefold()
+        if not lc or lc != _pool_text(s.get("city")).casefold():
+            return False
+    mine = re.search(r"(?:#|\b(?:apt|unit|ste|suite|lot)\b)\s*([a-z0-9-]+)", li.street_address.lower())
+    theirs = _unit_key(s.get("unit"))
+    return not (mine or theirs) or (_unit_key(mine.group(1)) if mine else "") == theirs
+
 
 def _backfill_property_data(li: Listing, sold_pool: list[dict]) -> None:
+    """Fill empty spec fields from the sold record of the SAME property. Every filled field is
+    recorded in raw['spec_fill'][field] with the source and the record's address."""
     if not (li.street_address and (li.zip_code or li.city)):
         return
-    target_street = li.street_address.strip().lower()
     for s in sold_pool:
-        s_street = str(s.get("street") or "").strip().lower()
-        if not s_street:
+        if not _same_property(li, s):
             continue
-        if s_street == target_street or s_street in target_street or target_street in s_street:
-            if li.living_sqft is None and s.get("sqft"):
-                li.living_sqft = _num(s.get("sqft"))
-                li.raw.setdefault("sqft_source", "comp_backfill")
-                li.raw["living_sqft_estimated"] = True
-            if li.bedrooms is None and s.get("beds"):
-                li.bedrooms = _num(s.get("beds"))
-            if li.bathrooms is None and s.get("full_baths"):
-                li.bathrooms = _num(s.get("full_baths"))
-            if li.year_built is None and s.get("year_built") and str(s["year_built"]).replace(".0", "").isdigit():
-                li.year_built = int(s["year_built"])
-            if li.lot_size_sqft is None and s.get("lot_sqft"):
-                li.lot_size_sqft = _num(s.get("lot_sqft"))
-            return
+        filled = []
+        for field, key in (("living_sqft", "sqft"), ("bedrooms", "beds"), ("bathrooms", "full_baths"),
+                           ("year_built", "year_built"), ("lot_size_sqft", "lot_sqft")):
+            if getattr(li, field) is not None:
+                continue
+            v = _num(s.get(key))
+            if not v:
+                continue
+            setattr(li, field, int(v) if field == "year_built" else v)
+            filled.append(field)
+        if filled:
+            record = {"source": "comp_backfill", "record_street": _pool_text(s.get("street")),
+                      "record_city": _pool_text(s.get("city")),
+                      "record_zip": _pool_text(s.get("zip_code")).split(".")[0][:5]}
+            li.raw.setdefault("spec_fill", {}).update({f: record for f in filled})
+        if "living_sqft" in filled:
+            li.raw.setdefault("sqft_source", "comp_backfill")
+            li.raw["living_sqft_estimated"] = True
+        return
 
 
 # ---- Strict comp matcher ---------------------------------------------------

@@ -1410,7 +1410,7 @@ def _to_listing(a: dict, lay: Layer, photos: Optional[list[str]] = None) -> Opti
                 "situs": situs,
                 "parcel_id": parcel,
                 "mail_state": mail_state,
-                "absentee": bool(situs and _norm_addr(situs) not in _norm_addr(mailing)),
+                "absentee": bool(situs and f" {_norm_addr(situs)} " not in f" {_norm_addr(mailing)} "),
                 "out_of_state": bool(mail_state and mail_state != lay.state),
                 "source": lay.mailing_source or lay.slug,
             }

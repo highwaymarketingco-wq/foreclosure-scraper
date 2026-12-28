@@ -23,6 +23,7 @@ from typing import Optional
 
 import structlog
 
+from .situs_match import exact_house_street
 from .http_client import client
 from .models import Listing
 
@@ -81,14 +82,18 @@ async def _fetch_permits(c, li: Listing, cfg: dict) -> list[dict]:
     keyword = _street_keyword(li.street_address)
     if not keyword:
         return []
+    house = re.match(r"\s*(\d+)", li.street_address)
+    if not house:
+        return []
     for addr_field in cfg["addr_fields"]:
         try:
             params = {
-                "where": f"UPPER({addr_field}) LIKE '%{keyword.upper()}%'",
+                "where": (f"{addr_field} LIKE '{house.group(1)}%' AND "
+                          f"UPPER({addr_field}) LIKE '%{keyword.upper().replace(chr(39), chr(39) * 2)}%'"),
                 "outFields": "*",
                 "returnGeometry": "true",
                 "outSR": "4326",
-                "resultRecordCount": "20",
+                "resultRecordCount": "100",
                 "f": "json",
             }
             r = await c.get(cfg["url"], params=params, timeout=15.0)
@@ -129,18 +134,11 @@ async def enrich_with_building_permits(listings: list[Listing]) -> None:
             counts["queried"] += 1
             if not feats:
                 return
-            real_hits: list[dict] = []
-            if li.latitude and li.longitude:
-                for f in feats:
-                    geom = f.get("geometry") or {}
-                    glat, glon = geom.get("y"), geom.get("x")
-                    if glat is None or glon is None:
-                        continue
-                    if _haversine_miles(float(li.latitude), float(li.longitude),
-                                        float(glat), float(glon)) <= 0.05:
-                        real_hits.append(f)
-            else:
-                real_hits = feats
+            # the query matched a street keyword: keep only the permits at this address
+            real_hits = [f for f in feats if any(
+                exact_house_street(li.street_address, (f.get("attributes") or {}).get(a),
+                                   city=li.city)
+                for a in cfg["addr_fields"])]
             if not real_hits:
                 return
 

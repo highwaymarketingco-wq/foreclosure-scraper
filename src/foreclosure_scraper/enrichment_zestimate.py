@@ -41,6 +41,7 @@ import structlog
 
 from .http_client import get_text_impersonate
 from .models import Listing
+from .situs_match import exact_house_street
 
 log = structlog.get_logger()
 
@@ -58,7 +59,21 @@ _MAX_PER_RUN = int(os.environ.get("ZESTIMATE_MAX_PER_RUN", "500"))
 _BUDGET_S = float(os.environ.get("ZESTIMATE_MAX_SECONDS", "900"))
 
 
-def _extract_zestimate_from_next_data(html: str) -> Optional[dict]:
+def _is_this_property(node: dict, street: Optional[str], city: Optional[str]) -> bool:
+    """The Zillow record states this row's house number and street. True when no street is
+    asked for (a caller parsing a page it already knows)."""
+    if not street:
+        return True
+    address = node.get("address")
+    if isinstance(address, dict):
+        address = address.get("streetAddress")
+    home = (node.get("hdpData") or {}).get("homeInfo") or {}
+    return any(exact_house_street(street, c, city=city) for c in (
+        node.get("streetAddress"), home.get("streetAddress"), node.get("addressStreet"), address))
+
+
+def _extract_zestimate_from_next_data(html: str, street: Optional[str] = None,
+                                      city: Optional[str] = None) -> Optional[dict]:
     """Parse __NEXT_DATA__ JSON from a Zillow page and extract value fields.
 
     Works on BOTH detail pages and search results pages. On detail pages the
@@ -81,21 +96,23 @@ def _extract_zestimate_from_next_data(html: str) -> Optional[dict]:
     for path_fn in (_detail_path_a, _detail_path_b, _detail_path_c):
         try:
             prop = path_fn(page_props)
-            if prop and isinstance(prop, dict):
+            if prop and isinstance(prop, dict) and _is_this_property(prop, street, city):
                 result = _extract_fields(prop)
                 if result and result.get("zestimate"):
                     return result
         except (KeyError, TypeError, IndexError):
             continue
 
-    # Path 2: Search results page — first listing is the best match.
+    # Path 2: Search results page — only the result at this address (the page also lists
+    # nearby homes).
     try:
         search_state = page_props.get("searchPageState") or {}
         cat1 = search_state.get("cat1") or {}
         results = cat1.get("searchResults") or {}
         listings = results.get("listResults") or results.get("mapResults") or []
-        if listings and isinstance(listings[0], dict):
-            item = listings[0]
+        hits = [x for x in listings if isinstance(x, dict) and _is_this_property(x, street, city)]
+        if hits and (not street or len(hits) == 1):
+            item = hits[0]
             home_info = (item.get("hdpData") or {}).get("homeInfo") or {}
             zestimate = (
                 item.get("unformattedPrice")  # if for sale, price is asking
@@ -229,7 +246,7 @@ async def _fetch_one(li: Listing) -> Optional[dict]:
     if not html or len(html) < 2000:
         return None
 
-    return _extract_zestimate_from_next_data(html)
+    return _extract_zestimate_from_next_data(html, li.street_address, li.city)
 
 
 async def enrich_zestimates(listings: list[Listing]) -> dict:

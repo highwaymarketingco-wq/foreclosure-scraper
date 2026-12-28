@@ -39,6 +39,7 @@ from typing import Any
 import httpx
 import structlog
 
+from .situs_match import exact_house_street
 from .http_client import client
 from .models import Listing, PropertyKind
 
@@ -125,35 +126,16 @@ def _match_parcel(
     if not results:
         return None
 
-    # Try to match by address
-    listing_addr = (listing.street_address or "").lower().strip()
-    # Remove unit/suite from listing address for matching
-    listing_addr_base = re.sub(
-        r"\s+(?:apt|unit|suite|ste|#)\s*[\w-]+.*$", "", listing_addr, flags=re.I
-    )
-    listing_num = re.match(r"\s*(\d+)", listing_addr)
-    listing_num = listing_num.group(1) if listing_num else None
+    # A row with a house number takes only the record at that house and street. Never a
+    # substring ('1 elm st' is inside '11 elm st'), a shared number alone, or "the only result".
+    listing_addr = (listing.street_address or "").strip()
+    if re.match(r"\d+", listing_addr):
+        hits = [r for r in results
+                if exact_house_street(listing_addr, r.get("propertyAddress1"))]
+        return hits[0] if len(hits) == 1 else None
 
-    for result in results:
-        prop_addr = (result.get("propertyAddress1") or "").lower().strip()
-        if not prop_addr:
-            continue
-
-        # Exact match
-        if listing_addr and listing_addr_base in prop_addr:
-            return result
-
-        # Street number + partial street name match
-        if listing_num:
-            result_num = re.match(r"\s*(\d+)", prop_addr)
-            if result_num and result_num.group(1) == listing_num:
-                return result
-
-    # Fallback: first result if only one
-    if len(results) == 1:
-        return results[0]
-
-    return None
+    # No house number on the row: the search was by owner name; only a single result.
+    return results[0] if len(results) == 1 else None
 
 
 async def enrich_ncpts_lrc(listing: Listing) -> Listing:

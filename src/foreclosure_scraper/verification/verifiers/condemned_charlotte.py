@@ -82,6 +82,7 @@ from datetime import date
 from typing import Any, Optional
 from urllib.parse import urlencode
 
+from ...situs_match import exact_house_street
 from ..core import VerificationResult, result
 
 SIGNAL = "vacant_structure"
@@ -135,6 +136,9 @@ async def verify(row: dict, client, *, today: Optional[date] = None) -> Verifica
     if feats is None:
         ev["reason"] = "endpoint_unreachable"
         return _res("unconfirmed", ev)
+    # LIKE '%1 ELM ST%' also returns the cases at 11 ELM ST: only this address counts
+    feats = [a for a in feats
+             if exact_house_street(street, a.get("FullAddress"), city="Charlotte")]
     if not feats:
         ev["reason"] = "no_case_at_address"
         return _res("refuted", ev)
