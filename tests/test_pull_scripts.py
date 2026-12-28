@@ -40,9 +40,22 @@ def _row(source: str) -> Listing:
 
 def test_lane_slugs_are_registered_and_appear_once():
     every = [s for n in "abcdms" for s in _lane(n)]
-    assert len(every) == len(set(every)) == 223
+    assert len(every) == len(set(every)) == 220
     assert not set(every) - {s.slug for s in all_scrapers()}
     assert not [s for s in every if "sc_public_index" in s or "county_rosters" in s or "dew_lien" in s]
+
+
+def test_vm3_obituary_loop_is_the_only_owner_of_its_three_sources():
+    every = {s for n in "abcdms" for s in _lane(n)}
+    assert not every & {f"public_notices.{s}" for s in
+                        ("gannett_obituaries", "obituary_feeds", "funeral_home_rss")}
+
+
+def test_realtor_backed_sources_are_rested_before_the_pull():
+    seed = dict(ln.split() for ln in (PULL / "rest_seed.txt").read_text().splitlines()
+                if ln and not ln.startswith("#"))
+    for slug in ("national.homeharvest", "national.realtor_foreclosures", "national.distressed"):
+        assert seed[slug] > "2027011623"   # past the end of the pull window
 
 
 def test_cron_lines_name_scripts_that_exist():
@@ -183,6 +196,37 @@ def test_lane_leaves_a_checker_someone_else_stopped(tmp_path):
     (tmp_path / "live/var/STOP_ptscloud_verify").touch()
     _, live, _, ran = _run_lane(tmp_path, [PTS])
     assert ran == [PTS] and (live / "var/STOP_ptscloud_verify").exists()
+
+
+# ---- collect.sh ---------------------------------------------------------------------------
+
+_FAKE_SSH = """#!/bin/bash
+# $5 is the host, $6 the remote command; each host is a directory under $HOME/remote
+case $6 in *cat\\ pull/rest.txt*) [ "$5" = "${FAIL_READ:-}" ] && exit 255;; esac
+mkdir -p "$HOME/remote/$5/pull" && cd "$HOME/remote/$5" && exec bash -c "$6"
+"""
+
+
+@pytest.mark.parametrize("fail", ["", "h2"])
+def test_collect_shares_refusals_without_erasing_any(tmp_path, fail):
+    repo, home, bin_ = tmp_path / "repo", tmp_path / "home", tmp_path / "bin"
+    _exe(repo / "scripts/pull/collect.sh", (PULL / "collect.sh").read_text())
+    _exe(repo / ".venv/bin/python", "#!/bin/bash\n: > \"$3\"\n")
+    _exe(bin_ / "ssh", _FAKE_SSH)
+    _exe(bin_ / "scp", "#!/bin/bash\nexit 1\n")
+    _exe(bin_ / "rsync", "#!/bin/bash\nexit 0\n")
+    (home / ".config").mkdir(parents=True)
+    (home / ".config/pull_hosts.env").write_text("VM2=h2\nVM3=h3\n")
+    for host, slug in (("h2", "a.two"), ("h3", "b.three")):
+        (home / "remote" / host / "pull").mkdir(parents=True)
+        (home / "remote" / host / "pull/rest.txt").write_text(slug + "\n")
+    env = {**os.environ, "HOME": str(home), "PATH": f"{bin_}:{os.environ['PATH']}", "FAIL_READ": fail}
+    for _ in range(2):
+        subprocess.run(["bash", str(repo / "scripts/pull/collect.sh")], env=env, check=True,
+                       capture_output=True, text=True)
+    lists = {h: (home / "remote" / h / "pull/rest.txt").read_text().split() for h in ("h2", "h3")}
+    assert sorted(lists["h2"]) == (["a.two", "b.three"])      # nothing lost, nothing doubled
+    assert sorted(lists["h3"]) == (["b.three"] if fail else ["a.two", "b.three"])
 
 
 # ---- to_rows.py ---------------------------------------------------------------------------

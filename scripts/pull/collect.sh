@@ -12,10 +12,17 @@ for pair in "vm2 $VM2" "vm3 $VM3"; do
   set -- $pair; mkdir -p "$B/$1"
   rm -f "${B:?}/${1:?}.failed"
   rsync -a -e "ssh -i $K -o BatchMode=yes" "$2:pull/out/" "$B/$1/" || { echo "$1 pull failed"; touch "$B/$1.failed"; }
-  ssh -i "$K" -o BatchMode=yes "$2" 'cat pull/rest.txt 2>/dev/null' >> "$B/rest.txt" || true
+  ssh -i "$K" -o BatchMode=yes "$2" 'if [ -f pull/rest.txt ]; then cat pull/rest.txt; fi' >> "$B/rest.txt" \
+    || echo "$1 rest list read failed"
 done
 touch "$B/rest.txt"; sort -u -o "$B/rest.txt" "$B/rest.txt"
-for h in "$VM2" "$VM3"; do scp -q -i "$K" "$B/rest.txt" "$h:pull/rest.txt" || true; done
+# Append only the missing lines on the VM. Never rewrite its list: a lane may be adding a refusal to it,
+# and a failed read above would otherwise drop that VM's refusals.
+for h in "$VM2" "$VM3"; do
+  ssh -i "$K" -o BatchMode=yes "$h" 'touch pull/rest.txt; while IFS= read -r s; do
+    [ -z "$s" ] || grep -qxF -- "$s" pull/rest.txt || printf "%s\n" "$s" >> pull/rest.txt
+  done' < "$B/rest.txt" || echo "rest list push failed"
+done
 .venv/bin/python scripts/pull/to_rows.py "$B/rows.json" "$B/rows.dirs"
 [ -s "$B/rows.dirs" ] || exit 0
 BOARD_DB=$PWD/board.db BOARD_APPEND_ALLOW_LARGE=1 NO_BROWSER_NO_SOLVER=1 .venv/bin/python scripts/run_scoped_scrapers.py \

@@ -11,3 +11,7 @@ counties_sc.abbeville_delinquent_tax 2027010408
 counties_nc.polk_tax 2026122917
 newspapers.daily_courier 2027011700
 national.legacy_obituaries 2027011700
+# realtor.com through homeharvest: the comps source refused VM3 (var/stop_comps_sweep, 12/22).
+national.homeharvest 2027011700
+national.realtor_foreclosures 2027011700
+national.distressed 2027011700

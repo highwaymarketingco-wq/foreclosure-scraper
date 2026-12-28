@@ -1,7 +1,5 @@
 counties_sc.sc_wthgis_heir_estate
 public_notices.echovita_obituaries
-public_notices.gannett_obituaries
-public_notices.obituary_feeds
 city_websites.asheville_min_housing
 city_websites.charlotte_open_data
 city_websites.raleigh_structure_fires
@@ -35,4 +33,3 @@ counties_sc.spartanburg_energov_selfservice
 counties_sc.spartanburg_homestead
 counties_sc.spartanburg_vacant
 counties_sc.york_homestead
-public_notices.funeral_home_rss
