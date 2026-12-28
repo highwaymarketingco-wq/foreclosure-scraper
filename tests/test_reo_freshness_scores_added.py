@@ -23,6 +23,13 @@ from foreclosure_scraper.distress_score import score_board, score_late_rows
 from foreclosure_scraper.enrichment_reo_freshness import prune_stale_reo
 from foreclosure_scraper.models import Listing, ListingType
 
+@pytest.fixture(autouse=True)
+def _before_unknown_years_hold(monkeypatch):
+    """These rows carry a bare tax balance to stand for "a tax signal"; the 2026-12-27 hold on
+    unestablished years is tested in test_owner_rules_2026_12_27.py."""
+    monkeypatch.setenv("TAX_UNKNOWN_YEARS_HOLD", "0")
+
+
 SLUG = "national.fannie_homepath"
 TODAY = date.today()   # prune_stale_reo scores with today; the reference must too
 

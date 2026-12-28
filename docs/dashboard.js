@@ -1344,7 +1344,7 @@ function paintFreshness() {
 // ------------- Filter init ---------------------------------------------------
 // Every control except #search. #search is bound separately, debounced.
 const FILTER_IDS = ["filter-state", "filter-county", "filter-category", "filter-type", "filter-contact",
-  "filter-land", "filter-strategy", "filter-source", "filter-distress",
+  "filter-land", "filter-board-category", "filter-strategy", "filter-source", "filter-distress",
   "filter-signals", "filter-intent", "filter-grade", "filter-window"];
 // The listener half of initFilters() must run EXACTLY once. It used to run on
 // every call, and initFilters() is called from both loadDataset() branches, so
@@ -2164,6 +2164,11 @@ function stackTooltip(l, nowMs, scoredAtMs) {
   const sigs = signalTipText(stackSignals(ds, raw));
   lines.push(`${sigs || "single signal"}; score ${ds.score == null ? "?" : ds.score}`);
   if (ds.stale_reason) lines.push(`event ended: ${ds.stale_reason}`);
+  const near = _obj(ds.sale_near);
+  if (near) lines.push(`SALE NEAR: ${near.sale_date}`);
+  (Array.isArray(ds.cautions) ? ds.cautions : []).forEach((c) => lines.push(`caution: ${c}`));
+  (Array.isArray(ds.labels) ? ds.labels : []).forEach((c) => lines.push(c));
+  if (ds.unscored_category) lines.push(`not scored: ${String(ds.unscored_category).replace(/_/g, " ")}`);
   const st = _obj(ds.stay);
   if (st) {
     const ch = String(st.chapter == null ? "" : st.chapter).trim();
@@ -2827,12 +2832,24 @@ function maybeRenderCards() {
   if (v && v.classList.contains("active")) renderCards();
 }
 
+// Bank-owned and listed-for-sale rows stay on the board but out of the lead
+// views (docs/DPA_LEAD_RULES.md 1.0 items 5 and 6). "" = lead views, "all" =
+// everything, otherwise only that board_category.
+const OUT_OF_LEAD_VIEWS = ["bank_owned", "listed_for_sale"];
+function boardCategoryShown(l, choice) {
+  const c = (l.raw && l.raw.board_category) || (l.listing_type === "reo" ? "bank_owned" : "");
+  if (choice === "all") return true;
+  if (choice) return c === choice;
+  return OUT_OF_LEAD_VIEWS.indexOf(c) < 0;
+}
+
 function applyFilters() {
   const q = $("search").value.toLowerCase();
   const st = $("filter-state").value;
   const co = $("filter-county").value;
   const ty = $("filter-type").value;
   const cat = ($("filter-category") || {}).value || "";
+  const boardCat = ($("filter-board-category") || {}).value || "";
   const land = $("filter-land").value;
   const src = $("filter-source").value;
   const contact = $("filter-contact").value;
@@ -2852,6 +2869,7 @@ function applyFilters() {
   filtered = LISTINGS.filter((l) => {
     // Court-confirmed sales already sold at auction — not opportunities. Hide.
     if (l.raw && l.raw.sold_confirmed) return false;
+    if (!boardCategoryShown(l, boardCat)) return false;
     if (STAGE === "deadline") {
       const d = deadlineInfo(l);
       if (!d || d.days > DEADLINE_WINDOW_DAYS) return false;

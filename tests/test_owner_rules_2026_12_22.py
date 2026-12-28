@@ -98,17 +98,18 @@ def test_the_caution_has_no_ratio_when_a_figure_is_missing():
     assert ds["tax_caution"] == {"text": TAX_CAUTION_TEXT}
 
 
-def test_an_unknown_year_count_keeps_its_score():
+def test_an_unknown_year_count_is_held():
+    """Changed by the 2026-12-27 second set: it used to keep its score."""
     no_year = tax_row([])
-    assert tax_years_standing(no_year, TODAY) == ("years_unknown", None) and "tax_lien" in names(no_year)
+    assert tax_years_standing(no_year, TODAY) == ("years_unknown", None) and "tax_lien" not in names(no_year)
     # one year from a list that publishes one levy at a time: the row may owe more, so it is unknown
     ad = tax_row([2025], source=ADS)
-    assert tax_years_standing(ad, TODAY) == ("years_unknown", None) and "tax_lien" in names(ad)
+    assert tax_years_standing(ad, TODAY) == ("years_unknown", None) and "tax_lien" not in names(ad)
 
 
 def test_a_single_old_unpaid_year_is_not_called_one_year_late():
     old = tax_row([2021])
-    assert tax_years_standing(old, TODAY) == ("years_unknown", None) and "tax_lien" in names(old)
+    assert tax_years_standing(old, TODAY) == ("years_unknown", None) and "tax_lien" not in names(old)
 
 
 def test_a_county_site_reading_counts_for_any_source():
@@ -330,10 +331,12 @@ def test_a_vacant_lot_beside_tax_signals_alone_cannot_be_hot_but_keeps_its_stack
     assert "vacant_lot" in lot["signals"]
     assert lot["stack"] == 2 and "uncounted_categories" not in lot        # the WARM test is unchanged
     assert lot["hot_blocked"] == VACANT_LOT_BESIDE_TAX_ONLY
-    # the same stack with every HOT condition met is WARM, and without the block it would be HOT
+    # 2026-12-27: the vacant lot alone does not lift it to WARM; without the lot field it is WARM
     full = dict(lot, contactable=True, record_linked=True)
-    assert _derive_base_tier(full, True, True) == "WARM"
-    assert _derive_base_tier({k: v for k, v in full.items() if k != "hot_blocked"}, True, True) == "HOT"
+    assert _derive_base_tier(full, True, True) == "COLD"
+    bare = {k: v for k, v in full.items() if k != "without_lot"}
+    assert _derive_base_tier(bare, True, True) == "WARM"
+    assert _derive_base_tier({k: v for k, v in bare.items() if k != "hot_blocked"}, True, True) == "HOT"
     code = _score_group([tax_row([2023, 2024, 2025], code_enforcement={"has_open": True})], {}, TODAY)
     assert code["stack"] == 2 and "hot_blocked" not in code                # a code case still counts
 

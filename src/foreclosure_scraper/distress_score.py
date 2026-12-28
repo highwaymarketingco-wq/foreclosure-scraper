@@ -953,6 +953,40 @@ def tax_years_standing(li: Listing, today: Optional[date] = None) -> Optional[tu
     return ("one_year_late", 1) if counted else ("years_unknown", None)
 
 
+def tax_years_unknown(li: Listing, today: Optional[date] = None) -> bool:
+    """An NC property-tax row whose count of unpaid years is not established."""
+    if not unknown_years_hold_on():
+        return False
+    st = tax_years_standing(li, today)
+    return bool(st) and st[0] == "years_unknown"
+
+
+def _county_tax_years(li: Listing, today: Optional[date] = None) -> Optional[str]:
+    """For a county property-tax balance on ANY row type in a year-rule state: "established" (two
+    or more completed late years), "one_year", or "unknown". None outside the year rule."""
+    if (not one_year_rule_on() or str(li.state or "").upper() not in YEAR_RULE_STATES
+            or other_lien_listing(li)):
+        return None
+    st = tax_years_standing(li, today)
+    if st:
+        if st[0] in ("2_to_4_years", "5_plus_years"):
+            return "established"
+        if st[0] == "one_year_late":
+            return "one_year"
+        return "unknown" if unknown_years_hold_on() else None
+    raw = li.raw if isinstance(li.raw, dict) else {}
+    ys = _tax_year_status(raw, li.state, li.county, today) or {}
+    listed = [y for y in (ys.get("delinquent_years") or []) if isinstance(y, int)]
+    n = int(ys.get("years_delinquent") or 0)
+    if listed and len(listed) == n:
+        n = sum(1 for y in listed if _year_is_completed(y, li.state, today))
+    pd = raw.get("pickens_delinquent")
+    if n >= TAX_LEAD_MIN_COMPLETED_YEARS or (isinstance(pd, dict) and pd.get("chronic")) \
+            or big_old_tax(li, today):
+        return "established"
+    return "unknown" if unknown_years_hold_on() else None
+
+
 def incarceration_locating(li: Listing, today: Optional[date] = None) -> bool:
     """A live prison or jail match whose county agrees: shown as a way to locate the person.
     Never a score (owner decision, afternoon of 2026-12-22)."""
@@ -996,6 +1030,11 @@ VACANT_LOT_BESIDE_TAX_ONLY = "vacant lot beside tax signals only: not a HOT stac
 _TAX_ONLY_SIGNALS = frozenset({"tax_lien", "tax_lien_chronic", "tax_sale", "tax_sale_overage",
                                "recorded_debt", "upset_bid"})
 TAX_HELD_ONE_YEAR = "tax: one completed late year, a tax lead needs two (watch list)"
+#: Owner decision 2026-12-27 (second set): an NC row whose number of unpaid years is not
+#: established is held like a one-year row, with the same exemption.
+TAX_HELD_UNKNOWN_YEARS = "tax: unpaid years not established, held until the data pull establishes them"
+TAX_UNKNOWN_EXEMPT_LABEL = ("unpaid tax years not established; counted only because of a death or "
+                            "estate fact or a sale stage beside it")
 #: A title fact or a foreclosure stage on the parcel: the year rule does not apply beside one.
 YEAR_GATE_EXEMPT = frozenset({"estate_lead", "probate", "probate_notice", "probate_deed", "life_estate",
                               "lis_pendens", "foreclosure_sale", "sheriff_sale", "court_sale",
@@ -1007,6 +1046,13 @@ def one_year_rule_on() -> bool:
     2026-12-22). On unless TAX_ONE_YEAR_RULE=0. It only ever applies to sources confirmed to
     list every unpaid year (YEAR_ENUMERATING_SOURCES) or to a county-site reading."""
     return os.environ.get("TAX_ONE_YEAR_RULE", "1").strip().lower() not in ("0", "false", "no")
+
+
+def unknown_years_hold_on() -> bool:
+    """The 2026-12-27 hold on NC rows whose unpaid years are not established. On unless
+    TAX_UNKNOWN_YEARS_HOLD=0 (or the whole year rule is off)."""
+    return one_year_rule_on() and os.environ.get("TAX_UNKNOWN_YEARS_HOLD", "1").strip().lower() \
+        not in ("0", "false", "no")
 
 
 def tax_prior_cycle_only(li: Listing) -> bool:
@@ -1215,7 +1261,7 @@ def _resolved_by_name(r: dict) -> bool:
 class _Collected:
     """Everything one listing contributes to its parcel group."""
     __slots__ = ("signals", "stale", "events", "stay", "big_old", "two_year", "tax_standing", "tax_arrears", "held",
-                 "year_gated")
+                 "year_gated", "years_unknown", "life_estate", "name_matched", "methods")
 
     def __init__(self) -> None:
         self.signals: list[tuple[str, str, int, str]] = []    # (name, category, weight, evidence)
@@ -1227,7 +1273,11 @@ class _Collected:
         self.tax_standing: Optional[tuple] = None              # tax_years_standing() of a tax row
         self.tax_arrears: Optional[float] = None               # its stored tax balance
         self.held: list[str] = []                              # signals present but not scored, and why
-        self.year_gated: list[tuple] = []                      # a one-year tax signal, pending the scope guard
+        self.year_gated: list[tuple] = []                      # a one-year or unknown-years tax signal, pending the scope guard
+        self.years_unknown: bool = False                       # one of them is held for unknown years
+        self.life_estate: bool = False                         # a caution, not a signal (rule 82)
+        self.name_matched: set[str] = set()                    # signals this row supports by a name match only
+        self.methods: set[str] = set()                         # how that name match was made
 
 
 def _stay_block(r: dict, today: date) -> Optional[dict]:
@@ -1328,6 +1378,8 @@ def _collect(li: Listing, prior_price: Optional[float], today: date) -> _Collect
             if hel:
                 name, cat, w = hel
             ev = _type_evidence(lt, slugs, by_name, helene=bool(hel))
+            if lt == "estate_lead" and not by_name and county_roll_death(li):
+                ev = REC       # heirs / estate wording on the county's own roll is a record
         if by_name and ev == REC:
             ev = NJ
         kind = name if name in _SALE_LIFECYCLE_TYPES else None
@@ -1361,6 +1413,10 @@ def _collect(li: Listing, prior_price: Optional[float], today: date) -> _Collect
                 # a watch-list row: no tax-lead score unless the parcel has a title fact or a
                 # foreclosure stage (scope guard, decided in _score_group)
                 c.year_gated.append((name, cat, w, ev))
+            elif name in ("tax_lien", "tax_sale") and not sale_upcoming and tax_years_unknown(li, today) \
+                    and not _is_tax_sale_stage(li):
+                c.year_gated.append((name, cat, w, ev))
+                c.years_unknown = True
             else:
                 sig.append((name, cat, w, ev))
                 if days is not None and days >= 0 and name in _LANE_KINDS and days <= _LANE_WINDOW_DAYS:
@@ -1458,7 +1514,17 @@ def _collect(li: Listing, prior_price: Optional[float], today: date) -> _Collect
         # magnitude hint the amount_owed module itself labels "not debt". The waterfall can
         # pick an estimate over a real balance sitting beside it (645 New Hanover leads), so
         # the real balance is credited directly.
-        sig.append(("recorded_debt", "FINANCIAL", 12, REC))
+        debt = ("recorded_debt", "FINANCIAL", 12, REC)
+        # is there a debt here that is NOT the county tax balance (a judgment, an opening bid)?
+        other_debt = is_countable_debt(_ao) and not (
+            amount_is_tax_balance(li, _ao)
+            or (amount_is_this_tax_balance(li, _ao) and not has_court_or_lien_record(li)))
+        years = None if other_debt or _is_tax_sale_stage(li) else _county_tax_years(li, today)
+        if years in ("one_year", "unknown"):
+            c.year_gated.append(debt)                  # rule 11: the balance waits with the tax signal
+            c.years_unknown = c.years_unknown or years == "unknown"
+        else:
+            sig.append(debt)
     pd = r.get("pickens_delinquent")
     if isinstance(pd, dict) and pd.get("chronic") and not tax_prior_cycle_only(li):
         # Three or more separate delinquency publications is not an oversight. It used to be
@@ -1574,7 +1640,7 @@ def _collect(li: Listing, prior_price: Optional[float], today: date) -> _Collect
     # scored at probate's full 20.
     life_tags = r.get("life_events")
     if isinstance(life_tags, (list, tuple, set)) and "life_estate" in life_tags:
-        sig.append(("life_estate", "LIFE_EVENT", 8, INF))
+        c.life_estate = True          # rule 82: a caution on the row, never points
 
     # ---- property --------------------------------------------------------------------
     ce = r.get("code_enforcement")
@@ -1631,7 +1697,57 @@ def _collect(li: Listing, prior_price: Optional[float], today: date) -> _Collect
         c.signals = [x for x in c.signals if x[0] not in RELATIONSHIP_SIGNALS]
         c.events = [e for e in c.events if e[0] not in RELATIONSHIP_SIGNALS]
         c.held.append(RELATIONSHIP_HELD_NO_PROPERTY)
+    _mark_name_matches(li, r, c)
     return c
+
+
+_DEATH_SIGNALS = frozenset({"estate_lead", "probate", "probate_notice", "probate_deed"})
+
+
+def county_roll_death(li: Listing) -> bool:
+    """The county's own roll says heirs or an estate hold this parcel."""
+    raw = li.raw if isinstance(li.raw, dict) else {}
+    return (isinstance(raw.get("heir_estate"), dict)
+            or any("nc_heir_estate_parcels" in p for p in _slugs(li)))
+
+
+def name_match_methods(li: Listing) -> tuple[set[str], set[str]]:
+    """(methods that attached the WHOLE row to its parcel by name, methods that attached a death
+    fact to the row by name). Labels only: nothing is demoted on them yet (owner, 2026-12-27)."""
+    r = li.raw if isinstance(li.raw, dict) else {}
+    row: set[str] = set()
+    death: set[str] = set()
+    rn = r.get("resolved_from_name")
+    if isinstance(rn, dict) and rn.get("confidence") in ("unique_match", "exact", "strong"):
+        row.add("name_resolver")
+    lp = r.get("lis_pendens_resolution")
+    if isinstance(lp, dict) and lp.get("matched_owner"):
+        row.add("lis_pendens_resolver")
+    if county_roll_death(li) or owner_names_a_death(li.owner_name):
+        return row, death
+    pr = r.get("probate")
+    if isinstance(pr, dict) and pr.get("match_confidence"):
+        death.add("court_index_probate")
+    elif isinstance(pr, dict) and "case_count" in pr:
+        death.add("probate_search")
+    om = r.get("obituary_match")
+    if isinstance(r.get("obituary"), dict) or (isinstance(om, dict) and om.get("status") == "attached"):
+        death.add("obituary_match")
+    return row, death
+
+
+def _mark_name_matches(li: Listing, r: dict, c: "_Collected") -> None:
+    row, death = name_match_methods(li)
+    for name, _cat, _w, _ev in (*c.signals, *c.year_gated):
+        if row or (death and name in _DEATH_SIGNALS):
+            c.name_matched.add(name)
+            c.methods |= row | (death if name in _DEATH_SIGNALS else set())
+
+
+def _is_tax_sale_stage(li: Listing) -> bool:
+    """A tax_sale row from a sale or suit source (a tax-foreclosure firm, an upset-bid list), as
+    opposed to a delinquent roll typed tax_sale: a sale stage, so the year rule does not hold it."""
+    return _ltype(li) == "tax_sale" and str(li.source or "") not in YEAR_ENUMERATING_SOURCES
 
 
 #: Listing types of a record folded into a row under another record that still score (see the
@@ -1778,6 +1894,14 @@ def _derive_base_tier(ds: dict, eq_ok: bool, eq_evidenced: Optional[bool]) -> st
         tier = "WARM"                              # F3: a stayed foreclosure will not be sold on schedule
     if ds.get("hot_blocked") and tier == "HOT":
         tier = "WARM"                              # vacant lot beside tax signals only (2026-12-22)
+    lot = ds.get("without_lot")
+    if tier == "WARM" and lot and _tier(
+            lot.get("stack") or 0, lot.get("score") or 0, eq_ok, bool(ds.get("contactable")),
+            bool(ds.get("absentee")), senior, eq_evidenced=eq_evidenced,
+            record_linked=lot.get("record_linked", True),
+            non_attribute=lot.get("non_attribute", True)) == "COLD":
+        ds["lot_alone_no_warm"] = True             # only the vacant lot lifted it (2026-12-27)
+        tier = "COLD"
     return tier
 
 
@@ -1844,7 +1968,10 @@ def unscored_category(li) -> str | None:
     if isinstance(cat, str) and cat in UNSCORED_CATEGORIES:
         return cat
     lt = getattr(li, "listing_type", None)
-    return "bank_owned" if str(getattr(lt, "value", lt) or "") == "reo" else None
+    lt = str(getattr(lt, "value", lt) or "")
+    if lt == "tax_sale_overage":
+        return "surplus"                  # rule 73: money left after a sale, not a property lead
+    return "bank_owned" if lt == "reo" else None
 TWO_YEAR_TAX_WARM_FLOOR = "WARM"
 #: the newest bill that must still show unpaid, and the oldest year counted (older years are past
 #: North Carolina's ten-year collection limit by the time anyone acts)
@@ -1978,6 +2105,8 @@ def _derive_tier(ds: dict, eq_ok: bool, eq_evidenced: Optional[bool]) -> str:
     """The FULL tier of a published `distress_stack`: _derive_base_tier, then the floors
     (_tier_floor), then the SC sold-at-tax-sale cap. `score_board` and `retract_equity_rank` both
     come through here."""
+    if ds.get("unscored_category"):
+        return "COLD"                              # a late retraction must not lift an unscored row
     return _sold_cap(ds, _tier_floor(ds, _derive_base_tier(ds, eq_ok, eq_evidenced)))
 
 
@@ -2308,60 +2437,9 @@ def _pick_equity(infos: list) -> tuple:
             or next((i for i in infos if i[0]), (None, False, False)))
 
 
-def _score_group(active: list[Listing], prior_prices: dict, today: date) -> dict:
-    """The `distress_stack` of one parcel group (every listing on it, sold ones excluded)."""
-    sigs: list[tuple[str, str, int, str]] = []
-    stale: list[str] = []
-    events: list[tuple[str, int, bool]] = []
-    stay: Optional[dict] = None
-    big_old = False
-    two_year = False
-    held: list[str] = []
-    year_gated: list[tuple] = []
-    tax_standing: Optional[tuple] = None
-    tax_arrears: Optional[float] = None
-    for li in active:
-        prior_price = prior_prices.get(li.dedupe_key()) if prior_prices else None
-        col = _collect(li, prior_price, today)
-        held.extend(col.held)
-        year_gated.extend(col.year_gated)
-        # the parcel's late-year count is the largest any of its tax rows shows
-        if col.tax_standing and (col.tax_standing[1] or 0) > ((tax_standing or (None, 0))[1] or 0):
-            tax_standing, tax_arrears = col.tax_standing, col.tax_arrears
-        sigs.extend(col.signals)
-        stale.extend(col.stale)
-        events.extend(col.events)
-        stay = stay or col.stay
-        big_old = big_old or col.big_old
-        two_year = two_year or col.two_year
-
-    names = {n for n, _c, _w, _e in sigs}
-    # SCOPE GUARD for the year rule (docs/DPA_LEAD_RULES.md 1.2): it gates only a parcel whose
-    # sole reason is a plain tax balance. Beside a death or estate fact, or any foreclosure
-    # stage, the one-year tax signal counts as it did before the rule.
-    if year_gated:
-        if names & YEAR_GATE_EXEMPT or any(owner_names_a_death(li.owner_name) for li in active):
-            sigs.extend(year_gated)
-            names = {n for n, _c, _w, _e in sigs}
-        else:
-            held.append(TAX_HELD_ONE_YEAR)
-    # A divorce is a modifier, never a qualifier: with no tax or title story on the parcel it
-    # earns nothing (owner decision 2026-12-22; docs/DPA_LEAD_RULES.md 2.8, Part 7 item 12).
-    if names & _DIVORCE_SIGNALS and not names & _STORY_SIGNALS:
-        sigs = [s for s in sigs if s[0] not in _DIVORCE_SIGNALS]
-        held.append(DIVORCE_HELD_NO_STORY)
-        names = {n for n, _c, _w, _e in sigs}
-    # F5: an REO or auction listing on a parcel that also has an enforcement record is the
-    # OUTCOME of that enforcement, not a second kind of distress.
-    if names & _ENFORCEMENT_CHAIN:
-        sigs = [(n, "FINANCIAL" if (n in ("reo", "auction") and c == "SALES") else c, w, e)
-                for n, c, w, e in sigs]
-    # F3: a stayed foreclosure is not evidence of a second, independent distress.
-    if stay:
-        sigs = [s for s in sigs if s[0] != "bankruptcy"]
-        names = {n for n, _c, _w, _e in sigs}
-
-    # ---- categories, evidence and the stack --------------------------------------------
+def _categories(sigs: list) -> tuple:
+    """(categories, weight per category, evidence per category, record-linked, counted toward the
+    stack, not counted, signals per category) of a parcel's signals."""
     by_cat: dict[str, list[tuple[str, int, str]]] = {}
     for n, c, w, e in sigs:
         by_cat.setdefault(c, []).append((n, w, e))
@@ -2391,6 +2469,147 @@ def _score_group(active: list[Listing], prior_prices: dict, today: date) -> dict
         uncounted: list[str] = []
     else:
         uncounted = list(weak)
+    return categories, cat_w, cat_ev, strong, counted, uncounted, by_cat
+
+
+def _stack_of(categories: list, cat_w: dict, counted: list) -> tuple:
+    """(stack, why it was capped, score before the address modifiers)."""
+    stack = len(counted) if counted else (1 if categories else 0)
+    stack_capped = None
+    # F5: a stack needs at least one category of real weight; two 8-point attributes are not a stack
+    if stack >= 2 and max(cat_w[c] for c in counted) < 15:
+        stack, stack_capped = 1, "no category weight >= 15"
+    return stack, stack_capped, sum(cat_w.values())
+
+
+#: rule 85: a sale this close is flagged on the row
+SALE_NEAR_DAYS = 14
+_SALE_NEAR_KINDS = frozenset({"foreclosure_sale", "sheriff_sale", "auction", "court_sale",
+                              "hoa_sale", "tax_sale"})
+ENTITY_RECENT_DAYS = 730
+LABEL_VACANT_LOT = "vacant lot"
+LABEL_ENTITY_RECENT = "entity took title within 24 months"
+CAUTION_LIFE_ESTATE = "life estate: the life tenant alone cannot sell; the remainder holders must sign"
+CAUTION_GOV_LIEN = "government lien: expect a slow payoff or release"
+CAUTION_ESTATE = "estate: confirm who can sign (heirs, probate) before any agreement"
+#: owner or heir count: a soft cap, never a rejection (docs/DPA_LEAD_RULES.md setting 8)
+OWNER_COUNT_CAUTION, OWNER_COUNT_STRONG = 5, 10
+#: state lien registries: a lien on a person, not a county property-tax bill
+REGISTRY_LIEN_SOURCES = frozenset({"counties_sc.sc_dew_lien_registry", "counties_sc.sc_state_tax_lien",
+                                   "counties_sc.sc_dor_tax_lien"})
+REGISTRY_LIEN_CATEGORY = "registry_lien"
+_GOV_LIEN_BLOCKS = ("sc_dew_lien_registry", "sc_state_tax_lien", "sc_dor_tax_lien", "federal_tax_lien")
+
+
+def owner_count(li: Listing) -> int:
+    """Owners or heirs the row itself names (0 when it names none)."""
+    raw = li.raw if isinstance(li.raw, dict) else {}
+    heirs = raw.get("heir_estate") if isinstance(raw.get("heir_estate"), dict) else {}
+    named = heirs.get("heir_names")
+    owners = [p for p in str(li.owner_name or "").split(";") if p.strip()]
+    return max(len(named) if isinstance(named, list) else 0, len(owners))
+
+
+def is_gov_lien(li: Listing) -> bool:
+    raw = li.raw if isinstance(li.raw, dict) else {}
+    return str(li.source or "") in REGISTRY_LIEN_SOURCES or any(raw.get(k) for k in _GOV_LIEN_BLOCKS)
+
+
+def _labels_and_cautions(active: list, names: set, life_estate: bool, today: date) -> tuple[list, list]:
+    """Words shown on the row. They never change rank."""
+    from .call_ready import owner_kind
+    labels: list[str] = []
+    cautions: list[str] = []
+    if "vacant_lot" in names:
+        labels.append(LABEL_VACANT_LOT)
+    for li in active:
+        d = acquisition_date(li.raw if isinstance(li.raw, dict) else {})
+        if d and 0 <= (today - d).days <= ENTITY_RECENT_DAYS and owner_kind(li) == "entity":
+            labels.append(LABEL_ENTITY_RECENT)
+            break
+    n = max((owner_count(li) for li in active), default=0)
+    if n > OWNER_COUNT_CAUTION:
+        cautions.append(f"{n} owners or heirs named: "
+                        + ("strong caution" if n >= OWNER_COUNT_STRONG else "caution"))
+    if any(is_gov_lien(li) for li in active):
+        cautions.append(CAUTION_GOV_LIEN)
+    if life_estate:
+        cautions.append(CAUTION_LIFE_ESTATE)
+    if names & _DEATH_SIGNALS or any(owner_names_a_death(li.owner_name) for li in active):
+        cautions.append(CAUTION_ESTATE)
+    return labels, cautions
+
+
+def _score_group(active: list[Listing], prior_prices: dict, today: date) -> dict:
+    """The `distress_stack` of one parcel group (every listing on it, sold ones excluded)."""
+    sigs: list[tuple[str, str, int, str]] = []
+    stale: list[str] = []
+    events: list[tuple[str, int, bool]] = []
+    stay: Optional[dict] = None
+    big_old = False
+    two_year = False
+    held: list[str] = []
+    year_gated: list[tuple] = []
+    years_unknown = False
+    life_estate = False
+    name_matched: set[str] = set()
+    record_matched: set[str] = set()
+    methods: set[str] = set()
+    tax_standing: Optional[tuple] = None
+    tax_arrears: Optional[float] = None
+    for li in active:
+        prior_price = prior_prices.get(li.dedupe_key()) if prior_prices else None
+        col = _collect(li, prior_price, today)
+        held.extend(col.held)
+        year_gated.extend(col.year_gated)
+        years_unknown = years_unknown or col.years_unknown
+        life_estate = life_estate or col.life_estate
+        name_matched |= col.name_matched
+        methods |= col.methods
+        record_matched |= {x[0] for x in (*col.signals, *col.year_gated)} - col.name_matched
+        # the parcel's late-year count is the largest any of its tax rows shows
+        if col.tax_standing and (col.tax_standing[1] or 0) > ((tax_standing or (None, 0))[1] or 0):
+            tax_standing, tax_arrears = col.tax_standing, col.tax_arrears
+        sigs.extend(col.signals)
+        stale.extend(col.stale)
+        events.extend(col.events)
+        stay = stay or col.stay
+        big_old = big_old or col.big_old
+        two_year = two_year or col.two_year
+
+    names = {n for n, _c, _w, _e in sigs}
+    # SCOPE GUARD for the year rule (docs/DPA_LEAD_RULES.md 1.2): it gates only a parcel whose
+    # sole reason is a plain tax balance. Beside a death or estate fact, or any foreclosure
+    # stage, the one-year tax signal counts as it did before the rule.
+    unknown_exempt = False
+    if year_gated:
+        established = bool(tax_standing and (tax_standing[1] or 0) >= TAX_LEAD_MIN_COMPLETED_YEARS
+                           and tax_standing[0] != "stage_rule_state") or "tax_lien_chronic" in names
+        beside = (bool(names & YEAR_GATE_EXEMPT) or life_estate
+                  or any(owner_names_a_death(li.owner_name) for li in active))
+        if established or beside:
+            sigs.extend(year_gated)
+            names = {n for n, _c, _w, _e in sigs}
+            unknown_exempt = years_unknown and not established
+        else:
+            held.append(TAX_HELD_UNKNOWN_YEARS if years_unknown else TAX_HELD_ONE_YEAR)
+    # A divorce is a modifier, never a qualifier: with no tax or title story on the parcel it
+    # earns nothing (owner decision 2026-12-22; docs/DPA_LEAD_RULES.md 2.8, Part 7 item 12).
+    if names & _DIVORCE_SIGNALS and not names & _STORY_SIGNALS:
+        sigs = [s for s in sigs if s[0] not in _DIVORCE_SIGNALS]
+        held.append(DIVORCE_HELD_NO_STORY)
+        names = {n for n, _c, _w, _e in sigs}
+    # F5: an REO or auction listing on a parcel that also has an enforcement record is the
+    # OUTCOME of that enforcement, not a second kind of distress.
+    if names & _ENFORCEMENT_CHAIN:
+        sigs = [(n, "FINANCIAL" if (n in ("reo", "auction") and c == "SALES") else c, w, e)
+                for n, c, w, e in sigs]
+    # F3: a stayed foreclosure is not evidence of a second, independent distress.
+    if stay:
+        sigs = [s for s in sigs if s[0] != "bankruptcy"]
+        names = {n for n, _c, _w, _e in sigs}
+
+    categories, cat_w, cat_ev, strong, counted, uncounted, by_cat = _categories(sigs)
     # Owner decision 2026-12-22 (evening): vacant land beside tax signals alone cannot make a
     # row HOT. A tax sale or tax balance plus recorded debt on a vacant lot is a foreclosure-lane
     # row, not a title lead. ONLY the HOT test is affected: the stack count, and so the WARM
@@ -2400,12 +2619,7 @@ def _score_group(active: list[Listing], prior_prices: dict, today: date) -> dict
                    if (set(counted) == {"FINANCIAL", "PROPERTY"}
                        and {n for n, _w, _e in by_cat["PROPERTY"]} == {"vacant_lot"}
                        and {n for n, _w, _e in by_cat["FINANCIAL"]} <= _TAX_ONLY_SIGNALS) else None)
-    stack = len(counted) if counted else (1 if categories else 0)
-    stack_capped = None
-    # F5: a stack needs at least one category of real weight; two 8-point attributes are not a stack
-    if stack >= 2 and max(cat_w[c] for c in counted) < 15:
-        stack, stack_capped = 1, "no category weight >= 15"
-    score = sum(cat_w.values())
+    stack, stack_capped, score = _stack_of(categories, cat_w, counted)
     signals = sorted(names)
     record_linked = bool(strong)
     non_attribute = any(w >= 12 for _n, _c, w, _e in sigs)
@@ -2508,6 +2722,17 @@ def _score_group(active: list[Listing], prior_prices: dict, today: date) -> dict
     live_chain = bool(names & _ENFORCEMENT_CHAIN)
     stale_reason = "; ".join(sorted(set(stale))) if (stale and not live_chain) else None
 
+    # A vacant lot alone does not lift a row to WARM (owner, 2026-12-27): keep what the stack is
+    # without it, for _derive_base_tier. Heir-estate parcels keep their decided score (2026-12-24).
+    without_lot = None
+    if "vacant_lot" in names and not any(str(li.source or "") in KEEP_SCORE_SOURCES for li in active):
+        rest = [x for x in sigs if x[0] != "vacant_lot"]
+        r_cats, r_w, _r_ev, r_strong, r_counted, _r_un, _r_by = _categories(rest)
+        r_stack, _r_cap, r_score = _stack_of(r_cats, r_w, r_counted)
+        r_score += (8 if absentee else 0) + (4 if oos else 0) - (20 if senior_survives else 0)
+        without_lot = {"stack": r_stack, "score": round(r_score), "record_linked": bool(r_strong),
+                       "non_attribute": any(w >= 12 for _n, _c, w, _e in rest)}
+
     ds: dict = {"tier": "COLD", "stack": stack, "categories": categories,
                 "signals": signals, "score": round(score),
                 "equity_band": eq, "absentee": absentee, "out_of_state": oos,
@@ -2515,6 +2740,13 @@ def _score_group(active: list[Listing], prior_prices: dict, today: date) -> dict
     # Additive fields. Kept compact on purpose (distress_stack ships in full on the slim
     # board): each appears only when it differs from the default a reader assumes.
     ev_map = {n: e for n, _c, _w, e in sigs if e != REC}
+    # The evidence LABEL of a signal only a name match supports. The stack above is not changed:
+    # nothing is demoted on these until every second check has been tried (owner, 2026-12-27).
+    name_labelled = names & (name_matched - record_matched)
+    for n in name_labelled:
+        ev_map.setdefault(n, NJ)
+    if name_labelled and methods:
+        ds["name_matched_by"] = sorted(methods)
     if ev_map:
         ds["evidence"] = ev_map
     if sigs and not record_linked:
@@ -2558,6 +2790,18 @@ def _score_group(active: list[Listing], prior_prices: dict, today: date) -> dict
         ds["absentee_unknown"] = ABSENTEE_UNKNOWN_NO_HOUSE_NUMBER
     if held:
         ds["held_signals"] = sorted(set(held))
+    if without_lot:
+        ds["without_lot"] = without_lot
+    labels, cautions = _labels_and_cautions(active, names, life_estate, today)
+    if unknown_exempt:
+        labels.append(TAX_UNKNOWN_EXEMPT_LABEL)
+    if labels:
+        ds["labels"] = labels
+    if cautions:
+        ds["cautions"] = cautions
+    near = [d for k, d, _l in events if k in _SALE_NEAR_KINDS and 0 <= d <= SALE_NEAR_DAYS]
+    if near:
+        ds["sale_near"] = {"days": min(near), "sale_date": (today + timedelta(days=min(near))).isoformat()}
     # Shown on the row (the dashboard reads distress_stack): how many completed late years the
     # scored tax claim has, and for 5 or more the caution with the arrears set against the as-is
     # value. 5+ earns the same weight as 2 to 4, never more (owner decision 2026-12-22).
@@ -2682,6 +2926,10 @@ def score_board(listings: list[Listing], previous_path: Optional[Path] = None,
                 own["tier"] = "COLD"
                 own.pop("tier_floor", None)
                 own["tier_floor_withheld"] = "tax_two_year"
+            if str(li.source or "") in REGISTRY_LIEN_SOURCES:
+                # rule 99: registry liens are counted apart, under their own category
+                li.raw.setdefault("board_category", REGISTRY_LIEN_CATEGORY)
+                li.raw["distress_stack"]["lien_category"] = REGISTRY_LIEN_CATEGORY
             _cat = unscored_category(li)
             if _cat and li.raw["distress_stack"].get("tier") in ("HOT", "WARM"):
                 own = li.raw["distress_stack"]
