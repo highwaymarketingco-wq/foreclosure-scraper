@@ -22,7 +22,18 @@ arg = lambda name, default=None: sys.argv[sys.argv.index(name) + 1] if name in s
 apply, signals = "--apply" in sys.argv, [s for s in (arg("--signals", "") or "").split(",") if s]
 lock_wait = int(arg("--lock-wait", "2400"))
 sys.path.insert(0, str(repo / "src"))
-_alt = Path(sys.argv[0]).resolve().parent / "ledger_mac.py"
+_here = Path(sys.argv[0]).resolve().parent
+# ledger_mac.py imports names from sc_tax_stage that an older VM checkout does not have, so the
+# Mac's copy of that module is loaded first, the same way.
+_stage = _here / "sc_tax_stage_mac.py"
+if _stage.is_file():
+    import foreclosure_scraper.verification  # noqa: F401
+    _sn = "foreclosure_scraper.sc_tax_stage"
+    _sreal = repo / "src" / "foreclosure_scraper" / "sc_tax_stage.py"
+    _sm = types.ModuleType(_sn); _sm.__file__ = str(_sreal); _sm.__package__ = "foreclosure_scraper"
+    sys.modules[_sn] = _sm
+    exec(compile(_stage.read_text(), str(_sreal), "exec"), _sm.__dict__)
+_alt = _here / "ledger_mac.py"
 if _alt.is_file():
     import foreclosure_scraper.verification  # noqa: F401
     _n = "foreclosure_scraper.verification.ledger"

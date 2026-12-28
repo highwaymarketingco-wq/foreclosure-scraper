@@ -134,7 +134,8 @@ def push_to_vm(vm: str, sigs: list[str]) -> dict:
     if r.returncode != 0:
         return {"error": f"push failed: {r.stderr.strip()[:200]}"}
     for src, dst in ((REPO / "scripts" / "vm_ledger_merge_incoming.py", "ledger_two_way_merge.py"),
-                     (REPO / "src" / "foreclosure_scraper" / "verification" / "ledger.py", "ledger_mac.py")):
+                     (REPO / "src" / "foreclosure_scraper" / "verification" / "ledger.py", "ledger_mac.py"),
+                     (REPO / "src" / "foreclosure_scraper" / "sc_tax_stage.py", "sc_tax_stage_mac.py")):
         c = _run(["scp", "-q", "-i", KEY, "-o", "ConnectTimeout=20", str(src), f"{host}:{dst}"], 120)
         if c.returncode != 0:
             return {"error": f"copy of {dst} failed: {c.stderr.strip()[:160]}"}
@@ -143,7 +144,7 @@ def push_to_vm(vm: str, sigs: list[str]) -> dict:
               f"tar czf ~/bak_ledger_two_way_latest.tgz.tmp -C docs/handoff/verification "
               f"$(for s in {names}; do [ -d docs/handoff/verification/$s ] && echo $s; done) --files-from /dev/null; "
               f"mv -f ~/bak_ledger_two_way_latest.tgz.tmp ~/bak_ledger_two_way_latest.tgz; "
-              f".venv/bin/python3.12 ~/ledger_two_way_merge.py {checkout} ~/ledger_incoming_mac "
+              f"set -o pipefail; .venv/bin/python3.12 ~/ledger_two_way_merge.py {checkout} ~/ledger_incoming_mac "
               f"--signals {','.join(sigs)} --apply --lock-wait {LOCK_WAIT_S[vm]} 2>&1 | grep -v '^20[0-9][0-9]-'")
     try:
         r = _run([*SSH, host, remote], LOCK_WAIT_S[vm] + 900)
@@ -156,8 +157,9 @@ def push_to_vm(vm: str, sigs: list[str]) -> dict:
             res["signals"][d.pop("signal")] = d
         elif ln.startswith("TOTAL"):
             res["total"] = ln[:300]
-    if r.returncode != 0:
+    if r.returncode != 0 or "total" not in res:  # no TOTAL line = the merge never finished
         res["stderr"] = (r.stderr or r.stdout)[-300:]
+        res["error"] = f"merge on the VM failed (exit {r.returncode}): {res['stderr'].strip()[-160:]}"
     return res
 
 
