@@ -133,3 +133,11 @@ def test_the_supervisor_rests_the_tax_sweep_after_a_thin_pass(tmp_path, last_row
     rc = subprocess.run(["bash", "-c", f"ROOT={tmp_path}\n{fn}\ntax_lien_resting"],
                         env=dict(os.environ)).returncode
     assert (rc == 0) is rests
+
+
+def test_tax_aging_does_not_replace_a_lookup_answer_with_a_list_block():
+    bta = _load("backfill_tax_aging")
+    looked_up = {"source": "county", "status": "paid", "years_delinquent": 0, "balance": 1.0}
+    assert bta._loses_history(looked_up, {"source": "layer", "balance": 2.0})
+    assert not bta._loses_history(looked_up, {**looked_up, "balance": 2.0})
+    assert not bta._loses_history(None, {"balance": 2.0})

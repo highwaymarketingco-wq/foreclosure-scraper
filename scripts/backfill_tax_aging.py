@@ -201,9 +201,26 @@ def _json_same(a, b) -> bool:
     return json.loads(json.dumps(a, default=str)) == json.loads(json.dumps(b, default=str))
 
 
+#: what a county bill lookup or a verifier writes on tax_owed and a list row cannot
+_HISTORY_FIELDS = ("status", "year", "years", "years_delinquent", "delinquent_years")
+
+
+def _loses_history(old, new) -> bool:
+    """True when saving `new` over `old` would drop a lookup's answer (this pass fills, it
+    does not take back). Dry run on the Mac board 2026-12-28: a Greenville county bill lookup
+    saying 0 years delinquent would have been replaced by the unpaid-tax map layer's block."""
+    if not isinstance(old, dict):
+        return False
+    return any(old.get(f) not in (None, "", []) and (new or {}).get(f) in (None, "", [])
+               for f in _HISTORY_FIELDS)
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--allow-loss", action="store_true",
+                    help="also save a rebuilt tax_owed that drops a year, status or year list "
+                         "the stored one has (held back otherwise)")
     ap.add_argument("--rest-hours", type=float, default=12.0,
                     help="after a pass that staged no patch, later runs exit at once for this "
                          "many hours (0 = never rest). This pass only re-derives fields from "
@@ -292,6 +309,7 @@ def main() -> int:
             applied_total = 0
             routed = board_db.routes(DOCS)
             staged = 0
+            held = 0                             # would have dropped stored history
             again = 0                            # dry run: would still change on a second pass
             id_buffer: list[tuple[int, str, dict]] = []
             items_buffer: list[tuple[str, dict]] = []
@@ -354,6 +372,9 @@ def main() -> int:
                         continue
                     if key is None:
                         continue
+                    if not args.allow_loss and _loses_history(b4_to, new_to):
+                        held += 1
+                        continue
                     shared = board_key_counts[key] > 1
                     if routed:
                         staged += 1
@@ -390,12 +411,14 @@ def main() -> int:
                    else f"dropped as dedupe_key collisions: {collisions:,}")
             if args.dry_run:
                 print(f"\npatches to stage: {staged:,} ({how})")
+                print(f"held back (would drop a stored year, status or year list): {held:,}")
                 print(f"rows a second pass would still change after that: {again:,}")
                 print("--dry-run: nothing written")
                 return 0
 
             _flush(force=True)
-            print(f"\npatches staged: {staged:,} ({how}) | applied: {applied_total:,}")
+            print(f"\npatches staged: {staged:,} ({how}) | applied: {applied_total:,}"
+                  f" | held back to keep stored history: {held:,}")
             mark_idle(idle_marker, idle=not applied_total)
     return 0
 
