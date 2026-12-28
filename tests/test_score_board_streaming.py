@@ -283,3 +283,32 @@ def test_held_row_ids_leave_their_whole_parcel_out():
     kept, n = sbs.drop_held(groups, [2, 9])
     assert kept == [[3], [4, 5, 6]] and n == 2
     assert sbs.drop_held(groups, []) == (groups, 0)
+
+
+def test_refresh_equity_needs_by_id():
+    assert sbs.main(["--refresh-equity"]) == 2
+
+
+def test_refresh_equity_reports_the_old_block_and_deletes_one_that_goes_away():
+    from collections import Counter
+    from foreclosure_scraper import board_db
+    li = Listing(source="t", source_url="https://x/1", state="NC", county="Wake",
+                 raw={"equity": {"value": 1}, "not_a_lead_reason": "criminal case"})
+    upd, old = sbs.refresh_equity([li], Counter())[id(li)]
+    assert upd == {"equity": board_db.DELETE_RAW_FIELD} and old == {"equity": {"value": 1}}
+
+
+def test_restore_is_a_dry_run_that_keeps_the_first_old_value(tmp_path, monkeypatch, capsys):
+    db = tmp_path / "b.db"
+    conn = sqlite3.connect(db)
+    conn.execute("CREATE TABLE listings (id INTEGER PRIMARY KEY, dedupe_key TEXT)")
+    conn.execute("INSERT INTO listings VALUES (1, 'k')")
+    conn.commit()
+    conn.close()
+    monkeypatch.setenv("BOARD_DB", str(db))
+    undo = tmp_path / "u.jsonl"
+    undo.write_text('{"id": 1, "key": "k", "raw": {"equity": null}}\n'
+                    '{"id": 2, "key": "gone", "raw": {"equity": null}}\n')
+    before = db.read_bytes()
+    assert sbs.main(["--restore", str(undo)]) == 0
+    assert "'ok': 1" in capsys.readouterr().out and db.read_bytes() == before

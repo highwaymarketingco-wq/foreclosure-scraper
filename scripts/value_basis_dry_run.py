@@ -21,6 +21,9 @@ band or tier differs, for an undo. Also reports what dropping county-contradicte
 change; it changes no comp.
 
     python scripts/value_basis_dry_run.py [--db board.db] [--today YYYY-MM-DD] [--base HEAD]
+
+--stored is the other comparison: the whole branch against the tiers stored on the board, row for
+row as `score_board_streaming.py --by-id --refresh-equity` would write them (see stored_report).
 """
 from __future__ import annotations
 
@@ -56,20 +59,21 @@ LANES = ("foreclosure", "both", "distressed")
 NOWHERE = Path("/nonexistent/listings.json")
 
 
-def load_base(rev: str, into: str):
-    """The equity engine, scorer, grader and model of `rev`, importable beside this tree's as package `fs_base`."""
+def load_base(rev: str, into: str, pkg: str = "fs_base"):
+    """The equity engine, scorer, grader and model of `rev`, importable beside this tree's as package `pkg`."""
     tar = subprocess.run(["git", "-C", str(REPO), "archive", rev, "src/foreclosure_scraper"],
                          check=True, capture_output=True).stdout
     with tarfile.open(fileobj=io.BytesIO(tar)) as t:
         t.extractall(into, filter="data")
-    (Path(into) / "src" / "foreclosure_scraper").rename(Path(into) / "src" / "fs_base")
+    (Path(into) / "src" / "foreclosure_scraper").rename(Path(into) / "src" / pkg)
     sys.path.insert(0, str(Path(into) / "src"))
     # calc reads data/ relative to its own file (county ARV calibration): same tables on both sides
-    (Path(into) / "data").symlink_to(REPO / "data")
+    if not (Path(into) / "data").exists():
+        (Path(into) / "data").symlink_to(REPO / "data")
     mod = importlib.import_module
-    return SimpleNamespace(ds=mod("fs_base.distress_score"), Listing=mod("fs_base.models").Listing,
-                           equity=mod("fs_base.enrichment_equity").enrich_equity,
-                           calc=mod("fs_base.valuation.calc"), grading=mod("fs_base.valuation.grading"))
+    return SimpleNamespace(ds=mod(f"{pkg}.distress_score"), Listing=mod(f"{pkg}.models").Listing,
+                           equity=mod(f"{pkg}.enrichment_equity").enrich_equity,
+                           calc=mod(f"{pkg}.valuation.calc"), grading=mod(f"{pkg}.valuation.grading"))
 
 
 def letter(calc, grading, li) -> str:
@@ -141,14 +145,263 @@ def evidence_of(li, ds: dict) -> tuple:
             "+".join(ds.get("categories") or []), ds.get("tier_floor") or "-")
 
 
+# ---- the whole branch against the tiers STORED on the board (--stored) -------------------------
+
+TIERS = ("HOT", "WARM", "COLD", "none")
+#: steps from the stored tier to this branch's, each adding one thing; a moved row's reason is the
+#: last step that changed its tier (the split depends on this order)
+STEPS = ("stale stored score (main's code, re-run today)", "value basis", "other fixes on this branch",
+         "unknown unpaid years", "vacant lot alone")
+
+
+class _Everything:
+    """Stands in for KEEP_SCORE_SOURCES to switch off the vacant-lot rule (it exempts those)."""
+
+    def __contains__(self, _item) -> bool:
+        return True
+
+
+def stored_report(args) -> int:
+    """Every row, scored as scripts/score_board_streaming.py --refresh-equity would write it
+    (verdicts, county tax check, equity, scorer, pipeline HOT downrank, holds, heir-estate parcels
+    left standing), compared with the stored tier. Reads the board read-only; writes only data/."""
+    import os
+    sys.path.insert(0, str(REPO / "scripts"))
+    import score_board_streaming as sbs
+    from foreclosure_scraper import board_db
+    from foreclosure_scraper.config import in_scope
+
+    os.environ["BOARD_DB"] = str(Path(args.db).resolve())
+    os.environ["VERIFICATION_LEDGER_DIR"] = str(Path(args.ledger_dir).resolve())
+    tmp = tempfile.TemporaryDirectory()
+    main_code = load_base(args.base, tmp.name + "/main", "fs_base")
+    basis_code = load_base(args.basis_rev, tmp.name + "/basis", "fs_basis")
+    conn = connect(args.db)
+    shared = board_db._Shared(conn)
+    n_led, led_at = sbs.ledger_newest(Path(args.ledger_dir))
+    board_at = sbs.board_newest_verdict(conn)
+    print(f"ledger: {args.ledger_dir} records={n_led} newest={led_at} board newest={board_at} "
+          f"stale={sbs.ledger_is_stale(led_at, board_at)}")
+
+    stored, county, key_by = {}, {}, {}
+    for lid, st, co, key, tier in conn.execute(
+            "select id, state, county, dedupe_key, json_extract(doc,'$.raw.distress_stack.tier') from listings"):
+        stored[lid] = tier or "none"
+        county[lid] = (st, co)
+        key_by[lid] = key
+    groups, key_of, _per_key, suspicious = sbs.plan(conn, exclude_sources=sbs.excluded_sources())
+    if args.sample_groups:
+        import random
+        groups = random.Random(1).sample(groups, args.sample_groups)
+    scored_ids = {x for g in groups for x in g}
+    print(f"rows={len(stored)} scored={len(scored_ids)} left standing (heir-estate parcels)={len(stored) - len(scored_ids)}")
+
+    def batches(gs):
+        ids, gid_of = [], {}
+        for i, g in enumerate(gs):
+            ids += g
+            gid_of.update({x: i for x in g})
+            if len(ids) >= args.batch:
+                yield ids, gid_of
+                ids, gid_of = [], {}
+        if ids:
+            yield ids, gid_of
+
+    def prepare(ids):
+        """(rows, id -> row id, records, stored blocks) with verdicts and county tax applied."""
+        recs = dict(sbs.read_batch(conn, shared, ids))
+        lis, lid_of, old = [], {}, {}
+        for lid, rec in recs.items():
+            raw0 = rec.get("raw") or {}
+            old[lid] = json.dumps({"distress_stack": raw0.get("distress_stack"), "equity": raw0.get("equity")},
+                                  default=str)
+            li = sbs.hydrate(rec)
+            if li is None:
+                continue
+            lis.append(li)
+            lid_of[id(li)] = lid
+        sbs.apply_verification(lis)
+        sbs.restore_county_tax(lis, Counter())
+        return lis, lid_of, recs, old
+
+    def run(lis, lid_of, gid_of, old, ds_mod, equity, failed):
+        """{row id: (final tier, stack, held reason)} for one code version on prepared rows."""
+        for li in lis:
+            try:
+                equity([li])
+            except Exception:  # noqa: BLE001 - counted; the stored block stays
+                failed["equity"] += 1
+        try:
+            ds_mod.score_board(lis, previous_path=NOWHERE, today=args.today, suspicious_keys=suspicious,
+                               leave_scored_sources=())
+        except ds_mod.ScoreBoardError as exc:
+            failed["groups"] += exc.failed
+        for li in lis:
+            ds = li.raw.get("distress_stack")
+            if isinstance(ds, dict) and ds.get("tier") == "HOT":
+                found = sbs._stale_reason(li, li.raw, args.today)
+                if found:
+                    li.raw["distress_stack"] = {**ds, "tier": "WARM", "downranked_reason": found[0]}
+        block = {}
+        for li in lis:
+            why = sbs.hot_block_reasons(li, li.raw.get("distress_stack"), args.today)
+            if why:
+                block.setdefault(gid_of[lid_of[id(li)]], why[0])
+        out = {}
+        for li in lis:
+            lid = lid_of[id(li)]
+            was = json.loads(old[lid])["distress_stack"]
+            ds = li.raw.get("distress_stack")
+            ot = stored[lid]
+            why = None
+            if ds is not None:
+                why = sbs.held_reason(was, ds, li.raw.get("verification"), args.today)
+                if not why and ds.get("tier") == "HOT" and ot != "HOT" and gid_of[lid] in block:
+                    why = sbs.HOT_HOLD + block[gid_of[lid]]
+            out[lid] = (ot if (ds is None or why) else ds.get("tier") or "none", ds or {}, why)
+        return out
+
+    final = dict(stored)
+    lane, detail, held, failed = {}, {}, Counter(), Counter()
+    today_s = args.today.isoformat()
+    done = 0
+    for ids, gid_of in batches(groups):
+        lis, lid_of, _recs, old = prepare(ids)
+        meta = {lid_of[id(li)]: (str(li.source), str(getattr(li.listing_type, "value", li.listing_type))) for li in lis}
+        res = run(lis, lid_of, gid_of, old, new_ds, enrich_equity, failed)
+        eqs = {lid_of[id(li)]: li.raw.get("equity") or {} for li in lis}
+        for lid, (t, ds, why) in res.items():
+            final[lid] = t
+            lane[lid] = {"arv": "foreclosure", "both": "both"}.get(ds.get("value_basis"), "distressed")
+            if why:
+                held[why] += 1
+            if t != stored[lid] or "HOT" in (t, stored[lid]):
+                detail[lid] = {"src": meta[lid][0], "type": meta[lid][1], "ds": ds, "held": why,
+                               "payoff": (eqs[lid].get("payoff_source_as_is") if ds.get("value_basis") != "arv"
+                                          else eqs[lid].get("payoff_source")), "old": old[lid]}
+        done += len(ids)
+        if done % 100000 < len(ids):
+            print(f"  scored {done}", file=sys.stderr, flush=True)
+
+    # second pass: only the parcels with a moved or HOT row, once per step
+    chain = defaultdict(list)
+    hot_or_moved = set(detail)
+    sel = [g for g in groups if not hot_or_moved.isdisjoint(g)]
+    real_keep = new_ds.KEEP_SCORE_SOURCES
+    for ids, gid_of in batches(sel):
+        steps = []
+        for name in ("main", "basis", "fixes", "unknown"):
+            lis, lid_of, _recs, old = prepare(ids)
+            if name in ("main", "basis"):
+                code = main_code if name == "main" else basis_code
+                rows, ids_of = [], {}
+                for li in lis:
+                    other = code.Listing.model_validate(
+                        {k: v for k, v in li.model_dump(mode="json").items() if k != "raw"})
+                    other.raw = li.raw
+                    rows.append(other)
+                    ids_of[id(other)] = lid_of[id(li)]
+                steps.append(run(rows, ids_of, gid_of, old, code.ds, code.equity, Counter()))
+            else:
+                new_ds.KEEP_SCORE_SOURCES = _Everything()
+                os.environ["TAX_UNKNOWN_YEARS_HOLD"] = "0" if name == "fixes" else "1"
+                try:
+                    steps.append(run(lis, lid_of, gid_of, old, new_ds, enrich_equity, Counter()))
+                finally:
+                    new_ds.KEEP_SCORE_SOURCES = real_keep
+                    os.environ.pop("TAX_UNKNOWN_YEARS_HOLD", None)
+        for lid in ids:
+            if lid in hot_or_moved:
+                chain[lid] = [stored[lid]] + [s[lid][0] if lid in s else stored[lid] for s in steps] + [final[lid]]
+
+    def reason(lid):
+        c = chain[lid]
+        hits = [STEPS[i - 1] for i in range(1, len(c)) if c[i] != c[i - 1]]
+        return hits[-1] if hits and c[-1] != c[0] else ("held: " + detail[lid]["held"] if detail[lid]["held"] else "no change")
+
+    data = REPO / "data"
+    data.mkdir(exist_ok=True)
+    moves_path = data / f"stored_dryrun_{today_s}.tsv"
+    undo_path = data / f"stored_dryrun_{today_s}_undo.jsonl"
+    with moves_path.open("w") as mf, undo_path.open("w") as uf:
+        mf.write("id\tdedupe_key\tstate\tcounty\tlane\tin18\tstored\tafter\treason\tchain\n")
+        for lid in sorted(hot_or_moved):
+            if final[lid] == stored[lid] and stored[lid] != "HOT":
+                continue
+            st, co = county[lid]
+            mf.write("\t".join(str(x) for x in (lid, key_by[lid], st, co, lane.get(lid, "distressed"),
+                     int(bool(in_scope(co, st))), stored[lid], final[lid], reason(lid), ">".join(chain[lid]))) + "\n")
+            if final[lid] != stored[lid]:
+                uf.write(json.dumps({"id": lid, "key": key_by[lid], "raw": json.loads(detail[lid]["old"])}) + "\n")
+
+    def count(title, pred):
+        now, after = Counter(), Counter()
+        for lid in stored:
+            if pred(lid):
+                now[stored[lid]] += 1
+                after[final[lid]] += 1
+        print(f"  {title:34s} " + "  ".join(f"{t} {now[t]}->{after[t]}" for t in TIERS))
+
+    in18 = {lid: bool(in_scope(co, st)) for lid, (st, co) in county.items()}
+    print("\nROWS, stored tier now -> after (lane = this branch's lane; heir-estate and unread rows count as distressed)")
+    count("all rows", lambda i: True)
+    for ln in LANES:
+        count(f"lane {ln}", lambda i, ln=ln: lane.get(i, "distressed") == ln)
+    count("18 foreclosure counties", lambda i: in18[i])
+    for ln in LANES:
+        count(f"18 counties, lane {ln}", lambda i, ln=ln: in18[i] and lane.get(i, "distressed") == ln)
+    count("outside the 18", lambda i: not in18[i])
+    mv, mv18 = Counter(), Counter()
+    for lid in hot_or_moved:
+        if final[lid] != stored[lid]:
+            mv[(reason(lid), stored[lid], final[lid])] += 1
+            if in18[lid]:
+                mv18[(reason(lid), stored[lid], final[lid])] += 1
+    for title, c in (("MOVES by reason", mv), ("MOVES by reason, 18 counties", mv18)):
+        print(f"\n{title} (rows, reason, from, to); total {sum(c.values())}")
+        for k, v in sorted(c.items(), key=lambda x: (x[0][0], -x[1])):
+            print("  ", v, " | ".join(k))
+    print("\nheld (stored score kept):", dict(held), " failures:", dict(failed))
+
+    was_hot = sorted(i for i in stored if stored[i] == "HOT")
+    fate = defaultdict(list)
+    for i in was_hot:
+        if i not in detail:
+            fate[(stored[i], "left standing: heir-estate parcel or not read")].append(i)
+        else:
+            fate[(final[i], reason(i) if final[i] != "HOT" else "stays")].append(i)
+    print(f"\nCURRENT HOT ROWS ({len(was_hot)})")
+    for (t, why), ids in sorted(fate.items()):
+        print(f"  -> {t} [{why}] {len(ids)}: {ids}")
+
+    new_hot = sorted(i for i in detail if final[i] == "HOT" and stored[i] != "HOT")
+    print(f"\nNEW HOT ROWS ({len(new_hot)})")
+    for i in new_hot:
+        d, ds = detail[i], detail[i]["ds"]
+        print(f"  {i} {county[i][1]} {county[i][0]} {lane[i]} was {stored[i]} | {d['src']} {d['type']} | signals "
+              f"{ds.get('signals')} stack {ds.get('stack')} score {ds.get('score')} band {ds.get('equity_band')} "
+              f"evidenced {ds.get('equity_evidenced')} payoff {d['payoff']} floor {ds.get('tier_floor')} | {reason(i)}")
+    print(f"\nmoves file {moves_path}\nundo list  {undo_path}")
+    tmp.cleanup()
+    return 0
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--db", default=str(REPO / "board.db"))
     ap.add_argument("--today", type=date.fromisoformat, default=date.today())
     ap.add_argument("--base", default="HEAD", help="git revision of the old scorer")
     ap.add_argument("--batch", type=int, default=3000, help="rows per scoring batch")
+    ap.add_argument("--stored", action="store_true", help="compare the whole branch with the stored tiers")
+    ap.add_argument("--sample-groups", type=int, default=0, help="--stored: a random sample, to try it out")
+    ap.add_argument("--basis-rev", default="395d01b99", help="--stored: the revision with the value basis only")
+    ap.add_argument("--ledger-dir", default=str(REPO / "docs" / "handoff" / "verification"))
     args = ap.parse_args()
     structlog.configure(wrapper_class=structlog.make_filtering_bound_logger(logging.CRITICAL))
+    if args.stored:
+        if args.base == "HEAD":
+            args.base = "main"
+        return stored_report(args)
     now = datetime.now(timezone.utc)
     db = connect(args.db)
 
