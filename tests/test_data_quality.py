@@ -292,7 +292,8 @@ def test_board_qa_flags_rehab_vs_condition():
         source="counties_sc.x", source_url="http://x",
         listing_type=ListingType.FORECLOSURE_SALE,
         street_address="123 Real St", owner_name="JANE DOE", living_sqft=1500.0,
-        raw={"condition_tier": "cosmetic", "calc": {"rehab_tier": "gut"}},
+        raw={"condition_tier": "cosmetic", "condition_source": "vision-HIGH",
+             "calc": {"rehab_tier": "gut"}},
     )
     enrich_board_qa([li])
     assert "rehab_vs_condition" in li.raw["qa_flags"]

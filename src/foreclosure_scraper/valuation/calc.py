@@ -30,6 +30,7 @@ from dataclasses import dataclass, asdict
 from datetime import datetime, timedelta
 from pathlib import Path
 
+from ..condition_evidence import trusted_condition
 from ..models import Listing, PropertyKind
 
 
@@ -654,6 +655,7 @@ class Calc:
     rehab_expected: float | None = None
     rehab_high: float | None = None
     rehab_tier: str | None = None
+    rehab_basis: str | None = None   # "observed:<source>" or "assumed:<why>"
     rehab_with_contingency: float | None = None   # rehab_expected + 12.5% surprise buffer
     max_bid_70: float | None = None
     wholesale_mao: float | None = None            # max_bid − assignment fee (wholesale lens)
@@ -705,16 +707,18 @@ class Calc:
     one_pct_rule: bool | None = None       # rent ≥ 1% of total acq cost
 
 
-def _condition_to_tier(li: Listing) -> str:
-    """Pick rehab tier from condition_tier (set by enrichment_comps), flags, year built.
+def _condition_to_tier(li: Listing) -> tuple[str, str]:
+    """(rehab tier, basis). basis is "observed:<source>" when a sourced condition drove it,
+    else "assumed:flags" / "assumed:age" / "assumed:default" -- an assumption, never a fact
+    about the property.
 
     Maps the four-tier condition (move_in_ready / cosmetic / major / gut)
     to the five-tier rehab cost table (cosmetic / light / moderate / heavy / gut).
-    Reads condition_tier from raw.vision.condition_tier first (Vision-grounded,
-    most accurate), then raw.condition_tier (legacy enrichment_comps mirror).
+    Only a condition with a source counts (condition_evidence.trusted_condition): a stored
+    tier with no condition_source, or a LOW-confidence photo grade, reads as unknown.
     """
     raw = li.raw if isinstance(li.raw, dict) else {}
-    cond = (raw.get("vision") or {}).get("condition_tier") or raw.get("condition_tier")
+    cond, cond_source = trusted_condition(raw)
     cond_map = {
         "move_in_ready": "cosmetic",
         "cosmetic": "light",
@@ -722,34 +726,34 @@ def _condition_to_tier(li: Listing) -> str:
         "gut": "gut",
     }
     if cond and cond in cond_map:
-        return cond_map[cond]
+        return cond_map[cond], f"observed:{cond_source}"
 
     # Fallback: legacy flags-based detection
     flags = raw.get("flags", []) if isinstance(raw, dict) else []
     flag_blob = " ".join(flags).lower() if isinstance(flags, list) else ""
 
     if any(k in flag_blob for k in ("tear down", "fire damage", "uninhabitable", "condemned", "gutted")):
-        return "gut"
+        return "gut", "assumed:flags"
     if any(k in flag_blob for k in ("foundation", "structural", "termite", "no power", "no water")):
-        return "heavy"
+        return "heavy", "assumed:flags"
     if any(k in flag_blob for k in ("vacant", "abandoned", "boarded", "hoarder", "as-is", "as is", "investor special")):
-        return "moderate"
+        return "moderate", "assumed:flags"
     if any(k in flag_blob for k in ("fixer", "rehab", "needs work", "tlc", "water damage", "mold")):
-        return "moderate"
+        return "moderate", "assumed:flags"
     if any(k in flag_blob for k in ("renovated", "remodeled", "move-in", "turnkey", "new roof", "new hvac")):
-        return "cosmetic"
+        return "cosmetic", "assumed:flags"
 
     yb = li.year_built
     if yb:
         age = datetime.utcnow().year - yb
         if age >= 80:
-            return "heavy"
+            return "heavy", "assumed:age"
         if age >= 50:
-            return "moderate"
+            return "moderate", "assumed:age"
         if age >= 25:
-            return "light"
-        return "cosmetic"
-    return "moderate"
+            return "light", "assumed:age"
+        return "cosmetic", "assumed:age"
+    return "moderate", "assumed:default"
 
 
 def _acreage_for(li: Listing) -> float | None:
@@ -2010,8 +2014,8 @@ def compute(li: Listing) -> Calc:
     # is move_in_ready, post-rehab is barely-touched-premium and tends to
     # sell *above* comp median.
     raw = li.raw if isinstance(li.raw, dict) else {}
-    vision_tier = raw.get("condition_tier")
-    vision_conf = (raw.get("condition_source") or "").lower()
+    vision_tier, vision_conf = trusted_condition(raw)
+    vision_conf = (vision_conf or "").lower()
     if (out.arv_expected and vision_tier
             and vision_conf.startswith("vision-")
             and arv_conf == "HIGH"):
@@ -2349,8 +2353,13 @@ def compute(li: Listing) -> Calc:
             "be assigned without a building size."
         )
     else:
-        tier = _condition_to_tier(li)
+        tier, basis = _condition_to_tier(li)
         out.rehab_tier = tier
+        out.rehab_basis = basis
+        if basis.startswith("assumed:"):
+            out.notes.append(
+                f"Rehab is an ASSUMPTION ({basis.split(':', 1)[1]}): no condition has "
+                "been observed for this property.")
         sqft = li.living_sqft or 1000  # multi-family fallback (per-unit avg)
 
         # Mobile / manufactured homes use a much cheaper rehab tier table
@@ -2378,6 +2387,8 @@ def compute(li: Listing) -> Calc:
             out.rehab_low = round(v_psf_low * sqft, -2)
             out.rehab_expected = round(v_psf_mid * sqft, -2)
             out.rehab_high = round(v_psf_high * sqft, -2)
+            out.rehab_basis = f"observed:vision-{v_conf}"
+            out.notes = [n for n in out.notes if not n.startswith("Rehab is an ASSUMPTION")]
             out.notes.append(
                 f"Rehab from Vision photos: ${v_psf_low}-${v_psf_high}/sqft "
                 f"× {sqft:,.0f} sqft (Vision conf={v_conf}, tier='{tier}')"

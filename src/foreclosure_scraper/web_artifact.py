@@ -2256,7 +2256,7 @@ RAW_KEEP = {
     "recorded_ratio_comps": "*",      # median sale-to-assessed ratio from nearby recorded sales
     "comp_median_ppa_recorded": "*",  # median $/acre from recorded vacant-lot sales
     "condition_tier": "*",            # move_in_ready / cosmetic / major / gut
-    "condition_source": "*",          # "vision-HIGH" / "vision-MEDIUM" / regex/age default
+    "condition_source": "*",          # "vision-HIGH" / "vision-MEDIUM" / "cama" / "listing-text"
     "vision": "*",                    # full Claude Vision condition report
     # Sticky "image download failed" marker {urls, attempts, at} (2026-09-23).
     # enrichment_vision._needs_vision() reads this so a listing whose photo

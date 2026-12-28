@@ -30,6 +30,7 @@ import structlog
 from . import enrichment_gis_sale_crosscheck as gis_crosscheck
 from .config import in_scope_distressed
 from .http_client import client
+from .condition_evidence import observed_condition
 from .models import Listing, PropertyKind
 from .validation import normalize_county
 
@@ -787,61 +788,10 @@ def _adjust_comp(target: Listing, s: dict, base_ppsf: float) -> tuple[float | No
     return effective_ppsf, adj
 
 
-# Default condition by year-built bucket when no description signals
-DEFAULT_CONDITION_BY_AGE = {
-    # newer than 5 years → move-in ready unless told otherwise
-    "new":     "move_in_ready",     # built within 5 years
-    "modern":  "move_in_ready",     # 5-25 years
-    "vintage": "cosmetic",          # 25-50 years
-    "older":   "major",             # 50-80 years
-    "ancient": "gut",               # 80+ years
-}
-
-
-def _condition_tier(li: Listing) -> str:
-    """Return one of: move_in_ready, cosmetic, major, gut.
-
-    Strongest signal first: explicit description keywords. Falls back to
-    age-based default when description is silent. Distressed-source listings
-    default at least to 'cosmetic' (motivated seller is a tell).
-    """
-    parts: list[str] = []
-    if li.description:
-        parts.append(str(li.description))
-    raw = li.raw if isinstance(li.raw, dict) else {}
-    distressed = raw.get("distressed") or {}
-    kw = distressed.get("matched_keywords") if isinstance(distressed, dict) else None
-    if isinstance(kw, list):
-        parts.append(" ".join(str(k) for k in kw))
-    elif isinstance(kw, str):
-        parts.append(kw)
-    text = " ".join(parts)
-
-    # Most-severe-first match
-    for tier in ("gut", "major", "cosmetic", "move_in_ready"):
-        if CONDITION_PATTERNS[tier].search(text):
-            return tier
-
-    # Default by age — DO NOT auto-tag "gut" purely on age. Gut requires
-    # explicit signals (fire damage, condemned, complete-gut text). Old
-    # homes default to "major" rehab; only the description triggers gut.
-    yb = li.year_built
-    if yb:
-        from datetime import datetime as _dt
-        age = _dt.utcnow().year - yb
-        if age < 10:
-            return "move_in_ready"
-        if age < 30:
-            return "cosmetic"
-        if age < 60:
-            return "cosmetic"  # 30-60y still mostly cosmetic absent text signals
-        return "major"           # 60+y default major (was overzealous gut)
-
-    # Distressed source → at least cosmetic
-    if li.source in ("national.distressed", "national.propwire"):
-        return "cosmetic"
-
-    return "cosmetic"  # safe middle
+def _condition_tier(li: Listing) -> tuple[str | None, str | None]:
+    """(tier, source) from observed evidence only, or (None, None) = unknown. There is no
+    age or list-source default: see condition_evidence.py."""
+    return observed_condition(li.description, li.raw)
 
 
 # ---- County-recorded sale-price cross-check --------------------------------
@@ -1005,9 +955,14 @@ async def enrich_with_comps(listings: list[Listing]) -> None:
         vel = velocity.get(pool_key) if pool_key else None
         if vel:
             li.raw["market_velocity"] = vel
-        tier = _condition_tier(li)
-        li.raw["condition_tier"] = tier
-        cond_counts[tier] = cond_counts.get(tier, 0) + 1
+        tier, tier_source = _condition_tier(li)
+        if tier:
+            li.raw["condition_tier"] = tier
+            li.raw["condition_source"] = tier_source
+        else:
+            li.raw.pop("condition_tier", None)
+            li.raw.pop("condition_source", None)
+        cond_counts[tier or "unknown"] = cond_counts.get(tier or "unknown", 0) + 1
 
         # Sold comps (strict like-for-like; may return fewer than 3 or zero)
         if sold_pool:

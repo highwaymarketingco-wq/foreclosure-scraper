@@ -24,6 +24,7 @@ from __future__ import annotations
 import os
 from typing import Iterable
 
+from .condition_evidence import trusted_condition
 from .models import Listing
 from .signal_freshness import has_real_probate, owner_names_a_death
 from .valuation.grading import equity_pct_for_ranking
@@ -86,7 +87,7 @@ def enrich_strategy_fit(listings: Iterable[Listing]) -> dict:
         long_tenure = bool(tenure.get("long_tenure"))
         probate = _is_probate(li, lt, raw)
         eq = _equity_pct(raw, reader_basis(li), li.assessed_value)
-        cond = (raw.get("condition_tier") or "").lower()
+        cond = (trusted_condition(raw)[0] or "").lower()
         is_land = _is_land(li)
         is_foreclosure = lt in ("foreclosure_sale", "lis_pendens", "notice_of_sale", "sheriff_sale")
 
