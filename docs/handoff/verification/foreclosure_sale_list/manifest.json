@@ -8,12 +8,12 @@
   "unconfirmed": 128,
   "wall": 0
  },
- "generated_at": "2026-12-28T14:31:23Z",
+ "generated_at": "2026-12-28T14:41:10Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-28T14:31:23Z",
+  "at": "2026-12-28T14:41:10Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
@@ -28,20 +28,28 @@
     "gisweb.hendersoncountync.gov": 3,
     "laurenscountygis.org": 3,
     "portal-nc.tylertech.cloud": 2,
+    "roster:injail.catawbacountync.gov": 1,
+    "roster:inmatesinjail.yorkcountygov.com": 1,
+    "roster:kershaw-so-sc.zuercherportal.com": 1,
+    "roster:lexingtonsheriffsc.policetocitizen.com": 1,
+    "roster:mecksheriffweb.mecklenburgcountync.gov": 1,
     "tax.buncombenc.gov": 2,
     "vt.ncsbe.gov": 3
    }
   },
   "result": {
-   "checked": 2,
-   "unconfirmed": 2
+   "checked": 26,
+   "unconfirmed": 26
   },
-  "seconds": 104,
+  "seconds": 85,
   "selection": {
    "applies": 695,
    "band_2": 2,
+   "band_3": 1,
+   "band_5": 23,
    "due_new": 2,
-   "not_due_retry": 244,
+   "due_retry": 24,
+   "not_due_retry": 220,
    "not_due_ttl": 449
   },
   "source": null,
@@ -53,10 +61,10 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 902228,
+   "bytes": 904775,
    "file": "000.json",
    "rows": 697,
-   "sha256": "feb1a4751eec479b9c9ebb17c70ea1812dae918dd4a8b1fdc97d6344e1366493"
+   "sha256": "018212a0e818aa75a2e4463eef63e8f2ca764e24dfa056e134503e4900583d63"
   }
  ],
  "signal": "foreclosure_sale_list",

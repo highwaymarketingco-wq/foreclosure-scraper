@@ -8,12 +8,12 @@
   "unconfirmed": 411,
   "wall": 0
  },
- "generated_at": "2026-12-28T14:31:31Z",
+ "generated_at": "2026-12-28T14:41:13Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-28T14:31:31Z",
+  "at": "2026-12-28T14:41:13Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
@@ -28,16 +28,28 @@
     "gisweb.hendersoncountync.gov": 3,
     "laurenscountygis.org": 3,
     "portal-nc.tylertech.cloud": 2,
+    "roster:injail.catawbacountync.gov": 1,
+    "roster:inmatesinjail.yorkcountygov.com": 1,
+    "roster:kershaw-so-sc.zuercherportal.com": 1,
+    "roster:lexingtonsheriffsc.policetocitizen.com": 1,
+    "roster:mecksheriffweb.mecklenburgcountync.gov": 1,
     "tax.buncombenc.gov": 2,
     "vt.ncsbe.gov": 3
    }
   },
-  "result": {},
-  "seconds": 104,
+  "result": {
+   "checked": 7,
+   "confirmed": 6,
+   "unconfirmed": 1
+  },
+  "seconds": 85,
   "selection": {
    "applies": 612,
+   "band_1": 1,
+   "band_4": 6,
+   "due_ttl": 7,
    "not_due_retry": 325,
-   "not_due_ttl": 287
+   "not_due_ttl": 280
   },
   "source": null,
   "tier": null
@@ -48,10 +60,10 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 2600651,
+   "bytes": 2601238,
    "file": "000.json",
    "rows": 1626,
-   "sha256": "136f02cb444803ffe34b324089029707506ec4821ff6b8c54c6dfbbbb0f167cb"
+   "sha256": "54a3ea6d9b8c52b9432939d106e2767c6d6ea3a28930765cbf51ec20621d3090"
   }
  ],
  "signal": "jail_booking",
