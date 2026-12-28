@@ -215,12 +215,58 @@ def _loses_history(old, new) -> bool:
                for f in _HISTORY_FIELDS)
 
 
+def _county_cleared(li) -> bool:
+    """True when the county's own site says this row's debt is paid (stale) or was never owed
+    (refuted). tax_binding.restore_verified_tax took the balance off such a row; enrich_tax_owed
+    reads the old list block again and would put it back. The stored note counts even past its
+    check's TTL: a list line is not newer evidence."""
+    from foreclosure_scraper.tax_binding import decisive_tax_record, verified_checks_row
+    raw = li.raw if isinstance(getattr(li, "raw", None), dict) else {}
+    note = raw.get("tax_county_check")
+    if isinstance(note, dict) and note.get("verdict") in ("stale", "refuted"):
+        return True
+    rec = decisive_tax_record(raw)
+    if rec is None or rec.get("verdict") == "confirmed":
+        return False
+    ev = rec.get("evidence") if isinstance(rec.get("evidence"), dict) else {}
+    return verified_checks_row(li, ev)
+
+
+def _hold_reason(old, new, *, cleared: bool, allow_loss: bool) -> Optional[str]:
+    """Why the rebuilt tax_owed `new` must not be saved over `old`, or None to save it.
+    `cleared`: a county check cleared this row or another row of its parcel."""
+    from foreclosure_scraper.tax_binding import VERIFIED_SOURCE, _PROPERTY_OWED_KINDS
+    if cleared:
+        return "county_cleared"
+    if isinstance(old, dict):
+        if old.get("basis") == VERIFIED_SOURCE:
+            return "county_verified"
+        if str(old.get("source") or "").endswith("_webtaxpay") \
+                and (new or {}).get("source") != old.get("source"):
+            return "county_lookup"      # the county site's own screen, not a published list line
+        if old.get("kind") not in _PROPERTY_OWED_KINDS and (new or {}).get("kind") != old.get("kind"):
+            return "other_lien"         # e.g. a state tax lien relabelled delinquent_tax
+    if not allow_loss and _loses_history(old, new):
+        return "history"
+    return None
+
+
+_HOLD_TEXT = {
+    "county_cleared": "county check says stale or refuted (row or its parcel)",
+    "county_verified": "stored balance is county-site verified",
+    "county_lookup": "stored balance is a county site lookup",
+    "other_lien": "stored balance is another kind of lien",
+    "history": "would drop a stored year, status or year list",
+}
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--allow-loss", action="store_true",
                     help="also save a rebuilt tax_owed that drops a year, status or year list "
-                         "the stored one has (held back otherwise)")
+                         "the stored one has (held back otherwise). County-checked and "
+                         "other-lien holds always apply")
     ap.add_argument("--rest-hours", type=float, default=12.0,
                     help="after a pass that staged no patch, later runs exit at once for this "
                          "many hours (0 = never rest). This pass only re-derives fields from "
@@ -236,7 +282,8 @@ def main() -> int:
 
     from foreclosure_scraper import board_db
     from foreclosure_scraper.patch_identity import save_by_key_or_id
-    from foreclosure_scraper.enrichment_tax_owed import enrich_tax_owed
+    from foreclosure_scraper.enrichment_tax_owed import (
+        _county_county_key, _cross_ref_key_ok, enrich_tax_owed)
     from foreclosure_scraper.config import in_scope
     from foreclosure_scraper.models import Listing
     from foreclosure_scraper.web_artifact import board_lock, patch_existing_rows
@@ -309,7 +356,7 @@ def main() -> int:
             applied_total = 0
             routed = board_db.routes(DOCS)
             staged = 0
-            held = 0                             # would have dropped stored history
+            held: collections.Counter = collections.Counter()   # by _hold_reason()
             again = 0                            # dry run: would still change on a second pass
             id_buffer: list[tuple[int, str, dict]] = []
             items_buffer: list[tuple[str, dict]] = []
@@ -360,20 +407,45 @@ def main() -> int:
                     _stats_update(before, li)
                     _foot_stats_update(before, li, in_scope, _year_of(li))
 
+                # Read before enrich_tax_owed(): which rows a county check cleared, and their
+                # parcels (a cross reference or a twin row would bring the same debt back).
+                cleared = [_county_cleared(li) for li in board]
+                cleared_parcels = {_county_county_key(li) for li, c in zip(board, cleared) if c}
+                cleared_parcels = {k for k in cleared_parcels if _cross_ref_key_ok(k[2])}
+
                 enrich_tax_owed(board)
 
-                for li in board:
-                    _stats_update(after, li)
-                    _foot_stats_update(after, li, in_scope, _year_of(li))
-
-                for lid, li, key, b4_to in zip(ids, board, keys, before_tax_owed):
+                held_rows: set[int] = set()
+                for i, (li, b4_to) in enumerate(zip(board, before_tax_owed)):
                     new_to = li.raw.get("tax_owed") if isinstance(li.raw, dict) else None
                     if not new_to or _json_same(new_to, b4_to):
                         continue
-                    if key is None:
+                    why = _hold_reason(
+                        b4_to, new_to, allow_loss=args.allow_loss,
+                        cleared=cleared[i] or _county_county_key(li) in cleared_parcels)
+                    if why:
+                        held[why] += 1
+                        held_rows.add(i)
+
+                for i, li in enumerate(board):
+                    # a held row stays as it is on the board, and is counted that way; so does
+                    # one the pass took tax_owed off in memory (no removal is ever saved)
+                    kept = li
+                    if i in held_rows or (before_tax_owed[i] is not None
+                                          and not li.raw.get("tax_owed")):
+                        raw = {k: v for k, v in li.raw.items() if k != "tax_owed"}
+                        if before_tax_owed[i] is not None:
+                            raw["tax_owed"] = before_tax_owed[i]
+                        kept = Listing.model_construct(
+                            **{**{k: getattr(li, k, None) for k in _LIGHT_FIELDS}, "raw": raw})
+                    _stats_update(after, kept)
+                    _foot_stats_update(after, kept, in_scope, _year_of(kept))
+
+                for i, (lid, li, key, b4_to) in enumerate(zip(ids, board, keys, before_tax_owed)):
+                    new_to = li.raw.get("tax_owed") if isinstance(li.raw, dict) else None
+                    if not new_to or _json_same(new_to, b4_to):
                         continue
-                    if not args.allow_loss and _loses_history(b4_to, new_to):
-                        held += 1
+                    if key is None or i in held_rows:
                         continue
                     shared = board_key_counts[key] > 1
                     if routed:
@@ -391,8 +463,9 @@ def main() -> int:
                     again_before = [dict(li.raw["tax_owed"]) if isinstance(li.raw.get("tax_owed"), dict)
                                     else None for li in board]
                     enrich_tax_owed(board)
-                    again += sum(1 for li, b in zip(board, again_before)
-                                 if li.raw.get("tax_owed") and not _json_same(li.raw["tax_owed"], b))
+                    again += sum(1 for i, (li, b) in enumerate(zip(board, again_before))
+                                 if i not in held_rows and li.raw.get("tax_owed")
+                                 and not _json_same(li.raw["tax_owed"], b))
                 _flush()
 
             print(f"  BEFORE  year {before['with_year']:,} "
@@ -411,14 +484,16 @@ def main() -> int:
                    else f"dropped as dedupe_key collisions: {collisions:,}")
             if args.dry_run:
                 print(f"\npatches to stage: {staged:,} ({how})")
-                print(f"held back (would drop a stored year, status or year list): {held:,}")
+                print(f"held back: {sum(held.values()):,}")
+                for why, n in held.most_common():
+                    print(f"  {_HOLD_TEXT[why]}: {n:,}")
                 print(f"rows a second pass would still change after that: {again:,}")
                 print("--dry-run: nothing written")
                 return 0
 
             _flush(force=True)
             print(f"\npatches staged: {staged:,} ({how}) | applied: {applied_total:,}"
-                  f" | held back to keep stored history: {held:,}")
+                  f" | held back: {sum(held.values()):,} {dict(held)}")
             mark_idle(idle_marker, idle=not applied_total)
     return 0
 

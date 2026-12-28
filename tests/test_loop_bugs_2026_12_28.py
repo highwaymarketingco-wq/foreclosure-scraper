@@ -5,6 +5,7 @@ import importlib.util
 import json
 import os
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -141,3 +142,75 @@ def test_tax_aging_does_not_replace_a_lookup_answer_with_a_list_block():
     assert bta._loses_history(looked_up, {"source": "layer", "balance": 2.0})
     assert not bta._loses_history(looked_up, {**looked_up, "balance": 2.0})
     assert not bta._loses_history(None, {"balance": 2.0})
+
+
+def test_tax_aging_holds_county_verified_and_other_lien_balances():
+    bta = _load("backfill_tax_aging")
+    verified = {"basis": "county_site_verified", "kind": "delinquent_tax", "balance": 158.46,
+                "year": 2024, "years_delinquent": 1, "checked_at": "2026-12-01"}
+    listed = {"basis": "own_record", "kind": "delinquent_tax", "balance": 455.76,
+              "year": 2025, "years_delinquent": 0}
+    for allow in (False, True):
+        assert bta._hold_reason(verified, listed, cleared=False, allow_loss=allow) == "county_verified"
+        assert bta._hold_reason(None, listed, cleared=True, allow_loss=allow) == "county_cleared"
+        assert bta._hold_reason({"kind": "state_tax_lien", "balance": 9.0}, listed,
+                                cleared=False, allow_loss=allow) == "other_lien"
+        assert bta._hold_reason({"kind": "delinquent_tax", "source": "bertie_webtaxpay", "balance": 301.28},
+                                {**listed, "source": "counties_nc.albemarle_observer_tax_lists"},
+                                cleared=False, allow_loss=allow) == "county_lookup"
+    assert bta._hold_reason(None, listed, cleared=False, allow_loss=False) is None
+
+
+@pytest.mark.parametrize("verdict", ["stale", "refuted"])
+def test_tax_aging_does_not_put_a_county_cleared_debt_back(monkeypatch, capsys, verdict):
+    """A real enrich_tax_owed() run: the row restore_verified_tax took the balance off keeps its
+    old list block, so the pass rebuilds it. Neither that row nor its parcel may get it back."""
+    import contextlib
+
+    import foreclosure_scraper.board_stream as bs
+    import foreclosure_scraper.web_artifact as wa
+    bta = _load("backfill_tax_aging")
+
+    def row(parcel, source="counties_sc.spartanburg_delinquent_tax", note=False, block=True):
+        raw = {"spartanburg_delinquent_tax": {"balance": 9337.09, "tax_year": 2025}} if block else {}
+        if note:
+            raw["tax_county_check"] = {"verdict": verdict, "checked_at": "2026-10-09",
+                                       "detail": "the delinquent bill was paid"}
+        return {"state": "SC", "county": "Spartanburg", "source": source, "parcel_id": parcel,
+                "listing_type": "tax_lien", "source_url": f"https://x.example/{source}/{parcel}",
+                "raw": raw}
+
+    board = [row("123-45-67-890", note=True),
+             row("123-45-67-890", source="counties_sc.court_x", block=False),   # cross reference
+             row("999-88-77-666")]                                              # never checked
+    staged: dict = {}
+
+    def fake_patch(patches, summary, docs_dir=None):
+        staged.update(patches)
+        return {"applied": len(patches), "existing": len(board), "not_found": 0,
+                "duplicate_key_matches": 0}
+
+    monkeypatch.setattr(bs, "iter_board_rows", lambda _p: iter([dict(r, raw=dict(r["raw"]))
+                                                                for r in board]))
+    monkeypatch.setattr(wa, "patch_existing_rows", fake_patch)
+    monkeypatch.setattr(wa, "board_lock", lambda *a, **k: contextlib.nullcontext())
+    monkeypatch.setattr(bta, "REPO", Path("/nonexistent"))
+    monkeypatch.setattr(sys, "argv", ["backfill_tax_aging.py", "--rest-hours", "0"])
+    monkeypatch.setattr("foreclosure_scraper.patch_identity.mark_idle", lambda *a, **k: None)
+
+    assert bta.main() == 0
+    assert len(staged) == 1
+    (key,) = staged
+    assert "9998877666" in key.replace("-", "")
+    assert "held back: 2 {'county_cleared': 2}" in capsys.readouterr().out
+
+
+def test_tax_aging_reads_a_current_stale_record_without_a_note():
+    from foreclosure_scraper.models import Listing
+    bta = _load("backfill_tax_aging")
+    rec = {"signal": "tax_lien", "verdict": "stale", "evidence": {"tax_parcel_row_own": True}}
+    li = Listing.model_construct(state="SC", county="Spartanburg", parcel_id="123-45-67-890",
+                                 source="counties_sc.court_x", raw={"verification": [rec]})
+    assert bta._county_cleared(li)
+    li.raw = {"verification": [dict(rec, expires_at="2020-01-01T00:00:00Z")]}
+    assert not bta._county_cleared(li)
