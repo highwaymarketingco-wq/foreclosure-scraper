@@ -12,9 +12,11 @@ equity refresh as `score_board_streaming.py --by-id --refresh-equity`. A row is 
 its stored tier is COLD and the new stack is WARM because of the estate floor (tier_floor ==
 estate_absentee), and only these stack fields change: tier, tier_floor, estate_proof, labels (the
 floor's one label is appended). Nothing is lowered; WARM and HOT rows are never touched. Left
-alone, and counted: an expired paid/refuted verdict (the pass's own hold), a stored stack that
-carries a COLD blocker, and a stored stack that does not itself say the mail goes elsewhere (a
-later equity retraction re-derives the tier from the stored stack and would put it back to COLD).
+alone, and counted: a row marked not a lead (raw.not_a_lead_reason: the full scorer can raise it
+through its parcel group, this script never writes it), an expired paid/refuted verdict (the
+pass's own hold), a stored stack that carries a COLD blocker, and a stored stack that does not
+itself say the mail goes elsewhere (a later equity retraction re-derives the tier from the stored
+stack and would put it back to COLD).
 A second run finds nothing: the rows are WARM.
 
     python scripts/estate_floor_standing.py --ledger-dir DIR            # dry run
@@ -92,7 +94,7 @@ def stored_blocker(ds: dict) -> str | None:
     return None
 
 
-def decide(old, new, verification, today: date):
+def decide(old, new, verification, today: date, *, not_a_lead=None):
     """(stack to write, None), (None, why the row is left alone), or (None, None) when the estate
     floor is not what would raise this row."""
     if not isinstance(old, dict) or old.get("tier") != "COLD":
@@ -100,6 +102,8 @@ def decide(old, new, verification, today: date):
     if not isinstance(new, dict) or new.get("tier") != "WARM" or new.get("tier_floor") != FLOOR \
             or not new.get("estate_proof"):
         return None, None
+    if not_a_lead:
+        return None, "row marked not a lead"
     why = sbs.held_reason(old, new, verification, today)
     if why:
         return None, why
@@ -193,7 +197,9 @@ def restore(path: str, docs: Path, apply: bool) -> int:
     if not board_db.routes(docs):
         print(f"REFUSED: the board database is not the one imported from {docs}; pass --docs-dir.")
         return 2
-    with sbs.board_lock(docs.parent, owner=f"{OWNER} restore", wait=1800, poll=10):
+    # exclusive: an ordinary routed hold is SHARED, and another writer could change a stack
+    # between the read and the whole-stack patch
+    with sbs.board_lock(docs.parent, owner=f"{OWNER} restore", wait=1800, poll=10, exclusive=True):
         patches = plan_restore()
         res = sbs.patch_rows_by_id(patches, {f"{OWNER}_restore": f"{len(patches)} ids"}, docs_dir=docs) if patches else {}
     print(f"restored: {res.get('applied', 0):,} | {dict(+c)}")
@@ -266,7 +272,8 @@ def main(argv=None) -> int:
         for lid, li, old, new in score_groups(conn, shared, batch, suspicious, today,
                                               verify=not args.no_verification, c=c):
             stored[(old or {}).get("tier") or "none"] += 1
-            stack, why = decide(old, new, li.raw.get("verification"), today)
+            stack, why = decide(old, new, li.raw.get("verification"), today,
+                                not_a_lead=li.raw.get("not_a_lead_reason"))
             if why:
                 c[f"left alone: {why}"] += 1
             elif stack is None and (old or {}).get("tier") == "COLD" and (new or {}).get("tier") in ("WARM", "HOT"):
@@ -296,8 +303,9 @@ def main(argv=None) -> int:
             one(batch)
             continue
         try:
-            # read, score and write under one hold, so no other writer changes a stack in between
-            with sbs.board_lock(docs.parent, owner=OWNER, wait=1800, poll=10):
+            # read, score and write under one EXCLUSIVE hold, so no other writer changes a stack in
+            # between (an ordinary routed hold is shared and would let one in)
+            with sbs.board_lock(docs.parent, owner=OWNER, wait=1800, poll=10, exclusive=True):
                 one(batch)
         except sbs.BoardLockBusy as exc:
             print(f"{exc}: stopped, nothing more written.")

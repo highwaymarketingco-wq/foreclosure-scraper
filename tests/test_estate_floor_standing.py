@@ -66,6 +66,9 @@ def board(tmp_path, monkeypatch):
         li(10, ds=stored(absentee=False)),                                   # stored stack: not away
         li(11, ds=None),                                                     # no stored tier
         li(12, ds=stored(), lt="estate_lead"),                               # WARM by the base rule: not this script's
+        li(13, ds=stored(), parcel="2370-13-9999", source="counties_nc.other",   # marked not a lead: left alone
+           not_a_lead_reason="merged_container: several lots folded into one row"),
+        li(14, ds=stored(), parcel="2370-13-9999"),                          # its heir-roll sibling: own proof
     ]
     wa.write_artifact(leads, {"notes": "seed"}, docs_dir=docs)
     db = tmp_path / "board.db"
@@ -90,11 +93,12 @@ def test_dry_run_counts_and_writes_nothing(board, tmp_path, capsys):
     before = stacks()
     assert run(board, tmp_path) == 0
     out = capsys.readouterr().out
-    assert "COLD -> WARM by the estate floor: 3 rows in 2 parcel groups" in out
-    assert "NC: 3 rows in 1 counties: Testcounty 3" in out
+    assert "COLD -> WARM by the estate floor: 4 rows in 3 parcel groups" in out
+    assert "NC: 4 rows in 1 counties: Testcounty 4" in out
     assert "stored stack carries a COLD blocker: stale_reason: 1" in out
     assert "stored stack does not say the mail goes elsewhere: 1" in out
     assert "would say WARM by another rule, not by the estate floor: 1" in out
+    assert "left alone: row marked not a lead: 1" in out
     assert stacks() == before and not (tmp_path / "undo").exists()
 
 
@@ -102,14 +106,14 @@ def test_apply_writes_only_the_four_fields_then_is_a_no_op_and_restores(board, t
     before = stacks()
     assert run(board, tmp_path, "--apply") == 0
     after = stacks()
-    assert {n for n in after if after[n] != before[n]} == {1, 8, 9}
-    for n in (1, 8, 9):
+    assert {n for n in after if after[n] != before[n]} == {1, 8, 9, 14}
+    for n in (1, 8, 9, 14):
         changed = {k for k in set(after[n]) | set(before[n]) if after[n].get(k) != before[n].get(k)}
         assert changed == {"tier", "tier_floor", "estate_proof", "labels"}
         assert after[n]["tier"] == "WARM" and after[n]["tier_floor"] == "estate_absentee"
         assert after[n]["labels"] == ["kept label", D.LABEL_DEATH_NOT_VERIFIED]
     undo = list((tmp_path / "undo").glob("*.jsonl"))
-    assert len(undo) == 1 and len(undo[0].read_text().splitlines()) == 3
+    assert len(undo) == 1 and len(undo[0].read_text().splitlines()) == 4
 
     capsys.readouterr()
     assert run(board, tmp_path, "--apply") == 0
@@ -132,6 +136,35 @@ def test_a_later_full_pass_leaves_the_written_stack_standing(board, tmp_path):
     assert lead.raw["distress_stack"]["tier"] == "WARM"
 
 
+def test_the_real_full_pass_does_not_undo_it(board, tmp_path, monkeypatch):
+    assert run(board, tmp_path, "--apply") == 0
+    written = stacks()
+    monkeypatch.setattr(efs.sbs, "UNDO_DIR", tmp_path / "full_undo")
+    assert efs.sbs.main(["--whole-board", "--by-id", "--refresh-equity", "--docs-dir", str(board),
+                         "--ledger-dir", str(tmp_path / "ledger"), "--allow-stale-ledger",
+                         "--as-of", TODAY.isoformat(), "--apply"]) == 0
+    after = stacks()
+    for n in (1, 8, 9, 14):
+        assert {k: after[n].get(k) for k in efs.FIELDS} == {k: written[n].get(k) for k in efs.FIELDS}
+
+
+def test_apply_and_restore_keep_other_writers_out(board, tmp_path, monkeypatch):
+    """A routed writer takes a shared hold: it must be blocked while this script reads and writes."""
+    root = board.parent
+    seen = []
+    real = efs.sbs.patch_rows_by_id
+
+    def spy(*a, **kw):
+        seen.append(wa._bl_shared_blocked(wa.board_lock_dir(root), root))
+        return real(*a, **kw)
+
+    monkeypatch.setattr(efs.sbs, "patch_rows_by_id", spy)
+    assert run(board, tmp_path, "--apply") == 0
+    undo = next((tmp_path / "undo").glob("*.jsonl"))
+    assert run(board, tmp_path, "--restore", str(undo), "--apply") == 0
+    assert len(seen) == 2 and all(why.startswith("exclusive held") for why in seen), seen
+
+
 def test_an_expired_refuted_verdict_holds_the_row():
     old = stored(signals=[])
     new = {"tier": "WARM", "tier_floor": "estate_absentee", "estate_proof": ["owner_name"],
@@ -150,6 +183,12 @@ def test_every_cold_blocker_holds_the_row(blocker):
     new = {"tier": "WARM", "tier_floor": "estate_absentee", "estate_proof": ["owner_name"]}
     out, why = efs.decide(stored(**blocker), new, [], TODAY)
     assert out is None and why
+
+
+def test_a_row_marked_not_a_lead_is_never_raised():
+    new = {"tier": "WARM", "tier_floor": "estate_absentee", "estate_proof": ["owner_name"]}
+    assert efs.decide(stored(), new, [], TODAY, not_a_lead="x") == (None, "row marked not a lead")
+    assert efs.decide(stored("WARM"), new, [], TODAY, not_a_lead="x") == (None, None)
 
 
 def test_only_the_estate_floor_raises_a_row():
