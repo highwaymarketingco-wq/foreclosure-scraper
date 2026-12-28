@@ -26,6 +26,7 @@ from .enrichment_email_extract import owner_email_of
 from .enrichment_sc_phone import is_owner_phone_usable
 from .models import Listing
 from .outreach import letter_text, email_text, sms_text, _first_name, _owner, _money
+from .outreach_gate import texts_and_openers_enabled
 
 log = structlog.get_logger()
 
@@ -292,7 +293,10 @@ def export_campaigns(
     for fmt in formats:
         path = out_dir / f"{fmt}_campaign_{ts}.csv"
         try:
-            if fmt == "sms":
+            if fmt == "sms" and not texts_and_openers_enabled():
+                log.info("campaign_export.sms_off", reason="no texts until the board is finished")
+                stats["sms_rows"] = 0
+            elif fmt == "sms":
                 p, n = _export_sms(filtered, path)
                 results["sms"] = str(p)
                 stats["sms_rows"] = n

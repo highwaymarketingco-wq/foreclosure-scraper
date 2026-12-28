@@ -49,19 +49,19 @@ def _li(*, days_since_sale: int | None, state: str = "NC", source: str = "law_fi
 
 # ---- enrich_upset_bid behavior ----
 
-def test_window_constant_is_14_days():
+def test_window_constant_is_the_statutory_10_days():
     """NC §45-21.27's 10-day-from-report-filing + §45-21.26's 5-day filing
     deadline = ~14 day operational window from sale_date."""
-    assert UPSET_BID_WINDOW_DAYS == 14
+    assert UPSET_BID_WINDOW_DAYS == 10
 
 
 def test_recent_sale_tagged_in_window():
-    """Sale 3 days ago → in window with 11 days remaining."""
+    """Sale 3 days ago → in window with 7 days remaining."""
     li = _li(days_since_sale=3)
     enrich_upset_bid([li])
     ub = li.raw["upset_bid"]
     assert ub["in_window"] is True
-    assert ub["days_remaining"] == 11
+    assert ub["days_remaining"] == 7
     assert ub["sale_occurred_on_iso"]
     assert ub["statute"] == "NCGS §45-21.27"
     assert li.upset_bid_deadline is not None
@@ -71,12 +71,12 @@ def test_sale_today_full_window_remaining():
     li = _li(days_since_sale=0)
     enrich_upset_bid([li])
     assert li.raw["upset_bid"]["in_window"] is True
-    assert li.raw["upset_bid"]["days_remaining"] == 14
+    assert li.raw["upset_bid"]["days_remaining"] == 10
 
 
 def test_sale_at_boundary_still_in_window():
-    """14 days ago = exactly at boundary, inclusive."""
-    li = _li(days_since_sale=14)
+    """10 days ago = exactly at boundary, inclusive."""
+    li = _li(days_since_sale=10)
     enrich_upset_bid([li])
     assert li.raw["upset_bid"]["in_window"] is True
     assert li.raw["upset_bid"]["days_remaining"] == 0
@@ -183,7 +183,7 @@ def test_active_only_keeps_sc_sale_within_grace():
 def test_real_scenario_three_law_firm_listings_get_tagged():
     """Simulates the 3 listings observed in Run #16: law-firm trustee
     listings sold in past 0-1 days. All should get in_window=True with
-    HIGH confidence and a deadline 14 days from sale."""
+    HIGH confidence and a deadline 10 days from sale."""
     listings = [
         _li(days_since_sale=0, source="law_firms.brock_scott"),
         _li(days_since_sale=0, source="national.auction_dot_com"),

@@ -350,7 +350,7 @@ test("F19: equity carries its basis and is hidden when the trust gate refuses", 
   assert.equal(judgment.basis, "recorded");
   const est = S.equityView(eq({ payoff_source: "assessed_value_estimate", confidence: "low" }), { level: "ok" });
   assert.equal(est.basis, "estimated");
-  assert.equal(est.label, "on ARV estimate, estimated, low confidence");
+  assert.equal(est.label, "on ARV estimate, estimated, low confidence (assessed, unverified)");
   assert.equal(S.equityView(eq({ payoff_source: "foreclosure_proxy:opening_bid", confidence: "low" }), { level: "weak" }).basis, "estimated");
   // Trust gate.
   assert.equal(S.equityView(eq({ payoff_source: "recorded_deed_of_trust" }), { level: "bad" }).shown, false);

@@ -69,6 +69,7 @@ from .signal_freshness import (
     incarceration_held_reason, owner_names_a_death,
 )
 from .valuation.grading import ARV_TRUST_BLOCKS_DERIVED, arv_trust, equity_pct_for_ranking
+from .state_law import SC_TAX_REDEMPTION_DAYS, SCORE_STALE_GRACE_DAYS
 from .value_basis import (
     ARV, AS_IS, BOTH, distress_story, foreclosure_stage, no_lane, reader_basis, value_basis)
 from .verification.core import block_suppressed, qualifiers, suppressed_scorer_signals
@@ -495,12 +496,11 @@ _LANE_WINDOW_DAYS = 30
 #: Types whose row carries a scheduled sale, so a sale date in the past means the event is over.
 _SALE_LIFECYCLE_TYPES = frozenset({"foreclosure_sale", "sheriff_sale", "auction", "hoa_sale",
                                    "tax_sale", "lis_pendens"})
-#: Days after the sale date at which an ended sale stops counting. NC keeps the upset-bid
-#: window (NCGS 45-21.27, ~14 days from sale); SC has no upset bid, only the redemption
-#: period for tax sales (handled separately), so a week covers confirmation paperwork.
-_STALE_GRACE_DAYS = {"NC": 14, "SC": 7}
+#: Days after the sale date at which an ended sale stops counting: a board convention, not law
+#: (state_law.SCORE_STALE_GRACE_DAYS; SC tax-sale redemption is handled separately).
+_STALE_GRACE_DAYS = SCORE_STALE_GRACE_DAYS
 _STALE_GRACE_DEFAULT = 7
-_SC_REDEMPTION_DAYS = 365   # SC Code 12-51-90: 12 months to redeem after a tax sale
+_SC_REDEMPTION_DAYS = SC_TAX_REDEMPTION_DAYS
 
 # listing_type "distressed" is a catch-all: 31 sources emit it. Most are real evidence that the
 # building or lot is in bad shape (code enforcement, condemned, vacant, storm damage, failing

@@ -39,6 +39,7 @@ for _p in (REPO / "src", REPO / "scripts"):
         sys.path.insert(0, str(_p))
 
 from foreclosure_scraper import call_ready as CR  # noqa: E402
+from foreclosure_scraper.outreach_gate import texts_and_openers_enabled  # noqa: E402
 
 OUT_DIR = Path.home() / "Desktop" / "Call_Sheets"
 TIER_ORDER = {"A": 0, "B": 1, "C": 2, "D": 3}
@@ -153,7 +154,10 @@ def _first_name(owner: str) -> str:
 
 def say_this(row: dict, blk: dict) -> str:
     """The call opener (Fullmer / Ajay, ep 021 and the book: ask if it is a bad time, say who you are
-    plainly, name the problem from the record, ask for five minutes), from checked facts only."""
+    plainly, name the problem from the record, ask for five minutes), from checked facts only.
+    Empty while texts and openers are off (outreach_gate)."""
+    if not texts_and_openers_enabled():
+        return ""
     f = blk.get("facts") or {}
     addr = row.get("street_address") or "your property"
     lane = blk.get("lane")
@@ -187,7 +191,8 @@ def before_dialing(row: dict, blk: dict, shared: int) -> str:
     if blk.get("phone") in ("tied", "name_match_only") and blk.get("dnc") != "clear":
         steps.append("Do not call: no clear Do Not Call result for this number. Scrub it first.")
     if blk.get("tier") == "C":
-        steps.append("Mail first (no phone a closer may dial is tied to this lead); use the opener if they call back.")
+        steps.append("Mail first (no phone a closer may dial is tied to this lead)"
+                     + ("; use the opener if they call back." if texts_and_openers_enabled() else "."))
     if blk.get("tier") == "B":
         steps.append("The phone matches by name only: confirm identity in the first sentence.")
     if shared:

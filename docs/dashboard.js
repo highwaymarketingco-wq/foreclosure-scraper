@@ -1679,10 +1679,10 @@ function phoneBlockText(reason) {
 // a 00:00 UTC sale date cannot flip a day early or late depending on the
 // viewer's timezone.
 const MS_DAY = 86400000;
-// Mirrors enrichment_upset_bid.UPSET_BID_WINDOW_DAYS. Only used when a window is
-// tagged open and no deadline was published. NCGS 45-21.27 gives 10 days from
-// the report of sale and each upset bid restarts the clock; the engine assumes 14.
-const UPSET_BID_EST_DAYS = 14;
+// Mirrors state_law.NC_UPSET_PERIOD_DAYS. Only used when no deadline was
+// published. NCGS 45-21.27 gives 10 days from the report of sale and each upset
+// bid restarts the clock; counted from the sale date it is an estimate.
+const UPSET_BID_EST_DAYS = 10;
 // The "Closing Soon" horizon. A live deadline inside it leads the default sort;
 // a redemption date 300 days out does not outrank a HOT lead with no date.
 const CLOCK_SORT_HORIZON_DAYS = 45;
@@ -1792,13 +1792,13 @@ function redemptionState(l, nowMs) {
  * raw.upset_bid may only ever CLOSE a window (F2): a block whose in_window is not
  * exactly true is closed, whatever its deadline says. It never keeps one open on
  * its own, because in_window and days_remaining are frozen when the enricher
- * ran. The deadline (upset_bid_deadline, else sale date + 14 d) decides the rest.
+ * ran. The deadline (upset_bid_deadline, else sale date + 10 d) decides the rest.
  *
  *   tagged        raw.upset_bid exists
  *   open          tagged (or carrying a published deadline) and the deadline is today or later
  *   closed        the enricher closed it, or the deadline is behind us
  *   pending       the enricher has not opened it yet (the sale is still ahead)
- *   estimatedOpen NOT tagged, NC, sold within the last 14 days: an estimate only
+ *   estimatedOpen NOT tagged, NC, sold within the last 10 days: an estimate only
  *   unverified    tagged open but no date to check it against
  */
 function upsetBidState(l, nowMs) {
@@ -2025,7 +2025,7 @@ function clockBadges(l, clock, nowMs) {
       title: "The engine flagged this window open but stored no deadline, so it cannot be confirmed today." });
   } else if (upset.estimatedOpen) {
     out.push({ kind: "upset_est", tone: "warn", text: `upset-bid window probably open, about ${_plural(Math.max(0, upset.days), "day")} left`,
-      title: "Estimated from a sale date in the last 14 days. NC allows 10 days from the report of sale, restarted by each upset bid. Confirm at the clerk." });
+      title: "Estimated from a sale date in the last 10 days. NC allows 10 days from the report of sale, restarted by each upset bid. Confirm at the clerk." });
   } else if (upset.closed && upset.has) {
     out.push({ kind: "upset_closed", tone: "muted",
       text: upset.deadlineDay != null ? `window closed ${_dayLabel(upset.deadlineDay, today)}` : "window closed",
@@ -2329,6 +2329,10 @@ function equityView(l, trust) {
   out.basisText = recorded ? "from recorded debt" : taxDebt ? "tax balance only, mortgage unknown" : "estimated";
   out.label = (basis === "as_is" ? "as-is, " : "on ARV estimate, ")
     + out.basisText + (conf && conf !== "none" ? `, ${conf} confidence` : "");
+  // Rule 44: a figure that rests on the assessed value says so.
+  if (src === "assessed_value_estimate" || (basis !== "as_is" && eq.arv_source === "assessed_value")) {
+    out.label += " (assessed, unverified)";
+  }
   return out;
 }
 

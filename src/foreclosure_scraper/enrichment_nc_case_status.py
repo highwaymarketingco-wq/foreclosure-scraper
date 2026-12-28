@@ -41,14 +41,13 @@ from typing import Optional
 import structlog
 
 from .models import Listing, ListingType
+from .state_law import NC_UPSET_PERIOD_DAYS
 
 log = structlog.get_logger()
 
 
-# NCGS §45-21.27: 10-day statutory upset-bid window. Adding 4 days of
-# clerk-filing slack means listings within 14 days of sale_date are still
-# treated as in-window (could yet be upset by a higher bidder).
-UPSET_BID_DAYS = 14
+# NCGS §45-21.27: 10-day statutory upset-bid window (state_law).
+UPSET_BID_DAYS = NC_UPSET_PERIOD_DAYS
 
 
 def _to_naive(dt: Optional[datetime]) -> Optional[datetime]:

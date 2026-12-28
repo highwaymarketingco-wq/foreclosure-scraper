@@ -36,6 +36,7 @@ def test_first_name_handles_gis_and_court_formats():
 
 
 def test_contactable_lead_gets_channels_and_messages(tmp_path, monkeypatch):
+    monkeypatch.setenv("OUTREACH_TEXTS_AND_OPENERS", "1")     # the on state; off is the default
     _tmp_paths(tmp_path, monkeypatch)
     li = _li(skip={"owner_name": "SMITH JOHN", "owner_mailing_address": "999 Far Rd, Charlotte NC",
                    "absentee_owner": True, "phone_numbers": ["8645551212"]})
@@ -121,6 +122,7 @@ def test_owner_returns_none_when_nothing_available():
 
 
 def test_generate_outreach_uses_board_owner_name_not_stale_skip_trace_end_to_end(tmp_path, monkeypatch):
+    monkeypatch.setenv("OUTREACH_TEXTS_AND_OPENERS", "1")
     """Same fix, exercised through the real pipeline: the letter/SMS/email text and the
     raw['outreach']['owner'] field actually sent to the operator must reflect li.owner_name,
     not a disagreeing nested skip_trace copy."""
@@ -146,6 +148,7 @@ def test_generate_outreach_uses_board_owner_name_not_stale_skip_trace_end_to_end
 # ---------------------------------------------------------------------------
 
 def test_owner_phone_is_surfaced_once_dnc_scrub_says_clear(tmp_path, monkeypatch):
+    monkeypatch.setenv("OUTREACH_TEXTS_AND_OPENERS", "1")
     _tmp_paths(tmp_path, monkeypatch)
     li = _li(skip={"owner_name": "SMITH JOHN", "owner_mailing_address": "999 Far Rd, Charlotte NC"})
     li.raw["owner_phone"] = {"phone": "(864) 555-1212", "source": "voter_phone"}
