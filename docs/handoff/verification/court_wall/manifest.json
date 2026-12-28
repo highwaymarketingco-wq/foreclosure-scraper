@@ -8,12 +8,12 @@
   "unconfirmed": 0,
   "wall": 16084
  },
- "generated_at": "2026-12-28T09:40:57Z",
+ "generated_at": "2026-12-28T09:50:55Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-28T09:40:56Z",
+  "at": "2026-12-28T09:50:54Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
@@ -22,16 +22,17 @@
   "requests": {
    "errors": {},
    "requests": {
-    "gis.buncombecounty.org": 8,
+    "gis.buncombecounty.org": 10,
     "gis.charlottenc.gov": 4,
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
     "laurenscountygis.org": 3,
+    "roster:mecksheriffweb.mecklenburgcountync.gov": 1,
     "tax.buncombenc.gov": 1
    }
   },
   "result": {},
-  "seconds": 82,
+  "seconds": 86,
   "selection": {
    "applies": 9621,
    "not_due_ttl": 9621
