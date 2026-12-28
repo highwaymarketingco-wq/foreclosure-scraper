@@ -70,9 +70,11 @@ from typing import Optional
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "src"))
 
+from foreclosure_scraper import board_db  # noqa: E402
 from foreclosure_scraper.board_stream import iter_board_rows_with_detail  # noqa: E402
 from foreclosure_scraper.enrichment_comps import enrich_with_comps  # noqa: E402
 from foreclosure_scraper.models import Listing  # noqa: E402
+from foreclosure_scraper.patch_identity import save_by_key_or_id  # noqa: E402
 from foreclosure_scraper.web_artifact import (  # noqa: E402
     BoardChangedSinceLoad, BoardIntegrityError, BoardLockBusy, board_lock, patch_existing_rows,
 )
@@ -235,12 +237,20 @@ _COMPS_NOT_APPLICABLE_BOARD_CATEGORIES = frozenset(
 # not-applicable here instead -- never a candidate, never part of the backlog.
 
 
-def select_candidates(records, want_counties, max_rows: int):
+def _rows_with_ids(docs):
+    """Every row of a database board with its id and stored key beside it."""
+    for lid, key, rec in board_db.iter_records_with_ids():
+        rec["_board_id"], rec["_board_key"] = lid, key
+        yield rec
+
+
+def select_candidates(records, want_counties, max_rows: int, ids_out: Optional[list] = None):
     """Rows still missing raw.comps that this run can both look up and save, up to
     `max_rows`.
 
-    Two candidate rows that share a dedupe key can never be saved one by one (the staging
-    step below drops them as collisions), so they are left out here, before the live
+    A row that carries its row id (a database board) is saved by id when its key is shared,
+    so it is kept. On a file board, two candidate rows that share a dedupe key can never be
+    saved one by one (the staging step below drops them as collisions), so they are left out here, before the live
     lookup, and they do not count toward `max_rows`. Before 2026-12-21 they were looked up
     on every pass, dropped at staging, and selected again on the next pass; in a county
     whose remaining rows were mostly such pairs they filled the whole batch (Spartanburg
@@ -277,7 +287,8 @@ def select_candidates(records, want_counties, max_rows: int):
             skipped_not_applicable += 1
             continue  # can never have a comp -- not the backlog this script targets
         li = Listing.model_construct(**{k: rec.get(k) for k in _LIGHT_FIELDS})
-        key = _dedupe_key(li)
+        lid = rec.get("_board_id")
+        key = rec.get("_board_key") if lid is not None else _dedupe_key(li)
         if key is not None and key.startswith("url:") and _is_structurally_generic_url(key[4:]):
             # never a safe identity (see _is_structurally_generic_url's own comment) --
             # patch_existing_rows() would always throw this row's patch away anyway, so
@@ -285,7 +296,7 @@ def select_candidates(records, want_counties, max_rows: int):
             # takes a --max-rows slot a genuinely processable candidate could have used.
             skipped_generic_url += 1
             continue
-        if key is not None:
+        if key is not None and lid is None:
             if key in shared:
                 skipped_shared += 1
                 continue
@@ -301,9 +312,11 @@ def select_candidates(records, want_counties, max_rows: int):
         snap = {k: raw.get(k) for k in _RAW_WATCH_KEYS}
         for f in _SCALAR_WATCH_FIELDS:
             snap[f] = getattr(li, f, None)
-        slots.append((li, key, copy.deepcopy(snap)))
+        slots.append((li, key, copy.deepcopy(snap), lid))
         live += 1
     kept = [s for s in slots if s is not None]
+    if ids_out is not None:
+        ids_out.extend(s[3] for s in kept)
     return ([s[0] for s in kept], [s[1] for s in kept], [s[2] for s in kept],
             scanned, skipped_generic_url, skipped_shared, skipped_not_applicable)
 
@@ -327,10 +340,13 @@ def main() -> int:
     # BOARD I/O (streamed, read-only) happens ONLY here, before any lock is needed --
     # discarded rows never become Listing objects. "comps" is the one lazy-detail key
     # we need merged in, to know which rows are genuinely missing it.
+    routed = board_db.routes(docs)
+    ids: list = []
     (candidates, keys, before, scanned, skipped_generic_url, skipped_shared,
      skipped_not_applicable) = select_candidates(
-        iter_board_rows_with_detail(docs / "listings.json.gz", keys=("comps",)),
-        want_counties, args.max_rows)
+        _rows_with_ids(docs) if routed
+        else iter_board_rows_with_detail(docs / "listings.json.gz", keys=("comps",)),
+        want_counties, args.max_rows, ids_out=ids)
 
     key_counts: dict[str, int] = {}
     for k in keys:
@@ -366,8 +382,9 @@ def main() -> int:
         return 0
 
     patches: dict[str, dict] = {}
+    items: list[tuple[int, str, dict]] = []      # database board: one patch per row id
     collisions = 0
-    for li, key, b4 in zip(candidates, keys, before):
+    for li, key, b4, lid in zip(candidates, keys, before, ids):
         raw = li.raw if isinstance(li.raw, dict) else {}
         after_raw = {k: raw.get(k) for k in _RAW_WATCH_KEYS}
         after_scalar = {f: getattr(li, f, None) for f in _SCALAR_WATCH_FIELDS}
@@ -378,17 +395,21 @@ def main() -> int:
             continue
         if key is None:
             continue
-        if key_counts.get(key, 0) > 1:
+        if not routed and key_counts.get(key, 0) > 1:
             collisions += 1
             continue
         update: dict = dict(scalar_changed)
         if raw_changed:
             update["raw"] = raw_changed
-        patches[key] = update
+        if routed:
+            items.append((lid, key, update))
+        else:
+            patches[key] = update
 
-    print(f"patches staged: {len(patches):,} (dropped as dedupe_key collisions: {collisions:,})")
+    staged = len(items) if routed else len(patches)
+    print(f"patches staged: {staged:,} (dropped as dedupe_key collisions: {collisions:,})")
 
-    if not patches:
+    if not staged:
         print("no changes to write.")
         return 0
 
@@ -432,10 +453,9 @@ def main() -> int:
     for attempt in range(_WRITE_ATTEMPTS):
         try:
             with board_lock(REPO, owner="backfill_comps", wait=3600, poll=10):
-                result = patch_existing_rows(
-                    patches,
-                    {"backfill_comps": f"n={len(patches)}, counties={len(counties_touched)}"},
-                    docs_dir=docs)
+                note = {"backfill_comps": f"n={staged}, counties={len(counties_touched)}"}
+                result = (save_by_key_or_id(items, note, docs) if routed
+                          else patch_existing_rows(patches, note, docs_dir=docs))
             break
         except (BoardLockBusy, BoardChangedSinceLoad) as exc:
             if attempt == _WRITE_ATTEMPTS - 1:
@@ -459,7 +479,7 @@ def main() -> int:
             print(f"  board parts/manifest mismatch (attempt {attempt + 1}/{_WRITE_ATTEMPTS}), "
                   f"retrying in case a slow concurrent write is still finishing: {exc}")
             time.sleep(_WRITE_BACKOFF_S[attempt])
-    print(f"patch_existing_rows: {result}")
+    print(f"{'saved' if routed else 'patch_existing_rows'}: {result}")
     return 0
 
 

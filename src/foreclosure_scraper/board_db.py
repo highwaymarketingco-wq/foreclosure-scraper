@@ -558,6 +558,14 @@ def iter_records_with_ids(*, chunk: int = 2000) -> Iterator[tuple[int, str, dict
             last = rows[-1][0]
 
 
+def key_counts(keys) -> dict[str, int]:
+    """How many board rows carry each of `keys` (indexed lookups; a missing key is 0)."""
+    conn = connect()
+    with closing(conn):
+        return {k: conn.execute("SELECT count(*) FROM listings WHERE dedupe_key=?",
+                                (k,)).fetchone()[0] for k in set(keys)}
+
+
 def _iter_on(conn, chunk: int, strip: tuple) -> Iterator[dict]:
     shared = _Shared(conn)
     last = 0

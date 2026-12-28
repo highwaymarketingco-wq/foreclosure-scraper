@@ -56,7 +56,7 @@ class _FakeLockCM:
 
 def _comps_row(i, source_url=None, parcel_id="123456789"):
     return {
-        "state": "NC", "county": "Buncombe", "parcel_id": parcel_id, "street_address": None,
+        "state": "NC", "county": "Buncombe", "parcel_id": parcel_id, "street_address": f"{i} Main St",
         "zip_code": None, "case_number": None, "source_url": source_url or f"https://x/{i}",
         "listing_type": "foreclosure", "city": None, "latitude": None, "longitude": None,
         "property_kind": None, "living_sqft": None, "bedrooms": None, "bathrooms": None,

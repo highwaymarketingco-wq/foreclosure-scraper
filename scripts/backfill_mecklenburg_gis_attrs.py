@@ -37,12 +37,13 @@ sys.path.insert(0, str(REPO / "src"))
 
 from collections import Counter  # noqa: E402
 
+from foreclosure_scraper import board_db  # noqa: E402
 from foreclosure_scraper.block_binding import FALLBACK_POINT_MIN_ROWS, imprecise_point  # noqa: E402
 from foreclosure_scraper.board_stream import iter_board_rows  # noqa: E402
 from foreclosure_scraper.enrichment_gis_attrs import enrich_gis_attrs  # noqa: E402
 from foreclosure_scraper.models import Listing  # noqa: E402
 from foreclosure_scraper.web_artifact import (  # noqa: E402
-    BoardLockBusy, board_lock, board_patch_size_state, patch_existing_rows,
+    LAZY_DETAIL_KEYS, BoardLockBusy, board_lock, board_patch_size_state, patch_existing_rows,
 )
 
 COUNTY = "Mecklenburg"
@@ -52,6 +53,23 @@ _TOP_FIELDS = ("assessed_value", "market_value", "tax_value", "living_sqft",
 # 2026-12-21), a refreshed owner was saved without its stamp, looked stale again on the next
 # pass, and was refreshed again: 22,298 rows re-saved every pass.
 _RAW_WATCH_KEYS = ("gis", "gis_attrs", "gis_attrs_full", "owner_name_as_of")
+
+
+def _county_rows(docs_dir):
+    """(row id, stored key, row) of the county's rows. On a database board each row keeps its
+    id (a row on a shared key is then saved by id); on a file board both are None."""
+    if board_db.routes(docs_dir):
+        for lid, key, rec in board_db.iter_records_with_ids():
+            if (rec.get("county") or "").strip() == COUNTY:
+                raw = rec.get("raw")
+                if isinstance(raw, dict):      # the same row iter_board_rows() would yield
+                    for k in LAZY_DETAIL_KEYS:
+                        raw.pop(k, None)
+                yield lid, key, rec
+    else:
+        for rec in iter_board_rows(docs_dir / "listings.json.gz"):
+            if (rec.get("county") or "").strip() == COUNTY:
+                yield None, None, rec
 
 
 def main() -> int:
@@ -92,6 +110,14 @@ def main() -> int:
     # likely the exact same mechanism. Mirrors board-wide's fix: one cheap first pass to find
     # locally-shared fallback points, then exclude any no-parcel_id row imprecise_point() would
     # refuse anyway, so it never eats the --max-rows selection budget in the first place.
+    from foreclosure_scraper.patch_identity import UnreachedRows, save_by_key_or_id
+    routed = board_db.routes(docs_dir)
+    # A lookup with no match leaves the row unstamped, so the same rows filled every batch
+    # and the rest were never reached (VM1 2026-12-28: 2,980 rows loaded, 2 changed, 1,700
+    # waiting). A row looked up twice with no answer now rests a week, then longer.
+    unreached = UnreachedRows(REPO / "var" / "meck_gis_attrs_unreached.json",
+                              limit=2, rest_hours=168)
+
     print("pass 1: finding Mecklenburg-shared fallback points (lat,lng only, cheap)...")
     point_counts: Counter = Counter()
     for rec in iter_board_rows(docs_dir / "listings.json.gz"):
@@ -111,9 +137,9 @@ def main() -> int:
     never_queried_count = 0
     already_queried_skipped = 0
     structurally_unresolvable = 0
-    for rec in iter_board_rows(docs_dir / "listings.json.gz"):
-        if (rec.get("county") or "").strip() != COUNTY:
-            continue
+    saved_as: dict[str, tuple] = {}        # keyed's key -> (row id, stored key)
+    rested = 0
+    for lid, stored_key, rec in _county_rows(docs_dir):
         raw = rec.get("raw") if isinstance(rec.get("raw"), dict) else {}
         never_queried = not (raw.get("gis") or {}).get("queried")
         if args.max_rows and not never_queried:
@@ -126,15 +152,22 @@ def main() -> int:
             if not rec.get("parcel_id") and imprecise_point(rec, shared_points):
                 structurally_unresolvable += 1
                 continue
+            if lid is not None and unreached.resting(f"{lid}:{stored_key}"):
+                rested += 1
+                continue
             if never_queried_count >= args.max_rows:
                 already_queried_skipped += 1
                 continue
             never_queried_count += 1
         li = Listing.model_validate(rec)
-        try:
-            key = li.dedupe_key()
-        except Exception:  # noqa: BLE001
-            continue
+        if lid is not None:
+            key = f"{lid}:{stored_key}"       # one entry per row: a key may name several
+            saved_as[key] = (lid, stored_key)
+        else:
+            try:
+                key = li.dedupe_key()
+            except Exception:  # noqa: BLE001
+                continue
         keyed[key] = li
         # deepcopy: enrich_gis_attrs() mutates raw['gis'] IN PLACE when it already
         # exists (li.raw.setdefault("gis", {})["queried"] = True) rather than
@@ -181,7 +214,12 @@ def main() -> int:
         if patch:
             patches[key] = patch
 
-    print(f"rows changed: {len(patches):,}")
+    print(f"rows changed: {len(patches):,}" + (f" | resting, no answer twice: {rested:,}" if rested else ""))
+    if args.max_rows and routed and not args.dry_run:
+        for key, li in keyed.items():
+            queried = bool(((li.raw or {}).get("gis") or {}).get("queried"))
+            unreached.record(key, queried)
+        unreached.save()
     legal_gained = sum(1 for p in patches.values()
                        if isinstance(p.get("raw", {}).get("gis_attrs_full"), dict)
                        and any(str(k).lower().startswith(("legal", "txt_legaldesc"))
@@ -197,7 +235,9 @@ def main() -> int:
         # The rows loaded were looked up and none changed (a lookup with no match leaves a
         # row unstamped, so the same rows would be looked up again on every pass: 2,908
         # per pass on VM1, 2026-12-22). Rest instead.
-        if args.max_rows:
+        # On a database board the unanswered rows rest one by one, so the next pass moves
+        # on to the rows behind them; a file board has no row ids, so the whole lane rests.
+        if args.max_rows and not routed:
             mark_idle(idle_marker, idle=True)
         print("nothing to patch.")
         return 0
@@ -210,14 +250,18 @@ def main() -> int:
     # still holding the lock past `wait` exits cleanly instead of an unhandled traceback.
     try:
         with board_lock(REPO, owner="backfill_mecklenburg_gis_attrs", wait=3600, poll=10):
-            pstats = patch_existing_rows(
-                patches, {"backfill_mecklenburg_gis_attrs": len(patches)}, docs_dir=docs_dir)
+            note = {"backfill_mecklenburg_gis_attrs": len(patches)}
+            if routed:
+                pstats = save_by_key_or_id(
+                    [(*saved_as[k], p) for k, p in patches.items()], note, docs_dir)
+            else:
+                pstats = patch_existing_rows(patches, note, docs_dir=docs_dir)
     except BoardLockBusy as exc:
         print(f"{exc} -- refusing to write ({len(patches):,} patches from this "
               f"invocation's enrichment pass are lost; re-run to redo them and retry).")
         return 1
-    print(f"patch_existing_rows: {pstats}")
-    if args.max_rows and not pstats.get("applied"):
+    print(f"saved: {pstats}")
+    if args.max_rows and not pstats.get("applied") and not routed:
         # every patch was refused (rows that share a weak key): the next pass would redo it
         mark_idle(idle_marker, idle=True)
     return 0

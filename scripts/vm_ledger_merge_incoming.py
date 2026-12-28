@@ -93,6 +93,7 @@ try:
         # earlier decisive answer over its own later "could not tell", same version)
         back = sum(1 for k, old in before.items() if k in mine.rows
                    and at(mine.rows[k]) < str(old.get("checked_at") or "")
+                   and not _L.taken_back(mine.rows[k], old)   # a retraction, not a step back
                    and not _L._better(mine.rows[k].get("latest") or {}, old))
         out.update(before=len(before), after=len(mine.rows), went_back=back)
         total["went_back"] += back; total["added"] += len(mine.rows) - len(before)

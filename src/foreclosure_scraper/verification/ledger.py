@@ -137,6 +137,41 @@ def address_slot(address: Any) -> str:
     return f"{number}|{' '.join(sorted(name))}" if number and name else ""
 
 
+def taken_back(entry: Any, old: dict) -> bool:
+    """True when `entry` has no latest answer because `old` (or a newer one) was taken back
+    (`superseded`): a merge that drops it is carrying the retraction, not losing an answer."""
+    if not isinstance(entry, dict) or entry.get("latest"):
+        return False
+    mark = entry.get("superseded")
+    return isinstance(mark, dict) and \
+        str(old.get("checked_at") or "") <= str(mark.get("checked_at") or "")
+
+
+def _own_entry(rows: dict, keys: list[str], address: Any) -> tuple[Optional[str], Optional[dict]]:
+    """The entry filed under one of the row's OWN keys (or that key's #unaddressed fallback)
+    for exactly the row's address. index() cannot name it once another entry claims the same
+    key, and without this the row was "never checked" again every round: on 2026-12-28 five
+    keys had been checked 1,100 to 1,300 times each."""
+    slot = address_slot(address)
+    if not slot:
+        return None, None
+    mine = _parcels(keys)
+    found: list[tuple[str, dict]] = []
+    for k in keys:
+        for ek in (k, f"{k}{_UNADDRESSED}", f"{k}{_UNADDRESSED}:{slot}"):
+            e = rows.get(ek)
+            if e is None or address_slot(_entry_address(e)) != slot:
+                continue
+            theirs = _parcels((ek, *(e.get("keys") or [])))
+            if mine and theirs and not (mine & theirs):
+                continue
+            found.append((ek, e))
+    if not found:
+        return None, None
+    # several of them: the one answered last is the one to read and update
+    return max(found, key=lambda f: str((f[1].get("latest") or {}).get("checked_at") or ""))
+
+
 def ledger_dir() -> Path:
     return Path(os.environ.get("VERIFICATION_LEDGER_DIR") or LEDGER_DIR)
 
@@ -778,6 +813,7 @@ class Ledger:
             fb = self.rows.get(f"{keys[0]}{_UNADDRESSED}")
             if fb is not None and not address_slot(address):     # only an unaddressed row
                 return f"{keys[0]}{_UNADDRESSED}", fb
+            return _own_entry(self.rows, keys, address)
         return None, None
 
     def find_row(self, row: Any) -> tuple[Optional[str], Optional[dict]]:
@@ -794,7 +830,7 @@ class Ledger:
         keys = list(keys or row_keys(row))
         old_key, entry = self.find(keys, address=_row_address(row))
         if entry is None and self.address_scoped and keys[0] in self.rows:
-            keys = self._own_keys(keys)
+            keys = self._own_keys(keys, _row_address(row))
         was: list[tuple[str, set]] = []       # what the touched entry claimed before: _reindex()
         ek = old_key
         if entry is not None:
@@ -850,17 +886,25 @@ class Ledger:
         entry["history"] = _dedupe_hist(hist)[:HISTORY_MAX]
         return entry
 
-    def _own_keys(self, keys: list[str]) -> list[str]:
+    def _own_keys(self, keys: list[str], address: Any = None) -> list[str]:
         """`keys` reordered so that the row gets an entry of its own. find() found no entry for
         the row although keys[0] is held: by an entry verified for another address of the same
         parcel, or by a key several entries claim. The row's address key leads (one entry per
         address); a row with no address key is never in conflict, so only an ambiguous key can
         reach here for it, and all such rows of a parcel share one fallback entry
-        ("<parcel key>#unaddressed", found again by find()) rather than overwrite the holder."""
+        ("<parcel key>#unaddressed", found again by find()) rather than overwrite the holder.
+        A row WITH an address whose keys are all held gets that fallback too, and when another
+        address already holds it, one named after its own address (two addresses must never
+        take turns overwriting one entry)."""
         for k in keys[1:]:
             if k.startswith("addr:") and k not in self.rows:
                 return [k, *[x for x in keys if x != k]]
-        return [f"{keys[0]}{_UNADDRESSED}", *keys[1:]]
+        fallback = f"{keys[0].split(_UNADDRESSED)[0]}{_UNADDRESSED}"
+        slot = address_slot(address)
+        held = self.rows.get(fallback)
+        if slot and held is not None and address_slot(_entry_address(held)) != slot:
+            fallback = f"{fallback}:{slot}"
+        return [fallback, *keys[1:]]
 
     def merge_from(self, other: "Ledger") -> "Ledger":
         """Union with another copy of the same signal's ledger (the file on disk vs. this run's
@@ -904,6 +948,7 @@ class Ledger:
                 fb = self.rows.get(fb_key)
                 if fb is not None and not address_slot(address):
                     return fb_key, fb
+                return _own_entry(self.rows, keys, address)
             return None, None
 
         for k, o in other.rows.items():
@@ -916,7 +961,8 @@ class Ledger:
             if b is None:
                 ek, b = _local_find([k, *(o.get("keys") or [])], address=_entry_address(o))
                 if b is None:
-                    nk = k if k not in self.rows else self._own_keys([k, *(o.get("keys") or [])])[0]
+                    nk = k if k not in self.rows else \
+                        self._own_keys([k, *(o.get("keys") or [])], _entry_address(o))[0]
                     self.rows[nk] = copy.deepcopy(o)
                     _register(nk, self.rows[nk])
                     continue
@@ -1072,7 +1118,7 @@ def _row_address(row: Any) -> Optional[str]:
 def _parcels(keys: Iterable[str]) -> set[str]:
     out = set()
     for k in keys:
-        p = property_part(k)
+        p = property_part(k).split(_UNADDRESSED)[0]
         if p.startswith("parcel:"):
             out.add(p)
     return out
