@@ -4,9 +4,11 @@
                   only when the row has a parcel id: without one the road name is the row's only
                   locator (and its identity), so it stays.
   acreage         under MIN_ACRES (0, or a square foot or two written as acres).
-  market_value    MAX_JUNK_VALUE or less, UNLESS the row's own county tax record carries the same
-                  figure as its real-property value. Burke NC's $500 group is real: RealValue 500
-                  is what its county tax line is levied on.
+  market_value    MAX_JUNK_VALUE or less, UNLESS the row's own county tax / appraisal record
+                  (COUNTY_VALUE_FIELDS) carries the same figure as its property value. Nominal
+                  county values are real: Burke NC's RealValue 500 is what its tax line is levied
+                  on, and strips and common areas are appraised at a few hundred dollars. When it
+                  is junk, a tax_value / assessed_value holding the same figure goes with it.
   wildfire rows   a tax_lien with no amount, year or county record and a hash / bill-key "parcel".
 
 A removed value is kept in raw['junk_removed']. Pure; no I/O.
@@ -60,13 +62,51 @@ def acreage_junk(value: Any) -> bool:
     return f is not None and f < MIN_ACRES
 
 
+#: raw block -> fields (dotted = nested) in which a county roll, tax bill or parcel record states
+#: the property's value. Not here: figures the pipeline derives from market_value (calc, equity,
+#: fullmer, land_ratio, amount_owed), land-only values, and SC assessed values (4% / 6% of value).
+COUNTY_VALUE_FIELDS: dict[str, tuple[str, ...]] = {
+    "avalon_wildfire": ("assessed_real_value",),
+    "rutherford_wildfire": ("assessed_real_value",),
+    "arcgis_distress": ("FAIRMKTVAL", "TAXMKTVAL", "TOTALVALUE"),   # Greenville full / capped
+    "lincoln_vacant": ("TOTALVALUE",),
+    "gaston_gis": ("FMV_TOTAL",),
+    "transylvania_vacant": ("assessed_value",),                     # NC: assessed at 100%
+    "nc_ptscloud_delinquent_tax": ("assessed_value",),
+    "mecklenburg_tax_foreclosure": ("total_value",),
+    "cama": ("appraised_value",),
+    "assessor_card": ("appraisal",),
+    "berkeley_paystar_tax": ("appraised_value",),
+    "charleston_delinquent_tax": ("appraisal",),
+    "lexington_assessment": ("fmv",),
+    "greenwood_corebtpay_delinquent_tax": ("bill.tax_value",),
+    "qpaybill_roll": ("detail.appraised_value",),
+    "bt_appraisal_card": ("appraised_value",),
+    "gis_attrs": ("market_value",),
+    "gis_attrs_full": ("parval", "amt_totalvalue", "TAXMARKETVALUE", "FMV_TOTAL", "TOTVAL"),
+    "heir_estate": ("parcel_facts.parval",),
+}
+#: $1 or less is a placeholder even when a county field holds it
+MIN_VERIFIED_VALUE = 1
+
+
+def _get(block: Any, path: str) -> Any:
+    for k in path.split("."):
+        block = block.get(k) if isinstance(block, dict) else None
+    return block
+
+
 def value_verified(value: float, raw: Any) -> bool:
-    """The row's own county tax record states this figure as the property's real value."""
-    if value <= 0 or not isinstance(raw, dict):
+    """The row's own county tax / appraisal record states this figure as the property's value."""
+    if value <= MIN_VERIFIED_VALUE or not isinstance(raw, dict):
         return False
-    for key in ("avalon_wildfire", "rutherford_wildfire"):
-        block = raw.get(key)
-        if isinstance(block, dict) and _num(block.get("assessed_real_value")) == value:
+    for key, paths in COUNTY_VALUE_FIELDS.items():
+        if any(_num(_get(raw.get(key), p)) == value for p in paths):
+            return True
+    gv = raw.get("greenville_distress")          # county's land + building split of one total
+    if isinstance(gv, dict):
+        land, bld = _num(gv.get("land_value")), _num(gv.get("building_value"))
+        if land is not None and bld is not None and land + bld == value:
             return True
     return False
 
@@ -87,7 +127,17 @@ def field_junk(rec: dict, raw: Any = None, parcel_id: Any = None) -> dict:
         out["acreage"] = rec["acreage"]
     if market_junk(rec.get("market_value"), raw):
         out["market_value"] = rec["market_value"]
+        for f in ("tax_value", "assessed_value"):          # the same placeholder, copied
+            if _num(rec.get(f)) == _num(rec["market_value"]):
+                out[f] = rec[f]
     return out
+
+
+def drop_junk_equity(raw: dict, found: dict) -> None:
+    """raw['equity'] computed from a removed market value goes too; a regrade rebuilds it."""
+    eq = raw.get("equity")
+    if "market_value" in found and isinstance(eq, dict) and eq.get("value") == found["market_value"]:
+        del raw["equity"]
 
 
 def scrub_record(rec: dict) -> dict:
@@ -96,6 +146,7 @@ def scrub_record(rec: dict) -> dict:
     if found:
         raw = rec.get("raw") if isinstance(rec.get("raw"), dict) else {}
         rec["raw"] = {**raw, MARK: {**(raw.get(MARK) or {}), **found}}
+        drop_junk_equity(rec["raw"], found)
         for f in found:
             rec[f] = None
     return found
@@ -140,7 +191,8 @@ def scrub_listing(li: Any) -> bool:
     raw = li.raw if isinstance(li.raw, dict) else {}
     rec = {"source": li.source, "listing_type": getattr(li.listing_type, "value", li.listing_type),
            "judgment_amount": li.judgment_amount, "raw": raw, "parcel_id": li.parcel_id,
-           "street_address": li.street_address, "acreage": li.acreage, "market_value": li.market_value}
+           "street_address": li.street_address, "acreage": li.acreage, "market_value": li.market_value,
+           "tax_value": li.tax_value, "assessed_value": li.assessed_value}
     found = field_junk(rec)
     new_raw = dict(raw)
     if is_unproven_wildfire_lien(rec):
@@ -153,7 +205,8 @@ def scrub_listing(li: Any) -> bool:
         li.parcel_id = None
     if not found:
         return False
-    for f in ("street_address", "acreage", "market_value"):
+    drop_junk_equity(new_raw, found)
+    for f in ("street_address", "acreage", "market_value", "tax_value", "assessed_value"):
         if f in found:
             setattr(li, f, None)
     li.raw = {**new_raw, MARK: {**(new_raw.get(MARK) or {}), **found}}

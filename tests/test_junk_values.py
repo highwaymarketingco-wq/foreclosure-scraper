@@ -87,3 +87,68 @@ def test_repair_and_undo(tmp_path):
     assert repair.run(db, False)["counts"] == {}
     assert repair.undo(db, undo_file) == {"restored": 3}
     assert dump() == before
+
+
+@pytest.mark.parametrize("raw", [
+    {"arcgis_distress": {"TAXMKTVAL": 500, "TOTTAX": 298.27}},
+    {"arcgis_distress": {"FAIRMKTVAL": 500}}, {"lincoln_vacant": {"TOTALVALUE": 500}},
+    {"mecklenburg_tax_foreclosure": {"total_value": 500.0}}, {"cama": {"appraised_value": 500.0}},
+    {"berkeley_paystar_tax": {"appraised_value": 500.0}}, {"gis_attrs_full": {"parval": 500.0}},
+    {"qpaybill_roll": {"detail": {"appraised_value": 500.0, "assessed_value": 30.0}}},
+    {"greenville_distress": {"land_value": 500.0, "building_value": 0.0}}])
+def test_county_record_value_is_kept(raw):
+    rec = {"market_value": 500.0, "tax_value": 500.0, "raw": raw}
+    assert jv.field_junk(rec) == {}
+
+
+def test_derived_figures_and_one_dollar_are_not_proof():
+    derived = {"calc": {"arv_expected": 500}, "fullmer": {"cad_value": 500}, "equity": {"value": 500},
+               "qpaybill_roll": {"detail": {"assessed_value": 500}}}
+    assert jv.market_junk(500, derived)
+    assert jv.market_junk(1, {"cama": {"appraised_value": 1}})
+
+
+def test_publish_scrub_takes_the_copies_and_equity():
+    rec = {"market_value": 500.0, "tax_value": 500.0, "assessed_value": 30.0,
+           "raw": {"equity": {"value": 500.0}}}
+    jv.scrub_record(rec)
+    assert rec["market_value"] is None and rec["tax_value"] is None and rec["assessed_value"] == 30.0
+    assert "equity" not in rec["raw"] and rec["raw"]["junk_removed"]["tax_value"] == 500.0
+
+
+def test_shared_key_rows_are_repaired_and_dry_run_agrees(tmp_path):
+    db = tmp_path / "b.db"
+    conn = board_db.connect(db)
+    shared = board_db._Shared(conn)
+    with board_db.write_txn(conn):
+        for pid in ("BillPK-1", "BillPK-2", "BillPK-3"):          # one address, three bills
+            board_db._insert(conn, _proxy(parcel_id=pid, street_address="19 OAK RD",
+                                          acreage=0.0).model_dump(mode="json"), shared)
+    dump = lambda: [(k, json.loads(d)) for k, d in conn.execute("SELECT dedupe_key, doc FROM listings ORDER BY id")]
+    before = dump()
+    dry = repair.run(db, False)["counts"]
+    undo_file = tmp_path / "undo.jsonl"
+    assert repair.run(db, True, undo_file)["counts"] == dry
+    assert dry["rows"] == 3 and dry["hash_parcel_id"] == 1
+    assert dry["kept (dropping it would share a row key): hash_parcel_id"] == 2
+    after = dump()
+    assert len({k for k, _ in after}) == 3
+    assert all(d["listing_type"] == "tax_bill_not_due" and d["acreage"] is None for _, d in after)
+    assert repair.undo(db, undo_file) == {"restored": 3}
+    assert dump() == before
+
+
+def test_undo_survives_a_regrade_of_equity(tmp_path):
+    db = tmp_path / "b.db"
+    conn = board_db.connect(db)
+    shared = board_db._Shared(conn)
+    with board_db.write_txn(conn):
+        board_db._insert(conn, Listing(source="s", source_url="u", listing_type="tax_lien", state="NC",
+                                       county="Burke", parcel_id="99", acreage=0.0, market_value=500,
+                                       raw={"equity": {"value": 500.0}}).model_dump(mode="json"), shared)
+    undo_file = tmp_path / "undo.jsonl"
+    repair.run(db, True, undo_file)
+    conn.execute("UPDATE listings SET doc=json_set(doc,'$.raw.equity.value',0)")
+    assert repair.undo(db, undo_file) == {"restored": 1}
+    doc = json.loads(conn.execute("SELECT doc FROM listings").fetchone()[0])
+    assert doc["market_value"] == 500 and doc["raw"]["equity"] == {"value": 500.0}
