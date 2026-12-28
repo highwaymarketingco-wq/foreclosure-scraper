@@ -1118,6 +1118,8 @@ def tax_old_bill_later_paid(li: Listing, today: Optional[date] = None) -> bool:
 
 
 VACANT_LOT_BESIDE_TAX_ONLY = "vacant lot beside tax signals only: not a HOT stack"
+#: beside a vacant lot, these keep a WARM row WARM (owner, 2026-12-28)
+_LOT_KEEPS_WARM_TAX = frozenset({"tax_lien", "tax_lien_chronic", "tax_sale"})
 #: Signals that are all one tax story (vacant-lot rule in _score_group).
 _TAX_ONLY_SIGNALS = frozenset({"tax_lien", "tax_lien_chronic", "tax_sale", "tax_sale_overage",
                                "recorded_debt", "upset_bid"})
@@ -2845,7 +2847,11 @@ def _score_group(active: list[Listing], prior_prices: dict, today: date) -> dict
     # A vacant lot alone does not lift a row to WARM (owner, 2026-12-27): keep what the stack is
     # without it, for _derive_base_tier. Heir-estate parcels keep their decided score (2026-12-24).
     without_lot = None
-    if "vacant_lot" in names and not any(str(li.source or "") in KEEP_SCORE_SOURCES for li in active):
+    # Owner, 2026-12-28: a lot that also owes late taxes (2+ years; one-year and unknown-year NC
+    # rows were already held out of `sigs`) or has an heir or estate fact keeps its WARM.
+    if ("vacant_lot" in names and not names & (_LOT_KEEPS_WARM_TAX | _DEATH_SIGNALS)
+            and not any(death_or_estate_fact(li) for li in active)
+            and not any(str(li.source or "") in KEEP_SCORE_SOURCES for li in active)):
         rest = [x for x in sigs if x[0] != "vacant_lot"]
         r_cats, r_w, _r_ev, r_strong, r_counted, _r_un, _r_by = _categories(rest)
         r_stack, _r_cap, r_score = _stack_of(r_cats, r_w, r_counted)

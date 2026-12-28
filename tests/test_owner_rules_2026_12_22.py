@@ -331,12 +331,11 @@ def test_a_vacant_lot_beside_tax_signals_alone_cannot_be_hot_but_keeps_its_stack
     assert "vacant_lot" in lot["signals"]
     assert lot["stack"] == 2 and "uncounted_categories" not in lot        # the WARM test is unchanged
     assert lot["hot_blocked"] == VACANT_LOT_BESIDE_TAX_ONLY
-    # 2026-12-27: the vacant lot alone does not lift it to WARM; without the lot field it is WARM
+    # 2026-12-28: a lot that also owes two or more years stays WARM
     full = dict(lot, contactable=True, record_linked=True)
-    assert _derive_base_tier(full, True, True) == "COLD"
-    bare = {k: v for k, v in full.items() if k != "without_lot"}
-    assert _derive_base_tier(bare, True, True) == "WARM"
-    assert _derive_base_tier({k: v for k, v in bare.items() if k != "hot_blocked"}, True, True) == "HOT"
+    assert "without_lot" not in full
+    assert _derive_base_tier(full, True, True) == "WARM"
+    assert _derive_base_tier({k: v for k, v in full.items() if k != "hot_blocked"}, True, True) == "HOT"
     code = _score_group([tax_row([2023, 2024, 2025], code_enforcement={"has_open": True})], {}, TODAY)
     assert code["stack"] == 2 and "hot_blocked" not in code                # a code case still counts
 

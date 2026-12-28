@@ -628,7 +628,8 @@ Where these differ from a proposal elsewhere in this file, these win. What is in
 
 - HOT does not require two stacked problems.
 - NC rows with an unknown number of unpaid tax years are all held until the data pull establishes it.
-- A vacant lot alone does not lift a row to WARM; show it as a label.
+- A vacant lot alone does not lift a row to WARM; show it as a label. (2026-12-28: a lot that also
+  owes 2+ years of taxes, or has an heir or estate fact, stays WARM.)
 - An entity that took title within 24 months is labelled, not removed.
 - Missing addresses are filled from sources other than HUD data.
 - No automatic texts or call openers until the board is finished. Letters are revisited then.

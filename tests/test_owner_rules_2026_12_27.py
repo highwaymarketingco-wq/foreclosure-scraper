@@ -55,12 +55,18 @@ def test_south_carolina_is_outside_the_year_rule():
     assert "tax_lien" in stack(li(state="SC", raw=tax()))["signals"]
 
 
-def test_a_vacant_lot_alone_does_not_lift_to_warm_and_is_a_label():
-    ds = score(li(state="SC", raw=tax(vacant_lot={"land_use": "VACANT"})))
-    assert ds["tier"] == "COLD" and ds["lot_alone_no_warm"] and S.LABEL_VACANT_LOT in ds["labels"]
-    # two real facts still make WARM with a lot beside them
-    two = score(li(state="SC", raw=tax(vacant_lot={"land_use": "VACANT"}, code_enforcement={"has_open": True})))
-    assert two["tier"] == "WARM" and "lot_alone_no_warm" not in two
+def test_a_vacant_lot_keeps_warm_beside_late_taxes_or_heirs():
+    lot = {"land_use": "VACANT"}
+    taxed = score(li(state="SC", raw=tax(vacant_lot=lot)))
+    assert taxed["tier"] == "WARM" and "lot_alone_no_warm" not in taxed
+    assert S.LABEL_VACANT_LOT in taxed["labels"]
+    heirs = stack(li(ListingType.ESTATE_LEAD, state="SC", source="s", raw={"vacant_lot": lot}))
+    assert "without_lot" not in heirs
+
+
+def test_a_vacant_lot_alone_does_not_lift_to_warm():
+    ds = score(li(ListingType.UNKNOWN, state="SC", raw={"vacant_lot": {"land_use": "VACANT"}}))
+    assert ds["tier"] == "COLD"
 
 
 def test_the_vacant_lot_rule_leaves_heir_estate_parcels_alone():
