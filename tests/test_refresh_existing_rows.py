@@ -110,7 +110,7 @@ def test_blank_never_replaces_and_older_read_is_ignored(board, tmp_path):
     _run(tmp_path, [_scrape(sale_date=None, opening_bid=0, auction_status=None)])
     row = _rows()[0]
     assert row["sale_date"] == before["sale_date"] and row["opening_bid"] == 5000.0
-    assert row["auction_status"] == "active" and row["last_seen"].startswith("2026-12-20")
+    assert row["auction_status"] == "active" and row["last_seen"].startswith("2026-11-01")
 
 
 def test_input_without_observation_date_is_left_out(board, tmp_path):
@@ -262,3 +262,98 @@ def test_batch_dir_excludes_court_index_and_cli_dry_run(board, tmp_path, capsys)
     assert R.main(["--load-json", str(f), "--docs", str(docs)]) == 0
     assert "\nDRY RUN: {" in capsys.readouterr().out
     assert _rows()[0]["opening_bid"] == 5000.0
+
+
+@pytest.mark.parametrize("kw", [
+    {"source": "national.landwatch"},
+    {"source": "national.zillow_foreclosures"},
+    {"raw": {"board_category": "listed_for_sale"}},
+    {"raw": {"board_category": "bank_owned"}},
+    {"listing_type": ListingType.REO},
+])
+def test_asking_price_is_never_written_as_a_bid(board, tmp_path, kw):
+    board(_sale(opening_bid=None, **kw))
+    cand = {k: v for k, v in kw.items() if k != "raw"}
+    out = _run(tmp_path, [_scrape(opening_bid=225000.0, **cand)])
+    assert out["held"]["asking_price_not_a_bid"] == 1 and out["written"] == 0
+    assert _rows()[0]["opening_bid"] is None
+
+
+def test_asking_price_already_kept_as_list_price_does_not_hold(board, tmp_path):
+    board(_sale(source="national.landwatch", opening_bid=None, raw={"list_price": 225000.0}))
+    out = _run(tmp_path, [_scrape(source="national.landwatch", opening_bid=225000.0)])
+    assert not out["held"] and _rows()[0]["opening_bid"] is None
+    assert _rows()[0]["last_seen"].startswith("2026-12-20")
+
+
+def test_held_change_keeps_last_seen_and_an_older_read_cannot_undo(board, tmp_path):
+    board(_sale(source="national.landwatch"))
+    out = _run(tmp_path, [_scrape(source="national.landwatch", opening_bid=9000.0,
+                                  sale_date=datetime(2027, 1, 15))])
+    row = _rows()[0]
+    assert out["last_seen_kept"] == 1 and row["opening_bid"] == 5000.0
+    assert row["sale_date"].startswith("2027-01-15") and row["last_seen"].startswith("2026-11-01")
+    _run(tmp_path, [_scrape(source="national.landwatch", sale_date=datetime(2027, 3, 1),
+                            last_seen=datetime(2026, 12, 1))])
+    assert _rows()[0]["sale_date"].startswith("2027-01-15")
+
+
+@pytest.mark.parametrize("blank_field", ["sale_date", "opening_bid", "auction_status"])
+def test_field_not_re_reported_keeps_last_seen(board, tmp_path, blank_field):
+    board(_sale())
+    out = _run(tmp_path, [_scrape(**{blank_field: None})])
+    assert out["held"]["not_re_reported"] == 1 and out["written"] == 0
+    assert _rows()[0]["last_seen"].startswith("2026-11-01")
+
+
+LP = "counties_nc.nc_ecourts_lis_pendens"
+
+
+def _lp(**kw) -> Listing:
+    base = dict(source=LP, listing_type=ListingType.LIEN_CLAIM, sale_date=None,
+                opening_bid=None, auction_status=None,
+                raw={"nc_ecourts": {"cause": "CV - Claim of Lien", "judgmentId": 1,
+                                    "civilJudgmentStatus": None}})
+    base.update(kw)
+    return _sale(**base)
+
+
+@pytest.mark.parametrize("raw,why", [
+    ({}, "status_without_block"),
+    ({"nc_ecourts": {"judgmentId": 1, "civilJudgmentStatus": None}}, "status_without_block"),
+    ({"nc_ecourts": {"judgmentId": 2, "civilJudgmentStatus": "Canceled"}}, "other_judgment"),
+])
+def test_cancelled_is_not_filled_without_its_block(board, tmp_path, raw, why):
+    board(_lp())
+    out = _run(tmp_path, [_lp(auction_status="cancelled", raw=raw,
+                              last_seen=NEW).model_dump(mode="json")])
+    assert out["held"][why] == 1 and out["written"] == 0
+    assert _rows()[0]["auction_status"] is None
+
+
+def test_cancelled_is_filled_with_its_block_and_undone(board, tmp_path):
+    board(_lp())
+    before = _rows()
+    block = {"judgmentId": 1, "civilJudgmentStatus": "Canceled"}
+    _run(tmp_path, [_lp(auction_status="cancelled", raw={"nc_ecourts": block},
+                        last_seen=NEW).model_dump(mode="json")])
+    row = _rows()[0]
+    assert row["auction_status"] == "cancelled"
+    assert row["raw"]["nc_ecourts"]["civilJudgmentStatus"] == "Canceled"
+    assert row["raw"]["nc_ecourts"]["cause"] == "CV - Claim of Lien"
+    R.undo(tmp_path / "undo.jsonl", apply=True)
+    assert _rows() == before
+
+
+@pytest.mark.parametrize("verdict,status", [("confirmed", None), ("stale", "cancelled")])
+def test_cancelled_against_a_court_verification(board, tmp_path, verdict, status):
+    rec = [{"signal": "nc_ecourts_case", "verdict": verdict,
+            "checked_at": "2026-12-22T00:00:00Z", "expires_at": "2027-01-22T00:00:00Z"}]
+    board(_lp(raw={"verification": rec,
+                   "nc_ecourts": {"judgmentId": 1, "civilJudgmentStatus": "Active"}}))
+    block = {"judgmentId": 1, "civilJudgmentStatus": "Canceled"}
+    _run(tmp_path, [_lp(auction_status="cancelled", raw={"nc_ecourts": block},
+                        last_seen=NEW).model_dump(mode="json")])
+    row = _rows()[0]
+    assert row["auction_status"] == status
+    assert row["raw"]["nc_ecourts"]["civilJudgmentStatus"] == ("Canceled" if status else "Active")

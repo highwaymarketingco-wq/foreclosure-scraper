@@ -77,6 +77,8 @@ def _plan_chunk(conn, shared, keys, by_key, now, stats) -> dict[int, tuple[dict,
             stats["rows_matched"] += 1
             new, changed, held = row_refresh.plan_row(recs[lid], mine, now)
             stats["held"].update(held)
+            if held:
+                stats["last_seen_kept"] += 1
             if new is None:
                 continue
             if changed:
@@ -125,7 +127,7 @@ def refresh(rows: list[dict], *, apply: bool, undo_path: Path | None = None,
     keys = sorted(by_key)
     stats = {"input": len(rows), "candidates": len(cands), "skipped_input": skipped,
              "keys": len(keys), "rows_matched": 0, "rows_changed": 0, "rows_seen_only": 0,
-             "written": 0, "changed": collections.Counter(), "held": collections.Counter(),
+             "last_seen_kept": 0, "written": 0, "changed": collections.Counter(), "held": collections.Counter(),
              "unmatched": collections.Counter(), "changed_by_source": collections.Counter(),
              "samples": []}
 

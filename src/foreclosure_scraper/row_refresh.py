@@ -13,6 +13,14 @@ left alone. A terminal status is not reopened. A sale date is not moved back to 
 had already passed when it was read. A tax balance is taken only for a late bill of the same
 or a later year.
 
+An asking price is never a bid (docs/DPA_LEAD_RULES.md): opening_bid is not written on a
+listed_for_sale, bank_owned or asking-price-source row. A status that comes from a civil
+judgment is written only together with the raw nc_ecourts status that says it.
+
+last_seen marks the whole row as current, so it moves only when nothing was held and the
+newest read re-reported every sale, status and bid value the row carries. Changes that pass
+are still written; the note block's time then keeps an older read from undoing them.
+
 Nothing here reads or writes a file or a database; scripts/refresh_existing_rows.py does.
 """
 from __future__ import annotations
@@ -26,12 +34,21 @@ from .dedupe import (_house_no_of, _owner_key, identity, identity_conflict, PARC
                      source_feature_sig)
 from .enrichment_tax_owed import _SOURCES, _years_fields, enrich_tax_owed, tax_year_status
 from .models import TERMINAL_AUCTION_STATUSES, Listing, _normalize_case, _normalize_parcel
+from .valuation.calc import RETAIL_PRICE_SOURCES
 from .verification.core import DECISIVE, is_expired, parse_ts, records_of
 
 SALE_DATE_FIELDS = ("sale_date", "upset_bid_deadline", "redemption_deadline")
 MONEY_FIELDS = ("opening_bid", "judgment_amount")
 TEXT_FIELDS = ("sale_time", "sale_location", "auction_status")
 FIELDS = SALE_DATE_FIELDS + MONEY_FIELDS + TEXT_FIELDS
+
+# Sources whose price is what a seller or a listing portal asks, on top of the valuation's own set.
+ASKING_PRICE_SOURCES = RETAIL_PRICE_SOURCES | {
+    "national.zillow_foreclosures", "national.trulia", "national.trulia_foreclosures",
+    "national.xome", "national.craigslist_fsbo", "national.landsofamerica", "national.loopnet",
+    "national.crexi_multifamily", "national.foreclosure_dot_com", "national.propwire_foreclosures",
+}
+ASKING_CATEGORIES = {"listed_for_sale", "bank_owned"}
 
 # Never a top-level key of the note block: enrichment_tax_owed reads the top-level keys of a
 # raw block, so an amount or year key there would be read back as the row's own tax.
@@ -173,6 +190,40 @@ def verified_hold(raw: dict, now: datetime) -> tuple[bool, bool]:
 
 # ------------------------------------------------------------------------------------ planning
 
+def price_is_asking(row: dict) -> bool:
+    """A listed_for_sale, bank_owned or asking-price-source record: its price is not a bid."""
+    raw = row.get("raw") if isinstance(row.get("raw"), dict) else {}
+    return (str(row.get("source") or "") in ASKING_PRICE_SOURCES
+            or raw.get("board_category") in ASKING_CATEGORIES
+            or _v(row.get("listing_type")) == "reo")
+
+
+def _confirmed_live(raw: dict, now: datetime) -> bool:
+    return any(r.get("signal") == "nc_ecourts_case" and r.get("verdict") == "confirmed"
+               and not is_expired(r, now) for r in records_of(raw))
+
+
+def _judgment_support(source: str, status, reads: list[dict], row_raw: dict
+                      ) -> tuple[str | None, dict]:
+    """(why a civil-judgment status may not be filled, the block leaves that support it)."""
+    from .scrapers.counties_nc.nc_ecourts_lis_pendens import _closed_judgment_status
+    blocks = [(c["rec"].get("raw") or {}).get("nc_ecourts") for c in reads]
+    if "nc_ecourts" not in source and not any(isinstance(b, dict) for b in blocks):
+        return None, {}
+    want = str(status).strip().lower()
+    for b in reversed(blocks):
+        said = str(b.get("civilJudgmentStatus") or "") if isinstance(b, dict) else ""
+        if _closed_judgment_status(said.strip().lower()) != want:
+            continue
+        old = row_raw.get("nc_ecourts") if isinstance(row_raw.get("nc_ecourts"), dict) else {}
+        for k in ("judgmentId", "caseID"):
+            if not blank(old.get(k)) and not blank(b.get(k)) and str(old[k]) != str(b[k]):
+                return "other_judgment", {}
+        leaves = {k: v for k, v in b.items() if not blank(v) and (k not in old or blank(old[k]))}
+        leaves["civilJudgmentStatus"] = said
+        return None, {k: v for k, v in leaves.items() if old.get(k) != v}
+    return "status_without_block", {}
+
 def _same(field: str, a, b) -> bool:
     if field in SALE_DATE_FIELDS:
         x, y = parse_ts(a), parse_ts(b)
@@ -237,13 +288,17 @@ def _yearless_hold(tax: dict, year: int | None, old_owed: dict | None) -> str | 
 
 def plan_row(row: dict, cands: list[dict], now: datetime) -> tuple[dict | None, list, dict]:
     """(new record, changed names, held {reason: n}) for one matched board row; the new record
-    is None when nothing may change. `row` is not modified."""
+    is None when nothing may change. Anything in `held` keeps last_seen. `row` is not modified."""
     held: dict[str, int] = {}
 
     def hold(why):
         held[why] = held.get(why, 0) + 1
 
     row_seen = parse_ts(row.get("last_seen"))
+    note = (row.get("raw") or {}).get(NOTE)
+    noted = parse_ts(note.get("at")) if isinstance(note, dict) else None
+    if noted and (row_seen is None or noted > row_seen):
+        row_seen = noted        # an earlier refresh already took values from a read this new
     newer = [c for c in cands if row_seen is None or c["obs"] > row_seen]
     if not newer:
         hold("row_as_new_or_newer")
@@ -256,6 +311,17 @@ def plan_row(row: dict, cands: list[dict], now: datetime) -> tuple[dict | None, 
     tax_ok, sale_ok = verified_hold(raw, now)
     changed: list[str] = []
     previous: dict = {}
+    latest = newer[-1]
+    last_day = [c for c in newer if c["obs"].date() == latest["obs"].date()]
+    asking = price_is_asking(row) or any(price_is_asking(c["rec"]) for c in newer)
+
+    # a populated sale, status or bid value the newest read says nothing about
+    silent = any(not blank(row.get(f), f in MONEY_FIELDS)
+                 and all(blank(c["rec"].get(f), f in MONEY_FIELDS) for c in last_day)
+                 for f in FIELDS)
+    if raw.get("upset_bid") and not any((c["rec"].get("raw") or {}).get("upset_bid")
+                                        for c in last_day):
+        silent = True
 
     for f in FIELDS:
         got = _newest([(c["obs"], c["rec"].get(f)) for c in newer], f)
@@ -267,9 +333,14 @@ def plan_row(row: dict, cands: list[dict], now: datetime) -> tuple[dict | None, 
         val, obs = got
         old = row.get(f)
         money = f in MONEY_FIELDS
+        if not blank(old, money) and _same(f, old, val):
+            continue
+        if f == "opening_bid" and asking:
+            # an asking price already kept as the row's list_price is nothing new
+            if not (blank(old, True) and raw.get("list_price") == val):
+                hold("asking_price_not_a_bid")
+            continue
         if not blank(old, money):
-            if _same(f, old, val):
-                continue
             if sale_ok:
                 hold("verified_sale")
                 continue
@@ -283,15 +354,26 @@ def plan_row(row: dict, cands: list[dict], now: datetime) -> tuple[dict | None, 
             if a and b and b < a and b.date() < obs.date():
                 hold("older_date")
                 continue
+        if f == "auction_status":
+            why, leaves = _judgment_support(str(row.get("source") or ""), val, newer, raw)
+            ob = raw.get("nc_ecourts") if isinstance(raw.get("nc_ecourts"), dict) else {}
+            # a "stale" verdict already says the judgment ended; only a "confirmed" one disagrees
+            if not why and leaves and _confirmed_live(raw, now):
+                why = "verified_sale"
+            if why:
+                hold(why)
+                continue
+            if leaves:
+                previous["raw:nc_ecourts"] = {k: ob.get(k) for k in leaves}
+                raw["nc_ecourts"] = {**ob, **copy.deepcopy(leaves)}
+                changed.append("raw:nc_ecourts")
         new[f] = val
         previous[f] = old
         changed.append(f)
 
     # the source's own raw record, leaf by leaf
     src = str(row.get("source") or "")
-    latest = newer[-1]
     cand_raw = latest["rec"].get("raw") or {}
-    last_day = [c for c in newer if c["obs"].date() == latest["obs"].date()]
     for name in _source_blocks(src, cand_raw):
         cb = cand_raw[name]
         if any((c["rec"].get("raw") or {}).get(name, cb) != cb for c in last_day):
@@ -345,9 +427,14 @@ def plan_row(row: dict, cands: list[dict], now: datetime) -> tuple[dict | None, 
             raw["tax_owed"] = owed
             changed.append("raw:tax_owed")
 
-    # seen again: the row is as fresh as this read
+    # seen again: the row is as fresh as this read, unless part of it was not confirmed
     seen = latest["obs"].strftime("%Y-%m-%dT%H:%M:%S.%f")
-    new["last_seen"] = seen
+    if silent:
+        hold("not_re_reported")
+    if not held:
+        new["last_seen"] = seen
+    elif not changed:
+        return None, [], held
     if changed:
         note = raw.get(NOTE) if isinstance(raw.get(NOTE), dict) else {}
         raw[NOTE] = {"at": seen, "source": src, "changed": changed,
