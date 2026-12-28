@@ -56,6 +56,7 @@ import structlog
 
 from .models import Listing
 from .mailing_shape import mailing_dict
+from .absentee_rule import out_of_state_owner
 
 log = structlog.get_logger()
 
@@ -149,7 +150,7 @@ class TaxRecordsOnlyProvider:
             "owner_mailing_address": str(mailing) if mailing else None,
             "owner_mailing_diff_from_property": diff,
             "absentee_owner": diff,
-            "out_of_state_owner": bool(om.get("out_of_state")),
+            "out_of_state_owner": out_of_state_owner(om, li.state, li.street_address),
             "parcel_id": om.get("parcel_id"),
             "mail_state": om.get("mail_state"),
             "phone_numbers": [],

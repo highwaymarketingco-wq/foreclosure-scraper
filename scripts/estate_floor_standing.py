@@ -110,9 +110,12 @@ def decide(old, new, verification, today: date, *, not_a_lead=None):
     why = stored_blocker(old)
     if why:
         return None, f"stored stack carries a COLD blocker: {why}"
-    if not (old.get("absentee") or old.get("out_of_state")):
+    # a stored out_of_state the new scoring no longer finds came from a street suffix read as a state
+    if not (old.get("absentee") or (old.get("out_of_state") and new.get("out_of_state"))):
         return None, "stored stack does not say the mail goes elsewhere"
     out = copy.deepcopy(old)
+    if out.get("out_of_state") and not new.get("out_of_state"):
+        out["out_of_state"] = False
     labels = [x for x in out.get("labels") or [] if x != D.LABEL_DEATH_NOT_VERIFIED]
     out.update(tier="WARM", tier_floor=FLOOR, estate_proof=list(new["estate_proof"]),
                labels=[*labels, D.LABEL_DEATH_NOT_VERIFIED])

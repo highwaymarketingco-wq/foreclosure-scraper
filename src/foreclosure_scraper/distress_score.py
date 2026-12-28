@@ -45,7 +45,8 @@ a hot lead you can't reach isn't actionable. Already-sold properties
 (sold_confirmed) are excluded. Pure computation over the board; no scraping.
 """
 from __future__ import annotations
-from .absentee_rule import absentee_reason, mail_state_of, mailing_usable, usable_mailing_line
+from .absentee_rule import (absentee_reason, mailing_usable, other_state_code, out_of_state_owner,
+                            usable_mailing_line)
 
 import gzip
 import json
@@ -283,9 +284,9 @@ def heir_roll_mailing(li: "Listing", om: dict) -> dict:
         return om
     mail = he["mailing"]
     flag, _why = absentee_reason(absentee_situs(li, om), mail, li.city, li.zip_code, li.state)
-    ms = mail_state_of(mail)
     return {"mailing": mail, "absentee": flag, "source": "heir_estate",
-            "out_of_state": bool(ms and li.state and ms != str(li.state).upper()[:2])}
+            "out_of_state": bool(other_state_code({"mailing": mail}, li.state, absentee_situs(li, om),
+                                                  li.street_address))}
 
 
 def mailed_to_the_property(li: "Listing", om: dict) -> bool:
@@ -2920,12 +2921,16 @@ def _score_group(active: list[Listing], prior_prices: dict, today: date) -> dict
     # A mailing line counts only when mail can go there (absentee_rule.mailing_usable: a street
     # number or a box). "TRYON 28782", a care-of line alone or a placeholder is not an address,
     # so it makes a row neither contactable nor out of state.
+    # A stored out_of_state counts only with a real other-state code behind it (absentee_rule.
+    # other_state_code): a street suffix read as a state is not one.
+    _oos = [out_of_state_owner(om, li.state, absentee_situs(li, om), li.street_address)
+            for li, om in zip(active, _oms)]
     if RULE_MAILING_MUST_BE_USABLE:
         _usable = [bool(usable_mailing_line(om)) for om in _oms]
-        oos = any(om.get("out_of_state") and u for om, u in zip(_oms, _usable))
+        oos = any(o and u for o, u in zip(_oos, _usable))
         mailable = any(_usable)
     else:
-        oos = any(om.get("out_of_state") for om in _oms)
+        oos = any(_oos)
         mailable = any(om.get("mailing") for om in _oms)
     if absentee:
         score += 8

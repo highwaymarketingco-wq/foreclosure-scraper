@@ -20,6 +20,7 @@ sys.path.insert(0, str(REPO / "src"))
 os.environ.setdefault("PATH", os.path.expanduser("~/bin") + ":" + os.environ.get("PATH", ""))
 
 from foreclosure_scraper.web_artifact import load_board, _to_dict, write_artifact
+from foreclosure_scraper.absentee_rule import out_of_state_owner
 
 DOCS = REPO / "docs"
 
@@ -204,7 +205,7 @@ def build_red_flags(li, li_dict):
     # Out-of-state / absentee owner
     oms = raw.get("owner_mailing")
     if oms and isinstance(oms, dict):
-        if oms.get("out_of_state"):
+        if out_of_state_owner(oms, li.state, li.street_address):
             add("MEDIUM", "out_of_state_owner",
                 f"Out-of-state owner: {oms.get('mail_state', '?')}",
                 "owner_mailing")

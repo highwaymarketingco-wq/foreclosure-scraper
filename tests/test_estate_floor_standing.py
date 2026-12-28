@@ -200,3 +200,12 @@ def test_only_the_estate_floor_raises_a_row():
 def test_restore_leaves_a_row_something_else_rescored():
     assert efs.reverted({"tier": "HOT"}, {"tier": "COLD"}) is None
     assert efs.reverted({"tier": "WARM"}, {"tier": "COLD"}) is None
+
+
+def test_a_stored_out_of_state_the_scorer_no_longer_finds_opens_nothing():
+    old = stored(absentee=False, out_of_state=True)
+    new = {"tier": "WARM", "tier_floor": "estate_absentee", "estate_proof": ["x"], "absentee": True,
+           "out_of_state": False}
+    assert efs.decide(old, new, None, TODAY) == (None, "stored stack does not say the mail goes elsewhere")
+    stack, why = efs.decide(stored(out_of_state=True), new, None, TODAY)
+    assert why is None and stack["out_of_state"] is False and stack["absentee"] is True

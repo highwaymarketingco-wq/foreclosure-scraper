@@ -70,7 +70,8 @@ def test_facet_liens_and_recorded_debt():
 
 
 def test_facet_absentee_and_out_of_state():
-    li = _li(raw={"owner_mailing": {"absentee": True, "out_of_state": True}})
+    li = _li(raw={"owner_mailing": {"absentee": True, "out_of_state": True,
+                                     "mailing": "1 OTHER RD ELSEWHERE GA 30301", "mail_state": "GA"}}, state="NC")
     f = _facet_signals(li)
     assert {"absentee_owner", "out_of_state_owner"} <= f
 

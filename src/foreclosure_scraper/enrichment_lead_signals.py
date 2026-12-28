@@ -46,6 +46,7 @@ from typing import Iterable, Optional
 
 import structlog
 
+from .absentee_rule import other_state_code
 from .models import Listing
 from .mailing_shape import mailing_of
 from .distress_score import (
@@ -221,7 +222,7 @@ def _facet_signals(li: Listing, today: Optional[date] = None) -> set[str]:
     om = mailing_of(raw)
     if _truthy(om.get("absentee")):
         out.add("absentee_owner")
-    if _truthy(om.get("out_of_state")):
+    if _truthy(om.get("out_of_state")) and other_state_code(om, li.state, li.street_address):
         out.add("out_of_state_owner")
 
     return out - drop
