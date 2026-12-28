@@ -57,3 +57,9 @@ counties_sc.bamberg_sheriff
 counties_sc.barnwell_sheriff
 counties_sc.dillon_sheriff
 counties_sc.georgetown_civicengage
+counties_sc.sc_probate_net
+counties_sc.horry_probate
+counties_sc.greenwood_probate
+counties_sc.newberry_probate
+counties_sc.greenville_probate
+counties_sc.sc_richland_probate

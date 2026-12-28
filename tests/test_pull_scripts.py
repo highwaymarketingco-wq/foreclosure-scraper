@@ -40,7 +40,7 @@ def _row(source: str) -> Listing:
 
 def test_lane_slugs_are_registered_and_appear_once():
     every = [s for n in "abcdms" for s in _lane(n)]
-    assert len(every) == len(set(every)) == 220
+    assert len(every) == len(set(every)) == 227
     assert not set(every) - {s.slug for s in all_scrapers()}
     assert not [s for s in every if "sc_public_index" in s or "county_rosters" in s or "dew_lien" in s]
 
@@ -68,6 +68,24 @@ def test_cron_lines_name_scripts_that_exist():
             if script.endswith("/lane.sh"):
                 assert "flock -n -o" in ln   # a restarted checker loop must not keep the lane lock
                 assert _lane(ln.split("lane.sh ")[1].split()[0])
+
+
+def test_county_probate_portals_and_nod_discovery_each_have_one_lane():
+    for slug in ("sc_probate_net", "horry_probate", "greenwood_probate", "newberry_probate",
+                 "greenville_probate", "sc_richland_probate"):
+        assert [n for n in "abcdms" if f"counties_sc.{slug}" in _lane(n)] == ["b"]
+    assert [n for n in "abcdms" if "counties.nod_discovery" in _lane(n)] == ["a"]
+    by_slug = {s.slug: s for s in all_scrapers()}
+    for slug in _lane("a") + _lane("b"):
+        if slug.endswith(("_probate", "sc_probate_net", "nod_discovery")):
+            assert not scrape_batch.skip_reason(by_slug[slug]), slug
+
+
+def test_nod_discovery_does_not_query_the_refusing_register_host():
+    from foreclosure_scraper.scrapers.counties_generic import nod_discovery as N
+    counties = {c for _s, c, _f in N.ROD_TARGETS}
+    assert not {"Burke", "Cleveland"} & counties
+    assert "Lincoln" in counties
 
 
 # ---- resting ------------------------------------------------------------------------------

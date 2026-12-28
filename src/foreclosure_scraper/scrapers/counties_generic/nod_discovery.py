@@ -34,10 +34,9 @@ log = structlog.get_logger()
 # (state, county, vendor-callable) tuples. Each callable takes
 # (state, county, days_back, max_docs) and returns list[RodDoc].
 ROD_TARGETS: tuple[tuple[str, str, callable], ...] = (
-    # CCHS — Burke / Lincoln / Cleveland NC
-    ("NC", "Burke", cchs.discover_recent_nods),
+    # CCHS — Lincoln NC. Burke and Cleveland are not queried: their register host (us5)
+    # refused with 403 (docs/handoff/us5_burke_cleveland_403_wall_2026-12-23.md).
     ("NC", "Lincoln", cchs.discover_recent_nods),
-    ("NC", "Cleveland", cchs.discover_recent_nods),
     # Aumentum / Manatron — Mecklenburg / Buncombe NC
     # Gaston deliberately NOT here: it was wired through this same Aumentum
     # adapter but deeds.gastongov.com is a confirmed-dead host (live-tested
@@ -151,8 +150,7 @@ class NODDiscovery(BaseScraper):
         sem = asyncio.Semaphore(4)
         # 2026-10-14 (silent-failure sweep follow-up item 1): see cash_buyer_deeds.py
         # / nc_rod_substitute_trustee.py for the same CCHS-wall-visibility fix. This
-        # scraper's 3 CCHS targets (Burke/Lincoln/Cleveland) share one Cloudflare-
-        # fronted host; cchs.discover_recent_nods now raises CchsWall (not a bare
+        # scraper's CCHS target is Lincoln; cchs.discover_recent_nods now raises CchsWall (not a bare
         # exception) when it hits that wall, so it's countable separately here from
         # a genuine zero-match county instead of silently folding into whatever the
         # other (non-CCHS) targets below still contributed.
