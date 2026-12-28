@@ -8,28 +8,29 @@
   "unconfirmed": 54034,
   "wall": 0
  },
- "generated_at": "2026-12-28T11:31:35Z",
+ "generated_at": "2026-12-28T11:40:33Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-28T11:31:15Z",
+  "at": "2026-12-28T11:40:14Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 2000,
   "per_verifier_rows": null,
   "recheck_only": false,
   "requests": {
-   "errors": {},
+   "errors": {
+    "vt.ncsbe.gov": 1
+   },
    "requests": {
     "gis.buncombecounty.org": 8,
     "gis.charlottenc.gov": 4,
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
     "laurenscountygis.org": 3,
-    "roster:www.horrycountysc.gov": 1,
     "tax.buncombenc.gov": 2,
-    "vt.ncsbe.gov": 3
+    "vt.ncsbe.gov": 1
    }
   },
   "result": {
@@ -37,7 +38,7 @@
    "confirmed": 3,
    "unconfirmed": 1
   },
-  "seconds": 131,
+  "seconds": 99,
   "selection": {
    "applies": 155391,
    "band_2": 4,
@@ -250,10 +251,10 @@
   },
   {
    "bucket": 28,
-   "bytes": 4622159,
+   "bytes": 4622157,
    "file": "028.json",
    "rows": 2400,
-   "sha256": "1b4b8f371bc316aa8b55e34a3deecb15169944f3019a01c5bec6829ad3d7e70a"
+   "sha256": "3825a8ac9460273dd98d35505698df190790ba9b4ca5d47ef49641c2f3a71751"
   },
   {
    "bucket": 29,
@@ -421,7 +422,7 @@
    "bytes": 4584209,
    "file": "052.json",
    "rows": 2369,
-   "sha256": "e50d6d0876c2af6f4f2a6f83664a586838be0fd5f176cd2481208d82cbe226ef"
+   "sha256": "f2f52434d893da5406c436ddc9947d9b38ce55650aa75699b467f87346e842f4"
   },
   {
    "bucket": 53,
@@ -470,7 +471,7 @@
    "bytes": 4479700,
    "file": "059.json",
    "rows": 2327,
-   "sha256": "68decf10eff34053e7bd76357f0cbe8203af3a5bc1cc27a092c1c31ee449b7bb"
+   "sha256": "0d0a610cb9af00f9abf5d80170bf62029382ed05eabad8a194841ce1429eee46"
   },
   {
    "bucket": 60,
@@ -491,7 +492,7 @@
    "bytes": 4714051,
    "file": "062.json",
    "rows": 2437,
-   "sha256": "cf35c52d803fc9c22ae5c470c393e0857d2a159f1c99631fa253a6f044ac8fb1"
+   "sha256": "162044fbc698c60b3e877d303254c963437c34cef28425f02d62a33d8fae2082"
   },
   {
    "bucket": 63,
