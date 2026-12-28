@@ -14,15 +14,27 @@ Every command takes --board (default: BOARD_DB, else the checkout's .board_db_pa
 --apply the board is opened read-only. --apply must run under the board lock
 (scripts/with_board_lock.sh of the checkout that holds the board).
 
+The Mac shell is zsh, which does not split a command kept in a string. Keep it in an array
+(M = the checkout that holds the board, W = the checkout that holds this script):
+
+  T=($M/.venv/bin/python $W/scripts/carry_back_vm_rows.py --board $M/board.db)
+  "${T[@]}" rows ROWS HISTORY UNDO
+  sh $M/scripts/with_board_lock.sh carry_back --wait 900 -- "${T[@]}" rows ROWS HISTORY UNDO --apply
+
 A row is NOT appended when (first reason wins)
   - it is marked not_a_lead_reason, or its auction status is already terminal;
   - it has no street address, no parcel id and no owner name;
+  - its parcel id has no digit in it (a scraped header or label);
+  - it is a tax row with no owner name, no street address, no tax year and no amount;
   - it is a state lien with no balance left;
   - its only unpaid tax bill is not late yet (current year);
   - the Mac once held its key or property signature (history: a git checkpoint of docs/, or a
     removal undo file) -- a removed, merged or rekeyed row must not come back;
   - it was first seen before the Mac and VM shared the database board (--split-date), so its
     absence on the Mac cannot be told from a removal;
+  - it is a sold comparable (raw.sold_comp), unless --allow-sold-comps;
+  - its source is disabled in the scraper code, or no scraper class has that source name,
+    unless the owner releases it with --allow-source SLUG;
   - it is an exact copy of another row in the same file;
   - sync_missing_rows.plan() holds it (key or signature already on the board).
 """
@@ -30,6 +42,7 @@ from __future__ import annotations
 
 import argparse
 import collections
+import contextlib
 import gzip
 import hashlib
 import json
@@ -58,6 +71,12 @@ WILDFIRE_SLUGS = {"Burke": "counties_nc.burke_wildfire_tax",
                   "Cleveland": "counties_nc.cleveland_wildfire_tax",
                   "Lincoln": "counties_nc.nc_avalon_tax",
                   "McDowell": "counties_nc.nc_avalon_tax"}
+TAX_ROW_TYPES = frozenset({"tax_sale", "tax_lien", "tax_bill_not_due", "tax_one_year_late"})
+_TAX_YEAR_KEYS = frozenset({"year", "tax_year", "tax_years", "years_unpaid", "years_delinquent",
+                            "oldest_delinquent_year"})
+_TAX_AMOUNT_KEYS = frozenset({"balance", "amount", "amount_due", "amount_owed", "total_due",
+                              "taxes_due", "judgment_amount", "opening_bid"})
+_DERIVED_RAW = frozenset({"calc", "grade", "distress_stack", "images"})
 
 _REMOTE_KEYS = """
 import gzip, json, sqlite3, sys
@@ -219,6 +238,29 @@ def _records_in(obj):
 
 # ------------------------------------------------------------------------------------- rows
 
+def source_registry() -> tuple[frozenset[str], frozenset[str]]:
+    """(every scraper source name, the names whose every class says disabled = True)."""
+    with contextlib.redirect_stdout(sys.stderr):    # discovery logs; stdout is the report
+        from foreclosure_scraper.scrapers._registry import all_scrapers
+        classes = all_scrapers()
+    flags: dict = collections.defaultdict(list)
+    for c in classes:
+        flags[c.slug].append(bool(c.disabled))
+    if not flags:
+        raise SystemExit("no scraper classes found: cannot tell which sources are disabled")
+    return frozenset(flags), frozenset(s for s, v in flags.items() if all(v))
+
+
+def _has_value(obj, keys: frozenset) -> bool:
+    """True when any of `keys`, at any depth of obj, holds a non-empty, non-zero value."""
+    if isinstance(obj, dict):
+        return any((k in keys and v not in (None, "", 0, [], {})) or _has_value(v, keys)
+                   for k, v in obj.items() if k not in _DERIVED_RAW)
+    if isinstance(obj, list):
+        return any(_has_value(v, keys) for v in obj)
+    return False
+
+
 def hold_reason(rec: dict, today: date | None = None) -> str | None:
     raw = rec.get("raw") if isinstance(rec.get("raw"), dict) else {}
     if rec.get("not_a_lead_reason") or raw.get("not_a_lead_reason"):
@@ -228,6 +270,15 @@ def hold_reason(rec: dict, today: date | None = None) -> str | None:
     if not any(str(rec.get(f) or "").strip() for f in ("street_address", "parcel_id",
                                                        "owner_name")):
         return "no_address_no_parcel_no_owner"
+    pid = str(rec.get("parcel_id") or "").strip()
+    if pid and not re.search(r"\d", pid):
+        return "parcel_id_without_digit"
+    if (str(rec.get("listing_type") or "") in TAX_ROW_TYPES
+            and not str(rec.get("owner_name") or "").strip()
+            and not str(rec.get("street_address") or "").strip()
+            and not _has_value(rec, _TAX_YEAR_KEYS)
+            and not _has_value(rec, _TAX_AMOUNT_KEYS)):
+        return "tax_row_with_no_owner_address_year_or_amount"
     lien = raw.get("sc_dew_lien_registry")
     if isinstance(lien, dict) and lien.get("balance") is not None and float(lien["balance"]) <= 0:
         return "lien_with_no_balance"
@@ -245,7 +296,11 @@ def _content(d: dict) -> str:
 
 
 def select_rows(rows: list[dict], was_on_mac: dict[int, str], split_date: str,
-                today: date | None = None) -> tuple[list[dict], collections.Counter]:
+                today: date | None = None, *, known: frozenset | None = None,
+                disabled: frozenset = frozenset(), allowed: frozenset = frozenset(),
+                allow_sold: bool = False) -> tuple[list[dict], collections.Counter]:
+    """(rows to hand to sync.plan, count held per reason). known/disabled come from
+    source_registry(); allowed names the sources the owner released."""
     why: collections.Counter = collections.Counter()
     keep, seen = [], set()
     for d in rows:
@@ -254,6 +309,15 @@ def select_rows(rows: list[dict], was_on_mac: dict[int, str], split_date: str,
             reason = "mac_once_had_it_removed_or_rekeyed"
         if reason is None and split_date and str(d["rec"].get("first_seen") or "")[:10] < split_date:
             reason = "first_seen_before_split"
+        raw = d["rec"].get("raw")
+        if reason is None and not allow_sold and isinstance(raw, dict) and raw.get("sold_comp"):
+            reason = "sold_comp"
+        src = str(d["rec"].get("source") or "")
+        if reason is None and src not in allowed:
+            if src in disabled:
+                reason = "disabled_source"
+            elif known is not None and src not in known:
+                reason = "source_not_in_scraper_code"
         if reason is None:
             c = _content(d)
             if c in seen:
@@ -264,6 +328,14 @@ def select_rows(rows: list[dict], was_on_mac: dict[int, str], split_date: str,
         else:
             keep.append(d)
     return keep, why
+
+
+def held_sources(rows: list[dict], known: frozenset, disabled: frozenset,
+                 allowed: frozenset) -> dict:
+    """Rows per disabled or unknown source in the file, for the owner to decide on."""
+    c = collections.Counter(str(d["rec"].get("source") or "") for d in rows)
+    return {s: n for s, n in c.most_common() if s not in allowed
+            and (s in disabled or s not in known)}
 
 
 def append_rows(rows: list[dict], board: Path, undo: Path, *, apply: bool) -> dict:
@@ -423,6 +495,10 @@ def main(argv=None) -> int:
     p.add_argument("--rev", action="append", default=[])
     p.add_argument("--removed", action="append", type=Path, default=[])
     p.add_argument("--repo", type=Path, default=REPO)
+    for q in (sub.choices["rows"], sub.choices["tax"]):
+        q.add_argument("--allow-source", action="append", default=[],
+                       help="owner's release of one disabled source (repeat per source)")
+    sub.choices["rows"].add_argument("--allow-sold-comps", action="store_true")
     a = ap.parse_args(argv)
 
     if a.cmd == "history":
@@ -439,9 +515,15 @@ def main(argv=None) -> int:
         if hist.get("rows_md5") != file_md5(a.rows):
             raise SystemExit("the history file was made for a different rows file; run history")
         rows = read_jsonl(a.rows)
+        known, disabled = source_registry()
+        allowed = frozenset(a.allow_source)
         keep, why = select_rows(rows, {int(k): v for k, v in hist["was_on_mac"].items()},
-                                a.split_date)
+                                a.split_date, known=known, disabled=disabled, allowed=allowed,
+                                allow_sold=a.allow_sold_comps)
         out = {"candidates": len(rows), "held_before_plan": dict(why),
+               "rows_in_file_by_disabled_or_unknown_source": held_sources(rows, known, disabled,
+                                                                          allowed),
+               "released_sources": sorted(allowed),
                "board": append_rows(keep, board_path(a.board), a.undo, apply=a.apply)}
     elif a.cmd == "values":
         board = board_path(a.board)
@@ -453,13 +535,15 @@ def main(argv=None) -> int:
     else:
         rows, stats = tax_rows(a.files)
         board = board_path(a.board)
-        keep, why = select_rows(rows, {}, "")
+        known, disabled = source_registry()
+        gate = {"known": known, "disabled": disabled, "allowed": frozenset(a.allow_source)}
+        keep, why = select_rows(rows, {}, "", **gate)
         conn = ro(board)
         fresh, _ = sync.plan(conn, keep, set())
         conn.close()
         if fresh and a.rev:
             found, _ = history(fresh, a.rev, a.removed, a.repo)
-            keep, more = select_rows(keep, found, "")
+            keep, more = select_rows(keep, found, "", **gate)
             why.update(more)
         elif fresh and a.apply:
             raise SystemExit(f"{len(fresh)} parcel(s) would be appended: give --rev (and "

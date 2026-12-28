@@ -4,6 +4,7 @@ from __future__ import annotations
 import gzip
 import importlib.util
 import json
+import shutil
 import subprocess
 import sys
 from datetime import date
@@ -160,3 +161,54 @@ def test_tax_files_drop_parcels_that_owe_only_the_current_year(tmp_path):
     assert stats["Burke"] == {"bills": 3, "parcels": 2, "current_year_only_dropped": 1,
                               "parcels_with_a_late_year": 1}
     assert [d["rec"]["parcel_id"] for d in rows] == ["2"]
+
+
+def test_junk_and_bare_tax_rows_are_held():
+    header = _rec(1, parcel_id="NUMBER", street_address=None, owner_name=None)
+    bare = _rec(2, listing_type=ListingType.TAX_LIEN, street_address=None, owner_name=None)
+    with_amount = _rec(3, listing_type=ListingType.TAX_SALE, street_address=None,
+                       owner_name=None, raw={"tax_owed": {"balance": 431.82}})
+    with_year = _rec(4, listing_type=ListingType.TAX_SALE, street_address=None, owner_name=None,
+                     raw={"marion_tax_sale_advertisement": {"tax_year": 2025}})
+    with_owner = _rec(5, listing_type=ListingType.TAX_SALE, street_address=None)
+    assert T.hold_reason(header, TODAY) == "parcel_id_without_digit"
+    assert T.hold_reason(bare, TODAY) == "tax_row_with_no_owner_address_year_or_amount"
+    for r in (with_amount, with_year, with_owner):
+        assert T.hold_reason(r, TODAY) is None
+
+
+def test_disabled_unknown_and_sold_comp_rows_are_held_until_released():
+    rows = [_row(1, _rec(1, source="src.off")), _row(2, _rec(2, source="src.gone")),
+            _row(3, _rec(3, raw={"sold_comp": True})), _row(4, _rec(4))]
+    gate = {"known": frozenset({"src.a", "src.off"}), "disabled": frozenset({"src.off"})}
+    keep, why = T.select_rows(rows, {}, "", TODAY, **gate)
+    assert [d["source_id"] for d in keep] == [4]
+    assert why == {"disabled_source": 1, "source_not_in_scraper_code": 1, "sold_comp": 1}
+    keep, _ = T.select_rows(rows, {}, "", TODAY, allowed=frozenset({"src.off"}),
+                            allow_sold=True, **gate)
+    assert [d["source_id"] for d in keep] == [1, 3, 4]
+    assert T.held_sources(rows, gate["known"], gate["disabled"], frozenset()) == {
+        "src.off": 1, "src.gone": 1}
+
+
+def test_the_sources_the_code_disables_are_read_from_the_scraper_classes():
+    known, disabled = T.source_registry()
+    assert {"counties_sc.sc_dew_lien_registry", "counties_sc.sc_tax_delinquent",
+            "counties_sc.beaufort_flc", "national.landsofamerica"} <= disabled
+    assert set(T.WILDFIRE_SLUGS.values()) <= known - disabled
+
+
+def test_the_card_value_note_survives_a_listing_rewrite():
+    block = {"market_value": 90000.0, "matched_on": "county+street_address"}
+    assert _rec(1, raw={"qpublic_card_value": block})["raw"]["qpublic_card_value"] == block
+
+
+def test_the_documented_array_command_runs_in_zsh(tmp_path):
+    zsh = shutil.which("zsh")
+    if not zsh:
+        pytest.skip("no zsh")
+    cmd = 'T=("$1" "$2"); "${T[@]}" --help'
+    got = subprocess.run([zsh, "-f", "-c", cmd, "zsh", sys.executable,
+                          str(REPO / "scripts" / "carry_back_vm_rows.py")],
+                         capture_output=True, text=True)
+    assert got.returncode == 0 and "pull" in got.stdout
