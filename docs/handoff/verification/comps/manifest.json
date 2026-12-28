@@ -8,12 +8,12 @@
   "unconfirmed": 54034,
   "wall": 0
  },
- "generated_at": "2026-12-28T09:11:22Z",
+ "generated_at": "2026-12-28T09:21:25Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-28T09:11:00Z",
+  "at": "2026-12-28T09:21:05Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 2000,
@@ -22,15 +22,12 @@
   "requests": {
    "errors": {},
    "requests": {
-    "devsvcs.gastonianc.gov": 29,
+    "devsvcs.gastonianc.gov": 35,
     "gis.buncombecounty.org": 8,
     "gis.charlottenc.gov": 4,
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
     "laurenscountygis.org": 3,
-    "roster:buncombecountyso.policetocitizen.com": 1,
-    "roster:inmatesinjail.yorkcountygov.com": 1,
-    "roster:www2.co.davidson.nc.us": 1,
     "tax.buncombenc.gov": 2,
     "vt.ncsbe.gov": 3
    }
@@ -40,7 +37,7 @@
    "confirmed": 3,
    "unconfirmed": 1
   },
-  "seconds": 118,
+  "seconds": 140,
   "selection": {
    "applies": 155391,
    "band_2": 4,
@@ -256,7 +253,7 @@
    "bytes": 4622149,
    "file": "028.json",
    "rows": 2400,
-   "sha256": "b6dc82594a2ab5fd629c7fb2bd8263e47bc2201e0a389645e1e806f73bda13dd"
+   "sha256": "3433572e4c88128243216277367735e87683c6b10bafbca93afdd1e61fe772cf"
   },
   {
    "bucket": 29,
@@ -424,7 +421,7 @@
    "bytes": 4584209,
    "file": "052.json",
    "rows": 2369,
-   "sha256": "18949540f9bb2532d497f670a7d1185c1f6ece027222024c8c556de5c750c9c5"
+   "sha256": "40ce22c708ef09cb7877692015c3d155da22a9c5816ab0d2bc00737c7c65625a"
   },
   {
    "bucket": 53,
@@ -473,7 +470,7 @@
    "bytes": 4479700,
    "file": "059.json",
    "rows": 2327,
-   "sha256": "8acd7cca3df4b04063623ba4e46076caf20f3d4076323468e97a7b21e51585b4"
+   "sha256": "a082100d66faefccdee6ac2853224156949726585f47be719f04c4440bd0c50d"
   },
   {
    "bucket": 60,
@@ -494,7 +491,7 @@
    "bytes": 4714051,
    "file": "062.json",
    "rows": 2437,
-   "sha256": "08949a26e0f4fd6f18f04419d28ad824b4e7461bc44848cd54c671596ed309ef"
+   "sha256": "bcfe99166e654db1570608e6078fee77e8d03534c7a402a63126c48ebfef13b4"
   },
   {
    "bucket": 63,
