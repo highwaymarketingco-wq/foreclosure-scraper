@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import os
 import gzip
 import json
 import random
@@ -33,7 +34,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / "data"
-BOARD = ROOT / "board.db"
+BOARD = Path(os.environ.get("BOARD_DB") or ROOT / "board.db")
 GW_FILE = DATA / "greenwood_cama_layer9.jsonl.gz"
 GW_URL = "https://www.greenwoodsc.gov/arcgis/rest/services/Operational_Layers/CAMA/MapServer/9/query"
 GW_SOURCE = "greenwood_cama_layer9"
