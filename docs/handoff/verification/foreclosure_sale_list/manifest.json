@@ -8,32 +8,28 @@
   "unconfirmed": 128,
   "wall": 0
  },
- "generated_at": "2026-12-28T22:21:17Z",
+ "generated_at": "2026-12-28T22:39:16Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-28T22:21:17Z",
+  "at": "2026-12-28T22:39:15Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
   "per_verifier_rows": null,
   "recheck_only": false,
   "requests": {
-   "errors": {
-    "registerofdeeds.buncombenc.gov": 1
-   },
+   "errors": {},
    "requests": {
-    "devsvcs.gastonianc.gov": 12,
-    "gis.buncombecounty.org": 9,
+    "devsvcs.gastonianc.gov": 59,
+    "gis.buncombecounty.org": 11,
     "gis.charlottenc.gov": 4,
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
     "laurenscountygis.org": 3,
-    "registerofdeeds.buncombenc.gov": 129,
-    "roster:mugshots.spartanburgsheriff.org": 1,
-    "roster:www.stanlysheriff.us": 1,
-    "tax.buncombenc.gov": 2,
+    "portal-nc.tylertech.cloud": 20,
+    "tax.buncombenc.gov": 1,
     "vt.ncsbe.gov": 3
    }
   },
@@ -41,7 +37,7 @@
    "checked": 2,
    "unconfirmed": 2
   },
-  "seconds": 420,
+  "seconds": 178,
   "selection": {
    "applies": 695,
    "band_2": 2,
@@ -61,7 +57,7 @@
    "bytes": 912644,
    "file": "000.json",
    "rows": 697,
-   "sha256": "3f787db2fbf03582003e4317fbdca13728ba35a34b86df4c41b910de247460db"
+   "sha256": "40f9f54caa0e3e18e845505bd84f81ee1053e1c727ab567bf5860d23391dbd3a"
   }
  ],
  "signal": "foreclosure_sale_list",
