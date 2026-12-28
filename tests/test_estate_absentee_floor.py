@@ -5,6 +5,7 @@ from datetime import date
 
 import pytest
 
+from foreclosure_scraper import board_dedupe_stream as B
 from foreclosure_scraper import distress_score as D
 from foreclosure_scraper.models import Listing
 
@@ -168,3 +169,72 @@ def test_heir_roll_parcels_already_scored_are_left_alone():
     li.raw["distress_stack"] = {"tier": "COLD"}
     D.score_board([li], today=TODAY)
     assert li.raw["distress_stack"] == {"tier": "COLD"}
+
+
+# --- the streamed scorer (the write path) must judge proof from the same facts ----------------
+
+STREAM_ROWS = {
+    "marriage_record": dict(source="counties_sc.sc_probate_net", listing_type="probate_notice",
+                            sc_probate_net={"record_kind": "marriage"}),
+    "lis_pendens_placed": dict(source="counties_sc.horry_probate", listing_type="probate_notice",
+                               lis_pendens_resolution={"matched_owner": "ALPHA TESTOWNER"}),
+    "probate_record": dict(source="counties_sc.sc_probate_net", listing_type="probate_notice",
+                           sc_probate_net={"record_kind": "probate"}),
+    "obituary": dict(obituary={"name": "Alpha Testowner"}, relationship_signal={"kind": "probate"}),
+    "obituary_match": dict(obituary_match={"status": "attached"},
+                           relationship_signal={"kind": "probate"}),
+}
+
+
+@pytest.mark.parametrize("name", sorted(STREAM_ROWS))
+def test_streamed_projection_scores_like_the_full_row(name):
+    full = row(street="0 TEST ST", mail=OUT, **STREAM_ROWS[name])
+    slim = B._light_listing_for_scoring(full.model_dump(mode="json"))
+    ds = stack(full)
+    assert stack(slim) == ds
+    assert floored(ds) == (name == "probate_record"), ds
+
+
+# --- a county verdict removes the heir-roll proof ---------------------------------------------
+
+def verdict(governs, answer="refuted", expires="2027-06-01"):
+    return [{"signal": "heir_roll", "verdict": answer, "governs": list(governs),
+             "checked_at": "2026-12-01T00:00:00+00:00", "expires_at": f"{expires}T00:00:00+00:00"}]
+
+
+HEIR = {"owner_of_record": "TESTOWNER ALPHA", "match": "heirs"}
+
+
+def heir_row(**kw):
+    return row(heir_estate=dict(HEIR), source="counties_nc.nc_tax_roll_test", **kw)
+
+
+@pytest.mark.parametrize("answer", ["refuted", "stale"])
+@pytest.mark.parametrize("governs", [("estate_lead", "probate_deed"), ("estate_lead",)])
+def test_a_county_verdict_removes_the_roll_proof(answer, governs):
+    ds = stack(heir_row(verification=verdict(governs, answer)))
+    assert "estate_proof" not in ds and not_floored(ds) and ds["tier"] == "COLD", ds
+
+
+@pytest.mark.parametrize("v", [
+    verdict(("probate_deed",)),                      # another source's deed claim only
+    verdict(("estate_lead",), expires="2026-12-01"),  # expired
+    verdict(("estate_lead",), answer="confirmed"),
+])
+def test_the_roll_proof_stays_otherwise(v):
+    ds = stack(heir_row(verification=v))
+    assert ds["estate_proof"] == ["county_heir_roll"] and floored(ds), ds
+
+
+# --- a life estate written only as wording in the roll block ----------------------------------
+
+@pytest.mark.parametrize("oor", ["ALPHA TESTOWNER LIFE ESTATE", "ALPHA TESTOWNER (LIFE-ESTATE)",
+                                 "ALPHA TESTOWNER (LIFE EST)", "ALPHA TESTOWNER LIFE ESTATE OF"])
+def test_life_estate_wording_in_the_roll_block_is_not_proof(oor):
+    ds = stack(row(heir_estate={"owner_of_record": oor, "match": "estate"}))
+    assert "estate_proof" not in ds and not_floored(ds), ds
+
+
+def test_heirs_beside_a_life_estate_is_still_roll_proof():
+    ds = stack(row(heir_estate={"owner_of_record": "ALPHA HEIRS (LIFE EST)", "match": "heirs"}))
+    assert ds["estate_proof"] == ["county_heir_roll"] and floored(ds), ds

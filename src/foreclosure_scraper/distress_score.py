@@ -1842,6 +1842,7 @@ ESTATE_CASE_SOURCES = frozenset({
     "sc_richland_probate", "horry_probate", "lexington_probate", "newberry_probate",
     "greenwood_probate", "greenville_probate", "spartan_weekly_legals"})
 _ESTATE_CASE_TYPES = frozenset({"probate_notice", "estate_lead"})
+_LIFE_ESTATE_RE = re.compile(r"\bLIFE[\s\-]*EST", re.I)
 #: wording that looks like a death word and is not one
 _NOT_DEATH_WORDING_RE = re.compile(r"\bLIFE[\s\-]*EST(?:ATE)?(?:\s+OF)?\b|\bREAL\s+ESTATE(?:\s+OF)?\b", re.I)
 
@@ -1879,12 +1880,18 @@ def _case_proves_estate(li: Listing, drop) -> bool:
 def estate_proof(li: Listing, drop=()) -> set[str]:
     """The solid proof of an estate property on this row (owner, 2026-12-28), empty when none:
     'county_heir_roll', 'probate_case', 'owner_name'. Narrower than death_or_estate_fact: a bare
-    life-event tag, a deed keyword, a life estate and a bare word ESTATE in a name do not count."""
+    life-event tag, a deed keyword, a life estate and a bare word ESTATE in a name do not count.
+    A verdict that drops estate_lead takes the county heir roll with it."""
     raw = li.raw if isinstance(li.raw, dict) else {}
     out: set[str] = set()
     he = raw.get("heir_estate")
-    life = isinstance(he, dict) and bool(he.get("life_estate") or he.get("match") == "life_estate")
-    if county_roll_death(li) and not life:
+    life = False
+    if isinstance(he, dict):
+        # some producers write neither key, only the wording; heirs beside it is still proof
+        oor = str(he.get("owner_of_record") or "")
+        life = bool(he.get("life_estate") or he.get("match") == "life_estate"
+                    or (_LIFE_ESTATE_RE.search(oor) and not _name_proves_estate(oor)))
+    if county_roll_death(li) and not life and "estate_lead" not in set(drop or ()):
         out.add("county_heir_roll")
     if _case_proves_estate(li, drop):
         out.add("probate_case")
