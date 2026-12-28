@@ -8,12 +8,12 @@
   "unconfirmed": 54034,
   "wall": 0
  },
- "generated_at": "2026-12-28T14:11:40Z",
+ "generated_at": "2026-12-28T14:20:08Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-28T14:11:25Z",
+  "at": "2026-12-28T14:19:55Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 2000,
@@ -27,10 +27,8 @@
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
     "laurenscountygis.org": 3,
-    "portal-nc.tylertech.cloud": 37,
-    "registerofdeeds.buncombenc.gov": 2,
     "tax.buncombenc.gov": 2,
-    "vt.ncsbe.gov": 6
+    "vt.ncsbe.gov": 3
    }
   },
   "result": {
@@ -38,7 +36,7 @@
    "confirmed": 3,
    "unconfirmed": 1
   },
-  "seconds": 117,
+  "seconds": 64,
   "selection": {
    "applies": 155391,
    "band_2": 4,
@@ -254,7 +252,7 @@
    "bytes": 4622149,
    "file": "028.json",
    "rows": 2400,
-   "sha256": "2f3a6d57ac602c7c15d8b8299b53a24d1d5b24bd94ad993234c2a2c8ce6efc2f"
+   "sha256": "0b78bf8ec0c6d5566245357a20e7530004f63388280b48e902a4ff69fb25faa9"
   },
   {
    "bucket": 29,
@@ -422,7 +420,7 @@
    "bytes": 4584209,
    "file": "052.json",
    "rows": 2369,
-   "sha256": "5cc0b94ea37ff8ae4c979e20fdacb5e5130b873f12a0dde32643151ce373d8f7"
+   "sha256": "e08155bd3c538e1ef159b951d7c6619154cadce324ecee9ba56cc9927b46d191"
   },
   {
    "bucket": 53,
@@ -471,7 +469,7 @@
    "bytes": 4479700,
    "file": "059.json",
    "rows": 2327,
-   "sha256": "afa742d2786c5473de997cf1cb37543ce74ea187a9cce72d37e5bd90f17712e1"
+   "sha256": "c1e404516915b393cda1ed20681e253aa50cf55b2f5ece43c598fb8f6cad6057"
   },
   {
    "bucket": 60,
@@ -492,7 +490,7 @@
    "bytes": 4714051,
    "file": "062.json",
    "rows": 2437,
-   "sha256": "546620a3c69e2fee3caeaeb9f764a2659dffe2e2583b72528b1ef49704c43a2e"
+   "sha256": "1cd18b4c1158942833e1c78924052201911c4cf106f8cea69e6f0e0c5e029db5"
   },
   {
    "bucket": 63,
