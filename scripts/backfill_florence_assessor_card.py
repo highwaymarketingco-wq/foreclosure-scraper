@@ -1,239 +1,303 @@
 #!/usr/bin/env python3
-"""One-off/repeatable backfill: run the REAL, unmodified enrichment_assessor_card.
-enrich_assessor_card() against the ALREADY-PUBLISHED board's historical Florence SC rows.
+"""Florence County SC property cards: value, size, year built and sales for the board's rows.
 
-WHY THIS EXISTS (2026-12-04, Round 3 follow-up). assessor_cards/florence_sc.py was built and
-wired into main.py's enrichment chain tonight, but -- same shape this project has hit
-repeatedly (tax_aging_surfaced, tax_owed, gis_attrs, Mecklenburg tax; see
-backfill_mecklenburg_tax.py's own docstring) -- main.py's enrich tail only ever walks a run's
-OWN newly-merged rows, never the historical backlog. gap_matrix's assessed_value column is
-field-presence based (does the ROW have a non-zero market_value, not "does code exist"), so
-Florence's ~3,838 existing board rows would sit unchecked forever without a dedicated pass.
+Two steps, both safe to repeat:
 
-Deliberately reuses enrich_assessor_card() wholesale -- not its own private _apply()/_aenrich()
--- so this backfill respects the SAME eligibility gating the live pipeline already applies
-(grade, needs-sqft, has-structure, has-key; enrichment_assessor_card._is_card_eligible()), not
-a looser "run on every row" pass. That means not every Florence row will get patched even
-after this runs -- only the ones the module itself considers worth a card fetch. Still real
-progress: Hermes's own live run tonight (docs/hermes_round3_findings_2026-12-04.md) sampled 3
-real parcels successfully (sqft/beds/baths/market value/sale history all filled correctly).
+  1. Fetch. One card per parcel from the county's public CGI, one request at a time with a pause
+     between, cached in data/florence_cards_cache.jsonl (private, gitignored). Stops on a 403 / 429 /
+     503 or three connection failures in a row.
+  2. Plan. From the cache and the board as it is now (board.db read only). Only empty fields are
+     filled; an existing raw.assessor_card is left alone.
 
-CHECKPOINT FIX (2026-12-04, found live on this script's own 2nd real invocation). The module
-never marks a NO-MATCH attempt on the row at all (enrichment_assessor_card.py: a failed/empty
-fetch just `continue`s, no field, no timestamp) -- so a row that was tried-and-failed looks
-IDENTICAL to a never-tried row on the next pass, and _rank_key()'s own ranking (grade, distress
-score, has-parcel_id) is STABLE across calls (nothing about a failed row changes), so without
-this fix every re-invocation just re-hammers the exact same top-`county_share` rows forever and
-never reaches the other ~2,000 eligible ones. Confirmed live: round 1 matched 5/100, rounds 2-3
-matched 1/100 each -- the same mostly-already-tried cohort. Fix: this script computes the SAME
-selection enrich_assessor_card() would make (same _is_card_eligible/_rank_key, imported
-directly rather than redriven, so it can never silently drift from the real selection) BEFORE
-calling it, persists those dedupe_keys to a local JSON checkpoint regardless of outcome, and
-excludes already-checkpointed keys from `board` on every future invocation -- so each real
-round advances to a fresh cohort instead of retrying the same one.
+Default is a dry run. --apply takes the board lock, writes the undo file first, then writes by row
+id with the row's dedupe_key checked. --undo FILE reverses it.
 
-    python scripts/backfill_florence_assessor_card.py --dry-run
-    ASSESSOR_CARD_MAX=1500 BOARD_PATCH_ALLOW_LARGE=1 python scripts/backfill_florence_assessor_card.py --rounds 1
+    python scripts/backfill_florence_assessor_card.py --fetch --limit 20     # small sample
+    python scripts/backfill_florence_assessor_card.py --fetch                # all, resumable
+    python scripts/backfill_florence_assessor_card.py                        # dry run from cache
+    python scripts/backfill_florence_assessor_card.py --apply
 """
 from __future__ import annotations
 
 import argparse
 import json
 import os
+import re
 import sys
+import time
+from collections import Counter
+from datetime import date, datetime
 from pathlib import Path
-from typing import Optional
 
-REPO = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(REPO / "src"))
+import httpx
 
-# enrich_assessor_card() itself checks ASSESSOR_CARD_ON and no-ops if unset -- force it on for
-# this standalone backfill regardless of the caller's shell env, same as backfill_mecklenburg_
-# tax.py does for FORECLOSURE_MECKLENBURG_MYDT.
-os.environ.setdefault("ASSESSOR_CARD_ON", "1")
+HERE = Path(__file__).resolve().parent
+# The checkout that holds board.db. Set FLORENCE_BOARD_ROOT when running from a worktree.
+BOARD_ROOT = Path(os.environ.get("FLORENCE_BOARD_ROOT") or HERE.parent).resolve()
+sys.path[:0] = [str(BOARD_ROOT / "src"), str(HERE)]
+import foreclosure_scraper  # noqa: E402,F401  (bind the package to the board's checkout first)
+import _data_items  # noqa: E402
 
-from foreclosure_scraper.board_stream import iter_board_rows  # noqa: E402
-from foreclosure_scraper.enrichment_assessor_card import (  # noqa: E402
-    _adapters, _eligible_grades, _is_card_eligible, _rank_key, enrich_assessor_card,
-)
-from foreclosure_scraper.models import Listing  # noqa: E402
-from foreclosure_scraper.web_artifact import BoardLockBusy, board_lock, patch_existing_rows  # noqa: E402
+_data_items.ROOT = ROOT = BOARD_ROOT
+ro = _data_items.ro
 
-_LIGHT_FIELDS = ("state", "county", "parcel_id", "street_address", "zip_code", "case_number",
-                  "source_url", "listing_type", "source", "property_kind", "distress_score",
-                  "latitude", "longitude", "living_sqft", "living_sqft_estimated",
-                  "year_built", "bedrooms", "bathrooms", "market_value", "raw")
-_WATCH_TOP_KEYS = ("living_sqft", "living_sqft_estimated", "year_built", "bedrooms",
-                   "bathrooms", "market_value")
-_RAW_KEY = "assessor_card"
-_CHECKPOINT = REPO / "logs" / "backfill_florence_assessor_card.checkpoint.json"
+from foreclosure_scraper.assessor_cards import florence_sc as F  # noqa: E402
+from foreclosure_scraper.scrapers.counties_nc.nc_ptscloud_delinquent_tax import _owners_agree  # noqa: E402
 
-
-def _load_checkpoint() -> set[str]:
-    try:
-        return set(json.loads(_CHECKPOINT.read_text()))
-    except (OSError, ValueError):
-        return set()
+NAME = "florence_card"
+# Plain http: the county host does not answer on 443 (2026-12-29); the tax inquiry uses http too.
+URL = "http://web.florenceco.org/cgi-bin/ta/tax-pr.cgi"
+CACHE = ROOT / "data" / "florence_cards_cache.jsonl"
+# Sources whose parcel id comes from the county's own roll, so the card is that row's parcel
+# even when the card's billing name has changed since.
+COUNTY_ROLL_SOURCES = {"counties_sc.florence_delinquent_tax", "counties_sc.sc_heir_estate_parcel_cache"}
+FILL = ("living_sqft", "year_built", "bedrooms", "bathrooms", "market_value")
+BUILDING = ("living_sqft", "year_built", "bedrooms", "bathrooms")
 
 
-def _save_checkpoint(keys: set[str]) -> None:
-    _CHECKPOINT.parent.mkdir(parents=True, exist_ok=True)
-    _CHECKPOINT.write_text(json.dumps(sorted(keys)))
+class _Parcel:
+    def __init__(self, pid):
+        self.parcel_id = pid
 
 
-def _this_rounds_targets(board: list, keys: list, county_share: int) -> set[str]:
-    """The exact dedupe_keys enrich_assessor_card() is about to attempt THIS call -- same
-    eligibility + ranking it uses internally (imported directly, never redriven), so this can
-    never silently drift from the real selection. Computed BEFORE the call so a tried-and-
-    failed row still gets checkpointed (the module itself leaves no trace of a failure)."""
-    adapters = _adapters()
-    grades = _eligible_grades()
-    ranked = sorted(
-        ((li, k) for li, k in zip(board, keys) if _is_card_eligible(li, grades, adapters, False)),
-        key=lambda pair: _rank_key(pair[0]), reverse=True,
-    )
-    return {k for _, k in ranked[:county_share] if k is not None}
+def key_of(pid) -> str | None:
+    k = F.mbp(_Parcel(pid))
+    return "-".join(k) if k else None
 
 
-def _dedupe_key(li) -> Optional[str]:
-    try:
-        return li.dedupe_key()
-    except Exception:  # noqa: BLE001 - a row too malformed to key is simply skipped
-        return None
+def rows():
+    con = ro()
+    out = con.execute("select id,dedupe_key,parcel_id,doc from listings where state='SC' and "
+                      "county in ('Florence','Florence County') order by id").fetchall()
+    con.close()
+    return [(i, k, p, json.loads(d)) for i, k, p, d in out]
 
 
-def _snapshot(li: Listing) -> dict:
-    s = {k: getattr(li, k, None) for k in _WATCH_TOP_KEYS}
-    raw = li.raw if isinstance(li.raw, dict) else {}
-    s["_raw_card"] = raw.get(_RAW_KEY)
-    return s
+def missing(doc) -> bool:
+    raw = doc.get("raw") or {}
+    return (not raw.get("assessor_card") or not doc.get("market_value")
+            or not doc.get("living_sqft") or not doc.get("year_built"))
+
+
+def _tier(doc) -> int:
+    raw = doc.get("raw") or {}
+    t = str((raw.get("distress_stack") or {}).get("tier") or "").upper()
+    return {"HOT": 0, "WARM": 1}.get(t, 2)
+
+
+def load_cache() -> dict:
+    out = {}
+    if CACHE.exists():
+        for line in CACHE.read_text().splitlines():
+            try:
+                e = json.loads(line)
+                out[e["mbp"]] = e
+            except (ValueError, KeyError):
+                continue
+    return out
+
+
+def parse(html: str, mbp: str) -> dict:
+    """Card page -> cache entry. The card header must name the parcel that was asked for."""
+    text = re.sub(r"<[^>]*>", "", html or "").replace("&nbsp;", " ")
+    if f"MBP: {mbp}" not in text:
+        return {"mbp": mbp, "status": "no_card"}
+    res = F.parse_card(html)
+    if not res:
+        return {"mbp": mbp, "status": "nothing_to_fill"}
+    name = None
+    block = re.search(r"BILLING NAME/ADDRESS ===[^\n]*\n([^\n]*)", text)
+    if block:
+        name = block.group(1)[70:].strip() or None
+    e = {"mbp": mbp, "status": "card", "owner": name,
+         "residential": "Total Living Area:" in text,
+         "sales": [s.as_dict() for s in res.sales[:8]], "sale_price": res.best_sale_price()}
+    e.update({k: getattr(res, k) for k in FILL})
+    return e
+
+
+def fetch(args) -> None:
+    cache = load_cache()
+    want = {}
+    for _, _, pid, doc in sorted(rows(), key=lambda r: (_tier(r[3]), r[0])):
+        k = key_of(pid)
+        if k and k not in cache and missing(doc):
+            want.setdefault(k, None)
+    todo = list(want)[: args.limit or None]
+    print(f"{len(want):,} parcels not yet cached; fetching {len(todo):,}", flush=True)
+    CACHE.parent.mkdir(parents=True, exist_ok=True)
+    counts, fails, start = Counter(), 0, time.monotonic()
+    with httpx.Client(timeout=30.0, headers=F._UA) as c, CACHE.open("a") as out:
+        for n, k in enumerate(todo, 1):
+            if args.max_seconds and time.monotonic() - start > args.max_seconds:
+                print("time budget reached")
+                break
+            m, b, p = k.split("-")
+            try:
+                r = c.get(URL, params={"step": "2", "map": m, "block": b, "parcel": p})
+            except (httpx.TransportError, httpx.TimeoutException) as exc:
+                fails += 1
+                counts["connection failure"] += 1
+                if fails >= 3:
+                    print(f"stopped: 3 connection failures in a row ({type(exc).__name__})")
+                    break
+                time.sleep(args.delay * 5)
+                continue
+            if r.status_code in (403, 429, 503):
+                print(f"stopped: the county answered {r.status_code}")
+                break
+            if r.status_code != 200 or "Property Card Record for MBP" not in r.text \
+                    and "No Property Info Found" not in r.text:
+                fails += 1
+                counts[f"unexpected answer {r.status_code}"] += 1
+                if fails >= 3:
+                    print("stopped: 3 unexpected answers in a row")
+                    break
+            else:
+                fails = 0
+                e = parse(r.text, k)
+                e["fetched"] = date.today().isoformat()
+                out.write(json.dumps(e) + "\n")
+                out.flush()
+                counts[e["status"]] += 1
+            if n % 100 == 0:
+                print(f"  {n:,}/{len(todo):,} {dict(counts)}", flush=True)
+            time.sleep(args.delay)
+    print("fetch:", dict(counts))
+
+
+def build() -> tuple[dict, Counter]:
+    cache, plan, counts = load_cache(), {}, Counter()
+    for rid, dkey, pid, doc in rows():
+        counts["rows"] += 1
+        k = key_of(pid)
+        if not k:
+            counts["held: no usable parcel id"] += 1
+            continue
+        e = cache.get(k)
+        if not e:
+            counts["not fetched yet" if missing(doc) else "nothing missing"] += 1
+            continue
+        if e["status"] != "card":
+            counts[f"county: {e['status']}"] += 1
+            continue
+        owner, agrees = doc.get("owner_name"), None
+        if owner and e.get("owner"):
+            agrees = bool(_owners_agree(owner, e["owner"]))
+        if agrees is False and doc.get("source") not in COUNTY_ROLL_SOURCES:
+            counts["held: card owner differs, parcel id not from the county roll"] += 1
+            continue
+        land = doc.get("property_kind") == "land"
+        setf = {}
+        for f in FILL:
+            v = e.get(f)
+            if not v:
+                continue
+            if f in BUILDING and land:
+                counts["held: building field on a land row"] += 1
+                continue
+            if f == "living_sqft":
+                if not e.get("residential"):
+                    counts["held: commercial building area is not living area"] += 1
+                    continue
+                if doc.get(f) and not doc.get("living_sqft_estimated"):
+                    continue
+                setf["living_sqft_estimated"] = False
+            elif doc.get(f):
+                continue
+            setf[f] = v
+        raw_add = {}
+        if not (doc.get("raw") or {}).get("assessor_card"):
+            m, b, p = k.split("-")
+            card = {"source_url": f"{URL}?step=2&map={m}&block={b}&parcel={p}", "as_of": e["fetched"]}
+            if e.get("sales"):
+                card["sales"] = e["sales"]
+            if e.get("sale_price"):
+                card["sale_price"] = e["sale_price"]
+            if agrees is not None:
+                card["owner_matches_card"] = agrees
+            raw_add["assessor_card"] = card
+        if not setf and not raw_add:
+            counts["nothing missing"] += 1
+            continue
+        for f in setf:
+            if f != "living_sqft_estimated":
+                counts[f"fill {f}"] += 1
+        if raw_add.get("assessor_card", {}).get("sales"):
+            counts["fill sales history"] += 1
+        if raw_add.get("assessor_card", {}).get("sale_price"):
+            counts["fill arms-length sale price"] += 1
+        if agrees is False:
+            counts["written, card owner differs (county roll parcel id)"] += 1
+        plan[rid] = {"key": dkey, "set": setf, "raw": raw_add,
+                     "old": {f: doc.get(f) for f in setf}}
+    return plan, counts
+
+
+def apply(plan, undo_path) -> None:
+    from foreclosure_scraper.web_artifact import board_lock, patch_rows_by_id
+    undo_path.parent.mkdir(parents=True, exist_ok=True)
+    with board_lock(str(ROOT), owner=NAME, wait=2400, poll=10):
+        # rebuilt under the lock, so "old" is what is on the row right now
+        plan, _ = build()
+        with open(undo_path, "x") as u:
+            for lid, p in plan.items():
+                u.write(json.dumps({"id": lid, "key": p["key"], "set": p["set"], "old": p["old"],
+                                    "raw_added": sorted(p["raw"])}) + "\n")
+        patches = {i: {"_expect_key": p["key"], **p["set"], "raw": p["raw"]} for i, p in plan.items()}
+        print(patch_rows_by_id(patches, {"notes": NAME}, str(ROOT / "docs")))
+
+
+def undo_patches(entries, current) -> dict:
+    """Reverse only what is still as this script left it. current: {id: (dedupe_key, doc)}."""
+    from foreclosure_scraper import board_db
+    patches = {}
+    for e in entries:
+        now = current.get(e["id"])
+        if not now or now[0] != e["key"]:
+            continue
+        doc = now[1]
+        p = {f: e["old"].get(f) for f, v in e["set"].items() if doc.get(f) == v}
+        raw = {k: board_db.DELETE_RAW_FIELD for k in e["raw_added"] if k in (doc.get("raw") or {})}
+        if p or raw:
+            patches[e["id"]] = {"_expect_key": e["key"], **p, "raw": raw}
+    return patches
+
+
+def undo(path) -> None:
+    from foreclosure_scraper.web_artifact import board_lock, patch_rows_by_id
+    entries = [json.loads(line) for line in open(path)]
+    with board_lock(str(ROOT), owner=NAME + "_undo", wait=2400, poll=10):
+        current = {i: (k, d) for i, k, _, d in rows()}
+        print(patch_rows_by_id(undo_patches(entries, current), {"notes": NAME + " undo"},
+                               str(ROOT / "docs")))
 
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--dry-run", action="store_true")
-    ap.add_argument("--rounds", type=int, default=1,
-                     help="how many times to call enrich_assessor_card() in this invocation "
-                          "(each round is its own ASSESSOR_CARD_MAX-capped pass over the "
-                          "still-eligible rows; re-invoke the whole script across sessions to "
-                          "keep grinding through the backlog)")
+    ap.add_argument("--fetch", action="store_true")
+    ap.add_argument("--limit", type=int, default=0, help="most new parcels to fetch (0 = all)")
+    ap.add_argument("--delay", type=float, default=1.5)
+    ap.add_argument("--max-seconds", type=float, default=0)
+    ap.add_argument("--apply", action="store_true")
+    ap.add_argument("--undo", metavar="FILE")
     args = ap.parse_args()
-
-    docs = REPO / "docs"
-
-    # BOARD I/O only happens at the final write below (patch_existing_rows()) -- same
-    # narrowing rationale as backfill_mecklenburg_tax.py's own 2026-11-11 comment: everything
-    # from here through the patches diff touches only in-memory Listing objects built by the
-    # streamed read, never the board file, so none of it needs board_lock() held.
-    board: list[Listing] = []
-    keys: list[Optional[str]] = []
-    before: list[dict] = []
-    for rec in iter_board_rows(docs / "listings.json.gz"):
-        if (rec.get("state") or "").strip().upper() != "SC":
-            continue
-        if (rec.get("county") or "").strip() != "Florence":
-            continue
-        li = Listing.model_construct(**{k: rec.get(k) for k in _LIGHT_FIELDS})
-        board.append(li)
-        keys.append(_dedupe_key(li))
-        before.append(_snapshot(li))
-
-    print(f"Florence/SC rows on board: {len(board):,}")
-
-    # Same collision guard backfill_mecklenburg_tax.py applies BEFORE spending fetch budget,
-    # not just at the write stage -- a dedupe_key shared with a sibling row (multi-unit/
-    # multi-parcel cases) can never be safely patched, so there is no point burning a live
-    # fetch on one.
-    key_counts: dict[str, int] = {}
-    for k in keys:
-        if k is not None:
-            key_counts[k] = key_counts.get(k, 0) + 1
-    board_f, keys_f, before_f = [], [], []
-    skipped_collision = 0
-    for li, k, b4 in zip(board, keys, before):
-        if k is not None and key_counts.get(k, 0) > 1:
-            skipped_collision += 1
-            continue
-        board_f.append(li)
-        keys_f.append(k)
-        before_f.append(b4)
-    if skipped_collision:
-        print(f"  skipped {skipped_collision:,} rows up front: dedupe_key shared with a "
-              f"sibling row on this board")
-    board, keys, before = board_f, keys_f, before_f
-
-    # CHECKPOINT: exclude rows this script has already put in front of enrich_assessor_card()
-    # on a PRIOR invocation, tried or not -- otherwise the module's own stable ranking just
-    # re-selects the exact same top-`county_share` rows forever (see module docstring above).
-    tried = _load_checkpoint()
-    if tried:
-        board_u, keys_u, before_u = [], [], []
-        skipped_tried = 0
-        for li, k, b4 in zip(board, keys, before):
-            if k is not None and k in tried:
-                skipped_tried += 1
-                continue
-            board_u.append(li)
-            keys_u.append(k)
-            before_u.append(b4)
-        print(f"  skipping {skipped_tried:,} rows already targeted by a prior invocation "
-              f"({len(tried):,} total checkpointed)")
-        board, keys, before = board_u, keys_u, before_u
-
-    county_share = int(os.environ.get("ASSESSOR_CARD_COUNTY_MAX", "100"))
-    total_stats: dict = {}
-    total_applied = 0
-    total_lost = 0
-    for rnd in range(args.rounds):
-        targets = _this_rounds_targets(board, keys, county_share)
-        stats = enrich_assessor_card(board)
-        print(f"  round {rnd + 1}/{args.rounds}: {stats}")
-        for k, v in (stats or {}).items():
-            if isinstance(v, (int, float)):
-                total_stats[k] = total_stats.get(k, 0) + v
-        if targets:
-            tried |= targets
-            _save_checkpoint(tried)
-            print(f"  checkpointed {len(targets):,} targeted rows "
-                  f"({len(tried):,} total checkpointed now)")
-
-        patches: dict[str, dict] = {}
-        collisions = 0
-        for li, key, b4 in zip(board, keys, before):
-            after = _snapshot(li)
-            if after == b4:
-                continue
-            if key is None:
-                continue
-            if key_counts.get(key, 0) > 1:
-                collisions += 1
-                continue
-            field_patch: dict = {}
-            for k in _WATCH_TOP_KEYS:
-                if after[k] != b4[k] and after[k] is not None:
-                    field_patch[k] = after[k]
-            if after["_raw_card"] != b4["_raw_card"] and after["_raw_card"] is not None:
-                field_patch["raw"] = {_RAW_KEY: after["_raw_card"]}
-            if field_patch:
-                patches[key] = field_patch
-
-        print(f"  round {rnd + 1} patches staged: {len(patches):,} "
-              f"(dropped as dedupe_key collisions: {collisions:,})")
-
-        if patches and not args.dry_run:
-            try:
-                with board_lock(owner="backfill_florence_assessor_card", wait=3600):
-                    result = patch_existing_rows(patches, {"source": "backfill_florence_assessor_card"})
-                print(f"  round {rnd + 1} write result: {result}")
-                total_applied += len(patches)
-            except BoardLockBusy as exc:
-                print(f"  round {rnd + 1}: board lock busy, this round's patches lost: {exc}")
-                total_lost += len(patches)
-        elif patches:
-            print(f"  round {rnd + 1}: --dry-run, not writing {len(patches):,} patches")
-
-    print(f"Totals across {args.rounds} round(s): {total_stats}")
-    print(f"total patches applied: {total_applied:,}, lost to lock contention: {total_lost:,}")
+    if args.undo:
+        undo(args.undo)
+        return 0
+    if args.fetch:
+        fetch(args)
+    plan, counts = build()
+    for k, v in sorted(counts.items()):
+        print(f"{v:>8,}  {k}")
+    print(f"{len(plan):,} rows would be written")
+    (ROOT / "data" / f"{NAME}_plan.json").write_text(json.dumps(plan))
+    if args.apply:
+        path = ROOT / "data" / "undo" / f"{NAME}_{datetime.now():%Y%m%dT%H%M%S}.jsonl"
+        apply(plan, path)
+        print("undo file:", path)
+    else:
+        print("dry run: board not written")
     return 0
 
 
