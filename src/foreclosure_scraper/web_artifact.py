@@ -2480,6 +2480,8 @@ RAW_KEEP = {
     "docket_last_event_date": "*",    # F8: last docket event; NOT a sale date
     "sale_date_source": "*",          # F8: set to "docket_last_event" when sale_date is only a docket stand-in
     "court_sale_status": "*",         # confirmed / sold_unconfirmed / sale_noticed / judgment
+    "foreclosure_stage": "*",         # sale_stage.py: one dated stage, suit kind, pre-foreclosure label
+    "sale_followup": "*",             # sale_stage.py: sale near / passed sale to re-check
     "sold_confirmed": "*",            # court-confirmed sale → already sold, filter off active board
     "owner_mailing": "*",             # #0 contactability: owner name + mailing addr + absentee/out-of-state flags
     "parcel_record_owner": "*",       # 2026-12-22: the parcel record's OWN owner+mailing, kept separate from
@@ -3565,6 +3567,8 @@ _SLIM_TOP = (
 # client call sites test the block for existence rather than reading it
 # (raw.upset_bid, raw.bankruptcy). "*" keeps the block whole — see rule 3.
 _SLIM_RAW: dict[str, str | tuple[str, ...]] = {
+    "foreclosure_stage": "*",
+    "sale_followup": "*",
     "grade": "*",
     "calc": "*",
     # data_quality.summary is 5.7 MB of prose and reads like an obvious cut. It

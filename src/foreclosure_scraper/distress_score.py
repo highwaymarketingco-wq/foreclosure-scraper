@@ -66,6 +66,7 @@ from .models import Listing
 from .name_normalize import caption_case_agrees, party_middle_verdict
 from .enrichment_equity import (
     equity_is_evidenced, is_countable_debt, valuation_ran_without_arv, debt_is_tax_balance)
+from .sale_stage import estimated_sale_date
 from .signal_freshness import (
     bankruptcy_lapsed, code_enforcement_open, has_real_probate, incarceration_active, to_date,
     incarceration_held_reason, owner_names_a_death,
@@ -2778,6 +2779,16 @@ def is_gov_lien(li: Listing) -> bool:
     return str(li.source or "") in REGISTRY_LIEN_SOURCES or any(raw.get(k) for k in _GOV_LIEN_BLOCKS)
 
 
+def _dated_sale_days(li: Listing, today: date) -> Optional[int]:
+    """Days to this row's own sale date, for the sale_near label only (never rank). None for no
+    sale date, our own estimate, or a sale the verification ledger says is off or not this one."""
+    r = li.raw if isinstance(li.raw, dict) else {}
+    sd = _sale_date_of(li, r)
+    if sd is None or estimated_sale_date(r, sd) or "foreclosure_sale" in suppressed_scorer_signals(r, today):
+        return None
+    return (sd - today).days
+
+
 def _labels_and_cautions(active: list, names: set, life_estate: bool, today: date) -> tuple[list, list]:
     """Words shown on the row. They never change rank."""
     from .call_ready import owner_kind
@@ -3138,6 +3149,10 @@ def _score_group(active: list[Listing], prior_prices: dict, today: date,
     if cautions:
         ds["cautions"] = cautions
     near = [d for k, d, _l in events if k in _SALE_NEAR_KINDS and 0 <= d <= SALE_NEAR_DAYS]
+    # also any row with its own dated sale, scored or not (a lis pendens row carrying an auction
+    # date, a sale whose signal was held). A sale its county or firm list dropped is not flagged.
+    near += [d for d in (_dated_sale_days(li, today) for li in active)
+             if d is not None and 0 <= d <= SALE_NEAR_DAYS]
     if near:
         ds["sale_near"] = {"days": min(near), "sale_date": (today + timedelta(days=min(near))).isoformat()}
     # Shown on the row (the dashboard reads distress_stack): how many completed late years the
