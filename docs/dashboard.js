@@ -5470,7 +5470,7 @@ function renderDetail(l, detailState) {
           <div class="lbl">Est. Rehab</div>
           <div>
             <div class="val">${fmtMoney(c.rehab_expected)}</div>
-            <div class="calc-range">tier: <b>${c.rehab_tier || "—"}</b> · range: <b>${fmtMoney(c.rehab_low)}</b> – <b>${fmtMoney(c.rehab_high)}</b></div>
+            <div class="calc-range">${String(c.rehab_basis || "").startsWith("assumed") ? "<b>ASSUMED</b> (no condition observed) · " : ""}tier: <b>${c.rehab_tier || "—"}</b> · range: <b>${fmtMoney(c.rehab_low)}</b> – <b>${fmtMoney(c.rehab_high)}</b></div>
             ${
               // calc.rehab_with_contingency: written on 3,455 leads, read by
               // nobody. It is the rehab the engine actually expects someone to
@@ -5820,7 +5820,7 @@ function renderDetail(l, detailState) {
             <td>${c.sold_date ? c.sold_date.slice(0,10) : "—"}</td>
             <td>${c.living_sqft ? Number(c.living_sqft).toLocaleString() : "—"}</td>
             <td>${c.beds ?? "—"}/${c.baths ?? "—"}</td>
-            <td>${c.condition_tier ? `${c.condition_tier}${c.vision_confidence ? ' (' + c.vision_confidence + ')' : ''}` : "—"}</td>
+            <td>${c.condition_tier && c.condition_source ? `${c.condition_tier}${c.vision_confidence ? ' (' + c.vision_confidence + ')' : ''}` : "—"}</td>
             <td>${c.primary_photo_url ? `<a href="${c.primary_photo_url}" target="_blank" rel="noopener">📷${c.photo_count > 1 ? ' ×' + c.photo_count : ''}</a>` : "—"}</td>
           </tr>
         `).join("")}
@@ -5949,7 +5949,8 @@ function renderDetail(l, detailState) {
   // ----- Quick badges (TOP of detail panel, no scroll) -----
   // Condition tier + flags + flood + critical signals all visible immediately
   const flags = (l.raw && l.raw.flags) || [];
-  const condTier = (l.raw && l.raw.condition_tier) || null;
+  // A condition with no source is not a fact: show nothing (unknown).
+  const condTier = (l.raw && l.raw.condition_source && l.raw.condition_tier) || null;
   const flood = (l.raw && l.raw.flood) || {};
   const calc = (l.raw && l.raw.calc) || {};
   const grade = (l.raw && l.raw.grade) || {};

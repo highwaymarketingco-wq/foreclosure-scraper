@@ -142,7 +142,7 @@ _SCOPED_RAW_KEYS = (
     "code_enforcement",                                                 # meck_code_enforcement
     "comps", "comps_note", "comps_geo_warning", "comp_median_ppsf",     # comps
     "rent_comps", "rent_median_ppsf", "estimated_monthly_rent",
-    "condition_tier", "market_velocity",
+    "condition_tier", "condition_source", "market_velocity",
 )
 
 

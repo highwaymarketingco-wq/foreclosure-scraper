@@ -75,6 +75,7 @@ from collections import defaultdict
 
 import structlog
 
+from .condition_evidence import trusted_condition
 from .dedupe import _canon_street
 from .distress_score import retract_equity_rank
 from .enrichment_equity import withhold_equity
@@ -207,10 +208,8 @@ def _anchor_100pct(li, raw: dict) -> float | None:
 
 
 def _condition_tier(raw: dict) -> str | None:
-    """Photo/CAMA condition tier, Vision-grounded first (mirrors valuation/calc.py)."""
-    vt = (raw.get("vision") or {}).get("condition_tier") if isinstance(raw.get("vision"), dict) else None
-    return vt or raw.get("condition_tier")
-
+    """The sourced condition only; an unsourced tier cannot contradict a rehab figure."""
+    return trusted_condition(raw)[0]
 
 def _has_surfaced_last_sale(raw: dict) -> bool:
     """True if the surfaced raw['last_sale'] holds anything real."""

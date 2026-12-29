@@ -56,6 +56,7 @@ from typing import Optional
 
 import structlog
 
+from .condition_evidence import trusted_condition
 from .models import Listing, ListingType, PropertyKind
 from .state_law import SALE_GRACE_DAYS, SC_TAX_REDEMPTION_DAYS
 
@@ -386,8 +387,8 @@ def _comp_dict(comp: Listing, score: float) -> dict:
         # Condition + visual evidence — Vision only fires when photos
         # were sourced (HomeHarvest by address) AND ANTHROPIC_API_KEY
         # was set during enrichment.
-        "condition_tier": raw.get("condition_tier"),
-        "condition_source": raw.get("condition_source"),
+        "condition_tier": trusted_condition(raw)[0],
+        "condition_source": trusted_condition(raw)[1],
         "vision_confidence": vision.get("confidence"),
         "vision_summary": (vision.get("summary") or "")[:300] or None,
         "primary_photo_url": primary_photo,

@@ -23,7 +23,7 @@ def test_long_tenure_proxy_drives_fix_flip():
     # WHOLESALE was retired (commit 0cff20d). Long tenure still stands in for equity,
     # so a rough-condition residential lead with no computed equity % should now fit
     # FIX_FLIP via the tenure proxy — and must NOT carry the retired WHOLESALE tag.
-    li=_li(); li.raw={"condition_tier":"gut","distress_stack":{"tier":"WARM","signals":["auction"]},"tenure":{"long_tenure":True}}
+    li=_li(); li.raw={"condition_tier":"gut","condition_source":"cama","distress_stack":{"tier":"WARM","signals":["auction"]},"tenure":{"long_tenure":True}}
     enrich_strategy_fit([li])
     tags=li.raw["strategy_fit"]["tags"]
     assert "FIX_FLIP" in tags
