@@ -78,6 +78,23 @@ def off(a, b, pct: float = 0.05) -> bool:
     return bool(num(a) and num(b)) and abs(num(a) - num(b)) / num(b) > pct
 
 
+def corrupt_bill(raw: dict) -> bool:
+    """A county tax-feed year whose amount due on ONE bill is far above what that bill was for
+    (more than 10% a year plus $75): the feed's figure is broken, so nothing is copied from it."""
+    this_year = date.today().year
+    for block in raw.values():
+        if not isinstance(block, dict):
+            continue
+        for y in block.get("years_detail") or ():
+            if not isinstance(y, dict) or len(y.get("bills") or ()) != 1:
+                continue
+            due, billed = num(y.get("amount_due")), num(y.get("original_due"))
+            age = max(this_year - int(num(y.get("year")) or this_year), 1)
+            if billed > 0 and due > billed * (1 + 0.10 * age) + 75:
+                return True
+    return False
+
+
 def fix_owed(row: dict, raw: dict) -> str:
     ao = raw.get("amount_owed")
     if not isinstance(ao, dict) or ao.get("source") not in ("judgment", "tax_owed"):
@@ -87,6 +104,8 @@ def fix_owed(row: dict, raw: dict) -> str:
     if ao["source"] == "judgment" and not ("nc_heir_estate" in str(row.get("source"))
                                            or is_standing_tax_roll_row(row)):
         return ""          # a judgment figure from another source may be a real lien
+    if corrupt_bill(raw):
+        return ""          # left for a person
     owed = raw.get("tax_owed") if isinstance(raw.get("tax_owed"), dict) else {}
     check = next((r for r in records_of(raw) if r.get("signal") == "tax_lien"), None)
     paid = bool(check and check.get("verdict") in ("stale", "refuted") and not bill_not_late(check))
