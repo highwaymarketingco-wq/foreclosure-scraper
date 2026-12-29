@@ -1767,6 +1767,47 @@ def _norm_id(v) -> str:
     return re.sub(r"[^0-9a-z]", "", s.lower())
 
 
+# --- junk parcel ids (2026-12-28) ------------------------------------------------------------
+# NC OneMap writes the county's FIPS code ("37013", "370130000000000", "370959999999999") into
+# parno for a polygon that has no parcel number, and several layers use runs of 0 or 9. Indexed
+# as ids they put hundreds (one county: half the cache) of unrelated parcels under one key.
+_ZERO_NINE_RE = re.compile(r"^(0+|9{5,})$")
+_NC_FIPS_JUNK_RE = re.compile(r"^37(0\d\d|1\d\d)(0*|9*)$")
+_DOMINANT_MIN_ROWS = 200
+_DOMINANT_SHARE = 0.05
+
+
+def is_placeholder_id(v, *, nc_fips: bool = True) -> bool:
+    """True for a value that names no parcel: blank, all zeros, five or more nines, or (nc_fips)
+    an NC FIPS county code padded with zeros or nines. Pass nc_fips=False for a county's own
+    layer, whose 5 digit internal ids can legitimately equal a FIPS code."""
+    n = _norm_id(v)
+    if not n or _ZERO_NINE_RE.match(n):
+        return True
+    return bool(nc_fips and _NC_FIPS_JUNK_RE.match(n))
+
+
+def junk_id_cache_reason(rows, *, nc_fips: bool = True) -> Optional[str]:
+    """Why a set of cache rows (id first) must not replace a cache, or None when it may."""
+    counts: dict[str, int] = {}
+    total = 0
+    for row in rows:
+        counts[row[0]] = counts.get(row[0], 0) + 1
+        total += 1
+    bad = sum(n for k, n in counts.items() if is_placeholder_id(k, nc_fips=nc_fips))
+    if bad:
+        return f"{bad} rows under a placeholder parcel id"
+    if counts:
+        top = max(counts.values())
+        if top >= _DOMINANT_MIN_ROWS and top / total >= _DOMINANT_SHARE:
+            return f"one parcel id on {top} of {total} rows"
+    return None
+
+
+def _uses_onemap(cfg: dict | None) -> bool:
+    return bool(cfg) and cfg.get("url") == NC_ONEMAP_URL
+
+
 def _id_variants(v) -> set[str]:
     """Every normalized form a parcel id might appear as, so a 15-digit board PIN
     matches a 10-digit layer PIN and vice-versa (the padded/bare split from dedupe.py)."""
@@ -2269,6 +2310,7 @@ async def refresh_county(county: str, state: str | None = None) -> dict:
     recs = []
     addr_i = _COLS.index("address")
     overlay_filled = 0
+    nc_fips = _uses_onemap(cfg)
     for r in rows:
         # key -> the first id_field whose _id_variants produced it, so a later ambiguity
         # check can report which source field each colliding id actually came from
@@ -2276,6 +2318,8 @@ async def refresh_county(county: str, state: str | None = None) -> dict:
         # auditability gap _build_result's matched_field fix closed for owner_mailing).
         key_field: dict[str, str] = {}
         for f in cfg["id_fields"]:
+            if is_placeholder_id(r.get(f), nc_fips=nc_fips):
+                continue            # the parcel stays findable under its real ids
             for k in _id_variants(r.get(f)):
                 key_field.setdefault(k, f)
         keys = set(key_field)
@@ -2289,6 +2333,12 @@ async def refresh_county(county: str, state: str | None = None) -> dict:
                 overlay_filled += 1
         vals = tuple(vals)
         recs.extend((k, *vals, key_field[k]) for k in keys)   # index the parcel under each id variant
+    junk = junk_id_cache_reason(recs, nc_fips=nc_fips) or (None if recs else "no usable parcel id")
+    if junk:
+        con.close()
+        tmp.unlink()
+        return {"county": county, "ok": False, "downloaded": len(rows), "expected": exp,
+                "error": f"junk parcel ids ({junk}), cache NOT replaced"}
     con.executemany("INSERT INTO parcels VALUES(" + ",".join("?" * (2 + len(_COLS))) + ")", recs)
     con.execute("CREATE INDEX idx_id ON parcels(id)")
     con.commit(); con.close()
@@ -2463,8 +2513,9 @@ def lookup_with_tier(county: str, parcel_id: str,
         p = _db_path(county, state)
     except ValueError:
         return None, None   # dual-state name, caller had no state — refuse to guess
-    if not (parcel_id or "").strip():
-        return None, None
+    if not str(parcel_id or "").strip() or is_placeholder_id(
+            parcel_id, nc_fips=_uses_onemap(resolve_layer_cfg(county, state))):
+        return None, None   # the caches built before the guard still hold junk ids
     r = roll_db_path(county, state)
     main_hit, tier = (None, None)
     if p.exists():
