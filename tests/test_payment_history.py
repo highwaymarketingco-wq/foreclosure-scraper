@@ -97,3 +97,39 @@ def test_scrub_script_plans_patch_and_undo_reading_only(tmp_path):
     assert patches[1]["raw"]["payment_history"]["taxing_units"]
     assert undo[0]["before"]["avalon_wildfire"] == _block()
     assert n["rows with payer names to remove"] == 1
+
+
+def test_list_shaped_and_nested_blocks_are_scrubbed_and_kept(tmp_path, monkeypatch):
+    monkeypatch.setenv("PAYMENT_HISTORY_DIR", str(tmp_path))
+    second = {**_block(), "parcel": "2", "payments": [{"date": "2024-01-01", "amount": 1.0,
+                                                       "payer": "OTHERPAYER ZED"}],
+              "last_payment_payer": None}
+    raw = {"avalon_wildfire_recovered": [_block(), second],
+           "merged_records": [{"blocks": {"x": {"owner": OWNER, "paid_by": "NESTEDPAYER ZED"}}}]}
+    assert ph.has_payer_names(raw)
+    out = ph.scrub_payer_names(raw)
+    assert not ph.has_payer_names(out) and "ZED" not in json.dumps(out)
+    assert PAYER in json.dumps(raw)                       # the input is not edited
+    a, b = out["avalon_wildfire_recovered"]
+    assert a["last_payment_payer_vs_owner"] == "same" and b["payments"][0]["amount"] == 1.0
+    assert a["payments"][0]["payer_vs_owner"] == "different"
+    assert out["merged_records"][0]["blocks"]["x"]["payer_vs_owner"] == "different"
+    kept = (tmp_path / "avalon_wildfire_recovered.jsonl").read_text().splitlines()
+    assert [json.loads(line)["parcel"] for line in kept] == ["1", "2"]
+    assert PAYER in kept[0] and "OTHERPAYER ZED" in kept[1]
+    assert "NESTEDPAYER ZED" in (tmp_path / "merged_records.jsonl").read_text()
+
+
+def test_scrub_script_patches_a_list_shaped_block(tmp_path):
+    db = tmp_path / "b.db"
+    c = sqlite3.connect(db)
+    c.execute("CREATE TABLE listings (id INTEGER PRIMARY KEY, dedupe_key TEXT, doc TEXT)")
+    c.execute("INSERT INTO listings VALUES (1,'k1',?)",
+              (json.dumps({"raw": {"avalon_wildfire_recovered": [_block()]}}),))
+    c.commit()
+    c.close()
+    patches, undo, n = scrub.plan_rows(db)
+    assert n["rows with payer names to remove"] == 1
+    assert PAYER not in json.dumps(patches)
+    assert not ph.has_payer_names(patches[1]["raw"])
+    assert undo[0]["before"]["avalon_wildfire_recovered"] == [_block()]

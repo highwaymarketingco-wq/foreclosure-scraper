@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Take payer names out of board rows already written, and build raw['payment_history'] for them.
 
-Rows from the NC Wildfire tax blocks (payment_history.PAYER_BLOCKS) stored the payer's name in
-raw, which is published. This replaces each name with a category against the owner, keeps the
+Rows from the NC Wildfire tax blocks (payment_history.PAYER_BLOCKS, some list-shaped) stored the
+payer's name in raw, which is published. This replaces each name with a category against the owner, keeps the
 names in the private store, and adds the publishable payment series and taxing units.
 
     python scripts/scrub_payer_names_board.py                     # dry run, read only
@@ -53,17 +53,21 @@ def history_of(raw: dict) -> dict | None:
 def plan_rows(db: Path) -> tuple[dict, list, Counter]:
     """({id: patch}, [undo records], counts). Reads `db` read only, one row at a time."""
     conn = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
-    where = " OR ".join("doc LIKE ?" for _ in ph.PAYER_BLOCKS)
+    # every row that may hold a name (any block, any depth) or has a block to build history from
+    terms = [f'%"{k}"%' for k in dict.fromkeys((*ph.PAYER_BLOCKS, *ph.PAYER_NAME_KEYS))]
+    where = " OR ".join("doc LIKE ?" for _ in terms)
     patches, undo, n = {}, [], Counter()
     try:
         for lid, key, doc in conn.execute(f"SELECT id, dedupe_key, doc FROM listings WHERE {where}",
-                                          [f'%"{k}"%' for k in ph.PAYER_BLOCKS]):
+                                          terms):
             raw = (json.loads(doc).get("raw") or {})
-            n["rows with a payer block"] += 1
+            n["rows read"] += 1
             patch: dict = {}
             if ph.has_payer_names(raw):
                 scrubbed = ph.scrub_payer_names(raw, store=False)
-                patch.update({k: scrubbed[k] for k in ph.PAYER_BLOCKS if scrubbed.get(k) != raw.get(k)})
+                # a key the scrub removed outright is deleted by the patch
+                patch.update({k: scrubbed.get(k, board_db.DELETE_RAW_FIELD)
+                              for k in {*raw, *scrubbed} if scrubbed.get(k) != raw.get(k)})
                 n["rows with payer names to remove"] += 1
             if not raw.get("payment_history"):
                 hist = history_of(raw)

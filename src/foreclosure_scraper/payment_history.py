@@ -10,8 +10,8 @@ Two destinations, never mixed:
                   <PAYMENT_HISTORY_DIR or repo/data/payment_history>/<source>.jsonl (data/ is
                   git-ignored). Latest line per (source, county, parcel) wins.
 
-scrub_payer_names() takes a raw dict that still carries payer names, moves them to the private
-store and leaves the category. "not_published" means the source showed nothing to us; it is not
+scrub_payer_names() takes a raw dict that still carries payer names (any block, dict or list, any
+depth), moves them to the private store and leaves the category. "not_published" means the source showed nothing to us; it is not
 a finding that there is no plan or no payment.
 """
 from __future__ import annotations
@@ -32,7 +32,7 @@ _PLAN = re.compile(r"(?i)\b(?:payment|installment)\s+(?:plan|agreement|arrangeme
 
 #: keys that hold a payer's name, anywhere in a raw block
 PAYER_NAME_KEYS = ("payer", "paid_by", "payer_name", "last_payment_payer", "PaidBy", "PayerName")
-#: raw blocks known to have carried payer names
+#: raw blocks known to have carried payer names (the scrub itself looks everywhere in raw)
 PAYER_BLOCKS = ("avalon_wildfire", "avalon_wildfire_recovered", "rutherford_wildfire")
 
 _RANK = {"same": 3, "partial": 2, "different": 1}
@@ -187,10 +187,13 @@ def _names_in(v: Any) -> bool:
 
 
 def _strip(v: Any, owner: Optional[str]) -> Any:
+    """`v` with every payer-name key removed, at any depth of dicts and lists. The category is
+    judged against the nearest `owner` above the name."""
     if isinstance(v, list):
         return [_strip(x, owner) for x in v]
     if not isinstance(v, dict):
         return v
+    owner = v.get("owner") or owner
     out, names = {}, []
     for k, x in v.items():
         if k in PAYER_NAME_KEYS:
@@ -204,26 +207,59 @@ def _strip(v: Any, owner: Optional[str]) -> Any:
     return out
 
 
+def _collect(v: Any, source: str, county: Any, parcel: Any, out: dict) -> None:
+    """The rows that are about to lose a payer name, as {(source, county, parcel): [row]}. One
+    entry per parcel, because the latest private line per parcel wins."""
+    if isinstance(v, list):
+        for x in v:
+            _collect(x, source, county, parcel, out)
+        return
+    if not isinstance(v, dict) or not _names_in(v):
+        return
+    county, parcel = v.get("county") or county, v.get("parcel") or parcel
+    pays = v.get("payments") if isinstance(v.get("payments"), list) else []
+    rows = []
+    if _names_in(pays) or v.get("last_payment_payer"):
+        rows = list(pays)                               # the whole series, named or not
+        if v.get("last_payment_payer"):
+            rows.append({"date": v.get("last_payment_date"),
+                         "amount": v.get("last_payment_amount"),
+                         "payer": v.get("last_payment_payer")})
+    if any(v.get(k) for k in PAYER_NAME_KEYS if k != "last_payment_payer"):
+        rows.append({k: x for k, x in v.items() if not isinstance(x, (dict, list))})
+    if rows:
+        out.setdefault((source, county, parcel), []).extend(rows)
+    for k, x in v.items():
+        if not (k == "payments" and rows):
+            _collect(x, k if k in PAYER_BLOCKS else source, county, parcel, out)
+
+
 def has_payer_names(raw: Any) -> bool:
-    return isinstance(raw, dict) and any(_names_in(raw.get(k)) for k in PAYER_BLOCKS)
+    return isinstance(raw, dict) and _names_in(raw)
 
 
 def scrub_payer_names(raw: dict, *, store: bool = True) -> dict:
-    """`raw` with no payer names in PAYER_BLOCKS (a copy when anything changed, else `raw`
-    itself). The removed names go to the private store first."""
+    """`raw` with no payer names anywhere in it, list-shaped and nested blocks included (a copy
+    when anything changed, else `raw` itself). The removed names go to the private store first."""
     if not has_payer_names(raw):
         return raw
     out = dict(raw)
-    for k in PAYER_BLOCKS:
-        blk = raw.get(k)
-        if not _names_in(blk) or not isinstance(blk, dict):
+    for k, v in raw.items():
+        if k in PAYER_NAME_KEYS or not _names_in(v):
             continue
         if store:
-            rows = list(blk.get("payments") or [])
-            if blk.get("last_payment_payer"):
-                rows.append({"date": blk.get("last_payment_date"),
-                             "amount": blk.get("last_payment_amount"),
-                             "payer": blk.get("last_payment_payer")})
-            keep_private(k, blk.get("county"), blk.get("parcel"), rows)
-        out[k] = _strip(blk, blk.get("owner"))
+            kept: dict = {}
+            _collect(v, k, None, None, kept)
+            for (source, county, parcel), rows in kept.items():
+                keep_private(source, county, parcel, rows)
+        out[k] = _strip(v, None)
+    # a payer key sitting directly on raw, with no block around it
+    loose = {k: raw[k] for k in PAYER_NAME_KEYS if k in raw}
+    names = [str(x) for x in loose.values() if x]
+    for k in loose:
+        del out[k]
+    if names:
+        if store:
+            keep_private("raw", None, None, [loose])
+        out["payer_vs_owner"] = payer_category(raw.get("owner"), names)
     return out
