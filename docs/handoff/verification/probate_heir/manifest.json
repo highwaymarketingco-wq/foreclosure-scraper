@@ -8,12 +8,12 @@
   "unconfirmed": 1433,
   "wall": 0
  },
- "generated_at": "2026-12-29T01:41:09Z",
+ "generated_at": "2026-12-29T01:54:07Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-29T01:41:08Z",
+  "at": "2026-12-29T01:54:06Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
@@ -22,19 +22,30 @@
   "requests": {
    "errors": {},
    "requests": {
-    "gis.buncombecounty.org": 3,
+    "gis.buncombecounty.org": 4,
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
     "laurenscountygis.org": 3,
-    "roster:lexingtonsheriffsc.policetocitizen.com": 1,
-    "roster:www.stanlysheriff.us": 1
+    "registerofdeeds.buncombenc.gov": 100,
+    "roster:cc.southernsoftware.com": 2,
+    "roster:forsythsheriffnc.policetocitizen.com": 1,
+    "roster:guilfordcountysheriff.policetocitizen.com": 1,
+    "roster:mecksheriffweb.mecklenburgcountync.gov": 1,
+    "roster:pasquotank-911-nc.zuercherportal.com": 1,
+    "roster:pickens-so-sc.zuercherportal.com": 1,
+    "roster:wakeso.policetocitizen.com": 1
    }
   },
-  "result": {},
-  "seconds": 54,
+  "result": {
+   "checked": 50,
+   "unconfirmed": 50
+  },
+  "seconds": 258,
   "selection": {
    "applies": 2719,
-   "not_due_retry": 1200,
+   "band_5": 50,
+   "due_retry": 50,
+   "not_due_retry": 1150,
    "not_due_ttl": 1519
   },
   "source": null,
@@ -46,10 +57,10 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 3894780,
+   "bytes": 3902430,
    "file": "000.json",
    "rows": 2954,
-   "sha256": "866caec0c73a1f7b4cdc01cca7069052432131079f94ff34e2bc0d719e9f12bb"
+   "sha256": "b478603e820a23091558fb81cf328cbbfc0af111f651b3265807dc9931a2db35"
   }
  ],
  "signal": "probate_heir",
