@@ -143,6 +143,10 @@ does not say whether the owner redeemed or the purchaser took the deed). So:
   * a Sold row of one of the last RECENT_SALE_YEARS eligible levies counts as the delinquent balance
     it is (as in v3) and the verdict carries reason sold_at_tax_sale beside the amounts, the years
     (sold_at_tax_sale_years) and the sale dates (sold_at_tax_sale_on);
+  * a Sold row of a bill that is NOT late yet (the current levy, seen 2026-12) is the sale fact
+    only: it stays in sold_at_tax_sale_years, its amount goes to not_yet_delinquent_due, and it is
+    never a delinquent year or amount; with nothing late owed the answer is unconfirmed, reason
+    sold_at_tax_sale (sc_current_year; VERSION is unchanged so this re-queues nothing);
   * a year with a Sold row is never judged paid or late (the 2025 bill that was paid late in March
     2026 on that same land parcel is not a reason for `stale`), and a recent Sold row stops stale and
     refuted altogether: with nothing else owed the answer is unconfirmed, reason sold_at_tax_sale,
@@ -465,6 +469,7 @@ def assess(mine: list[dict], today: date) -> dict:
     current: dict[int, float] = {}
     sold: list[int] = []
     sold_on: list[str] = []
+    sold_not_late: set[int] = set()
     recent_unpriced: list[int] = []
     for r in mine:
         k, y, amt = _kind(r["status"]), r["year"], r["amount"] or 0.0
@@ -480,7 +485,11 @@ def assess(mine: list[dict], today: date) -> dict:
                 sold_on.append(r["paid_on"].isoformat())
             if y > last_ok - RECENT_SALE_YEARS:
                 if amt > 0:
-                    delinquent[y] = round(delinquent.get(y, 0.0) + amt, 2)
+                    if is_eligible(y, today):
+                        delinquent[y] = round(delinquent.get(y, 0.0) + amt, 2)
+                    else:   # sold, but not a late bill: the sale stays, the year is not counted
+                        current[y] = round(current.get(y, 0.0) + amt, 2)
+                        sold_not_late.add(y)
                 else:
                     recent_unpriced.append(y)
     out.update(latest_levy_year=max(r["year"] for r in mine),
@@ -492,6 +501,8 @@ def assess(mine: list[dict], today: date) -> dict:
         out["sold_at_tax_sale_on"] = sorted(set(sold_on))[-4:]
         out["sold_recent"] = any(y > last_ok - RECENT_SALE_YEARS for y in sold)
         out["_sold_years"] = set(sold)
+    if sold_not_late:
+        out["_sold_not_late"] = sold_not_late
     if recent_unpriced:
         out["sold_unpriced"] = sorted(set(recent_unpriced), reverse=True)
     by_year: dict[int, list[dict]] = {}
@@ -1080,6 +1091,10 @@ async def verify(row: dict, client, *, today: Optional[date] = None) -> Verifica
                             merged["_rb_by_year"] = {**prev.get("_rb_by_year", {}),
                                                      **ra.get("_rb_by_year", {})}
                             merged["_rows"] = [*prev.get("_rows", []), *ra.get("_rows", [])]
+                            merged["_sold_not_late"] = (prev.get("_sold_not_late", set())
+                                                        | ra.get("_sold_not_late", set()))
+                            merged["sold_recent"] = bool(prev.get("sold_recent")
+                                                         or ra.get("sold_recent"))
                             merged["latest_levy_year"] = max(prev["latest_levy_year"],
                                                              ra["latest_levy_year"])
                             found["claim"] = merged
@@ -1096,8 +1111,10 @@ async def verify(row: dict, client, *, today: Optional[date] = None) -> Verifica
     primary = claim or board
     claim_via = "claim_receipts" if (claim or {}).get("via_receipts") else "claim_ident"
     ev["owner_match"] = tc.owner_category(row.get("owner_name"), primary.get("owners") or [])
-    dl_claim = bool(claim and claim["delinquent_by_year"])
-    dl_board = bool(board and board["delinquent_by_year"])
+    # which account the county shows as owing: a late balance, or a sale mark on the current bill
+    # (that bill is no late year, but the account it sits on is still the one to judge)
+    dl_claim = bool(claim and (claim["delinquent_by_year"] or claim.get("_sold_not_late")))
+    dl_board = bool(board and (board["delinquent_by_year"] or board.get("_sold_not_late")))
     if claim is not None and board is not None and dl_claim != dl_board:
         # the source's parcel and the board's parcel disagree: which one the row really is
         # cannot be told from here, so nothing is decided (and nothing suppressed)

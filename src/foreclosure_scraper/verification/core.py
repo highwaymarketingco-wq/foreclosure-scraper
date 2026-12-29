@@ -580,13 +580,16 @@ def tier_rank(row: Any) -> int:
 # ---------------------------------------------------------------------------
 
 def records_of(raw: Any) -> list[dict]:
-    """raw['verification'] as a list of record dicts (tolerates absence and junk)."""
+    """raw['verification'] as a list of record dicts (tolerates absence and junk). A South
+    Carolina tax record is read without the bills that were not late when it was checked
+    (sc_current_year.clean_record; a copy, the stored list is not changed)."""
+    from ..sc_current_year import clean_record   # lazy: tax_calendar imports this package
     v = raw.get("verification") if isinstance(raw, dict) else None
     if isinstance(v, dict):
         v = list(v.values())
     if not isinstance(v, list):
         return []
-    return [r for r in v if isinstance(r, dict) and r.get("signal")]
+    return [clean_record(r) for r in v if isinstance(r, dict) and r.get("signal")]
 
 
 def active_records(raw: Any, now: Optional[datetime] = None) -> list[dict]:
