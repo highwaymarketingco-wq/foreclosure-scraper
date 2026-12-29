@@ -37,6 +37,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
 from foreclosure_scraper import board_db  # noqa: E402
+from foreclosure_scraper import publish_internal  # noqa: E402
 
 
 def _need_db() -> Path:
@@ -134,6 +135,10 @@ def cmd_setup(a) -> int:
         t0, n = time.time(), 0
         files = wa._iter_board_records(docs, files_only=True)
         for n, (f, d) in enumerate(zip(files, board_db.iter_records(p), strict=True), 1):
+            if f != d:
+                # the database may hold internal blocks the files do not carry
+                for rec in (f, d):
+                    publish_internal.scrub_record(rec, internal=True)
             if f != d:
                 sys.exit(f"FAILED: row {n - 1} differs between files and database. "
                          f"Do not set {board_db.ENV}.")

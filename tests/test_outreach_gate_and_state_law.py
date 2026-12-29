@@ -26,23 +26,24 @@ def _quiet(tmp_path, monkeypatch):
     monkeypatch.setattr(O, "MAILLIST_PATH", tmp_path / "mail.csv")
 
 
-def test_no_text_is_generated_but_letter_and_mailing_stay(tmp_path, monkeypatch):
+def test_no_draft_is_generated_but_mailing_stays(tmp_path, monkeypatch):
     monkeypatch.delenv("OUTREACH_TEXTS_AND_OPENERS", raising=False)
     _quiet(tmp_path, monkeypatch)
     li = _li()
     O.generate_outreach([li])
     o = li.raw["outreach"]
     assert "sms" not in o and "sms" not in o["channels"]
-    assert o["letter"] and o["mailing_address"] and o["phones"]
+    assert "letter" not in o and "email" not in o
+    assert o["mailing_address"] and o["phones"]
 
 
-def test_a_stored_text_to_the_same_owner_is_not_cleared(tmp_path, monkeypatch):
+def test_a_stored_text_is_not_carried_forward(tmp_path, monkeypatch):
     monkeypatch.delenv("OUTREACH_TEXTS_AND_OPENERS", raising=False)
     _quiet(tmp_path, monkeypatch)
     li = _li()
     li.raw["outreach"] = {"owner": "SAMPLE PERSON", "sms": "stored"}
     O.generate_outreach([li])
-    assert li.raw["outreach"]["sms"] == "stored"
+    assert "sms" not in li.raw["outreach"]
 
 
 def test_call_opener_is_empty_while_off(monkeypatch):

@@ -449,10 +449,47 @@ def _insert(conn, rec: dict, shared: _Shared) -> int:
 # import / read
 # ---------------------------------------------------------------------------------------------
 
-def _replace_from_docs(conn, docs: Path, *, progress=None) -> int:
-    """Delete everything and load the file board in `docs`. Caller owns the transaction."""
+def _internal_by_key(conn) -> dict[str, dict]:
+    """{dedupe_key: {raw key: value}} of what the published files do not carry, for keys held by
+    exactly one row. Read before a re-import that has no overlay from its writer."""
+    from .publish_internal import scrub_raw
+    out: dict[str, dict] = {}
+    seen: set[str] = set()
+    shared = _Shared(conn)
+    for key, doc, refs in conn.execute("SELECT dedupe_key, doc, shared_refs FROM listings"):
+        if key in seen:
+            out.pop(key, None)
+            continue
+        seen.add(key)
+        raw = shared.inflate(json.loads(doc), refs).get("raw")
+        if isinstance(raw, dict):
+            kept = scrub_raw(raw, internal=True)[1]
+            if kept:
+                out[key] = kept
+    return out
+
+
+def _restore_internal(rec: dict, kept: dict) -> None:
+    """Put internal values back on a record read from the files, where the file's block is still
+    just the published view of the kept one."""
+    from .publish_internal import scrub_raw
+    raw = rec.get("raw")
+    if not isinstance(raw, dict):
+        raw = rec["raw"] = {}
+    public = scrub_raw(kept, internal=True)[0]
+    for k, v in kept.items():
+        if raw.get(k) == public.get(k):
+            raw[k] = v
+
+
+def _replace_from_docs(conn, docs: Path, *, progress=None, overlay: dict | None = None) -> int:
+    """Delete everything and load the file board in `docs`. Caller owns the transaction.
+
+    The files do not carry the internal raw blocks (publish_internal). `overlay` is the writer's
+    {row position: {raw key: value}} for them; without it they are carried over by dedupe_key."""
     from . import web_artifact as wa
     t0 = time.time()
+    by_key = {} if overlay is not None else _internal_by_key(conn)
     shared = _Shared(conn)
     conn.execute("DELETE FROM sigs")
     conn.execute("DELETE FROM listings")
@@ -461,6 +498,16 @@ def _replace_from_docs(conn, docs: Path, *, progress=None) -> int:
     for rec in wa._iter_board_records(docs, files_only=True):
         if not isinstance(rec, dict):
             continue
+        if overlay is not None:
+            if n in overlay:
+                raw = rec.get("raw")
+                if not isinstance(raw, dict):
+                    raw = rec["raw"] = {}
+                raw.update(overlay[n])
+        elif by_key:
+            kept = by_key.get(_light_key(rec))
+            if kept:
+                _restore_internal(rec, kept)
         _insert(conn, rec, shared)
         n += 1
         if progress and n % 20000 == 0:
@@ -509,9 +556,10 @@ def full_rewrite(docs: Path | str):
                     f"write_artifact refused: the board database changed since this process "
                     f"read it (write_seq {seen} -> {now}). Writing now would silently revert "
                     f"those writes. Re-run from a fresh load.")
+            overlay: dict = {}
             with files_writer(), files_lock(docs):
-                yield
-            _replace_from_docs(conn, Path(docs))
+                yield overlay
+            _replace_from_docs(conn, Path(docs), overlay=overlay)
             _SEEN_SEQ[str(db_path())] = _seq(conn)
 
 

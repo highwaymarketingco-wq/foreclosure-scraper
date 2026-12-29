@@ -35,6 +35,7 @@ from typing import Callable, Iterator
 import structlog
 
 from . import payment_history
+from . import publish_internal
 from . import board_db as _board_db
 from . import board_parts as _bp
 from . import junk_values
@@ -2244,7 +2245,9 @@ RAW_KEEP = {
     # (alongside not_a_lead_reason above) for a condemnation subtype -- same
     # survive-publish need, same append-time drop risk if left unregistered.
     "caution_flag": "*",
-    "outreach": "*",     # owner contact + letter/email/sms drafts + channels
+    "outreach": "*",     # owner contact + channels (no drafts: publish_internal)
+    # kept on the board, never published (publish_internal.INTERNAL_BLOCKS)
+    "heir_research": "*", "pull_refresh": "*",
     "crm": "*",          # lead status + notes (persisted across runs)
     "grade": "*",     # A-F per-dimension + overall
     "location": ("median_household_income", "median_home_value",
@@ -5437,6 +5440,7 @@ def write_artifact(
     *,
     no_prior_detail_rows: list[Listing] | tuple = (),
     no_prior_detail_keys: set[str] | frozenset = frozenset(),
+    internal_overlay: dict | None = None,
 ) -> tuple[Path, Path]:
     """Write the whole payload set, then the manifest that seals it.
 
@@ -5500,13 +5504,18 @@ def write_artifact(
         fetches lazily (detail[i] belongs to listing[i]). Popping happens LAST (after _to_dict /
         _slim_raw / annotate_stale_links) so nothing re-adds these keys."""
         rec = _to_dict(li)
+        # internal blocks leave the files only when the database holds the board
+        kept = publish_internal.scrub_record(rec, internal=internal_overlay is not None)
         raw = rec.get("raw")
         d: dict = {}
         if isinstance(raw, dict):
             for k in LAZY_DETAIL_KEYS:
                 if k in raw:
                     d[k] = raw.pop(k)
+        _last_kept[0] = kept
         return rec, d
+
+    _last_kept: list = [{}]
 
     # One encoder for every board row: json.dumps over the whole list is exactly
     # "[" + ", ".join(rows) + "]" with this same encoder, so listings.json is byte-identical to
@@ -5599,6 +5608,8 @@ def write_artifact(
         shard_buf: list = []
         for i, li in enumerate(listings):
             rec, d = _row(li)
+            if _last_kept[0]:
+                internal_overlay[i] = _last_kept[0]
             if prior:
                 pri_text = None
                 for key in _identity_keys(rec):
@@ -7029,6 +7040,7 @@ def write_board_stream(docs: Path | str, rows: Iterator[dict], summary: dict, *,
             n += 1
             by_state[str(rec.get("state") or "").strip() or "unknown"] += 1
             by_source[str(rec.get("source") or "").strip() or "unknown"] += 1
+            publish_internal.scrub_record(rec, internal=True)  # the database keeps them
             raw = rec.get("raw")
             d: dict = {}
             if isinstance(raw, dict):
@@ -7932,8 +7944,9 @@ _write_artifact_files = write_artifact
 def write_artifact(listings, summary, docs_dir="docs", **kwargs):  # noqa: F811
     if not _board_db.routes(docs_dir):
         return _write_artifact_files(listings, summary, docs_dir, **kwargs)
-    with _board_db.full_rewrite(docs_dir):
-        return _write_artifact_files(listings, summary, docs_dir, **kwargs)
+    with _board_db.full_rewrite(docs_dir) as overlay:
+        return _write_artifact_files(listings, summary, docs_dir, internal_overlay=overlay,
+                                     **kwargs)
 
 
 write_artifact.__doc__ = _write_artifact_files.__doc__
