@@ -47,6 +47,7 @@ function load(now = new Date(2026, 8, 21, 15, 0, 0)) {   // 2026-09-21 15:00 loc
     "clockOf", "CLOCK_SORT_HORIZON_DAYS", "UPSET_BID_EST_DAYS", "FRESHNESS_STALE_HOURS",
     "scoredEvent", "stackTooltip", "bankruptcyLapsed", "BK_TTL_DAYS_CH7", "BK_TTL_DAYS_OTHER",
     "FILING_DATE_SOURCES", "valueBasis", "arvEstimate", "arvHold", "dealStatus",
+    "rehabShown", "rationaleShown",
   ];
   const code = `"use strict";\n${stub}\n${SLICE}\n;({ ${exportNames.join(", ")} })`;
   return vm.runInContext(code, sandbox);
@@ -705,7 +706,7 @@ test("a held value hides equity with the reason, and draws no deal verdict", () 
     calc: { arv_expected: 250000, as_is_value: 100000, arv_confidence: "HIGH", deal_status: "OK", ...calc },
     equity: { value: 155000, pct: 0.62, arv_source: "calc_arv", payoff_estimate: 95000,
       payoff_source: "recorded_deed_of_trust", confidence: "high" } } });
-  for (const stamp of ["arv", "both", undefined]) {
+  for (const stamp of ["arv"]) {
     const clean = mk(stamp, {});
     assert.equal(S.equityView(clean, { level: "ok" }).shown, true);
     assert.equal(S.dealStatus(clean), "OK");
@@ -722,4 +723,44 @@ test("a held value hides equity with the reason, and draws no deal verdict", () 
   }
   assert.match(JS, /const _deal = dealStatus\(l\);/);
   assert.match(JS, /_evw\.why === "arv_held"/);
+});
+
+test("a hold keeps as-is equity, unless the county record is shared or names another owner", () => {
+  const S = load();
+  const mk = (extra, calc) => lead({ listing_type: "tax_lien", raw: {
+    calc: { as_is_value: 100000, arv_confidence: "LOW", ...calc },
+    equity: { value_as_is: 40000, pct_as_is: 0.4, payoff_estimate_as_is: 60000, payoff_estimate: 60000 }, ...extra } });
+  assert.equal(S.equityView(mk({}), { level: "bad" }).value, 40000);
+  for (const f of ["gis_row_shared", "owner_record_mismatch"]) {
+    const v = S.equityView(mk({ qa_flags: [f] }), { level: "ok" });
+    assert.equal(v.why, "arv_held", f);
+    assert.equal(v.value, undefined);
+  }
+});
+
+test("a held value hides est. rehab and the ARV equity clause of the grade rationale", () => {
+  const S = load();
+  const arvClause = "high real equity (62%, after payoff + liens, ARV estimate, foreclosure lane)";
+  const asIsClause = "underwater — real equity -20% (after payoff + liens, as-is)";
+  const judgment = "judgment ($260,000) >= ARV ($250,000) — likely underwater on foreclosing lien";
+  const mk = (arv_confidence, fin, qa_flags = []) => lead({ raw: { qa_flags,
+    calc: { arv_expected: 250000, arv_confidence, rehab_expected: 37500 },
+    grade: { rationale: [fin, "older home (60 yrs)", "Pine County, NC", "REO — clean title typical; " + arvClause + "; " + judgment] } } });
+  const clean = mk("HIGH", "Bid is 50% of as-is value");
+  assert.equal(S.rehabShown(clean), 37500);
+  assert.deepEqual(plain(S.rationaleShown(clean)), plain(clean.raw.grade.rationale));
+  const held = mk("LOW", asIsClause);
+  assert.equal(S.rehabShown(held), null);
+  const r = plain(S.rationaleShown(held));
+  assert.equal(r[0], asIsClause);
+  assert.equal(r[1], "older home (60 yrs)");
+  assert.equal(r[3], "REO — clean title typical; equity not shown (low confidence estimate)");
+  const shared = plain(S.rationaleShown(mk("HIGH", asIsClause, ["gis_row_shared"])));
+  assert.doesNotMatch(shared.join(" "), /62%|-20%|250,000/);
+  // panel, table, sort and CSV all read through the two helpers
+  assert.match(JS, /rationaleShown\(l\)\.map\(/);
+  assert.match(JS, /c\.rehab_expected != null && arvHold\(l\)/);
+  assert.match(JS, /fmtMoney\(rehabShown\(l\)\)/);
+  assert.match(JS, /rehab_expected: rehabShown\(l\),/);
+  assert.match(JS, /return rehabShown\(l\) \|\| 0;/);
 });
