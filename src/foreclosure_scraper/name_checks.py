@@ -20,6 +20,7 @@ from __future__ import annotations
 import re
 from datetime import date
 from typing import Any, Optional
+from urllib.parse import unquote_plus
 
 from .name_normalize import is_entity, person_orderings, strong_person_match
 from .signal_freshness import owner_names_a_death
@@ -30,6 +31,11 @@ VERSION = 1
 PARTY_ONLY = ("nc_ecourts", "sc_public_index", "newberry_probate", "greenwood_probate",
               "charleston_rod", "nc_cchs_us4_rod", "courtlistener_bankruptcy", "ncnotices",
               "gannett_obituaries")
+
+#: parcel layers whose own record supplies the parcel but whose held blocks do not repeat its id,
+#: as (source, raw block, the block's own "source" mark). The name resolver skips any row that
+#: already has a parcel or street address, so it never chose these.
+PARCEL_LAYERS = (("counties_sc.spartanburg_vacant", "vacant", "spartanburg_city_registry"),)
 
 _NAME_CONF = ("unique_match", "exact", "strong")
 _DEATH = ("estate_lead", "probate", "probate_notice", "probate_deed")
@@ -45,7 +51,8 @@ def _d(v) -> dict:
 
 
 def name_attached(row: dict) -> bool:
-    """True when the property on this row was chosen by a person's name."""
+    """True when a person's name had a hand in this row's property: a resolver or lis_pendens
+    stamp (whatever source keyed the parcel), or a party-only source, which publishes none."""
     raw = _d(row.get("raw"))
     if _d(raw.get("resolved_from_name")).get("confidence") in _NAME_CONF:
         return True
@@ -53,8 +60,73 @@ def name_attached(row: dict) -> bool:
         return True
     if raw.get("parcel_from_address"):
         return False
+    return _party_only(row)
+
+
+def _party_only(row: dict) -> bool:
     src = str(row.get("source") or "")
     return any(p in src for p in PARTY_ONLY)
+
+
+_TAX_TYPES = ("tax_lien", "tax_sale")
+_COURT_TYPES = ("lis_pendens", "lien_claim", "foreclosure_sale", "sheriff_sale", "auction", "hoa_sale")
+
+
+def own_signal(row: dict, signal: str) -> bool:
+    """The row's own (base) record states the signal; anything else was merged in from another."""
+    raw = _d(row.get("raw"))
+    lt = str(row.get("listing_type") or "")
+    if signal == lt or (lt == "probate_notice" and signal == "probate"):
+        return True
+    if signal == "judgment_lien":
+        return "judgment_lien" in str(row.get("source") or "")
+    if signal in ("court_sale", "upset_bid"):
+        return lt in _COURT_TYPES + ("tax_sale",)
+    if signal in ("recorded_debt", "tax_lien_chronic"):
+        if lt in _TAX_TYPES:
+            return _d(raw.get("amount_owed")).get("source") in (None, "tax_owed")
+        return lt in _COURT_TYPES
+    return False
+
+
+def parcel_fact(row: dict, signal: str, parcel: Optional[dict]) -> bool:
+    """A fact a parcel-keyed record states about this parcel, whoever's name chose it: vacant,
+    condemned or code flags, an exemption, a county-verified tax balance, the heir-roll owner of
+    record. Never a notice, obituary, judgment, sale or lis pendens."""
+    raw = _d(row.get("raw"))
+    if signal in ("vacant_lot", "vacant_structure", "code_enforcement", "senior_exemption",
+                  "deferral_rollback") or signal.startswith("helene_"):
+        return True
+    if signal in ("tax_lien", "tax_lien_chronic", "recorded_debt"):
+        owed = _d(raw.get("tax_owed"))
+        if signal == "recorded_debt" and _d(raw.get("amount_owed")).get("source") not in (None, "tax_owed"):
+            return False
+        return (owed.get("basis") == "county_site_verified"
+                and _id(owed.get("parcel")) == _id(row.get("parcel_id")))
+    if signal in ("estate_lead", "probate_deed"):
+        return (isinstance(raw.get("heir_estate"), dict)
+                or "nc_heir_estate_parcels" in str(row.get("source") or "")
+                or any(owner_names_a_death(o) for o in
+                       (_d(parcel).get("owner"), _d(raw.get("gis")).get("owner")) if o))
+    return False
+
+
+def parcel_from_source(row: dict) -> bool:
+    """The source's own record carries the row's parcel id: its record link, its layer block, or
+    it is a row of a parcel layer (PARCEL_LAYERS)."""
+    raw = _d(row.get("raw"))
+    if str(row.get("parcel_id") or "").strip() and any(
+            row.get("source") == src and _d(raw.get(block)).get("source") == mark
+            for src, block, mark in PARCEL_LAYERS):
+        return True
+    ours = _row_parcel_ids(row)
+    if not ours:
+        return False
+    url = unquote_plus(str(row.get("source_url") or ""))
+    if any(len(i) >= 6 and re.search(rf"(?:[=/'\"]){re.escape(i)}(?:$|[&/?#'\" ])", url)
+           for i in _url_parcel_ids(row)):
+        return True
+    return bool(source_parcel_numbers(row) & ours)
 
 
 def has_property(row: dict) -> bool:
@@ -96,6 +168,44 @@ def _reps(raw: dict) -> list:
     return [_d(r) for r in _d(_d(raw.get("probate_index_reps")).get("cases")).get(case) or []]
 
 
+_BLOCK_ADDRESS_KEYS = ("mailing", "owner_mailing", "address", "situs", "situs_address",
+                       "property_address", "street_address", "street")
+_PO_BOX = re.compile(r"^\s*P\.?\s*O\.?\s*BOX\s+(\d+)\b", re.I)
+_ZIP = re.compile(r"\b(\d{5})(?:-\d{4})?\s*$")
+
+
+def _source_blocks(row: dict) -> list[dict]:
+    """The raw blocks the source itself wrote (named after it)."""
+    raw = _d(row.get("raw"))
+    slug = str(row.get("source") or "").split(".")[-1]
+    names = {slug, slug.replace("_foreclosures", "_foreclosure"), slug.replace("_parcels", ""),
+             slug.replace("_xlsx", ""), slug.replace("_vacant", "_gis")}
+    return [_d(raw.get(n)) for n in sorted(names) if _d(raw.get(n))]
+
+
+def block_addresses(row: dict) -> list[str]:
+    """Mailing and site addresses inside the source's own blocks."""
+    out = []
+    for block in _source_blocks(row):
+        for k in _BLOCK_ADDRESS_KEYS:
+            v = block.get(k)
+            if isinstance(v, dict):
+                street = next((v.get(x) for x in ("addr", "addr1", "address", "street", "mailing")
+                               if v.get(x)), None)
+                if street:
+                    zip_ = str(v.get("zip") or "")[:5]
+                    out.append(f"{street}, {zip_}" if zip_ else str(street))
+            elif isinstance(v, str) and v.strip():
+                out.append(v)
+    return out
+
+
+def _po_box(text: str) -> Optional[tuple]:
+    """(box number, ZIP): a box number means nothing without its post office."""
+    box, z = _PO_BOX.match(text), _ZIP.search(text)
+    return (box.group(1), z.group(1)) if box and z else None
+
+
 def source_addresses(row: dict, signal: str) -> list[str]:
     """Addresses the fact's own record publishes (never a county layer's). A fact looked up by
     name (block match) counts only its own record's address, not the row's."""
@@ -106,7 +216,9 @@ def source_addresses(row: dict, signal: str) -> list[str]:
     if _is_block_match(row, signal):
         out = {"divorce": [], "bankruptcy": petition, "probate": probate}.get(signal, obituary)
     else:
-        out = obituary + probate + petition
+        out = obituary + probate if signal in _DEATH else []
+        if signal == "bankruptcy":
+            out = petition
         if not name_attached(row):
             out.append(row.get("street_address"))
     return [str(x) for x in out if x]
@@ -162,7 +274,19 @@ def check_address(row: dict, signal: str, parcel: Optional[dict]) -> str:
     ours = [k for k in map(address_key, parcel_addresses(row, parcel)) if k]
     if theirs and ours and any(_same_address(a, b) for a in theirs for b in ours):
         return "pass"
-    if name_attached(row) and not _is_block_match(row, signal) and _text_publishes_street(row, parcel):
+    own = not _is_block_match(row, signal) and own_signal(row, signal)
+    if own:
+        # the source's own blocks, against county records only: raw['owner_mailing'] can be a
+        # copy of the very block being tested
+        mine = block_addresses(row)
+        county = parcel_addresses(dict(row, raw={"gis": _d(row.get("raw")).get("gis")}), parcel)
+        a_keys = [k for k in map(address_key, mine) if k]
+        b_keys = [k for k in map(address_key, county) if k]
+        if any(_same_address(a, b) for a in a_keys for b in b_keys) \
+                or {k for k in map(_po_box, mine) if k} & {k for k in map(_po_box, county) if k}:
+            return "pass"
+        theirs, ours = theirs + a_keys, ours + b_keys
+    if name_attached(row) and own and _text_publishes_street(row, parcel):
         return "pass"
     return "fail" if theirs and ours else "no_data"
 
@@ -252,17 +376,13 @@ def two_people_on_record(people: list[str], records: list[str]) -> bool:
 
 
 def check_parcel_deed(row: dict, signal: str, parcel: Optional[dict]) -> str:
-    raw = _d(row.get("raw"))
-    if signal in _DEATH and str(row.get("parcel_id") or "").strip() and not name_attached(row):
-        owners = [_d(parcel).get("owner"), _d(raw.get("gis")).get("owner"), row.get("owner_name")]
-        if raw.get("mcdowell_probate") or any(owner_names_a_death(o) for o in owners):
-            return "pass"
-    if not _is_block_match(row, signal) and (source_number_is_this_parcel(row)
-                                             or source_text_names_parcel(row)):
+    own = not _is_block_match(row, signal) and own_signal(row, signal)
+    if own and (source_number_is_this_parcel(row) or source_text_names_parcel(row)
+                or (not _party_only(row) and parcel_from_source(row))):
         return "pass"
     groups, records = source_people(row, signal), parcel_people(row, parcel)
     if not records or not any(len(g) > 1 for g in groups):
-        own_number = not _is_block_match(row, signal) and source_parcel_numbers(row)
+        own_number = own and source_parcel_numbers(row)
         return "fail" if own_number else "no_data"
     return "pass" if any(two_people_on_record(g, records) for g in groups) else "fail"
 
@@ -280,24 +400,30 @@ def _id(v: Any) -> str:
 
 def source_parcel_numbers(row: dict) -> set[str]:
     """Parcel numbers printed by the source's own record (its raw block is named after it)."""
-    raw = _d(row.get("raw"))
-    slug = str(row.get("source") or "").split(".")[-1]
-    names = {slug, slug.replace("_foreclosures", "_foreclosure"),
-             slug.replace("_parcels", ""), slug.replace("_xlsx", "")}
-    return {_id(v) for n in names for k, v in _d(raw.get(n)).items()
+    return {_id(v) for block in _source_blocks(row) for k, v in block.items()
             if k.lower() in _SRC_ID_KEYS and not isinstance(v, bool) and len(_id(v)) >= 4}
 
 
 def source_number_is_this_parcel(row: dict) -> bool:
     """The source's own parcel number is the parcel id on the row, or one of the other numbers the
     county layer holds for that parcel. No name is involved in that comparison."""
-    theirs = source_parcel_numbers(row)
-    pid = str(row.get("parcel_id") or "")
-    if not theirs or not pid:
-        return False
-    ours = {_id(pid), _id(pid.split("-000")[0]) if pid.endswith("-000") else _id(pid)}
+    return bool(source_parcel_numbers(row) & _row_parcel_ids(row))
+
+
+def _url_parcel_ids(row: dict) -> set[str]:
+    """The row's parcel id as a record link may print it."""
+    pid = str(row.get("parcel_id") or "").strip()
+    cut = pid[:-4] if pid.endswith("-000") else pid
+    return {pid, cut, _id(pid), _id(cut)}
+
+
+def _row_parcel_ids(row: dict) -> set[str]:
+    pid = str(row.get("parcel_id") or "").strip()
+    if not _id(pid):
+        return set()
+    ours = {_id(pid), _id(pid[:-4]) if pid.endswith("-000") else _id(pid)}
     ours |= {_id(v) for k, v in _d(_d(row.get("raw")).get("gis_attrs_full")).items() if _ATTR_ID.match(k)}
-    return bool(theirs & ours)
+    return ours - {""}
 
 
 _BOOK_PAGE = re.compile(r"\bbook\s+([A-Z]?\d+[A-Z]?)\s*(?:,|at)?\s*(?:at\s+)?page\s+(\d+)", re.I)
@@ -348,6 +474,9 @@ def check(row: dict, signals: list[str], parcel: Optional[dict] = None,
             continue
         if not name_attached(row) and not _is_block_match(row, sig):
             confirmed[sig] = "source_record_names_property"
+            continue
+        if parcel_fact(row, sig, parcel):
+            confirmed[sig] = "parcel_record"
             continue
         results = {"address": check_address(row, sig, parcel),
                    "parcel_deed": check_parcel_deed(row, sig, parcel)}
