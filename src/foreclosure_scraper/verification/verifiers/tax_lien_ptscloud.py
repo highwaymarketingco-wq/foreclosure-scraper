@@ -168,6 +168,7 @@ LRC_REID_TENANTS = frozenset({"Henderson", "Madison", "Hyde"})
 ROLL_SLUG = "counties_nc.nc_ptscloud_delinquent_tax"
 ROLL_KEY = "nc_ptscloud_delinquent_tax"
 MAX_SEARCHES = 2
+GUILFORD_MAP_ID_LEN = 10     # see parcel_candidates
 MAX_ADDRESS_CANDIDATES = 4   # parcels with a bill at the row's address whose current address is read
 MAX_BILL_CHECKS = 2
 TENANT_MAX_FAILURES = 2
@@ -250,7 +251,12 @@ def parcel_candidates(row: Any, tenant: str, blk: Optional[dict]) -> list[tuple[
     if tenant in LRC_REID_TENANTS and isinstance(lrc, dict) and \
             str(tc.g(row, "county") or "").strip().lower() == tenant.lower():
         out.append((str(lrc.get("reid") or "").strip(), "lrcpwa_reid"))
-    out.append((str(tc.g(row, "parcel_id") or "").strip(), "board_parcel"))
+    board = str(tc.g(row, "parcel_id") or "").strip()
+    # Guilford bills are keyed by account number (4 to 6 digits). A 10 or 13 digit board id is
+    # a map number (PIN / REID form) the search never matches (931 rows answered
+    # parcel_not_found, 2026-12-28), so it is not asked.
+    if not (tenant == "Guilford" and len(tc.alnum(board)) >= GUILFORD_MAP_ID_LEN):
+        out.append((board, "board_parcel"))
     seen, keep = set(), []
     for p, src in out:
         k = tc.alnum(p)

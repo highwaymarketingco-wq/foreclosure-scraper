@@ -59,7 +59,9 @@ def merge_gain(dst: L.Ledger, src: L.Ledger) -> tuple[int, int]:
     dst.merge_from(src)
     after = lines(dst)
     changed = sum(1 for k, v in after.items() if before.get(k) != v) + sum(1 for k in before if k not in after)
-    return changed, sum(1 for k, old in was.items() if k in dst.rows and went_back(old, dst.rows[k].get("latest") or {}))
+    return changed, sum(1 for k, old in was.items()
+                        if k in dst.rows and not L.taken_back(dst.rows[k], old)
+                        and went_back(old, dst.rows[k].get("latest") or {}))
 
 
 def went_back(old: dict, new: dict) -> bool:

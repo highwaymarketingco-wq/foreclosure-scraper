@@ -32,6 +32,9 @@ while [ ! -f "$STOP" ]; do
   res=$(grep -a "^tax_lien: this run" "$OUT" | tail -1 | cut -c1-200)
   rest=$(grep -a "^resting" "$OUT" | tail -1 | cut -c1-160)
   echo "$(date -u +%FT%TZ) rc=$rc | $sel| $res | ${rest:-not resting}" >> "$LOG"
-  s=0; while [ "$s" -lt 120 ] && [ ! -f "$STOP" ]; do sleep 10; s=$((s + 10)); done
+  # A round that found almost nothing due would only rescan the board for the same few rows.
+  n=$(grep -ao "this run [0-9]* rows" "$OUT" | head -1 | awk '{print $3}')
+  pause=120; [ -n "$n" ] && [ "$n" -lt 20 ] && pause=3600
+  s=0; while [ "$s" -lt "$pause" ] && [ ! -f "$STOP" ]; do sleep 10; s=$((s + 10)); done
 done
 echo "$(date -u +%FT%TZ) stop file present, exiting" >> "$LOG"

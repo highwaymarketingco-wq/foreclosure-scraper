@@ -177,9 +177,96 @@ def _county_key(rec: dict) -> tuple[str, str]:
             (rec.get("county") or "").strip() or "??")
 
 
+def _board_rows():
+    """(row id, stored key, row) for every board row. On a database board each row keeps its
+    id, so a row on a shared key can still be saved (patch_identity.save_by_key_or_id). On a
+    file board there are no ids: (None, computed key, row)."""
+    from foreclosure_scraper import board_db
+    if board_db.routes(DOCS):
+        from foreclosure_scraper.web_artifact import LAZY_DETAIL_KEYS
+        for lid, key, rec in board_db.iter_records_with_ids():
+            raw = rec.get("raw")
+            if isinstance(raw, dict):        # the same rows iter_board_rows() would yield
+                for k in LAZY_DETAIL_KEYS:
+                    raw.pop(k, None)
+            yield lid, key, rec
+    else:
+        from foreclosure_scraper.board_stream import iter_board_rows
+        for rec in iter_board_rows(DOCS / "listings.json.gz"):
+            yield None, _row_key(rec), rec
+
+
+def _json_same(a, b) -> bool:
+    """Equal as saved: a tuple and the list it was read back as are the same value."""
+    return json.loads(json.dumps(a, default=str)) == json.loads(json.dumps(b, default=str))
+
+
+#: what a county bill lookup or a verifier writes on tax_owed and a list row cannot
+_HISTORY_FIELDS = ("status", "year", "years", "years_delinquent", "delinquent_years")
+
+
+def _loses_history(old, new) -> bool:
+    """True when saving `new` over `old` would drop a lookup's answer (this pass fills, it
+    does not take back). Dry run on the Mac board 2026-12-28: a Greenville county bill lookup
+    saying 0 years delinquent would have been replaced by the unpaid-tax map layer's block."""
+    if not isinstance(old, dict):
+        return False
+    return any(old.get(f) not in (None, "", []) and (new or {}).get(f) in (None, "", [])
+               for f in _HISTORY_FIELDS)
+
+
+def _county_cleared(li) -> bool:
+    """True when the county's own site says this row's debt is paid (stale) or was never owed
+    (refuted). tax_binding.restore_verified_tax took the balance off such a row; enrich_tax_owed
+    reads the old list block again and would put it back. The stored note counts even past its
+    check's TTL: a list line is not newer evidence."""
+    from foreclosure_scraper.tax_binding import decisive_tax_record, verified_checks_row
+    raw = li.raw if isinstance(getattr(li, "raw", None), dict) else {}
+    note = raw.get("tax_county_check")
+    if isinstance(note, dict) and note.get("verdict") in ("stale", "refuted"):
+        return True
+    rec = decisive_tax_record(raw)
+    if rec is None or rec.get("verdict") == "confirmed":
+        return False
+    ev = rec.get("evidence") if isinstance(rec.get("evidence"), dict) else {}
+    return verified_checks_row(li, ev)
+
+
+def _hold_reason(old, new, *, cleared: bool, allow_loss: bool) -> Optional[str]:
+    """Why the rebuilt tax_owed `new` must not be saved over `old`, or None to save it.
+    `cleared`: a county check cleared this row or another row of its parcel."""
+    from foreclosure_scraper.tax_binding import VERIFIED_SOURCE, _PROPERTY_OWED_KINDS
+    if cleared:
+        return "county_cleared"
+    if isinstance(old, dict):
+        if old.get("basis") == VERIFIED_SOURCE:
+            return "county_verified"
+        if str(old.get("source") or "").endswith("_webtaxpay") \
+                and (new or {}).get("source") != old.get("source"):
+            return "county_lookup"      # the county site's own screen, not a published list line
+        if old.get("kind") not in _PROPERTY_OWED_KINDS and (new or {}).get("kind") != old.get("kind"):
+            return "other_lien"         # e.g. a state tax lien relabelled delinquent_tax
+    if not allow_loss and _loses_history(old, new):
+        return "history"
+    return None
+
+
+_HOLD_TEXT = {
+    "county_cleared": "county check says stale or refuted (row or its parcel)",
+    "county_verified": "stored balance is county-site verified",
+    "county_lookup": "stored balance is a county site lookup",
+    "other_lien": "stored balance is another kind of lien",
+    "history": "would drop a stored year, status or year list",
+}
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--allow-loss", action="store_true",
+                    help="also save a rebuilt tax_owed that drops a year, status or year list "
+                         "the stored one has (held back otherwise). County-checked and "
+                         "other-lien holds always apply")
     ap.add_argument("--rest-hours", type=float, default=12.0,
                     help="after a pass that staged no patch, later runs exit at once for this "
                          "many hours (0 = never rest). This pass only re-derives fields from "
@@ -193,8 +280,10 @@ def main() -> int:
         print(f"resting: the last pass staged no patch ({idle_marker.name})")
         return 0
 
-    from foreclosure_scraper.board_stream import iter_board_rows
-    from foreclosure_scraper.enrichment_tax_owed import enrich_tax_owed
+    from foreclosure_scraper import board_db
+    from foreclosure_scraper.patch_identity import save_by_key_or_id
+    from foreclosure_scraper.enrichment_tax_owed import (
+        _county_county_key, _cross_ref_key_ok, enrich_tax_owed)
     from foreclosure_scraper.config import in_scope
     from foreclosure_scraper.models import Listing
     from foreclosure_scraper.web_artifact import board_lock, patch_existing_rows
@@ -212,6 +301,7 @@ def main() -> int:
             # at most a handful of open file handles' worth of OS buffering, never the whole board.
             handles: dict[tuple[str, str], "object"] = {}
             total_rows = 0
+            files: dict[tuple[str, str], Path] = {}
             counties_seen: set[tuple[str, str]] = set()
             # No upfront filter here: enrich_tax_owed()'s own _extract_via() scans ~20 different
             # named raw blocks (enrichment_tax_owed._SOURCES) for a balance, none of which require
@@ -231,9 +321,8 @@ def main() -> int:
             # (VM3 2026-12-21: the same 4 patches staged on 187 passes in a row).
             board_key_counts: collections.Counter = collections.Counter()
             try:
-                for rec in iter_board_rows(DOCS / "listings.json.gz"):
+                for lid, key, rec in _board_rows():
                     total_rows += 1
-                    key = _row_key(rec)
                     if key is not None:
                         board_key_counts[key] += 1
                     raw = rec.get("raw")
@@ -243,9 +332,14 @@ def main() -> int:
                     counties_seen.add(ck)
                     fh = handles.get(ck)
                     if fh is None:
-                        fh = open(tmp / f"{ck[0]}__{ck[1]}.jsonl", "w")
+                        # numbered, not named after the county: on a case-insensitive
+                        # disk "McDowell" and "Mcdowell" would share (and corrupt) one file
+                        files[ck] = tmp / f"{len(files)}.jsonl"
+                        fh = open(files[ck], "w")
                         handles[ck] = fh
-                    fh.write(json.dumps({k: rec.get(k) for k in _LIGHT_FIELDS}) + "\n")
+                    fh.write(json.dumps({"_id": lid, "_key": key,
+                                         **{k: rec.get(k) for k in _LIGHT_FIELDS}},
+                                        default=str) + "\n")
             finally:
                 for fh in handles.values():
                     fh.close()
@@ -260,13 +354,27 @@ def main() -> int:
             patches: dict[str, dict] = {}
             collisions = 0
             applied_total = 0
+            routed = board_db.routes(DOCS)
+            staged = 0
+            held: collections.Counter = collections.Counter()   # by _hold_reason()
+            again = 0                            # dry run: would still change on a second pass
+            id_buffer: list[tuple[int, str, dict]] = []
             items_buffer: list[tuple[str, dict]] = []
 
             def _flush(force: bool = False):
-                nonlocal applied_total, items_buffer
+                nonlocal applied_total, items_buffer, id_buffer
                 if args.dry_run:
                     items_buffer = []
+                    id_buffer = []
                     return
+                if len(id_buffer) >= CHECKPOINT_EVERY or (force and id_buffer):
+                    stats = save_by_key_or_id(
+                        id_buffer, {"backfill_tax_aging": f"n={len(id_buffer)}"}, DOCS)
+                    applied_total += stats["applied"]
+                    print(f"  [checkpoint] saved {stats['applied_by_key']}/{stats['by_key']} "
+                          f"by key, {stats['applied_by_id']}/{stats['by_id']} by row id",
+                          flush=True)
+                    id_buffer = []
                 if len(items_buffer) >= CHECKPOINT_EVERY or (force and items_buffer):
                     chunk = dict(items_buffer)
                     stats = patch_existing_rows(
@@ -279,15 +387,16 @@ def main() -> int:
                     items_buffer = []
 
             for ck in sorted(counties_seen):
-                path = tmp / f"{ck[0]}__{ck[1]}.jsonl"
+                path = files[ck]
                 recs = [json.loads(line) for line in path.open()]
                 board = []
                 keys = []
                 before_tax_owed = []
+                ids = [rec.get("_id") for rec in recs]
                 for rec in recs:
                     li = Listing.model_construct(**{k: rec.get(k) for k in _LIGHT_FIELDS})
                     board.append(li)
-                    keys.append(_row_key(rec))
+                    keys.append(rec.get("_key"))
                     to = li.raw.get("tax_owed") if isinstance(li.raw, dict) else None
                     before_tax_owed.append(dict(to) if isinstance(to, dict) else None)
 
@@ -298,25 +407,66 @@ def main() -> int:
                     _stats_update(before, li)
                     _foot_stats_update(before, li, in_scope, _year_of(li))
 
+                # Read before enrich_tax_owed(): which rows a county check cleared, and their
+                # parcels (a cross reference or a twin row would bring the same debt back).
+                cleared = [_county_cleared(li) for li in board]
+                cleared_parcels = {_county_county_key(li) for li, c in zip(board, cleared) if c}
+                cleared_parcels = {k for k in cleared_parcels if _cross_ref_key_ok(k[2])}
+
                 enrich_tax_owed(board)
 
-                for li in board:
-                    _stats_update(after, li)
-                    _foot_stats_update(after, li, in_scope, _year_of(li))
+                held_rows: set[int] = set()
+                for i, (li, b4_to) in enumerate(zip(board, before_tax_owed)):
+                    new_to = li.raw.get("tax_owed") if isinstance(li.raw, dict) else None
+                    if not new_to or _json_same(new_to, b4_to):
+                        continue
+                    why = _hold_reason(
+                        b4_to, new_to, allow_loss=args.allow_loss,
+                        cleared=cleared[i] or _county_county_key(li) in cleared_parcels)
+                    if why:
+                        held[why] += 1
+                        held_rows.add(i)
 
-                if not args.dry_run:
-                    for li, key, b4_to in zip(board, keys, before_tax_owed):
-                        new_to = li.raw.get("tax_owed") if isinstance(li.raw, dict) else None
-                        if not new_to or new_to == b4_to:
-                            continue
-                        if key is None:
-                            continue
-                        if board_key_counts[key] > 1:
-                            collisions += 1
-                            continue
-                        patches[key] = {"raw": {"tax_owed": new_to}}
-                        items_buffer.append((key, {"raw": {"tax_owed": new_to}}))
-                    _flush()
+                for i, li in enumerate(board):
+                    # a held row stays as it is on the board, and is counted that way; so does
+                    # one the pass took tax_owed off in memory (no removal is ever saved)
+                    kept = li
+                    if i in held_rows or (before_tax_owed[i] is not None
+                                          and not li.raw.get("tax_owed")):
+                        raw = {k: v for k, v in li.raw.items() if k != "tax_owed"}
+                        if before_tax_owed[i] is not None:
+                            raw["tax_owed"] = before_tax_owed[i]
+                        kept = Listing.model_construct(
+                            **{**{k: getattr(li, k, None) for k in _LIGHT_FIELDS}, "raw": raw})
+                    _stats_update(after, kept)
+                    _foot_stats_update(after, kept, in_scope, _year_of(kept))
+
+                for i, (lid, li, key, b4_to) in enumerate(zip(ids, board, keys, before_tax_owed)):
+                    new_to = li.raw.get("tax_owed") if isinstance(li.raw, dict) else None
+                    if not new_to or _json_same(new_to, b4_to):
+                        continue
+                    if key is None or i in held_rows:
+                        continue
+                    shared = board_key_counts[key] > 1
+                    if routed:
+                        staged += 1
+                        collisions += shared
+                        id_buffer.append((lid, key, {"raw": {"tax_owed": new_to}}))
+                        continue
+                    if shared:
+                        collisions += 1
+                        continue
+                    staged += 1
+                    patches[key] = {"raw": {"tax_owed": new_to}}
+                    items_buffer.append((key, {"raw": {"tax_owed": new_to}}))
+                if args.dry_run:
+                    again_before = [dict(li.raw["tax_owed"]) if isinstance(li.raw.get("tax_owed"), dict)
+                                    else None for li in board]
+                    enrich_tax_owed(board)
+                    again += sum(1 for i, (li, b) in enumerate(zip(board, again_before))
+                                 if i not in held_rows and li.raw.get("tax_owed")
+                                 and not _json_same(li.raw["tax_owed"], b))
+                _flush()
 
             print(f"  BEFORE  year {before['with_year']:,} "
                   f"({before['with_year']/max(before['tax'],1)*100:.1f}%)  "
@@ -330,14 +480,21 @@ def main() -> int:
             print(f"  >>> the operative filter (in-footprint, 2yr+): "
                   f"{before['foot_2yr']:,} -> {after['foot_2yr']:,}")
 
+            how = (f"of them on a shared key, saved by row id: {collisions:,}" if routed
+                   else f"dropped as dedupe_key collisions: {collisions:,}")
             if args.dry_run:
-                print("\n--dry-run: nothing written")
+                print(f"\npatches to stage: {staged:,} ({how})")
+                print(f"held back: {sum(held.values()):,}")
+                for why, n in held.most_common():
+                    print(f"  {_HOLD_TEXT[why]}: {n:,}")
+                print(f"rows a second pass would still change after that: {again:,}")
+                print("--dry-run: nothing written")
                 return 0
 
             _flush(force=True)
-            print(f"\npatches staged: {len(patches):,} (dropped as dedupe_key collisions: "
-                  f"{collisions:,}) | applied: {applied_total:,}")
-            mark_idle(idle_marker, idle=not patches)
+            print(f"\npatches staged: {staged:,} ({how}) | applied: {applied_total:,}"
+                  f" | held back: {sum(held.values()):,} {dict(held)}")
+            mark_idle(idle_marker, idle=not applied_total)
     return 0
 
 

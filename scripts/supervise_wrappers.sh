@@ -141,7 +141,19 @@ if ! alive "backfill_deed_chain_v2.py"; then
 fi
 check_stuck deed_chain_v2 "$ROOT/logs/manual_deed_chain_v2_run.log"
 
-if ! alive "verification_sweep.py --signal tax_lien"; then
+# The sweep is one pass, and this script relaunches it on the next cron tick. When the last
+# pass found only a handful of rows due, the next one finds the same handful: wait first.
+TAX_LIEN_LOG="$ROOT/logs/manual_tax_lien_relaunch.log"
+tax_lien_resting() {
+  local n
+  [ -f "$TAX_LIEN_LOG" ] || return 1
+  n=$(tail -n 400 "$TAX_LIEN_LOG" | grep -ao "this run [0-9]* rows" | tail -1 | awk '{print $3}')
+  [ -n "$n" ] && [ "$n" -lt "${TAX_LIEN_MIN_ROWS:-200}" ] || return 1
+  # the log was last written when that pass ended
+  [ -n "$(find "$TAX_LIEN_LOG" -mmin "-${TAX_LIEN_REST_MIN:-360}" 2>/dev/null)" ]
+}
+
+if ! alive "verification_sweep.py --signal tax_lien" && ! tax_lien_resting; then
   relaunch tax_lien \
     "cd '$ROOT' && HANDOFF_PUSH=0 $PY scripts/verification_sweep.py --signal tax_lien --per-verifier-rows 300 >> logs/manual_tax_lien_relaunch.log 2>&1"
 fi

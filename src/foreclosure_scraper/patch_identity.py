@@ -17,8 +17,11 @@ from collections import Counter
 from pathlib import Path
 from typing import Iterable
 
+from . import board_db
 from .models import Listing
-from .web_artifact import _APPEND_SIG_FIELDS, _is_weak_identity_key
+from .web_artifact import (
+    _APPEND_SIG_FIELDS, _is_weak_identity_key, patch_existing_rows, patch_rows_by_id,
+)
 
 
 def unpatchable_keys(key_counts: Counter | dict) -> set[str]:
@@ -154,6 +157,37 @@ def resting(marker: Path, rest_hours: float, now: float | None = None) -> bool:
     except OSError:
         return False
     return age < rest_hours * 3600
+
+
+# ---- saving the rows a shared key cannot name ---------------------------------------------
+def save_by_key_or_id(items: list[tuple[int, str, dict]], summary: dict, docs_dir: Path | str,
+                      ) -> dict:
+    """Save one patch per row of a database-routed board. `items` is (row id, stored key,
+    patch) as read by board_db.iter_records_with_ids().
+
+    A row that is alone on its key is saved by key, as before (so PATCH_EXPORT_DIR still
+    carries it to the other machines). A row that shares its key is saved by row id: by key
+    the save is refused for a weak or wide key, and otherwise writes one row's answer onto
+    every row of the key, so the same rows came back pass after pass (backfill_tax_aging:
+    6,564 patches dropped as collisions on every pass). By-id saves stay on this machine: a
+    by-key export could not say which row they mean. An identity field (street_address) is
+    left out of a by-id patch, which never re-keys a row.
+
+    Returns {by_key, by_id, applied_by_key, applied_by_id, applied}."""
+    counts = board_db.key_counts(k for _, k, _ in items if k)
+    by_key: dict[str, dict] = {}
+    by_id: dict[int, dict] = {}
+    for lid, key, patch in items:
+        if key and counts.get(key) == 1:
+            by_key[key] = patch
+            continue
+        one = {f: v for f, v in patch.items() if f not in board_db.IDENTITY_FIELDS}
+        if one:
+            by_id[lid] = {**one, "_expect_key": key}
+    done_key = patch_existing_rows(by_key, summary, docs_dir=docs_dir)["applied"] if by_key else 0
+    done_id = patch_rows_by_id(by_id, summary, docs_dir=docs_dir)["applied"] if by_id else 0
+    return {"by_key": len(by_key), "by_id": len(by_id), "applied_by_key": done_key,
+            "applied_by_id": done_id, "applied": done_key + done_id}
 
 
 # ---- one lane on several machines ---------------------------------------------------------
