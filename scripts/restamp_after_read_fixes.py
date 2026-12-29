@@ -38,6 +38,9 @@ def why_affected(rec: dict) -> str:
         if isinstance(v, dict) and v.get("signal") == "tax_lien" and v.get("verdict") == "stale" \
                 and (v.get("evidence") or {}).get("reason") in REASONS:
             return "tax: " + v["evidence"]["reason"]
+    sold = (raw.get("distress_stack") or {}).get("sc_sold") if isinstance(raw.get("distress_stack"), dict) else None
+    if isinstance(sold, dict) and sold.get("status") in ("over", "date_unknown"):
+        return "sold at tax sale"
     return "name picked the parcel" if name_resolution_chose_parcel(rec) else ""
 
 
@@ -56,6 +59,7 @@ def main(argv=None) -> int:
     ap.add_argument("--apply", action="store_true")
     ap.add_argument("--restore", default="")
     ap.add_argument("--ids-out", default="")
+    ap.add_argument("--also-ids", default="", help="JSON list of row ids to restamp as well")
     args = ap.parse_args(argv)
     if args.restore:
         rows = [json.loads(x) for x in Path(args.restore).read_text().splitlines() if x.strip()]
@@ -70,10 +74,14 @@ def main(argv=None) -> int:
     shared = board_db._Shared(conn)
     c, ids, patches, undo = Counter(), [], {}, []
     q = ("SELECT id, dedupe_key, doc, shared_refs FROM listings WHERE doc LIKE '%not_yet_delinquent%' "
-         "OR doc LIKE '%not_in_current_search%' OR doc LIKE '%\"no_record\"%' OR doc LIKE '%\"name_resolution\"%'")
+         "OR doc LIKE '%not_in_current_search%' OR doc LIKE '%\"no_record\"%' OR doc LIKE '%\"name_resolution\"%' "
+         "OR doc LIKE '%\"sc_sold\"%'")
+    also = set(json.loads(Path(args.also_ids).read_text())) if args.also_ids else set()
+    if also:
+        q = "SELECT id, dedupe_key, doc, shared_refs FROM listings"
     for lid, key, doc, refs in conn.execute(q):
         rec = shared.inflate(json.loads(doc), refs)
-        why = why_affected(rec)
+        why = why_affected(rec) or ("facts fixed" if lid in also else "")
         if not why:
             continue
         ids.append(lid)
