@@ -12,7 +12,7 @@ import structlog
 log = structlog.get_logger()
 
 
-DASHBOARD_URL = "https://highwaymarketingco-wq.github.io/foreclosure-scraper/"
+DASHBOARD_URL = "https://board.highwaymarketing.co/"
 
 
 def _new_banner(run_summary: dict) -> str:

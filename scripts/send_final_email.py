@@ -32,7 +32,7 @@ SENTINEL = FC_ROOT / "logs" / ".final_email_sent"
 
 SENDER = "highwaymarketingco@gmail.com"
 RECIPIENTS = ["greghhigh@gmail.com", "cashrandolphhigh@gmail.com"]
-FC_URL = "https://highwaymarketingco-wq.github.io/foreclosure-scraper/"
+FC_URL = "https://board.highwaymarketing.co/"
 BIZ_URL = "https://highwaymarketingco-wq.github.io/business-acquisition-dashboard/"
 
 
