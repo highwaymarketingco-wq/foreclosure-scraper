@@ -8,12 +8,12 @@
   "unconfirmed": 428,
   "wall": 0
  },
- "generated_at": "2026-12-29T09:31:37Z",
+ "generated_at": "2026-12-29T09:41:40Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-29T09:31:37Z",
+  "at": "2026-12-29T09:41:40Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
@@ -22,20 +22,30 @@
   "requests": {
    "errors": {},
    "requests": {
-    "gis.buncombecounty.org": 40,
+    "devsvcs.gastonianc.gov": 26,
+    "gis.buncombecounty.org": 3,
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
     "laurenscountygis.org": 4,
-    "registerofdeeds.buncombenc.gov": 112,
-    "vt.ncsbe.gov": 165
+    "roster:guilfordcountysheriff.policetocitizen.com": 1,
+    "roster:injail.catawbacountync.gov": 1,
+    "roster:pickens-so-sc.zuercherportal.com": 1
    }
   },
-  "result": {},
-  "seconds": 711,
+  "result": {
+   "checked": 3,
+   "confirmed": 2,
+   "unconfirmed": 1
+  },
+  "seconds": 112,
   "selection": {
    "applies": 632,
+   "band_1": 1,
+   "band_4": 1,
+   "band_5": 1,
+   "due_ttl": 3,
    "not_due_retry": 344,
-   "not_due_ttl": 288
+   "not_due_ttl": 285
   },
   "source": null,
   "tier": null
@@ -46,10 +56,10 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 2642197,
+   "bytes": 2642672,
    "file": "000.json",
    "rows": 1647,
-   "sha256": "e1c145215f1b9a46bbe9000d7f059795662996b61bdca3974e4edeabee5ad742"
+   "sha256": "dd09c938f709b85bdfd814b4f9abe761a1522f76bfe40cc74eb5b58814de086b"
   }
  ],
  "signal": "jail_booking",
