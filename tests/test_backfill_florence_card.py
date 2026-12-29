@@ -2,6 +2,7 @@ import importlib.util
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_board_db import _id_of, _lead, boards  # noqa: F401  (fixture)
 
 from foreclosure_scraper import board_db
