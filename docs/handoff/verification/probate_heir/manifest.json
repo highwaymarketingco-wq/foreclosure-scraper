@@ -8,12 +8,12 @@
   "unconfirmed": 1433,
   "wall": 0
  },
- "generated_at": "2026-12-29T03:47:01Z",
+ "generated_at": "2026-12-29T05:25:20Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-29T03:47:01Z",
+  "at": "2026-12-29T05:25:20Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
@@ -22,21 +22,32 @@
   "requests": {
    "errors": {},
    "requests": {
-    "gis.buncombecounty.org": 3,
-    "gis.cityofaikensc.gov": 362,
+    "arcserver2.oconeesc.com": 7,
+    "gis.buncombecounty.org": 4,
+    "gis.cityofaikensc.gov": 137,
+    "gis.lincolncountync.gov": 6,
     "gis.rutherfordcountync.gov": 4,
+    "gis.transylvaniacounty.org": 49,
     "gisweb.hendersoncountync.gov": 3,
-    "laurenscountygis.org": 4,
-    "services1.arcgis.com": 527,
-    "services8.arcgis.com": 167,
-    "services9.arcgis.com": 21
+    "laurenscountygis.org": 6,
+    "mapping.mitchellcountync.gov": 31,
+    "registerofdeeds.buncombenc.gov": 30,
+    "roster:tepsweb.cityofgastonia.com": 1,
+    "services.nconemap.gov": 693,
+    "services1.arcgis.com": 3,
+    "services8.arcgis.com": 323
    }
   },
-  "result": {},
-  "seconds": 2218,
+  "result": {
+   "checked": 15,
+   "unconfirmed": 15
+  },
+  "seconds": 5403,
   "selection": {
    "applies": 2719,
-   "not_due_retry": 1200,
+   "band_5": 15,
+   "due_retry": 15,
+   "not_due_retry": 1185,
    "not_due_ttl": 1519
   },
   "source": null,
@@ -48,10 +59,10 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 3917730,
+   "bytes": 3920025,
    "file": "000.json",
    "rows": 2954,
-   "sha256": "a9599e85a73f46d8dceb94c648077f7df06fa2ed89b2aec60e4030f179943eda"
+   "sha256": "84c312e95cdf2a161d0f64dac4b58d6da093ef8dc1f9a2a30b2b870b5a09d4cb"
   }
  ],
  "signal": "probate_heir",
