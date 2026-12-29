@@ -32,12 +32,13 @@ def test_amount_owed_follows_the_balance_and_a_paid_one_goes():
 
 
 def test_value_follows_the_county_in_nc_only_and_ignores_placeholders():
-    row = {"state": "NC", "county": "Rutherford", "market_value": 26400, "tax_value": 19500, "raw": {}}
-    assert F.fix_value(row, row["raw"], {"market_value": 26400}, TODAY)
+    none_put_off = {"1": {"total": 26400, "deferred": 0}}
+    row = {"state": "NC", "county": "Rutherford", "parcel_id": "1", "market_value": 26400, "tax_value": 19500, "raw": {}}
+    assert F.fix_value(row, row["raw"], {"market_value": 26400}, TODAY, none_put_off)
     assert row["tax_value"] == 26400
     for state, layer in (("SC", 26400), ("NC", 100)):
-        other = {"state": state, "county": "Rutherford", "market_value": 26400, "tax_value": 19500, "raw": {}}
-        assert not F.fix_value(other, other["raw"], {"market_value": layer}, TODAY)
+        other = {"state": state, "county": "Rutherford", "parcel_id": "1", "market_value": 26400, "tax_value": 19500, "raw": {}}
+        assert not F.fix_value(other, other["raw"], {"market_value": layer}, TODAY, none_put_off)
         assert other["tax_value"] == 19500
 
 
@@ -56,3 +57,26 @@ def test_change_has_an_exact_undo():
     patch, old, why = F.change_for(row, {"owed"}, {}, 1, TODAY)
     assert patch["judgment_amount"] == 300.0 and old["judgment_amount"] == 40.0
     assert old["raw"]["amount_owed"]["value"] == 40.0 and why
+
+
+def test_rutherford_value_adds_the_deferred_part_and_waits_without_it():
+    row = {"state": "NC", "county": "Rutherford", "parcel_id": "1", "market_value": 260900.0}
+    cache = {"market_value": 30900.0}
+    assert F.fix_value(dict(row), {}, cache, date(2026, 12, 29), {}) == ""
+    r = dict(row, tax_value=1.0)
+    F.fix_value(r, {}, cache, date(2026, 12, 29), {"1": {"total": 30900.0, "deferred": 230000.0}})
+    assert r["market_value"] == 260900.0 and r["tax_value"] == 1.0
+
+
+def test_a_different_house_number_holds_value_and_vacant():
+    assert F.other_house({"street_address": "189 A ST"}, {"address": "143 A ST"})
+    assert not F.other_house({"street_address": "189 A ST"}, {"address": "0 A ST"})
+
+
+def test_a_road_of_filler_is_never_published():
+    for text in ("0", "0&nbsp;&nbsp;"):
+        raw = {}
+        assert F.fix_road({}, raw, {"address": text}) == "" and not raw
+    raw = {}
+    F.fix_road({}, raw, {"address": "0&nbsp;EXAMPLE&nbsp;RD"})
+    assert raw["situs_road_only"]["road"] == "EXAMPLE RD"
