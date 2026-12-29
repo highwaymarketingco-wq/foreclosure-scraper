@@ -8,7 +8,8 @@ Only what the row itself still shows to be mismatched is touched:
   code     raw['code_enforcement'] list entries that state another address.
   zillow   raw['zillow'] whose property URL is another address, and fields equal to it.
   phone    a voter-file phone matched by house number + the first letters of the street, where
-           no voter with that phone and surname lives at the row's street.
+           the voter's street is another street than both the row's and the owner's mailing one.
+A cut-off or differently written street is never removed; it goes to --review-file.
 Matchers that stored no record address (county GIS resolver, assessor cards, condition by
 address, permits, dict-shaped code_enforcement) cannot be checked here and are not touched.
 
@@ -35,7 +36,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from foreclosure_scraper.situs_match import exact_house_street, street_parts  # noqa: E402
+from foreclosure_scraper.situs_match import (  # noqa: E402
+    exact_house_street, street_key, street_relation)
 
 FIELDS = (("living_sqft", "sqft"), ("bedrooms", "beds"), ("bathrooms", "baths"),
           ("year_built", "year_built"), ("lot_size_sqft", "lot_sqft"))
@@ -54,38 +56,24 @@ def _raw(row: dict) -> dict:
     return row["raw"] if isinstance(row.get("raw"), dict) else {}
 
 
-_ROUTE = {"HWY", "HIGHWAY", "NC", "SC", "US", "SR", "STATE", "ROUTE", "RT"}
-_DIRS = {"N": "N", "NORTH": "N", "S": "S", "SOUTH": "S", "E": "E", "EAST": "E", "W": "W",
-         "WEST": "W", "NE": "NE", "NW": "NW", "SE": "SE", "SW": "SW"}
+def relation(a: str, b: str, city=None, suffix_is_proof: bool = True) -> str:
+    return street_relation(a, b, city=city, suffix_is_proof=suffix_is_proof)
 
 
 def proven_other_street(a: str, b: str, city=None) -> bool:
-    """True only when the two addresses cannot be one property. Stricter than "not an exact
-    match": a removal needs proof, so route spellings ('NC HWY 9' / 'NC 9'), spacing and a city
-    typed into a street with no suffix are left alone."""
-    if exact_house_street(a, b, city=city):
-        return False
-    pa, pb = street_parts(a), street_parts(b)
-    if not pa or not pb or pa[0] != pb[0]:
-        return True
-    ta, tb = (re.findall(r"[A-Z0-9]+", str(x).upper().split(",")[0])[1:] for x in (a, b))
-    if "".join(ta) == "".join(tb):          # "NORTH WOOD DR" is "NORTHWOOD DR"
-        return False
-    if _ROUTE & set(ta) and _ROUTE & set(tb):
-        na, nb = [t for t in ta if t.isdigit()], [t for t in tb if t.isdigit()]
-        if na and nb:
-            return na[0] != nb[0]
-    wa, wb = pa[1], pb[1]
-    if "".join(wa) == "".join(wb):
-        da, db = ({_DIRS[t] for t in x if t in _DIRS} for x in (ta, tb))
-        return bool((pa[2] and pb[2] and pa[2] != pb[2]) or (da and db and da != db))
-    for short, long_ in ((wa, pb), (wb, pa)):
-        if long_[2] is None and long_[1][:len(short)] == short:
-            return False
-    return True
+    """True only when the two addresses cannot be one property; a cut-off or differently
+    written street is not proof."""
+    return relation(a, b, city) == "other"
 
 
-def plan_comps(row: dict, counts: Counter) -> set:
+def _note(review: list | None, counts: Counter, kind: str, why: str, row: dict, source: str) -> None:
+    counts[f"review: {kind}: {why}"] += 1
+    if review is not None:
+        review.append({"id": row.get("_id"), "kind": kind, "why": why,
+                       "row_street": row.get("street_address"), "source_street": source})
+
+
+def plan_comps(row: dict, counts: Counter, review: list | None = None) -> set:
     """Fields of `row` that came from a comp record of another property."""
     raw = _raw(row)
     marked = raw.get("sqft_source") == "comp_backfill"
@@ -95,22 +83,30 @@ def plan_comps(row: dict, counts: Counter) -> set:
         counts["marked rows"] += 1
     if not street:
         return set()
-    mine, other = [], []
+    mine, other, unsure = [], [], []
     for c in comps:
         s = str(c.get("address") or "").strip().lower()
         if not s or not (s == street or s in street or street in s):
             continue
         # street only: the same street under another ZIP is not proof of another property
-        same = s == street or not proven_other_street(street, s, city=row.get("city"))
-        (mine if same else other).append(c)
+        rel = "same" if s == street else relation(street, s, row.get("city"))
+        {"same": mine, "other": other, "ambiguous": unsure}[rel].append(c)
+    cama = raw.get("cama") if isinstance(raw.get("cama"), dict) else {}
+
+    def taken(c: dict, keep: list) -> set:
+        eq = {f for f, k in FIELDS if _same_number(row.get(f), c.get(k))}
+        eq -= {f for f, k in FIELDS if any(_same_number(row.get(f), m.get(k)) for m in keep)}
+        eq -= {f for f, k in FIELDS if _same_number(row.get(f), cama.get(f) or cama.get(k))}
+        return eq if (marked and "living_sqft" in eq) or len(eq & DISTINCT) >= 2 else set()
+
     drop: set = set()
     for c in other:
-        eq = {f for f, k in FIELDS if _same_number(row.get(f), c.get(k))}
-        eq -= {f for f, k in FIELDS if any(_same_number(row.get(f), m.get(k)) for m in mine)}
-        cama = raw.get("cama") if isinstance(raw.get("cama"), dict) else {}
-        eq -= {f for f, k in FIELDS if _same_number(row.get(f), cama.get(f) or cama.get(k))}
-        if (marked and "living_sqft" in eq) or len(eq & DISTINCT) >= 2:
-            drop |= eq
+        drop |= taken(c, mine + unsure)
+    for c in unsure:
+        if taken(c, mine):
+            _note(review, counts, "comps", "cut-off or differently written street", row,
+                  str(c.get("address")))
+            break
     if marked:
         if "living_sqft" in drop:
             counts["marked rows: from another property"] += 1
@@ -121,7 +117,7 @@ def plan_comps(row: dict, counts: Counter) -> set:
     return drop
 
 
-def plan_row(row: dict, counts: Counter) -> tuple[dict, dict]:
+def plan_row(row: dict, counts: Counter, review: list | None = None) -> tuple[dict, dict]:
     """(top-level field -> None, raw key -> new value or None to delete) for one row."""
     top: dict = {}
     rawp: dict = {}
@@ -129,7 +125,7 @@ def plan_row(row: dict, counts: Counter) -> tuple[dict, dict]:
     street = str(row.get("street_address") or "").strip()
 
     if raw.get("comps"):
-        drop = plan_comps(row, counts)
+        drop = plan_comps(row, counts, review)
         if drop:
             counts["comps: rows"] += 1
             for f in drop:
@@ -144,8 +140,16 @@ def plan_row(row: dict, counts: Counter) -> tuple[dict, dict]:
 
     ce = raw.get("code_enforcement")
     if isinstance(ce, list) and street:
-        keep = [v for v in ce if not (isinstance(v, dict) and v.get("address"))
-                or exact_house_street(street, v["address"], city=row.get("city"))]
+        keep = []
+        for v in ce:
+            rel = "same"
+            if isinstance(v, dict) and v.get("address"):
+                rel = relation(street, v["address"], row.get("city"))
+            if rel == "ambiguous":
+                _note(review, counts, "code", "cut-off or differently written street", row,
+                      str(v["address"]))
+            if rel != "other":
+                keep.append(v)
         if len(keep) != len(ce):
             rawp["code_enforcement"] = keep or None
             counts["code: rows"] += 1
@@ -214,17 +218,51 @@ def voter_streets(voter_dir: Path, phones: set) -> dict:
     return out
 
 
-def phone_is_mismatched(street: str, city, last: str, records: list) -> bool:
+def mailing_streets(row: dict) -> list:
+    """The owner mailing addresses on the row that name a house (not a PO box or placeholder)."""
+    raw = _raw(row)
+    out = []
+    candidates = raw.get("owner_mailing_candidates")
+    for block in [raw.get("owner_mailing"), *(candidates if isinstance(candidates, list) else [])]:
+        text = block.get("mailing") or block.get("address") if isinstance(block, dict) else block
+        text = str(text or "").strip()
+        if street_key(text) and "UNKNOWN" not in text.upper():
+            out.append(text)
+    return out
+
+
+def judge_phone(street: str, city, last: str, records: list, mailing: list) -> tuple[str, str, str]:
+    """('remove' | 'keep' | 'review', why, voter street) for a phone taken from a voter record.
+    Removed only when every such voter's street is another street than BOTH the property and
+    the owner mailing street."""
     mine = [s for l, s in records if not last or l == last]
-    if not mine or not all(proven_other_street(street, s, city=city) for s in mine):
-        return False
     key = _loose(street)
-    return bool(key) and any(_loose(s) == key for s in mine)
+    if not mine or not key or not any(_loose(s) == key for s in mine):
+        return "keep", "not from the loose street match", ""
+    # a phone follows the person: "ST" for "RD" on the same name is a spelling, not a move
+    here = [relation(street, s, city, suffix_is_proof=False) for s in mine]
+    if "same" in here:
+        return "keep", "a voter lives at the property street", ""
+    post = [relation(m, s, suffix_is_proof=False) for m in mailing for s in mine]
+    if "same" in post:
+        return "keep", "a voter lives at the mailing street", ""
+    if "ambiguous" in here:
+        return "review", "voter street may be the property street written differently", mine[0]
+    if "ambiguous" in post:
+        return "review", "voter street may be the mailing street written differently", mine[0]
+    if not mailing:
+        return "review", "no mailing street to check against", mine[0]
+    return "remove", "voter street differs from property and mailing", mine[0]
+
+
+def phone_is_mismatched(street: str, city, last: str, records: list, mailing: list) -> bool:
+    return judge_phone(street, city, last, records, mailing)[0] == "remove"
 
 
 # ---- scan / write ----------------------------------------------------------------------
 
-def scan(db: Path, voter_dir: Path | None, counts: Counter, ids: list | None = None) -> dict:
+def scan(db: Path, voter_dir: Path | None, counts: Counter, ids: list | None = None,
+         review: list | None = None) -> dict:
     """id -> (dedupe_key, row, top, rawp). Read only."""
     conn = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
     plans: dict = {}
@@ -242,7 +280,8 @@ def scan(db: Path, voter_dir: Path | None, counts: Counter, ids: list | None = N
                 or "ncsbe_voter" in doc or "comp_backfill" in doc):
             continue
         row = json.loads(doc)
-        top, rawp = plan_row(row, counts)
+        row["_id"] = lid
+        top, rawp = plan_row(row, counts, review)
         if top or rawp:
             plans[lid] = (key, row, top, rawp)
         cand = phone_candidate(row)
@@ -253,11 +292,16 @@ def scan(db: Path, voter_dir: Path | None, counts: Counter, ids: list | None = N
     if phones and voter_dir and any(voter_dir.glob("ncvoter*.txt")):
         records = voter_streets(voter_dir, {p for _, _, p, _ in phones.values()})
         for lid, (key, row, phone, last) in phones.items():
-            if phone_is_mismatched(row["street_address"], row.get("city"), last,
-                                   records.get(phone, [])):
+            verdict, why, source = judge_phone(row["street_address"], row.get("city"), last,
+                                               records.get(phone, []), mailing_streets(row))
+            if verdict == "remove":
                 plan = plans.setdefault(lid, (key, row, {}, {}))
                 plan[3]["owner_phone"] = None
-                counts["phone: removed (voter lives on another street)"] += 1
+                counts["phone: removed (" + why + ")"] += 1
+            elif verdict == "review":
+                _note(review, counts, "phone", why, row, source)
+            elif why != "not from the loose street match":
+                counts["phone: kept (" + why + ")"] += 1
     elif phones:
         counts["phone: NOT CHECKED (no voter files)"] = len(phones)
     return plans
@@ -280,6 +324,8 @@ def main() -> int:
     ap.add_argument("--voter-dir", type=Path)
     ap.add_argument("--board-repo", type=Path, help="checkout whose board lock to take")
     ap.add_argument("--undo-file", type=Path)
+    ap.add_argument("--review-file", type=Path,
+                    help="write the ambiguous cases here (holds addresses; never commit)")
     ap.add_argument("--apply", action="store_true")
     ap.add_argument("--restore", type=Path, help="undo file of an earlier --apply")
     args = ap.parse_args()
@@ -306,7 +352,10 @@ def main() -> int:
     if not args.db:
         ap.error("--db is required")
     counts: Counter = Counter()
-    plans = scan(args.db, args.voter_dir, counts)
+    review: list = []
+    plans = scan(args.db, args.voter_dir, counts, review=review)
+    if args.review_file:
+        args.review_file.write_text("".join(json.dumps(r) + "\n" for r in review))
     for k in sorted(counts):
         print(f"{k}: {counts[k]:,}")
     print(f"rows to repair: {len(plans):,}")

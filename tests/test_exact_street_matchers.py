@@ -103,6 +103,25 @@ def test_voter_street_key_uses_the_whole_street():
     assert _street_key("12 OAK HILL ROAD") == _street_key("12 Oak Hill Rd")
 
 
+@pytest.mark.parametrize("a,b", [
+    ("12 US Hwy 70", "12 US Hwy 25"), ("12 NC 9", "12 NC 150"), ("12 N Main St", "12 S Main St"),
+    ("12 N Main St", "12 Main St"), ("12A Oak St", "12 Oak St"), ("12A Oak St", "12B Oak St"),
+    ("12 Oak St Ext", "12 Oak St"), ("12 Big Cove Branch Rd", "12 Big Cove Rd"),
+])
+def test_voter_street_key_keeps_route_direction_letter_and_ext(a, b):
+    from foreclosure_scraper.enrichment_voter_phone import _street_key
+    assert _street_key(a) != _street_key(b)
+
+
+def test_voter_street_key_normalises_spelling_order_and_city_tail():
+    from foreclosure_scraper.enrichment_voter_phone import _street_key
+    assert _street_key("12 70 Highway E") == _street_key("12 E Hwy 70")
+    assert _street_key("12 Oak Street Extension") == _street_key("12 OAK ST EXT")
+    assert _street_key("12-A Oak St") == _street_key("12A Oak St")
+    assert _street_key("12 Elm St Testville NC 28000") == _street_key("12 ELM ST")
+    assert _street_key("PO Box 12") is None
+
+
 def test_zillow_search_result_must_be_the_address():
     import json
     from foreclosure_scraper.enrichment_zestimate import _extract_zestimate_from_next_data

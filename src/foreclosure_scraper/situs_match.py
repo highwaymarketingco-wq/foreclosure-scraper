@@ -97,3 +97,198 @@ def exact_house_street(a, b, *, city=None) -> bool:
     na, sa, ta = address_key(a)
     nb, sb, tb = address_key(b)
     return bool(na and na == nb and not sa and not sb and ta and ta == tb)
+
+
+# ---- route-aware street comparison and key (2026-12-28) --------------------------------
+
+_DIRECTION = {"NORTH": "N", "SOUTH": "S", "EAST": "E", "WEST": "W", "NORTHEAST": "NE",
+              "NORTHWEST": "NW", "SOUTHEAST": "SE", "SOUTHWEST": "SW",
+              "N": "N", "S": "S", "E": "E", "W": "W", "NE": "NE", "NW": "NW", "SE": "SE", "SW": "SW"}
+#: spellings of one word; suffixes plus the name words counties abbreviate
+_WORD = {**_SUFFIX, "TERR": "TER", "CR": "CIR", "BV": "BLVD", "EXTN": "EXT", "EXTD": "EXT",
+         "MOUNTAIN": "MTN", "MOUNT": "MT", "CREEK": "CRK", "RIDGE": "RDG", "HOLLOW": "HOLW",
+         "BRANCH": "BR", "VIEW": "VW", "SPRINGS": "SPGS", "SPRING": "SPG", "VALLEY": "VLY",
+         "MEMORIAL": "MEM", "JUNIOR": "JR", "CRESCENT": "CRES", "BEND": "BND", "ROUTE": "RT"}
+_ALL_SUFFIXES = _SUFFIXES | {"CRES", "PATH", "BND", "PIKE", "EXT", "HWY"}
+_ROUTE_WORDS = frozenset({"HWY", "NC", "SC", "US", "SR", "RT", "STATE"})
+_UNIT_WORDS = frozenset({"APT", "UNIT", "STE", "SUITE", "LOT", "BLDG", "TRLR"})
+
+
+def _parse(address, city=None) -> Optional[dict]:
+    """The street line of `address` as number, house letter, half, directions and the other
+    words in order (spellings normalised). None when it has no house number. A city is cut
+    only when a comma, a state or a zip shows where the street ends, or `city` names it."""
+    s = str(address or "").upper().replace("'", "")
+    if city:
+        s = _drop_city(s, str(city).replace("'", ""))
+    head, _, rest = s.partition(",")
+    if re.fullmatch(r"\s*\d+[A-Z]?\s*", head) and rest:
+        head = f"{head} {rest.split(',')[0]}"
+    half = bool(_HALF.search(head))
+    head = _HALF.sub(" ", head)
+    head = re.sub(r"#.*$", "", head)
+    head = re.sub(r"^\s*(\d+)\s*-\s*([A-Z])\b", r"\1\2", head)
+    span = re.match(r"^\s*(\d+)\s*-\s*(\d+)\b", head)
+    if span:
+        head = head[:span.start()] + span.group(1) + head[span.end():]
+    words = re.findall(r"[A-Z0-9]+", head)
+    if not words:
+        return None
+    m = re.fullmatch(r"(\d+)([A-Z]?)", words[0])
+    if not m or not m.group(1).lstrip("0"):
+        return None
+    number, letter, words = m.group(1).lstrip("0"), m.group(2), words[1:]
+    for i, w in enumerate(words):
+        if i > 0 and w in _UNIT_WORDS:
+            words = words[:i]
+            break
+    tail = False
+    for i in range(2, len(words)):      # "... RD NE LELAND 28451 COUNTY": the zip ends the street
+        if re.fullmatch(r"2[789]\d{3}", words[i]) and words[i - 1] not in _ROUTE_WORDS:
+            words, tail = words[:i], True
+            break
+    if words and re.fullmatch(r"\d{5}(\d{4})?", words[-1]) and len(words) > 2:
+        words.pop()
+        tail = True
+        if re.fullmatch(r"\d{5}", words[-1]):
+            words.pop()
+    if len(words) > 2 and (words[-1] in ("NC", "SC") or (tail and re.fullmatch(r"[A-Z]{2}", words[-1])
+                                                        and words[-1] not in _ALL_SUFFIXES)):
+        words.pop()
+        tail = True
+    typed = words
+    words = [_WORD.get(w, w) for w in words]
+    if len(words) > 1 and words[0] == "ST" and words[1] not in _ALL_SUFFIXES:
+        words[0] = "SAINT"
+    if tail:
+        ends = [i for i, w in enumerate(words) if i > 0 and w in _ALL_SUFFIXES]
+        if ends:
+            k = ends[-1] + 1
+            while k < len(words) and (words[k] in _DIRECTION or words[k].isdigit() or len(words[k]) == 1):
+                k += 1
+            words = words[:k]
+    if not words:
+        return None
+    return {"number": number, "letter": letter, "half": half, "span": span.group(2) if span else None,
+            "all": words, "dirs": frozenset(_DIRECTION[w] for w in words if w in _DIRECTION),
+            "words": [w for w in words if w not in _DIRECTION],
+            "typed": [t for t, w in zip(typed, words) if w not in _DIRECTION and w != "EXT"]}
+
+
+def _route(p: dict) -> Optional[tuple]:
+    """(route numbers, system US / SR or '', other words) when the street is a numbered road."""
+    numbers = tuple(w for w in p["words"] if w.isdigit())
+    if not numbers or not _ROUTE_WORDS & set(p["words"]):
+        return None
+    system = next((w for w in ("US", "SR") if w in p["words"]), "")
+    rest = tuple(w for w in p["words"] if w not in _ROUTE_WORDS and not w.isdigit() and w != "RD")
+    return numbers, system, rest
+
+
+def street_key(address) -> Optional[tuple]:
+    """(house number with its letter, street) for exact-match joins. The street keeps route
+    numbers, directions and 'EXT'; route order and spellings are normalised. None without a
+    house number."""
+    p = _parse(address)
+    if not p:
+        return None
+    number = p["number"] + p["letter"] + (" 1/2" if p["half"] else "")
+    route = _route(p)
+    if route:
+        numbers, system, rest = route
+        words = ([system] if system else []) + ["HWY", *numbers, *rest]
+    else:
+        words = p["words"]
+    return (number, " ".join([*words, *sorted(p["dirs"])]))
+
+
+def _one_edit(a: str, b: str) -> bool:
+    """At most one letter added, dropped, changed or swapped with its neighbour."""
+    if len(a) > len(b):
+        a, b = b, a
+    if len(b) - len(a) > 1:
+        return False
+    i = 0
+    while i < len(a) and a[i] == b[i]:
+        i += 1
+    if len(a) != len(b):
+        return a[i:] == b[i + 1:]
+    return a[i + 1:] == b[i + 1:] or (a[i:i + 2] == b[i:i + 2][::-1] and a[i + 2:] == b[i + 2:])
+
+
+def _abbreviates(a: str, b: str) -> bool:
+    """One word as the other writes it: equal, one edit apart, or letters left out ("BPT")."""
+    short, long_ = sorted((a, b), key=len)
+    if short == long_ or (len(short) >= 4 and _one_edit(short, long_)):
+        return True
+    if len(short) < 2 or short[0] != long_[0] or short.isdigit():
+        return False
+    letters = iter(long_)
+    return all(c in letters for c in short)
+
+
+def street_relation(a, b, *, city=None, suffix_is_proof: bool = True) -> str:
+    """'same' | 'other' | 'ambiguous', for deciding whether to REMOVE a value: only 'other' is
+    proof. 'ambiguous' is a cut-off or differently written street (a missing suffix or second
+    word, a one-letter spelling difference, 'EXT' or a house letter on one side)."""
+    pa, pb = _parse(a, city), _parse(b, city)
+    if not pa or not pb:
+        # only a row naming a road alone against a numbered record; a record with no number
+        # proves nothing about which house it describes
+        return "other" if pb else "ambiguous"
+    if pa["number"] != pb["number"]:
+        ranged = pa["number"] == pb["span"] or pb["number"] == pa["span"] or any(
+            re.search(rf"\b{y['number']}\s+{re.escape(y['all'][0])}\b", str(x).upper())
+            for x, y in ((a, pb), (b, pa)))                  # "1:40 PM 12 OAK ST", "14 AND 12 OAK ST"
+        return "ambiguous" if ranged else "other"
+    if pa["half"] != pb["half"] or (pa["letter"] and pb["letter"] and pa["letter"] != pb["letter"]):
+        return "other"
+    one_letter = pa["letter"] != pb["letter"]
+    joined = ["".join(p["all"]) for p in (pa, pb)]
+    if joined[0] == joined[1]:          # "NORTH WOOD DR" is "NORTHWOOD DR"
+        return "ambiguous" if one_letter else "same"
+    da, db = pa["dirs"], pb["dirs"]
+    if da and db and not (da <= db or db <= da):
+        return "other"
+    ra, rb = _route(pa), _route(pb)
+    if ra and rb:
+        if not set(ra[0]) & set(rb[0]):
+            return "other"
+        if ra[0] == rb[0] and (ra[1] == rb[1] or not ra[1] or not rb[1]) and ra[2] == rb[2] and not one_letter:
+            return "same"
+        return "ambiguous"
+    if ra or rb:                        # one road, written by number on one side and name on the other
+        return "ambiguous"
+
+    def split(p):
+        words = [w for w in p["words"] if w != "EXT"]
+        suffix = words.pop() if len(words) > 1 and words[-1] in _ALL_SUFFIXES else None
+        typed = p["typed"][:-1] if suffix else p["typed"]
+        return "".join(words), suffix, "EXT" in p["words"], "".join(typed)
+
+    (na, sa, xa, ta), (nb, sb, xb, tb) = split(pa), split(pb)
+    if na and (na == nb or ta == tb):   # "STONE VIEW" is "STONEVIEW"
+        if sa and sb and sa != sb:
+            return "other" if suffix_is_proof else "ambiguous"
+        return "ambiguous" if one_letter or xa != xb else "same"
+    ca, cb = ("".join(p["words"]) for p in (pa, pb))
+    typed_on = (not sa and na.startswith(nb)) or (not sb and nb.startswith(na))  # "MAIN SHELBY"
+    if not na or not nb or typed_on or ca.startswith(cb) or cb.startswith(ca):
+        return "ambiguous"              # cut off: "OAK" / "OAK HILL R" for "OAK HILL RD"
+    if re.sub(r"\D", "", na) != re.sub(r"\D", "", nb):
+        return "other"
+    if min(len(na), len(nb)) >= 5 and _one_edit(na, nb) and (sa == sb or not sa or not sb):
+        return "ambiguous"
+    xs, ys = ([w for w in p["words"] if w != "EXT"] for p in (pa, pb))
+    if len(xs) == len(ys) and (sa == sb or not sa or not sb or not suffix_is_proof):
+        pairs = [(x, y) for x, y in zip(xs, ys) if not (x in _ALL_SUFFIXES and y in _ALL_SUFFIXES)]
+        if all(_abbreviates(x, y) for x, y in pairs):
+            return "ambiguous"
+    if not suffix_is_proof and (not sa or not sb or sa == sb):
+        few, many = sorted((set(xs) - _ALL_SUFFIXES, set(ys) - _ALL_SUFFIXES), key=len)
+        if few and few <= many:         # one word left out, nothing else differs
+            return "ambiguous"
+    wa, wb = (set(p["words"]) - _ALL_SUFFIXES for p in (pa, pb))
+    if wa == wb or (wa ^ wb) <= {"OLD", "NEW", "THE"}:
+        return "ambiguous"
+    return "other"

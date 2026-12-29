@@ -35,7 +35,7 @@ import csv
 import re
 from pathlib import Path
 
-from .situs_match import street_parts
+from .situs_match import street_key
 
 _DATA = Path(__file__).resolve().parent.parent.parent / "data" / "ncvoter"
 _INDEX: dict | None = None
@@ -115,14 +115,10 @@ def _canon_first(name: str) -> str:
 
 
 def _street_key(addr: str | None):
-    """('16 CRIS LN') -> ('16', 'CRIS LN'): house number + the WHOLE street name and suffix.
-    It was the first 6 letters of the first word, so '12 Oak Hill Rd' took the phone of a voter
-    at '12 Oak Ridge Rd' (2026-12-28). Directionals and unit markers are dropped."""
-    parts = street_parts(addr)
-    if not parts:
-        return None
-    number, words, suffix = parts
-    return (number, " ".join(words + ((suffix,) if suffix else ())))
+    """('16 CRIS LN') -> ('16', 'CRIS LN'): house number (with its letter) + the WHOLE street,
+    keeping route numbers, directions and 'EXT'. It was the first 6 letters of the first word,
+    so '12 Oak Hill Rd' took the phone of a voter at '12 Oak Ridge Rd' (2026-12-28)."""
+    return street_key(addr)
 
 
 def _valid_nanp(phone: str) -> bool:
