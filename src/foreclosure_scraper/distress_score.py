@@ -3195,7 +3195,8 @@ def _score_stands(group: list, leave: frozenset) -> bool:
 def score_board(listings: list[Listing], previous_path: Optional[Path] = None,
                 today: Optional[date] = None, *,
                 suspicious_keys: Optional[frozenset] = None,
-                leave_scored_sources: Optional[frozenset] = None) -> dict:
+                leave_scored_sources: Optional[frozenset] = None,
+                whole_board: bool = False) -> dict:
     """Compute and attach raw['distress_stack'] to each listing. Returns a
     tier histogram.
 
@@ -3206,6 +3207,8 @@ def score_board(listings: list[Listing], previous_path: Optional[Path] = None,
     non-existent one) to control it. `today` (default date.today()) is the reference date
     for the lifecycle rules and is injectable for tests. `suspicious_keys` replaces the
     over-shared parcel set computed from `listings` (score_late_rows passes the whole board's).
+    `whole_board=True` says `listings` IS the board: only then are the lane ranks written
+    (LANE_SCORES=1), because a percentile inside a batch of new rows means nothing.
 
     Raises ScoreBoardError when any group could not be scored (after scoring the rest)."""
     today = _as_today(today)
@@ -3323,6 +3326,11 @@ def score_board(listings: list[Listing], previous_path: Optional[Path] = None,
         counts["tier_floor_tax_two_year"] += ds.get("tier_floor") == "tax_two_year"
         counts["tier_floor_estate_absentee"] += ds.get("tier_floor") == "estate_absentee"
         counts[TAX_SALE_NO_AMOUNT] += bool(ds.get(TAX_SALE_NO_AMOUNT))
+    # R11, behind LANE_SCORES=1: two lane scores beside the stack. A county's percentile needs
+    # the whole board, so only a caller that says it holds the whole board gets them.
+    from . import lane_scores            # lazy: lane_scores imports this module
+    if whole_board and lane_scores.enabled():
+        counts["lane_scores_rows"] = lane_scores.attach(listings, today, suspicious_keys=suspicious)
     LAST_STATS.update(counts)
     LAST_STATS["tiers"] = dict(hist)
     log.info("distress_score.done", **hist, **counts)

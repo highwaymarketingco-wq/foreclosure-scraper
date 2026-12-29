@@ -3462,7 +3462,7 @@ async def run() -> int:
         scrapers=scrapers, by_source=by_source, expected=expected,
         source_outcomes=source_outcomes, carry_stats=carry_stats, regressions=regressions,
         grandfather=_grandfather, off_footprint_removed=_off_footprint_removed,
-        sold_pool=sold_pool,
+        sold_pool=sold_pool, whole_board=persist_applied,
     )
     summary = await run_enrich_tail(_tail)
     if os.environ.get(STOP_BEFORE_PUBLISH_ENV, "").strip().lower() in ("1", "true", "yes", "on"):
@@ -3500,6 +3500,7 @@ class TailState:
     grandfather: list = field(default_factory=list)
     off_footprint_removed: int = 0
     sold_pool: list = field(default_factory=list)
+    whole_board: bool = False      # `enriched` holds the prior board too (lane ranks, R11)
     update_source_health: bool = True
     write_sold_pool: bool = True
     write_run_health: bool = True
@@ -4880,7 +4881,8 @@ async def run_enrich_tail(st: TailState) -> dict:
             log.info("orchestrator.cleanup_guard", stage="before_scoring", **enrichment_stats["cleanup_guard"])
         except Exception:  # noqa: BLE001
             log.error("cleanup_guard.failed", traceback=traceback.format_exc())
-        enrichment_stats["distress_stack"] = score_board(enriched, previous_path=_prev_listings)
+        enrichment_stats["distress_stack"] = score_board(enriched, previous_path=_prev_listings,
+                                                         whole_board=st.whole_board)
         enrichment_stats["distress_stack_detail"] = dict(LAST_STATS)   # lane, stale-capped, stay-capped, errors
         log.info("orchestrator.distress_scored", tiers=enrichment_stats["distress_stack"],
                  **{k: v for k, v in LAST_STATS.items() if k != "tiers"})

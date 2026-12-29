@@ -49,6 +49,10 @@ SETTINGS: dict[str, Setting] = {
         5, "proposal", "the spec's bands; partner C says about five is fine", 8,
         {"stricter": "3 (staff adviser) or 4 (founder today)", "looser": "15 (triage sheet)"}),
     "owner_count_strong_caution": Setting(10, "proposal", "the spec's bands", 8),
+    # ---- two lanes (lane_scores.py): share of each lane and county that is shortlisted
+    "shortlist_pct": Setting(
+        0.15, "proposal", "founder's test of a vendor score, above about the 85th percentile", 24,
+        {"stricter": "0.10 (founder's first figure, the 90th percentile)"}),
     # ---- cure cost and time: slots. Shown as speakers' figures; no row uses them yet ----
     "cure_cost_affidavit": Setting((5_000, 5_000), "proposal", "founder, spoken", 30),
     "cure_cost_probate": Setting((5_000, 10_000), "proposal", "founder, spoken", 30),
