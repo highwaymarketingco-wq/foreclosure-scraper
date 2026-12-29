@@ -2298,6 +2298,7 @@ function arvHold(l) {
   if (q.indexOf("land_use_kind_conflict") >= 0) return "the county land use and the property kind disagree";
   if (q.indexOf("gis_row_shared") >= 0) return "the county record is shared with other parcels";
   if (q.indexOf("owner_record_mismatch") >= 0) return "the county record names a different owner";
+  if (q.indexOf("dup_address") >= 0) return "another row shares this address";
   if (q.indexOf("arv_outlier") >= 0 || dq.indexOf("arv_outlier") >= 0) return "the value is outside a believable range";
   if (String(raw.comps_geo_warning || "").indexOf("county-wide") >= 0) return "the comparable sales are county-wide, not local";
   if (String(c.arv_confidence || "").toUpperCase() === "LOW") return "low confidence estimate";
@@ -2319,6 +2320,13 @@ function equityHold(l) {
 /** Est. rehab, or null while the ARV is held: calc caps rehab at a share of the ARV. */
 function rehabShown(l) {
   return arvHold(l) ? null : (_obj(_rawOf(l).calc) || {}).rehab_expected;
+}
+
+/** True unless a sourced condition drove the rehab figure (calc.rehab_basis "observed:<source>").
+ * A figure with no basis was computed before the basis was recorded: it is an assumption too. */
+function rehabAssumed(l) {
+  const c = _obj(_rawOf(l).calc) || {};
+  return c.rehab_expected > 0 && String(c.rehab_basis || "").startsWith("assumed");
 }
 
 /** raw.grade.rationale without the clauses that would print a held figure. */
@@ -4542,7 +4550,7 @@ function renderTable() {
       <td>${l.city || ""}</td>
       <td>${fmtType(l.listing_type)}</td>
       <td class="num">${fmtMoney(l.opening_bid)}</td>
-      <td class="num">${fmtMoney(rehabShown(l))}</td>
+      <td class="num">${fmtMoney(rehabShown(l))}${rehabShown(l) && rehabAssumed(l) ? ' <span class="muted">assumed</span>' : ""}</td>
       <td class="num">${fmtNum(l.bedrooms)}</td>
       <td class="num">${fmtNum(l.bathrooms)}</td>
       <td class="num">${l.living_sqft ? Math.round(l.living_sqft).toLocaleString() : ""}</td>
@@ -5721,7 +5729,7 @@ function renderDetail(l, detailState) {
           <div class="lbl">Est. Rehab</div>
           <div>
             <div class="val">${fmtMoney(c.rehab_expected)}</div>
-            <div class="calc-range">${String(c.rehab_basis || "").startsWith("assumed") ? "<b>ASSUMED</b> (no condition observed) · " : ""}tier: <b>${c.rehab_tier || "—"}</b> · range: <b>${fmtMoney(c.rehab_low)}</b> – <b>${fmtMoney(c.rehab_high)}</b></div>
+            <div class="calc-range">${rehabAssumed(l) ? "<b>ASSUMED</b> (no condition observed) · " : ""}tier: <b>${c.rehab_tier || "—"}</b> · range: <b>${fmtMoney(c.rehab_low)}</b> – <b>${fmtMoney(c.rehab_high)}</b></div>
             ${
               // calc.rehab_with_contingency: written on 3,455 leads, read by
               // nobody. It is the rehab the engine actually expects someone to
@@ -6847,6 +6855,8 @@ function exportCsv() {
     // APPENDED (2026-10-09 audit, call_ready): the call-ready gate. Blank when the row was
     // published before the gate existed.
     "call_lane", "call_tier", "call_rank", "call_reason", "call_unmet", "call_checked_on",
+    // APPENDED (R41): "yes" when rehab_expected rests on no observed condition.
+    "rehab_assumed",
   ];
   const rows = [cols.join(",")];
   const onePer = ($("filter-parcel") || {}).value !== "all";
@@ -6882,6 +6892,7 @@ function exportCsv() {
     const row = {
       grade_overall: g.overall,
       rehab_expected: rehabShown(l),
+      rehab_assumed: rehabShown(l) && rehabAssumed(l) ? "yes" : "",
       // contact + signal block
       distress_tier: ds.tier || "", distress_score: ds.score != null ? ds.score : "",
       contactable: ds.contactable ? "yes" : "",

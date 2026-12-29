@@ -43,7 +43,7 @@ def held(raw: dict) -> str:
     q = raw.get("qa_flags") or []
     if c.get("value_hold"):
         return "kind changed"
-    for flag in ("land_use_kind_conflict", "gis_row_shared", "owner_record_mismatch", "arv_outlier"):
+    for flag in ("land_use_kind_conflict", "gis_row_shared", "owner_record_mismatch", "dup_address", "arv_outlier"):
         if flag in q or (flag == "arv_outlier" and flag in ((raw.get("data_quality") or {}).get("flags") or [])):
             return flag
     if "county-wide" in str(raw.get("comps_geo_warning") or ""):
