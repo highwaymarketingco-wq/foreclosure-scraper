@@ -21,7 +21,7 @@ def test_scrub_removes_drafts_and_internal_without_mutating():
         assert gone not in text
     assert public["county_tax"] == {"balance": 1, "bills": [{"year": 2025}]}
     assert public["owner_email"] == {"email": "o@example.test"}
-    assert set(kept) == {"heir_research", "payment_history", "county_tax"}
+    assert set(kept) == {"heir_research", "payment_history", "county_tax", "owner_mailing_candidates"}
     assert json.dumps(RAW) == before
 
 

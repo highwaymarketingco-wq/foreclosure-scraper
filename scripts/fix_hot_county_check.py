@@ -167,7 +167,7 @@ def fix_account(row: dict, raw: dict, want: tuple | None) -> str:
     raw.pop("tax_owed", None)
     raw.pop("amount_owed", None)
     row["judgment_amount"] = None
-    raw["tax_data_unverified"] = want[2]
+    raw["tax_data_unverified"] = {"reason": "other_account", "detail": want[2]}
     return "account: another account's tax figure removed"
 
 

@@ -6142,6 +6142,13 @@ function renderDetail(l, detailState) {
   const raw = l.raw || {};
   const fmtUsd = (n) => "$" + Math.round(n).toLocaleString();
   const court = [
+    ["Check first", [
+      raw.tax_data_unverified ? "tax figure not verified" : null,
+      raw.owner_name_unverified ? "owner name not verified" : null,
+      raw.tax_record_type === "P" ? "this tax bill is personal property, not the land" : null,
+      raw.address_basis ? "address: " + raw.address_basis : null,
+      raw.tax_old_bill && raw.tax_old_bill.later_years_paid ? "only an old bill is open; later years are paid" : null,
+    ].filter(Boolean).join("; ")],
     ["Case Number", l.case_number],
     ["Plaintiff", l.plaintiff],
     [hasCourtCase(l) ? "Defendant" : "Name on the source record", l.defendant],

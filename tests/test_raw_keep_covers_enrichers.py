@@ -572,3 +572,8 @@ def test_the_keys_the_pipeline_reads_back_are_published():
                       "parcel_id_alias": {"short": "12345", "long": "1234567890"}})
     assert kept["gis"] == {"owner": "X", "absentee": True, "vacant": False}
     assert kept["parcel_id_alias"]["short"] == "12345"
+
+
+def test_board_only_keys_are_never_also_published():
+    from foreclosure_scraper.publish_internal import BOARD_ONLY, INTERNAL_BLOCKS
+    assert not (BOARD_ONLY & set(RAW_KEEP)) and BOARD_ONLY <= INTERNAL_BLOCKS

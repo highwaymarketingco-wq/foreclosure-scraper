@@ -19,6 +19,21 @@ INTERNAL_BLOCKS = frozenset({"heir_research", "payment_history", "pull_refresh",
                              "property_kind_evidence", "sc_county_sale",
                              "lane_scores", "heir_custody", "person_cautions",
                              "parties", "surplus", "value_fix", "vacant_per_county", "state_correction"})
+#: stamps, withheld candidates and working notes the board database keeps and no published file
+#: carries (decided 2026-12-29; several hold names, mailing addresses or phone numbers)
+BOARD_ONLY = frozenset({
+    "lien_stack_screened", "rod_candidates", "gis_attrs", "gapfill", "probate_screen",
+    "assessor_card_check", "enrichment_reset", "columbus_record_type_landed", "parcel_id_original",
+    "geocode_source", "webtaxpay_screen", "probate_index_reps", "rekeyed", "polk_tax_screen",
+    "owner_mailing_candidates", "_mecklenburg_mydt_checked", "merged_container", "contact_candidates",
+    "personal_property_on_site", "bill_address_line", "street_address_cleared_reason",
+    "parcel_from_exact_address", "gis_candidates", "obituary_match", "broadcast_reset",
+    "tenure_candidates", "columbus_map_account_crosswalk", "last_sale_candidates",
+    "storm_damage_candidates", "divorce_date_rescore", "cama_candidates", "owner_conflict_candidates",
+    "avalon_wildfire_recovered", "skip_trace_candidates", "owner_phone_candidates",
+    "parcel_from_point", "owner_mailing_removed", "owner_of_record_unresolved",
+})
+INTERNAL_BLOCKS = INTERNAL_BLOCKS | BOARD_ONLY
 #: payment history carried inside another block (county tax blocks, verification evidence), any depth
 PAYMENT_KEYS = frozenset({
     "payment_history", "payments", "paid_on", "last_payment_date", "last_payment_amount",
