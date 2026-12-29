@@ -1,16 +1,7 @@
-"""Bulk campaign export: generate SMS, email, and direct-mail campaign CSVs.
+"""Bulk campaign export: contact lists per channel (SMS, email, direct mail).
 
-Produces message-personalized, channel-specific campaign files from enriched
-foreclosure listings. Each CSV is mail-merge ready. This goes beyond
-export_leads.py (which exports raw data tables) by embedding personalized
-outreach text from outreach.py into per-channel campaign files.
-
-Channels:
-  * SMS   — one row per phone number, with personalized text message
-  * Email — one row per contactable lead, with subject + body
-  * Mail  — one row per mailing address, with personalized letter text
-
-All generation is local + free.
+No message text: letter, e-mail and text drafts are not generated (owner, 2026-12-27). The SMS
+list stays off until outreach_gate allows texts.
 """
 from __future__ import annotations
 
@@ -25,7 +16,7 @@ import structlog
 from .enrichment_email_extract import owner_email_of
 from .enrichment_sc_phone import is_owner_phone_usable
 from .models import Listing
-from .outreach import letter_text, email_text, sms_text, _first_name, _owner, _money
+from .outreach import _first_name, _owner, _money
 from .outreach_gate import texts_and_openers_enabled
 
 log = structlog.get_logger()
@@ -131,7 +122,6 @@ def _export_sms(
             rows.append({
                 "phone": phone,
                 "first_name": _first_name(owner),
-                "message": sms_text(li),
                 "listing_type": li.listing_type.value if li.listing_type else "",
                 "address": li.street_address or "",
                 "city": li.city or "",
@@ -161,20 +151,9 @@ def _export_email(
         # owner_email_of: skip_trace writes 'email_addresses' (never 'owner_email'), and the
         # owner_email block's best_email may be an attorney's (audit 2026-10-09)
         email = owner_email_of(raw) or ""
-        email_body = email_text(li)
-        # Split subject from body (email_text starts with "Subject: ...")
-        subject = ""
-        body = email_body
-        if email_body.startswith("Subject:"):
-            parts = email_body.split("\n", 1)
-            subject = parts[0].replace("Subject:", "").strip()
-            body = parts[1].strip() if len(parts) > 1 else ""
-
         rows.append({
             "email": email,
             "first_name": _first_name(owner),
-            "subject": subject,
-            "body": body,
             "listing_type": li.listing_type.value if li.listing_type else "",
             "address": li.street_address or "",
             "city": li.city or "",
@@ -210,7 +189,6 @@ def _export_mail(
             "city": li.city or "",
             "state": li.state or "",
             "county": li.county or "",
-            "letter_text": letter_text(li),
             "listing_type": li.listing_type.value if li.listing_type else "",
             "grade": _get_grade(li),
             "est_arv": _money(calc.get("arv")),

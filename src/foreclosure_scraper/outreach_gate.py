@@ -1,5 +1,6 @@
 """Owner decision 2026-12-27: no automatic text messages and no call openers until the board is
-finished. Letters and mailing data are unaffected, and nothing already stored is cleared.
+finished. Mailing data is unaffected. No letter, e-mail or text drafts are generated at all, and
+stored ones are cleared by scripts/clear_outreach_drafts.py.
 
 Set OUTREACH_TEXTS_AND_OPENERS=1 to turn generation back on.
 """

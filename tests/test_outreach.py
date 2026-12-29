@@ -35,7 +35,7 @@ def test_first_name_handles_gis_and_court_formats():
     assert O._first_name(None) == "Property Owner"
 
 
-def test_contactable_lead_gets_channels_and_messages(tmp_path, monkeypatch):
+def test_contactable_lead_gets_channels_and_no_drafts(tmp_path, monkeypatch):
     monkeypatch.setenv("OUTREACH_TEXTS_AND_OPENERS", "1")     # the on state; off is the default
     _tmp_paths(tmp_path, monkeypatch)
     li = _li(skip={"owner_name": "SMITH JOHN", "owner_mailing_address": "999 Far Rd, Charlotte NC",
@@ -43,8 +43,8 @@ def test_contactable_lead_gets_channels_and_messages(tmp_path, monkeypatch):
     stats = O.generate_outreach([li])
     assert stats["contactable"] == 1 and stats["with_phone"] == 1 and stats["with_mailing"] == 1
     o = li.raw["outreach"]
-    assert o["channels"] == ["sms", "mail", "email"]
-    assert "John" in o["sms"] and "128 Boiler Rd" in o["sms"]
+    assert o["channels"] == ["sms", "mail"]
+    assert not {"letter", "email", "sms"} & set(o)
     assert li.raw["crm"]["status"] == "new"
 
 
@@ -123,7 +123,7 @@ def test_owner_returns_none_when_nothing_available():
 
 def test_generate_outreach_uses_board_owner_name_not_stale_skip_trace_end_to_end(tmp_path, monkeypatch):
     monkeypatch.setenv("OUTREACH_TEXTS_AND_OPENERS", "1")
-    """Same fix, exercised through the real pipeline: the letter/SMS/email text and the
+    """Same fix, exercised through the real pipeline: the
     raw['outreach']['owner'] field actually sent to the operator must reflect li.owner_name,
     not a disagreeing nested skip_trace copy."""
     _tmp_paths(tmp_path, monkeypatch)
@@ -132,9 +132,7 @@ def test_generate_outreach_uses_board_owner_name_not_stale_skip_trace_end_to_end
     O.generate_outreach([li])
     o = li.raw["outreach"]
     assert o["owner"] == "RIGHT BOARD NAME"
-    assert "WRONG" not in o["letter"]
-    assert "WRONG" not in o["sms"]
-    assert "WRONG" not in o["email"]
+    assert not {"letter", "email", "sms"} & set(o)
 
 
 # ---------------------------------------------------------------------------
@@ -319,7 +317,6 @@ def test_generate_outreach_uses_a_confirmed_rod_chain_conveyance_end_to_end(tmp_
     O.generate_outreach([li])
     o = li.raw["outreach"]
     assert o["owner"] == "COLONY CUSTOM BUILDERS LLC"
-    assert "JAG" not in o["letter"]
 
 
 def test_owner_identity_uncertain_flag_is_stamped_on_raw_end_to_end(tmp_path, monkeypatch):

@@ -449,10 +449,173 @@ def _insert(conn, rec: dict, shared: _Shared) -> int:
 # import / read
 # ---------------------------------------------------------------------------------------------
 
-def _replace_from_docs(conn, docs: Path, *, progress=None) -> int:
-    """Delete everything and load the file board in `docs`. Caller owns the transaction."""
+class InternalValuesNotPlaced(RuntimeError):
+    """A re-import from the files cannot tell which row some database-only values belong to."""
+
+
+#: what tells two rows apart when their dedupe_key does not
+_IDENT_FIELDS = ("source", "source_url", "listing_type", "state", "county", "parcel_id",
+                 "street_address", "city", "zip_code", "case_number", "defendant", "owner_name",
+                 "sale_date", "legal_description")
+
+
+def _digest(value) -> bytes:
+    return hashlib.blake2b(json.dumps(value, sort_keys=True, ensure_ascii=False,
+                                      default=str).encode("utf-8"), digest_size=16).digest()
+
+
+def _match_marks(rec: dict) -> tuple:
+    """(published content, identity fields, dedupe_key) of a full record. The first is the same
+    for a database row and its unchanged exported copy."""
+    from .publish_internal import scrub_raw
+    raw = rec.get("raw")
+    public = scrub_raw(raw, internal=True)[0] if isinstance(raw, dict) else {}
+    key = _light_key(rec)
+    return (_digest({**rec, "raw": public or {}}),
+            _digest([rec.get(f) for f in _IDENT_FIELDS]),
+            _digest(key) if key else None)
+
+
+class _Internal:
+    """The values the published files do not carry, read from the database before it is
+    emptied, and matched to the rows read back from the files.
+
+    Rows may share a dedupe_key, so a value is placed, in this order: (1) on the rows whose
+    published content is identical to its row's; (2) on the one row with the same identity
+    fields; (3) on the one row with the same dedupe_key. "One" means one in the database AND
+    one in the files. Anything else is unplaced."""
+
+    def __init__(self, conn):
+        from .publish_internal import scrub_raw
+        shared = _Shared(conn)
+
+        def rows():
+            for doc, refs in conn.execute("SELECT doc, shared_refs FROM listings ORDER BY id"):
+                yield shared.inflate(json.loads(doc), refs)
+
+        self.entries: list[tuple[tuple, dict]] = []
+        for rec in rows():
+            raw = rec.get("raw")
+            kept = scrub_raw(raw, internal=True)[1] if isinstance(raw, dict) else {}
+            if kept:
+                self.entries.append((_match_marks(rec), kept))
+        self.wanted = [{m[i] for m, _ in self.entries if m[i]} for i in range(3)]
+        # database rows (with or without values) carrying each wanted mark
+        self.db_count = [collections.Counter() for _ in range(3)]
+        if self.entries:
+            for rec in rows():
+                for i, mark in enumerate(_match_marks(rec)):
+                    if mark in self.wanted[i]:
+                        self.db_count[i][mark] += 1
+        self.found: list[dict] = [collections.defaultdict(list) for _ in range(3)]
+
+    @classmethod
+    def from_private_copy(cls, docs: Path):
+        """For the first import of a file board into an empty database: the values
+        write_artifact stripped from the files (web_artifact.private_internal_path)."""
+        from .web_artifact import read_private_internal
+        self = cls.__new__(cls)
+        self.entries = [((bytes.fromhex(fp), bytes.fromhex(ident), None), kept)
+                        for ident, fp, kept in read_private_internal(docs)]
+        self.wanted = [{m[i] for m, _ in self.entries if m[i]} for i in range(3)]
+        self.db_count = [collections.Counter(m[i] for m, _ in self.entries) for i in range(3)]
+        self.found = [collections.defaultdict(list) for _ in range(3)]
+        return self
+
+    def see(self, marks: tuple, row_id: int) -> None:
+        """Note a row just inserted from the files (marks taken before anything was restored)."""
+        for i, mark in enumerate(marks):
+            if mark in self.wanted[i]:
+                self.found[i][mark].append(row_id)
+
+    def place(self) -> tuple[dict, int]:
+        """({new row id: (kept, ...)}, number of database rows whose values have no place)."""
+        placed: dict[int, dict] = {}
+        same_content: dict[bytes, list[dict]] = collections.defaultdict(list)
+        for marks, kept in self.entries:
+            same_content[marks[0]].append(kept)
+        left = []
+        for marks, kept in self.entries:
+            fp = marks[0]
+            group, targets = same_content[fp], self.found[0].get(fp)
+            # identical published rows are interchangeable only if they all keep the same
+            if (targets and len(group) == self.db_count[0][fp]
+                    and all(other == kept for other in group)):
+                for row_id in targets:
+                    placed[row_id] = kept
+            else:
+                left.append((marks, kept))
+        unplaced = 0
+        for marks, kept in left:
+            for i in (1, 2):
+                mark = marks[i]
+                targets = self.found[i].get(mark) if mark else None
+                if (targets and len(targets) == 1 and self.db_count[i][mark] == 1
+                        and targets[0] not in placed):
+                    placed[targets[0]] = kept
+                    break
+            else:
+                unplaced += 1
+        return placed, unplaced
+
+
+def _restore_internal(rec: dict, kept: dict) -> set[str]:
+    """Put internal values back on a record read from the files, where the file's block is still
+    just the published view of the kept one. Returns the keys that could not be put back (the
+    file's block changed and brings no internal values of its own)."""
+    from .publish_internal import scrub_raw
+    raw = rec.get("raw")
+    if not isinstance(raw, dict):
+        raw = rec["raw"] = {}
+    public = scrub_raw(kept, internal=True)[0]
+    lost = set()
+    for k, v in kept.items():
+        if raw.get(k) == public.get(k):
+            raw[k] = v
+        elif raw.get(k) != v and not (k in raw and scrub_raw({k: raw[k]}, internal=True)[1]):
+            lost.add(k)
+    return lost
+
+
+def _restore_placed(conn, internal: _Internal, shared: _Shared, *, drop_unplaced: bool) -> None:
+    placed, unplaced = internal.place()
+    changed_block = 0
+    for row_id, kept in placed.items():
+        doc, refs = conn.execute("SELECT doc, shared_refs FROM listings WHERE id=?",
+                                 (row_id,)).fetchone()
+        rec = shared.inflate(json.loads(doc), refs)
+        changed_block += bool(_restore_internal(rec, kept))
+        new_refs = shared.split(rec)
+        conn.execute("UPDATE listings SET shared_refs=?, doc=? WHERE id=?",
+                     (new_refs, _ENC.encode(rec), row_id))
+    if not (unplaced or changed_block):
+        return
+    if drop_unplaced:
+        log.warning("board_db.internal_values_dropped", unplaced_rows=unplaced,
+                    changed_block_rows=changed_block)
+        return
+    raise InternalValuesNotPlaced(
+        f"re-import refused, database unchanged: internal values of {unplaced:,} rows match no "
+        f"single row in the files, and {changed_block:,} rows have a block the files changed. "
+        f"Export the database first, or pass --drop-unplaced-internal to discard those values.")
+
+
+def _replace_from_docs(conn, docs: Path, *, progress=None, overlay: dict | None = None,
+                       drop_unplaced: bool = False) -> int:
+    """Delete everything and load the file board in `docs`. Caller owns the transaction.
+
+    The files do not carry the internal raw blocks (publish_internal). `overlay` is the writer's
+    {row position: {raw key: value}} for them; without it they are matched back from the old
+    rows (_Internal), and InternalValuesNotPlaced is raised (roll the transaction back) if any
+    cannot be, unless `drop_unplaced`."""
     from . import web_artifact as wa
     t0 = time.time()
+    internal, private = None, False
+    if overlay is None:
+        private = conn.execute("SELECT 1 FROM listings LIMIT 1").fetchone() is None
+        internal = _Internal.from_private_copy(docs) if private else _Internal(conn)
+        if not internal.entries:
+            internal = None
     shared = _Shared(conn)
     conn.execute("DELETE FROM sigs")
     conn.execute("DELETE FROM listings")
@@ -461,10 +624,24 @@ def _replace_from_docs(conn, docs: Path, *, progress=None) -> int:
     for rec in wa._iter_board_records(docs, files_only=True):
         if not isinstance(rec, dict):
             continue
-        _insert(conn, rec, shared)
+        marks = None
+        if overlay is not None:
+            if n in overlay:
+                raw = rec.get("raw")
+                if not isinstance(raw, dict):
+                    raw = rec["raw"] = {}
+                raw.update(overlay[n])
+        elif internal is not None:
+            marks = _match_marks(rec)          # before _insert moves the shared keys out
+        row_id = _insert(conn, rec, shared)
+        if marks is not None:
+            internal.see(marks, row_id)
         n += 1
         if progress and n % 20000 == 0:
             progress(n, time.time() - t0)
+    if internal is not None:
+        # unmatched private-copy entries stay in that file, so they only warn
+        _restore_placed(conn, internal, shared, drop_unplaced=drop_unplaced or private)
     set_meta(conn, "docs_dir", _norm_docs(docs))
     set_meta(conn, "schema_version", SCHEMA_VERSION)
     set_meta(conn, "imported_at", time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()))
@@ -475,7 +652,8 @@ def _replace_from_docs(conn, docs: Path, *, progress=None) -> int:
     return n
 
 
-def import_from_docs(docs: Path | str, path: Path | str | None = None, *, progress=None) -> dict:
+def import_from_docs(docs: Path | str, path: Path | str | None = None, *, progress=None,
+                     drop_unplaced_internal: bool = False) -> dict:
     """Replace the database contents with the file board in `docs` (lazy detail merged in),
     and bind the database to that docs/ directory. One transaction: readers keep seeing the
     old contents until it commits, and a failure leaves the database as it was."""
@@ -484,7 +662,8 @@ def import_from_docs(docs: Path | str, path: Path | str | None = None, *, progre
     conn = connect(path)
     with closing(conn):
         with write_txn(conn):
-            n = _replace_from_docs(conn, docs, progress=progress)
+            n = _replace_from_docs(conn, docs, progress=progress,
+                                   drop_unplaced=drop_unplaced_internal)
         conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
     _BOUND_CACHE.clear()
     stats = {"rows": n, "seconds": round(time.time() - t0, 1),
@@ -509,9 +688,10 @@ def full_rewrite(docs: Path | str):
                     f"write_artifact refused: the board database changed since this process "
                     f"read it (write_seq {seen} -> {now}). Writing now would silently revert "
                     f"those writes. Re-run from a fresh load.")
+            overlay: dict = {}
             with files_writer(), files_lock(docs):
-                yield
-            _replace_from_docs(conn, Path(docs))
+                yield overlay
+            _replace_from_docs(conn, Path(docs), overlay=overlay)
             _SEEN_SEQ[str(db_path())] = _seq(conn)
 
 

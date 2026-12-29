@@ -35,6 +35,7 @@ from typing import Callable, Iterator
 import structlog
 
 from . import payment_history
+from . import publish_internal
 from . import board_db as _board_db
 from . import board_parts as _bp
 from . import junk_values
@@ -2244,7 +2245,9 @@ RAW_KEEP = {
     # (alongside not_a_lead_reason above) for a condemnation subtype -- same
     # survive-publish need, same append-time drop risk if left unregistered.
     "caution_flag": "*",
-    "outreach": "*",     # owner contact + letter/email/sms drafts + channels
+    "outreach": "*",     # owner contact + channels (no drafts: publish_internal)
+    # kept on the board, never published (publish_internal.INTERNAL_BLOCKS)
+    "heir_research": "*", "pull_refresh": "*",
     "crm": "*",          # lead status + notes (persisted across runs)
     "grade": "*",     # A-F per-dimension + overall
     "location": ("median_household_income", "median_home_value",
@@ -5431,6 +5434,46 @@ def _prior_detail_index(docs: Path, wanted: dict) -> dict:
     return out
 
 
+def private_internal_path(docs: Path | str) -> Path:
+    """Where a file board's internal values are kept: beside docs/, in the gitignored data/."""
+    docs = Path(docs).resolve()
+    return docs.parent / "data" / "board_internal" / f"{docs.name}.jsonl.gz"
+
+
+def _keep_private_internal(docs: Path, rows: dict) -> None:
+    """Merge what write_artifact stripped from a file board's published files into the private
+    copy. `rows` is {(identity, content): [kept, ...]}. Entries not rewritten now are kept."""
+    import gzip
+    path = private_internal_path(docs)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    merged: dict = {}
+    for ident, fp, kept in read_private_internal(docs):
+        merged.setdefault((ident, fp), []).append(kept)
+    old_by_ident: dict = collections.defaultdict(list)
+    for key in merged:
+        old_by_ident[key[0]].append(key)
+    new_by_ident = collections.Counter(k[0] for k, v in rows.items() for _ in v)
+    for key, values in rows.items():
+        old = old_by_ident.get(key[0], [])
+        # the same single row, rewritten: fold its older values in rather than keep two
+        if new_by_ident[key[0]] == 1 and len(old) == 1 and len(merged.get(old[0], ())) == 1:
+            values = [{**merged.pop(old[0])[0], **values[0]}]
+        merged[key] = values
+    body = "".join(json.dumps({"ident": k[0], "fp": k[1], "kept": kept}, ensure_ascii=False,
+                              default=str) + "\n" for k, v in merged.items() for kept in v)
+    _atomic_write_bytes(path, gzip.compress(body.encode("utf-8"), mtime=0))
+
+
+def read_private_internal(docs: Path | str) -> list[tuple[str, str, dict]]:
+    """[(identity, content, kept)] from the private copy of a file board's internal values."""
+    import gzip
+    path = private_internal_path(docs)
+    if not path.exists():
+        return []
+    with gzip.open(path, "rt", encoding="utf-8") as fh:
+        return [(e["ident"], e["fp"], e["kept"]) for e in map(json.loads, fh)]
+
+
 def write_artifact(
     listings: list[Listing],
     summary: dict,
@@ -5438,6 +5481,7 @@ def write_artifact(
     *,
     no_prior_detail_rows: list[Listing] | tuple = (),
     no_prior_detail_keys: set[str] | frozenset = frozenset(),
+    internal_overlay: dict | None = None,
 ) -> tuple[Path, Path]:
     """Write the whole payload set, then the manifest that seals it.
 
@@ -5501,13 +5545,20 @@ def write_artifact(
         fetches lazily (detail[i] belongs to listing[i]). Popping happens LAST (after _to_dict /
         _slim_raw / annotate_stale_links) so nothing re-adds these keys."""
         rec = _to_dict(li)
+        # internal blocks never enter a published file, database-backed or not
+        kept = publish_internal.scrub_record(rec, internal=True)
         raw = rec.get("raw")
         d: dict = {}
         if isinstance(raw, dict):
             for k in LAZY_DETAIL_KEYS:
                 if k in raw:
                     d[k] = raw.pop(k)
+        _last_kept[0] = kept
         return rec, d
+
+    _last_kept: list = [{}]
+    # file board (no database to keep them): {(identity, content): kept} for the private copy
+    _private: dict = {}
 
     # One encoder for every board row: json.dumps over the whole list is exactly
     # "[" + ", ".join(rows) + "]" with this same encoder, so listings.json is byte-identical to
@@ -5600,6 +5651,8 @@ def write_artifact(
         shard_buf: list = []
         for i, li in enumerate(listings):
             rec, d = _row(li)
+            if _last_kept[0] and internal_overlay is not None:
+                internal_overlay[i] = _last_kept[0]
             if prior:
                 pri_text = None
                 for key in _identity_keys(rec):
@@ -5621,6 +5674,12 @@ def write_artifact(
                     for k in LAZY_DETAIL_KEYS:
                         if k not in d and k in pri:
                             d[k] = pri[k]
+                    # an older sidecar may still carry what must not be published
+                    d = publish_internal.scrub_raw(d, internal=True)[0]
+            if _last_kept[0] and internal_overlay is None:
+                # marks of the row as a reader of the files will see it (detail merged back)
+                marks = _board_db._match_marks({**rec, "raw": {**(rec.get("raw") or {}), **d}})
+                _private.setdefault((marks[1].hex(), marks[0].hex()), []).append(_last_kept[0])
             blob = _blob(rec)
             if i in _sample_lookup and blob != _sample_lookup[i]:
                 sample_mismatch += 1
@@ -5681,6 +5740,8 @@ def write_artifact(
     # Atomic renames (temp + os.replace) so a kill mid-write can never leave a truncated file —
     # the prior good file survives. git history is the rollback backup for a completed-but-bad
     # write (the count-drop guard flags those before publish).
+    if _private:
+        _keep_private_internal(docs, _private)    # first: nothing is replaced if this fails
     plain_w.commit()
     detail_w.commit()
     for final, tmp in staged:
@@ -7030,6 +7091,7 @@ def write_board_stream(docs: Path | str, rows: Iterator[dict], summary: dict, *,
             n += 1
             by_state[str(rec.get("state") or "").strip() or "unknown"] += 1
             by_source[str(rec.get("source") or "").strip() or "unknown"] += 1
+            publish_internal.scrub_record(rec, internal=True)  # the database keeps them
             raw = rec.get("raw")
             d: dict = {}
             if isinstance(raw, dict):
@@ -7933,8 +7995,9 @@ _write_artifact_files = write_artifact
 def write_artifact(listings, summary, docs_dir="docs", **kwargs):  # noqa: F811
     if not _board_db.routes(docs_dir):
         return _write_artifact_files(listings, summary, docs_dir, **kwargs)
-    with _board_db.full_rewrite(docs_dir):
-        return _write_artifact_files(listings, summary, docs_dir, **kwargs)
+    with _board_db.full_rewrite(docs_dir) as overlay:
+        return _write_artifact_files(listings, summary, docs_dir, internal_overlay=overlay,
+                                     **kwargs)
 
 
 write_artifact.__doc__ = _write_artifact_files.__doc__

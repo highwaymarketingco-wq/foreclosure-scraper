@@ -1,24 +1,12 @@
-"""Outreach stack — turn distressed-property leads into owner contact actions.
+"""Outreach stack — turn distressed-property leads into owner contact data.
 
-Foreclosure investors contact owners BEFORE the sale (cash offer / short-sale
-buyout). This module converts each enriched listing into ready-to-send
-outreach across four channels, plus a persistent lightweight CRM so lead
-status survives the weekly re-scrape.
+Writes who to reach and where, plus a persistent lightweight CRM so lead status survives the
+weekly re-scrape. No letter, e-mail or text drafts are generated or stored (owner, 2026-12-27).
 
-Components (per the owner's request: CRM / SMS / Email / Name Search):
   * NAME SEARCH  — find_by_owner(): look up leads by owner/defendant name.
-  * CRM          — load_crm()/save_crm() persist {status, notes, history}
-                   keyed by the listing's stable dedupe_key in docs/crm.json,
-                   merged back onto each listing as raw["crm"]. Status
-                   survives re-scrapes (a re-found listing keeps its status).
-  * EMAIL/LETTER — personalized cash-offer letter + email text per lead.
-  * SMS          — short personalized text per lead.
-  * MAIL LIST    — docs/outreach_maillist.csv for postcard/letter mail-merge
-                   (the #1 foreclosure outreach channel). Owner + mailing
-                   address come from the free skip-trace (tax-records).
-
-All generation is local + free. Actually SENDING (Gmail/Twilio/print-mail)
-is left to the operator — we produce the content + the contact list.
+  * CRM          — load_crm()/save_crm() persist {status, notes, history} keyed by the listing's
+                   dedupe_key in docs/crm.json, merged back onto each listing as raw["crm"].
+  * MAIL LIST    — docs/outreach_maillist.csv, owner + mailing address.
 """
 from __future__ import annotations
 
@@ -256,48 +244,6 @@ def _first_name(owner: str | None) -> str:
     return o[0].title() if o else "Property Owner"
 
 
-# ---- message generation ----------------------------------------------------
-
-def letter_text(li: Listing) -> str:
-    name = _first_name(_owner(li))
-    addr = li.street_address or "your property"
-    city = f", {li.city}" if li.city else ""
-    return (
-        f"Dear {name},\n\n"
-        f"I'm a local real-estate investor and I'm reaching out about {addr}{city}. "
-        f"I understand the property may be facing a foreclosure or tax sale, and I "
-        f"wanted you to know you have options before the sale date.\n\n"
-        f"I can make a fair cash offer, close on your timeline, and help you avoid "
-        f"the sale appearing on your record. There's no obligation and no fees.\n\n"
-        f"If you'd like to talk through your options, please call or text me anytime.\n\n"
-        f"Sincerely,\nYour Name\nYour Phone"
-    )
-
-
-def email_text(li: Listing) -> str:
-    name = _first_name(_owner(li))
-    addr = li.street_address or "your property"
-    return (
-        f"Subject: A fair cash option for {addr} before the sale\n\n"
-        f"Hi {name},\n\n"
-        f"I work with homeowners in {li.county or 'your'} County who are facing a "
-        f"foreclosure or tax sale. I can present a no-obligation cash offer on "
-        f"{addr} and close on your schedule — often before the sale date.\n\n"
-        f"Would you be open to a quick call this week?\n\n"
-        f"Best,\nYour Name — Your Phone"
-    )
-
-
-def sms_text(li: Listing) -> str:
-    name = _first_name(_owner(li))
-    addr = li.street_address or "your property"
-    return (
-        f"Hi {name}, I'm a local investor. I can make a no-obligation cash offer on "
-        f"{addr} before the sale and close on your timeline. Open to a quick call? "
-        f"Reply STOP to opt out."
-    )
-
-
 # ---- main entry point ------------------------------------------------------
 
 def generate_outreach(listings: list[Listing]) -> dict:
@@ -333,28 +279,18 @@ def generate_outreach(listings: list[Listing]) -> dict:
 
         # Channel priority: phone (fastest) > mail (reliable) > none.
         channels = []
-        texts = texts_and_openers_enabled()
-        if contact["phones"] and texts:
+        if contact["phones"] and texts_and_openers_enabled():
             channels.append("sms")
         if contact["mailing_address"]:
             channels.append("mail")
-        channels.append("email")  # always draftable
 
-        prior = li.raw.get("outreach") or {}
         li.raw["outreach"] = {
             "owner": contact["owner"],
             "mailing_address": contact["mailing_address"],
             "phones": contact["phones"],
             "absentee": contact["absentee"],
             "channels": channels,
-            "letter": letter_text(li),
-            "email": email_text(li),
         }
-        if texts:
-            li.raw["outreach"]["sms"] = sms_text(li)
-        elif prior.get("sms") and prior.get("owner") == contact["owner"]:
-            # Not regenerated, and not cleared: an earlier draft to the same owner stays stored.
-            li.raw["outreach"]["sms"] = prior["sms"]
 
         # CRM: keyed by stable dedupe identity so status survives re-scrapes.
         key = li.dedupe_key()
