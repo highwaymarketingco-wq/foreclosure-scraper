@@ -2986,6 +2986,27 @@ def sc_tax_only_before_execution(active: list[Listing], sigs: list, sold: Option
     return True
 
 
+def _same_record_key(li: Listing) -> Optional[tuple]:
+    """What makes two rows the same source record held twice; None when too thin to say."""
+    owner = " ".join(str(li.owner_name or li.defendant or "").upper().split())
+    address = " ".join(str(li.street_address or "").upper().split())
+    if not owner or not str(li.parcel_id or "").strip():
+        return None
+    return (str(li.source or ""), str(li.parcel_id), owner, address, li.opening_bid)
+
+
+def _refused_on_copies(active: list[Listing]) -> dict:
+    """{record key: signals a name check refused}, so a copy of a checked row is not left saying
+    what the check refused (rule 57)."""
+    out: dict = {}
+    for li in active:
+        raw = li.raw if isinstance(li.raw, dict) else {}
+        refused, key = refused_signals(raw, li.parcel_id), _same_record_key(li)
+        if refused and key:
+            out[key] = out.get(key, frozenset()) | refused
+    return out
+
+
 def _score_group(active: list[Listing], prior_prices: dict, today: date,
                  context: tuple = ()) -> dict:
     """The `distress_stack` of one parcel group (every listing on it, sold ones excluded).
@@ -3012,9 +3033,20 @@ def _score_group(active: list[Listing], prior_prices: dict, today: date,
     roll_ended = False
     tax_standing: Optional[tuple] = None
     tax_arrears: Optional[float] = None
+    on_copies = _refused_on_copies(active)
     for li in active:
         prior_price = prior_prices.get(li.dedupe_key()) if prior_prices else None
         col = _collect(li, prior_price, today)
+        if on_copies and not (li.raw or {}).get("name_check"):
+            gone = on_copies.get(_same_record_key(li), frozenset())
+            if gone:
+                col.signals[:] = [x for x in col.signals if x[0] not in gone]
+                col.events = [e for e in col.events if e[0] not in gone]
+                col.year_gated = [x for x in col.year_gated if x[0] not in gone]
+                col.years_unknown = col.years_unknown and bool(col.year_gated)
+                col.recheck = col.recheck and col.years_unknown
+                if gone & {"recorded_debt", "tax_lien", "tax_sale"}:
+                    col.big_old = col.two_year = False
         held.extend(col.held)
         year_gated.extend(col.year_gated)
         years_unknown = years_unknown or col.years_unknown

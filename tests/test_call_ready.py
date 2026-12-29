@@ -505,3 +505,13 @@ def test_a_keyword_listing_is_unscored():
     from foreclosure_scraper.models import Listing
     li = Listing(source="national.landwatch", source_url="https://example.test/1", listing_type="unknown", state="NC")
     assert unscored_category(li) == "listed_for_sale"
+
+
+def test_a_refused_name_check_also_covers_a_copy_of_the_same_record():
+    from foreclosure_scraper.distress_score import _refused_on_copies, _same_record_key
+    from foreclosure_scraper.models import Listing
+    def row(**raw):
+        return Listing(source="s", source_url="https://example.test/1", listing_type="tax_lien", state="NC",
+                       parcel_id="100200300", owner_name="Sample  Person", opening_bid=5.0, raw=raw)
+    checked = row(name_check={"parcel_id": "100200300", "not_confirmed": ["tax_lien"]})
+    assert _refused_on_copies([checked, row()]) == {_same_record_key(row()): frozenset({"tax_lien"})}
