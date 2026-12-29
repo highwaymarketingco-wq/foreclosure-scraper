@@ -2250,6 +2250,7 @@ RAW_KEEP = {
     "outreach": "*",     # owner contact + channels (no drafts: publish_internal)
     # kept on the board, never published (publish_internal.INTERNAL_BLOCKS)
     "heir_research": "*", "pull_refresh": "*", "sc_county_sale": "*",
+    "heir_custody": "*",  # scripts/heir_custody.py, names a person in a jail roster: never published
     "lane_scores": "*",  # two lane scores (lane_scores.py, behind LANE_SCORES)
     "crm": "*",          # lead status + notes (persisted across runs)
     "grade": "*",     # A-F per-dimension + overall
@@ -3358,6 +3359,7 @@ RAW_KEEP = {
     "economic": "*", "wetlands": "*", "housing_market": "*", "market_stats": "*",
     "addr_owner_v2": "*",        # enrichment_address_owner_v2: matched owner of an owner-search fill
     "deficiency_amount": "*",    # enrichment_ocr: the deficiency figure read off a notice
+    "name_check": "*",                  # name_checks: second checks on name-only matches {confirmed, not_confirmed, tried}; no names
     "bankruptcy_petition": "*",  # petition_address (scripts/bankruptcy_petition_sweep.py)
     "rentcast": "*",             # valuation.rentcast (main.run, only with RENTCAST_API_KEY)
     # workflow_engine (operator workflow state, like crm): lost at every publish otherwise
