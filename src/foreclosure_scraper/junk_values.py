@@ -68,7 +68,7 @@ def acreage_junk(value: Any) -> bool:
 COUNTY_VALUE_FIELDS: dict[str, tuple[str, ...]] = {
     "avalon_wildfire": ("assessed_real_value",),
     "rutherford_wildfire": ("assessed_real_value",),
-    "arcgis_distress": ("FAIRMKTVAL", "TAXMKTVAL", "TOTALVALUE"),   # Greenville full / capped
+    "arcgis_distress": ("FAIRMKTVAL", "TAXMKTVAL", "TOTALVALUE", "TaxValue_Total"),   # Greenville full / capped
     "lincoln_vacant": ("TOTALVALUE",),
     "gaston_gis": ("FMV_TOTAL",),
     "transylvania_vacant": ("assessed_value",),                     # NC: assessed at 100%
@@ -83,8 +83,10 @@ COUNTY_VALUE_FIELDS: dict[str, tuple[str, ...]] = {
     "qpaybill_roll": ("detail.appraised_value",),
     "bt_appraisal_card": ("appraised_value",),
     "gis_attrs": ("market_value",),
-    "gis_attrs_full": ("parval", "amt_totalvalue", "TAXMARKETVALUE", "FMV_TOTAL", "TOTVAL"),
-    "heir_estate": ("parcel_facts.parval",),
+    "gis_attrs_full": ("parval", "amt_totalvalue", "TAXMARKETVALUE", "FMV_TOTAL", "TOTVAL", "TOTAL_PROP_VALUE", "Total"),
+    "heir_estate": ("parcel_facts.parval", "value"),
+    "york_delinquent_tax": ("assessed_value",),
+    "lrcpwa": ("assessed_value",),
 }
 #: $1 or less is a placeholder even when a county field holds it
 MIN_VERIFIED_VALUE = 1

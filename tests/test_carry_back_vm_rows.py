@@ -122,7 +122,7 @@ def test_card_values_go_only_to_the_matching_empty_row(tmp_path, monkeypatch):
     monkeypatch.setenv("BOARD_DB_NO_MARKER", "1")
     board = _board(tmp_path / "b.db", [
         _rec(1, parcel_id="343-3-4-39"),
-        _rec(2, parcel_id="111-1", market_value=5.0),
+        _rec(2, parcel_id="111-1", market_value=50000.0),
         _rec(3, parcel_id="222-2"),
         _rec(4, parcel_id="333-3"),
     ])
