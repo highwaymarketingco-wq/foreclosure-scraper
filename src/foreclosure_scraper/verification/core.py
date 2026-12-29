@@ -54,9 +54,9 @@ SUPPRESSING = frozenset({"refuted", "stale"})
 
 
 def bill_not_late(rec) -> bool:
-    """A tax verifier's 'stale' answer that does NOT say anything was paid: the county shows an
+    """A tax verifier's 'stale' or 'refuted' answer that does NOT say anything was paid: the county shows an
     unpaid bill that is not delinquent yet (evidence reason 'not_yet_delinquent')."""
-    if not isinstance(rec, dict) or rec.get("verdict") != "stale":
+    if not isinstance(rec, dict) or rec.get("verdict") not in ("stale", "refuted"):
         return False
     ev = rec.get("evidence")
     return isinstance(ev, dict) and ev.get("reason") == "not_yet_delinquent"

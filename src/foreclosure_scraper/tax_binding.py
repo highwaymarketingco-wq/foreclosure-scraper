@@ -728,7 +728,7 @@ def county_check_note(rec: dict) -> dict:
     if verdict == "confirmed":
         n = ev.get("years_delinquent")
         detail = f"{_money_text(total)} past due" + (f" over {n} year{'s' if n != 1 else ''}" if isinstance(n, int) else "")
-    elif verdict == "stale" and bill_not_late(rec):
+    elif bill_not_late(rec):
         detail = "no past-due bill"
     elif verdict == "stale":
         detail = "the delinquent bill was paid; nothing past due now" if total <= 0 else f"{_money_text(total)} past due"
