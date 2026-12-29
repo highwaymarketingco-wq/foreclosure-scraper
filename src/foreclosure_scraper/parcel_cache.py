@@ -200,6 +200,8 @@ PARCEL_LAYERS: dict[str, dict] = {
                 # 146,000 of land published 238,600 instead of 384,600 and every vacant lot got
                 # nothing. The layer publishes land and building separately: sum them.
                 "market_value": {"sum": ["CurrentAppraisedLandValue", "CurrentAppraisedBuildingValue"]},
+                "land_value": "CurrentAppraisedLandValue",
+                "bldg_value": "CurrentAppraisedBuildingValue",
                 "tax_value": {"sum": ["CurrentTaxableLandValue", "CurrentTaxableBuildingValue"]},
                 "acreage": "Acreage", "living_sqft": "LivingArea",
                 "land_use": "LandUse", "sale_price": "SaleAmount"},
@@ -1595,9 +1597,11 @@ for _county, _facts in FACT_MAPS.items():
 #: enrichment_vacant_landuse.py if (and only if) its layer maps this column too.
 _COLS = ("owner", "address", "owner_mailing", "market_value", "tax_value", "acreage",
          "living_sqft", "land_use", "sale_price", "sale_date",
-         "year_built", "bedrooms", "bathrooms", "stories", "improvement_value", "rollback_tax")
+         "year_built", "bedrooms", "bathrooms", "stories", "improvement_value", "rollback_tax",
+         "land_value", "bldg_value")
 _NUMERIC = {"market_value", "tax_value", "acreage", "living_sqft",
-            "year_built", "bedrooms", "bathrooms", "stories", "improvement_value", "rollback_tax"}
+            "year_built", "bedrooms", "bathrooms", "stories", "improvement_value", "rollback_tax",
+            "land_value", "bldg_value"}
 #: SQLite type of each schema column (sale_price has always been REAL).
 _COL_TYPES = {c: ("REAL" if c in _NUMERIC or c == "sale_price" else "TEXT") for c in _COLS}
 #: The table DDL, built from _COLS so a new column cannot be added to one and not the other.
@@ -2068,6 +2072,9 @@ def nc_onemap_cfg(county: str) -> dict:
         "map": {"owner": "ownname", "address": "siteadd",
                 "owner_mailing": ["mailadd", "munit", "mcity", "mstate", "mzip"],
                 "market_value": "parval",  # tax_value was landval (land only; audit 2026-10-09)
+                # the split, kept apart (burndown R29). bldg_value, not improvement_value: the
+                # vacant-lot reader acts on improvement_value and this layer's zeros are unproven
+                "land_value": "landval", "bldg_value": "improvval",
                 "acreage": "gisacres", "land_use": "parusedesc",
                 "sale_price": None, "sale_date": "saledatetx",
                 "year_built": "structyear"},
@@ -2395,7 +2402,7 @@ def _zero_prefix_candidates(v) -> list[tuple[str, str]]:
 #: Columns this module will not hand out from a cache snapshot older than
 #: CACHE_VALUE_MAX_AGE_DAYS — see that constant's comment for why value fields
 #: specifically need a freshness bound and owner/address/sqft/acreage don't.
-_STALE_DROPPED_COLS = ("market_value", "tax_value")
+_STALE_DROPPED_COLS = ("market_value", "tax_value", "land_value", "bldg_value")
 
 #: County assessor/auditor roll files obtained by public-records request
 #: (scripts/ingest_county_roll.py) live in a SIDECAR file beside the layer cache,

@@ -2252,6 +2252,10 @@ RAW_KEEP = {
     "heir_research": "*", "pull_refresh": "*", "sc_county_sale": "*",
     "heir_custody": "*",  # scripts/heir_custody.py, names a person in a jail roster: never published
     "lane_scores": "*",  # two lane scores (lane_scores.py, behind LANE_SCORES)
+    # land and label facts (land_labels.py, burndown R14/R24/R29/R33). person_cautions is
+    # INTERNAL (publish_internal): it is kept on the board and never published.
+    "value_split": "*", "road_access": "*", "county_size": "*", "competition_labels": "*",
+    "code_problems": "*", "deed_out": "*", "person_cautions": "*",
     "crm": "*",          # lead status + notes (persisted across runs)
     "grade": "*",     # A-F per-dimension + overall
     "location": ("median_household_income", "median_home_value",

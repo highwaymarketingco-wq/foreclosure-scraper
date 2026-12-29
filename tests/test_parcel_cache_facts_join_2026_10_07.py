@@ -114,7 +114,7 @@ def test_ensure_columns_adds_missing_columns_in_place(tmp_path):
     # (parcel_cache.py's own comment on _COLS) -- this test's old fixture predates both, so a
     # fresh migration adds them too.
     assert set(added) == {"year_built", "bedrooms", "bathrooms", "stories", "improvement_value",
-                          "rollback_tax"}
+                          "rollback_tax", "land_value", "bldg_value"}   # 2026-12-29 (R29)
     con = sqlite3.connect(p)
     assert pc.ensure_columns(con) == []                    # idempotent
     con.close()
