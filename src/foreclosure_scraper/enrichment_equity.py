@@ -32,6 +32,7 @@ import structlog
 from datetime import date
 
 from .enrichment_amount_owed import is_asking_price_amount, is_asking_price_row
+from .equity_labels import per_owner_fields
 from .models import Listing
 from .valuation.amortize import _as_date, estimate_current_balance
 from .valuation.grading import (
@@ -643,6 +644,7 @@ def _as_is_fields(li: Listing) -> dict:
                    {"pct": pct, "payoff_source": src, "confidence": conf}))
     if tax:
         out["payoff_is_tax_balance_as_is"] = True
+    out.update(per_owner_fields(li, out["value_as_is"], av, out["evidenced_as_is"]))
     return out
 
 
