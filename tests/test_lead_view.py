@@ -166,3 +166,9 @@ def test_road_only_rows_are_not_one_property_and_initials_do_not_lift_do_not_con
     assert not lead_records.name_matches("Avery Madeup", "MADEUP QUILL A")
     numbered = {**a, "street_address": "12 Invented Rd"}
     assert lead_records.shared_key_reason("k", [numbered, numbered]) is None
+
+
+def test_initials_only_first_name_beside_a_co_owner_stays_do_not_contact():
+    assert lead_records.name_matches("J Madeup", "J MADEUP AND PAT SAMPLE")
+    assert lead_records.name_matches("J T Madeup", "MADEUP J T & SAMPLE PAT")
+    assert lead_records.name_matches("J Madeup Jr", "MADEUP J & SAMPLE PAT")

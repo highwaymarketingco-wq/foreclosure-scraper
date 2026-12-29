@@ -87,6 +87,13 @@ def _core(name: Any) -> set[str]:
 
 def name_matches(person: str, on_row: Any) -> bool:
     """Same words in any order, or a full name (two words or more) inside a longer owner string."""
+    # the dropping of initials and suffixes below only ADDS matches: an initials-only first name
+    # ("J Madeup") beside a co-owner must still match as written
+    suffixes = {"jr", "sr", "ii", "iii", "iv"}
+    for skip in (set(), suffixes):
+        who, there = _tokens(person) - skip, _tokens(on_row) - skip
+        if who and (who == there or (len(who) > 1 and who <= there)):
+            return True
     who, there = _core(person), _core(on_row)
     initials = {w for w in _tokens(on_row) if len(w) == 1}
     spelled = {w for w in who - there if w[0] in initials}  # a middle name the row abbreviates
