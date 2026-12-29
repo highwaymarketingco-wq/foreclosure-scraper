@@ -81,9 +81,11 @@ while true; do
   # 15; the layer's old filter took "not paid yet" for "delinquent". A verdict made before the
   # due date says "not delinquent yet" and stops being true the day after, so checking 220,000
   # of them now is wasted load on the county's site. From January 16 the same check is meaningful.
+  # 2026-12-29: both counties are now checked from county lists (scripts/sc_tax_list_check.py, run
+  # again after January 25), so the per-parcel hold runs to 2027-02-28.
   a=""
-  if [ "$(date -u +%F)" \< "${TAX_VERIFY_GREENVILLE_NOT_BEFORE:-2027-01-16}" ]; then
-    echo "$(date -u +%FT%TZ) Greenville held until ${TAX_VERIFY_GREENVILLE_NOT_BEFORE:-2027-01-16}" >> "$LOG"
+  if [ "$(date -u +%F)" \< "${TAX_VERIFY_GREENVILLE_NOT_BEFORE:-2027-02-28}" ]; then
+    echo "$(date -u +%FT%TZ) Greenville held until ${TAX_VERIFY_GREENVILLE_NOT_BEFORE:-2027-02-28}" >> "$LOG"
   else
     echo "$(date -u +%FT%TZ) round start: Greenville (max $GV_ROWS)" >> "$LOG"
     a="$(sweep counties_generic.arcgis_distress.greenville_unpaid_tax_parcels "$GV_ROWS" 7200)"
@@ -95,8 +97,8 @@ while true; do
   # random 100 verified live: 2 confirmed, 98 stale (69 not yet delinquent, 26 paid since the
   # snapshot, 3 not found).
   b=""
-  if [ "$(date -u +%F)" \< "${TAX_VERIFY_GREENWOOD_NOT_BEFORE:-2027-01-16}" ]; then
-    echo "$(date -u +%FT%TZ) Greenwood held until ${TAX_VERIFY_GREENWOOD_NOT_BEFORE:-2027-01-16}" >> "$LOG"
+  if [ "$(date -u +%F)" \< "${TAX_VERIFY_GREENWOOD_NOT_BEFORE:-2027-02-28}" ]; then
+    echo "$(date -u +%FT%TZ) Greenwood held until ${TAX_VERIFY_GREENWOOD_NOT_BEFORE:-2027-02-28}" >> "$LOG"
   else
     echo "$(date -u +%FT%TZ) round start: Greenwood (max $GW_ROWS)" >> "$LOG"
     b="$(sweep counties_sc.greenwood_corebtpay_delinquent_tax "$GW_ROWS" 3000)"
