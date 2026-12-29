@@ -13,6 +13,16 @@
   account With --wrong-account CSV (the recheck list): rows whose tax figure is another county
           account's lose it and are marked tax_data_unverified.
 
+Held back (review 2026-12-29):
+  Rutherford's layer total is the present-use value where a deferment applies, so market value is
+          total + Total_Value_Deferred, read from --deferred; a parcel not in that file is left alone.
+  A row whose county house number differs from its own may sit on the wrong parcel: no value or
+          vacant write. ROW_HOLD rows are not touched; OWED_HOLD balances look like another
+          account's wildfire bill and are not copied until checked.
+
+After the two steps below, run --refresh-equity IDS.json [--apply]: the scorer leaves heir-estate
+parcels alone, so their equity block would otherwise keep the old figures.
+
 Dry run by default. --apply writes by row id under the board lock with an undo file; --undo FILE
 [--apply] puts the old values back. --ids-out lists changed rows for, in this order:
   scripts/recompute_valuation_streaming.py --ids-file IDS.txt --apply
@@ -23,6 +33,7 @@ from __future__ import annotations
 import argparse
 import copy
 import csv
+import html
 import json
 import re
 import sys
@@ -47,6 +58,11 @@ FIELDS = ("judgment_amount", "market_value", "tax_value", "assessed_value", "liv
 #: a county total under this is a placeholder (Rutherford prints 100 on some parcels), not a value
 MIN_VALUE = 1000.0
 HOUSE_KINDS = ("single_family", "mobile", "townhouse", "multi_family")
+ROW_HOLD = frozenset({160159})
+OWED_HOLD = frozenset({
+    9206, 292288, 292685, 293378, 294951, 295250, 295663, 295853, 296547, 297381, 297855, 298648,
+    300231, 300646, 913462, 292806, 294037, 296662, 297012, 298950, 299109, 300621})
+DEFERRED = REPO / "data" / "plans" / "rutherford_deferred_2026-12-29.json"
 
 
 def num(v) -> float:
@@ -98,14 +114,33 @@ def cache_of(row: dict) -> dict:
         return {}
 
 
-def fix_value(row: dict, raw: dict, cache: dict, today: date) -> str:
-    if row.get("state") != "NC":
+def house_number(text) -> str:
+    m = re.match(r"\s*(\d+)", html.unescape(str(text or "")))
+    n = m.group(1) if m else ""
+    return "" if not n.strip("0") or n.startswith("9999") else n.lstrip("0")
+
+
+def other_house(row: dict, cache: dict) -> bool:
+    mine, county = house_number(row.get("street_address")), house_number(cache.get("address"))
+    return bool(mine and county and mine != county)
+
+
+def fix_value(row: dict, raw: dict, cache: dict, today: date, deferred: dict | None = None) -> str:
+    if row.get("state") != "NC" or other_house(row, cache):
         return ""          # SC assessed and taxable values are ratios of market, not errors
     check = raw.get("value_check") if isinstance(raw.get("value_check"), dict) else {}
     layer, market = num(cache.get("market_value")), num(row.get("market_value"))
     if layer < MIN_VALUE:
         layer = 0.0
-    if check.get("status") == "county_page" and num(check.get("county_value")) >= MIN_VALUE:
+    put_off = None
+    if row.get("county") == "Rutherford":
+        put_off = (deferred or {}).get(str(row.get("parcel_id") or "").strip())
+        if put_off is None:
+            return ""          # without the deferred figure the layer total may be the use value
+    fields = ("market_value", "tax_value", "assessed_value")
+    if put_off and num(put_off.get("deferred")) > 0:
+        county, basis, fields = num(put_off["total"]) + num(put_off["deferred"]), "layer_plus_deferred", ("market_value",)
+    elif check.get("status") == "county_page" and num(check.get("county_value")) >= MIN_VALUE:
         county, basis = num(check["county_value"]), "bill"
     elif layer and market and (not off(market, layer, 0.01) or row.get("county") == "Rutherford"):
         county, basis = layer, "layer"
@@ -115,7 +150,7 @@ def fix_value(row: dict, raw: dict, cache: dict, today: date) -> str:
                                   "checked_at": today.isoformat()}
             return "value: marked unverified"
         return ""
-    changed = [f for f in ("market_value", "tax_value", "assessed_value") if off(row.get(f), county)]
+    changed = [f for f in fields if off(row.get(f), county)]
     calc = raw.get("calc") if isinstance(raw.get("calc"), dict) else {}
     stale_as_is = off(calc.get("as_is_value"), county) and str(calc.get("as_is_source") or "").startswith("county")
     if not changed and not stale_as_is:
@@ -128,6 +163,8 @@ def fix_value(row: dict, raw: dict, cache: dict, today: date) -> str:
 
 def fix_vacant(row: dict, raw: dict, cache: dict, today: date) -> str:
     foot = raw.get("footprint") if isinstance(raw.get("footprint"), dict) else {}
+    if other_house(row, cache):
+        return ""
     if not (str(cache.get("land_use") or "").strip().upper().startswith("VACANT")
             and not num(cache.get("living_sqft")) and foot.get("estimated")
             and row.get("property_kind") in HOUSE_KINDS
@@ -141,11 +178,14 @@ def fix_vacant(row: dict, raw: dict, cache: dict, today: date) -> str:
 def fix_road(row: dict, raw: dict, cache: dict) -> str:
     if str(row.get("street_address") or "").strip() or raw.get("situs_road_only"):
         return ""
-    address = str(cache.get("address") or "").strip()
+    address = " ".join(html.unescape(str(cache.get("address") or "")).split())
     m = re.match(r"(\d+)\s+(.*)", address)
     if not address or (m and m.group(1).strip("0") and not m.group(1).startswith("9999")):
         return ""          # no county text, or a real house number (a fill, not handled here)
-    raw["situs_road_only"] = {"road": m.group(2) if m else address, "reason": "none_published",
+    road = m.group(2) if m else address
+    if not re.search(r"[A-Za-z]{2}", road):
+        return ""          # filler such as "0": there is no road name to show
+    raw["situs_road_only"] = {"road": road, "reason": "none_published",
                               "note": "the county publishes no house number; never mail or visit this text"}
     return "road: county publishes no house number"
 
@@ -171,18 +211,43 @@ def fix_account(row: dict, raw: dict, want: tuple | None) -> str:
     return "account: another account's tax figure removed"
 
 
-def change_for(row: dict, parts: set, accounts: dict, lid: int, today: date) -> tuple[dict, dict, list]:
+def equity_patches(ids: list, conn, shared) -> tuple[dict, list]:
+    """(patches, undo) that bring raw.equity up to the row's current figures."""
+    from foreclosure_scraper.enrichment_equity import enrich_equity
+    from foreclosure_scraper.models import Listing
+    patches, undo = {}, []
+    for lid in ids:
+        rec = conn.execute("SELECT dedupe_key, doc, shared_refs FROM listings WHERE id = ?", (lid,)).fetchone()
+        if not rec:
+            continue
+        try:
+            li = Listing.model_validate(shared.inflate(json.loads(rec[1]), rec[2]))
+            old = copy.deepcopy(li.raw.get("equity"))
+            enrich_equity([li])
+        except Exception:  # noqa: BLE001 - that row keeps its stored block
+            continue
+        new = li.raw.get("equity")
+        if new != old:
+            patches[lid] = {"_expect_key": rec[0], "raw": {"equity": board_db.DELETE_RAW_FIELD if new is None else new}}
+            undo.append({"id": lid, "key": rec[0], "old": {"raw": {"equity": old}}})
+    return patches, undo
+
+
+def change_for(row: dict, parts: set, accounts: dict, lid: int, today: date,
+               deferred: dict | None = None) -> tuple[dict, dict, list]:
     """(patch, old values, reasons) for one stored record."""
+    if lid in ROW_HOLD:
+        return {}, {}, []
     old_row = copy.deepcopy(row)
     raw = row.get("raw") if isinstance(row.get("raw"), dict) else {}
     cache = cache_of(row)
     why = []
     if "account" in parts:
         why.append(fix_account(row, raw, accounts.get(lid)))
-    if "owed" in parts:
+    if "owed" in parts and lid not in OWED_HOLD:
         why.append(fix_owed(row, raw))
     if "value" in parts:
-        why.append(fix_value(row, raw, cache, today))
+        why.append(fix_value(row, raw, cache, today, deferred))
     if "vacant" in parts:
         why.append(fix_vacant(row, raw, cache, today))
     if "road" in parts:
@@ -216,6 +281,8 @@ def main(argv=None) -> int:
     ap.add_argument("--all-tiers", action="store_true")
     ap.add_argument("--ids-out", default="", help="write PREFIX.json and PREFIX.txt of changed rows")
     ap.add_argument("--plan-out", default="")
+    ap.add_argument("--deferred", default=str(DEFERRED), help="Rutherford total and deferred value by parcel")
+    ap.add_argument("--refresh-equity", default="", help="JSON list of row ids: recompute raw.equity only")
     args = ap.parse_args(argv)
     if args.undo:
         patches = {}
@@ -228,7 +295,15 @@ def main(argv=None) -> int:
         print(f"undo: {len(patches):,} rows")
         print(f"RESTORED: {write(patches):,}" if args.apply else "DRY RUN: nothing written.")
         return 0
+    if args.refresh_equity:
+        conn = board_db.connect_ro(board_db.db_path())
+        patches, undo = equity_patches(json.loads(Path(args.refresh_equity).read_text()), conn, board_db._Shared(conn))
+        print(f"equity blocks to rewrite: {len(patches):,}")
+        return finish(patches, undo, args.apply)
     parts = {p.strip() for p in args.only.split(",") if p.strip()}
+    deferred = json.loads(Path(args.deferred).read_text()) if Path(args.deferred).exists() else {}
+    if "value" in parts and not deferred:
+        print("no Rutherford deferred file: Rutherford values are left alone")
     accounts = wrong_account_rows(args.wrong_account) if args.wrong_account else {}
     today = date.today()
     conn = board_db.connect_ro(board_db.db_path())
@@ -242,7 +317,7 @@ def main(argv=None) -> int:
         tier = ((row.get("raw") or {}).get("distress_stack") or {}).get("tier")
         if not args.all_tiers and tier not in ("HOT", "WARM"):
             continue
-        patch, old, why = change_for(row, parts, accounts, lid, today)
+        patch, old, why = change_for(row, parts, accounts, lid, today, deferred)
         if not patch:
             continue
         for w in why:
@@ -259,7 +334,11 @@ def main(argv=None) -> int:
     if args.ids_out:
         Path(args.ids_out + ".json").write_text(json.dumps(sorted(patches)))
         Path(args.ids_out + ".txt").write_text("".join(f"{i}\n" for i in sorted(patches)))
-    if not args.apply:
+    return finish(patches, undo, args.apply)
+
+
+def finish(patches: dict, undo: list, apply: bool) -> int:
+    if not apply:
         print("DRY RUN: nothing written.")
         return 0
     UNDO_DIR.mkdir(parents=True, exist_ok=True)
