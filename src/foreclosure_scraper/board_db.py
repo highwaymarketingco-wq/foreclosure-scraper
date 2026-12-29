@@ -1395,6 +1395,38 @@ def refresh_key_by_id(expect: dict[int, str], summary: dict, *, dry_run: bool = 
 # publish: database -> docs/ files the dashboard reads
 # ---------------------------------------------------------------------------------------------
 
+def _parcel_groups(conn: sqlite3.Connection) -> frozenset:
+    """parcel_view.groupable_keys over the database, reading documents only for rows whose
+    parcel id column repeats (the lead view's one-row-per-parcel keys)."""
+    from . import parcel_view
+    from .models import _normalize_parcel
+
+    def loose(state, county, pid):
+        return (str(state or "").upper(), str(county or "").strip().lower(),
+                _normalize_parcel(str(pid or "").strip()))
+
+    seen: dict = {}
+    for lid, state, county, pid in conn.execute(
+            "SELECT id, state, county, parcel_id FROM listings"):
+        k = loose(state, county, pid)
+        if k[2]:
+            seen.setdefault(k, []).append(lid)
+    ids = sorted(i for v in seen.values() if len(v) > 1 for i in v)
+    del seen
+
+    def pairs():
+        for at in range(0, len(ids), 900):
+            chunk = ids[at:at + 900]
+            for state, county, pid, doc in conn.execute(
+                    "SELECT state, county, parcel_id, doc FROM listings WHERE id IN "
+                    f"({','.join('?' * len(chunk))})", chunk):
+                rec = json.loads(doc)
+                street = rec.get("street_address")
+                yield parcel_view.key_for(state, county, pid, street, rec.get("raw")), street
+
+    return parcel_view.groupable_keys(pairs())
+
+
 def export_to_docs(docs: Path | str, summary: dict | None = None, *,
                    force: bool = False) -> dict:
     """Rewrite the published board files in `docs` from the database, in one streamed pass
@@ -1421,10 +1453,12 @@ def export_to_docs(docs: Path | str, summary: dict | None = None, *,
         try:
             snap_seq = _seq(conn)  # first read: the snapshot the export streams from
             n = count(conn)
+            groups = _parcel_groups(conn)
             with files_writer(), files_lock(docs):
                 stats = wa.write_board_stream(docs, iter_records(conn=conn),
                                               summary or {"notes": "board_db export"},
-                                              count=n, event="board_db.exported")
+                                              count=n, event="board_db.exported",
+                                              parcel_groups=groups)
         finally:
             conn.execute("COMMIT")
         with write_txn(conn):
