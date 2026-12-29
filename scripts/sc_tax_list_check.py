@@ -6,14 +6,18 @@ per-parcel verifiers would take weeks to check. Both counties give the answer in
   Greenville  the county's parcel tax layer (ArcGIS, ~245,000 bills, ~125 paged requests):
               bill year from ACCTNO, TOTTAX, PAIDDATE. Plus raw.greenville_tax_history where the
               board already holds the county's per-year bill list (prior years).
-  Greenwood   the unpaid-bill list the board already holds (CORE portal sweep, raw
-              greenwood_corebtpay_delinquent_tax.bills), or a newer sweep file (--greenwood-list).
+  Greenwood   a sweep newer than the one that made the claim (--greenwood-list). Without one the
+              held 12/01 list (raw greenwood_corebtpay_delinquent_tax.bills) is all there is, and
+              it cannot check itself: those rows are written unconfirmed.
 
 Status per row: paid | unpaid_not_yet_due | confirmed_unpaid | unknown. It is stored as a normal
 raw.verification tax_lien record (so the scorer and dashboard read it with no new key):
   confirmed_unpaid -> confirmed; paid -> refuted (by the deadline) or stale (after it);
-  unpaid_not_yet_due -> stale, reason not_yet_delinquent (expires the day the bill is late);
+  unpaid_not_yet_due -> refuted, as tax_lien_greenville (the dashboard reads stale as paid; the
+  record expires the day the bill is late);
   unknown -> unconfirmed. A newer record, or a confirmed one this list cannot contradict, is kept.
+A record names the parcel it matched (tax_parcel, tax_parcel_row_own), which call_ready.tax_fact
+and tax_binding.restore_verified_tax require before they use it.
 
   pull  --root R                      one bulk read of the Greenville layer into R/data/
   plan  --root R --layer FILE         read-only over R/board.db, writes the plan to R/data/
@@ -21,7 +25,7 @@ raw.verification tax_lien record (so the scorer and dashboard read it with no ne
   apply --root R --undo FILE --apply
 
 After January 25 (the deadline plus the postmark grace) run pull, plan, apply again: an unpaid
-2026 bill then reads confirmed_unpaid. Greenwood needs a new sweep file for that run.
+2026 bill then reads confirmed_unpaid. Greenwood needs a new sweep file.
 """
 from __future__ import annotations
 
@@ -41,6 +45,7 @@ sys.path.insert(0, str(REPO / "src"))
 
 from foreclosure_scraper.verification.verifiers import _sc_bills as sb  # noqa: E402
 from foreclosure_scraper.verification.verifiers import _tax_common as tc  # noqa: E402
+from foreclosure_scraper import tax_binding as tb  # noqa: E402
 
 LAYER = "https://www.gcgis.org/arcgis3/rest/services/GreenvilleNJ/QueryLayers/MapServer/0"
 GREENVILLE = "counties_generic.arcgis_distress.greenville_unpaid_tax_parcels"
@@ -123,8 +128,8 @@ def history_bills(h: dict) -> list[sb.Bill]:
 
 
 def _record(status: str, verdict: str, ev: dict, *, checked: date, expires: date, source: str,
-            verifier: str, late_years=None, complete: bool = False) -> dict:
-    ev = {"status": status, "basis": "county list", **ev}
+            verifier: str, late_years=None, complete: bool = False, parcel: dict | None = None) -> dict:
+    ev = {"status": status, "basis": "county list", **(parcel or {}), **ev}
     ev["chronic_claim"] = tc.history_claims(late_years, complete) if late_years is not None else "unknown"
     rec = {"signal": "tax_lien", "verdict": verdict, "evidence": ev, "source": source,
            "checked_at": f"{checked.isoformat()}T12:00:00Z", "verifier": verifier,
@@ -133,11 +138,17 @@ def _record(status: str, verdict: str, ev: dict, *, checked: date, expires: date
     return rec
 
 
+def matched_parcel(row: dict, parcel) -> dict:
+    """Evidence naming the parcel whose bills were read, and whether it is the row's own."""
+    own = not tc.parcel_resolved(row) and tb.id_relation([str(parcel)], tb.row_ids(row)) == "same"
+    return {"tax_parcel": str(parcel), "tax_parcel_row_own": own}
+
+
 def judge(layer_bills: list[dict], layer_date: date, hist: list[sb.Bill], hist_date: date | None,
-          *, source: str, verifier: str, has_list: bool = True) -> dict:
+          *, source: str, verifier: str, has_list: bool = True, parcel: dict | None = None) -> dict:
     """One row's record. `layer_bills` [{year, tax, paid_on}] of its parcel from the county list
     read on `layer_date`; `hist` the held per-year bills read on `hist_date`."""
-    kw = dict(source=source, verifier=verifier)
+    kw = dict(source=source, verifier=verifier, parcel=parcel if layer_bills or hist else None)
     paid_on: dict[int, date] = {}
     for b in [*hist, *[sb.Bill(year=x["year"], paid_on=x["paid_on"]) for x in layer_bills]]:
         if b.paid_on:
@@ -182,9 +193,12 @@ def judge(layer_bills: list[dict], layer_date: date, hist: list[sb.Bill], hist_d
         dl = sb.deadline(year)
         amount, read = unpaid[year]
         if read <= dl:
-            return _record("unpaid_not_yet_due", "stale", {
+            return _record("unpaid_not_yet_due", "refuted", {
                 "reason": "not_yet_delinquent", "bill_year": year, "due": dl.isoformat(),
-                "amount_due": round(amount, 2)}, checked=read, expires=dl + timedelta(days=1), **kw)
+                "amount_due": round(amount, 2), "delinquent_by_year": {}, "total_delinquent": 0.0,
+                "years_delinquent": 0, "not_yet_delinquent_due": {str(year): round(amount, 2)},
+                "note": "only the current levy is unpaid; it is not delinquent yet"},
+                checked=read, expires=dl + timedelta(days=1), **kw)
         return _record("unknown", "unconfirmed", {"reason": "within_postmark_grace", "bill_year": year},
                        checked=read, expires=read + timedelta(days=7), **kw)
     if year in paid_on:
@@ -206,9 +220,10 @@ def row_record(row: dict, layer: dict, layer_date: date, gw: dict | None, gw_dat
         hist, hdate = [], None
         if h and alnum(h.get("map_number")) == pin and _d(h.get("fetched_at")):
             hist, hdate = history_bills(h), _d(h.get("fetched_at"))
+        parcel = matched_parcel(row, pin)
         rec = judge(list((layer.get(pin) or {}).values()), layer_date, hist, hdate,
                     source="greenvillecounty.org parcel tax layer (gcgis.org)",
-                    verifier="tax_list_greenville")
+                    verifier="tax_list_greenville", parcel=parcel)
         # the claim names a year the list no longer carries and no history covers it
         claimed = str((raw.get("arcgis_distress") or {}).get("ACCTNO") or "")[:4]
         if (claimed.isdigit() and not hist and rec["evidence"]["status"] != "confirmed_unpaid"
@@ -217,27 +232,31 @@ def row_record(row: dict, layer: dict, layer_date: date, gw: dict | None, gw_dat
             return _record("unknown", "unconfirmed",
                            {"reason": "claimed_year_not_on_list", "bill_year": int(claimed)},
                            checked=layer_date, expires=layer_date + timedelta(days=30),
-                           source=rec["source"], verifier=rec["verifier"])
+                           source=rec["source"], verifier=rec["verifier"], parcel=parcel)
         return rec
     if row.get("source") == GREENWOOD:
         block = raw.get("greenwood_corebtpay_delinquent_tax") or {}
-        pid = alnum(row.get("parcel_id") or block.get("parcel_id"))
-        bills = block.get("bills") or []
-        if gw is not None:
-            bills = gw.get(pid)
-            if bills is None:   # gone from the newer unpaid list: not proof it was paid
-                return _record("unknown", "unconfirmed", {"reason": "not_on_newer_unpaid_list"},
-                               checked=gw_date, expires=gw_date + timedelta(days=30),
-                               source="greenwoodco.corebtpay.com unpaid list",
-                               verifier="tax_list_greenwood")
+        pid = alnum(block.get("parcel_id") or row.get("parcel_id"))   # whose bills these are
+        kw = dict(source="greenwoodco.corebtpay.com unpaid list", verifier="tax_list_greenwood")
+        newer = gw is not None and gw_date > date.fromisoformat(GREENWOOD_HELD_DATE)
+        bills = gw.get(pid) if newer else block.get("bills")
+        if newer and bills is None:   # gone from the newer unpaid list: not proof it was paid
+            return _record("unknown", "unconfirmed", {"reason": "not_on_newer_unpaid_list"},
+                           checked=gw_date, expires=gw_date + timedelta(days=30), **kw)
         listed = [{"year": int(b["year"]), "tax": float(b.get("amount") or 0), "paid_on": None}
-                  for b in bills if b.get("year") and "unpaid" in str(b.get("status")).lower()]
+                  for b in bills or [] if b.get("year") and "unpaid" in str(b.get("status")).lower()]
         seen: dict = {(x["year"], x["tax"]): x for x in listed}   # the portal repeats bills
         by_year: dict = {}
         for x in seen.values():
             by_year.setdefault(x["year"], dict(x, tax=0.0))["tax"] += x["tax"]
-        return judge(list(by_year.values()), gw_date, [], None,
-                     source="greenwoodco.corebtpay.com unpaid list", verifier="tax_list_greenwood")
+        parcel = matched_parcel(row, pid) if pid and by_year else None
+        if not newer:
+            # the held list is what made the claim: reading it again checks nothing
+            return _record("unknown", "unconfirmed", {
+                "reason": "only_the_list_that_made_the_claim", "list_date": GREENWOOD_HELD_DATE,
+                "listed_years": sorted(by_year)}, checked=date.fromisoformat(GREENWOOD_HELD_DATE),
+                expires=layer_date + timedelta(days=30), parcel=parcel, **kw)
+        return judge(list(by_year.values()), gw_date, [], None, parcel=parcel, **kw)
     return None
 
 

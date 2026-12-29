@@ -143,6 +143,7 @@ def test_held_sources_are_not_selected_before_their_date_unless_named(sweep, mon
                  applies=lambda r: True, verify=None, governs=("tax_lien",))
     led = {"tax_lien": L.Ledger("tax_lien")}
     assert sw.held_sources(NOW) == {src: "tax_lien", "counties_sc.greenwood_corebtpay_delinquent_tax": "tax_lien"}
+    assert sw.held_sources(datetime(2027, 1, 16, tzinfo=timezone.utc)) == {src: "tax_lien"}
     assert sw.held_sources(datetime(2027, 2, 28, tzinfo=timezone.utc)) == {}
     monkeypatch.setenv("TAX_VERIFY_GREENVILLE_NOT_BEFORE", "2026-12-01")
     assert src not in sw.held_sources(NOW)

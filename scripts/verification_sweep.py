@@ -94,12 +94,13 @@ REST_HOURS = (6, 24, 72, 168)         # 1st, 2nd, 3rd, later rests in a row
 #: (scripts/vm3_tax_lien_verify_loop.sh, same env names); without the same wait here the general
 #: sweep takes these 260,000 rows as soon as nothing ranks above them. A run that names a
 #: source with --source is not held. 2026-12-29: both are now checked from the county LISTS
-#: (scripts/sc_tax_list_check.py, run again after January 25), so the hold runs past that run.
+#: (scripts/sc_tax_list_check.py, run again after January 25), so Greenville's hold runs past that
+#: run. Greenwood has no list newer than the one that made its claim, so it keeps January 16.
 HELD_SOURCES = {
     "counties_generic.arcgis_distress.greenville_unpaid_tax_parcels":
         ("tax_lien", "TAX_VERIFY_GREENVILLE_NOT_BEFORE", "2027-02-28"),
     "counties_sc.greenwood_corebtpay_delinquent_tax":
-        ("tax_lien", "TAX_VERIFY_GREENWOOD_NOT_BEFORE", "2027-02-28"),
+        ("tax_lien", "TAX_VERIFY_GREENWOOD_NOT_BEFORE", "2027-01-16"),
 }
 
 

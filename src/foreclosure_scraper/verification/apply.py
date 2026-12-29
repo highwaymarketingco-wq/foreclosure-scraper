@@ -153,6 +153,7 @@ def apply_verification(listings: Iterable, directory: Optional[Path] = None,
                 for r in had:
                     led_rec = found.get(r.get("signal"))
                     if led_rec is not None and str(r.get("verifier") or "").startswith("tax_list_") \
+                            and r.get("verdict") != "unconfirmed" \
                             and str(r.get("checked_at") or "") > str(led_rec.get("checked_at") or ""):
                         del found[r.get("signal")]
                 other = [r for r in had if r.get("signal") not in found and not answers_row(li, r, meta)]

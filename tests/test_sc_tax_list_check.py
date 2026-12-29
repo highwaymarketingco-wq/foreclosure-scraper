@@ -1,12 +1,15 @@
 """scripts/sc_tax_list_check.py: Greenville / Greenwood status from county lists (made-up rows)."""
 import contextlib
 import importlib.util
-from datetime import date
+from datetime import date, datetime, timezone
 from pathlib import Path
 
 from test_board_db import _id_of, _lead, boards  # noqa: F401  (fixture)
 
 from foreclosure_scraper import board_db
+from foreclosure_scraper.call_ready import tax_fact
+from foreclosure_scraper.models import Listing, ListingType
+from foreclosure_scraper.tax_binding import restore_verified_tax
 
 _spec = importlib.util.spec_from_file_location(
     "sc_tax_list_check", Path(__file__).resolve().parent.parent / "scripts" / "sc_tax_list_check.py")
@@ -14,6 +17,7 @@ S = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(S)
 
 DAY = date(2026, 12, 29)
+NOW = datetime(2026, 12, 29, 12, tzinfo=timezone.utc)
 
 
 def _bill(year=2026, tax=100.0, paid_on=None):
@@ -26,7 +30,7 @@ def _judge(bills, day=DAY, hist=(), hist_date=None):
 
 def test_unpaid_current_bill_is_not_yet_due_and_expires_when_it_turns_late():
     r = _judge([_bill()])
-    assert r["verdict"] == "stale" and r["evidence"]["status"] == "unpaid_not_yet_due"
+    assert r["verdict"] == "refuted" and r["evidence"]["status"] == "unpaid_not_yet_due"
     assert r["evidence"]["reason"] == "not_yet_delinquent"
     assert r["expires_at"].startswith("2027-01-16")
 
@@ -59,14 +63,82 @@ def test_parcel_missing_from_the_list_is_unknown():
     assert r["verdict"] == "unconfirmed" and r["evidence"]["reason"] == "parcel_not_on_county_list"
 
 
-def test_greenwood_held_list_and_newer_list_absence():
-    row = {"source": S.GREENWOOD, "parcel_id": "123", "raw": {"greenwood_corebtpay_delinquent_tax": {
-        "bills": [{"year": 2024, "amount": 10, "status": "Unpaid"},
-                  {"year": 2024, "amount": 10, "status": "Unpaid"}]}}}
-    r = S.row_record(row, {}, DAY, None, date(2026, 12, 1))
-    assert r["verdict"] == "confirmed" and r["evidence"]["total_delinquent"] == 10.0
-    r = S.row_record(row, {}, DAY, {}, date(2027, 1, 30))
+GW_PID, GV_PID = "6800000000001", "0001000100100"
+
+
+def _gw_row(**kw):
+    return {"source": S.GREENWOOD, "parcel_id": GW_PID, "raw": {"greenwood_corebtpay_delinquent_tax": {
+        "parcel_id": GW_PID, "bills": [{"year": 2024, "amount": 100, "status": "Unpaid"},
+                                       {"year": 2024, "amount": 100, "status": "Unpaid"},
+                                       {"year": 2025, "amount": 200, "status": "Unpaid"}]}}, **kw}
+
+
+def test_greenwood_held_list_cannot_confirm_the_claim_it_made():
+    r = S.row_record(_gw_row(), {}, DAY, None, date(2026, 12, 1))
+    assert r["verdict"] == "unconfirmed"
+    assert r["evidence"]["reason"] == "only_the_list_that_made_the_claim"
+    assert "delinquent_by_year" not in r["evidence"]
+    assert r["evidence"]["tax_parcel"] == GW_PID and r["evidence"]["tax_parcel_row_own"] is True
+    # a "newer" file dated as the held sweep is the same list
+    assert S.row_record(_gw_row(), {}, DAY, {}, date(2026, 12, 1))["verdict"] == "unconfirmed"
+
+
+def test_greenwood_newer_list_confirms_and_absence_is_not_payment():
+    newer = {GW_PID: _gw_row()["raw"]["greenwood_corebtpay_delinquent_tax"]["bills"]}
+    r = S.row_record(_gw_row(), {}, DAY, newer, date(2027, 1, 30))
+    assert r["verdict"] == "confirmed" and r["evidence"]["total_delinquent"] == 300.0
+    r = S.row_record(_gw_row(), {}, DAY, {}, date(2027, 1, 30))
     assert r["evidence"]["reason"] == "not_on_newer_unpaid_list"
+
+
+def test_evidence_says_when_the_matched_parcel_is_not_the_rows_own():
+    r = S.row_record(_gw_row(parcel_id="6811111111111"), {}, DAY, None, date(2026, 12, 1))
+    assert r["evidence"]["tax_parcel"] == GW_PID and r["evidence"]["tax_parcel_row_own"] is False
+
+
+# ------------------------------------------------- through the two readers of the record
+
+def _gv_row(rec_bills, hist=None):
+    layer = {GV_PID: {f"{b['year']}{i}": b for i, b in enumerate(rec_bills)}}
+    raw = {"tax_owed": {"balance": 100.0, "kind": "delinquent_tax", "year": 2026}}
+    if hist:
+        raw["greenville_tax_history"] = {"map_number": GV_PID, "fetched_at": "2026-12-21", "bills": hist}
+    li = Listing(source=S.GREENVILLE, source_url="https://example.invalid/x", state="SC",
+                 county="Greenville", listing_type=ListingType.TAX_LIEN, parcel_id=GV_PID, raw=raw)
+    rec = S.row_record({"source": li.source, "parcel_id": GV_PID, "raw": dict(raw)}, layer, DAY,
+                       None, DAY)
+    li.raw["verification"] = [rec]
+    return li, rec
+
+
+def test_not_yet_due_reads_as_not_owed_and_never_as_paid():
+    li, rec = _gv_row([_bill()])
+    assert rec["evidence"]["tax_parcel"] == GV_PID and rec["evidence"]["tax_parcel_row_own"] is True
+    assert tax_fact(li, DAY)["status"] == "tax_not_owed"
+    stats = restore_verified_tax([li], NOW)
+    assert stats["balance_removed"] == 1 and stats["not_own_parcel_or_no_years"] == 0
+    assert "tax_owed" not in li.raw
+    detail = li.raw["tax_county_check"]["detail"]
+    assert "not late yet" in detail and "paid" not in detail
+
+
+def test_confirmed_balance_binds_to_the_row_through_both_readers():
+    hist = [{"year": 2024, "owed": 300.0}, {"year": 2025, "owed": 200.0}]
+    li, rec = _gv_row([_bill()], hist)
+    assert rec["verdict"] == "confirmed"
+    assert tax_fact(li, DAY)["status"] == "confirmed"
+    assert restore_verified_tax([li], NOW)["restored"] == 1
+    assert li.raw["tax_owed"]["balance"] == 500.0 and li.raw["tax_owed"]["years_delinquent"] == 2
+
+
+def test_an_unconfirmed_greenwood_record_shows_no_balance_as_checked():
+    li = Listing(source=S.GREENWOOD, source_url="https://example.invalid/g", state="SC",
+                 county="Greenwood", listing_type=ListingType.TAX_LIEN, parcel_id=GW_PID,
+                 raw=_gw_row()["raw"])
+    li.raw["verification"] = [S.row_record(_gw_row(), {}, DAY, None, date(2026, 12, 1))]
+    assert tax_fact(li, DAY)["status"] == "tax_check_unconfirmed"
+    stats = restore_verified_tax([li], NOW)
+    assert stats["confirmed"] == 0 and "tax_county_check" not in li.raw
 
 
 def test_merge_keeps_newer_and_uncontradicted_confirmed_records():
@@ -131,6 +203,10 @@ def test_an_older_ledger_verdict_does_not_replace_a_newer_list_check(monkeypatch
     li = SimpleNamespace(raw={"verification": [new]})
     A.apply_verification([li], tmp_path)
     assert li.raw["verification"] == [new]
+    unsure = dict(new, verdict="unconfirmed")        # a list that could not tell loses
+    li = SimpleNamespace(raw={"verification": [unsure]})
+    A.apply_verification([li], tmp_path)
+    assert li.raw["verification"] == [older]
     li = SimpleNamespace(raw={"verification": [dict(new, verifier="tax_lien_greenville")]})
     A.apply_verification([li], tmp_path)
     assert li.raw["verification"] == [older]
