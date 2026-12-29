@@ -15,7 +15,7 @@ from typing import Any
 
 #: whole raw blocks
 INTERNAL_BLOCKS = frozenset({"heir_research", "payment_history", "pull_refresh", "court_payments",
-                             "property_kind_evidence"})
+                             "property_kind_evidence", "sc_county_sale"})
 #: payment history carried inside another block (county tax blocks, verification evidence), any depth
 PAYMENT_KEYS = frozenset({
     "payment_history", "payments", "paid_on", "last_payment_date", "last_payment_amount",
