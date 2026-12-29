@@ -8,12 +8,12 @@
   "unconfirmed": 434,
   "wall": 0
  },
- "generated_at": "2026-12-29T23:16:21Z",
+ "generated_at": "2026-12-29T23:28:08Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-29T23:16:21Z",
+  "at": "2026-12-29T23:28:08Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
@@ -24,23 +24,18 @@
    "requests": {
     "gis.buncombecounty.org": 4,
     "gis.rutherfordcountync.gov": 4,
-    "gisweb.hendersoncountync.gov": 3,
-    "laurenscountygis.org": 4,
-    "registerofdeeds.buncombenc.gov": 4,
-    "roster:guilfordcountysheriff.policetocitizen.com": 1,
-    "roster:tepsweb.cityofgastonia.com": 1
+    "gisweb.hendersoncountync.gov": 22,
+    "laurenscountygis.org": 17,
+    "portal-nc.tylertech.cloud": 9,
+    "registerofdeeds.buncombenc.gov": 88,
+    "www.courtlistener.com": 2
    }
   },
-  "result": {
-   "checked": 2,
-   "unconfirmed": 2
-  },
-  "seconds": 59,
+  "result": {},
+  "seconds": 227,
   "selection": {
    "applies": 633,
-   "band_5": 2,
-   "due_retry": 2,
-   "not_due_retry": 343,
+   "not_due_retry": 345,
    "not_due_ttl": 288
   },
   "source": null,
