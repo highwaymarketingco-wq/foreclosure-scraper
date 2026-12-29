@@ -3373,6 +3373,12 @@ RAW_KEEP = {
     "economic": "*", "wetlands": "*", "housing_market": "*", "market_stats": "*",
     "addr_owner_v2": "*",        # enrichment_address_owner_v2: matched owner of an owner-search fill
     "deficiency_amount": "*",    # enrichment_ocr: the deficiency figure read off a notice
+    # R23/R26 (scripts/apply_owner_lien_fields.py): names per source, open mortgage, liens
+    "owner_record": "*",
+    "owner_record_suit": "*",  # INTERNAL (publish_internal): kept on the board, never published
+    "open_mortgage": "*",
+    "lien_screen": "*",
+    "recorded_interest": "*",
     "name_check": "*",                  # name_checks: second checks on name-only matches {confirmed, not_confirmed, tried}; no names
     "bankruptcy_petition": "*",  # petition_address (scripts/bankruptcy_petition_sweep.py)
     "rentcast": "*",             # valuation.rentcast (main.run, only with RENTCAST_API_KEY)

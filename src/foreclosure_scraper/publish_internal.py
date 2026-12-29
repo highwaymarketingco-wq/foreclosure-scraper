@@ -3,7 +3,7 @@
   drafts    stored letter / e-mail / text drafts. Removed from every published row and from any
             full rewrite; scripts/clear_outreach_drafts.py removes the stored ones.
   internal  heir_research, heir custody searches, payment history, the lane scores (until Y6), the
-            minor/capacity/life-estate wording cautions and the split party list, surplus facts and the refresh note. The board database keeps them;
+            minor/capacity/life-estate wording cautions and the split party list, suit defendant names, surplus facts and the refresh note. The board database keeps them;
             the files written from it do not carry them.
 
 web_artifact.write_artifact and write_board_stream remove them from every file they publish. For a
@@ -18,7 +18,7 @@ from typing import Any
 INTERNAL_BLOCKS = frozenset({"heir_research", "payment_history", "pull_refresh", "court_payments",
                              "property_kind_evidence", "sc_county_sale",
                              "lane_scores", "heir_custody", "person_cautions",
-                             "parties", "surplus", "value_fix", "vacant_per_county", "state_correction"})
+                             "parties", "surplus", "value_fix", "vacant_per_county", "state_correction", "owner_record_suit"})
 #: stamps, withheld candidates and working notes the board database keeps and no published file
 #: carries (decided 2026-12-29; several hold names, mailing addresses or phone numbers)
 BOARD_ONLY = frozenset({
