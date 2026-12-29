@@ -37,6 +37,7 @@ import structlog
 from tenacity import AsyncRetrying, retry_if_exception_type, stop_after_attempt, wait_exponential_jitter
 
 from ...base_scraper import BaseScraper
+from ...county_name import canonical_county
 from ...http_client import client
 from ...models import Listing, ListingType
 
@@ -141,7 +142,7 @@ def _parse_item(item: dict, state: str) -> Listing | None:
         source_url=f"https://www.hubzu.com{url}",
         listing_type=_TYPE.get(cat, ListingType.AUCTION),
         state=(pa.get("state") or state).strip()[:2].upper(),
-        county=(pa.get("county") or "").strip().title() or None,
+        county=canonical_county(pa.get("county")) or None,
         city=(pa.get("city") or "").strip() or None,
         zip_code=(pa.get("zip") or "").strip()[:5] or None,
         street_address=street,

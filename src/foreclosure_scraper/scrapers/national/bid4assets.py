@@ -83,6 +83,7 @@ from tenacity import (
 )
 
 from ...base_scraper import BaseScraper
+from ...county_name import canonical_county
 from ...models import Listing, ListingType, PropertyKind
 
 log = structlog.get_logger()
@@ -166,7 +167,7 @@ def _to_listing(row: dict, state: str, slug: str) -> Listing | None:
         return None
 
     m = _COUNTY_RE.search(title)
-    county = (m.group(1).strip() + " County") if m else None
+    county = canonical_county(m.group(1)) or None if m else None
 
     dm = _DEEDS_RE.search(title)
     num_deeds = None

@@ -24,6 +24,7 @@ import structlog
 from selectolax.parser import HTMLParser
 
 from ...base_scraper import BaseScraper
+from ...county_name import canonical_county
 from ...http_client import get_text_impersonate
 from ...models import Listing, ListingType, PropertyKind
 
@@ -243,7 +244,7 @@ def _extract_county(url: str, name: str) -> str | None:
     # URL pattern: /{county}-county-{state}-...-for-sale/pid/...
     m = re.search(r"/([a-z]+)-county-", url, re.I)
     if m:
-        return m.group(1).title()
+        return canonical_county(m.group(1))
     # Try from name: "Fairview, Buncombe County, NC ..."
     m = re.search(r",\s*([A-Z][a-z]+)\s+County", name)
     if m:

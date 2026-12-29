@@ -64,3 +64,33 @@ def canonical_county(name: str | None) -> str:
 def same_county(a: str | None, b: str | None) -> bool:
     """True when two spellings mean the same county."""
     return canonical_county(a).lower() == canonical_county(b).lower()
+
+
+#: The one source whose "Statewide" is a real value (a statewide disaster declaration).
+_STATEWIDE_IS_REAL = frozenset({"national.fema_disasters"})
+
+
+def board_county(county: str | None, state: str | None, source: str | None = None) -> str | None:
+    """The county value a board row may carry: one canonical name, or None for unknown.
+
+    For NC and SC rows, blank and the "Statewide" placeholder become None, and "X County" or a
+    miscased spelling becomes the state's canonical name. A value that is not a county of the
+    row's state is returned unchanged (validation.validate() decides that), as is anything on a
+    row of another state.
+
+    >>> board_county("GEORGETOWN County", "SC")
+    'Georgetown'
+    >>> board_county("Statewide", "SC") is None
+    True
+    """
+    st = str(state or "").strip().upper()
+    if st not in ("NC", "SC"):
+        return county
+    s = str(county or "").strip()
+    if not s:
+        return None
+    if s.lower() == "statewide":
+        return s if source in _STATEWIDE_IS_REAL else None
+    from .validation import NC_COUNTIES, SC_COUNTIES
+    canon = canonical_county(s)
+    return canon if canon in (NC_COUNTIES if st == "NC" else SC_COUNTIES) else county

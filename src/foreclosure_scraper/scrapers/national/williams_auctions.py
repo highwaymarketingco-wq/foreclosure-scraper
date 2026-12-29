@@ -96,6 +96,7 @@ from urllib.parse import urlencode, urljoin
 import structlog
 
 from ...base_scraper import BaseScraper
+from ...county_name import canonical_county
 from ...document_links import stamp_documents
 from ...http_client import get_text
 from ...models import Listing, ListingType, PropertyKind
@@ -242,7 +243,7 @@ def _parse_detail(html: str, detail_url: str) -> Listing | None:
         return None
 
     county_m = _COUNTY_RE.search(html)
-    county = county_m.group(1).strip() if county_m else None
+    county = canonical_county(county_m.group(1)) or None if county_m else None
 
     ptype_m = _PTYPE_RE.search(html)
     ptype_val = ptype_m.group(1).strip() if ptype_m else ""

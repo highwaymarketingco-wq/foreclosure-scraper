@@ -188,7 +188,13 @@ def scrub_listing(li: Any) -> bool:
     from datetime import date
 
     from . import tax_ingest_guard as guard
+    from .county_name import board_county
     from .models import ListingType, record_url
+
+    county = board_county(li.county, li.state, li.source)     # one name per county, or None
+    renamed = county != li.county
+    if renamed:
+        li.county = county
 
     raw = li.raw if isinstance(li.raw, dict) else {}
     rec = {"source": li.source, "listing_type": getattr(li.listing_type, "value", li.listing_type),
@@ -206,7 +212,7 @@ def scrub_listing(li: Any) -> bool:
         li.source_url = record_url(li.source_url, li.parcel_id)
         li.parcel_id = None
     if not found:
-        return False
+        return renamed
     drop_junk_equity(new_raw, found)
     for f in ("street_address", "acreage", "market_value", "tax_value", "assessed_value"):
         if f in found:

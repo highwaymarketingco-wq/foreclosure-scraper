@@ -3153,6 +3153,7 @@ RAW_KEEP = {
     # 2026-09-21 data-quality fixes (docs/data_quality_fixes_2026-09-21.md section 1). The
     # apply scripts stamp these; without an entry here write_artifact drops them silently.
     "county_backfill": "*",            # county filled from ZIP / city / parcel evidence {county, evidence, basis}
+    "county_unknown": "*",            # why a row has no county (scripts/fix_county_names.py)
     "scope": "*",                      # 'flip_outside_footprint': a flip outside the 18 counties, scorer excludes it
     "resolver_conflict_undone": "*",
     "parcel_from_address": "*",        # parcel resolved from the lead's own street address {source, verified, county, state, matched_situs, cache_owner, owner_agrees, id_basis, cache_ids}   # withdrawn name-to-property resolution {action, query_name, matched_owner, removed}

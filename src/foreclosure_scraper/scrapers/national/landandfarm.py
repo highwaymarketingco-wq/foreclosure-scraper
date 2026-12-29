@@ -21,6 +21,7 @@ from selectolax.parser import HTMLParser
 from tenacity import AsyncRetrying, retry_if_exception_type, stop_after_attempt, wait_exponential_jitter
 
 from ...base_scraper import BaseScraper
+from ...county_name import canonical_county
 from ...http_client import get_text_impersonate
 from ...models import Listing, ListingType, PropertyKind
 
@@ -109,8 +110,8 @@ def _extract_listing_id(url: str) -> str | None:
 def _extract_county(url: str, name: str) -> str | None:
     m = re.search(r"/([a-z]+)-county-", url, re.I)
     if m:
-        return m.group(1).title()
-    m = re.search(r",\s*([A-Z][a-z]+)\s+County", name)
+        return canonical_county(m.group(1))
+    m = re.search(r",\s*([A-Z][A-Za-z]+)\s+County", name)
     if m:
         return m.group(1)
     return None

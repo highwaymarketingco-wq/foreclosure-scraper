@@ -97,7 +97,7 @@ def test_one_api_row_produces_exactly_one_listing():
 
 def test_county_and_deed_count_parse_from_title():
     li = _to_listing(_NC_ROW, "NC", "national.bid4assets")
-    assert li.county == "Cleveland County"
+    assert li.county == "Cleveland"
     assert li.raw["bid4assets"]["num_deeds"] == 3
     assert li.listing_type == ListingType.TAX_SALE
     assert li.sale_date.isoformat().startswith("2026-10-06")
@@ -105,7 +105,7 @@ def test_county_and_deed_count_parse_from_title():
 
 def test_redeemable_deed_count_with_thousands_separator_parses():
     li = _to_listing(_SC_ROW, "SC", "national.bid4assets")
-    assert li.county == "Anderson County"
+    assert li.county == "Anderson"
     assert li.raw["bid4assets"]["num_deeds"] == 1797
     assert li.state == "SC"
 

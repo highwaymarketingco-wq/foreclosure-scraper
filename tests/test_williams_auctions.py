@@ -135,7 +135,7 @@ def test_pending_sale_parses_address_county_and_case_number():
     assert li.city == "RANDLEMAN"
     assert li.state == "NC"
     assert li.zip_code == "27317"
-    assert li.county == "Randolph County"
+    assert li.county == "Randolph"
     assert li.case_number == "23-12118-FC03"
     assert li.listing_type is ListingType.FORECLOSURE_SALE
     assert li.property_kind is PropertyKind.SINGLE_FAMILY
