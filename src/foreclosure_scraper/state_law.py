@@ -6,6 +6,9 @@ cited as statute. Import from here; do not restate a number elsewhere.
 """
 from __future__ import annotations
 
+import re
+from pathlib import Path
+
 # ---- statute -------------------------------------------------------------------------------
 
 #: NC upset-bid period, restarting with every upset bid. Runs from the filing of the report of
@@ -34,3 +37,50 @@ CITATIONS: dict[str, str] = {
 SALE_GRACE_DAYS: dict[str, int] = {"NC": 14, "SC": 14}
 #: The same idea for the distress score, where SC (no upset bid) stops counting sooner.
 SCORE_STALE_GRACE_DAYS: dict[str, int] = {"NC": 14, "SC": 7}
+
+# ---- the full reference table (rule 92) -----------------------------------------------------
+# Every value of the rule book's section 5, read from the file so the two cannot drift apart.
+# Section 5.3 items (what the law files could not confirm) carry value None.
+
+RULES_PATH = Path(__file__).resolve().parents[2] / "docs" / "DPA_LEAD_RULES.md"
+_STATES = {"North Carolina": "NC", "South Carolina": "SC"}
+
+
+def load_state_law(path: Path | str = RULES_PATH) -> list[dict]:
+    """[{state, topic, value, citation, confirmed}] in rule-book order."""
+    text = Path(path).read_text()
+    section = text.split("\n## 5.", 1)[1].split("\n## 6.", 1)[0]
+    out: list[dict] = []
+    part = state = group = ""
+    for line in section.splitlines():
+        if line.startswith("### "):
+            part = line[4:5] and line[4:].split()[0]        # "5.1", "5.2", "5.3"
+            state = next((v for k, v in _STATES.items() if k in line), "")
+        elif line.startswith("**") and line.endswith("**"):
+            group = line.strip("*")
+            if part == "5.3":
+                state = _STATES.get(group, state)
+        elif part in ("5.1", "5.2") and line.startswith("|"):
+            cells = [c.strip() for c in line.strip().strip("|").split("|")]
+            if len(cells) != 3 or cells[0] in ("Value", "") or set(cells[0]) <= {"-", ":"}:
+                continue
+            topic, value, citation = (c.replace("**", "") for c in cells)
+            out.append({"state": state, "group": group, "topic": topic, "value": value,
+                        "citation": citation, "confirmed": True})
+        elif part == "5.3":
+            m = re.match(r"^(\d+)\. (.*)$", line)
+            if m and state:
+                out.append({"state": state, "group": "not confirmed", "topic": m.group(2), "value": None,
+                            "citation": f"{state} list, item {m.group(1)}", "confirmed": False})
+    if not out:
+        raise ValueError(f"no state-law rows found in {path}")
+    return out
+
+
+def render(rows: list[dict], state: str | None = None) -> str:
+    lines = ["State law values (research reference, not legal advice; source: DPA_LEAD_RULES.md section 5)"]
+    for r in rows:
+        if state and r["state"] != state:
+            continue
+        lines.append(f"{r['state']} | {r['topic']} | {r['value'] or 'not confirmed'} | {r['citation']}")
+    return "\n".join(lines)

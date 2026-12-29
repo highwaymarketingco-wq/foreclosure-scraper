@@ -877,3 +877,65 @@ Garbled figures not used anywhere: the founder's value ceiling (shown in setting
 | Podcasts treated as secondary | Weight by speaker, not by medium | 0.2 |
 | Personal names of partners and staff used | Role labels only | 0.2 |
 | One blended view of "distress" | Two lenses, never blended | 2 |
+
+---
+
+## 10. Rows added from the course material (2026-12-29)
+
+Every row below is a **PROPOSAL**: the owner has not ruled on it, and it changes no score or tier. "Now" describes the code on 2026-12-29 where it was read; "not audited" otherwise.
+
+### 10.1 Title and debt items
+
+| # | Subject | Proposed rule | Source | Now |
+|---|---|---|---|---|
+| P1 | Bankruptcy | Record every owner's and heir's filings with filing and discharge dates. Active: caution, and HARD STOP without the trustee's approval. Any past filing: a title item to check before contract, never a reason to drop the row | book ch.11 pp.56-57; triage sheet; a guest operator (compare filing date with inheritance date) | Active stay is checked; heirs' filings are not searched |
+| P2 | Lawsuits other than tax suits and foreclosures | A pending suit over the property is a caution labelled "other litigation" in both lenses, with court, case number and date. The person decides; the founder's rule is to stay away | founder (podcast 019) | No general lawsuit field |
+| P3 | Divorce | Hold whether the decree itself conveyed the property or only ordered a deed that was never recorded. The second is a chain defect (D8). Decision 1.1(c) on the window is unchanged | guest operator (podcast 026); founder accepts a decree as chain evidence case by case | Not held |
+| P4 | Code and city liens | Mark the lien picture "incomplete: no municipal check" until the city or county was asked. Code, mowing, demolition and utility liens are often not in the county index. Never require them (section 6.3) | guest operator (podcast 060); founder; partner C | Not marked |
+| P5 | Unreleased old mortgages | List them with recording date, maturity date if stated, and the lender's present status. NC: foreclosure barred 10 years after default or last payment (G.S. 1-47(3), 45-21.12); the lien of a recorded instrument expires 15 years after the stated maturity (G.S. 45-36.24, read only in part). SC: the period is **not confirmed** (not in the SC law file). Show "possibly unenforceable", never "released" | founder (podcasts 008, 019); guest operator (060); NC law file | Lien type only |
+| P6 | Chain depth | Record how far back the chain was read, in years. The triage sheet's CLEAN is complete and clean back at least 30 years; anything shorter is "chain read back to [year]", never "clean" | triage sheet, checkpoint 6 | Stored transfers only; depth not stated |
+| P7 | Tax deed in the chain | CAUTION on checkpoint 6, shown with the deed's date | triage sheet | Not flagged |
+| P8 | Probate filed, no order | Keep "application filed, no order or letters" apart from "open and moving". After the county's usual time it reads "stalled", with the filing date | note writers' reading of the course's probate checks; board's own | Not a separate state |
+| P9 | Named administrator or executor | When a probate names one, store the name, appointment date, source, and whether still serving and alive. That person is the first contact; a sole administrator or executor may control only the decedent's share | founder and staff (bootcamp) | `raw.probate` and estate notices hold a representative on some rows |
+| P10 | Death shown by a recorded affidavit | A recorded affidavit of death or of heirship is **one source**, with book and page. It is not a vital or court record and does not by itself make death "proven dead" (section 3 rule 2) | section 3; sections 5.1 and 5.2 (no statute gives an heirship affidavit effect) | Not read as a source |
+
+### 10.2 List filters (sorting aids, never gates)
+
+The book: within delinquent lists prefer older owners, long ownership, a high delinquent dollar amount and an out-of-state owner (book ch.20 p.108).
+
+| # | Filter | Proposed rule | Now |
+|---|---|---|---|
+| P11 | Older owner | A label only where an age or birth year comes from an open record with a source. Otherwise "age unknown". Never inferred from a name. SC voter data stays excluded | Not held |
+| P12 | Long tenure | Years since the last arm's-length deed, with the deed's date; "unknown" without one | Not held as a field |
+| P13 | Out-of-state owner | Mailing state differs from property state, from the tax or parcel record, dated | `distress_stack.out_of_state` |
+
+### 10.3 Freshness limits
+
+The board's own numbers, already in code; no speaker or statute supplies them. Past the limit a fact shows its date and reads "needs re-check".
+
+| # | Fact | Limit | Where |
+|---|---|---|---|
+| P14 | Tax "still unpaid" check | 30 days | `call_ready.CHECK_MAX_AGE_DAYS` |
+| P15 | Sale status | 7 days | `call_ready.STATUS_RECHECK_MAX_DAYS` |
+| P16 | Estate notice counted as open | 365 days | `call_ready.ESTATE_NOTICE_MAX_DAYS` |
+| P17 | Street imagery used for occupancy | 12 months (section 3 rule 7) | by hand |
+
+### 10.4 Manufactured homes: is it part of the land?
+
+A manufactured home may be titled with the motor-vehicle agency, apart from the land. A deed then does not convey it. Before contract: read the county's tax listing (real or personal property), the home's title status and any recorded affidavit. Read on 2026-12-29 from the official statute pages; **not yet in `docs/law/`** and not a title opinion.
+
+| State | It is part of the land when | If not | Citation |
+|---|---|---|---|
+| NC | Residential structure; hitch, wheels and axles removed; permanent foundation on land its owner owns, or leases for a primary term of 20 years or more (for property tax). For title: the certificate is surrendered to DMV and the affidavit recorded with the register of deeds | It is personal property; a lien may be on the title, and the home needs its own signature and title transfer | G.S. 105-273(13); 20-109.2; 47-20.6 |
+| SC | Wheels, axles and hitch removed and the affidavit for retirement of the title certificate filed with the register of deeds or clerk of court; the DMV then retires the title (lien release or consent and a paid tax receipt required) | The title stays with the DMV and must be handled apart from the deed (reading of the article, not a quoted rule) | S.C. Code 56-19-510 to -560 |
+
+Field: `manufactured home: none / part of the land / separately titled / unknown`. Default unknown. Caution when unknown on a row whose kind or records show a manufactured home.
+
+### 10.5 Value wording
+
+The board's "as-is value" is almost always the county's market value (some rows tax-assessed), not comparable sales. Wherever it is shown it reads **"county value, not checked by a person"** (or the stored basis). It is never called fair market value, and the equity band still derived from an after-repair estimate is not as-is equity.
+
+### 10.6 Where the person's record fields live
+
+Grade with written reason, revisit date, occupancy, willingness to sell, probate status, contact log and do-not-contact are in a private file (`data/lead_records.json`, `foreclosure_scraper/lead_records.py`), keyed on the board's row key, default "unknown". They are never published. `scripts/lead_view.py` shows them with the 15-second view (setting 23) and the state-law table (`state_law.load_state_law`, read from section 5).
+

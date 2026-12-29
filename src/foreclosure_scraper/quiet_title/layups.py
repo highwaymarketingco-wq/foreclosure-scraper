@@ -248,6 +248,52 @@ def why_ranked(c: Candidate, i: int) -> str:
             f"({len(c.tax.years)} completed years delinquent); passed R1-R5")
 
 
+def property_index(led: Any) -> dict[str, list[str]]:
+    """property key -> verdicts, for a case-scoped ledger ('<case>@<property>' keys)."""
+    from ..verification.core import property_part
+    out: dict[str, list[str]] = {}
+    if led is None:
+        return out
+    for ek, e in led.rows.items():
+        v = (e.get("latest") or {}).get("verdict")
+        for k in {ek, *(e.get("keys") or [])}:
+            out.setdefault(property_part(k), []).append(v)
+    return out
+
+
+def load_ledger(signal: str, directory: Any):
+    """The signal's ledger, either layout (single file or shard directory), or None."""
+    from ..verification.ledger import Ledger, ledger_exists
+    return Ledger.load(signal, directory) if ledger_exists(signal, directory) else None
+
+
+def ledger_scan(*, county: str, state: str, today: date, ledger_dir: Any, strict: bool = False) -> LayupScan:
+    """A LayupScan wired to the verification ledgers (read only). FileNotFoundError without a
+    tax_lien ledger: rule R2 cannot be checked without it."""
+    from ..verification.core import row_keys
+
+    def load(signal: str):
+        return load_ledger(signal, ledger_dir)
+
+    tax = load("tax_lien")
+    if tax is None:
+        raise FileNotFoundError("no tax_lien ledger")
+    probate = property_index(load("probate_heir"))
+    court = {sig: property_index(load(sig)) for sig in ("bankruptcy_stay", "foreclosure_rod")}
+
+    def find_probate(row):
+        vs = [v for k in row_keys(row) for v in probate.get(k, [])]
+        return "confirmed" if "confirmed" in vs else (vs[0] if vs else None)
+
+    def find_court(row):
+        ks = row_keys(row)
+        return [sig for sig, idx in court.items() if any("confirmed" in idx.get(k, []) for k in ks)]
+
+    return LayupScan(county=county, state=state, today=today, strict=strict,
+                     find_tax=lambda row: tax.find(row_keys(row), address=row.get("street_address"))[1],
+                     find_probate=find_probate, find_confirmed_court=find_court)
+
+
 def iter_candidates_text(cands: Iterable[Candidate], situs: dict[str, str]) -> Iterable[str]:
     for i, c in enumerate(cands, 1):
         addr = situs.get(c.pin) or situs.get(pin10(c.pin)) or f"{c.address} (address on the board; situs not looked up)"

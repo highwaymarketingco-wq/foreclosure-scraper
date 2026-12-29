@@ -74,6 +74,17 @@ attorney's intake queue, a manual-lane card, or back on the shelf.
 
 ---
 
+## The short lead view (2026-12-29)
+
+`scripts/lead_view.py view --county <C> --state <S> --tier HOT --top 10 [--layups]`
+prints, per row, the 15-second facts (value, years unpaid, owner status,
+occupancy, owner count, sale, grade), then the first-call facts of Part 3, each
+with its source and date or "unknown". `grade`, `set` and `contact` record what
+only a person knows (private, `data/lead_records.json`); `law` prints the state
+values. Output holds names: keep it under `data/`. Weights are the board's own.
+
+---
+
 ## Part 1 — The Ten-Checkpoint Curative Title Deal Triage Sheet
 
 *The sheet's own text says eleven checkpoints; it scores ten. The tally at the
@@ -188,6 +199,10 @@ needed.*
   deed recorded *after* the date of death means the estate already conveyed
   it (`call_ready.py:740-745, 963, 129`).
 
+**Proposed (LEAD_RULES 10.1 P6, P7):** a tax deed in the chain is a CAUTION on
+this checkpoint (the triage sheet says so), and the chain is written "read back
+to [year]", not "clean", when it was not read 30 years back.
+
 **Still manual:** whether the chain is clean 30+ years (the pipeline only
 captures the latest deed); forged-deed/fraudulent-conveyance/scrivener's-
 error/missing-spousal-joinder detection by name; whether a found defect has a
@@ -270,6 +285,13 @@ are still largely human/attorney work.
 ---
 
 ## Part 2 — Deal Review Framework: SET + PRU
+
+**Manufactured homes (LEAD_RULES 10.4, proposal):** when the property type is a
+manufactured home, say whether it is part of the land or separately titled, or
+"unknown". A deed alone does not convey a separately titled home.
+
+**Value wording (LEAD_RULES 10.5, proposal):** say "county value, not checked by
+a person" for the board's as-is figure, never "fair market value".
 
 **S — Situs** (state/city, property type, occupancy). Already surfaces:
 `has_property(row)` confirms a usable parcel/address; `grading.py`'s
@@ -452,7 +474,8 @@ for HOT leads" card, `OWNER_MANUAL_LANES.md:229-255`).
 completed delinquent tax years, no bankruptcy/foreclosure signal, heirs/
 estate wording, a single clean parcel) ranked by confirmed heirs-claim first,
 then smaller balance first. Invoked only by `scripts/quiet_title_layups.py
---county <County> --top <N>`; prints a ranked list, writes no file. It does
+--county <County> --top <N>`; prints a ranked list, writes no file. `scripts/lead_view.py view --layups`
+marks which viewed rows pass it and their rank. It does
 not import `call_ready` and isn't imported by it — it's a human's pre-triage
 screen for *which* Lane C candidates to run `quiet_title_intake.py` on, not a
 routing decision in its own right.
