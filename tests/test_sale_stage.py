@@ -3,7 +3,8 @@ from datetime import date
 
 from foreclosure_scraper.distress_score import _dated_sale_days
 from foreclosure_scraper.models import Listing
-from foreclosure_scraper.sale_stage import classify_suit, followup_of, stage_of
+from foreclosure_scraper.sale_stage import (classify_suit, county_flag, followup_of, paid_before_sale_dropped,
+                                             stage_of)
 
 TODAY = date(2026, 12, 28)
 
@@ -84,3 +85,70 @@ def test_scorer_sale_near_reads_a_lis_pendens_auction_date():
     li = Listing(source="newspapers.example", source_url="https://example.com/a",
                  listing_type="lis_pendens", state="NC", sale_date="2027-01-04T00:00:00")
     assert _dated_sale_days(li, TODAY) == 7
+
+
+def ledger(verdict="stale", **evidence):
+    return [{"signal": "tax_lien", "verdict": verdict, "evidence": evidence,
+             "checked_at": "2026-12-23"}]
+
+
+def flagged(**raw):
+    raw.setdefault("tax_sale_status", "in_foreclosure")
+    return row(source="counties_nc.nc_its_public_tax", listing_type="tax_lien", state="NC",
+               county="Onslow", parcel_id="1-2", raw=raw)
+
+
+ITS = {"county": "Onslow", "parcel": "1-2", "status": "in_tax_foreclosure"}
+
+
+def test_county_flag_needs_the_rows_own_county_block():
+    r = flagged(nc_its_public_tax=ITS)
+    assert county_flag(r) is True
+    assert stage_of(r, TODAY)["pre_foreclosure"] is True
+    for bad in (flagged(), flagged(nc_its_public_tax=dict(ITS, county="Jones")),
+                flagged(nc_its_public_tax=dict(ITS, status=None))):
+        assert county_flag(bad) is False and stage_of(bad, TODAY) is None
+    other = flagged(nc_its_public_tax=ITS)
+    other["source"] = "counties_nc.nc_heir_estate_parcels"
+    assert county_flag(other) is True
+    other["parcel_id"] = "9-9"
+    assert county_flag(other) is False
+
+
+def test_no_pre_foreclosure_label_when_the_tax_ledger_says_paid():
+    for verdict in ("stale", "refuted"):
+        s = stage_of(flagged(nc_its_public_tax=ITS, verification=ledger(verdict)), TODAY)
+        assert s["pre_foreclosure"] is False and "label" not in s and s["ledger_says_paid"]
+    r = suit("Foreclosure 420")
+    r["raw"]["verification"] = ledger()
+    assert stage_of(r, TODAY)["pre_foreclosure"] is False
+
+
+def sc_sale(**evidence):
+    return row(listing_type="tax_sale", county="Florence", sale_date="2026-10-05",
+               raw={"verification": ledger(**evidence)})
+
+
+def test_sc_queue_drops_paid_before_the_sale_and_relabels_the_rest():
+    before = sc_sale(bills_checked=[{"year": 2025, "paid_on": "2026-09-11"}])
+    assert followup_of(before, TODAY, stage_of(before, TODAY)) is None
+    assert paid_before_sale_dropped(before, TODAY, stage_of(before, TODAY))
+    after = sc_sale(bills_checked=[{"year": 2025, "paid_on": "2026-11-11"}])
+    assert "paid after" in followup_of(after, TODAY, stage_of(after, TODAY))["why"]
+    for r in (sc_sale(reason="no_longer_listed"),
+              sc_sale(bills_checked=[{"year": 2024, "paid_on": "2025-01-02"}]),
+              sc_sale(sold_at_tax_sale_years=[2025],
+                      bills_checked=[{"year": 2025, "paid_on": "2026-09-11"}])):
+        f = followup_of(r, TODAY, stage_of(r, TODAY))
+        assert f["ledger_says_paid"] and "payment date unknown" in f["why"]
+
+
+def test_aggregator_row_gets_no_stage_without_evidence():
+    r = row(source="national.zillow_foreclosures", listing_type="foreclosure_sale", state="NC",
+            case_number="zillow-123", description="Foreclosure sale, notice of sale")
+    s = stage_of(r, TODAY)
+    assert s["stage"] is None and "aggregator" in s["reason"] and not s["pre_foreclosure"]
+    lp = row(source="national.realtor_foreclosures", description="foreclosure")
+    assert stage_of(lp, TODAY)["stage"] is None
+    r["sale_date"] = "2027-01-04"
+    assert stage_of(r, TODAY)["stage"] == "sale_dated"

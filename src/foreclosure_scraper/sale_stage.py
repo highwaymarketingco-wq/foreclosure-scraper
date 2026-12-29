@@ -3,7 +3,11 @@ need a follow-up (docs/DPA_LEAD_RULES.md 1.0 item 4, section 2A, rules 19/26/27/
 
 Pure: reads one stored row (dict), no I/O. Everything comes from facts already on the row. A
 stage is never guessed: where nothing on the row says what a suit is, it is "unclassified" with a
-reason, and a passed sale date is "outcome unknown", never "sold". A judgment is not a sale.
+reason, and a passed sale date is "outcome unknown", never "sold". A judgment is not a sale. Three limits on what counts:
+  - a tax_lien ledger verdict of paid / not owed takes the pre-foreclosure label off, and an SC tax
+    sale whose bill was paid before the sale date leaves the follow-up queue;
+  - raw.tax_sale_status = in_foreclosure counts only when the row's own county block says so;
+  - an aggregator listing gets a stage only from a sale date, court record or county check.
 
 raw.foreclosure_stage = {stage, date, date_kind, kind, suit_kind?, pre_foreclosure, label?,
                          may_be_withdrawn?, reason?, last_checked, as_of}
@@ -17,6 +21,7 @@ import re
 from datetime import date, timedelta
 from typing import Optional
 
+from .enrichment_corroboration import _classify_slug
 from .signal_freshness import to_date
 
 PRE_LABEL = "pre-foreclosure: headed to foreclosure"
@@ -71,6 +76,80 @@ def _verdict(raw: dict, signal: str, verdict: str, reason: str | None = None) ->
             if reason is None or (e.get("evidence") or {}).get("reason") == reason:
                 return True
     return False
+
+
+def tax_ledger_paid(raw: dict) -> bool:
+    """The county tax check says the bill was paid (stale) or never owed (refuted)."""
+    return any(e.get("signal") == "tax_lien" and e.get("verdict") in ("stale", "refuted")
+               for e in _verdicts(raw))
+
+
+def _ledger_paid_timing(raw: dict, sale: date) -> Optional[str]:
+    """'before' | 'after' | 'unknown' for a ledger-paid row against its sale date; None when the
+    ledger does not say paid. Only a payment date on the levy year the sale sells (the year
+    before it) proves 'before'; a bill dropped from a list proves no date."""
+    if not tax_ledger_paid(raw):
+        return None
+    for e in _verdicts(raw):
+        if e.get("signal") != "tax_lien" or e.get("verdict") not in ("stale", "refuted"):
+            continue
+        ev = e.get("evidence") if isinstance(e.get("evidence"), dict) else {}
+        if ev.get("sold_at_tax_sale_years") or ev.get("sold_at_tax_sale_on"):
+            return "unknown"
+        for b in ev.get("bills_checked") or []:
+            if isinstance(b, dict) and b.get("year") == sale.year - 1 and _d(b.get("paid_on")):
+                return "before" if _d(b["paid_on"]) < sale else "after"
+    return "unknown"
+
+
+def _squash(v) -> str:
+    return re.sub(r"[^a-z0-9]", "", str(v or "").lower())
+
+
+#: county blocks that can carry the county's own in-foreclosure flag:
+#: (raw key, the block's county field, the scraper that writes it, what says "in foreclosure")
+_FLAG_BLOCKS = (
+    ("nc_its_public_tax", "county", "nc_its_public_tax",
+     lambda b: b.get("status") == "in_tax_foreclosure"),
+    ("nc_ptscloud_delinquent_tax", "tenant", "nc_ptscloud_delinquent_tax",
+     lambda b: bool(_block(b, "flags").get("in_foreclosure"))),
+    ("guilford_tax_foreclosure", "county", "guilford_tax_foreclosures",
+     lambda b: b.get("signal") == "tax_foreclosure_pipeline"),
+)
+
+
+def county_flag(row: dict) -> Optional[bool]:
+    """None: the row has no in-foreclosure flag. True: a block for the row's own county says so
+    (on another source's row, for the same parcel). False: unsupported; it counts for nothing."""
+    raw = row.get("raw") if isinstance(row.get("raw"), dict) else {}
+    if raw.get("tax_sale_status") != "in_foreclosure":
+        return None
+    for key, county_field, writer, says in _FLAG_BLOCKS:
+        b = _block(raw, key)
+        if not b or not says(b) or _squash(b.get(county_field)) != _squash(row.get("county")):
+            continue
+        if str(row.get("source") or "").endswith(writer):
+            return True
+        pid = _squash(row.get("parcel_id"))
+        if pid and pid in {_squash(b.get(k)) for k in ("parcel", "parcel_raw", "parcel_id", "pin", "reid")}:
+            return True
+    return False
+
+
+def is_aggregator(row: dict) -> bool:
+    return _classify_slug(str(row.get("source") or "")) == "aggregator"
+
+
+def aggregator_evidence(row: dict, today: date) -> bool:
+    """What an aggregator row needs before it gets a stage. Its case_number is a listing id and
+    its wording is marketing, so neither counts."""
+    raw = row.get("raw") if isinstance(row.get("raw"), dict) else {}
+    return bool(
+        _sale_date(row) or _upset_deadline(row, raw, today) or county_flag(row)
+        or raw.get("court_sale_status") or _block(raw, "court")
+        or any(_verdict(raw, sig, "confirmed") for sig in
+               ("foreclosure_sale_list", "foreclosure_rod", "nc_ecourts_case"))
+        or _verdict(raw, "foreclosure_sale_list", "stale", "removed_before_sale"))
 
 
 def _text(row: dict, raw: dict) -> str:
@@ -237,6 +316,7 @@ def stage_of(row: dict, today: date) -> Optional[dict]:
     sale = _sale_date(row)
     sc = _block(raw, "sc_tax_stage").get("stage") if state == "SC" else None
     upset = _upset_deadline(row, raw, today)
+    flag = county_flag(row)
     out: dict = {"stage": None, "date": None, "date_kind": None, "kind": None,
                  "pre_foreclosure": False}
 
@@ -273,7 +353,7 @@ def stage_of(row: dict, today: date) -> Optional[dict]:
             _foreclosure_of(str(row.get("plaintiff") or ""), _text(row, raw)))
     elif lt == "tax_sale":
         out["kind"] = "tax"
-    elif raw.get("tax_sale_status") == "in_foreclosure":
+    elif flag:
         out["kind"] = "tax"
     elif raw.get("court_sale_status") or upset:
         out["kind"] = "foreclosure_unspecified"
@@ -310,7 +390,7 @@ def stage_of(row: dict, today: date) -> Optional[dict]:
         if state == "SC" and sc in ("not_due", "penalty", "in_execution"):
             return None                      # a standing roll row: no sale on record
         return None
-    elif raw.get("tax_sale_status") == "in_foreclosure":
+    elif flag and out["kind"] == "tax":
         put("county_foreclosure_flag")
     else:
         d, dk = _filed(row, raw)
@@ -335,7 +415,14 @@ def stage_of(row: dict, today: date) -> Optional[dict]:
               or bool(_block(raw, "pulled_sale").get("presumed_withdrawn")))
     if pulled and out["stage"] not in ("ended", "removed_from_sale_list"):
         out["may_be_withdrawn"] = True
-    if out["stage"] in PRE_STAGES and out["kind"] in FORECLOSURE_KINDS and not sale:
+    if out["stage"] and is_aggregator(row) and not aggregator_evidence(row, today):
+        out.update(stage=None, date=None, date_kind=None,
+                   reason="aggregator listing only: no sale date, court record or county check")
+        out.pop("may_be_withdrawn", None)
+    paid = tax_ledger_paid(raw)
+    if paid and out["kind"] == "tax":
+        out["ledger_says_paid"] = True
+    if out["stage"] in PRE_STAGES and out["kind"] in FORECLOSURE_KINDS and not sale and not paid:
         out["pre_foreclosure"] = True
         out["label"] = PRE_LABEL
     return _finish(out, row, raw, today)
@@ -361,15 +448,24 @@ def followup_of(row: dict, today: date, stage: Optional[dict] = None) -> Optiona
     out = {"sale_date": sale.isoformat(), "as_of": today.isoformat()}
     if pulled:
         out["reported_pulled"] = True
+    state = str(row.get("state") or "").upper()
+    kind = (stage or {}).get("kind")
+    paid = _ledger_paid_timing(raw, sale) if state == "SC" and kind in ("tax", None) else None
+    if paid == "before" and sale < today:
+        return None                      # paid before the sale: nothing to follow up
+    if paid:
+        out["ledger_says_paid"] = True
     if sale >= today:
         out["status"] = "sale_near"
         out["why"] = ("county or firm list no longer carries it: confirm" if pulled
                       else f"sale within {SALE_NEAR_DAYS} days")
         return out
     out["status"] = "passed_check_status"
-    state = str(row.get("state") or "").upper()
-    kind = (stage or {}).get("kind")
-    if pulled:
+    if paid == "after":
+        out["why"] = "tax paid after the sale date: confirm redeemed or never sold"
+    elif paid:
+        out["why"] = "county check shows nothing owed, payment date unknown: confirm paid before the sale or sold"
+    elif pulled:
         out["why"] = "removed from the sale list before the date: confirm paid, postponed or cancelled"
     elif state == "NC" and today - sale <= timedelta(days=NC_UPSET_DAYS):
         out["why"] = "upset-bid window may be open"
@@ -378,3 +474,13 @@ def followup_of(row: dict, today: date, stage: Optional[dict] = None) -> Optiona
     else:
         out["why"] = "outcome unknown: sold, postponed, pulled or surplus"
     return out
+
+
+def paid_before_sale_dropped(row: dict, today: date, stage: Optional[dict] = None) -> bool:
+    """True when followup_of dropped this row only because its bill was paid before the sale."""
+    raw = row.get("raw") if isinstance(row.get("raw"), dict) else {}
+    sale = _sale_date(row) if tax_ledger_paid(raw) else None
+    return (sale is not None and sale < today and str(row.get("state") or "").upper() == "SC"
+            and str(row.get("listing_type") or "") != "tax_sale_overage"
+            and (stage or {}).get("kind") in ("tax", None)
+            and _ledger_paid_timing(raw, sale) == "before")

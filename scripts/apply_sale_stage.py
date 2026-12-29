@@ -33,7 +33,7 @@ def _same(a, b) -> bool:
 
 
 def build(con, today: date):
-    plan, counts, queue, lis = {}, Counter(), [], []
+    plan, counts, queue, lis, unsupported = {}, Counter(), [], [], []
     for lid, key, county, doc in con.execute("select id,dedupe_key,county,doc from listings"):
         row = json.loads(doc)
         row.setdefault("county", county)
@@ -41,6 +41,13 @@ def build(con, today: date):
         stage = S.stage_of(row, today)
         follow = S.followup_of(row, today, stage)
         new = {"foreclosure_stage": stage, "sale_followup": follow}
+        if stage and stage["stage"] and S.is_aggregator(row) and not S.aggregator_evidence(row, today):
+            raise AssertionError(f"stage without evidence on aggregator row id={lid}")
+        if S.county_flag(row) is False:
+            unsupported.append({"id": lid, "dedupe_key": key, "county": county,
+                                "source": row.get("source")})
+        if not follow and row.get("state") == "SC" and S.paid_before_sale_dropped(row, today, stage):
+            counts["followup dropped: SC tax paid before the sale"] += 1
         if stage:
             counts[f"stage: {stage['stage'] or 'none (' + stage.get('reason', '') + ')'}"] += 1
             counts["pre-foreclosure labelled"] += stage["pre_foreclosure"]
@@ -56,7 +63,7 @@ def build(con, today: date):
             plan[lid] = {"key": key,
                          "raw": {k: new[k] for k in KEYS if not _same(raw.get(k), new[k])},
                          "old": {k: raw.get(k) for k in KEYS if not _same(raw.get(k), new[k])}}
-    return plan, counts, queue, lis
+    return plan, counts, queue, lis, unsupported
 
 
 def _write(patches, note):
@@ -116,7 +123,7 @@ def main() -> int:
         return 0
     today = date.fromisoformat(a.today) if a.today else date.today()
     con = sqlite3.connect(f"file:{a.db}?mode=ro", uri=True, timeout=60) if a.db else ro()
-    plan, counts, queue, lis = build(con, today)
+    plan, counts, queue, lis, unsupported = build(con, today)
     if a.sample:
         show_sample(lis, a.sample)
     for k, v in sorted(counts.items()):
@@ -127,6 +134,12 @@ def main() -> int:
     qpath.write_text("".join(json.dumps(q) + "\n" for q in sorted(queue, key=lambda q: q["sale_date"],
                                                                   reverse=True)))
     print("follow-up queue:", qpath)
+    upath = ROOT / "data" / f"sale_stage_unsupported_flags_{today}.jsonl"
+    upath.write_text("".join(json.dumps(u) + "\n" for u in unsupported))
+    print(f"{len(unsupported):,} rows carry a county foreclosure flag their own county block does "
+          f"not back (not counted): {upath}")
+    for k, v in Counter(str(u["source"]) for u in unsupported).most_common():
+        print(f"{v:>8,}  unsupported flag: {k}")
     if a.apply:
         (ROOT / "data" / "undo").mkdir(exist_ok=True)
         path = ROOT / "data" / "undo" / f"sale_stage_{datetime.now():%Y%m%dT%H%M%S}.jsonl"
