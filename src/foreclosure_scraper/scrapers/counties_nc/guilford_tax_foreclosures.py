@@ -142,6 +142,11 @@ def _is_absentee(mail_state: str | None, mail_street: str | None, situs: str | N
     return False
 
 
+def _layer_parcel_id(pin: str) -> str:
+    """The county layer prints the 10 digit PIN; NC OneMap keys Guilford parcels as PIN-000."""
+    return f"{pin}-000" if re.fullmatch(r"\d{10}", pin) else pin
+
+
 def build_listing(attrs: dict[str, Any], *, now: datetime | None = None) -> Listing | None:
     """One layer row -> one Listing. Rows with neither a PIN nor a parcel id are dropped."""
     a = drop_sensitive(attrs or {})
@@ -226,7 +231,7 @@ def build_listing(attrs: dict[str, Any], *, now: datetime | None = None) -> List
         street_address=situs,
         state="NC",
         county="Guilford",
-        parcel_id=pin or parcel,
+        parcel_id=_layer_parcel_id(pin) if pin else parcel,
         legal_description=_s(a.get("PROPERTY_DESCR")),
         latitude=lat,
         longitude=lng,

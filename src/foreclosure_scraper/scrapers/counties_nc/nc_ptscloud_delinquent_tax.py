@@ -28,10 +28,12 @@ from __future__ import annotations
 
 import csv
 import io
+import json
 import os
 import re
 import urllib.parse
 from datetime import datetime
+from pathlib import Path
 from typing import Iterable
 
 import structlog
@@ -40,6 +42,7 @@ from ...base_scraper import BaseScraper
 from ...layer_guard import LayerHarvest
 from ...http_client import client
 from ...models import Listing, ListingType, PropertyKind, record_url
+from ...parcel_cache import NC_ONEMAP_URL
 from ...tax_calendar import completed_delinquent_years, levy_year, levy_year_is_delinquent
 from ..counties_generic.multi_year_delinquent_tax import _longest_run, _trend
 
@@ -151,6 +154,96 @@ def _row_identity(parcel: str, description: str) -> tuple[str, str]:
         key = pin or desc_key or parcel
         return key, (pin or desc_key or parcel)
     return parcel, (pin or parcel)
+
+
+# Forsyth's export prints the PIN suffix with three digits ("6824-50-8724.000"); the county layer
+# (NC OneMap parno) has two ("6824-50-8724.00"), so no lookup ever found these parcels.
+_FORSYTH_PARCEL_RE = re.compile(r"(\d{4}-\d\d-\d{4}\.\d\d)0")
+
+
+def _layer_parcel_id(county: str, parcel: str) -> str:
+    """The id as the county layer keys it. Only the published parcel_id: the raw block, the
+    source_url and the multi-year key keep the roll's own string."""
+    if county == "Forsyth":
+        m = _FORSYTH_PARCEL_RE.fullmatch(parcel)
+        if m:
+            return m.group(1)
+    return parcel
+
+
+# Hyde's export carries the county's ACCOUNT number (1-5 digits) as PARCEL_NUM. The statewide
+# layer has it as `altparno`; its `parno` is the parcel id.
+HYDE_MAP_PATH = Path(__file__).resolve().parents[4] / "data" / "ptscloud_hyde_account_map.json"
+_HYDE_ACCOUNT_RE = re.compile(r"\d{1,5}")
+_NAME_NOISE = {"AND", "WIFE", "ET", "AL", "ETAL", "ETUX", "JR", "SR", "II", "III", "LLC", "INC",
+               "HEIRS", "OF", "THE", "EST", "ESTATE", "LIFE", "TENANT", "TRUST", "TRUSTEE", "REV",
+               "LIVING", "HUSBAND"}
+
+
+def _name_tokens(s: str | None) -> set[str]:
+    return {t for t in re.sub(r"[^A-Z0-9 ]", " ", (s or "").upper()).split()
+            if len(t) > 1 and t not in _NAME_NOISE}
+
+
+def _owners_agree(a: str | None, b: str | None) -> bool:
+    ta, tb = _name_tokens(a), _name_tokens(b)
+    return bool(ta and tb) and len(ta & tb) / min(len(ta), len(tb)) >= 0.5
+
+
+async def _query_hyde_layer(c, accounts: list[str]) -> list[dict]:
+    where = "cntyname='Hyde' AND altparno IN (%s)" % ",".join("'%s'" % a for a in accounts)
+    r = await c.get(NC_ONEMAP_URL, params={"where": where, "outFields": "parno,altparno,ownname",
+                                          "returnGeometry": "false", "f": "json",
+                                          "resultRecordCount": 2000})
+    data = r.json()
+    if r.status_code != 200 or "features" not in data:
+        raise RuntimeError(f"layer query failed: HTTP {r.status_code}")
+    return [f.get("attributes") or {} for f in data["features"]]
+
+
+def _apply_pin(li: Listing, pin: str) -> None:
+    li.parcel_id = pin
+    li.raw["nc_ptscloud_delinquent_tax"]["parcel_from_account"] = pin
+
+
+async def _apply_hyde_pins(c, leads: list[Listing]) -> int:
+    """Swap Hyde account numbers for layer parcel ids. An account is swapped only when it hits
+    exactly one parcel and the owners agree. Accepted pairs are saved, so a failed layer query
+    does not put a row back on its account number (which would publish it twice). Never raises."""
+    todo = {li.parcel_id: li for li in leads if _HYDE_ACCOUNT_RE.fullmatch(li.parcel_id or "")}
+    if not todo:
+        return 0
+    try:
+        saved = json.loads(HYDE_MAP_PATH.read_text())
+    except (OSError, ValueError):
+        saved = {}
+    keys, done = sorted(todo), 0
+    for i in range(0, len(keys), 80):
+        batch = keys[i:i + 80]
+        hits: dict[str, list[dict]] = {}
+        try:
+            for a in await _query_hyde_layer(c, batch):
+                hits.setdefault(str(a.get("altparno")), []).append(a)
+        except Exception as exc:  # noqa: BLE001 - fall back to the saved pairs
+            log.warning("nc_ptscloud.hyde_layer_failed", error=type(exc).__name__)
+            hits = None
+        for acct in batch:
+            li, pin = todo[acct], None
+            if hits is None:
+                pin = saved.get(acct)
+            else:
+                h = hits.get(acct, [])
+                if len(h) == 1 and h[0].get("parno") and _owners_agree(li.owner_name, h[0].get("ownname")):
+                    pin = saved[acct] = str(h[0]["parno"])
+            if pin:
+                _apply_pin(li, pin)
+                done += 1
+    try:
+        HYDE_MAP_PATH.parent.mkdir(parents=True, exist_ok=True)
+        HYDE_MAP_PATH.write_text(json.dumps(saved, sort_keys=True))
+    except OSError:
+        log.warning("nc_ptscloud.hyde_map_not_saved")
+    return done
 
 
 def _acres(v) -> float | None:
@@ -508,7 +601,7 @@ def _parse_csv(text: str, county: str, state: str, tenant: str) -> list[Listing]
             county=county,
             owner_name=owner,
             defendant=owner,
-            parcel_id=parcel,
+            parcel_id=_layer_parcel_id(county, parcel),
             legal_description=legal,
             acreage=acreage,
             # The county's assessed value IS a real value (NC assesses ~market) —
@@ -612,6 +705,9 @@ class NCPtsCloudDelinquentTax(BaseScraper):
                          county=county, reason=NO_EXPORT)
                 return []
             leads = _parse_csv(text, county, state, tenant)
+            if county == "Hyde":
+                log.info("nc_ptscloud.hyde_pins", swapped=await _apply_hyde_pins(c, leads),
+                         leads=len(leads))
             log.info("nc_ptscloud.tenant_done", tenant=tenant,
                      county=county, leads=len(leads))
             return leads

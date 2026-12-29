@@ -78,7 +78,7 @@ def test_upset_bid_row_is_a_dated_tax_sale_with_owner_and_mailing():
     assert li is not None
     assert li.listing_type == ListingType.TAX_SALE
     assert li.county == "Guilford" and li.state == "NC"
-    assert li.parcel_id == "7899000001"
+    assert li.parcel_id == "7899000001-000"
     assert li.owner_name == "TESTPERSON, ALEXANDRA Q" == li.defendant
     assert li.street_address == "123 EXAMPLE MEADOW LN"
     assert li.sale_date is not None and li.sale_date.date().isoformat() == "2026-09-22"
@@ -142,7 +142,7 @@ def test_fetch_reads_the_layer_and_maps_every_row(monkeypatch):
     http = FakeHttp({}, pages=[page])
     monkeypatch.setattr(mod, "client", lambda *a, **kw: _Ctx(http))
     rows = asyncio.run(mod.GuilfordTaxForeclosures().fetch())
-    assert [li.parcel_id for li in rows] == ["7899000001", "7899000002"]
+    assert [li.parcel_id for li in rows] == ["7899000001-000", "7899000002-000"]
     verb, url, params = http.calls[0]
     assert url.endswith("ForeclosuresPublic/FeatureServer/0/query")
     assert params["outFields"] == mod.OUT_FIELDS and params["where"] == "1=1"
