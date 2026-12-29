@@ -8,39 +8,33 @@
   "unconfirmed": 128,
   "wall": 0
  },
- "generated_at": "2026-12-29T07:21:21Z",
+ "generated_at": "2026-12-29T07:34:27Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-29T07:21:21Z",
+  "at": "2026-12-29T07:34:27Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
   "per_verifier_rows": null,
   "recheck_only": false,
   "requests": {
-   "errors": {
-    "roster:legacyweb.randolphcountync.gov": 1
-   },
+   "errors": {},
    "requests": {
-    "gis.buncombecounty.org": 4,
+    "gis.buncombecounty.org": 9,
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
     "laurenscountygis.org": 4,
-    "roster:laurens-911-sc.zuercherportal.com": 1,
-    "roster:legacyweb.randolphcountync.gov": 1,
-    "roster:p2c.clevelandcounty.com": 1,
-    "roster:pasquotank-911-nc.zuercherportal.com": 1,
-    "roster:wakeso.policetocitizen.com": 1,
-    "www.courtlistener.com": 3
+    "registerofdeeds.buncombenc.gov": 9,
+    "roster:www.johnstonnc.com": 1
    }
   },
   "result": {
    "checked": 2,
    "unconfirmed": 2
   },
-  "seconds": 80,
+  "seconds": 288,
   "selection": {
    "applies": 716,
    "band_2": 2,
@@ -60,7 +54,7 @@
    "bytes": 940765,
    "file": "000.json",
    "rows": 718,
-   "sha256": "30a74a9195443a537ed85f67240ac7828a090e769d42d2cc9ee5670bbf312436"
+   "sha256": "9513534ec1a4988015aa92b062134be39f771209d889764aae0b5214c3225e52"
   }
  ],
  "signal": "foreclosure_sale_list",
