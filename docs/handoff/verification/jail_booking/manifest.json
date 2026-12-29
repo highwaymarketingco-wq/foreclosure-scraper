@@ -8,33 +8,45 @@
   "unconfirmed": 427,
   "wall": 0
  },
- "generated_at": "2026-12-29T07:10:42Z",
+ "generated_at": "2026-12-29T07:21:24Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-29T07:10:41Z",
+  "at": "2026-12-29T07:21:24Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
   "per_verifier_rows": null,
   "recheck_only": false,
   "requests": {
-   "errors": {},
+   "errors": {
+    "roster:legacyweb.randolphcountync.gov": 1
+   },
    "requests": {
-    "gis.buncombecounty.org": 44,
+    "gis.buncombecounty.org": 4,
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
     "laurenscountygis.org": 4,
-    "registerofdeeds.buncombenc.gov": 129,
-    "vt.ncsbe.gov": 165
+    "roster:laurens-911-sc.zuercherportal.com": 1,
+    "roster:legacyweb.randolphcountync.gov": 1,
+    "roster:p2c.clevelandcounty.com": 1,
+    "roster:pasquotank-911-nc.zuercherportal.com": 1,
+    "roster:wakeso.policetocitizen.com": 1,
+    "www.courtlistener.com": 3
    }
   },
-  "result": {},
-  "seconds": 644,
+  "result": {
+   "checked": 8,
+   "unconfirmed": 8
+  },
+  "seconds": 80,
   "selection": {
    "applies": 629,
-   "not_due_retry": 342,
+   "band_3": 1,
+   "band_5": 7,
+   "due_retry": 8,
+   "not_due_retry": 334,
    "not_due_ttl": 287
   },
   "source": null,
@@ -46,10 +58,10 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 2639895,
+   "bytes": 2640539,
    "file": "000.json",
    "rows": 1646,
-   "sha256": "9198edb81fee1937ce9a3674fea175c872f90111675645f8059b80731ef9cb2e"
+   "sha256": "2240da2da76f18b25d8fc7e599aaabec369117d458e124ea3b034013f072457c"
   }
  ],
  "signal": "jail_booking",
