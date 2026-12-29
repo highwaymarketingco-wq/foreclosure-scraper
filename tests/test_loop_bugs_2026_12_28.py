@@ -162,7 +162,7 @@ def test_tax_aging_holds_county_verified_and_other_lien_balances():
 
 
 @pytest.mark.parametrize("verdict", ["stale", "refuted"])
-def test_tax_aging_does_not_put_a_county_cleared_debt_back(monkeypatch, capsys, verdict):
+def test_tax_aging_does_not_put_a_county_cleared_debt_back(monkeypatch, capsys, tmp_path, verdict):
     """A real enrich_tax_owed() run: the row restore_verified_tax took the balance off keeps its
     old list block, so the pass rebuilds it. Neither that row nor its parcel may get it back."""
     import contextlib
@@ -195,6 +195,7 @@ def test_tax_aging_does_not_put_a_county_cleared_debt_back(monkeypatch, capsys, 
     monkeypatch.setattr(wa, "patch_existing_rows", fake_patch)
     monkeypatch.setattr(wa, "board_lock", lambda *a, **k: contextlib.nullcontext())
     monkeypatch.setattr(bta, "REPO", Path("/nonexistent"))
+    monkeypatch.setattr(bta, "UNDO_DIR", tmp_path / "undo")
     monkeypatch.setattr(sys, "argv", ["backfill_tax_aging.py", "--rest-hours", "0"])
     monkeypatch.setattr("foreclosure_scraper.patch_identity.mark_idle", lambda *a, **k: None)
 

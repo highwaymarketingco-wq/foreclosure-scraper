@@ -49,7 +49,7 @@ BOARD = [
 
 
 @pytest.fixture
-def run(monkeypatch):
+def run(monkeypatch, tmp_path):
     import foreclosure_scraper.board_stream as bs
     import foreclosure_scraper.enrichment_tax_owed as eto
     import foreclosure_scraper.web_artifact as wa
@@ -68,6 +68,7 @@ def run(monkeypatch):
     monkeypatch.setattr(eto, "enrich_tax_owed", fake_enrich)
     monkeypatch.setattr(wa, "patch_existing_rows", fake_patch)
     monkeypatch.setattr(wa, "board_lock", lambda *a, **k: contextlib.nullcontext())
+    monkeypatch.setattr(bta, "UNDO_DIR", tmp_path / "undo")
     monkeypatch.setattr(sys, "argv", ["backfill_tax_aging.py"])
 
     def _run():

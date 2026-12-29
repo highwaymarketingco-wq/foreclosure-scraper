@@ -79,8 +79,17 @@ introduced) -- an accepted, explicitly logged tradeoff against the
 alternative (an 18GB+ single-process peak that already forced an emergency
 kill once) rather than a silent one.
 
+A save that would lower the stored years_delinquent or balance is always held: a source
+block on the row can cover fewer bills than the one the stored figure came from (a multi-year
+list block over a county roll block), and this offline pass cannot tell which is complete.
+
     python scripts/backfill_tax_aging.py --dry-run
     python scripts/backfill_tax_aging.py
+    python scripts/backfill_tax_aging.py --undo data/undo/FILE.jsonl [--dry-run]
+
+Before each save the pass appends the old tax_owed of every row it is about to write to
+data/undo/backfill_tax_aging_<stamp>.jsonl; --undo puts those back on rows that still hold
+exactly what this pass wrote.
 """
 from __future__ import annotations
 
@@ -88,9 +97,11 @@ import argparse
 import collections
 import contextlib
 import json
+import os
 import re
 import sys
 import tempfile
+import time
 from pathlib import Path
 from typing import Optional
 
@@ -98,6 +109,7 @@ REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "src"))
 DOCS = REPO / "docs"
 NOW_YEAR = 2026
+UNDO_DIR = REPO / "data" / "undo"
 
 _YEARISH = ("year", "tax_year", "first_cycle", "latest_cycle", "bill_year",
             "oldest_year", "bill_years", "tax_years", "year_span")
@@ -248,7 +260,30 @@ def _hold_reason(old, new, *, cleared: bool, allow_loss: bool) -> Optional[str]:
             return "other_lien"         # e.g. a state tax lien relabelled delinquent_tax
     if not allow_loss and _loses_history(old, new):
         return "history"
+    # never, --allow-loss or not: the stored figure is not replaced by a smaller one
+    if _lowers(old, new, "years_delinquent"):
+        return "fewer_years"
+    if _lowers(old, new, "balance"):
+        return "lower_balance"
     return None
+
+
+def _number(v) -> Optional[float]:
+    try:
+        return None if isinstance(v, bool) or v in (None, "") else float(str(v).replace(",", "").lstrip("$"))
+    except ValueError:
+        return None
+
+
+def _lowers(old, new, field: str) -> bool:
+    """True when `new` states less than `old` for `field`, or no longer states it at all."""
+    if not isinstance(old, dict):
+        return False
+    was = _number(old.get(field))
+    if was is None or was <= 0:
+        return False
+    now = _number((new or {}).get(field))
+    return now is None or now < was - 0.005
 
 
 _HOLD_TEXT = {
@@ -257,7 +292,66 @@ _HOLD_TEXT = {
     "county_lookup": "stored balance is a county site lookup",
     "other_lien": "stored balance is another kind of lien",
     "history": "would drop a stored year, status or year list",
+    "fewer_years": "would lower years_delinquent",
+    "lower_balance": "would lower the balance",
+    "changed_since_read": "another writer changed the row during the pass",
 }
+
+
+def _stored_tax_owed(ids) -> dict:
+    """{row id: (dedupe_key, tax_owed)} as the database holds them now."""
+    from foreclosure_scraper import board_db
+    conn = board_db.connect()
+    with board_db.closing(conn):
+        shared = board_db._Shared(conn)
+        out = {}
+        for lid in ids:
+            row = conn.execute("SELECT dedupe_key, doc, shared_refs FROM listings WHERE id=?",
+                               (lid,)).fetchone()
+            if row:
+                raw = shared.inflate(json.loads(row[1]), row[2]).get("raw") or {}
+                out[lid] = (row[0], raw.get("tax_owed"))
+    return out
+
+
+def _write_undo(path: Path, records: list[dict]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("a") as fh:
+        for r in records:
+            fh.write(json.dumps(r, default=str) + "\n")
+        fh.flush()
+        os.fsync(fh.fileno())
+
+
+def undo(path: str, *, dry_run: bool) -> int:
+    """Put back the tax_owed an apply run replaced, on rows that still hold what it wrote."""
+    from foreclosure_scraper import board_db
+    from foreclosure_scraper.web_artifact import board_lock, patch_existing_rows, patch_rows_by_id
+    with open(path) as fh:
+        records = [json.loads(line) for line in fh if line.strip()]
+    lock = contextlib.nullcontext() if dry_run else board_lock(
+        REPO, owner="backfill_tax_aging", wait=3600, poll=10)
+    changed = 0
+    with lock:
+        if board_db.routes(DOCS):
+            now = _stored_tax_owed(r["id"] for r in records)
+            patches = {}
+            for r in records:
+                key, cur = now.get(r["id"], (None, None))
+                if key != r["key"] or cur is None or not _json_same(cur, r["after"]):
+                    changed += 1
+                    continue
+                before = board_db.DELETE_RAW_FIELD if r["before"] is None else r["before"]
+                patches[r["id"]] = {"_expect_key": key, "raw": {"tax_owed": before}}
+            restored = 0 if dry_run else patch_rows_by_id(
+                patches, {"backfill_tax_aging_undo": f"n={len(patches)}"}, DOCS)["applied"]
+        else:   # a file board has no row ids, and its patches cannot remove a key (None instead)
+            patches = {r["key"]: {"raw": {"tax_owed": r["before"]}} for r in records}
+            restored = 0 if dry_run else patch_existing_rows(
+                patches, {"backfill_tax_aging_undo": f"n={len(patches)}"}, docs_dir=DOCS)["applied"]
+    print(f"undo file rows: {len(records):,} | to restore: {len(patches):,} | changed since, "
+          f"left alone: {changed:,} | restored: {restored:,}" + (" (--dry-run)" if dry_run else ""))
+    return 0
 
 
 def main() -> int:
@@ -272,7 +366,11 @@ def main() -> int:
                          "many hours (0 = never rest). This pass only re-derives fields from "
                          "data already on the board, so nothing changes until other lanes add "
                          "tax data.")
+    ap.add_argument("--undo", metavar="FILE",
+                    help="restore what an apply run replaced (with --dry-run: only count)")
     args = ap.parse_args()
+    if args.undo:
+        return undo(args.undo, dry_run=args.dry_run)
 
     from foreclosure_scraper.patch_identity import mark_idle, resting
     idle_marker = REPO / "logs" / "backfill_tax_aging.idle"
@@ -358,6 +456,8 @@ def main() -> int:
             staged = 0
             held: collections.Counter = collections.Counter()   # by _hold_reason()
             again = 0                            # dry run: would still change on a second pass
+            undo_path = UNDO_DIR / f"backfill_tax_aging_{time.strftime('%Y%m%dT%H%M%S')}.jsonl"
+            old_by_id: dict = {}                 # row id (file board: key) -> tax_owed replaced
             id_buffer: list[tuple[int, str, dict]] = []
             items_buffer: list[tuple[str, dict]] = []
 
@@ -368,6 +468,16 @@ def main() -> int:
                     id_buffer = []
                     return
                 if len(id_buffer) >= CHECKPOINT_EVERY or (force and id_buffer):
+                    # another writer may have changed a row since it was read: the holds
+                    # were decided on the old value, so such a row is left for the next pass
+                    now = _stored_tax_owed(lid for lid, _, _ in id_buffer)
+                    fresh = [(lid, key, p) for lid, key, p in id_buffer
+                             if lid in now and _json_same(now[lid][1], old_by_id[lid])]
+                    held["changed_since_read"] += len(id_buffer) - len(fresh)
+                    id_buffer = fresh
+                    _write_undo(undo_path, [
+                        {"id": lid, "key": key, "before": old_by_id[lid],
+                         "after": p["raw"]["tax_owed"]} for lid, key, p in id_buffer])
                     stats = save_by_key_or_id(
                         id_buffer, {"backfill_tax_aging": f"n={len(id_buffer)}"}, DOCS)
                     applied_total += stats["applied"]
@@ -377,6 +487,9 @@ def main() -> int:
                     id_buffer = []
                 if len(items_buffer) >= CHECKPOINT_EVERY or (force and items_buffer):
                     chunk = dict(items_buffer)
+                    _write_undo(undo_path, [
+                        {"id": None, "key": key, "before": old_by_id[key],
+                         "after": p["raw"]["tax_owed"]} for key, p in chunk.items()])
                     stats = patch_existing_rows(
                         chunk, {"backfill_tax_aging": f"n={len(chunk)}"}, docs_dir=DOCS)
                     applied_total += stats["applied"]
@@ -451,12 +564,14 @@ def main() -> int:
                     if routed:
                         staged += 1
                         collisions += shared
+                        old_by_id[lid] = b4_to
                         id_buffer.append((lid, key, {"raw": {"tax_owed": new_to}}))
                         continue
                     if shared:
                         collisions += 1
                         continue
                     staged += 1
+                    old_by_id[key] = b4_to
                     patches[key] = {"raw": {"tax_owed": new_to}}
                     items_buffer.append((key, {"raw": {"tax_owed": new_to}}))
                 if args.dry_run:
@@ -494,6 +609,8 @@ def main() -> int:
             _flush(force=True)
             print(f"\npatches staged: {staged:,} ({how}) | applied: {applied_total:,}"
                   f" | held back: {sum(held.values()):,} {dict(held)}")
+            if undo_path.exists():
+                print(f"undo: python scripts/backfill_tax_aging.py --undo {undo_path}")
             mark_idle(idle_marker, idle=not applied_total)
     return 0
 
