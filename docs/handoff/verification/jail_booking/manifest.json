@@ -8,12 +8,12 @@
   "unconfirmed": 428,
   "wall": 0
  },
- "generated_at": "2026-12-29T11:36:07Z",
+ "generated_at": "2026-12-29T11:46:42Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-29T11:36:07Z",
+  "at": "2026-12-29T11:46:42Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
@@ -22,18 +22,23 @@
   "requests": {
    "errors": {},
    "requests": {
-    "devsvcs.gastonianc.gov": 138,
     "gis.buncombecounty.org": 4,
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
-    "laurenscountygis.org": 4
+    "laurenscountygis.org": 4,
+    "roster:www.horrycountysc.gov": 1
    }
   },
-  "result": {},
-  "seconds": 340,
+  "result": {
+   "checked": 1,
+   "unconfirmed": 1
+  },
+  "seconds": 76,
   "selection": {
    "applies": 632,
-   "not_due_retry": 345,
+   "band_5": 1,
+   "due_retry": 1,
+   "not_due_retry": 344,
    "not_due_ttl": 287
   },
   "source": null,
@@ -45,10 +50,10 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 2642784,
+   "bytes": 2642896,
    "file": "000.json",
    "rows": 1647,
-   "sha256": "5321be08219e971963588501e485df3f5993da8f3fbee9fd540b905e6334640d"
+   "sha256": "11afbe0757eb15c49e93bf4cf22891a721ae78c0050d15c82f1c1e20391a7a92"
   }
  ],
  "signal": "jail_booking",
