@@ -45,6 +45,7 @@ import structlog
 
 from .enrichment_tax_owed import tax_not_yet_late
 from .models import Listing, ListingType
+from .valuation.calc import RETAIL_PRICE_SOURCES
 from .verification.verifiers._tax_common import g as _g, ltype as _ltype, other_lien_listing
 
 log = structlog.get_logger()
@@ -54,6 +55,41 @@ log = structlog.get_logger()
 #: be displaced by a delinquent-TAX balance discovered later. Everything else -- missing, or a
 #: non-debt proxy (assessed_value / tax_value / any one-off script's estimate) -- is fair game.
 _NEVER_OVERWRITE_SOURCES = frozenset({"judgment", "opening_bid"})
+
+
+#: sources whose opening_bid is the price a seller, a bank or an agency is ASKING (retail, land and
+#: REO listing sites). Auction and sale-notice sources are not here: their bid is a sale figure.
+ASKING_PRICE_SOURCES = frozenset(RETAIL_PRICE_SOURCES) | frozenset({
+    "national.zillow_bulk", "national.zillow_foreclosures", "national.trulia",
+    "national.foreclosure_dot_com", "national.propwire", "national.landsofamerica",
+    "national.loopnet", "national.craigslist_fsbo", "national.crexi_multifamily",
+    "national.fannie_homepath", "national.homepath_json", "national.freddie_homesteps",
+    "national.hud_homestore", "national.first_citizens_reo", "national.va_acquired",
+    "national.usda_properties", "reo.vrm_va_reo", "reo.usda_rd"})
+
+
+def is_asking_price_row(row) -> bool:
+    """The row's opening_bid is an asking price: a retail or listing source, labelled or not, or a
+    row labelled listed_for_sale or bank_owned."""
+    raw = _g(row, "raw")
+    raw = raw if isinstance(raw, dict) else {}
+    return (str(_g(row, "source") or "") in ASKING_PRICE_SOURCES or _row_type(row) == "reo"
+            or raw.get("board_category") in ("listed_for_sale", "bank_owned"))
+
+
+def is_asking_price_amount(row, amount_owed) -> bool:
+    """raw['amount_owed'] is an asking price, never a debt: an opening_bid amount on an asking-price
+    row, or one equal to a list price the row carries (a merge can put a listing's price on another
+    record). A court judgment or a tax balance is not touched."""
+    if not isinstance(amount_owed, dict) or amount_owed.get("source") != "opening_bid":
+        return False
+    if is_asking_price_row(row):
+        return True
+    raw = _g(row, "raw")
+    raw = raw if isinstance(raw, dict) else {}
+    blocks = [raw] + [raw.get(k) for k in ("homeharvest", "distressed", "craigslist")]
+    return any(isinstance(b, dict) and b.get("list_price") is not None
+               and _same_amount(amount_owed.get("value"), b["list_price"]) for b in blocks)
 
 
 def is_standing_tax_roll_row(row) -> bool:

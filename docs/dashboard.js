@@ -2836,6 +2836,8 @@ function maybeRenderCards() {
   if (v && v.classList.contains("active")) renderCards();
 }
 
+// A registry site is hidden only once it is verified to be a real dam or
+// commercial tank site (1.0 item 8): an unverified one may be a house.
 // Bank-owned and listed-for-sale rows stay on the board but out of the lead
 // views (docs/DPA_LEAD_RULES.md 1.0 items 5 and 6). "" = lead views, "all" =
 // everything, otherwise only that board_category.
@@ -2844,6 +2846,7 @@ function boardCategoryShown(l, choice) {
   const c = (l.raw && l.raw.board_category) || (l.listing_type === "reo" ? "bank_owned" : "");
   if (choice === "all") return true;
   if (choice) return c === choice;
+  if (c === "registry_site") return !(l.raw && l.raw.registry_site_verified === true);
   return OUT_OF_LEAD_VIEWS.indexOf(c) < 0;
 }
 

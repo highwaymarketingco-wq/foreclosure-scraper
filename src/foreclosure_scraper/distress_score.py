@@ -60,7 +60,8 @@ import structlog
 
 from .mailing_shape import mailing_dict
 from .quiet_title.names import is_entity as _is_entity_name, roll_markers as _roll_markers
-from .sc_tax_stage import SOLD_OUT_OF_DISTRESS, sc_tax_sale_status
+from .sc_tax_stage import (SOLD_OUT_OF_DISTRESS, classify as _sc_classify, is_flc_source,
+                           sc_tax_sale_status)
 from .models import Listing
 from .name_normalize import caption_case_agrees, party_middle_verdict
 from .enrichment_equity import (
@@ -74,7 +75,8 @@ from .state_law import SC_TAX_REDEMPTION_DAYS, SCORE_STALE_GRACE_DAYS
 from .value_basis import (
     ARV, AS_IS, BOTH, distress_story, foreclosure_stage, no_lane, reader_basis, value_basis)
 from .verification.core import block_suppressed, qualifiers, suppressed_scorer_signals
-from .enrichment_amount_owed import is_standing_tax_roll_row
+from .enrichment_amount_owed import (is_asking_price_amount, is_asking_price_row,
+                                     is_standing_tax_roll_row)
 from .enrichment_tax_owed import tax_not_yet_late as _tax_not_yet_late_raw
 from .enrichment_tax_owed import tax_big_old as _tax_big_old_raw
 from .enrichment_tax_owed import tax_year_status as _tax_year_status
@@ -1613,6 +1615,8 @@ def _collect(li: Listing, prior_price: Optional[float], today: date) -> _Collect
         _real_tax = False
         if _ao_is_tax:
             _ao = None
+    if is_asking_price_amount(li, _ao):
+        _ao = None                 # an asking price is never a debt, labelled listing or not
     if is_countable_debt(_ao) or _real_tax:
         # A REAL debt only: an actual judgment / opening bid, or a real delinquent-tax balance
         # (raw['tax_owed']). An estimate (assessed value, an assumed two years of tax) is a
@@ -2043,10 +2047,27 @@ def _signals_for(li: Listing, prior_price: Optional[float] = None,
 # ---------------------------------------------------------------------------
 # The tier rule, in ONE place
 # ---------------------------------------------------------------------------
+#: Owner decision 2026-12-27: HOT does not require two stacked problems.
+RULE_HOT_ONE_PROBLEM = True
+#: the weight from which a signal is a problem of its own rather than an attribute (the line F16
+#: already draws for `non_attribute`)
+_HOT_PROBLEM_MIN_WEIGHT = 12
+
+
+def hot_problem_on_record(sigs: list) -> bool:
+    """Is one of these (name, category, weight, evidence) signals a problem that can carry HOT by
+    itself: a record (not a name match or an inference), not an attribute (a vacant lot, a senior
+    exemption, a generic distressed tag) and not a divorce, which is never a qualifier alone.
+    A debt figure with no problem signal beside it does not count either: on a listing-site row
+    that figure is the asking price, never a payoff (owner 2026-12-22, item 6)."""
+    return any(w >= _HOT_PROBLEM_MIN_WEIGHT and e == REC and n not in _DIVORCE_SIGNALS and n != "recorded_debt"
+               for n, _c, w, e in sigs)
+
+
 def _tier(stack: int, score: float, eq_ok: bool, mailable: bool,
           absentee: bool, senior_survives: bool, *,
           eq_evidenced: Optional[bool] = None, record_linked: bool = True,
-          non_attribute: bool = True) -> str:
+          non_attribute: bool = True, hot_problem: bool = True) -> str:
     """The distressed-lane HOT/WARM/COLD rule.
 
     Extracted from `score_board` so `retract_equity_rank` can re-derive a tier
@@ -2060,9 +2081,13 @@ def _tier(stack: int, score: float, eq_ok: bool, mailable: bool,
       record_linked HOT needs at least one signal that is a record about the property (F6).
       non_attribute the absentee route to WARM needs an event, not just an 8-point attribute
                     such as a senior exemption (F16).
+      hot_problem   HOT on ONE problem (owner 2026-12-27: two stacked problems are not
+                    required) needs that problem to be a real one on a record, not an
+                    attribute of the property or owner (hot_problem_on_record).
     """
     hot_eq = eq_ok and (eq_evidenced is not False)
-    if stack >= 2 and hot_eq and mailable and not senior_survives and record_linked:
+    problems = stack >= 2 or (RULE_HOT_ONE_PROBLEM and stack >= 1 and hot_problem)
+    if problems and hot_eq and mailable and not senior_survives and record_linked:
         return "HOT"
     if stack >= 2 or (score >= 28 and eq_ok) or (absentee and stack >= 1 and score >= 20 and non_attribute):
         return "WARM"
@@ -2091,7 +2116,7 @@ def _derive_base_tier(ds: dict, eq_ok: bool, eq_evidenced: Optional[bool]) -> st
     tier = _tier(ds.get("stack") or 0, ds.get("score") or 0, eq_ok,
                  bool(ds.get("contactable")), bool(ds.get("absentee")), senior,
                  eq_evidenced=eq_evidenced, record_linked=ds.get("record_linked", True),
-                 non_attribute=ds.get("non_attribute", True))
+                 non_attribute=ds.get("non_attribute", True), hot_problem=ds.get("hot_problem", True))
     if bidder:
         if senior:
             return "COLD"                          # F18
@@ -2166,6 +2191,10 @@ TWO_YEAR_TAX_EXCLUDED = "tax_two_year_excluded"
 #: raw['board_category']; a row typed reo is bank-owned whether or not the pass has reached it.
 #: Such a row stays on the board with its facts and never sits above COLD.
 UNSCORED_CATEGORIES = frozenset({"bank_owned", "listed_for_sale", "registry_site", "personal_property_bill"})
+
+
+#: rules 20, 21, 23, 35 and 73: an unscored row has no score either, not only a COLD tier
+RULE_UNSCORED_ZERO_SCORE = True
 
 
 def unscored_category(li) -> str | None:
@@ -2467,6 +2496,9 @@ def _equity_info(li: Listing, basis: Optional[str] = None) -> tuple[Optional[str
         else:       # an older block with no flag
             evidenced = equity_is_evidenced({"pct": pct, "payoff_source": src,
                                              "confidence": eqb.get("confidence")})
+        # nor is an asking price (a block stored before the equity engine stopped reading it)
+        if evidenced and str(src or "").endswith("opening_bid") and is_asking_price_row(li):
+            evidenced = False
         # a tax balance is never evidence of the mortgage or total payoff, whatever it is labelled
         # (checked here as well: a stored flag may have been computed before this rule)
         if evidenced and debt_is_tax_balance(li, src):
@@ -2771,8 +2803,54 @@ def _labels_and_cautions(active: list, names: set, life_estate: bool, today: dat
     return labels, cautions
 
 
-def _score_group(active: list[Listing], prior_prices: dict, today: date) -> dict:
-    """The `distress_stack` of one parcel group (every listing on it, sold ones excluded)."""
+#: Owner rule (docs/DPA_LEAD_RULES.md 1.0 item 1): an SC tax lead goes by stage. A parcel whose
+#: only problem is county property tax is not HOT before the county can issue execution (17 March).
+SC_BEFORE_EXECUTION = "SC tax only: not yet in execution"
+_SC_EXECUTED_STAGES = frozenset({"in_execution", "sale_scheduled", "on_sale_list_result_unknown",
+                                 "sold_in_redemption", "flc_held", "past_redemption_unknown_sale_result"})
+_COUNTY_TAX_SIGNALS = frozenset({"tax_lien", "tax_sale", "tax_lien_chronic"})
+
+
+def _tax_unpaid_years(li: Listing) -> list:
+    from .tax_ingest_guard import unpaid_years
+    return unpaid_years(li)
+
+
+def sc_tax_only_before_execution(active: list[Listing], sigs: list, sold: Optional[dict],
+                                 today: date) -> bool:
+    """True when the parcel is SC, its only problems are property tax, and nothing on its rows
+    shows the in_execution stage or a later one. No bill year on file shows nothing."""
+    if not any(n in _COUNTY_TAX_SIGNALS for n, *_ in sigs):
+        return False
+    if any(w >= _HOT_PROBLEM_MIN_WEIGHT and n not in _TAX_ONLY_SIGNALS and n not in _DIVORCE_SIGNALS
+           for n, _c, w, _e in sigs):
+        return False
+    rows = [li for li in active if (li.state or "").upper() == "SC" and not other_lien_listing(li)]
+    # a redemption undoes the tax sale: the parcel is back to unpaid tax, not past execution
+    if not rows or (sold and sold.get("status") != "redeemed"):
+        return False
+    for li in rows:
+        raw = li.raw if isinstance(li.raw, dict) else {}
+        block = raw.get("sc_tax_stage")
+        if isinstance(block, dict) and block.get("stage") in _SC_EXECUTED_STAGES:
+            return False
+        if is_flc_source(li.source) or (_ltype(li) == "tax_sale" and _sale_date_of(li, raw)):
+            return False
+        years = set(_tax_unpaid_years(li))
+        status = _tax_year_status(raw, li.state, li.county, today) or {}
+        years |= {y for y in status.get("delinquent_years") or [] if isinstance(y, int)}
+        if years and _sc_classify(min(years), today=today).stage == "in_execution":
+            return False
+    return True
+
+
+def _score_group(active: list[Listing], prior_prices: dict, today: date,
+                 context: tuple = ()) -> dict:
+    """The `distress_stack` of one parcel group (every listing on it, sold ones excluded).
+
+    `context` is the parcel's non-lead rows (unscored_category): none of their signals, equity or
+    mailing count. Only the facts that hold a tier DOWN are read from them: a bankruptcy stay, an
+    ended sale or roll claim, a surviving senior lien and an SC tax sale."""
     sigs: list[tuple[str, str, int, str]] = []
     stale: list[str] = []
     events: list[tuple[str, int, bool]] = []
@@ -2813,6 +2891,12 @@ def _score_group(active: list[Listing], prior_prices: dict, today: date) -> dict
         stay = stay or col.stay
         big_old = big_old or col.big_old
         two_year = two_year or col.two_year
+
+    for li in context:
+        col = _collect(li, None, today)
+        stale.extend(col.stale)
+        stay = stay or col.stay
+        roll_ended = roll_ended or col.roll_claim_ended
 
     if roll_ended:                       # a sibling's owner name repeats the ended roll claim
         proof.discard("owner_name")
@@ -2890,7 +2974,7 @@ def _score_group(active: list[Listing], prior_prices: dict, today: date) -> dict
     # with no distress story. A parcel in both lanes keeps as-is for its band and tier, and
     # carries the ARV band beside it for the foreclosure side (equity_band_fc).
     sold = sc_tax_sale_status(
-        [(li.raw, li.redemption_deadline, li.source, li.sale_date) for li in active
+        [(li.raw, li.redemption_deadline, li.source, li.sale_date) for li in (*active, *context)
          if (li.state or "").upper() == "SC"], today)
     fc = any(foreclosure_stage(li, names, today, sold) for li in active)
     story = any(distress_story(li, names, today, sold) for li in active)
@@ -2946,7 +3030,9 @@ def _score_group(active: list[Listing], prior_prices: dict, today: date) -> dict
     # foreclosure where a senior bank mortgage likely SURVIVES the sale is a
     # bidding trap, not a clean acquisition: penalize it and keep it out of HOT.
     trs = [tr for li in active for tr in [(li.raw or {}).get("title_risk")] if isinstance(tr, dict)]
-    senior_survives = any(tr.get("surviving_senior_debt_risk") for tr in trs)
+    senior_survives = any(tr.get("surviving_senior_debt_risk") for tr in trs) or any(
+        isinstance(tr, dict) and tr.get("surviving_senior_debt_risk")
+        for tr in ((li.raw or {}).get("title_risk") for li in context))
     if senior_survives:
         score -= 20
     bidder = bool(names & _BIDDER_SIGNALS)
@@ -3066,7 +3152,13 @@ def _score_group(active: list[Listing], prior_prices: dict, today: date) -> dict
         ds["sc_sold"] = sold                       # label: sold["label"], deadline: sold["redeem_by"]
         if sold["status"] in SOLD_OUT_OF_DISTRESS:
             ds["distress_excluded"] = "sc_tax_sale_sold"
+    # written only where it decides the tier: one problem, with the equity and mailing HOT needs
+    if stack == 1 and mailable and eq in ("high", "med") and not hot_problem_on_record(sigs):
+        ds["hot_problem"] = False
     ds["tier"] = _derive_tier(ds, eq in ("high", "med"), bool(eq_evidenced) if eq else None)
+    if ds["tier"] == "HOT" and sc_tax_only_before_execution(active, sigs, sold, today):
+        ds["hot_blocked"] = SC_BEFORE_EXECUTION
+        ds["tier"] = _derive_tier(ds, eq in ("high", "med"), bool(eq_evidenced) if eq else None)
     return ds
 
 
@@ -3149,8 +3241,17 @@ def score_board(listings: list[Listing], previous_path: Optional[Path] = None,
         if not active:
             hist["COLD"] += 1
             continue
+        # non-lead rows leave the group BEFORE it is scored, so nothing of theirs can lift a
+        # sibling; they are scored among themselves and then zeroed below
+        others = tuple(li for li in active if RULE_UNSCORED_ZERO_SCORE and unscored_category(li))
+        other_ids = {id(li) for li in others}                 # identity, not Listing equality
+        leads = [li for li in active if id(li) not in other_ids]
         try:
-            ds = _score_group(active, prior_prices, today)
+            ds = _score_group(leads, prior_prices, today, others) if leads else None
+            ds_other = _score_group(list(others), prior_prices, today) if others else None
+            by_row = {id(li): ds_other for li in others}
+            by_row.update({id(li): ds for li in leads})
+            ds = ds or ds_other
         except Exception as exc:  # noqa: BLE001  - one bad group must not hide the rest, or pass silently
             counts["errors"] += 1
             if len(failures) < 5:
@@ -3168,11 +3269,11 @@ def score_board(listings: list[Listing], previous_path: Optional[Path] = None,
                 li.raw = {}
             # each listing gets its OWN copy: a shared dict meant enrich_board_quality's
             # in-place downrank on one sibling re-tiered every other listing on the parcel (F9)
-            li.raw["distress_stack"] = _copy_ds(ds)
+            li.raw["distress_stack"] = _copy_ds(by_row[id(li)])
             if no_lane(li):                    # not a lead: neither lane, so no ARV shown
                 li.raw["distress_stack"].pop("value_basis", None)
                 li.raw["distress_stack"].pop("equity_band_fc", None)
-            if ds.get("tier_floor") == "tax_two_year" and isinstance(li.raw.get(TWO_YEAR_TAX_EXCLUDED), dict):
+            if li.raw["distress_stack"].get("tier_floor") == "tax_two_year" and isinstance(li.raw.get(TWO_YEAR_TAX_EXCLUDED), dict):
                 # a row the list check removed does not ride its parcel's floor (the floor is the
                 # only thing that raised this stack: without it the tier is COLD)
                 own = li.raw["distress_stack"]
@@ -3184,13 +3285,19 @@ def score_board(listings: list[Listing], previous_path: Optional[Path] = None,
                 li.raw.setdefault("board_category", REGISTRY_LIEN_CATEGORY)
                 li.raw["distress_stack"]["lien_category"] = REGISTRY_LIEN_CATEGORY
             _cat = unscored_category(li)
-            if _cat and li.raw["distress_stack"].get("tier") in ("HOT", "WARM"):
+            if _cat:
                 own = li.raw["distress_stack"]
-                own["tier_withheld"] = own["tier"]          # what the stack alone would have given
-                own["tier"] = "COLD"
-                own["unscored_category"] = _cat
-                _drop_floor(own)
-                counts["unscored_category_capped"] = counts.get("unscored_category_capped", 0) + 1
+                if RULE_UNSCORED_ZERO_SCORE and _cat == "bank_owned":
+                    li.raw.setdefault("board_category", _cat)      # label the REO row
+                ranked = own.get("tier") in ("HOT", "WARM")
+                if ranked:
+                    own["tier_withheld"] = own["tier"]      # what the stack alone would have given
+                    own["tier"] = "COLD"
+                    own["unscored_category"] = _cat
+                    _drop_floor(own)
+                    counts["unscored_category_capped"] = counts.get("unscored_category_capped", 0) + 1
+                if RULE_UNSCORED_ZERO_SCORE and (ranked or own.get("score") or own.get("stack")):
+                    own.update(score=0, stack=0, unscored_category=_cat)   # the facts stay
         hist[ds["tier"]] += 1
         counts["lane_foreclosure"] += ds.get("lane") == "foreclosure"
         counts["stale_capped"] += bool(ds.get("stale_reason"))

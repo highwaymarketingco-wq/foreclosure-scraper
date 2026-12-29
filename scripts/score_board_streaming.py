@@ -125,6 +125,8 @@ def held_reason(old_ds, new_ds, verification, today: date):
         tier."""
     if not isinstance(old_ds, dict) or not isinstance(new_ds, dict):
         return None
+    if new_ds.get("unscored_category"):
+        return None      # an owner-decided non-lead keeps no stored score
     old_s, new_s = set(old_ds.get("signals") or []), set(new_ds.get("signals") or [])
     # A row marked not a lead (raw.not_a_lead_reason: a for-sale listing, a bank-owned listing, a
     # mislabelled case) gets nothing from the scorer by decision, so there is no price-cut signal
@@ -603,7 +605,7 @@ def main(argv=None) -> int:
                 break
         t1 = time.time()
         recs = read_batch(conn, shared, batch_ids)
-        lis, before = [], {}
+        lis, before, cat_before = [], {}, {}
         for lid, rec in recs:
             li = hydrate(rec)
             if li is None:
@@ -611,6 +613,7 @@ def main(argv=None) -> int:
                 continue
             raw = li.raw
             before[id(li)] = (lid, copy.deepcopy(raw.get("distress_stack")), copy.deepcopy(raw.get("verification")))
+            cat_before[id(li)] = raw.get("board_category")
             lis.append(li)
         c["rows read"] += len(lis)
         c["MLS rows (price_cut cannot be computed here)"] += sum(1 for li in lis if _mls_fields(li))
@@ -699,6 +702,10 @@ def main(argv=None) -> int:
                     "verdicts": [(r.get("signal"), r.get("verdict")) for r in (new_ver or []) if isinstance(r, dict)]},
                     default=str) + "\n")
             tax_upd, tax_old = tax_changes.get(id(li), ({}, {}))
+            if li.raw.get("board_category") != cat_before[id(li)]:   # the scorer's category label
+                c["rows given a board category"] += 1
+                tax_upd = {**tax_upd, "board_category": li.raw.get("board_category")}
+                tax_old = {**tax_old, "board_category": cat_before[id(li)]}
             if tax_upd:
                 c["rows whose tax fields changed from the county check"] += 1
             if id(li) in equity_changes:      # a data fix: written even where the score is held

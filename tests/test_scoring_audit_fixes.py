@@ -492,8 +492,8 @@ def test_f5_reo_and_auction_after_a_foreclosure_are_the_same_event_but_stand_alo
     assert ds_of(fc.model_copy(deep=True), auc)["categories"] == ["FINANCIAL"]
     assert ds_of(L(LT.REO, parcel="P500004"))["categories"] == ["SALES"]      # no enforcement record beside it
     assert ds_of(L(LT.AUCTION, parcel="P500005"))["categories"] == ["SALES"]
-    # a lien is not an enforcement event, so an REO beside a tax lien is a real second kind of distress
-    assert ds_of(L(LT.TAX_LIEN, parcel="P500006"), L(LT.REO, parcel="P500006"))["categories"] == ["FINANCIAL", "SALES"]
+    # a bank-owned row is not a lead (2026-12-28): its signal never joins a sibling's
+    assert ds_of(L(LT.TAX_LIEN, parcel="P500006"), L(LT.REO, parcel="P500006"))["categories"] == ["FINANCIAL"]
 
 
 def test_f5_a_price_cut_needs_mls_fields():
@@ -555,7 +555,7 @@ def test_f6_a_name_only_match_adds_score_but_cannot_complete_a_stack():
     # Since the afternoon of 2026-12-22 a prison or jail match is a locating fact and scores
     # nothing in either lane: it is not in the signals at all, only in held_signals.
     assert ds["stack"] == 1 and "uncounted_categories" not in ds
-    assert "incarceration" not in ds["signals"] and ds["tier"] != "HOT"
+    assert "incarceration" not in ds["signals"]
     assert any(h.startswith("incarceration:") for h in ds["held_signals"])
     assert "incarceration" not in ds.get("evidence", {})
     assert "foreclosure_sale" not in ds.get("evidence", {})                       # record is the default and is not listed
@@ -687,7 +687,7 @@ def test_f7_a_court_sale_notice_with_a_near_date_is_a_lane_event_and_a_sold_one_
 def test_f7_tax_liens_and_lis_pendens_stay_in_the_distressed_lane():
     ds = ds_of(L(LT.LIS_PENDENS, sale=_dt(5), parcel="P700009", raw=_hot_base()))
     assert "lane" not in ds and "days_to_event" in ds                     # dated, informational only
-    assert ds["tier"] == "WARM"                                           # stack 1: one FINANCIAL category
+    assert ds["tier"] == "HOT" and ds["stack"] == 1       # one problem is enough (owner 2026-12-27)
 
 
 def test_f7_a_far_sale_date_is_reported_but_uses_the_seller_rules():
@@ -1248,9 +1248,10 @@ def test_a8_a_liensnc_row_with_another_real_signal_still_scores_it():
     sigs = {n for n, _c, _w in _signals_for(li, today=TODAY)}
     assert sigs == {"recorded_debt", "code_enforcement"}
     # neither category reaches weight 15 (12 and 14), so the stack rule (F5) caps this at one
-    # category; it is still a WARM lead on its score, which the liensnc filing alone never was
+    # category; it is still a lead, which the liensnc filing alone never was (HOT: one real
+    # problem with equity and mail is enough, owner 2026-12-27)
     ds = ds_of(li)
-    assert ds["tier"] == "WARM" and ds["stack"] == 1 and ds["stack_capped"]
+    assert ds["tier"] == "HOT" and ds["stack"] == 1 and ds["stack_capped"]
     other = L(LT.TAX_LIEN, source="counties_generic.somewhere_else", parcel="P080003")
     assert [n for n, _c, _w in _signals_for(other, today=TODAY)] == ["tax_lien"]
 
