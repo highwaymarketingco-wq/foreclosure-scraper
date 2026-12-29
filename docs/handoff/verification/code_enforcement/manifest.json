@@ -8,12 +8,12 @@
   "unconfirmed": 71,
   "wall": 0
  },
- "generated_at": "2026-12-29T03:04:03Z",
+ "generated_at": "2026-12-29T03:46:14Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-29T03:04:02Z",
+  "at": "2026-12-29T03:46:12Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 2000,
@@ -22,24 +22,21 @@
   "requests": {
    "errors": {},
    "requests": {
-    "devsvcs.gastonianc.gov": 4,
     "gis.buncombecounty.org": 3,
+    "gis.cityofaikensc.gov": 362,
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
     "laurenscountygis.org": 4,
-    "registerofdeeds.buncombenc.gov": 100
+    "services1.arcgis.com": 527,
+    "services8.arcgis.com": 167,
+    "services9.arcgis.com": 21
    }
   },
-  "result": {
-   "checked": 2,
-   "unconfirmed": 2
-  },
-  "seconds": 280,
+  "result": {},
+  "seconds": 2218,
   "selection": {
    "applies": 11715,
-   "band_5": 2,
-   "due_retry": 2,
-   "not_due_retry": 2068,
+   "not_due_retry": 2070,
    "not_due_ttl": 9645
   },
   "source": null,
