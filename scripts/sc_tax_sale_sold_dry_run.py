@@ -30,7 +30,7 @@ from foreclosure_scraper.signal_freshness import owner_names_a_death  # noqa: E4
 DEATH_HEIR_TITLE = {"probate", "probate_notice", "probate_deed", "estate_lead", "life_estate", "partition"}
 TAX_ONLY = {"tax_lien", "tax_lien_chronic", "tax_sale", "tax_sale_overage", "recorded_debt"}
 EVIDENCE_KEYS = ("verification", "greenville_tax_history", "qpaybill_roll", "tax_sale_overage",
-                 "pickens_tax_sale")
+                 "pickens_tax_sale", "sc_county_sale")
 
 
 def main() -> int:

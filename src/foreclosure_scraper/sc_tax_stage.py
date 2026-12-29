@@ -57,6 +57,7 @@ from typing import Optional
 
 from dateutil.relativedelta import relativedelta
 
+from .sc_county_sale_results import RESULT_OUTCOMES, entries_of
 from .verification.verifiers._tax_common import next_weekday
 
 #: (month, day) of Y+1 for a levy-year-Y bill, each rolled to the next weekday per the SC
@@ -199,6 +200,9 @@ def stage_block(row: dict, today: date, *, sale_list_verdict: Optional[str] = No
             source.endswith("charleston_delinquent_tax") and not chs.get("sale_date_repaired_on"))):
         return None, "row of last cycle's sale list"
     years = guard.unpaid_years(row)
+    county = county_sale_stage(raw, today, years)
+    if county is not None:
+        return county
     sale = _day(row.get("sale_date")) if row.get("listing_type") == "tax_sale" else None
     out = classify(min(years) if years else None, today=today, sale_date=sale,
                    flc_held=is_flc_source(source))
@@ -210,6 +214,40 @@ def stage_block(row: dict, today: date, *, sale_list_verdict: Optional[str] = No
                 "sale_date": sale.isoformat() if sale else None,
                 "as_of": today.isoformat(), "basis": BASIS})
     return blk, "staged"
+
+
+def county_sale_stage(raw: dict, today: date, years) -> Optional[tuple[Optional[dict], str]]:
+    """The stage from a county-published sale list naming this parcel (raw.sc_county_sale, newest
+    sale), or None when no list names it. A date the county did not print stays empty."""
+    entries = entries_of(raw)
+    if not entries:
+        return None
+    e = entries[-1]
+    outcome, sale, redeem_by = e.get("outcome"), _day(e.get("sale_date")), _day(e.get("redeem_by"))
+    if outcome == "pulled":
+        return None, "county results: taken off the list before the sale"
+    deadline = redeem_by or (sale + relativedelta(months=REDEMPTION_MONTHS) if sale else None)
+    if outcome == "listed":
+        if not sale:
+            return None
+        stage, deadline = ("sale_scheduled" if today < sale else "on_sale_list_result_unknown"), None
+    elif outcome == "redeemed":
+        stage = "redeemed_after_sale"
+    elif outcome == "void":
+        stage, deadline = "sale_voided", None
+    elif outcome == "flc":
+        stage = "flc_held"
+    elif deadline is None:
+        stage = "sold_date_unknown"
+    else:
+        stage = "sold_in_redemption" if today <= deadline else "past_redemption_unknown_sale_result"
+    return {"stage": stage,
+            "tax_delinquent_from": _execution_date(min(years)).isoformat() if years else None,
+            "redemption_deadline": deadline.isoformat() if deadline else None,
+            "tax_deed_expected": None,
+            "stage_for_bill": min(years) if years else None,
+            "sale_date": sale.isoformat() if sale else None,
+            "as_of": today.isoformat(), "basis": "county-published tax sale list"}, "staged"
 
 
 def same_stage(stored, new) -> bool:
@@ -406,6 +444,26 @@ def sc_tax_sale_status(rows, today: date) -> Optional[dict]:
                 year_only.add(yo)
             else:
                 bare = True
+        county = entries_of(raw)
+        results = [e for e in county if e.get("outcome") in RESULT_OUTCOMES]
+        for e in county:
+            if e.get("outcome") == "listed":
+                d, _ = _sale_day(e.get("sale_date"))
+                listed += [d] if d else []
+        if results:
+            # the newest county result speaks: a redemption of an older sale does not undo it
+            e = results[-1]
+            if e["outcome"] in ("redeemed", "void"):
+                redeemed = True
+                sold = sold or e["outcome"] == "redeemed"   # only a sold parcel is redeemed
+            else:
+                sold = True
+                d, _ = _sale_day(e.get("sale_date"))
+                if d:
+                    days.append(d)
+                    levy.add(d.year - 1)
+                else:
+                    bare = True
         pk = raw.get("pickens_tax_sale")
         if isinstance(pk, dict):
             if pk.get("disposition") == "redeemed_or_pulled":
