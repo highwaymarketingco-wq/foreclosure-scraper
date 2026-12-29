@@ -1,5 +1,6 @@
 #!/bin/bash
-# Mac only. Fetch finished VM batches, filter them, append new rows to the Mac board.
+# Mac only. Fetch finished VM batches, filter them, append new rows to the Mac board, then
+# (post.py) refresh the rows already there and enrich the newly landed ones.
 # VM addresses come from ~/.config/pull_hosts.env (VM2=user@host, VM3=user@host), never the repo.
 set -eu
 cd "$(dirname "$0")/../.."
@@ -14,6 +15,10 @@ for pair in "vm2 $VM2" "vm3 $VM3"; do
   rsync -a -e "ssh -i $K -o BatchMode=yes" "$2:pull/out/" "$B/$1/" || { echo "$1 pull failed"; touch "$B/$1.failed"; }
   ssh -i "$K" -o BatchMode=yes "$2" 'if [ -f pull/rest.txt ]; then cat pull/rest.txt; fi' >> "$B/rest.txt" \
     || echo "$1 rest list read failed"
+  # payer names stay private: the VM keeps them under data/ (never published), copied back here
+  mkdir -p "data/payment_history/$1" && chmod 700 data/payment_history "data/payment_history/$1"
+  rsync -a -e "ssh -i $K -o BatchMode=yes" "$2:pull/code/data/payment_history/" "data/payment_history/$1/" \
+    2>/dev/null || true    # the directory does not exist until a lane has read a payment
 done
 touch "$B/rest.txt"; sort -u -o "$B/rest.txt" "$B/rest.txt"
 # Append only the missing lines on the VM. Never rewrite its list: a lane may be adding a refusal to it,
@@ -24,10 +29,13 @@ for h in "$VM2" "$VM3"; do
   done' < "$B/rest.txt" || echo "rest list push failed"
 done
 .venv/bin/python scripts/pull/to_rows.py "$B/rows.json" "$B/rows.dirs"
-[ -s "$B/rows.dirs" ] || exit 0
-BOARD_DB=$PWD/board.db BOARD_APPEND_ALLOW_LARGE=1 NO_BROWSER_NO_SOLVER=1 .venv/bin/python scripts/run_scoped_scrapers.py \
-  --load-json "$B/rows.json" --apply --no-board > "$B/apply_last.log" 2>&1
-grep -E '^APPLIED' "$B/apply_last.log"
-while IFS= read -r d || [ -n "$d" ]; do
-  case $d in "STEALTH "*) printf %s "${d#STEALTH }" > "$B/stealth_applied";; *) date -u +%FT%TZ > "$d/applied";; esac
-done < "$B/rows.dirs"
+if [ -s "$B/rows.dirs" ]; then
+  BOARD_DB=$PWD/board.db BOARD_APPEND_ALLOW_LARGE=1 NO_BROWSER_NO_SOLVER=1 .venv/bin/python scripts/run_scoped_scrapers.py \
+    --load-json "$B/rows.json" --apply --no-board > "$B/apply_last.log" 2>&1
+  grep -E '^APPLIED' "$B/apply_last.log"
+  while IFS= read -r d || [ -n "$d" ]; do
+    case $d in "STEALTH "*) printf %s "${d#STEALTH }" > "$B/stealth_applied";; *) date -u +%FT%TZ > "$d/applied";; esac
+  done < "$B/rows.dirs"
+fi
+# Also with nothing new to append: a refresh or an enrichment left over from an earlier round.
+BOARD_DB=$PWD/board.db .venv/bin/python scripts/pull/post.py --apply || echo "post step failed (retried next round)"

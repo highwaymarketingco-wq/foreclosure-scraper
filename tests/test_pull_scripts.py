@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+import importlib.util
 import json
 import os
 import subprocess
@@ -229,7 +230,8 @@ mkdir -p "$HOME/remote/$5/pull" && cd "$HOME/remote/$5" && exec bash -c "$6"
 def test_collect_shares_refusals_without_erasing_any(tmp_path, fail):
     repo, home, bin_ = tmp_path / "repo", tmp_path / "home", tmp_path / "bin"
     _exe(repo / "scripts/pull/collect.sh", (PULL / "collect.sh").read_text())
-    _exe(repo / ".venv/bin/python", "#!/bin/bash\n: > \"$3\"\n")
+    _exe(repo / ".venv/bin/python",
+         '#!/bin/bash\ncase $1 in */post.py) echo "$2" >> post.calls;; *) : > "$3";; esac\n')
     _exe(bin_ / "ssh", _FAKE_SSH)
     _exe(bin_ / "scp", "#!/bin/bash\nexit 1\n")
     _exe(bin_ / "rsync", "#!/bin/bash\nexit 0\n")
@@ -245,6 +247,8 @@ def test_collect_shares_refusals_without_erasing_any(tmp_path, fail):
     lists = {h: (home / "remote" / h / "pull/rest.txt").read_text().split() for h in ("h2", "h3")}
     assert sorted(lists["h2"]) == (["a.two", "b.three"])      # nothing lost, nothing doubled
     assert sorted(lists["h3"]) == (["b.three"] if fail else ["a.two", "b.three"])
+    # the post step runs each round, also when there was nothing new to append
+    assert (repo / "post.calls").read_text().split() == ["--apply", "--apply"]
 
 
 # ---- to_rows.py ---------------------------------------------------------------------------
@@ -263,6 +267,66 @@ def test_to_rows_takes_finished_batches_and_never_dew_or_court_index(tmp_path):
                    check=True, capture_output=True, text=True)
     assert [r["source"] for r in json.loads(out.read_text())] == sources[:1]
     assert used.read_text() == str(batch.parent)
+
+
+# ---- post.py --------------------------------------------------------------------------------
+
+def _post(tmp_path, monkeypatch, *argv, ok=True):
+    spec = importlib.util.spec_from_file_location("pull_post", PULL / "post.py")
+    post = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(post)
+    calls: list[list[str]] = []
+
+    def run(cmd):
+        calls.append(cmd)
+        return ok or "refresh_existing_rows" not in cmd[1]
+
+    monkeypatch.setattr(post, "_run", run)
+    monkeypatch.setenv("PULL_BASE", str(tmp_path / "base"))
+    monkeypatch.setenv("PULL_STEALTH", str(tmp_path / "none"))
+    monkeypatch.setenv("BOARD_DB", str(tmp_path / "board.db"))
+    monkeypatch.setenv("NO_BROWSER_NO_SOLVER", "1")
+    return post.main(list(argv)), calls
+
+
+def _batch(tmp_path, name: str, done: str = "0") -> Path:
+    batch = tmp_path / "base/vm3/full" / name / "batch"
+    store.write_sharded(batch, {"generated_at": "t"},
+                        {name: [_row(name).model_dump_json()]}, remove_legacy=False)
+    (batch.parent / "done").write_text(done + "\n")
+    return batch.parent
+
+
+def test_post_dry_run_marks_nothing_and_writes_nothing(tmp_path, monkeypatch):
+    d = _batch(tmp_path, "x")
+    rc, calls = _post(tmp_path, monkeypatch)
+    assert rc == 0 and len(calls) == 2
+    assert not any("--apply" in c for c in calls) and "--offline" in calls[1]
+    assert not (d / "refreshed").exists()
+
+
+def test_post_apply_refreshes_each_finished_batch_once(tmp_path, monkeypatch):
+    d, failed = _batch(tmp_path, "x"), _batch(tmp_path, "y", done="1")
+    _, calls = _post(tmp_path, monkeypatch, "--apply")
+    assert str(d / "batch/stealth_leads") in calls[0] and "--apply" in calls[0]
+    assert str(failed / "batch/stealth_leads") not in calls[0]
+    assert (d / "refreshed").exists() and not (failed / "refreshed").exists()
+    _, calls = _post(tmp_path, monkeypatch, "--apply")
+    assert [Path(c[1]).name for c in calls] == ["enrich_landed.py"]
+
+
+def test_post_keeps_a_failed_refresh_for_the_next_round_and_still_enriches(tmp_path, monkeypatch):
+    d = _batch(tmp_path, "x")
+    rc, calls = _post(tmp_path, monkeypatch, "--apply", ok=False)
+    assert rc == 1 and len(calls) == 2 and not (d / "refreshed").exists()
+
+
+@pytest.mark.parametrize("switch,runs", [("post.off", 0), ("post.dry", 2)])
+def test_post_switches(tmp_path, monkeypatch, switch, runs):
+    _batch(tmp_path, "x")
+    (tmp_path / "base" / switch).touch()
+    _, calls = _post(tmp_path, monkeypatch, "--apply")
+    assert len(calls) == runs and not any("--apply" in c for c in calls)
 
 
 # ---- pending changes the pull relies on ---------------------------------------------------
