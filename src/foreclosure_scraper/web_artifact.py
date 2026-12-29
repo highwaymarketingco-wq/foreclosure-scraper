@@ -3740,6 +3740,8 @@ _SLIM_RAW: dict[str, str | tuple[str, ...]] = {
     # APPENDED LAST (2026-12-23). The "mortgage unconfirmed (name search)" marker. Mirrors the
     # entry appended at the end of _LEAN_RAW in docs/dashboard.js.
     "rod_unconfirmed": ("has_mortgage", "has_adverse_lien"),
+    # why the dashboard holds an ARV back (arvHold)
+    "comps_geo_warning": "*",
 }
 
 

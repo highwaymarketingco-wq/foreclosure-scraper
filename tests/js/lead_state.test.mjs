@@ -46,7 +46,7 @@ function load(now = new Date(2026, 8, 21, 15, 0, 0)) {   // 2026-09-21 15:00 loc
     "equityView", "propertyAddress", "dataFreshness", "fmtAgeHours", "stageOf", "deadlineInfo",
     "clockOf", "CLOCK_SORT_HORIZON_DAYS", "UPSET_BID_EST_DAYS", "FRESHNESS_STALE_HOURS",
     "scoredEvent", "stackTooltip", "bankruptcyLapsed", "BK_TTL_DAYS_CH7", "BK_TTL_DAYS_OTHER",
-    "FILING_DATE_SOURCES", "valueBasis", "arvEstimate",
+    "FILING_DATE_SOURCES", "valueBasis", "arvEstimate", "arvHold",
   ];
   const code = `"use strict";\n${stub}\n${SLICE}\n;({ ${exportNames.join(", ")} })`;
   return vm.runInContext(code, sandbox);
@@ -679,4 +679,22 @@ test("value basis: the dashboard reads the scorer's one field; distressed equity
   assert.equal(v.payoff, 60000);
   assert.equal(v.basis, "estimated");
   assert.match(v.label, /tax balance only/);
+});
+
+test("an ARV with a low, county-wide or conflicted basis is held, with the reason", () => {
+  const S = load();
+  const mk = (raw) => lead({ raw: { distress_stack: { value_basis: "arv" },
+    calc: { arv_expected: 250000, arv_confidence: "HIGH" }, ...raw } });
+  assert.equal(S.arvHold(mk({})), "");
+  for (const raw of [
+    { calc: { arv_expected: 250000, arv_confidence: "LOW" } },
+    { calc: { arv_expected: 250000, arv_confidence: "HIGH", value_hold: "property kind changed" } },
+    { comps_geo_warning: "comps are county-wide (no same-zip match)" },
+    { qa_flags: ["land_use_kind_conflict"] }, { qa_flags: ["gis_row_shared"] },
+    { qa_flags: ["owner_record_mismatch"] }, { data_quality: { flags: ["arv_outlier"] } },
+  ]) {
+    assert.notEqual(S.arvHold(mk(raw)), "", JSON.stringify(raw));
+    assert.equal(S.arvEstimate(mk(raw), { level: "ok" }), null);
+  }
+  assert.equal(S.arvHold(mk({ qa_flags: ["dup_address"] })), "");
 });

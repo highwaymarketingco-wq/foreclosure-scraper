@@ -571,6 +571,8 @@ const _LEAN_RAW = {
   // this parcel: shown as "unconfirmed", never as a mortgage. Mirrors the entry appended at the
   // end of _SLIM_RAW in web_artifact.py.
   rod_unconfirmed: ["has_mortgage", "has_adverse_lien"],
+  // why an ARV is held back (arvHold)
+  comps_geo_warning: "*",
 };
 const _LEAN_RAW_KEYS = Object.keys(_LEAN_RAW);
 const _LEAN_RAW_SCALARS = [
@@ -2283,16 +2285,32 @@ function asIsEquity(l, eq) {
   return { ...old, value: eq.value, pct: eq.pct };
 }
 
+/** Why this row's after-repair value is not shown as a figure, or "". */
+function arvHold(l) {
+  const raw = _rawOf(l);
+  const c = _obj(raw.calc) || {};
+  const q = Array.isArray(raw.qa_flags) ? raw.qa_flags : [];
+  const dq = (_obj(raw.data_quality) || {}).flags || [];
+  if (c.value_hold) return String(c.value_hold);
+  if (q.indexOf("land_use_kind_conflict") >= 0) return "the county land use and the property kind disagree";
+  if (q.indexOf("gis_row_shared") >= 0) return "the county record is shared with other parcels";
+  if (q.indexOf("owner_record_mismatch") >= 0) return "the county record names a different owner";
+  if (q.indexOf("arv_outlier") >= 0 || dq.indexOf("arv_outlier") >= 0) return "the value is outside a believable range";
+  if (String(raw.comps_geo_warning || "").indexOf("county-wide") >= 0) return "the comparable sales are county-wide, not local";
+  if (String(c.arv_confidence || "").toUpperCase() === "LOW") return "low confidence estimate";
+  return "";
+}
+
 /**
  * The after-repair value, for a foreclosure-lane lead only. Internal estimate: never shown on a
- * distressed-only lead, never wording for a seller.
+ * distressed-only lead, never wording for a seller, never shown while arvHold() names a reason.
  */
 function arvEstimate(l, trust) {
   const stamp = _basisStamp(l);
   if (stamp !== "arv" && stamp !== "both") return null;
   const c = _obj(_rawOf(l).calc) || {};
   const tl = trust && trust.level, ta = trust && trust.absent;
-  if (!c.arv_expected || tl === "bad" || ta === "withheld" || ta === "refused") return null;
+  if (!c.arv_expected || tl === "bad" || ta === "withheld" || ta === "refused" || arvHold(l)) return null;
   return {
     value: c.arv_expected, low: c.arv_low, high: c.arv_high,
     confidence: String(c.arv_confidence || "").toLowerCase(),
@@ -5495,6 +5513,11 @@ function renderDetail(l, detailState) {
                 : ""}
           </div>
         </div>`);
+    }
+    const _held = c.arv_expected && valueBasis(l) !== "as_is" ? arvHold(l) : "";
+    if (_held) {
+      rows.push(`<div class="calc-row"><div class="lbl">Est. ARV (after repair)</div>`
+        + `<div class="val">not shown <span class="muted">${_txt(_held)}</span></div></div>`);
     }
     const _arvE = arvEstimate(l, _at);
     if (_arvE) {

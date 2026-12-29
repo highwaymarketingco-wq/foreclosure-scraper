@@ -71,7 +71,7 @@ from __future__ import annotations
 
 import re
 import statistics
-from collections import defaultdict
+from collections import Counter, defaultdict
 
 import structlog
 
@@ -79,6 +79,7 @@ from .condition_evidence import trusted_condition
 from .dedupe import _canon_street
 from .distress_score import retract_equity_rank
 from .enrichment_equity import withhold_equity
+from .kind_evidence import own_parcel_record
 from .valuation.grading import (
     ARV_DERIVED_MONEY_FIELDS,
     ARV_FLAGS_CONTRADICTED,
@@ -568,6 +569,64 @@ def _retract_shared_anchor(li, raw: dict, info: dict) -> dict:
     return counts
 
 
+_HOUSE_NUMBER = re.compile(r"^0*[1-9]")
+
+
+def dup_address_members(listings) -> tuple[set[int], int]:
+    """``({id(li) of rows that repeat another row's address}, number of such groups)``.
+
+    A repeat needs a house number (a road name alone is every lot on the road), and the two
+    rows must not name different parcels or different ZIPs (units, or two towns)."""
+    buckets: dict[tuple, list] = defaultdict(list)
+    for li in listings:
+        cs = _canon_street(" ".join((getattr(li, "street_address", "") or "").lower().replace(",", " ").split()))
+        cty = re.sub(r"[^a-z0-9]", "", (getattr(li, "county", "") or "").lower())
+        st = (getattr(li, "state", "") or "")
+        if cs and cty and st and _HOUSE_NUMBER.match(cs):
+            buckets[(cs, cty, st)].append(li)
+    members_out: set[int] = set()
+    groups = 0
+    for members in buckets.values():
+        if len(members) < 2:
+            continue
+        keys = [(re.sub(r"[^a-z0-9]", "", (getattr(li, "parcel_id", "") or "").lower()),
+                 (getattr(li, "zip_code", "") or "").strip()[:5]) for li in members]
+        counted = Counter(keys)
+        hit = False
+        for li, (pid, zc) in zip(members, keys):
+            same = counted[(pid, zc)] > 1 or any(
+                (p, z) != (pid, zc) and (not p or not pid or p == pid) and (not z or not zc or z == zc)
+                for p, z in counted)
+            if same:
+                members_out.add(id(li))
+                hit = True
+        groups += hit
+    return members_out, groups
+
+
+def own_parcel_confirms_value(li, raw: dict) -> bool:
+    """The county record of the row's OWN parcel carries the same market value, so the value
+    was not copied from a neighbour's record."""
+    mv = getattr(li, "market_value", None)
+    rec = own_parcel_record(getattr(li, "county", None), getattr(li, "parcel_id", None),
+                            getattr(li, "state", None), raw)
+    try:
+        return bool(rec) and bool(mv) and abs(float(rec.get("market_value")) - float(mv)) <= 1.0
+    except (TypeError, ValueError):
+        return False
+
+
+def owner_confirmed_by_own_parcel(li, raw: dict) -> bool:
+    """The county record of the row's own parcel names the same party as the row, so the other
+    name (raw.gis.owner) came from a different record."""
+    rec = own_parcel_record(getattr(li, "county", None), getattr(li, "parcel_id", None),
+                            getattr(li, "state", None), raw)
+    mine = _name_tokens(getattr(li, "owner_name", "") or "")
+    if not rec or not mine & _name_tokens(rec.get("owner") or ""):
+        return False
+    return not getattr(li, "market_value", None) or own_parcel_confirms_value(li, raw)
+
+
 def enrich_board_qa(listings) -> dict:
     """Verify the board, write per-lead ``raw['qa_flags']``, return ``{flag: count}``.
 
@@ -581,22 +640,8 @@ def enrich_board_qa(listings) -> dict:
 
     # ---- dup_address: canonical street + county + state collision -----------
     # A surviving cross-source duplicate (the '19 Gosnell Ave' class) means dedupe
-    # let two rows for the same property through. Group by the same canonical
-    # signature dedupe uses, then flag every member of any 2+ group.
-    dup_buckets: dict[tuple, list] = defaultdict(list)
-    for li in listings:
-        cs = _canon_street(" ".join((getattr(li, "street_address", "") or "").lower().replace(",", " ").split()))
-        cty = re.sub(r"[^a-z0-9]", "", (getattr(li, "county", "") or "").lower())
-        st = (getattr(li, "state", "") or "")
-        if cs and cty and st:
-            dup_buckets[(cs, cty, st)].append(li)
-    dup_members: set[int] = set()
-    dup_groups = 0
-    for members in dup_buckets.values():
-        if len(members) > 1:
-            dup_groups += 1
-            for li in members:
-                dup_members.add(id(li))
+    # let two rows for the same property through.
+    dup_members, dup_groups = dup_address_members(listings)
 
     # ---- gis_row_shared: one assessor row fanned out across many parcels ----
     # The mechanism behind seven different Spartanburg addresses all carrying
@@ -724,7 +769,8 @@ def enrich_board_qa(listings) -> dict:
 
         # owner_record_mismatch — the assessor row names a different party
         if owner_records_disagree(getattr(li, "owner_name", "") or "",
-                                  _gis_owner(raw)):
+                                  _gis_owner(raw)) \
+                and not owner_confirmed_by_own_parcel(li, raw):
             flags.append(OWNER_MISMATCH_FLAG)
             _src = getattr(li, "owner_name", "") or ""
             _gis = _gis_owner(raw)
@@ -739,7 +785,7 @@ def enrich_board_qa(listings) -> dict:
             flags.append("dup_address")
 
         # gis_row_shared — one assessor row stamped onto several distinct parcels
-        if id(li) in shared_members:
+        if id(li) in shared_members and not own_parcel_confirms_value(li, raw):
             flags.append("gis_row_shared")
 
         # arv_below_asis — comp ARV under the as-is county value (floor regression)
