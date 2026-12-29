@@ -8,49 +8,49 @@
   "unconfirmed": 428,
   "wall": 0
  },
- "generated_at": "2026-12-29T14:47:05Z",
+ "generated_at": "2026-12-29T14:56:07Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-29T14:47:05Z",
+  "at": "2026-12-29T14:56:06Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
   "per_verifier_rows": null,
   "recheck_only": false,
   "requests": {
-   "errors": {},
+   "errors": {
+    "roster:legacyweb.randolphcountync.gov": 1
+   },
    "requests": {
     "gis.buncombecounty.org": 4,
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
     "laurenscountygis.org": 4,
     "roster:anderson-so-sc.zuercherportal.com": 1,
-    "roster:apps.pittcountync.gov": 1,
-    "roster:cc.southernsoftware.com": 2,
     "roster:cherokee-so-sc.zuercherportal.com": 1,
     "roster:injail.catawbacountync.gov": 1,
+    "roster:kershaw-so-sc.zuercherportal.com": 1,
     "roster:laurens-911-sc.zuercherportal.com": 1,
+    "roster:legacyweb.randolphcountync.gov": 1,
     "roster:oconee-so-sc.zuercherportal.com": 1,
-    "roster:pickens-so-sc.zuercherportal.com": 1,
-    "roster:union-so-sc.zuercherportal.com": 1,
-    "roster:www.horrycountysc.gov": 1
+    "roster:p2c.clevelandcounty.com": 1
    }
   },
   "result": {
-   "checked": 78,
-   "confirmed": 77,
-   "unconfirmed": 1
+   "checked": 24,
+   "confirmed": 1,
+   "unconfirmed": 23
   },
-  "seconds": 116,
+  "seconds": 60,
   "selection": {
    "applies": 631,
-   "band_1": 1,
-   "band_4": 77,
-   "due_ttl": 78,
-   "not_due_retry": 343,
-   "not_due_ttl": 210
+   "band_3": 1,
+   "band_5": 23,
+   "due_retry": 24,
+   "not_due_retry": 320,
+   "not_due_ttl": 287
   },
   "source": null,
   "tier": null
@@ -61,10 +61,10 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 2644391,
+   "bytes": 2644358,
    "file": "000.json",
    "rows": 1648,
-   "sha256": "b7542634e35583e00e801080c38c59f04a04341680ac71b12e3b3160d959dc13"
+   "sha256": "ad6afc384635e82803313e77ac385d5d7cda363ab1132ae3f075e8ab08ffac6a"
   }
  ],
  "signal": "jail_booking",
