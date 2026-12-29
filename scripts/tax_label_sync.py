@@ -66,6 +66,37 @@ SCOPE_SIGNALS = frozenset({"estate_lead", "probate_deed", "probate", "obituary",
 OLD_YEARS = 3
 
 
+ESTATE_WORDS = re.compile(r"\b(HEIRS?|ESTATE|EST OF|DECEASED|DECD)\b")
+#: words in a roll's owner line that are not a surname
+NOT_NAMES = frozenset({"HEIRS", "HEIR", "ESTATE", "EST", "DECEASED", "DECD", "THE", "AND", "ETAL", "REAL",
+                       "LLC", "INC", "TRUST", "TRUSTEE", "CORP", "FAMILY", "LIVING", "PROPERTIES"})
+
+
+def _name_words(text) -> set:
+    return {w for w in re.findall(r"[A-Z]{3,}", str(text or "").upper()) if w not in NOT_NAMES}
+
+
+def estate_named_for_owner(li) -> bool:
+    """Does an owner line on the row (a tax roll block, the mailing or description) name the heirs
+    or estate of someone sharing a surname with the row's owner?"""
+    raw = li.raw if isinstance(li.raw, dict) else {}
+    lines, stack = [li.description, li.owner_name, li.defendant], [
+        v for k, v in raw.items() if k not in ("verification", "heir_research")]
+    while stack:
+        v = stack.pop()
+        if isinstance(v, dict):
+            lines.extend(x for k, x in v.items() if "owner" in str(k).lower() and isinstance(x, str))
+            stack.extend(x for x in v.values() if isinstance(x, (dict, list)))
+        elif isinstance(v, list):
+            stack.extend(v)
+    mine = _name_words(li.owner_name) | _name_words(li.defendant)
+    for line in lines:
+        text = str(line or "").upper()
+        if ESTATE_WORDS.search(text) and (not mine or mine & _name_words(text)):
+            return True
+    return False
+
+
 def scope_guard_reason(li) -> str:
     """Why a row is outside the plain-tax-balance year rule, or ''."""
     raw = li.raw if isinstance(li.raw, dict) else {}
@@ -81,6 +112,8 @@ def scope_guard_reason(li) -> str:
     hit = SCOPE_SIGNALS & {str(x) for x in (stack.get("signals") or [])} if isinstance(stack, dict) else set()
     if hit:
         return sorted(hit)[0]
+    if estate_named_for_owner(li):
+        return "heirs or estate named on the roll"
     events = raw.get("life_events")
     if events and re.search(r"deceas|death|died|estate|probate|heir", json.dumps(events, default=str), re.I):
         return "death in life_events"
@@ -88,16 +121,21 @@ def scope_guard_reason(li) -> str:
 
 
 def newest_unpaid_year(li):
-    """The newest unpaid levy year the row or its county check names, or None."""
+    """The newest unpaid levy year, or None. A confirmed county check that lists years is the
+    answer by itself: the source's older claim does not add a year the county shows settled."""
+    checked: set = set()
+    for rec in (li.raw or {}).get("verification") or []:
+        if isinstance(rec, dict) and rec.get("signal") == "tax_lien" and rec.get("verdict") == "confirmed":
+            ev = rec.get("evidence") or {}
+            for key in ("delinquent_by_year", "late_years_owed"):
+                if isinstance(ev.get(key), dict):
+                    checked |= {int(y) for y in ev[key] if str(y).isdigit()}
+    if checked:
+        return max(checked)
     years = set(guard.unpaid_years(li) or [])
     owed = (li.raw or {}).get("tax_owed")
     if isinstance(owed, dict) and isinstance(owed.get("delinquent_years"), list):
         years |= {int(y) for y in owed["delinquent_years"] if str(y).isdigit()}
-    for rec in (li.raw or {}).get("verification") or []:
-        if isinstance(rec, dict) and rec.get("signal") == "tax_lien" and rec.get("verdict") == "confirmed":
-            by_year = (rec.get("evidence") or {}).get("delinquent_by_year")
-            if isinstance(by_year, dict):
-                years |= {int(y) for y in by_year if str(y).isdigit()}
     return max(years) if years else None
 
 
