@@ -19,29 +19,11 @@ REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "src"))
 
 from foreclosure_scraper.board_stream import iter_board_rows  # noqa: E402
-from foreclosure_scraper.quiet_title.layups import LayupScan, iter_candidates_text  # noqa: E402
+from foreclosure_scraper.quiet_title.layups import iter_candidates_text, ledger_scan  # noqa: E402
+from foreclosure_scraper.quiet_title.layups import load_ledger as load  # noqa: E402
 from foreclosure_scraper.quiet_title.model import EASTERN, utc_now  # noqa: E402
-from foreclosure_scraper.verification.core import property_part, row_keys  # noqa: E402
-from foreclosure_scraper.verification.ledger import Ledger, ledger_exists  # noqa: E402
 
 GIS = {"buncombe": "https://gis.buncombecounty.org/arcgis/rest/services/property_bc_dis/MapServer/1/query"}
-
-
-def load(signal: str, directory: Path) -> Ledger | None:
-    """The signal's ledger, either layout (single file or shard directory), or None."""
-    return Ledger.load(signal, directory) if ledger_exists(signal, directory) else None
-
-
-def property_index(led: Ledger | None) -> dict[str, list[str]]:
-    """property key -> verdicts, for a case-scoped ledger ('<case>@<property>' keys)."""
-    out: dict[str, list[str]] = {}
-    if led is None:
-        return out
-    for ek, e in led.rows.items():
-        v = (e.get("latest") or {}).get("verdict")
-        for k in {ek, *(e.get("keys") or [])}:
-            out.setdefault(property_part(k), []).append(v)
-    return out
 
 
 def situs_lookup(county: str, pins: list[str]) -> dict[str, str]:
@@ -98,28 +80,13 @@ def main(argv: list[str] | None = None) -> int:
         print("Refusing to read docs/listings.json; pass the .json.gz (parts) board.", file=sys.stderr)
         return 2
 
-    d = Path(a.ledger_dir)
-    tax = load("tax_lien", d)
-    if tax is None:
-        print("no tax_lien ledger", file=sys.stderr)
-        return 1
-    probate = property_index(load("probate_heir", d))
-    court = {sig: property_index(load(sig, d)) for sig in ("bankruptcy_stay", "foreclosure_rod")}
     today = utc_now().astimezone(EASTERN).date()
-
-    def find_tax(row):
-        return tax.find(row_keys(row), address=row.get("street_address"))[1]
-
-    def find_probate(row):
-        vs = [v for k in row_keys(row) for v in probate.get(k, [])]
-        return "confirmed" if "confirmed" in vs else (vs[0] if vs else None)
-
-    def find_court(row):
-        ks = row_keys(row)
-        return [sig for sig, idx in court.items() if any("confirmed" in idx.get(k, []) for k in ks)]
-
-    scan = LayupScan(county=a.county, state=a.state, today=today, find_tax=find_tax, find_probate=find_probate,
-                     find_confirmed_court=find_court, strict=a.strict_owner_match)
+    try:
+        scan = ledger_scan(county=a.county, state=a.state, today=today, ledger_dir=Path(a.ledger_dir),
+                           strict=a.strict_owner_match)
+    except FileNotFoundError as exc:
+        print(exc, file=sys.stderr)
+        return 1
     t0 = time.time()
     for row in iter_board_rows(a.board):
         if isinstance(row, dict):
