@@ -8,12 +8,12 @@
   "unconfirmed": 128,
   "wall": 0
  },
- "generated_at": "2026-12-29T06:37:01Z",
+ "generated_at": "2026-12-29T06:52:59Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-29T06:37:01Z",
+  "at": "2026-12-29T06:52:59Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
@@ -22,32 +22,21 @@
   "requests": {
    "errors": {},
    "requests": {
-    "gis.buncombecounty.org": 11,
-    "gis.gastoncountync.gov": 3,
-    "gis.lincolncountync.gov": 6,
-    "gis.nhcgov.com": 3,
-    "gis.rutherfordcountync.gov": 7,
-    "gisweb.hendersoncountync.gov": 5,
-    "laurenscountygis.org": 7,
-    "maps.wake.gov": 3,
-    "meckgis.mecklenburgcountync.gov": 6,
-    "portal-nc.tylertech.cloud": 19,
-    "registerofdeeds.buncombenc.gov": 14,
-    "roster:cherokee-so-sc.zuercherportal.com": 1,
-    "roster:injail.catawbacountync.gov": 1,
-    "roster:inmatesinjail.yorkcountygov.com": 1,
-    "roster:lexingtonsheriffsc.policetocitizen.com": 1,
-    "roster:oconee-so-sc.zuercherportal.com": 1,
-    "roster:p2c.clevelandcounty.com": 1,
-    "roster:www.horrycountysc.gov": 1,
-    "www.courtlistener.com": 27
+    "gis.buncombecounty.org": 34,
+    "gis.rutherfordcountync.gov": 4,
+    "gisweb.hendersoncountync.gov": 3,
+    "laurenscountygis.org": 4,
+    "portal-nc.tylertech.cloud": 30,
+    "registerofdeeds.buncombenc.gov": 22,
+    "tax.buncombenc.gov": 36,
+    "vt.ncsbe.gov": 21
    }
   },
   "result": {
    "checked": 2,
    "unconfirmed": 2
   },
-  "seconds": 130,
+  "seconds": 170,
   "selection": {
    "applies": 716,
    "band_2": 2,
@@ -67,7 +56,7 @@
    "bytes": 940765,
    "file": "000.json",
    "rows": 718,
-   "sha256": "4ce356e15bc1549b196b969af326788f03d8c04c7793b44b1c5812fb83fab437"
+   "sha256": "f7308f203a4c156a9951f40f672172cb78015be8bb1663f68002db6c25347dd8"
   }
  ],
  "signal": "foreclosure_sale_list",

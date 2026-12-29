@@ -8,12 +8,12 @@
   "unconfirmed": 1359,
   "wall": 0
  },
- "generated_at": "2026-12-29T06:37:00Z",
+ "generated_at": "2026-12-29T06:52:58Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-29T06:36:48Z",
+  "at": "2026-12-29T06:52:47Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 2000,
@@ -22,32 +22,26 @@
   "requests": {
    "errors": {},
    "requests": {
-    "gis.buncombecounty.org": 11,
-    "gis.gastoncountync.gov": 3,
-    "gis.lincolncountync.gov": 6,
-    "gis.nhcgov.com": 3,
-    "gis.rutherfordcountync.gov": 7,
-    "gisweb.hendersoncountync.gov": 5,
-    "laurenscountygis.org": 7,
-    "maps.wake.gov": 3,
-    "meckgis.mecklenburgcountync.gov": 6,
-    "portal-nc.tylertech.cloud": 19,
-    "registerofdeeds.buncombenc.gov": 14,
-    "roster:cherokee-so-sc.zuercherportal.com": 1,
-    "roster:injail.catawbacountync.gov": 1,
-    "roster:inmatesinjail.yorkcountygov.com": 1,
-    "roster:lexingtonsheriffsc.policetocitizen.com": 1,
-    "roster:oconee-so-sc.zuercherportal.com": 1,
-    "roster:p2c.clevelandcounty.com": 1,
-    "roster:www.horrycountysc.gov": 1,
-    "www.courtlistener.com": 27
+    "gis.buncombecounty.org": 34,
+    "gis.rutherfordcountync.gov": 4,
+    "gisweb.hendersoncountync.gov": 3,
+    "laurenscountygis.org": 4,
+    "portal-nc.tylertech.cloud": 30,
+    "registerofdeeds.buncombenc.gov": 22,
+    "tax.buncombenc.gov": 36,
+    "vt.ncsbe.gov": 21
    }
   },
-  "result": {},
-  "seconds": 130,
+  "result": {
+   "checked": 8,
+   "unconfirmed": 8
+  },
+  "seconds": 170,
   "selection": {
    "applies": 141375,
-   "not_due_retry": 1357,
+   "band_3": 8,
+   "due_retry": 8,
+   "not_due_retry": 1349,
    "not_due_ttl": 140018
   },
   "source": null,
@@ -73,10 +67,10 @@
   },
   {
    "bucket": 2,
-   "bytes": 4311385,
+   "bytes": 4311538,
    "file": "002.json",
    "rows": 4467,
-   "sha256": "1feb509ca22def4afe8deb9bf714d478b4888520fe3a26687bf4da36e841b0b3"
+   "sha256": "86a241d17e4eba8d12a577bf81c506b759ffef8899faae6cf0a832ce0cbd7424"
   },
   {
    "bucket": 3,
@@ -115,10 +109,10 @@
   },
   {
    "bucket": 8,
-   "bytes": 4303123,
+   "bytes": 4303275,
    "file": "008.json",
    "rows": 4472,
-   "sha256": "e2b172b45f2ddf517036fc82e4ac496fe5aea3d5872f7c156006fba8feec79a1"
+   "sha256": "e2fbd2ca7b548f87ec353885a4f05760cb9af518ae21ecc8cf572b276b88a609"
   },
   {
    "bucket": 9,
@@ -129,10 +123,10 @@
   },
   {
    "bucket": 10,
-   "bytes": 4275026,
+   "bytes": 4275182,
    "file": "010.json",
    "rows": 4440,
-   "sha256": "f6939a5f5e373f62585cffd136089bd582de6ad6e76ba5e485dc6c903424daf3"
+   "sha256": "96505d4fc4ac80f14b0833ba71ea0f728e252c4e67aaf87dadbe64c63d1fe517"
   },
   {
    "bucket": 11,
@@ -157,17 +151,17 @@
   },
   {
    "bucket": 14,
-   "bytes": 4284977,
+   "bytes": 4285129,
    "file": "014.json",
    "rows": 4459,
-   "sha256": "97e1ad597ff4c6fefffcf29609b8972da25cbc24553742f87ae39f96c6577737"
+   "sha256": "4e83868c8ac222ba4f49ea69c040e16b495662274fca47f7a9431d85e47eeca4"
   },
   {
    "bucket": 15,
-   "bytes": 4339800,
+   "bytes": 4339953,
    "file": "015.json",
    "rows": 4509,
-   "sha256": "3c4f987f22702643da7103f4335f926ae692412a3331513b35777ed6360965f6"
+   "sha256": "9bf0a81817ed6e70ef2002e472febb8ed09b6162565bc96a7d3085d44f7e31d0"
   },
   {
    "bucket": 16,
@@ -178,10 +172,10 @@
   },
   {
    "bucket": 17,
-   "bytes": 4276046,
+   "bytes": 4276351,
    "file": "017.json",
    "rows": 4440,
-   "sha256": "83748e4476a62be0c7ba78ffbc892aeaba9b8292bfda959188b329497c37d075"
+   "sha256": "e5485216fff1ac026af77ffb550abd04cfbb118c30ad5bdf106269ce36eb3b0f"
   },
   {
    "bucket": 18,
@@ -262,10 +256,10 @@
   },
   {
    "bucket": 29,
-   "bytes": 4129450,
+   "bytes": 4129486,
    "file": "029.json",
    "rows": 4291,
-   "sha256": "e78c04438ebfe80ec1485b8f17f065a30c2dce5669337a04870b64d978a5f7ab"
+   "sha256": "4f917218d5a9cdff04f4f29357a0961a98bc4f4956ac5bee50396a58ef1e3de9"
   },
   {
    "bucket": 30,
