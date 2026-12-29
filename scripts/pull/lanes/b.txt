@@ -64,3 +64,10 @@ counties_sc.greenwood_probate
 counties_sc.newberry_probate
 counties_sc.greenville_probate
 counties_sc.sc_richland_probate
+counties_sc.berkeley_paystar_tax
+counties_sc.darlington_recordhub
+counties_sc.lexington_probate
+counties_sc.sc_heir_estate_parcel_cache
+counties_sc.sc_tax_walled
+counties_sc.zombie_properties
+sc.york_property_tax

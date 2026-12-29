@@ -29,3 +29,10 @@ counties_nc.brunswick_legal_notices
 counties_nc.nc_bankruptcy_sales
 counties_nc.nchfa_reo
 counties.nod_discovery
+counties_nc.nc_cchs_deeds
+counties_nc.nc_columbus_tax
+counties_nc.nc_heir_estate_parcels
+counties_nc.nc_mitchell_tax
+counties_nc.nc_rod_captcha
+counties_nc.nc_rowan_cott
+counties_nc.tyler_nc_authenticated

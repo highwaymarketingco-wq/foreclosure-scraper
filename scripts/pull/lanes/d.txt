@@ -58,3 +58,7 @@ public_notices.publicnoticesc_estates
 reo.treasury_seized
 reo.usda_rd
 reo.vrm_va_reo
+law_firms.alaw
+national.cash_buyer_deeds
+national.jail_bookings
+national.nc_unclaimed
