@@ -1,6 +1,7 @@
 #!/usr/bin/env python
 """Mac only, the step after collect.sh's append: refresh rows already on the board from the
-pulled batches (R5), then enrich the newly landed rows (R40).
+pulled batches (R5), then enrich the newly landed rows (R40), then, once a day, restamp the sale
+stage and follow-up flags (R10).
 
     post.py            DRY RUN: both steps report; nothing is written or marked
     post.py --apply    land both; each writes its own undo file first
@@ -22,6 +23,7 @@ import argparse
 import os
 import subprocess
 import sys
+from datetime import date
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
@@ -112,6 +114,17 @@ def main(argv=None) -> int:
     if not _run(cmd):
         ok = False
         print("post: enrich failed; rows stay unstamped and are retried")
+
+    # sale stage and follow-up flags move with the calendar: once a day, whatever else landed
+    stamp, today = base / "sale_stage_day", date.today().isoformat()
+    if not (stamp.exists() and stamp.read_text() == today):
+        if _run([sys.executable, str(REPO / "scripts/apply_sale_stage.py"), *flags]):
+            if apply:
+                base.mkdir(parents=True, exist_ok=True)
+                stamp.write_text(today)
+        else:
+            ok = False
+            print("post: sale stage failed; retried next round")
     return 0 if ok else 1
 
 
