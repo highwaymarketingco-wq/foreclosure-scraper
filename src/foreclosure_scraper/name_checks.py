@@ -51,21 +51,64 @@ def _d(v) -> dict:
 
 
 def name_attached(row: dict) -> bool:
-    """True when the property on this row was chosen by a person's name. Not so when the parcel
-    came from the source's own record, or when the county roll check rejected the resolver's name.
-    A party-only source publishes no property, so neither applies to it."""
+    """True when a person's name had a hand in this row's property: a resolver or lis_pendens
+    stamp (whatever source keyed the parcel), or a party-only source, which publishes none."""
     raw = _d(row.get("raw"))
-    src = str(row.get("source") or "")
-    party_only = any(p in src for p in PARTY_ONLY)
-    if not party_only and (parcel_from_source(row) or resolver_name_rejected(row)):
-        return False
     if _d(raw.get("resolved_from_name")).get("confidence") in _NAME_CONF:
         return True
     if _d(raw.get("lis_pendens_resolution")).get("matched_owner"):
         return True
     if raw.get("parcel_from_address"):
         return False
-    return party_only
+    return _party_only(row)
+
+
+def _party_only(row: dict) -> bool:
+    src = str(row.get("source") or "")
+    return any(p in src for p in PARTY_ONLY)
+
+
+_TAX_TYPES = ("tax_lien", "tax_sale")
+_COURT_TYPES = ("lis_pendens", "lien_claim", "foreclosure_sale", "sheriff_sale", "auction", "hoa_sale")
+
+
+def own_signal(row: dict, signal: str) -> bool:
+    """The row's own (base) record states the signal; anything else was merged in from another."""
+    raw = _d(row.get("raw"))
+    lt = str(row.get("listing_type") or "")
+    if signal == lt or (lt == "probate_notice" and signal == "probate"):
+        return True
+    if signal == "judgment_lien":
+        return "judgment_lien" in str(row.get("source") or "")
+    if signal in ("court_sale", "upset_bid"):
+        return lt in _COURT_TYPES + ("tax_sale",)
+    if signal in ("recorded_debt", "tax_lien_chronic"):
+        if lt in _TAX_TYPES:
+            return _d(raw.get("amount_owed")).get("source") in (None, "tax_owed")
+        return lt in _COURT_TYPES
+    return False
+
+
+def parcel_fact(row: dict, signal: str, parcel: Optional[dict]) -> bool:
+    """A fact a parcel-keyed record states about this parcel, whoever's name chose it: vacant,
+    condemned or code flags, an exemption, a county-verified tax balance, the heir-roll owner of
+    record. Never a notice, obituary, judgment, sale or lis pendens."""
+    raw = _d(row.get("raw"))
+    if signal in ("vacant_lot", "vacant_structure", "code_enforcement", "senior_exemption",
+                  "deferral_rollback") or signal.startswith("helene_"):
+        return True
+    if signal in ("tax_lien", "tax_lien_chronic", "recorded_debt"):
+        owed = _d(raw.get("tax_owed"))
+        if signal == "recorded_debt" and _d(raw.get("amount_owed")).get("source") not in (None, "tax_owed"):
+            return False
+        return (owed.get("basis") == "county_site_verified"
+                and _id(owed.get("parcel")) == _id(row.get("parcel_id")))
+    if signal in ("estate_lead", "probate_deed"):
+        return (isinstance(raw.get("heir_estate"), dict)
+                or "nc_heir_estate_parcels" in str(row.get("source") or "")
+                or any(owner_names_a_death(o) for o in
+                       (_d(parcel).get("owner"), _d(raw.get("gis")).get("owner")) if o))
+    return False
 
 
 def parcel_from_source(row: dict) -> bool:
@@ -84,18 +127,6 @@ def parcel_from_source(row: dict) -> bool:
            for i in _url_parcel_ids(row)):
         return True
     return bool(source_parcel_numbers(row) & ours)
-
-
-def resolver_name_rejected(row: dict) -> bool:
-    """raw['owner_conflict'] kept the row's own owner and threw out the name the resolver matched
-    (its record does not belong to this parcel)."""
-    raw = _d(row.get("raw"))
-    oc = _d(raw.get("owner_conflict"))
-    if oc.get("decision") != "row":
-        return False
-    loser = _id(oc.get("loser"))
-    return bool(loser) and loser in {_id(_d(raw.get("resolved_from_name")).get("matched_owner")),
-                                     _id(_d(raw.get("lis_pendens_resolution")).get("matched_owner"))}
 
 
 def has_property(row: dict) -> bool:
@@ -185,7 +216,9 @@ def source_addresses(row: dict, signal: str) -> list[str]:
     if _is_block_match(row, signal):
         out = {"divorce": [], "bankruptcy": petition, "probate": probate}.get(signal, obituary)
     else:
-        out = obituary + probate + petition
+        out = obituary + probate if signal in _DEATH else []
+        if signal == "bankruptcy":
+            out = petition
         if not name_attached(row):
             out.append(row.get("street_address"))
     return [str(x) for x in out if x]
@@ -241,7 +274,8 @@ def check_address(row: dict, signal: str, parcel: Optional[dict]) -> str:
     ours = [k for k in map(address_key, parcel_addresses(row, parcel)) if k]
     if theirs and ours and any(_same_address(a, b) for a in theirs for b in ours):
         return "pass"
-    if not _is_block_match(row, signal):
+    own = not _is_block_match(row, signal) and own_signal(row, signal)
+    if own:
         # the source's own blocks, against county records only: raw['owner_mailing'] can be a
         # copy of the very block being tested
         mine = block_addresses(row)
@@ -252,7 +286,7 @@ def check_address(row: dict, signal: str, parcel: Optional[dict]) -> str:
                 or {k for k in map(_po_box, mine) if k} & {k for k in map(_po_box, county) if k}:
             return "pass"
         theirs, ours = theirs + a_keys, ours + b_keys
-    if name_attached(row) and not _is_block_match(row, signal) and _text_publishes_street(row, parcel):
+    if name_attached(row) and own and _text_publishes_street(row, parcel):
         return "pass"
     return "fail" if theirs and ours else "no_data"
 
@@ -342,17 +376,13 @@ def two_people_on_record(people: list[str], records: list[str]) -> bool:
 
 
 def check_parcel_deed(row: dict, signal: str, parcel: Optional[dict]) -> str:
-    raw = _d(row.get("raw"))
-    if signal in _DEATH and str(row.get("parcel_id") or "").strip() and not name_attached(row):
-        owners = [_d(parcel).get("owner"), _d(raw.get("gis")).get("owner"), row.get("owner_name")]
-        if raw.get("mcdowell_probate") or any(owner_names_a_death(o) for o in owners):
-            return "pass"
-    if not _is_block_match(row, signal) and (source_number_is_this_parcel(row)
-                                             or source_text_names_parcel(row)):
+    own = not _is_block_match(row, signal) and own_signal(row, signal)
+    if own and (source_number_is_this_parcel(row) or source_text_names_parcel(row)
+                or (not _party_only(row) and parcel_from_source(row))):
         return "pass"
     groups, records = source_people(row, signal), parcel_people(row, parcel)
     if not records or not any(len(g) > 1 for g in groups):
-        own_number = not _is_block_match(row, signal) and source_parcel_numbers(row)
+        own_number = own and source_parcel_numbers(row)
         return "fail" if own_number else "no_data"
     return "pass" if any(two_people_on_record(g, records) for g in groups) else "fail"
 
@@ -444,6 +474,9 @@ def check(row: dict, signals: list[str], parcel: Optional[dict] = None,
             continue
         if not name_attached(row) and not _is_block_match(row, sig):
             confirmed[sig] = "source_record_names_property"
+            continue
+        if parcel_fact(row, sig, parcel):
+            confirmed[sig] = "parcel_record"
             continue
         results = {"address": check_address(row, sig, parcel),
                    "parcel_deed": check_parcel_deed(row, sig, parcel)}
