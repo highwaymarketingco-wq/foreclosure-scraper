@@ -80,3 +80,23 @@ def test_a_road_of_filler_is_never_published():
     raw = {}
     F.fix_road({}, raw, {"address": "0&nbsp;EXAMPLE&nbsp;RD"})
     assert raw["situs_road_only"]["road"] == "EXAMPLE RD"
+
+
+def test_owed_leaves_out_the_bill_not_late_and_respects_the_county_total():
+    def row(total):
+        r = heir()
+        r["raw"]["tax_owed"] = {"balance": 3098.7, "not_yet_late_amount": 695.72, "not_yet_late_years": [2026],
+                                "years_delinquent": 3}
+        r["raw"]["verification"] = [{"signal": "tax_lien", "verdict": "confirmed",
+                                     "evidence": {"total_late_balance": total}}]
+        return r
+    r = row(2402.98)
+    assert F.fix_owed(r, r["raw"]) and r["raw"]["amount_owed"]["value"] == 2402.98
+    r = row(19.64)
+    assert F.fix_owed(r, r["raw"]) == ""
+
+
+def test_a_vacant_zero_lot_does_not_revalue_a_house():
+    row = {"state": "NC", "county": "Buncombe", "street_address": "12 A ST", "market_value": 400000}
+    cache = {"address": "0 A ST", "land_use": "VACANT", "market_value": 10000}
+    assert F.vacant_lot_beside(row, cache) and F.fix_value(row, {}, cache, TODAY) == ""

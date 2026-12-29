@@ -130,7 +130,8 @@ def main(argv=None) -> int:
     args = ap.parse_args(argv)
 
     docs = Path(args.docs_dir)
-    conn = board_db.connect()
+    # a dry run opens the database read-only: it cannot write, not even a schema statement
+    conn = board_db.connect() if args.apply else board_db.connect_ro(board_db.db_path())
     t0 = time.time()
 
     if args.ids_file:
