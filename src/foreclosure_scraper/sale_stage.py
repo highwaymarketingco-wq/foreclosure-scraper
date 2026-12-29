@@ -23,7 +23,7 @@ from typing import Optional
 
 from .enrichment_corroboration import _classify_slug
 from .signal_freshness import to_date
-from .verification.core import bill_not_late
+from .verification.core import bill_not_late, read_record
 
 PRE_LABEL = "pre-foreclosure: headed to foreclosure"
 SALE_NEAR_DAYS = 14
@@ -68,7 +68,7 @@ def _block(raw: dict, key: str) -> dict:
 
 def _verdicts(raw: dict) -> list:
     v = raw.get("verification")
-    return [e for e in v if isinstance(e, dict)] if isinstance(v, list) else []
+    return [read_record(e) for e in v if isinstance(e, dict)] if isinstance(v, list) else []
 
 
 def _verdict(raw: dict, signal: str, verdict: str, reason: str | None = None) -> bool:

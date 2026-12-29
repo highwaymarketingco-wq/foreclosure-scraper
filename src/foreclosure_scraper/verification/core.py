@@ -588,17 +588,34 @@ def tier_rank(row: Any) -> int:
 # the read side: what a row's raw['verification'] says (scorer, lead signals, dashboard)
 # ---------------------------------------------------------------------------
 
+#: a tax checker's reasons for "the county search returned no bill at all for this number"
+NO_BILL_FOUND = frozenset({"not_in_current_search", "no_record"})
+
+
+def read_record(rec: dict) -> dict:
+    """A stored record as every reader should see it (a copy when it differs). A tax 'stale'
+    answer whose search returned no bill at all is 'unconfirmed': a paid bill still shows in
+    those counties' searches, so zero results says the number was not recognised (often the
+    wrong format), not that anything was paid."""
+    from ..sc_current_year import clean_record   # lazy: tax_calendar imports this package
+    rec = clean_record(rec)
+    ev = rec.get("evidence")
+    if rec.get("signal") == "tax_lien" and rec.get("verdict") == "stale" and isinstance(ev, dict) \
+            and ev.get("reason") in NO_BILL_FOUND:
+        return dict(rec, verdict="unconfirmed")
+    return rec
+
+
 def records_of(raw: Any) -> list[dict]:
     """raw['verification'] as a list of record dicts (tolerates absence and junk). A South
     Carolina tax record is read without the bills that were not late when it was checked
     (sc_current_year.clean_record; a copy, the stored list is not changed)."""
-    from ..sc_current_year import clean_record   # lazy: tax_calendar imports this package
     v = raw.get("verification") if isinstance(raw, dict) else None
     if isinstance(v, dict):
         v = list(v.values())
     if not isinstance(v, list):
         return []
-    return [clean_record(r) for r in v if isinstance(r, dict) and r.get("signal")]
+    return [read_record(r) for r in v if isinstance(r, dict) and r.get("signal")]
 
 
 def active_records(raw: Any, now: Optional[datetime] = None) -> list[dict]:

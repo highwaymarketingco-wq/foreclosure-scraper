@@ -471,3 +471,14 @@ def test_a_bill_that_is_not_late_yet_is_not_reported_paid():
     assert "paid" not in county_check_note(late)["detail"]
     assert "paid" in county_check_note(paid)["detail"]
     assert "not late" in CR.UNMET_WORDS["tax_bill_not_due"]
+
+
+def test_a_search_that_found_no_bill_is_no_answer_not_paid():
+    from foreclosure_scraper.sale_stage import tax_ledger_paid
+    from foreclosure_scraper.verification.core import records_of
+    for reason in ("not_in_current_search", "no_record"):
+        rec = {"signal": "tax_lien", "verdict": "stale", "evidence": {"reason": reason}}
+        raw = {"verification": [rec]}
+        assert records_of(raw)[0]["verdict"] == "unconfirmed"
+        assert rec["verdict"] == "stale"            # the stored record is not edited
+        assert not tax_ledger_paid(raw)
