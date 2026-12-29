@@ -489,3 +489,19 @@ def test_a_parcel_sold_at_tax_sale_is_not_call_ready_unless_it_can_still_redeem(
     for status, blocked in (("date_unknown", True), ("over", True), ("redeemable", False)):
         out = CR.call_ready(dict(base, raw={"distress_stack": {"sc_sold": {"status": status}}}), date(2026, 12, 29))
         assert ("sold_at_tax_sale" in out["unmet"]) is blocked
+
+
+def test_a_not_late_answer_does_not_turn_into_a_claim_when_the_bill_falls_due():
+    from foreclosure_scraper.verification.core import is_expired
+    rec = {"expires_at": "2027-01-16T00:00:00Z", "evidence": {"reason": "not_yet_delinquent"}}
+    at = lambda m, d: datetime(2027, m, d, tzinfo=timezone.utc)
+    assert not is_expired(rec, at(1, 17)) and not is_expired(rec, at(2, 14))
+    assert is_expired(rec, at(2, 15))
+    assert is_expired(dict(rec, evidence={"reason": "paid"}), at(1, 17))
+
+
+def test_a_keyword_listing_is_unscored():
+    from foreclosure_scraper.distress_score import unscored_category
+    from foreclosure_scraper.models import Listing
+    li = Listing(source="national.landwatch", source_url="https://example.test/1", listing_type="unknown", state="NC")
+    assert unscored_category(li) == "listed_for_sale"

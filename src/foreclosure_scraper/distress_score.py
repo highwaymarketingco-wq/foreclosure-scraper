@@ -2297,6 +2297,10 @@ TWO_YEAR_TAX_EXCLUDED = "tax_two_year_excluded"
 UNSCORED_CATEGORIES = frozenset({"bank_owned", "listed_for_sale", "registry_site", "personal_property_bill"})
 
 
+#: sources whose rows are ordinary asking-price listings found by a keyword (rule 6): the scorer
+#: labels and unscores them itself, so a newly landed row needs no separate labelling pass
+KEYWORD_LISTING_SOURCES = frozenset({"national.craigslist_fsbo", "national.landandfarm", "national.landwatch"})
+
 #: rules 20, 21, 23, 35 and 73: an unscored row has no score either, not only a COLD tier
 RULE_UNSCORED_ZERO_SCORE = True
 
@@ -2309,6 +2313,8 @@ def unscored_category(li) -> str | None:
         return cat
     lt = getattr(li, "listing_type", None)
     lt = str(getattr(lt, "value", lt) or "")
+    if str(getattr(li, "source", "") or "") in KEYWORD_LISTING_SOURCES:
+        return "listed_for_sale"
     if lt == "tax_sale_overage":
         return "surplus"                  # rule 73: money left after a sale, not a property lead
     return "bank_owned" if lt == "reo" else None
@@ -3432,8 +3438,8 @@ def score_board(listings: list[Listing], previous_path: Optional[Path] = None,
             _cat = unscored_category(li)
             if _cat:
                 own = li.raw["distress_stack"]
-                if RULE_UNSCORED_ZERO_SCORE and _cat == "bank_owned":
-                    li.raw.setdefault("board_category", _cat)      # label the REO row
+                if RULE_UNSCORED_ZERO_SCORE and _cat in ("bank_owned", "listed_for_sale"):
+                    li.raw.setdefault("board_category", _cat)      # label the REO / listing row
                 ranked = own.get("tier") in ("HOT", "WARM")
                 if ranked:
                     own["tier_withheld"] = own["tier"]      # what the stack alone would have given

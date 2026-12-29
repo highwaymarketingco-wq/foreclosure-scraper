@@ -103,11 +103,23 @@ def expires_at(checked_at: Any, ttl_days: Optional[float]) -> Optional[str]:
     return iso_z(t + timedelta(days=float(ttl_days)))
 
 
+#: days after its stamped expiry that a "not late yet" answer still holds (the re-read of the county
+#: list is planned after 2027-01-25, past the postmark grace of the 01-15 due date)
+NOT_LATE_REREAD_DAYS = 30
+
+
 def is_expired(record: dict, now: Optional[datetime] = None) -> bool:
     """A record past its expires_at. A record with no expires_at never expires here (the
     sweep's TTL check is what re-verifies it); the apply step always stamps one."""
     exp = parse_ts(record.get("expires_at"))
-    return exp is not None and (now or utc_now()) >= exp
+    if exp is None:
+        return False
+    ev = record.get("evidence")
+    if isinstance(ev, dict) and ev.get("reason") == "not_yet_delinquent":
+        # a "not late yet" answer is stamped to expire the day the bill becomes late. Expiring
+        # then would claim delinquency nobody has read; it holds until the list is read again
+        exp += timedelta(days=NOT_LATE_REREAD_DAYS)
+    return (now or utc_now()) >= exp
 
 
 # ---------------------------------------------------------------------------
