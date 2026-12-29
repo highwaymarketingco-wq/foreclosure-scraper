@@ -8,12 +8,12 @@
   "unconfirmed": 433,
   "wall": 0
  },
- "generated_at": "2026-12-29T18:02:01Z",
+ "generated_at": "2026-12-29T18:12:20Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-29T18:02:01Z",
+  "at": "2026-12-29T18:12:20Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
@@ -26,21 +26,27 @@
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
     "laurenscountygis.org": 4,
-    "roster:anderson-so-sc.zuercherportal.com": 1,
-    "www.courtlistener.com": 4
+    "portal-nc.tylertech.cloud": 22,
+    "roster:": 1,
+    "roster:guilfordcountysheriff.policetocitizen.com": 1,
+    "roster:p2c.clevelandcounty.com": 1,
+    "www.courtlistener.com": 3
    }
   },
   "result": {
-   "checked": 1,
-   "confirmed": 1
+   "checked": 7,
+   "confirmed": 4,
+   "refuted": 2,
+   "stale": 1
   },
-  "seconds": 73,
+  "seconds": 99,
   "selection": {
    "applies": 637,
-   "band_4": 1,
-   "due_ttl": 1,
+   "band_4": 6,
+   "band_5": 1,
+   "due_ttl": 7,
    "not_due_retry": 348,
-   "not_due_ttl": 288
+   "not_due_ttl": 282
   },
   "source": null,
   "tier": null
@@ -51,10 +57,10 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 2654881,
+   "bytes": 2655899,
    "file": "000.json",
    "rows": 1655,
-   "sha256": "95e00451583e392ad8553ebb10e0e353317fd68da84016cf57519ceb224074a2"
+   "sha256": "75f2ed1adf64e5b144b7d51d29d9fdf1fa4ecf33da32544de51ada59e70128ef"
   }
  ],
  "signal": "jail_booking",
