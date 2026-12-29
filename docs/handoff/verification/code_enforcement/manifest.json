@@ -8,39 +8,39 @@
   "unconfirmed": 71,
   "wall": 0
  },
- "generated_at": "2026-12-29T12:53:26Z",
+ "generated_at": "2026-12-29T13:00:54Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-29T12:53:24Z",
+  "at": "2026-12-29T13:00:53Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 2000,
   "per_verifier_rows": null,
   "recheck_only": false,
   "requests": {
-   "errors": {
-    "gisportal.dorchestercounty.net": 3
-   },
-   "not_sent_host_resting": {
-    "gisportal.dorchestercounty.net": 140
-   },
+   "errors": {},
    "requests": {
-    "gis.buncombecounty.org": 3,
+    "devsvcs.gastonianc.gov": 19,
+    "gis.buncombecounty.org": 4,
     "gis.rutherfordcountync.gov": 4,
-    "gisportal.dorchestercounty.net": 3,
     "gisweb.hendersoncountync.gov": 3,
     "laurenscountygis.org": 4,
-    "services.nconemap.gov": 209,
-    "services6.arcgis.com": 25
+    "roster:cherokee-so-sc.zuercherportal.com": 1,
+    "roster:lexingtonsheriffsc.policetocitizen.com": 1
    }
   },
-  "result": {},
-  "seconds": 1444,
+  "result": {
+   "checked": 12,
+   "unconfirmed": 12
+  },
+  "seconds": 87,
   "selection": {
    "applies": 11715,
-   "not_due_retry": 2070,
+   "band_5": 12,
+   "due_retry": 12,
+   "not_due_retry": 2058,
    "not_due_ttl": 9645
   },
   "source": null,
@@ -52,17 +52,17 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 5073835,
+   "bytes": 5074085,
    "file": "000.json",
    "rows": 4439,
-   "sha256": "08856bd6f047368fab11ce37e9dd955b365edf9807706dcbe4d8c8d6db98028d"
+   "sha256": "5599c1fb1f9d7d9ef141c5218141b7b2f30a7c178679ecac061aee5d9ed2bb88"
   },
   {
    "bucket": 1,
-   "bytes": 5227550,
+   "bytes": 5227675,
    "file": "001.json",
    "rows": 4575,
-   "sha256": "67e2cb412572bf998b87a09ceeb8ddaf8c74674ac37252d8b9d2296c2a6be69b"
+   "sha256": "4c58f73bf98bf039f92d4f7c568973952e0088ca197271023672559cd02a564a"
   },
   {
    "bucket": 2,
@@ -73,10 +73,10 @@
   },
   {
    "bucket": 3,
-   "bytes": 5380604,
+   "bytes": 5380979,
    "file": "003.json",
    "rows": 4659,
-   "sha256": "0ee8073a1ea6ca066237c9c61b6aaee4134e62b3ca8bf929732488cdab17a6ef"
+   "sha256": "382f6c0d1e1e4ec75a6bcd50d1739dfc4e0de2f07e2077286b84e4abd01ae08c"
   }
  ],
  "signal": "code_enforcement",

@@ -8,36 +8,31 @@
   "unconfirmed": 1359,
   "wall": 0
  },
- "generated_at": "2026-12-29T12:53:57Z",
+ "generated_at": "2026-12-29T13:01:30Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-29T12:53:44Z",
+  "at": "2026-12-29T13:01:19Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 2000,
   "per_verifier_rows": null,
   "recheck_only": false,
   "requests": {
-   "errors": {
-    "gisportal.dorchestercounty.net": 3
-   },
-   "not_sent_host_resting": {
-    "gisportal.dorchestercounty.net": 140
-   },
+   "errors": {},
    "requests": {
-    "gis.buncombecounty.org": 3,
+    "devsvcs.gastonianc.gov": 19,
+    "gis.buncombecounty.org": 4,
     "gis.rutherfordcountync.gov": 4,
-    "gisportal.dorchestercounty.net": 3,
     "gisweb.hendersoncountync.gov": 3,
     "laurenscountygis.org": 4,
-    "services.nconemap.gov": 209,
-    "services6.arcgis.com": 25
+    "roster:cherokee-so-sc.zuercherportal.com": 1,
+    "roster:lexingtonsheriffsc.policetocitizen.com": 1
    }
   },
   "result": {},
-  "seconds": 1444,
+  "seconds": 87,
   "selection": {
    "applies": 141375,
    "not_due_retry": 1357,
