@@ -1,69 +1,54 @@
 {
  "buckets": 1,
  "counts": {
-  "confirmed": 872,
-  "refuted": 28,
-  "rows": 1648,
+  "confirmed": 873,
+  "refuted": 29,
+  "rows": 1655,
   "stale": 318,
-  "unconfirmed": 428,
+  "unconfirmed": 433,
   "wall": 0
  },
- "generated_at": "2026-12-29T16:46:26Z",
+ "generated_at": "2026-12-29T19:12:02Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-29T16:46:26Z",
+  "at": "2026-12-29T19:12:01Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
   "per_verifier_rows": null,
   "recheck_only": false,
   "requests": {
-   "errors": {
-    "roster:legacyweb.randolphcountync.gov": 1
-   },
+   "errors": {},
    "requests": {
     "gis.buncombecounty.org": 4,
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
     "laurenscountygis.org": 4,
-    "roster:brunswick-so-nc.zuercherportal.com": 1,
-    "roster:cc.southernsoftware.com": 2,
-    "roster:guilfordcountysheriff.policetocitizen.com": 1,
-    "roster:kershaw-so-sc.zuercherportal.com": 1,
-    "roster:legacyweb.randolphcountync.gov": 1,
-    "roster:oconee-so-sc.zuercherportal.com": 1,
-    "roster:p2c.lincolnsheriff.org": 1
+    "portal-nc.tylertech.cloud": 19
    }
   },
-  "result": {
-   "checked": 9,
-   "unconfirmed": 9
-  },
-  "seconds": 98,
+  "result": {},
+  "seconds": 89,
   "selection": {
-   "applies": 631,
-   "band_3": 1,
-   "band_5": 9,
-   "due_retry": 10,
-   "not_due_retry": 333,
-   "not_due_ttl": 288,
-   "same_property_queued": 1
+   "applies": 637,
+   "not_due_retry": 348,
+   "not_due_ttl": 289
   },
   "source": null,
   "tier": null
  },
- "rows": 1648,
+ "rows": 1655,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 2644588,
+   "bytes": 2659966,
    "file": "000.json",
-   "rows": 1648,
-   "sha256": "b9c1c80b5dcf8b5bda274a34f7180a2d5cdf76be7c2b5ee6635c4e90327e1166"
+   "rows": 1655,
+   "sha256": "f6e8ba088f7ee9ee87b7d811422296d08b95e33a43882daf4c3e37ce1bd32c2e"
   }
  ],
  "signal": "jail_booking",

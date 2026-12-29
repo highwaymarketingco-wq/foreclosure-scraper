@@ -3,7 +3,8 @@
 docs/dirty_deeds_synthesis_2026-09-10.md, item #35: "Land buildability layer:
 per-jurisdiction minimum road frontage table, landlocked flag, subdividability
 (acreage + zoning + frontage + min lot size), cemetery layer, adjacency to
-buyer-registry parcels ... Landlocked is a rank-up flag, not a kill: roughly 1
+buyer-registry parcels ... (As first written; superseded 2026-12-29: landlocked is a caution label only and never changes
+rank, docs/DPA_LEAD_RULES.md setting 19.) Landlocked is a rank-up flag, not a kill: roughly 1
 in 5 supposedly landlocked parcels are not, and landlocked land still resells
 at ~70% of retail in NC because subdivision law is lax ... Every commercial
 land data provider scrubs landlocked parcels out, so they are uncontested.
@@ -23,8 +24,8 @@ buffered envelope around that polygon from NC OneMap's statewide road layer,
 and compute the minimum distance between any parcel-boundary edge and any
 road edge in local meters. A parcel whose boundary sits farther than
 ``_FRONTAGE_THRESHOLD_M`` from every mapped road centerline is a landlocked
-CANDIDATE -- written as a rank-up flag per the synthesis (never a kill; see
-NOTE below), not a certainty.
+CANDIDATE -- written as a "landlocked: unverified" caution (never a kill, never a rank
+change), not a certainty.
 
 Two layers, both live-verified 2026-09-29:
   * Parcels: NC1Map_Parcels FeatureServer/1 (services.nconemap.gov) -- the
@@ -79,8 +80,8 @@ ordinary parcel is not misflagged by ROW-width/setback noise. Per the
 synthesis, roughly 1 in 5 flagged parcels will still turn out to have real
 access (a private easement, an unmapped gravel drive, a recorded right-of-way
 this layer does not carry) -- this is captured in raw['landlocked'] as a
-CANDIDATE flag for ranking UP (uncontested inventory, since every commercial
-land provider scrubs these out), never as a reason to drop a lead.
+CANDIDATE flag shown as the caution "landlocked: unverified" (setting 19): it
+never changes rank and is never a reason to drop a lead.
 
 SC: NOT built. SCDOT's own road server (smpesri.scdot.org/.../SCDOT_Roads)
 publishes exactly one layer, "State_Highways" -- state-maintained highways
@@ -714,7 +715,7 @@ async def enrich_land_buildability(listings: list[Listing], concurrency: int = 6
                 else:
                     landlocked_ok = True
                     if ll and ll.get("candidate"):
-                        li.raw["landlocked"] = ll
+                        li.raw["landlocked"] = {**ll, "caution": "landlocked: unverified"}
                         stats["landlocked_candidate"] += 1
             except Exception:
                 stats["errors"] += 1

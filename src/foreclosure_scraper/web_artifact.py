@@ -2250,7 +2250,12 @@ RAW_KEEP = {
     "outreach": "*",     # owner contact + channels (no drafts: publish_internal)
     # kept on the board, never published (publish_internal.INTERNAL_BLOCKS)
     "heir_research": "*", "pull_refresh": "*", "sc_county_sale": "*",
+    "heir_custody": "*",  # scripts/heir_custody.py, names a person in a jail roster: never published
     "lane_scores": "*",  # two lane scores (lane_scores.py, behind LANE_SCORES)
+    # land and label facts (land_labels.py, burndown R14/R24/R29/R33). person_cautions is
+    # INTERNAL (publish_internal): it is kept on the board and never published.
+    "value_split": "*", "road_access": "*", "county_size": "*", "competition_labels": "*",
+    "code_problems": "*", "deed_out": "*", "person_cautions": "*",
     "parties": "*", "surplus": "*",  # parties.py, internal
     "crm": "*",          # lead status + notes (persisted across runs)
     "grade": "*",     # A-F per-dimension + overall
@@ -2756,6 +2761,7 @@ RAW_KEEP = {
     "gis_attrs_full": "*",            # full GIS attribute snapshot
     "foreclosure_judgment_entered": "*",  # Charleston/SC Public Index: foreclosure judgment entered, Master-in-Equity sale likely ahead
     "situs_address_source": "*",      # situs address provenance
+    "location_fill": "*",             # scripts/location_fill.py: what was filled from where, or why still unknown
     "address_not_property": "*",      # {address, reason, notices}: a court/office address taken from the notice text, removed (enrichment_address_final)
     # enrichment_prior_correction (HANDOFF item 71): audit records of carried data corrected in a run.
     "parcel_withdrawn_fallback_point": "*",  # {parcel_id, reason, point, cleared, raw_removed}: a parcel resolved at a geocoder fallback point, withdrawn
@@ -3358,6 +3364,7 @@ RAW_KEEP = {
     "economic": "*", "wetlands": "*", "housing_market": "*", "market_stats": "*",
     "addr_owner_v2": "*",        # enrichment_address_owner_v2: matched owner of an owner-search fill
     "deficiency_amount": "*",    # enrichment_ocr: the deficiency figure read off a notice
+    "name_check": "*",                  # name_checks: second checks on name-only matches {confirmed, not_confirmed, tried}; no names
     "bankruptcy_petition": "*",  # petition_address (scripts/bankruptcy_petition_sweep.py)
     "rentcast": "*",             # valuation.rentcast (main.run, only with RENTCAST_API_KEY)
     # workflow_engine (operator workflow state, like crm): lost at every publish otherwise

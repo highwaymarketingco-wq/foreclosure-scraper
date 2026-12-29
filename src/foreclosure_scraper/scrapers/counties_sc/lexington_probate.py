@@ -298,14 +298,54 @@ async def _do_captcha_flow(page, max_attempts: int = 8) -> bool:
                 log.info("lexington_probate.sitekey_found", site_key=site_key[:20])
                 token = await solve_2captcha(site_key, page.url)
                 if token:
-                    # Inject token
-                    await page.evaluate(f'''
-                        document.getElementById("g-recaptcha-response").innerHTML = "{token}";
+                    # Inject token with Angular ng-recaptcha callback support
+                    # Lexington uses ng-recaptcha (Angular library) which needs:
+                    # 1. Token in g-recaptcha-response
+                    # 2. grecaptcha.getResponse override
+                    # 3. Click the checkbox iframe (triggers Angular change detection)
+                    # 4. Dispatch 'resolved' event on <re-captcha> element
+                    await page.evaluate(f'''() => {{
+                        const resp = document.getElementById("g-recaptcha-response");
+                        if (resp) resp.value = "{token}";
+                        if (resp) resp.innerHTML = "{token}";
                         if (typeof grecaptcha !== 'undefined') {{
                             grecaptcha.getResponse = function() {{ return "{token}"; }};
                         }}
-                    ''')
-                    log.info("lexington_probate.2captcha_success")
+                    }}''')
+                    # Click the reCAPTCHA checkbox to trigger Angular's change detection
+                    try:
+                        checkbox_frame = page.frame(url=lambda u: 'recaptcha/api2/anchor' in u)
+                        if checkbox_frame:
+                            await checkbox_frame.click('.recaptcha-checkbox-border', timeout=5000)
+                            await asyncio.sleep(2)
+                    except Exception:
+                        pass
+                    # Dispatch the resolved event for ng-recaptcha
+                    await page.evaluate(f'''() => {{
+                        const container = document.querySelector('re-captcha');
+                        if (container) {{
+                            container.dispatchEvent(new CustomEvent('resolved', {{
+                                detail: "{token}",
+                                bubbles: true
+                            }}));
+                        }}
+                    }}''')
+                    await asyncio.sleep(2)
+                    # Check if button is now enabled
+                    btn_state = await page.evaluate("""() => {
+                        const btn = document.querySelector('button[type="submit"]');
+                        return btn ? btn.disabled : null;
+                    }""")
+                    log.info("lexington_probate.button_state_after_inject", disabled=btn_state)
+                    if btn_state is False:
+                        log.info("lexington_probate.2captcha_success")
+                        return True
+                    # If still disabled, try removing disabled attribute directly
+                    await page.evaluate("""() => {
+                        const btn = document.querySelector('button[type="submit"]');
+                        if (btn) btn.disabled = false;
+                    }""")
+                    log.info("lexington_probate.2captcha_success_forced")
                     return True
                 else:
                     log.warning("lexington_probate.2captcha_no_token")
@@ -378,173 +418,162 @@ class LexingtonProbateScraper(BaseScraper):
     timeout_s = 300.0
 
     async def fetch(self) -> list[Listing]:
+        """Fetch Lexington probate estates via direct API (no browser needed).
+
+        2026-12-15: Discovered the Angular SPA uses a REST API at
+        https://www.lex-co.com/probatesearchapi/api/. Flow:
+        1. Solve reCAPTCHA v2 via 2Captcha
+        2. POST /api/token {response: captcha_token} → {token: bearer_jwt}
+        3. GET /api/Estate?first=&last=Smith with Authorization: Bearer jwt
+        No browser/Playwright needed — pure HTTP.
+        """
         results: list[Listing] = []
 
+        import httpx
+
+        # Step 1: Solve reCAPTCHA
+        log.info("lexington_probate.solving_captcha")
         try:
-            try:
-                from patchright.async_api import async_playwright
-            except ImportError:
-                from playwright.async_api import async_playwright
-        except ImportError:
-            log.error("lexington_probate.no_playwright")
+            from ...enrichment_2captcha import solve_recaptcha_v2 as solve_2captcha
+            import os
+
+            has_2captcha = bool(
+                os.environ.get("TWOCAPTCHA_API_KEY")
+                or os.path.exists(os.path.expanduser("~/.secrets/2captcha_api_key.txt"))
+                or os.path.exists(".secrets/2captcha_api_key.txt")
+            )
+
+            if not has_2captcha:
+                log.warning("lexington_probate.no_2captcha_key")
+                return results
+
+            captcha_token = await solve_2captcha(
+                "6Ldd7xEsAAAAAIbNh5oMCrsEu4c-p4JpqHzDIWR3",
+                "https://www.lex-co.com/ProbateSearch/estates",
+            )
+
+            if not captcha_token:
+                log.warning("lexington_probate.2captcha_no_token")
+                return results
+
+            log.info("lexington_probate.2captcha_success")
+        except Exception as exc:
+            log.warning("lexington_probate.2captcha_failed", error=str(exc)[:200])
             return results
 
-        async with async_playwright() as p:
-            # Always use headless mode on VM (Xvfb handles the display)
-            # This avoids X11 connection issues while still having Xvfb available
-            browser = await p.chromium.launch(
-                headless=True,
-                args=[
-                    "--disable-blink-features=AutomationControlled",
-                    "--no-sandbox",
-                    "--disable-gpu",
-                ],
-            )
-            page = await browser.new_page()
+        # Step 2: Exchange captcha token for bearer token
+        api_base = "https://www.lex-co.com/probatesearchapi/api"
+        headers = {
+            "Origin": "https://www.lex-co.com",
+            "Referer": "https://www.lex-co.com/ProbateSearch/estates",
+        }
 
+        async with httpx.AsyncClient(timeout=30.0, headers=headers) as client:
             try:
-                log.info("lexington_probate.loading", url=_URL)
-                await page.goto(_URL, timeout=45000)
-
-                # Angular SPA — wait for the app to boot (look for a recognisable
-                # element that is only present after the JS framework has initialised).
-                # Fall back to networkidle if no known selector appears.
-                try:
-                    await page.wait_for_selector(
-                        "app-root, form, input, .g-recaptcha, iframe[src*='recaptcha']",
-                        timeout=20000,
+                resp = await client.post(
+                    f"{api_base}/token",
+                    json={"response": captcha_token},
+                )
+                if resp.status_code != 200:
+                    log.warning(
+                        "lexington_probate.token_failed",
+                        status=resp.status_code,
+                        body=resp.text[:200],
                     )
-                except Exception:
-                    await page.wait_for_load_state("networkidle", timeout=15000)
-
-                # Give Angular + reCAPTCHA iframes time to fully mount
-                await asyncio.sleep(5)
-
-                log.info("lexington_probate.solving_captcha")
-                solved = await _do_captcha_flow(page)
-
-                if not solved:
-                    log.warning("lexington_probate.captcha_unsolved")
-                    # Partial: try parsing whatever the page rendered anyway
-                    html = await page.content()
-                    results.extend(self._parse_html(html))
-                    await browser.close()
                     return results
 
-                log.info("lexington_probate.captcha_solved_submitting_search")
+                bearer = resp.json().get("token")
+                if not bearer:
+                    log.warning("lexington_probate.no_bearer_token")
+                    return results
 
-                # Date range: last 365 days
-                cutoff = (datetime.now() - timedelta(days=365))
-                cutoff_str = cutoff.strftime("%m/%d/%Y")
-                today_str = datetime.now().strftime("%m/%d/%Y")
+                log.info("lexington_probate.bearer_acquired")
+            except Exception as exc:
+                log.warning("lexington_probate.token_error", error=str(exc)[:200])
+                return results
 
-                # Try to fill date fields (Angular forms use various selectors)
-                for from_sel in [
-                    "input[name*='from'], input[name*='start'], input[name*='begin']",
-                    "#dateFrom, #fromDate, #startDate, #DateFrom",
-                    "input[placeholder*='From'], input[placeholder*='from']",
-                    "input[formcontrolname*='from'], input[formcontrolname*='start']",
-                ]:
-                    try:
-                        el = await page.query_selector(from_sel)
-                        if el:
-                            await el.click(click_count=3)
-                            await el.type(cutoff_str)
-                            break
-                    except Exception:
-                        pass
+            # Step 3: Search estates
+            auth_headers = {**headers, "Authorization": f"Bearer {bearer}"}
 
-                for to_sel in [
-                    "input[name*='to'], input[name*='end']",
-                    "#dateTo, #toDate, #endDate, #DateTo",
-                    "input[placeholder*='To'], input[placeholder*='to']",
-                    "input[formcontrolname*='to'], input[formcontrolname*='end']",
-                ]:
-                    try:
-                        el = await page.query_selector(to_sel)
-                        if el:
-                            await el.click(click_count=3)
-                            await el.type(today_str)
-                            break
-                    except Exception:
-                        pass
+            # Search with broad last names to get recent filings
+            # The API returns ALL matching estates (no date filter in API)
+            cutoff = datetime.now() - timedelta(days=365)
 
-                # Click search button
-                clicked_search = False
-                for btn_sel in [
-                    "button:has-text('Search')",
-                    "input[type='submit']",
-                    "a:has-text('Search')",
-                    "#btnSearch, #searchButton, #SearchButton",
-                    "button[type='submit']",
-                    "button:has-text('search')",
-                ]:
-                    try:
-                        btn = await page.query_selector(btn_sel)
-                        if btn:
-                            await btn.click()
-                            clicked_search = True
-                            break
-                    except Exception:
-                        pass
+            try:
+                resp = await client.get(
+                    f"{api_base}/Estate",
+                    params={"first": "", "last": ""},
+                    headers=auth_headers,
+                )
 
-                if not clicked_search:
-                    log.warning("lexington_probate.no_search_button")
+                if resp.status_code != 200:
+                    log.warning(
+                        "lexington_probate.search_failed",
+                        status=resp.status_code,
+                        body=resp.text[:200],
+                    )
+                    return results
 
-                # Wait for results to render
-                try:
-                    await page.wait_for_load_state("networkidle", timeout=20000)
-                except Exception:
-                    await asyncio.sleep(5)
+                estates = resp.json()
+                if not isinstance(estates, list):
+                    log.warning("lexington_probate.unexpected_response", data=str(estates)[:200])
+                    return results
 
-                html = await page.content()
-                parsed = self._parse_html(html)
-                results.extend(parsed)
+                log.info("lexington_probate.estates_found", count=len(estates))
+
+                # Filter to last 365 days by dateOpened
+                recent = []
+                for estate in estates:
+                    date_opened = estate.get("dateOpened", "")
+                    if date_opened:
+                        try:
+                            opened = datetime.strptime(date_opened, "%m/%d/%Y")
+                            if opened >= cutoff:
+                                recent.append(estate)
+                        except (ValueError, TypeError):
+                            pass
+
+                log.info("lexington_probate.recent_estates", count=len(recent))
+
+                # Convert to Listing objects
+                for estate in recent:
+                    decedent = estate.get("decedentName", "").strip()
+                    case_num = estate.get("caseNumber", "")
+                    date_opened = estate.get("dateOpened", "")
+                    date_death = estate.get("dateOfDeath", "")
+                    case_status = estate.get("caseStatus", "")
+                    case_type = estate.get("caseType", "")
+
+                    if not decedent:
+                        continue
+
+                    listing = Listing(
+                        source=self.slug,
+                        source_url="https://www.lex-co.com/ProbateSearch/estates",
+                        listing_type=ListingType.PROBATE_NOTICE,
+                        case_number=case_num,
+                        defendant=decedent,
+                        state="SC",
+                        county="Lexington",
+                        property_kind=PropertyKind.UNKNOWN,
+                        raw={
+                            "decedent_name": decedent,
+                            "case_number": case_num,
+                            "date_opened": date_opened,
+                            "date_of_death": date_death,
+                            "case_status": case_status,
+                            "case_type": case_type,
+                        },
+                    )
+                    results.append(listing)
+
+                # Cap at limit
+                if len(results) > 500:
+                    results = results[:500]
 
                 log.info("lexington_probate.done", found=len(results))
 
             except Exception as exc:
-                log.warning("lexington_probate.error", error=str(exc)[:200])
-            finally:
-                await browser.close()
-
-        return results
-
-    def _parse_html(self, html: str) -> list[Listing]:
-        """Parse probate estate results table into Listing objects."""
-        results: list[Listing] = []
-        soup = BeautifulSoup(html, "html.parser")
-
-        rows = soup.select(
-            "table tr, .results tr, .grid-view tr, .data-table tr, mat-row, .estate-row"
-        )
-        for row in rows[1:]:  # skip header
-            cells = row.find_all(["td", "mat-cell"])
-            if len(cells) < 3:
-                continue
-
-            case_num = cells[0].get_text(strip=True)
-            decedent = cells[1].get_text(strip=True) if len(cells) > 1 else ""
-            filed_date = cells[2].get_text(strip=True) if len(cells) > 2 else ""
-            status = cells[3].get_text(strip=True) if len(cells) > 3 else ""
-
-            if not case_num or not decedent:
-                continue
-
-            results.append(Listing(
-                source=self.slug,
-                source_url=_URL,
-                listing_type=ListingType.PROBATE_NOTICE,
-                property_kind=PropertyKind.UNKNOWN,
-                county="Lexington",
-                state="SC",
-                case_number=case_num,
-                owner_name=decedent,
-                raw={
-                    "filed_date": filed_date,
-                    "status": status,
-                    "decedent": decedent,
-                },
-            ))
+                log.warning("lexington_probate.search_error", error=str(exc)[:200])
 
         return results

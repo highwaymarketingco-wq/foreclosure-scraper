@@ -2,6 +2,7 @@ counties_nc.albemarle_observer_tax_lists
 counties_nc.buncombe_delinquent_tax
 counties_nc.buncombe_tax
 counties_nc.cleveland_tax
+counties_nc.cleveland_wildfire_tax
 counties_nc.cumberland_delinquent_tax
 counties_nc.henderson_tax
 counties_nc.iredell_delinquent_tax
@@ -14,6 +15,10 @@ counties_nc.nc_ptscloud_delinquent_tax
 counties_nc.nc_tax_lien_ads
 counties_nc.rowan_delinquent_tax
 counties_nc.rutherford_tax
+counties_nc.rutherford_wildfire_tax
+counties_nc.burke_wildfire_tax
+counties_nc.nc_avalon_tax
+counties_nc.polk_tax
 counties_nc.stokes_delinquent_tax
 counties_nc.transylvania_delinquent_tax
 counties_nc.mcdowell_probate

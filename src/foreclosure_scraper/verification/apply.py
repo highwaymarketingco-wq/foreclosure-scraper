@@ -148,6 +148,14 @@ def apply_verification(listings: Iterable, directory: Optional[Path] = None,
                         found[sig] = rec
                 raw = li.raw if isinstance(getattr(li, "raw", None), dict) else None
                 had = records_of(raw) if raw is not None else []
+                # a county-list check (scripts/sc_tax_list_check.py, no ledger entry) newer than
+                # the ledger's verdict stays on the row
+                for r in had:
+                    led_rec = found.get(r.get("signal"))
+                    if led_rec is not None and str(r.get("verifier") or "").startswith("tax_list_") \
+                            and r.get("verdict") != "unconfirmed" \
+                            and str(r.get("checked_at") or "") > str(led_rec.get("checked_at") or ""):
+                        del found[r.get("signal")]
                 other = [r for r in had if r.get("signal") not in found and not answers_row(li, r, meta)]
                 if other:                               # a stored verdict of another comp set
                     counts["dropped_other_comp_set"] = counts.get("dropped_other_comp_set", 0) + len(other)
