@@ -8,12 +8,12 @@
   "unconfirmed": 1457,
   "wall": 0
  },
- "generated_at": "2026-12-29T23:00:57Z",
+ "generated_at": "2026-12-29T23:16:27Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-29T23:00:57Z",
+  "at": "2026-12-29T23:16:27Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
@@ -22,18 +22,25 @@
   "requests": {
    "errors": {},
    "requests": {
-    "gis.buncombecounty.org": 3,
+    "gis.buncombecounty.org": 4,
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
     "laurenscountygis.org": 4,
-    "roster:pickens-so-sc.zuercherportal.com": 1
+    "registerofdeeds.buncombenc.gov": 4,
+    "roster:guilfordcountysheriff.policetocitizen.com": 1,
+    "roster:tepsweb.cityofgastonia.com": 1
    }
   },
-  "result": {},
-  "seconds": 51,
+  "result": {
+   "checked": 2,
+   "unconfirmed": 2
+  },
+  "seconds": 59,
   "selection": {
    "applies": 2726,
-   "not_due_retry": 1202,
+   "band_5": 2,
+   "due_retry": 2,
+   "not_due_retry": 1200,
    "not_due_ttl": 1524
   },
   "source": null,
@@ -45,10 +52,10 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 4018374,
+   "bytes": 4018678,
    "file": "000.json",
    "rows": 2984,
-   "sha256": "ad5e7b5c874544c123821be1e6a5b922e4c720843b07c21bf46b85e172a1764c"
+   "sha256": "e3b9e7ff01cea202f133a353031723a22d3ecd4c325b35185560a922e5f78b94"
   }
  ],
  "signal": "probate_heir",

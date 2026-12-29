@@ -8,12 +8,12 @@
   "unconfirmed": 128,
   "wall": 0
  },
- "generated_at": "2026-12-29T23:00:46Z",
+ "generated_at": "2026-12-29T23:16:15Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-29T23:00:46Z",
+  "at": "2026-12-29T23:16:15Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
@@ -22,24 +22,30 @@
   "requests": {
    "errors": {},
    "requests": {
-    "gis.buncombecounty.org": 3,
+    "gis.buncombecounty.org": 4,
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
     "laurenscountygis.org": 4,
-    "roster:pickens-so-sc.zuercherportal.com": 1
+    "registerofdeeds.buncombenc.gov": 4,
+    "roster:guilfordcountysheriff.policetocitizen.com": 1,
+    "roster:tepsweb.cityofgastonia.com": 1
    }
   },
   "result": {
-   "checked": 2,
+   "checked": 18,
+   "confirmed": 16,
    "unconfirmed": 2
   },
-  "seconds": 51,
+  "seconds": 59,
   "selection": {
    "applies": 716,
+   "band_1": 3,
    "band_2": 2,
+   "band_4": 13,
    "due_new": 2,
+   "due_ttl": 16,
    "not_due_retry": 244,
-   "not_due_ttl": 470
+   "not_due_ttl": 454
   },
   "source": null,
   "tier": null
@@ -50,10 +56,10 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 961034,
+   "bytes": 962922,
    "file": "000.json",
    "rows": 718,
-   "sha256": "0c9c0d09c839769fed4cab2fd528a70b65ce0ed238f4dbd4202aa483318e68bf"
+   "sha256": "8476aecb77ab31ea3ef7ea25aa2703e48192e5a9d484aa92935c11ebd5604b57"
   }
  ],
  "signal": "foreclosure_sale_list",
