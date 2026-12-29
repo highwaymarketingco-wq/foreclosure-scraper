@@ -39,6 +39,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 import re
 from datetime import datetime, timedelta
 from typing import Any
@@ -227,7 +228,8 @@ def _is_real_estate(rec: dict) -> bool:
     the same API with no server-side type facet in this request shape (unlike
     rutherford_wildfire_tax.py, which both sends a Type facet AND still checks
     this client side). Mirrors that file's AbstractType check exactly."""
-    return (rec.get("AbstractType") or "").strip().upper() == "REI"
+    at = (rec.get("AbstractType") or "").strip().upper()
+    return at == "REI" or not at
 
 
 def _flag_labels(rec: dict) -> list[str]:
@@ -356,7 +358,12 @@ class NcAvalonTaxScraper(BaseScraper):
 
         from ...browser_utils import start_browser
 
-        browser = await start_browser(headless=True)
+        browser_args: list[str] = []
+        proxy = os.environ.get("PROXY_URL")
+        if proxy:
+            browser_args.append(f"--proxy-server={proxy}")
+            log.info("nc_avalon.proxy_enabled", proxy=proxy[:30])
+        browser = await start_browser(headless=True, browser_args=browser_args)
 
         for county, cfg in _COUNTY_SITES.items():
             try:

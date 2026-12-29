@@ -1040,10 +1040,19 @@ _SEARCH_JS = r"""
         toElValue: toEl ? toEl.value : null,
         docTypesValue: docTypesEl ? docTypesEl.value : null,
         searchBtnDisabled: searchBtn.disabled,
-        gridExists: !!doc.getElementById('gridTrad'),
+        gridTradExists: !!doc.getElementById('gridTrad'),
+        tradGridContainerExists: !!doc.getElementById('trad_grid_container'),
     };
     
     searchBtn.click();
+    
+    // Also try to trigger via DevExpress client-side validation
+    // Some DevExpress forms require this
+    try {
+        if (typeof ASPxClientUtils !== 'undefined' && searchBtn.onclick) {
+            searchBtn.onclick();
+        }
+    } catch(e) {}
 
     // Field name -> column index, read live from `#gridTrad`'s own header
     // row (`Cell_<Field>_Header` CSS classes, a vendor-provided marker --
@@ -1053,42 +1062,64 @@ _SEARCH_JS = r"""
     // Jasper's fixed positions in that case, same as if no header_map were
     // passed at all.
     function readHeaderMap() {
-        const grid = doc.getElementById('gridTrad');
+        // Support both old DevExpress (#gridTrad) and new CCS (#trad_grid_container) versions
+        const grid = doc.getElementById('gridTrad') || doc.getElementById('trad_grid_container');
         if (!grid) return {};
         const map = {};
+        // DevExpress style headers
         Array.from(grid.querySelectorAll('td[class*="_Header"]')).forEach(td => {
             const m = Array.from(td.classList)
                 .map(c => c.match(/^Cell_(\w+)_Header$/))
                 .find(Boolean);
             if (m) map[m[1]] = td.cellIndex;
         });
+        // New CCS style headers (th elements)
+        if (Object.keys(map).length === 0) {
+            Array.from(grid.querySelectorAll('th')).forEach((th, idx) => {
+                const text = th.textContent.trim().replace(/\s+/g, '');
+                if (text) map[text] = idx;
+            });
+        }
         return map;
     }
 
     function readState() {
-        const grid = doc.getElementById('gridTrad');
+        // Support both old DevExpress (#gridTrad) and new CCS (#trad_grid_container) versions
+        const grid = doc.getElementById('gridTrad') || doc.getElementById('trad_grid_container');
         if (!grid) return null;
-        const rows = Array.from(grid.querySelectorAll('tr'))
+        
+        // Try DevExpress row selector first
+        let rows = Array.from(grid.querySelectorAll('tr'))
             .filter(tr => tr.id && tr.id.includes('DXDataRow'))
-            // `tr.cells` (the native HTMLTableRowElement property -- direct
-            // <td>/<th> children ONLY), NOT `tr.querySelectorAll('td')` --
-            // live-confirmed 2026-10-14 (Harnett, see module docstring)
-            // that this county's own combined-party cell nests a SECOND,
-            // hidden inner table inside that one <td> (its own role-alone/
-            // name-alone sub-cells), so a recursive querySelectorAll
-            // flattened those 2 extra sub-cells into the array and desynced
-            // every column index from Party2 onward (the real outer
-            // Cell_Party2 td, confirmed live at cellIndex=11, read back as
-            // array index 13). `tr.cells` is a no-op change for every
-            // other county re-verified this pass (Jasper/Iredell/Craven/
-            // Greene/Randolph/Stokes), none of which nest tables this way.
             .map(tr => Array.from(tr.cells).map(td => td.innerText.trim()));
+        
+        // If no DevExpress rows, try new CCS format (data rows in tbody, or rows with data-* attributes)
+        if (rows.length === 0) {
+            rows = Array.from(grid.querySelectorAll('tbody tr, tr.data_row, tr[data-primkey]'))
+                .filter(tr => tr.cells && tr.cells.length > 2)  // Filter out header/empty rows
+                .map(tr => Array.from(tr.cells).map(td => td.innerText.trim()));
+        }
+        
+        // If still no rows, try any tr with more than 3 cells (skip headers)
+        if (rows.length === 0) {
+            const allRows = Array.from(grid.querySelectorAll('tr'));
+            rows = allRows.slice(1)  // Skip header row
+                .filter(tr => tr.cells && tr.cells.length > 3)
+                .map(tr => Array.from(tr.cells).map(td => td.innerText.trim()));
+        }
+        
+        // Check for "no results" message
+        const noResults = grid.textContent.includes('No records found') || 
+                         grid.textContent.includes('0 records') ||
+                         doc.querySelector('.no_results, .empty_results');
+        
         const totalRec = doc.getElementById('total_records');
         const totalDoc = doc.getElementById('total_documents');
         return {
             rows,
             total_records: totalRec ? totalRec.textContent.trim() : null,
             total_documents: totalDoc ? totalDoc.textContent.trim() : null,
+            no_results: noResults
         };
     }
 
@@ -1195,7 +1226,8 @@ async def discover_recent_distress_via_browser(
     earliest = today - timedelta(days=max(1, days_back))
     result = await _search_via_tab(tab, earliest, today, ",".join(doc_codes), max_pages)
     if result.get("error"):
-        log.warning("ccs_devexpress.search_failed", county=county, error=result["error"])
+        log.warning("ccs_devexpress.search_failed", county=county, error=result["error"],
+                   debug=result.get("debug"))
         return []
     header_map = result.get("header_map") or None
     docs = collapse_rows_to_docs(result.get("rows") or [], state, county, header_map)

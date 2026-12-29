@@ -25,7 +25,9 @@ The 2Captcha key is read from TWOCAPTCHA_API_KEY or .secrets/2captcha_api_key.tx
 from __future__ import annotations
 
 import asyncio
+import html as _html
 import re
+import time
 from datetime import datetime, timezone
 from typing import Optional
 
@@ -48,7 +50,7 @@ _DISTRESS_MARKERS = ("dissol", "revok", "forfeit", "admin", "cancel", "withdraw"
 
 def norm_core(name: str) -> str:
     """Upper-case, punctuation-free, suffix-free comparison key."""
-    s = (name or "").upper().replace("&", " AND ").replace("'", "").replace("\u2019", "")
+    s = clean_name(name).upper().replace("&", " AND ").replace("'", "").replace("\u2019", "")
     s = re.sub(r"[^A-Z0-9 ]", " ", s)
     s = re.sub(r"\bL L C\b", "LLC", s)
     toks = s.split()
@@ -57,8 +59,53 @@ def norm_core(name: str) -> str:
     return " ".join(toks)
 
 
+class RateLimited(RuntimeError):
+    """The site said 'maximum number of searches within a minute'. The token is
+    still good: wait, then repeat the SAME search. Never re-solve for this."""
+
+
+class TruncatedPage(RuntimeError):
+    """A results table that never closed (cut-off body). Not an answer."""
+
+
+_RATE_LIMIT_RE = re.compile(r"maximum number of searches", re.I)
+
+
+def is_rate_limited(page: str) -> bool:
+    return bool(_RATE_LIMIT_RE.search(page or ""))
+
+
+_TOTAL_RE = re.compile(r"Displaying\s+([\d,]+)\s+out of\s+([\d,]+)\s+records", re.I)
+_PAGE_RE = re.compile(r'href="[^"]*/Entity/Search\?page=(\d+)"', re.I)
+
+
+def parse_total(page: str) -> Optional[tuple[int, int]]:
+    """(displayed, total) from 'Displaying 60 out of 170 records', else None.
+    The site caps what it will page through, so displayed < total means the
+    result list is truncated and an unmatched name is NOT proof of absence."""
+    m = _TOTAL_RE.search(page or "")
+    if not m:
+        return None
+    return int(m.group(1).replace(",", "")), int(m.group(2).replace(",", ""))
+
+
+def parse_pages(page: str) -> list[int]:
+    """Page numbers linked from the pager (page 1 is the page itself)."""
+    return sorted({int(n) for n in _PAGE_RE.findall(page or "") if int(n) > 1})
+
+
+def clean_name(name: str) -> str:
+    """Board names carry HTML artifacts (``<br>``, ``&#39;``, ``&amp;``) that make
+    the site answer HTTP 500. Unescape entities, turn <br> into a space, drop tags."""
+    s = re.sub(r"<\s*br\s*/?>", " ", name or "", flags=re.I)
+    s = _html.unescape(s)
+    s = re.sub(r"<[^>]*>", " ", s)
+    return re.sub(r"\s+", " ", s).strip()
+
+
 def search_term(name: str) -> str:
     """What we type into the box: name minus trailing entity suffix and commas."""
+    name = clean_name(name)
     s = re.sub(r"\bL\.L\.C\.?", "LLC", name or "", flags=re.I)
     s = re.sub(r"[,.]", " ", s)
     toks = s.split()
@@ -78,6 +125,9 @@ def parse_results(html: str) -> Optional[list[dict]]:
     tree = HTMLParser(html)
     table = tree.css_first("table#EntitySearchResultsTable")
     if table is not None:
+        # a body cut off before the table closed is a truncated lookup, not an answer
+        if "</table>" not in html.lower().split("entitysearchresultstable", 1)[1]:
+            return None
         out = []
         for tr in table.css("tbody tr"):
             tds = tr.css("td")
@@ -94,6 +144,8 @@ def parse_results(html: str) -> Optional[list[dict]]:
                 "url": (BASE + href) if href.startswith("/") else href,
                 "former_name": "Former" in tds[0].text(),
             })
+        if not out:  # a table shell with no data rows is not "no results"
+            return None
         return out
     # Verified live 2026-12-19: an empty search returns a 7.5 KB page with no
     # results table, a "This name is available" banner and a "No Results" block.
@@ -132,8 +184,15 @@ def pick_match(name: str, rows: list[dict]) -> tuple[Optional[dict], str]:
 class SCSOSHttp:
     """One HTTP session + one reusable CAPTCHA token."""
 
-    def __init__(self, solver=None, max_solves: int = 5):
+    def __init__(self, solver=None, max_solves: int = 5, pace_s: float = 5.0,
+                 rate_backoff_s: float = 65.0, max_rate_waits: int = 3, sleep=None):
         self._solver = solver
+        self.pace_s = pace_s
+        self.rate_backoff_s = rate_backoff_s
+        self.max_rate_waits = max_rate_waits
+        self._sleep = sleep or asyncio.sleep
+        self._last_post = 0.0
+        self.rate_waits = 0
         self._client: Optional[httpx.AsyncClient] = None
         self._token: Optional[str] = None
         self.solves = 0
@@ -180,21 +239,77 @@ class SCSOSHttp:
         return r.text
 
     async def search(self, term: str, search_type: int = 1) -> list[dict]:
-        """Raw result rows for ``term``. Raises if no verifiable answer."""
+        """Raw result rows of page 1 for ``term``. Raises if no verifiable answer."""
+        return parse_results(await self._search_html(term, search_type))
+
+    async def _search_html(self, term: str, search_type: int = 1) -> str:
+        """HTML of a verified answer page (results table or explicit No Results)."""
         if self._client is None:
             raise RuntimeError("use 'async with SCSOSHttp()'")
-        for attempt in range(2):
+        resolves = 0
+        rate_waits = 0
+        while True:
             if self._token is None:
                 await self._new_session()
                 self._token = await self._solve()
+            # polite pacing between POSTs (the site allows roughly 14/min; stay near 10)
+            gap = self.pace_s - (time.monotonic() - self._last_post)
+            if gap > 0:
+                await self._sleep(gap)
+            self._last_post = time.monotonic()
             html = await self._post(term, search_type)
+            if is_rate_limited(html):
+                # back off and repeat the same search on the SAME token; no solve
+                rate_waits += 1
+                self.rate_waits += 1
+                log.warning("sc_sos_http.rate_limited", waits=rate_waits, bytes=len(html))
+                if rate_waits > self.max_rate_waits:
+                    raise RateLimited(f"still rate limited after {self.max_rate_waits} waits")
+                await self._sleep(self.rate_backoff_s * rate_waits)
+                continue
             rows = parse_results(html)
             if rows is not None:
-                return rows
-            log.info("sc_sos_http.token_rejected_or_unexpected", attempt=attempt,
+                return html
+            log.info("sc_sos_http.token_rejected_or_unexpected", resolves=resolves,
                      bytes=len(html))
-            self._token = None  # force fresh session + token
-        raise RuntimeError("no results table or empty marker after re-solve")
+            if resolves >= 1:
+                raise RuntimeError("no results table or empty marker after one re-solve")
+            resolves += 1
+            self._token = None  # force fresh session + token (once per search)
+
+    async def _get_page(self, n: int) -> list[dict]:
+        waits = 0
+        while True:
+            gap = self.pace_s - (time.monotonic() - self._last_post)
+            if gap > 0:
+                await self._sleep(gap)
+            self._last_post = time.monotonic()
+            r = await self._client.get(SEARCH_URL, params={"page": n})
+            if r.status_code != 200:
+                raise RuntimeError(f"results page {n} HTTP {r.status_code}")
+            if is_rate_limited(r.text):
+                waits += 1
+                self.rate_waits += 1
+                if waits > self.max_rate_waits:
+                    raise RateLimited("rate limited on results page")
+                await self._sleep(self.rate_backoff_s * waits)
+                continue
+            rows = parse_results(r.text)
+            if rows is None:
+                raise TruncatedPage(f"results page {n} not parseable ({len(r.text)}B)")
+            return rows
+
+    async def search_full(self, term: str, search_type: int = 1) -> tuple[list[dict], bool, Optional[int]]:
+        """All rows the site will page through for ``term``.
+        Returns (rows, truncated, total_found). truncated is True when the site
+        reports more matches than it displays (or a page could not be read)."""
+        html = await self._search_html(term, search_type)
+        rows = parse_results(html)
+        tot = parse_total(html)
+        for n in parse_pages(html):
+            rows = rows + await self._get_page(n)
+        truncated = bool(tot and tot[1] > len(rows))
+        return rows, truncated, (tot[1] if tot else None)
 
     async def lookup(self, entity_name: str) -> dict:  # noqa: C901
         """Status record for one entity name, shaped like sc_sos_entity.py's
@@ -205,10 +320,19 @@ class SCSOSHttp:
         if len(term) < 3:
             return {"name": entity_name, "found": False, "error": "name too short",
                     "checked_at": now}
-        rows = await self.search(term, 1)
+        rows, truncated, total = await self.search_full(term, 1)
         row, quality = pick_match(entity_name, rows)
+        if row is None and truncated:
+            # contains-search overflowed the site's cap: narrow to names that BEGIN with
+            # the term before concluding anything
+            rows, truncated, total = await self.search_full(term, 2)
+            row, quality = pick_match(entity_name, rows)
+            if row is None and truncated:
+                raise TruncatedPage(
+                    f"{total} matches for {term!r}, only {len(rows)} readable; no exact match")
         rec = {"name": entity_name, "search_term": term, "n_candidates": len(rows),
-               "match_quality": quality, "checked_at": now, "method": "http_2captcha"}
+               "match_quality": quality, "checked_at": now, "method": "http_2captcha",
+               "total_found": total}
         if row is None:
             rec.update(found=False, status=None, distress=False, url=SEARCH_URL,
                        candidates=[r["name"] for r in rows[:5]])

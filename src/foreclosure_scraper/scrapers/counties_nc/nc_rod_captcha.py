@@ -1180,11 +1180,46 @@ class NcRodCaptchaScraper(BaseScraper):
     async def fetch(self) -> list[Listing]:
         results: list[Listing] = []
 
+        # 2026-12-15: Use patchright (stealth Playwright) for CCS counties.
+        # Cloudflare managed challenge on ExecuteSearch requires stealth mode
+        # to auto-solve. Regular Playwright gets detected and the challenge
+        # never resolves. Fall back to regular Playwright if patchright missing.
         try:
-            from playwright.async_api import async_playwright
+            from patchright.async_api import async_playwright
+            _using_patchright = True
         except ImportError:
-            log.error("nc_rod_captcha.no_playwright")
-            return results
+            try:
+                from playwright.async_api import async_playwright
+            except ImportError:
+                log.error("nc_rod_captcha.no_playwright")
+                return results
+            _using_patchright = False
+
+        # Load residential proxy for CCS counties (bypass CF WAF on AJAX)
+        # 2026-12-15: Must use _country-us suffix for US residential IPs
+        import os as _os
+        proxy_url = None
+        for proxy_path in [
+            _os.path.expanduser("~/.secrets/dataimpulse_proxy.txt"),
+            ".secrets/dataimpulse_proxy.txt",
+            "/home/opc/foreclosure-scraper/.secrets/dataimpulse_proxy.txt",
+        ]:
+            if _os.path.exists(proxy_path):
+                with open(proxy_path) as f:
+                    proxy_url = f.read().strip()
+                    if proxy_url:
+                        # Ensure http:// prefix for urlparse
+                        if not proxy_url.startswith("http://") and not proxy_url.startswith("https://"):
+                            proxy_url = "http://" + proxy_url
+                        log.info("nc_rod_captcha.proxy_loaded", path=proxy_path)
+                        break
+        
+        # CCS counties that need residential proxy for CF WAF bypass
+        # 2026-12-15: FIXED - US residential proxy + CF pre-solve on ExecuteSearch GET
+        # The key discovery: CF challenges the ExecuteSearch POST endpoint specifically.
+        # Solution: navigate browser to ExecuteSearch as GET first, browser auto-solves
+        # the CF managed challenge, then the AJAX POST works with the cf_clearance cookie.
+        _CCS_PROXY_COUNTIES = {"craven", "greene", "harnett", "randolph", "stokes", "iredell"}
 
         async with async_playwright() as p:
             # headless=False: confirmed live 2026-10-12 -- the Courthouse
@@ -1196,17 +1231,48 @@ class NcRodCaptchaScraper(BaseScraper):
             # (DISPLAY=:99 / Xvfb on the VM, same as Polk/Avalon/Morganton).
             browser = await p.chromium.launch(
                 headless=False,
-                args=["--no-sandbox", "--disable-gpu"],
+                args=[
+                    "--no-sandbox",
+                    "--disable-gpu",
+                    "--disable-blink-features=AutomationControlled",
+                ],
             )
+            
+            # Create a proxied browser context for CCS counties
+            proxied_context = None
+            if proxy_url:
+                try:
+                    # Parse proxy URL: http://user:pass@host:port
+                    from urllib.parse import urlparse
+                    parsed = urlparse(proxy_url)
+                    proxy_config = {
+                        "server": f"{parsed.scheme}://{parsed.hostname}:{parsed.port}"
+                    }
+                    if parsed.username:
+                        proxy_config["username"] = parsed.username
+                    if parsed.password:
+                        proxy_config["password"] = parsed.password
+                    
+                    proxied_context = await browser.new_context(
+                        proxy=proxy_config
+                    )
+                    log.info("nc_rod_captcha.proxied_context_created", server=proxy_config["server"])
+                except Exception as proxy_exc:
+                    log.warning("nc_rod_captcha.proxy_context_failed", error=str(proxy_exc)[:100])
 
-            import os as _os
             _only = {c.strip().lower() for c in _os.environ.get("NC_ROD_ONLY", "").split(",") if c.strip()}
             for county, cfg in _COUNTY_SITES.items():
                 if _only and county.lower() not in _only:
                     continue
                 page = None
                 try:
-                    page = await browser.new_page()
+                    # Use proxied context for CCS counties, regular browser for others
+                    use_proxy = county.lower() in _CCS_PROXY_COUNTIES and proxied_context is not None
+                    if use_proxy:
+                        page = await proxied_context.new_page()
+                        log.info("nc_rod_captcha.using_proxy", county=county)
+                    else:
+                        page = await browser.new_page()
                     entry_url = cfg["url"]
                     log.info("nc_rod_captcha.fetching", county=county)
 
@@ -1275,46 +1341,106 @@ class NcRodCaptchaScraper(BaseScraper):
                                     token = await solve_2captcha(site_key, current_url)
                                     
                                     if token:
-                                        # Inject token into page
-                                        await page.evaluate(f'''
-                                            document.getElementById("g-recaptcha-response").innerHTML = "{token}";
+                                        # Inject token and trigger callback
+                                        # Different sites use different callback mechanisms:
+                                        # - CCS DevExpress: onCaptchaCompleted()
+                                        # - Tyler Self-Service (Wake): data-callback attribute on widget
+                                        callback_result = await page.evaluate(f'''() => {{
+                                            // Set the response in the hidden textarea
+                                            const responseEl = document.getElementById("g-recaptcha-response");
+                                            if (responseEl) responseEl.innerHTML = "{token}";
+                                            
+                                            // Override grecaptcha.getResponse
                                             if (typeof grecaptcha !== 'undefined') {{
                                                 grecaptcha.getResponse = function() {{ return "{token}"; }};
                                             }}
-                                        ''')
-                                        # CCS DevExpress sites (Craven/Greene/Harnett/
-                                        # Randolph/Stokes) validate server-side: the widget's
-                                        # data-callback (onCaptchaCompleted) POSTs the token to
-                                        # /<Site>/Home/ValidateCaptcha and only then hides the
-                                        # modal. Merely setting g-recaptcha-response never
-                                        # cleared it (every search -> search_timeout, found=0).
+                                            
+                                            // Find the callback from the widget's data-callback attribute
+                                            const widget = document.querySelector('[data-sitekey]');
+                                            const callbackName = widget?.getAttribute('data-callback');
+                                            
+                                            // Try calling the callback
+                                            if (callbackName && typeof window[callbackName] === 'function') {{
+                                                window[callbackName]("{token}");
+                                                return "data-callback:" + callbackName;
+                                            }}
+                                            
+                                            // Fallback: CCS DevExpress uses onCaptchaCompleted
+                                            if (typeof onCaptchaCompleted === 'function') {{
+                                                onCaptchaCompleted("{token}");
+                                                return "onCaptchaCompleted";
+                                            }}
+                                            
+                                            // Fallback: other common callback names
+                                            if (typeof verifyCallback === 'function') {{
+                                                verifyCallback("{token}");
+                                                return "verifyCallback";
+                                            }}
+                                            
+                                            return "no_callback_found";
+                                        }}''')
+                                        log.info("nc_rod_captcha.callback_triggered", county=county, result=callback_result)
+                                        
+                                        # Wait for either:
+                                        # 1. Modal to hide (CCS pattern)
+                                        # 2. Submit button to become enabled (Tyler pattern)
+                                        # 3. LRSearch iframe to appear (CCS pattern)
                                         modal_hidden = False
+                                        button_enabled = False
                                         try:
-                                            await page.evaluate(
-                                                "(t) => { if (typeof onCaptchaCompleted === 'function') onCaptchaCompleted(t); }",
-                                                token)
-                                            # Wait for modal to hide OR for LRSearch iframe to appear
                                             for _ in range(30):  # 30 seconds max
                                                 await page.wait_for_timeout(1000)
-                                                modal_state = await page.evaluate("""() => {
+                                                state = await page.evaluate("""() => {
+                                                    // Check CCS modal state
                                                     const modal = document.getElementById('captchaModal');
-                                                    if (!modal) return 'gone';
-                                                    if (modal.style.display === 'none' || modal.classList.contains('hidden')) return 'hidden';
-                                                    if (modal.offsetWidth === 0 && modal.offsetHeight === 0) return 'collapsed';
-                                                    // Check if LRSearch iframe exists and is visible
+                                                    if (modal) {
+                                                        if (modal.style.display === 'none' || modal.classList.contains('hidden')) return 'modal_hidden';
+                                                        if (modal.offsetWidth === 0 && modal.offsetHeight === 0) return 'modal_collapsed';
+                                                    } else {
+                                                        // No modal means it's gone
+                                                    }
+                                                    
+                                                    // Check if LRSearch iframe exists and is visible (CCS)
                                                     const ifr = document.getElementById('subapp_LRSearch_0');
                                                     if (ifr && ifr.offsetWidth > 0) return 'app_loaded';
-                                                    return 'visible';
+                                                    
+                                                    // Check Tyler submit button state
+                                                    const btn = document.getElementById('submitDisclaimerAccept');
+                                                    if (btn && !btn.disabled) return 'button_enabled';
+                                                    
+                                                    // Check for any enabled submit button
+                                                    const anySubmit = document.querySelector('button[type="submit"]:not([disabled]), input[type="submit"]:not([disabled])');
+                                                    if (anySubmit) return 'submit_enabled';
+                                                    
+                                                    return 'waiting';
                                                 }""")
-                                                if modal_state in ('gone', 'hidden', 'collapsed', 'app_loaded'):
+                                                
+                                                if state in ('modal_hidden', 'modal_collapsed', 'app_loaded'):
                                                     modal_hidden = True
-                                                    log.info("nc_rod_captcha.modal_cleared", county=county, state=modal_state)
+                                                    log.info("nc_rod_captcha.modal_cleared", county=county, state=state)
                                                     break
-                                            if not modal_hidden:
+                                                elif state in ('button_enabled', 'submit_enabled'):
+                                                    button_enabled = True
+                                                    log.info("nc_rod_captcha.button_enabled", county=county, state=state)
+                                                    break
+                                            
+                                            # If Tyler button is now enabled, click it
+                                            if button_enabled:
+                                                try:
+                                                    btn = page.locator("#submitDisclaimerAccept, button[type='submit']:not([disabled])").first
+                                                    await btn.click(timeout=5000)
+                                                    log.info("nc_rod_captcha.disclaimer_accepted", county=county)
+                                                    await page.wait_for_load_state("networkidle", timeout=15000)
+                                                    modal_hidden = True  # Treat as cleared after button click
+                                                except Exception as click_exc:
+                                                    log.warning("nc_rod_captcha.button_click_failed", county=county, error=str(click_exc)[:100])
+                                            
+                                            if not modal_hidden and not button_enabled:
                                                 # Try submitting the form directly as fallback
                                                 await page.evaluate("""(token) => {
                                                     const form = document.querySelector('form[action*="ValidateCaptcha"]') ||
-                                                                 document.querySelector('#captchaModal form');
+                                                                 document.querySelector('#captchaModal form') ||
+                                                                 document.querySelector('form');
                                                     if (form) {
                                                         const inp = form.querySelector('[name="g-recaptcha-response"]') ||
                                                                    document.createElement('input');
@@ -1328,8 +1454,8 @@ class NcRodCaptchaScraper(BaseScraper):
                                                 await page.wait_for_timeout(5000)
                                         except Exception as exc:
                                             log.warning("nc_rod_captcha.callback_failed", county=county, error=str(exc)[:120])
-                                        log.info("nc_rod_captcha.2captcha_success", county=county, modal_hidden=modal_hidden)
-                                        gate_cleared = True
+                                        log.info("nc_rod_captcha.2captcha_success", county=county, modal_hidden=modal_hidden, button_enabled=button_enabled)
+                                        gate_cleared = modal_hidden or button_enabled
                                     else:
                                         log.warning("nc_rod_captcha.2captcha_no_token", county=county)
                                 else:
@@ -1390,6 +1516,23 @@ class NcRodCaptchaScraper(BaseScraper):
                         continue
 
                     if county == "iredell":
+                        # 2026-12-15: CF WAF pre-solve (same as CCS counties below)
+                        if use_proxy:
+                            try:
+                                base_url = entry_url.rstrip("/")
+                                cf_solve_url = f"{base_url}/LRSearch/ExecuteSearch?Last=SMITH&SearchType=3&PageSize=500"
+                                log.info("nc_rod_captcha.cf_presolve", county=county)
+                                await page.goto(cf_solve_url, timeout=30000, wait_until="domcontentloaded")
+                                for _ in range(15):
+                                    await page.wait_for_timeout(1000)
+                                    title = await page.title()
+                                    if "Just a moment" not in title:
+                                        log.info("nc_rod_captcha.cf_solved", county=county, title=title[:50])
+                                        break
+                                await page.goto(entry_url, timeout=30000, wait_until="domcontentloaded")
+                                await page.wait_for_timeout(2000)
+                            except Exception as cf_exc:
+                                log.warning("nc_rod_captcha.cf_presolve_failed", county=county, error=str(cf_exc)[:120])
                         # Same shape as Wake just above: solve_recaptcha_v2 is
                         # live-reverified to never actually clear this genuine
                         # reCAPTCHA v2 gate (module docstring), so gate_cleared
@@ -1412,6 +1555,30 @@ class NcRodCaptchaScraper(BaseScraper):
                         continue
 
                     if county in _CCS_DEVEXPRESS_COUNTIES_NC:
+                        # 2026-12-15: CF WAF pre-solve for ExecuteSearch AJAX.
+                        # Cloudflare challenges the ExecuteSearch POST endpoint
+                        # specifically (returns "Just a moment..." managed challenge).
+                        # Fix: navigate browser to ExecuteSearch as GET first — the
+                        # browser auto-solves the CF JS challenge and gets cf_clearance
+                        # cookie, which then allows the AJAX POST to return 200.
+                        if use_proxy:
+                            try:
+                                base_url = entry_url.rstrip("/")
+                                cf_solve_url = f"{base_url}/LRSearch/ExecuteSearch?Last=SMITH&SearchType=3&PageSize=500"
+                                log.info("nc_rod_captcha.cf_presolve", county=county)
+                                await page.goto(cf_solve_url, timeout=30000, wait_until="domcontentloaded")
+                                # Wait for CF to resolve (title changes from "Just a moment...")
+                                for _ in range(15):
+                                    await page.wait_for_timeout(1000)
+                                    title = await page.title()
+                                    if "Just a moment" not in title:
+                                        log.info("nc_rod_captcha.cf_solved", county=county, title=title[:50])
+                                        break
+                                # Navigate back to the main page
+                                await page.goto(entry_url, timeout=30000, wait_until="domcontentloaded")
+                                await page.wait_for_timeout(2000)
+                            except Exception as cf_exc:
+                                log.warning("nc_rod_captcha.cf_presolve_failed", county=county, error=str(cf_exc)[:120])
                         # Craven/Greene/Harnett/Randolph/Stokes -- the final
                         # batch on this same CCS DevExpress platform, added
                         # 2026-10-14 (see rod/ccs_devexpress.py module
@@ -1489,6 +1656,12 @@ class NcRodCaptchaScraper(BaseScraper):
                         except BaseException:
                             pass
 
+            # Close proxied context if created
+            if proxied_context:
+                try:
+                    await proxied_context.close()
+                except BaseException:
+                    pass
             await browser.close()
 
         return results

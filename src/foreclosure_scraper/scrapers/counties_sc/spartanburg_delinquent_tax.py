@@ -285,7 +285,7 @@ class SpartanburgDelinquentTax(BaseScraper):
         for attempt in range(1, _MAX_FETCH_ATTEMPTS + 1):
             last_exc = None
             try:
-                data = await get_bytes(PDF_URL, timeout=60.0)
+                data = await get_bytes(PDF_URL, timeout=60.0, impersonate=True)
             except Exception as exc:  # noqa: BLE001
                 last_exc = exc
             else:

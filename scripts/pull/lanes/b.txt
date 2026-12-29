@@ -24,6 +24,7 @@ counties_sc.saluda_delinquent_tax
 counties_sc.sc_delinquent_tax_list
 counties_sc.sc_dor_delinquent_taxpayers
 counties_sc.sc_tax_delinquent
+counties_sc.sc_catalis_delinquent_roll
 counties_sc.spartanburg_delinquent_tax
 counties_sc.union_delinquent_tax
 counties_sc.york_delinquent_tax

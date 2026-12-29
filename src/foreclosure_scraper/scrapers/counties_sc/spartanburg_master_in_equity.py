@@ -38,7 +38,7 @@ from typing import Iterable
 from dateutil import parser as dateparser
 
 from ...base_scraper import BaseScraper
-from ...http_client import client
+from ...http_client import client, get_bytes
 from ...models import Listing, ListingType, PropertyKind
 
 PDF_URLS = (
@@ -372,16 +372,15 @@ class SpartanburgMasterInEquity(BaseScraper):
     async def fetch(self) -> Iterable[Listing]:
         out: list[Listing] = []
         live: set[str] = set()
-        async with client(timeout=45.0) as c:
-            for url in PDF_URLS:
-                try:
-                    r = await c.get(url)
-                    if r.status_code != 200 or r.content[:4] != b"%PDF":
-                        continue
-                except Exception:
+        for url in PDF_URLS:
+            try:
+                data = await get_bytes(url, timeout=45.0, impersonate=True)
+                if data[:4] != b"%PDF":
                     continue
-                live.add(url)
-                out.extend(_parse_pdf_tables(r.content, url))
+            except Exception:
+                continue
+            live.add(url)
+            out.extend(_parse_pdf_tables(data, url))
         # Manual lane: a PDF the live fetch could not get, read from the folder a person saved
         # it to (opt-in; nothing is read unless SPARTANBURG_MIE_PDF_DIR is set).
         for url, data in _saved_pdfs(os.environ.get("SPARTANBURG_MIE_PDF_DIR")):
