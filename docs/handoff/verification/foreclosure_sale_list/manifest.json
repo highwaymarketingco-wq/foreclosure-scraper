@@ -8,47 +8,55 @@
   "unconfirmed": 128,
   "wall": 0
  },
- "generated_at": "2026-12-29T13:01:36Z",
+ "generated_at": "2026-12-29T13:28:17Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-29T13:01:31Z",
+  "at": "2026-12-29T13:28:17Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
   "per_verifier_rows": null,
   "recheck_only": false,
   "requests": {
-   "errors": {},
+   "errors": {
+    "roster:legacyweb.randolphcountync.gov": 1
+   },
    "requests": {
-    "devsvcs.gastonianc.gov": 19,
+    "devsvcs.gastonianc.gov": 5,
     "gis.buncombecounty.org": 4,
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
     "laurenscountygis.org": 4,
+    "roster:anderson-so-sc.zuercherportal.com": 1,
+    "roster:buncombecountyso.policetocitizen.com": 1,
     "roster:cherokee-so-sc.zuercherportal.com": 1,
-    "roster:lexingtonsheriffsc.policetocitizen.com": 1
+    "roster:cumberlandsheriffnc.gov": 1,
+    "roster:laurens-911-sc.zuercherportal.com": 1,
+    "roster:legacyweb.randolphcountync.gov": 1,
+    "roster:lexingtonsheriffsc.policetocitizen.com": 1,
+    "roster:mecksheriffweb.mecklenburgcountync.gov": 1,
+    "roster:morgantonpdnc.policetocitizen.com": 1,
+    "roster:oconee-so-sc.zuercherportal.com": 1,
+    "roster:onlineservices.cabarruscounty.us": 1,
+    "roster:p2c.clevelandcounty.com": 1,
+    "roster:pickens-so-sc.zuercherportal.com": 1,
+    "roster:rowancountync.policetocitizen.com": 1,
+    "roster:union-so-sc.zuercherportal.com": 1
    }
   },
   "result": {
-   "checked": 27,
-   "confirmed": 19,
-   "stale": 3,
-   "unconfirmed": 5
+   "checked": 2,
+   "unconfirmed": 2
   },
-  "seconds": 87,
+  "seconds": 150,
   "selection": {
    "applies": 716,
-   "band_1": 21,
    "band_2": 2,
-   "band_3": 1,
-   "band_5": 3,
    "due_new": 2,
-   "due_retry": 3,
-   "due_ttl": 22,
-   "not_due_retry": 241,
-   "not_due_ttl": 448
+   "not_due_retry": 244,
+   "not_due_ttl": 470
   },
   "source": null,
   "tier": null
@@ -62,7 +70,7 @@
    "bytes": 943438,
    "file": "000.json",
    "rows": 718,
-   "sha256": "42a839108fea6f0eda05f9567e136280b35d2f514d5135bd847e916de87c83cc"
+   "sha256": "64e04feae83abafc9a92781037ae80d2e1b67cb7166073a0511981ac324de330"
   }
  ],
  "signal": "foreclosure_sale_list",
