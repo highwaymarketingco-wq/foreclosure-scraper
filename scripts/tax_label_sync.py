@@ -72,7 +72,8 @@ def main(argv=None) -> int:
     ap.add_argument("--stop-at-minute", type=int, default=-1)
     args = ap.parse_args(argv)
     today = date.fromisoformat(args.as_of) if args.as_of else date.today()
-    conn = board_db.connect()
+    # a dry run cannot write (no schema statement); --apply writes through patch_rows_by_id
+    conn = board_db.connect() if args.apply else board_db.connect_ro(board_db.db_path())
     shared = board_db._Shared(conn)
     per_source = defaultdict(Counter)
     c, moves = Counter(), Counter()

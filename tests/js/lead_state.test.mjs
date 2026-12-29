@@ -697,7 +697,9 @@ test("an ARV with a low, county-wide or conflicted basis is held, with the reaso
     assert.notEqual(S.arvHold(mk(raw)), "", JSON.stringify(raw));
     assert.equal(S.arvEstimate(mk(raw), { level: "ok" }), null);
   }
-  assert.equal(S.arvHold(mk({ qa_flags: ["dup_address"] })), "");
+  // R50 (2026-12-29): two rows on one address, so neither value is safely this row's
+  assert.equal(S.arvHold(mk({ qa_flags: ["dup_address"] })), "another row shares this address");
+  assert.equal(S.arvHold(mk({ qa_flags: ["no_owner"] })), "");
 });
 
 test("a held value hides equity with the reason, and draws no deal verdict", () => {

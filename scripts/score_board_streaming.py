@@ -508,6 +508,7 @@ def main(argv=None) -> int:
     ap.add_argument("--include-source", action="append", default=[],
                     help="score a source that is left out by default (" + ", ".join(DEFAULT_EXCLUDED_SOURCES) + "); repeatable")
     ap.add_argument("--hold-ids", default="", help="JSON list of row ids to leave out, each with the other rows on its parcel")
+    ap.add_argument("--only-ids", default="", help="JSON list of row ids: score only the parcel groups holding one")
     ap.add_argument("--refresh-equity", action="store_true", help="recompute raw['equity'] before scoring (needs --by-id)")
     ap.add_argument("--docs-dir", default="", help="the docs/ directory the board database was imported from")
     ap.add_argument("--restore", default="", help="put back the old values in this undo file (dry run unless --apply)")
@@ -527,8 +528,8 @@ def main(argv=None) -> int:
     if not board_db.enabled():
         print("REFUSED: this pass reads the board database (BOARD_DB); it is not routed here.")
         return 2
-    if args.apply and not (args.sample_rows or args.whole_board):
-        print("REFUSED: --apply needs --sample-rows N or an explicit --whole-board.")
+    if args.apply and not (args.sample_rows or args.whole_board or args.only_ids):
+        print("REFUSED: --apply needs --sample-rows N, --only-ids FILE or an explicit --whole-board.")
         return 2
     today = date.fromisoformat(args.as_of) if args.as_of else date.today()
     t0 = time.time()
@@ -559,6 +560,10 @@ def main(argv=None) -> int:
         hold_ids = [int(x) for x in json.loads(Path(args.hold_ids).read_text())]
         groups, n_held = drop_held(groups, hold_ids)
         print(f"left out by --hold-ids ({len(hold_ids):,} row ids; with the other rows on their parcels): {n_held:,} rows")
+    if args.only_ids:
+        only = {int(x) for x in json.loads(Path(args.only_ids).read_text())}
+        groups = [g for g in groups if not only.isdisjoint(g)]
+        print(f"--only-ids: {len(only):,} row ids in {len(groups):,} parcel groups")
     total_rows = sum(len(g) for g in groups)
     t_plan = time.time() - t0
     print(f"plan: {total_rows:,} rows in {len(groups):,} parcel groups ({sum(1 for g in groups if len(g) > 1):,} with more "

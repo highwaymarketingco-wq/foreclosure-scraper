@@ -76,7 +76,8 @@ from .lead_settings import value as setting
 from .state_law import SC_TAX_REDEMPTION_DAYS, SCORE_STALE_GRACE_DAYS
 from .value_basis import (
     ARV, AS_IS, BOTH, distress_story, foreclosure_stage, no_lane, reader_basis, value_basis)
-from .verification.core import block_suppressed, qualifiers, suppressed_scorer_signals
+from .verification.core import (block_suppressed, is_expired, qualifiers, records_of,
+                                suppressed_scorer_signals)
 from .enrichment_amount_owed import (is_asking_price_amount, is_asking_price_row,
                                      is_standing_tax_roll_row)
 from .enrichment_tax_owed import tax_not_yet_late as _tax_not_yet_late_raw
@@ -1796,6 +1797,10 @@ def _collect(li: Listing, prior_price: Optional[float], today: date) -> _Collect
     c.big_old = not ({"recorded_debt:tax", "tax_lien", "tax_sale"} & set(drop)) and big_old_tax(li, today)
     c.two_year = not ({"recorded_debt:tax", "tax_lien", "tax_sale"} & set(drop)) \
         and two_year_tax_hold(li, today) is None
+    if _charlotte_case_closed(li, r, today):
+        # the whole row is one code case: with the case closed, the listing type, the case block
+        # and the raw distressed flag the scraper set from it all say nothing current
+        drop = set(drop) | {"code_enforcement", "distressed", "distressed_condition"}
     if drop:
         c.signals = [x for x in c.signals if x[0] not in drop]
         c.events = [e for e in c.events if e[0] not in drop]
@@ -1987,6 +1992,28 @@ def absorbed_life_types(raw: dict, primary: str) -> list[tuple[str, list[str]]]:
             continue
         out.setdefault(t, []).extend(parts)
     return sorted(out.items())
+
+
+_CHARLOTTE_CASE_SOURCE = "city_websites.charlotte_open_data"
+
+
+def _charlotte_case_closed(li: Listing, r: dict, today: date) -> bool:
+    """The city's own layer says this row's code case is closed (verification verdict of
+    code_enforcement_charlotte). A closed case stays closed, so a `case_closed` answer holds after
+    its TTL; a `refuted` one (no such case) holds only while it is current. A condemned row is
+    another verifier's and is never touched."""
+    if li.source != _CHARLOTTE_CASE_SOURCE or r.get("condemned"):
+        return False
+    for rec in records_of(r):
+        if rec.get("verifier") != "code_enforcement_charlotte":
+            continue
+        ev = rec.get("evidence") if isinstance(rec.get("evidence"), dict) else {}
+        if rec.get("verdict") == "stale" and ev.get("reason") == "case_closed":
+            return True
+        if rec.get("verdict") == "refuted" and not is_expired(
+                rec, datetime(today.year, today.month, today.day, tzinfo=timezone.utc)):
+            return True
+    return False
 
 
 def _type_evidence(lt: str, slugs: list[str], by_name: bool, *, helene: bool = False) -> str:
