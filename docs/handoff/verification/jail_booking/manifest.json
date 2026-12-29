@@ -1,19 +1,19 @@
 {
  "buckets": 1,
  "counts": {
-  "confirmed": 870,
+  "confirmed": 871,
   "refuted": 28,
-  "rows": 1645,
+  "rows": 1646,
   "stale": 318,
   "unconfirmed": 427,
   "wall": 0
  },
- "generated_at": "2026-12-29T05:25:06Z",
+ "generated_at": "2026-12-29T06:22:48Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-29T05:25:06Z",
+  "at": "2026-12-29T06:22:47Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
@@ -22,47 +22,50 @@
   "requests": {
    "errors": {},
    "requests": {
-    "arcserver2.oconeesc.com": 7,
+    "devsvcs.gastonianc.gov": 55,
     "gis.buncombecounty.org": 4,
-    "gis.cityofaikensc.gov": 137,
-    "gis.lincolncountync.gov": 6,
     "gis.rutherfordcountync.gov": 4,
-    "gis.transylvaniacounty.org": 49,
     "gisweb.hendersoncountync.gov": 3,
-    "laurenscountygis.org": 6,
-    "mapping.mitchellcountync.gov": 31,
-    "registerofdeeds.buncombenc.gov": 30,
+    "laurenscountygis.org": 4,
+    "roster:": 1,
+    "roster:cc.southernsoftware.com": 2,
+    "roster:cherokee-so-sc.zuercherportal.com": 1,
+    "roster:p2c.clevelandcounty.com": 1,
+    "roster:p2c.lincolnsheriff.org": 1,
     "roster:tepsweb.cityofgastonia.com": 1,
-    "services.nconemap.gov": 693,
-    "services1.arcgis.com": 3,
-    "services8.arcgis.com": 323
+    "services.nconemap.gov": 605,
+    "services1.arcgis.com": 9,
+    "services6.arcgis.com": 26
    }
   },
   "result": {
-   "checked": 2,
-   "unconfirmed": 2
+   "checked": 9,
+   "confirmed": 9
   },
-  "seconds": 5403,
+  "seconds": 2583,
   "selection": {
-   "applies": 628,
-   "band_5": 2,
-   "due_retry": 2,
-   "not_due_retry": 339,
-   "not_due_ttl": 287
+   "applies": 629,
+   "band_2": 1,
+   "band_4": 9,
+   "due_new": 1,
+   "due_ttl": 9,
+   "not_due_retry": 341,
+   "not_due_ttl": 278,
+   "same_property_queued": 1
   },
   "source": null,
   "tier": null
  },
- "rows": 1645,
+ "rows": 1646,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 2637656,
+   "bytes": 2638991,
    "file": "000.json",
-   "rows": 1645,
-   "sha256": "2ecf762aac3c83e089f53a03ffababe06ace8451e0afde4c6330b68af8b1df31"
+   "rows": 1646,
+   "sha256": "9ccaae2f7680609e9ede7b054278dfc6076d52a2eefa83abb2f907d72afd93de"
   }
  ],
  "signal": "jail_booking",
