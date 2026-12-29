@@ -492,8 +492,8 @@ def test_f5_reo_and_auction_after_a_foreclosure_are_the_same_event_but_stand_alo
     assert ds_of(fc.model_copy(deep=True), auc)["categories"] == ["FINANCIAL"]
     assert ds_of(L(LT.REO, parcel="P500004"))["categories"] == ["SALES"]      # no enforcement record beside it
     assert ds_of(L(LT.AUCTION, parcel="P500005"))["categories"] == ["SALES"]
-    # a lien is not an enforcement event, so an REO beside a tax lien is a real second kind of distress
-    assert ds_of(L(LT.TAX_LIEN, parcel="P500006"), L(LT.REO, parcel="P500006"))["categories"] == ["FINANCIAL", "SALES"]
+    # a bank-owned row is not a lead (2026-12-28): its signal never joins a sibling's
+    assert ds_of(L(LT.TAX_LIEN, parcel="P500006"), L(LT.REO, parcel="P500006"))["categories"] == ["FINANCIAL"]
 
 
 def test_f5_a_price_cut_needs_mls_fields():

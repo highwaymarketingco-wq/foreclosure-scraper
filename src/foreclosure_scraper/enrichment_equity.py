@@ -31,9 +31,9 @@ import structlog
 
 from datetime import date
 
+from .enrichment_amount_owed import is_asking_price_amount, is_asking_price_row
 from .models import Listing
 from .valuation.amortize import _as_date, estimate_current_balance
-from .valuation.calc import RETAIL_PRICE_SOURCES
 from .valuation.grading import (
     ARV_TRUST_BLOCKS_DERIVED,
     AS_IS_FLAGS_CONTRADICTED,
@@ -511,7 +511,7 @@ def _payoff(li: Listing, arv: float) -> tuple[Optional[float], str, str]:
     #    otherwise NC leads (which carry an opening_bid, not a parsed judgment)
     #    never reach a payoff and the engine yields 0 equity for the whole state.
     ao = raw.get("amount_owed") or {}
-    if is_countable_debt(ao):
+    if is_countable_debt(ao) and not is_asking_price_amount(li, ao):
         try:
             return float(ao["value"]), f"amount_owed:{ao.get('source', '?')}", ao.get("confidence", "medium")
         except (ValueError, TypeError):
@@ -529,12 +529,12 @@ def _payoff(li: Listing, arv: float) -> tuple[Optional[float], str, str]:
     #     billion-dollar "payoff", so reject anything implying >3x ARV (a real
     #     foreclosure debt is well under ARV — that's the whole point of equity).
     #     2026-12-22: opening_bid is a SELLER'S OWN ASKING PRICE, not a debt, on
-    #     RETAIL_PRICE_SOURCES (valuation/calc.py) -- a seller ask is never the
+    #     an asking-price row (enrichment_amount_owed) -- a seller ask is never the
     #     debt being foreclosed, so it must never reach this proxy. judgment_amount
     #     is always a real court figure regardless of source and stays eligible.
     try:
         proxy = li.judgment_amount
-        if not proxy and li.source not in RETAIL_PRICE_SOURCES:
+        if not proxy and not is_asking_price_row(li):
             proxy = li.opening_bid
     except AttributeError:
         proxy = None

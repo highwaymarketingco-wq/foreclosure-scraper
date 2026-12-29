@@ -109,7 +109,9 @@ def test_the_added_row_gets_the_stack_a_whole_board_pass_would_give_it(monkeypat
     assert new.raw["distress_stack"] == ref_new.raw["distress_stack"]
     assert tax.raw["distress_stack"] == ref_tax.raw["distress_stack"], (
         "the board row on the same parcel is re-scored with the REO signal it now stacks with")
-    assert tax.raw["distress_stack"]["stack"] >= 2
+    # nor does it stack onto the tax row on its parcel: non-lead signals are dropped first
+    assert "reo" not in tax.raw["distress_stack"]["signals"]
+    assert tax.raw["distress_stack"]["stack"] == 1
     # the bank-owned row itself has no score (2026-12-28)
     assert new.raw["distress_stack"]["stack"] == 0 and new.raw["distress_stack"]["score"] == 0
 

@@ -2234,6 +2234,7 @@ RAW_KEEP = {
     # appended row (patch_existing_rows/patch_rows_by_id don't go through _slim_raw, so
     # existing-row patches were unaffected; only new appends lost them).
     "board_category": "*",
+    "registry_site_verified": "*",     # dashboard hides a registry_site row only when true
     "list_price": "*",
     # 2026-12-22 lien_claim correction (sc_case_subtype.classify_sc_subtype): the
     # national SC Public Index parser puts caution_flag at this same top level

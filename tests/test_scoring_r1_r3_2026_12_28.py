@@ -124,3 +124,65 @@ def test_the_other_hot_gates_still_hold():
     assert D._tier(1, 20, True, False, False, False, hot_problem=p) != "HOT"       # no mail
     assert D._tier(1, 20, True, True, False, True, hot_problem=p) != "HOT"         # senior lien survives
     assert D._tier(0, 0, True, True, False, False) != "HOT"                        # no problem at all
+
+
+# --- blockers: non-lead siblings, SC stage, asking price ------------------------------------------
+
+@pytest.mark.parametrize("cat", sorted(D.UNSCORED_CATEGORIES))
+def test_a_non_lead_row_never_makes_a_sibling_hot(cat):
+    lead = row(lt="distressed", source="counties_nc.test_code", raw={})
+    other = row(raw={**years_block(2023, 2024, 2025), **equity(), "board_category": cat,
+                     "code_enforcement": {"has_open": True}})
+    D.score_board([lead, other], today=TODAY, leave_scored_sources=())
+    ds = lead.raw["distress_stack"]
+    assert ds["tier"] == "COLD" and not ds["contactable"] and ds["equity_band"] is None
+    assert not {"tax_lien", "recorded_debt", "code_enforcement"} & set(ds["signals"])
+    assert other.raw["distress_stack"]["score"] == 0
+
+
+def test_a_senior_lien_on_a_non_lead_row_still_holds_the_sibling():
+    lead = hot_row()
+    other = row(lt="reo", source="national.fannie_homepath",
+                raw={"title_risk": {"surviving_senior_debt_risk": True}})
+    D.score_board([lead, other], today=TODAY, leave_scored_sources=())
+    assert lead.raw["distress_stack"]["tier"] != "HOT"
+
+
+def sc_row(*years, **kw):
+    raw = {**equity(), "tax_owed": {"balance": 900.0, "year": years[0], "years": list(years),
+                                    "basis": "own_record"},
+           "qpaybill_roll": {"years_unpaid": [str(y) for y in years]},
+           "owner_mailing": {"mailing": "99 OTHER RD TESTVILLE SC 29000"}}
+    return row(state="SC", raw=raw, source="counties_sc.qpaybill_delinquent_roll", **kw)
+
+
+def score_on(li, day):
+    D.score_board([li], today=day, leave_scored_sources=())
+    return li.raw["distress_stack"]
+
+
+def test_an_sc_tax_only_row_is_not_hot_before_execution_february_2027():
+    ds = score_on(sc_row(2026), date(2027, 2, 15))
+    assert "tax_lien" in ds["signals"] and ds["tier"] == "WARM"
+    assert ds["hot_blocked"] == D.SC_BEFORE_EXECUTION
+
+
+@pytest.mark.parametrize("years,day", [((2026,), date(2027, 3, 18)), ((2025, 2026), date(2027, 2, 15))])
+def test_an_sc_tax_row_in_execution_can_be_hot(years, day):
+    assert score_on(sc_row(*years), day)["tier"] == "HOT"
+
+
+@pytest.mark.parametrize("source", ["national.realtor_foreclosures", "national.zillow_foreclosures",
+                                    "national.homeharvest"])
+def test_an_asking_price_is_never_recorded_debt(source):
+    raw = {"amount_owed": {"value": 150000.0, "source": "opening_bid", "is_actual_debt": False}}
+    li = row(lt="foreclosure_sale", source=source, raw=raw, opening_bid=150000.0)
+    assert "recorded_debt" not in {n for n, _c, _w in D._signals_for(li, today=TODAY)}
+
+
+def test_a_list_price_merged_onto_another_record_is_not_debt_and_a_real_bid_is():
+    ao = {"value": 150000.0, "source": "opening_bid"}
+    merged = row(lt="lis_pendens", source="law_firms.test", raw={"amount_owed": ao, "list_price": 150000})
+    real = row(lt="foreclosure_sale", source="law_firms.test", raw={"amount_owed": ao})
+    assert "recorded_debt" not in {n for n, _c, _w in D._signals_for(merged, today=TODAY)}
+    assert "recorded_debt" in {n for n, _c, _w in D._signals_for(real, today=TODAY)}
