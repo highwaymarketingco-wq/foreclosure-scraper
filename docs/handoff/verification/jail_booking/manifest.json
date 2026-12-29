@@ -8,12 +8,12 @@
   "unconfirmed": 428,
   "wall": 0
  },
- "generated_at": "2026-12-29T14:37:29Z",
+ "generated_at": "2026-12-29T14:47:05Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-29T14:37:29Z",
+  "at": "2026-12-29T14:47:05Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
@@ -25,15 +25,32 @@
     "gis.buncombecounty.org": 4,
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
-    "laurenscountygis.org": 4
+    "laurenscountygis.org": 4,
+    "roster:anderson-so-sc.zuercherportal.com": 1,
+    "roster:apps.pittcountync.gov": 1,
+    "roster:cc.southernsoftware.com": 2,
+    "roster:cherokee-so-sc.zuercherportal.com": 1,
+    "roster:injail.catawbacountync.gov": 1,
+    "roster:laurens-911-sc.zuercherportal.com": 1,
+    "roster:oconee-so-sc.zuercherportal.com": 1,
+    "roster:pickens-so-sc.zuercherportal.com": 1,
+    "roster:union-so-sc.zuercherportal.com": 1,
+    "roster:www.horrycountysc.gov": 1
    }
   },
-  "result": {},
-  "seconds": 64,
+  "result": {
+   "checked": 78,
+   "confirmed": 77,
+   "unconfirmed": 1
+  },
+  "seconds": 116,
   "selection": {
    "applies": 631,
+   "band_1": 1,
+   "band_4": 77,
+   "due_ttl": 78,
    "not_due_retry": 343,
-   "not_due_ttl": 288
+   "not_due_ttl": 210
   },
   "source": null,
   "tier": null
@@ -44,10 +61,10 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 2644142,
+   "bytes": 2644391,
    "file": "000.json",
    "rows": 1648,
-   "sha256": "2824d71b3f8287acfcf64a6677c0ba1a886e9930b4d39e6fa2e118616ddc7f55"
+   "sha256": "b7542634e35583e00e801080c38c59f04a04341680ac71b12e3b3160d959dc13"
   }
  ],
  "signal": "jail_booking",
