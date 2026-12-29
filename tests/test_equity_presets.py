@@ -2,11 +2,15 @@
 from __future__ import annotations
 
 import json
+import sqlite3
 import sys
 from collections import Counter
 from pathlib import Path
 
-from foreclosure_scraper import equity_labels as L
+import pytest
+
+from foreclosure_scraper import board_db, equity_labels as L
+from foreclosure_scraper import web_artifact as wa
 from foreclosure_scraper.lead_settings import SETTINGS, value
 from foreclosure_scraper.models import Listing, ListingType
 from foreclosure_scraper.valuation import calc
@@ -67,3 +71,76 @@ def test_apply_reprices_resale_and_is_idempotent():
     assert apply.plan_row(json.dumps(row), Counter()) == {}
     assert plan["calc"][1]["est_resale_as_is"] == 8_100.0      # undo keeps the old figure
     assert "under_value_floor" in plan["calc"][2]
+
+
+@pytest.mark.parametrize("owner, n", [
+    ("DOE JANE (JTWROS) ROE JOHN (JTWROS)", 2),
+    ("DOE JANE A (JTWROS) ROE JOHN (JTW", 2),
+    ("DOE JANE/ROE JOHN", 2),
+    ("DOE JANE+JOHN", 2),
+    ("DOE JANE A & JOHN B", 2),
+    ("DOE JANE &amp; JOHN", 2),
+    ("DOE, JANE A & ROE, JOHN", 2),
+])
+def test_joined_names_are_separate_owners(owner, n):
+    assert L.owners_on_row(_li(owner))[0] == n
+
+
+@pytest.mark.parametrize("owner", [
+    "DOE, JANE, ROE, JOHN", "DOE JANE &", "DOE JANE (JTWROS)", "DOE JANE H/W",
+    "DOE JANE & ROE JOHN", "DOE JANE/ETAL",
+])
+def test_a_list_that_may_be_short_gives_an_upper_limit(owner):
+    f = L.per_owner_fields(_li(owner), 120_000)
+    assert not f["owners_complete"] and f["per_owner_note"] == L.NOTE_AT_MOST
+
+
+def test_other_role_and_care_of_entries_are_not_owners():
+    heirs = {"heir_names": [
+        {"raw": "DOE JANE HEIRS", "name": "DOE JANE", "role": "heir"},
+        {"raw": "ROE JOHN", "name": "ROE JOHN", "role": "other"},
+        {"raw": "C/O POE ANN", "name": "C/O POE ANN", "role": "other"}]}
+    li = _li("DOE JANE HEIRS; ROE JOHN; C/O POE ANN", heir_estate=heirs)
+    assert L.owners_on_row(li) == (1, False, True)
+    assert L.per_owner_fields(li, 90_000)["per_owner_note"] == L.NOTE_HEIRS_UNKNOWN
+    for owner in ("DOE JANE C/O ROE JOHN", "DOE JANE; % ROE JOHN", "DOE JANE; C/O ROE JOHN"):
+        assert L.owners_on_row(_li(owner))[0] == 1
+
+
+@pytest.mark.parametrize("owner", [
+    "DOE JANE LIFE ESTATE", "DOE JANE (LE)", "DOE JANE (L-EST)", "DOE JANE L/E",
+    "DOE JANE LIFE ESTATE; ROE JOHN REMAINDER",
+])
+def test_life_estate_owner_is_not_the_full_equity_owner(owner):
+    f = L.per_owner_fields(_li(owner), 120_000)
+    assert f["per_owner_as_is"] is None and f["per_owner_note"] == L.NOTE_LIFE_ESTATE
+    assert not f["owners_complete"] and "under_per_owner_caution" not in f
+
+
+def test_undo_puts_the_stored_blocks_back(tmp_path, monkeypatch):
+    monkeypatch.delenv(board_db.ENV, raising=False)
+    board_db._BOUND_CACHE.clear()
+    calc_block = {"as_is_value": 9_000.0, "offer_target": 2_700.0, "est_resale_as_is": 8_100.0,
+                  "est_gross_margin": 400.0, "deal_status": "GREAT"}
+    equity = {"value_as_is": 6_000.0, "pct_as_is": 0.667, "payoff_estimate_as_is": 3_000.0}
+    docs = tmp_path / "docs"
+    docs.mkdir()
+    wa.write_artifact([_li("DOE JANE", calc=calc_block, equity=equity)], {"notes": "seed"},
+                      docs_dir=docs)
+    db = tmp_path / "board.db"
+    monkeypatch.setenv(board_db.ENV, str(db))
+    board_db.import_from_docs(docs)
+    monkeypatch.setattr(apply, "ROOT", tmp_path)
+    con = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
+
+    def blocks():
+        raw = next(board_db.iter_records())["raw"]
+        return raw["calc"], raw["equity"]
+
+    before = blocks()
+    log = tmp_path / "undo.jsonl"
+    _counts, n = apply.run(con, log)
+    assert n == 1 and blocks() != before and blocks()[1]["per_owner_as_is"] == 6_000
+    apply.undo(con, log)
+    assert blocks() == before
+    board_db._BOUND_CACHE.clear()
