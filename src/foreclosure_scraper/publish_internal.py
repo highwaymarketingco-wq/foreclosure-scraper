@@ -2,7 +2,8 @@
 
   drafts    stored letter / e-mail / text drafts. Removed from every published row and from any
             full rewrite; scripts/clear_outreach_drafts.py removes the stored ones.
-  internal  heir_research, payment history, the lane scores (until Y6) and the refresh note. The board database keeps them;
+  internal  heir_research, payment history, the lane scores (until Y6), the split party list,
+            surplus facts and the refresh note. The board database keeps them;
             the files written from it do not carry them.
 
 web_artifact.write_artifact and write_board_stream remove them from every file they publish. For a
@@ -16,7 +17,10 @@ from typing import Any
 #: whole raw blocks
 INTERNAL_BLOCKS = frozenset({"heir_research", "payment_history", "pull_refresh", "court_payments",
                              "property_kind_evidence", "sc_county_sale",
-                             "lane_scores"})
+                             "lane_scores",
+                             # parties split into people and surplus facts (parties.py): a contact
+                             # list and money owed to a former owner, never published
+                             "parties", "surplus"})
 #: payment history carried inside another block (county tax blocks, verification evidence), any depth
 PAYMENT_KEYS = frozenset({
     "payment_history", "payments", "paid_on", "last_payment_date", "last_payment_amount",

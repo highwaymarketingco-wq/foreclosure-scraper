@@ -184,6 +184,26 @@ finally:
 '''
 
 
+def copy_roll_snapshots(target, root=None):
+    """Send the dated tax-roll snapshots (scripts/snapshot_tax_rolls.py) the target does not hold.
+    They never change once written, so a name already there is not sent again, and prune()
+    never touches them (it matches board_nightly_* files only)."""
+    root = root or ROOT / "data" / "roll_snapshots"
+    if not root.is_dir():
+        return 0
+    held = set(target.ssh(f"mkdir -p {REMOTE_DIR}/roll_snapshots && "
+                          f"cd {REMOTE_DIR} && find roll_snapshots -type f").split())
+    sent = 0
+    for path in sorted(root.rglob("*")):
+        name = "roll_snapshots/" + path.relative_to(root).as_posix()
+        if not path.is_file() or name in held or not re.fullmatch(r"[A-Za-z0-9_./-]+(\.gz|\.json)", name):
+            continue
+        target.ssh(f"mkdir -p {REMOTE_DIR}/{name.rsplit('/', 1)[0]}")
+        target.upload(path, name, sha256(path))
+        sent += 1
+    return sent
+
+
 def restore_test(target, name, need, rows):
     t0 = time.time()
     out = target.ssh(f"python3 - {name} {need}", timeout=3 * 3600, stdin=RESTORE_PY)
@@ -293,6 +313,12 @@ def run():
             t.prune(name)
         except Exception as exc:  # noqa: BLE001
             alert(f"{t.name} prune failed: {exc}")
+
+    for t in verified:
+        try:
+            log(f"{t.name}: {copy_roll_snapshots(t)} new roll snapshot file(s)")
+        except Exception as exc:  # noqa: BLE001
+            alert(f"{t.name} roll snapshot copy failed: {exc}")
 
     # Keep the local gz only if nothing off-machine has it.
     if verified:

@@ -2251,6 +2251,7 @@ RAW_KEEP = {
     # kept on the board, never published (publish_internal.INTERNAL_BLOCKS)
     "heir_research": "*", "pull_refresh": "*", "sc_county_sale": "*",
     "lane_scores": "*",  # two lane scores (lane_scores.py, behind LANE_SCORES)
+    "parties": "*", "surplus": "*",  # parties.py, internal
     "crm": "*",          # lead status + notes (persisted across runs)
     "grade": "*",     # A-F per-dimension + overall
     "location": ("median_household_income", "median_home_value",
