@@ -298,7 +298,8 @@ def collect_jobs(roots, procs, hours, now):
                 if base.startswith(("supervisor", "job_events")) or "supervisor" in base:
                     continue
                 path = os.path.realpath(path)
-                if os.path.getmtime(path) >= cutoff:
+                # a log can vanish or be a dead link between listing and reading
+        if os.path.exists(path) and os.path.getmtime(path) >= cutoff:
                     paths = logs.setdefault(job_name(path), [])
                     if path not in paths:
                         paths.append(path)
