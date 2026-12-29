@@ -132,7 +132,7 @@ ROLLS: tuple[SalesRoll, ...] = (
                       "TotalMarketValue", "DeedBook", "DeedPage"),
               key="PIN", price="SalePrice", sale_date="DeedDate", situs="Address"),
     SalesRoll(county="Rutherford", state="NC",
-              url="https://gis.rutherfordcountync.gov/arcgis/rest/services/TaxParcels/MapServer/0/query",
+              url="https://gis.rutherfordcountync.gov/server/rest/services/TemplateSite/SearchableLayers/MapServer/1/query",
               fields=("Parcel_Number", "PIN", "Sale_Price", "Deed_Date",
                       "Heated_Area", "Physical_Address"),
               key="Parcel_Number", price="Sale_Price", sale_date="Deed_Date",

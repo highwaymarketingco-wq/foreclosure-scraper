@@ -275,9 +275,9 @@ def test_overlay_choice_is_deterministic_when_points_tie():
             == "467 SOUTH SANTEE RD")
 
 
-def test_horry_overlay_is_the_verified_layer_22():
+def test_horry_overlay_is_the_verified_address_layer():
     o = pc.PARCEL_LAYERS["Horry"]["address_overlay"]
-    assert o["url"].endswith("/HorryCountyGISApp/MapServer/22/query")
+    assert o["url"].endswith("/HorryCountyGISApp/MapServer/42/query")
     assert o["id_fields"] == ["PIN", "TMS"] and o["address"] == "ADDRESS" and o["unit"] == "UNIT"
     # the primary layer still has no situs field: the overlay is the only source
     assert "address" not in pc.PARCEL_LAYERS["Horry"]["map"]

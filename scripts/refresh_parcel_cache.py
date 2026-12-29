@@ -14,7 +14,20 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 from foreclosure_scraper.parcel_cache import (  # noqa: E402
-    PARCEL_LAYERS, SC_DUAL_LAYERS, refresh_county)
+    PARCEL_LAYERS, SC_DUAL_LAYERS, cache_age_days, refresh_county)
+
+# Not requested at all: there is nothing this generic downloader may or can do.
+SKIP = {
+    "Williamsburg": "built by scripts/ingest_williamsburg_wthgis_parcels.py",
+    "Jasper": "county layer now answers 'Token Required' (2026-12-28); not requested",
+}
+# Still requested every week so a recovery is picked up. A failure to even read the
+# row count keeps the old cache and does not fail the job; any other failure does.
+SOURCE_DOWN = {
+    "Charleston": "county REST directory answers 404 (2026-12-28)",
+    "Dorchester": "county GIS host times out",
+    "Georgetown": "county GIS host sends an unverifiable TLS certificate chain",
+}
 
 
 def targets(argv: list[str]) -> list[tuple[str, str | None]]:
@@ -30,19 +43,28 @@ def targets(argv: list[str]) -> list[tuple[str, str | None]]:
 
 
 async def main() -> int:
-    ok = bad = 0
+    ok = bad = kept = skipped = 0
     for county, state in targets(sys.argv[1:]):
-        r = await refresh_county(county, state)
         label = f"{county}:{state}" if state else county
+        if county in SKIP:
+            skipped += 1
+            print(f"  [SKIP] {label:14} {SKIP[county]}")
+            continue
+        r = await refresh_county(county, state)
         if r.get("ok"):
             ok += 1
             print(f"  [OK]   {label:14} {r['downloaded']:>7,}/{r['expected']:,} parcels "
                   f"{r['seconds']:>5}s {r['mb']:>5} MB")
+        elif (county in SOURCE_DOWN and str(r.get("error", "")).startswith("count:")
+              and (age := cache_age_days(county, state)) is not None):
+            kept += 1
+            print(f"  [KEPT] {label:14} {SOURCE_DOWN[county]}; old cache kept, {age:.0f} days old")
         else:
             bad += 1
             print(f"  [FAIL] {label:14} {r.get('error','?')}  "
                   f"(downloaded {r.get('downloaded')}/{r.get('expected')})")
-    print(f"\n{ok} refreshed, {bad} failed. Cache: data/parcel_cache/")
+    print(f"\n{ok} refreshed, {bad} failed, {kept} source down (old cache kept), "
+          f"{skipped} skipped. Cache: data/parcel_cache/")
     return 0 if bad == 0 else 1
 
 

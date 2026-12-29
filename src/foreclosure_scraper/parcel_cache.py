@@ -78,7 +78,8 @@ PARCEL_LAYERS: dict[str, dict] = {
     },
     # --- NC core footprint (each id_field + field map VERIFIED against a live sample 2026-08-14) ---
     "Rutherford": {  # board parcel_id = the 6-7 digit internal Parcel_Number (NOT the 10-digit PIN)
-        "url": "https://gis.rutherfordcountync.gov/arcgis/rest/services/TaxParcels/MapServer/0/query",
+        # 2026-12-28: the county moved from /arcgis (404) to /server; same field schema.
+        "url": "https://gis.rutherfordcountync.gov/server/rest/services/TemplateSite/SearchableLayers/MapServer/1/query",
         "id_fields": ["Parcel_Number", "PIN"],   # PIN added 2026-09-21: 367 board rows carry the 10-digit PIN (data-quality audit)
         "map": {"owner": "Property_Owner", "address": "Physical_Address",
                 "market_value": "Total_Property_Value",  # tax_value was Total_Land_Value_Assessed (land only; audit 2026-10-09)
@@ -366,7 +367,7 @@ PARCEL_LAYERS: dict[str, dict] = {
         # build_address_overlay keys it by both PIN and TMS and keeps one address per
         # parcel, preferring the row with no UNIT / the lowest UNIT.
         "address_overlay": {
-            "url": "https://www.horrycountysc.gov/parcelapp/rest/services/HorryCountyGISApp/MapServer/22/query",
+            "url": "https://www.horrycountysc.gov/parcelapp/rest/services/HorryCountyGISApp/MapServer/42/query",  # "Addresses"; was 22 until Dec 2026
             "id_fields": ["PIN", "TMS"],
             "address": "ADDRESS",
             "unit": "UNIT",
@@ -935,6 +936,8 @@ PARCEL_LAYERS: dict[str, dict] = {
         # rollback_exposure off TaxValue_Total/CapValue_Total for this county.
         "state": "SC",
         "page": 250,   # the CAMA join answers 502 (backend timeout) above about 250 rows a page with this field set
+        # resultOffset paging 502s past ~3,750 rows (verified 2026-12-28); paging by OBJECTID does not.
+        "keyset": "OBJECTID",
         "url": "https://www.greenwoodsc.gov/arcgis/rest/services/Operational_Layers/CAMA/MapServer/9/query",
         "id_fields": ["PIN"],
         "map": {"owner": "Owner", "address": "SiteAddress",
@@ -2138,7 +2141,7 @@ def _src_fields(id_fields, spec_map) -> str:
 
 
 async def _download_rows(base: str, where: str, out_fields: str, page: int | None = None,
-                         delay_s: float = 0.0):
+                         delay_s: float = 0.0, keyset: str | None = None):
     """Count-verified bulk download of one ArcGIS layer. Returns (rows, expected).
 
     COUNT-DRIVEN pagination: keep pulling until we've collected `exp` rows. Advance by
@@ -2152,6 +2155,9 @@ async def _download_rows(base: str, where: str, out_fields: str, page: int | Non
     dict goes through sensitive_fields.drop_sensitive as it is read, on top of the explicit
     outFields list, so a column that looks like an SSN, licence number or birth date never
     reaches memory past this point whatever a layer starts publishing.
+
+    `keyset` (a config's "keyset": the layer's ObjectID field) pages by "id > last seen"
+    instead of resultOffset, for servers that fail on deep offsets.
     """
     from .http_client import get_text
     # A STATEWIDE layer needs a per-county filter. NC OneMap publishes all 5,938,900 NC
@@ -2166,10 +2172,16 @@ async def _download_rows(base: str, where: str, out_fields: str, page: int | Non
     except Exception as e:  # noqa: BLE001
         raise RuntimeError(f"count: {str(e)[:80]}") from e
 
-    rows, offset, empties = [], 0, 0
+    rows, offset, empties, last = [], 0, 0, None
+    if keyset:
+        out_fields = f"{out_fields},{keyset}"
     while exp is None or len(rows) < exp:
         url = (f"{base}?where={where_q}&outFields={out_fields}&returnGeometry=false"
                f"&resultOffset={offset}&resultRecordCount={page or _PAGE}&f=json")
+        if keyset:
+            w = where if last is None else f"({where}) AND {keyset}>{last}"
+            url = (f"{base}?where={quote(w, safe='')}&outFields={out_fields}&returnGeometry=false"
+                   f"&orderByFields={keyset}&resultRecordCount={page or _PAGE}&f=json")
         if delay_s:
             await asyncio.sleep(delay_s)
         try:
@@ -2185,6 +2197,11 @@ async def _download_rows(base: str, where: str, out_fields: str, page: int | Non
         empties = 0
         rows.extend(drop_sensitive(f.get("attributes") or {}) for f in feats)
         offset += len(feats)     # advance by what we actually got, not a fixed page size
+        if keyset:
+            nxt = (feats[-1].get("attributes") or {}).get(keyset)
+            if nxt is None or (last is not None and nxt <= last):
+                break            # no progress: the completeness gate rejects the download
+            last = nxt
         if offset > 3_000_000:
             break
     return rows, exp
@@ -2272,7 +2289,7 @@ async def refresh_county(county: str, state: str | None = None) -> dict:
     t0 = time.time()
     try:
         rows, exp = await _download_rows(base, cfg.get("where", "1=1"), out_fields, cfg.get("page"),
-                                         delay_s=delay)
+                                         delay_s=delay, keyset=cfg.get("keyset"))
     except RuntimeError as e:
         return {"county": county, "ok": False, "error": str(e)}
 
