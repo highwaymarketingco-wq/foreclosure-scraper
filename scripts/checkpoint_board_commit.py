@@ -125,6 +125,12 @@ def run_checkpoint(root: str, wait: float = 0.0) -> int:
                       f"{STAGE_GATE_BYTES:,} bytes -- NOT staged this cycle, committing the "
                       f"rest instead of failing the whole checkpoint", flush=True)
 
+            # 2026-12-29: the repository and its Pages site are public. Never stage board files
+            # that still carry internal blocks (heir research, payment history).
+            if _carries_internal(root):
+                print("CHECKPOINT_BLOCKED_INTERNAL_DATA: listing parts carry internal fields "
+                      "-- nothing staged", flush=True)
+                return 0
             subprocess.run(["git", "add", *safe], cwd=root, check=False)
             # Defense in depth: a path in `safe` can be a directory (docs/detail_shards) that
             # was added wholesale above even though one file inside it was individually over
@@ -151,6 +157,19 @@ def run_checkpoint(root: str, wait: float = 0.0) -> int:
     ok, tail = push_with_retries(root)
     print("checkpoint pushed ✓" if ok else f"PUBLISH_PUSH_FAILED: {tail}", flush=True)
     return 0 if ok else 1
+
+
+def _carries_internal(root) -> bool:
+    import gzip, re
+    pat = re.compile(rb'"(?:heir_research|payment_history|court_payments)"\s*:')
+    for part in sorted((Path(root) / "docs").glob("listings*part_*.json.gz")):
+        with gzip.open(part, "rb") as fh:
+            tail = b""
+            while chunk := fh.read(1 << 20):
+                if pat.search(tail + chunk):
+                    return True
+                tail = chunk[-64:]
+    return False
 
 
 def main() -> int:
