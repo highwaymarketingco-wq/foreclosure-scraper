@@ -31,6 +31,7 @@ from datetime import date, timedelta
 from typing import Any, Optional
 
 from . import _tax_common as tc
+from ... import payment_history as ph
 
 #: days after the deadline a receipt date may carry for a payment the county credits by postmark
 GRACE_DAYS = 10
@@ -87,6 +88,10 @@ def judge(bills: list[Bill], *, claimed: list[int], today: date, ev: dict,
     for b in bills:
         by_year.setdefault(b.year, []).append(b)
     ev["latest_levy_year"] = max(by_year)
+    hist = ph.public_block([{"year": b.year, "paid_on": b.paid_on, "billed": b.billed, "owed": b.owed,
+                             "status": "sold" if b.sold else None} for b in bills])
+    if hist:
+        ev["payment_history"] = hist
     owed = {y: round(sum(b.owed for b in bs if b.owed > 0), 2)
             for y, bs in by_year.items() if is_eligible(y, today)}
     owed = {y: a for y, a in owed.items() if a > 0}

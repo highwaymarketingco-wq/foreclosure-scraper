@@ -42,6 +42,7 @@ from typing import Any, Optional
 from urllib.parse import quote
 
 from ... import tax_calendar
+from ... import payment_history as ph
 from ..core import VerificationResult, result
 from . import _tax_common as tc
 from .tax_lien_itspublic import situs_street
@@ -150,7 +151,9 @@ def parse_parcel(page: str) -> Optional[dict]:
                 continue
             bills.append({"year": int(tds[0]), "due": _money(tds[1]), "paid": _money(tds[2]),
                           "unpaid": _money(tds[3]), "paid_on": _date(tds[4])})
-    return {"pid": pid, "situs": _label(page, "Physical Address"), "bills": bills}
+    m = re.search(r"<th[^>]*>\s*Paid By\s*</th>\s*<td[^>]*>(.*?)</td>", page, re.S | re.I)
+    paid_by = _label(page, "Paid By") or (_text(m.group(1)) if m else None) or None
+    return {"pid": pid, "situs": _label(page, "Physical Address"), "bills": bills, "paid_by": paid_by}
 
 
 # ---------------------------------------------------------------------------
@@ -222,7 +225,7 @@ async def fetch_parcel(client: Any, site: Site, pid: str, year: int) -> dict:
 # verify
 # ---------------------------------------------------------------------------
 
-_KEYS = ("reason", "url", "county", "board_parcel", "tax_parcel", "tax_parcel_row_own", "latest_levy_year",
+_KEYS = ("payment_history", "reason", "url", "county", "board_parcel", "tax_parcel", "tax_parcel_row_own", "latest_levy_year",
          "latest_delinquent_eligible_levy", "delinquent_by_year", "total_delinquent", "years_delinquent",
          "under_500", "de_minimis", "not_yet_delinquent_due", "claimed_years", "bills_checked", "note",
          "error", "portal_health", "address_relation", "address_binding", "current_claim_basis",
@@ -268,6 +271,13 @@ async def verify(row: dict, client, *, today: Optional[date] = None) -> Verifica
     bills = page["bills"]
     if not bills:
         return _res("unconfirmed", dict(ev, reason="no_bills_exempt_or_not_billed"))
+    series = [{"year": b["year"], "paid_on": b["paid_on"], "amount": b["paid"], "billed": b["due"],
+               "owed": b["unpaid"]} for b in bills]
+    ev["payment_history"] = ph.public_block(series)
+    if page.get("paid_by"):          # the billing panel names one payer: private store + category
+        ev["payment_history"]["billing_panel_payer_vs_owner"] = ph.payer_category(
+            row.get("owner_name"), [page["paid_by"]])
+        ph.keep_private(_NAME, county, pin, series + [{"billing_panel_paid_by": page["paid_by"]}])
     situs = hit.get("situs") or situs_street(page.get("situs"), site.cities)
     addr = row.get("street_address")
     rel = tc.address_relation(addr, situs) if tc.address_query(addr) and situs else "unknown"

@@ -234,7 +234,7 @@ async def fetch(client: Any, m: str) -> dict:
 # verify
 # ---------------------------------------------------------------------------
 
-_KEYS = ("reason", "url", "county", "searched", "decided_on", "tax_parcel", "delinquent_parcel", "claim_map",
+_KEYS = ("payment_history", "reason", "url", "county", "searched", "decided_on", "tax_parcel", "delinquent_parcel", "claim_map",
          "board_parcel", "latest_levy_year", "latest_delinquent_eligible_levy", "delinquent_by_year",
          "total_delinquent", "years_delinquent", "under_500", "de_minimis", "not_yet_delinquent_due",
          "sold_at_tax_sale_years", "flags", "claimed_years", "bills_checked", "owner_match", "note",

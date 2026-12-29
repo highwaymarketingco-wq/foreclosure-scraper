@@ -228,6 +228,7 @@ from urllib.parse import quote as _urlquote
 import httpx
 import structlog
 
+from ... import payment_history
 from ...base_scraper import BaseScraper, OUTCOME_OK, OUTCOME_BLOCKED, OUTCOME_PARTIAL, OUTCOME_ZERO
 from ...models import Listing, ListingType, PropertyKind
 from ...tax_calendar import completed_delinquent_years
@@ -475,6 +476,8 @@ async def _fetch_page(client: httpx.AsyncClient, template: dict, page: int,
             bill = _field_map(bp.get("Bill"))
             bill["_IsDeliquent"] = bp.get("IsDeliquent")
             bill["_IsPaid"] = bp.get("IsPaid")
+            pay = bp.get("Payment")          # PaymentDate / Amount of a paid bill
+            bill["_Payment"] = _field_map(pay) if isinstance(pay, list) else (pay if isinstance(pay, dict) else {})
             bill["_BillId"] = bp.get("BillId")
             bill["_PropertyId"] = bp.get("PropertyId")
             bills.append(bill)
@@ -574,6 +577,7 @@ def _aggregate(
     self.partial calls fetch() makes while still paging, since that pass only runs once
     after paging completes."""
     by_parcel: dict[str, list[dict]] = {}
+    every: dict[str, list[dict]] = {}          # paid bills too: the payment history
     skipped_non_real_estate = 0
     skipped_zero_balance = 0
     for b in bills:
@@ -581,6 +585,7 @@ def _aggregate(
         if not _is_real_estate(acct):
             skipped_non_real_estate += 1
             continue
+        every.setdefault(acct, []).append(b)
         if (_num(b.get("TotalDueNow")) or 0) <= 0:
             skipped_zero_balance += 1
             continue
@@ -661,6 +666,16 @@ def _aggregate(
                                "year": years[-1] if years else None, "basis": "own_record"}
 
         span = f"{years[0]}-{years[-1]}" if len(years) > 1 else (str(years[0]) if years else "")
+        history = payment_history.public_block([
+            {"year": _bill_year(b.get("BillNumber")),
+             "paid_on": (b.get("_Payment") or {}).get("PaymentDate"),
+             "amount": (b.get("_Payment") or {}).get("Amount"),
+             "owed": _num(b.get("TotalDueNow")),
+             "status": "paid" if b.get("_IsPaid") else None}
+            for b in every.get(acct, [])])
+        if history:
+            raw["payment_history"] = history
+
         out.append(Listing(
             source=SLUG,
             source_url=SITE_URL,

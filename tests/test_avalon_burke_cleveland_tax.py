@@ -214,12 +214,14 @@ def test_has_payment_history_and_payments_land_in_the_raw_block():
     out = m._records_to_listings([rec], "Burke", "u", "s")
     blk = out[0].raw["avalon_wildfire"]
     assert blk["has_payment_history"] is True
-    assert blk["payments"] == [{"date": "2026-03-14", "payer": "JANE SMITH", "amount": 250.0}]
-    # DPA_LEAD_RULES.md section 7's "last tax payment date, amount and payer name", read off
+    assert blk["payments"] == [{"date": "2026-03-14", "amount": 250.0, "payer_vs_owner": "different"}]
+    # DPA_LEAD_RULES.md section 7's "last tax payment date, amount and payer" (the payer as a
+    # category: no name is published), read off
     # the same payments list -- same field names rutherford_wildfire_tax.py uses.
     assert blk["last_payment_date"] == "2026-03-14"
     assert blk["last_payment_amount"] == 250.0
-    assert blk["last_payment_payer"] == "JANE SMITH"
+    assert blk["last_payment_payer_vs_owner"] == "different"
+    assert "JANE SMITH" not in str(out[0].raw)
 
 
 def test_last_payment_fields_pick_the_latest_of_several_payments():
@@ -234,7 +236,8 @@ def test_last_payment_fields_pick_the_latest_of_several_payments():
     blk = out[0].raw["avalon_wildfire"]
     assert blk["last_payment_date"] == "2026-09-28"
     assert blk["last_payment_amount"] == 139.09
-    assert blk["last_payment_payer"] == "EUROMARKET DESIGNS INC"
+    assert blk["last_payment_payer_vs_owner"] == "different"
+    assert "EUROMARKET" not in str(out[0].raw)
 
 
 def test_has_payment_history_false_when_no_real_payment_named():

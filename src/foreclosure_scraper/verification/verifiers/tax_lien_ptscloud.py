@@ -134,6 +134,7 @@ from typing import Any, Optional
 from urllib.parse import quote
 
 from ..core import VerificationResult, result
+from ... import payment_history as ph
 from . import _tax_common as tc
 
 SIGNAL = "tax_lien"
@@ -514,7 +515,7 @@ async def _get_json(client: Any, url: str, tenant: str, *, health: bool = True) 
 # verify
 # ---------------------------------------------------------------------------
 
-_KEYS = ("reason", "url", "page_url", "tenant", "claim_county_differs", "tax_parcel", "tax_parcel_from", "board_parcel",
+_KEYS = ("payment_history", "reason", "url", "page_url", "tenant", "claim_county_differs", "tax_parcel", "tax_parcel_from", "board_parcel",
          "searched", "results_total", "latest_levy_year", "latest_delinquent_eligible_levy",
          "delinquent_by_year", "total_delinquent", "years_delinquent", "under_500", "de_minimis",
          "not_yet_delinquent_due", "deferred_by_year", "flags", "claimed_years", "claimed_bill",
@@ -916,6 +917,8 @@ async def _decide(row: dict, client, tenant: str, slug: str, bills: list[dict], 
     late_years = {c["year"]: c for c in ok if c["paid_late"]}
     complete = not truncated and len(ok) == len(checked)
     ev["bills_checked"] = checked
+    ev["payment_history"] = ph.public_block(
+        [{"year": c["year"], "paid_on": c.get("paid_on"), "status": c.get("status")} for c in checked])
     ev.update(history_from_levy=tc.HISTORY_FROM_LEVY, history_bills_read=len(ok),
               history_complete=complete, late_levy_years=sorted(late_years),
               late_payment_dates={str(y): late_years[y]["late_payment_dates"]

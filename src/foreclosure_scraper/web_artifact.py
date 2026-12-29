@@ -34,6 +34,7 @@ from typing import Callable, Iterator
 
 import structlog
 
+from . import payment_history
 from . import board_db as _board_db
 from . import board_parts as _bp
 from . import log_redact
@@ -2415,6 +2416,8 @@ RAW_KEEP = {
     # source, checked_at, verifier_version, verifier, expires_at, governs}), attached by
     # verification.apply from docs/handoff/verification/<signal>.json (HANDOFF item 66).
     "verification": "*",
+    # payment series, taxing units, plan status; payer as a category only (payment_history.py)
+    "payment_history": "*",
     "rent_comps_extra": "*",          # broader rent comp pool when strict was empty
     "rent_median_ppsf_extra": "*",
     "estimated_monthly_rent_extra": "*",
@@ -4554,7 +4557,8 @@ def _slim_raw(raw: dict | None) -> dict:
             out[k] = v
         elif isinstance(v, dict):
             out[k] = {sk: v[sk] for sk in keep if sk in v}
-    return out
+    # no payer name is ever published; removed names go to the private store
+    return payment_history.scrub_payer_names(out)
 
 
 def _to_dict(li: Listing) -> dict:

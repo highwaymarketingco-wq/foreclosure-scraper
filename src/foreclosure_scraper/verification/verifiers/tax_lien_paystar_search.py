@@ -44,6 +44,7 @@ from datetime import date, datetime, timezone
 from typing import Any, Optional
 
 from ..core import VerificationResult, result
+from ... import payment_history as ph
 from . import _sc_bills as sb
 from . import _tax_common as tc
 
@@ -251,7 +252,7 @@ async def detail(client: Any, host: str, h: str) -> Optional[dict]:
 # verify
 # ---------------------------------------------------------------------------
 
-_KEYS = ("reason", "tenant", "county", "board_parcel", "tax_parcel", "searched", "latest_levy_year",
+_KEYS = ("payment_history", "reason", "tenant", "county", "board_parcel", "tax_parcel", "searched", "latest_levy_year",
          "delinquent_by_year", "total_delinquent", "years_delinquent", "under_500", "de_minimis",
          "not_yet_delinquent_due", "claimed_years", "bills_checked", "owner_match", "note", "error",
          "portal_health", "current_claim_basis", "address_relation", "pending_years", "claim_bill",
@@ -322,6 +323,9 @@ async def verify(row: dict, client, *, today: Optional[date] = None) -> Verifica
     late = sorted({b["year"] for b in bills if sb.is_eligible(b["year"], today) and (
         b["year"] in owed or (b["status"] == "paid" and b["paid_on"] and b["paid_on"] > sb.deadline(b["year"])))})
     ev.update(late_levy_years=late, chronic_claim=tc.history_claims(late, False))
+    ev["payment_history"] = ph.public_block(
+        [{"year": b["year"], "paid_on": b["paid_on"], "billed": b["amount"], "status": b["status"]}
+         for b in bills])
     if owed:
         if resolved and ev["owner_match"] not in ("same", "partial"):
             return _res("unconfirmed", dict(ev, reason="parcel_resolved_unbound"))

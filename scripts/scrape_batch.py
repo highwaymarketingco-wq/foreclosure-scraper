@@ -95,6 +95,8 @@ def main(argv: list[str] | None = None) -> int:
     unknown = sorted(set(want) - set(by_slug))
     if unknown:
         ap.error(f"unknown or unloadable slugs: {unknown}")
+    # payer names (private, payment_history.py) stay beside the batch, so they travel with it
+    os.environ.setdefault("PAYMENT_HISTORY_DIR", str(out / "payment_history"))
     manifest = asyncio.run(run_batch([by_slug[s] for s in dict.fromkeys(want)], out))
     refused = [e["slug"] for e in manifest["by_source"] if e["outcome"] == "BLOCKED"]
     print(f"wrote {manifest['lead_count']} leads to {store.shard_dir(out)}")

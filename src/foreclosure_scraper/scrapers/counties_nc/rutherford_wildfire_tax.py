@@ -143,6 +143,7 @@ import httpx
 import structlog
 from tenacity import AsyncRetrying, retry_if_exception_type, stop_after_attempt, wait_exponential_jitter
 
+from ... import payment_history
 from ...base_scraper import BaseScraper
 from ...http_client import client, get_text
 from ...models import Listing, ListingType, PropertyKind
@@ -363,6 +364,35 @@ def _last_payment(rec: dict) -> dict | None:
     return {"date": ts.date().isoformat(), "amount": amount, "payer": payer}
 
 
+def _payment_rows(rec: dict) -> list[dict]:
+    """Every payment one bill record names ({paid_on, amount, paid_by}); names go only to the
+    private store (payment_history.keep_private)."""
+    fph = rec.get("FilePaymentHistory")
+    out = []
+    for e in (fph.values() if isinstance(fph, dict) else []):
+        if not isinstance(e, dict):
+            continue
+        ts = _parse_wildfire_timestamp(e.get("TransactionCreateDate"))
+        amount, payer = _money(e.get("PaidAmount")), _clean(e.get("PaidBy"))
+        if ts is None and amount is None and payer is None:
+            continue
+        out.append({"year": _bill_year(rec), "paid_on": ts.date().isoformat() if ts else None,
+                    "amount": amount, "paid_by": payer})
+    return out
+
+
+def _payment_raw(a: dict, source: str, county: str, parcel: str, owner: str | None,
+                 flags: list[str], years_detail: list[dict]) -> dict:
+    """{"payment_history": block} for a parcel: publishable series, taxing units and plan status.
+    The series with payer names is stored privately."""
+    if any(p.get("paid_by") for p in a["payments"]):
+        payment_history.keep_private(source, county, parcel, a["payments"])
+    units = [u for d in years_detail
+             for u in payment_history.unit_totals(d.get("line_items") or [], d.get("year"))]
+    block = payment_history.public_block(a["payments"], owner=owner, units=units, plan_texts=flags)
+    return {"payment_history": block} if block else {}
+
+
 def _clean(v: Any) -> str | None:
     """Strip whitespace and the stray NUL bytes this feed puts in owner names."""
     s = (str(v) if v is not None else "").replace("\x00", "").strip()
@@ -438,6 +468,7 @@ def _records_to_listings(records: Iterable[dict], source_url: str,
             "newest": None, "newest_year": -1, "by_year": {},
             "has_payment_history": False,
             "last_payment": None,
+            "payments": [],
         })
         a["owed"] += owed
         if isinstance(year, int):
@@ -460,6 +491,7 @@ def _records_to_listings(records: Iterable[dict], source_url: str,
         a["flags"].update(_flag_labels(rec))
         if rec.get("FilePaymentHistory") or (rec.get("Payment") or {}).get("PaymentLog"):
             a["has_payment_history"] = True
+        a["payments"].extend(_payment_rows(rec))
         lp = _last_payment(rec)
         if lp is not None and (a.get("last_payment") is None
                                 or lp["date"] > a["last_payment"]["date"]):
@@ -564,7 +596,8 @@ def _records_to_listings(records: Iterable[dict], source_url: str,
             description=" — ".join(bits)[:300],
             first_seen=now,
             last_seen=now,
-            raw={"rutherford_wildfire": {
+            raw={**_payment_raw(a, "rutherford_wildfire_tax", "Rutherford", parcel, owner, flags, years_detail),
+                 "rutherford_wildfire": {
                 "parcel": parcel,
                 "owner": owner,
                 # back-tax OWED (summed across years) -> tax_owed, NOT value
@@ -594,7 +627,8 @@ def _records_to_listings(records: Iterable[dict], source_url: str,
                 "has_payment_history": a["has_payment_history"],
                 "last_payment_date": (a["last_payment"] or {}).get("date"),
                 "last_payment_amount": (a["last_payment"] or {}).get("amount"),
-                "last_payment_payer": (a["last_payment"] or {}).get("payer"),
+                "last_payment_payer_vs_owner": payment_history.payer_category(
+                    owner, [(a["last_payment"] or {}).get("payer")]),
                 "owner_mailing": _mailing(rec),
                 "situs_raw": situs_raw,
                 "situs_vacant_lot": vacant_lot,

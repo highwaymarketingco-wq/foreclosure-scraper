@@ -332,7 +332,8 @@ def test_records_to_listings_surfaces_last_payment_fields():
                if li.parcel_id == rec.get("ParcelNumber"))
     assert blk["last_payment_date"] == "2026-01-05"
     assert blk["last_payment_amount"] == 50.0
-    assert blk["last_payment_payer"] == "JANE DOE"
+    assert blk["last_payment_payer_vs_owner"] == "different"
+    assert "JANE DOE" not in str(blk)
 
 
 def test_scraper_is_mac_only_and_skipped_on_the_vm():

@@ -52,6 +52,7 @@ from datetime import date, datetime, timezone
 from typing import Any, Optional
 
 from ..core import VerificationResult, result
+from ... import payment_history as ph
 from . import _sc_bills as sb
 from . import _tax_common as tc
 
@@ -260,7 +261,7 @@ async def search(client: Any, t: Tenant, m: str) -> list[dict]:
 # verify
 # ---------------------------------------------------------------------------
 
-_KEYS = ("reason", "tenant", "county", "searched", "decided_on", "tax_parcel", "delinquent_parcel", "claim_map",
+_KEYS = ("payment_history", "reason", "tenant", "county", "searched", "decided_on", "tax_parcel", "delinquent_parcel", "claim_map",
          "board_parcel", "latest_levy_year", "latest_delinquent_eligible_levy", "delinquent_by_year",
          "total_delinquent", "years_delinquent", "under_500", "de_minimis", "claimed_years",
          "bills_checked", "owner_match", "note", "error", "portal_health", "current_claim_basis",
@@ -316,6 +317,10 @@ async def verify(row: dict, client, *, today: Optional[date] = None) -> Verifica
     ev["decided_on"] = "claim_map" if role == "claim" else "board_parcel"
     ev["tax_parcel"] = next(m for m, r in subs if r == role)   # tax_binding.verified_checks_row
     ev["latest_levy_year"] = max(r["year"] for r in rows)
+    ev["payment_history"] = ph.public_block([
+        {"year": r["year"], "paid_on": r["paid_on"], "owed": r["owed"],
+         "status": "abated" if r["abated"] else "pending" if r["pending"] else "paid" if r["paid"] else "open"}
+        for r in rows])
     ev["owner_match"] = tc.owner_category(row.get("owner_name"), [r["owner"] for r in rows])
     late = sorted({r["year"] for r in rows if r["year"] >= tc.HISTORY_FROM_LEVY and sb.is_eligible(r["year"], today)})
     ev.update(history_from_levy=tc.HISTORY_FROM_LEVY, history_complete=False, late_levy_years=late,

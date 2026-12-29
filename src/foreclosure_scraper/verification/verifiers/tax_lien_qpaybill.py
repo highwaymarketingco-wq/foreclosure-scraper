@@ -184,6 +184,7 @@ from functools import lru_cache
 from typing import Any, Optional
 
 from ..core import VerificationResult, result
+from ... import payment_history as ph
 from . import _tax_common as tc
 
 SIGNAL = "tax_lien"
@@ -835,7 +836,7 @@ async def search(client: Any, county: str, sub: str, value: str, criteria: str =
 # verify
 # ---------------------------------------------------------------------------
 
-_KEYS = ("reason", "url", "tenant", "county", "searched", "decided_on", "delinquent_parcel",
+_KEYS = ("payment_history", "reason", "url", "tenant", "county", "searched", "decided_on", "delinquent_parcel",
          "claim_ident", "address_relation", "address_binding", "address_matches",
          "rollback_bills_checked", "board_parcel", "latest_levy_year", "latest_delinquent_eligible_levy",
          "delinquent_by_year", "total_delinquent", "years_delinquent", "under_500", "de_minimis",
@@ -1114,6 +1115,9 @@ async def verify(row: dict, client, *, today: Optional[date] = None) -> Verifica
               not_yet_delinquent_due=a["not_yet_delinquent_due"],
               sold_at_tax_sale_years=a.get("sold_at_tax_sale_years"),
               sold_at_tax_sale_on=a.get("sold_at_tax_sale_on"))
+    ev["payment_history"] = ph.public_block(
+        [{"year": r["year"], "paid_on": r["paid_on"], "amount": r["amount"] if r["paid_on"] else None,
+          "owed": None if r["paid_on"] else r["amount"], "status": r["status"]} for r in a.get("_rows") or []])
     delinquent = bool(a["delinquent_by_year"])
     if not delinquent:
         ev.update(delinquent_by_year={}, total_delinquent=0.0, years_delinquent=0)

@@ -82,6 +82,7 @@ from typing import Any, Iterable
 
 import structlog
 
+from ... import payment_history
 from ...base_scraper import BaseScraper
 from ...http_client import client
 from ...models import Listing, ListingType, PropertyKind
@@ -103,6 +104,7 @@ from .rutherford_wildfire_tax import (
     _robots_blocks,
     _robots_strict,
     _slim_line_items,
+    _payment_raw,
 )
 
 log = structlog.get_logger()
@@ -383,7 +385,11 @@ def _records_to_listings(records: Iterable[dict], county: str, source_url: str, 
             description=" \u2014 ".join(bits)[:300],
             first_seen=now,
             last_seen=now,
-            raw={"avalon_wildfire": {
+            raw={**_payment_raw(
+                     {"payments": [{"paid_on": p.get("date"), "amount": p.get("amount"),
+                                    "paid_by": p.get("payer")} for p in payments]},
+                     slug, county, parcel, owner, flags, years_detail),
+                 "avalon_wildfire": {
                 "county": county,
                 "parcel": parcel,
                 "owner": owner,
@@ -399,14 +405,17 @@ def _records_to_listings(records: Iterable[dict], county: str, source_url: str, 
                 "outside_law_firm": outside_firm,
                 "delinquent_flag": any(_FLAG_DELINQUENT in f for f in flags),
                 "has_payment_history": bool(payments),
-                "payments": payments,
+                "payments": [{"date": p.get("date"), "amount": p.get("amount"),
+                              "payer_vs_owner": payment_history.payer_category(owner, [p.get("payer")])}
+                             for p in payments],
                 # DPA_LEAD_RULES.md section 7's "last tax payment date, amount and payer
                 # name" field group, read uniformly off this same ``payments`` field (not
                 # just its presence) and matching the field names rutherford_wildfire_tax.py
                 # exposes for the same board-row concept.
                 "last_payment_date": (payments[-1].get("date") if payments else None),
                 "last_payment_amount": (payments[-1].get("amount") if payments else None),
-                "last_payment_payer": (payments[-1].get("payer") if payments else None),
+                "last_payment_payer_vs_owner": payment_history.payer_category(
+                    owner, [payments[-1].get("payer") if payments else None]),
                 "owner_mailing": _mailing(rec),
                 "situs_raw": situs_raw,
                 "situs_vacant_lot": vacant_lot,
