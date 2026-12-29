@@ -8,12 +8,12 @@
   "unconfirmed": 1457,
   "wall": 0
  },
- "generated_at": "2026-12-29T22:41:57Z",
+ "generated_at": "2026-12-29T22:54:09Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-29T22:41:56Z",
+  "at": "2026-12-29T22:54:09Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
@@ -22,24 +22,23 @@
   "requests": {
    "errors": {},
    "requests": {
-    "gis.buncombecounty.org": 3,
+    "gis.buncombecounty.org": 4,
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
     "laurenscountygis.org": 4,
-    "portal-nc.tylertech.cloud": 24,
-    "registerofdeeds.buncombenc.gov": 20
+    "registerofdeeds.buncombenc.gov": 79
    }
   },
   "result": {
-   "checked": 10,
-   "unconfirmed": 10
+   "checked": 40,
+   "unconfirmed": 40
   },
-  "seconds": 98,
+  "seconds": 210,
   "selection": {
    "applies": 2726,
-   "band_5": 10,
-   "due_retry": 10,
-   "not_due_retry": 1192,
+   "band_5": 40,
+   "due_retry": 40,
+   "not_due_retry": 1162,
    "not_due_ttl": 1524
   },
   "source": null,
@@ -51,10 +50,10 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 4012302,
+   "bytes": 4018374,
    "file": "000.json",
    "rows": 2984,
-   "sha256": "2f38143379d20f54c099d581c5116aebfac2648a98e68701c8fe5720cc8ad788"
+   "sha256": "ad5e7b5c874544c123821be1e6a5b922e4c720843b07c21bf46b85e172a1764c"
   }
  ],
  "signal": "probate_heir",
