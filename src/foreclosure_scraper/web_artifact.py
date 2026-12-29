@@ -2256,6 +2256,7 @@ RAW_KEEP = {
     # INTERNAL (publish_internal): it is kept on the board and never published.
     "value_split": "*", "road_access": "*", "county_size": "*", "competition_labels": "*",
     "code_problems": "*", "deed_out": "*", "person_cautions": "*",
+    "parties": "*", "surplus": "*",  # parties.py, internal
     "crm": "*",          # lead status + notes (persisted across runs)
     "grade": "*",     # A-F per-dimension + overall
     "location": ("median_household_income", "median_home_value",
