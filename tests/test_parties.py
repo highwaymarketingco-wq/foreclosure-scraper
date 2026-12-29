@@ -34,6 +34,80 @@ def test_estate_and_survivor_words_are_not_names():
     assert names("DOE SUE & JIM M SURVI") == ["DOE SUE", "JIM M"]
 
 
+def test_care_of_agents_are_not_parties():
+    assert names("%Sam Agent") == names("ATTN: SAM AGENT") == names("C/0 SAM AGENT") == []
+    assert names("DOE JANE Q  C/O") == ["DOE JANE Q"]
+    assert names("DOE JANE %SAM AGENT") == ["DOE JANE"]
+    assert names("DOE JANE; ROE ANN C/O SAM AGENT") == ["DOE JANE", "ROE ANN"]
+
+
+def test_role_words_are_flags_not_names():
+    for raw in ("WF DOE JANE Q", "DOE JANE Q WF", "DOE JANE Q MRS", "DOE JANE Q TRUSTEE OF", "DOE JANE Q TR"):
+        assert split_names(raw) == [{"name": "DOE JANE Q", "kind": "person", "role_listed": True}], raw
+    assert names("WIFE  C/O") == []
+    assert names("Vandelay, Trustee, Pat") == ["Vandelay, Pat"]
+    assert names("Pat Doe, As Pr Of Estate Of Sam Doe, Jr.") == ["Pat Doe"]
+    assert split_names("QZX FAMILY TR")[0]["kind"] == "organization"
+
+
+def test_html_entities_are_unescaped_before_splitting():
+    assert names("Doe, Pat O&#39;Roe") == ["Doe, Pat O'Roe"]
+    assert names("DOE PAT &amp; SAM") == ["DOE PAT", "SAM"]
+    assert names("amp") == []
+    assert names("DOE PAT &NOTNAMED ROE") == ["DOE PAT", "NOTNAMED ROE"]
+
+
+def test_sentence_fragments_and_placeholders():
+    for raw in ("Unknown Occupants of 12 Nowhere Lane, Raleigh, NC", "All Other Occupants", "OF", "John Doe",
+                "IF Pat Doe be deceased then any children", "OF FILING OF COMPLAINT Pat Doe",
+                "UNKNOWN OWNER (CONFLICT", "12 NOWHERE DRIVE", "patdoe1", "any spouse, if any"):
+        assert names(raw) == [], raw
+    for raw in ("Unknown Spouse of Pat Q. Doe", "Pat Q. Doe Unknown Spouse, if any"):
+        assert split_names(raw) == [{"name": "Pat Q. Doe", "kind": "person", "spouse_not_named": True}], raw
+    p = split_names("Unknown Heirs, Assigns and Devisees of Pat Doe")[0]
+    assert p["name"] == "Pat Doe" and p["heirs_of"]
+    assert names("of Pat Doe") == ["Pat Doe"]
+    assert names("Null, Pat") == ["Null, Pat"]
+
+
+def test_ownership_shares_are_not_names():
+    assert names("DOE PAT Q  50%") == names("DOE PAT Q 1/4") == names("DOE PAT Q (1/") == ["DOE PAT Q"]
+    assert names("DOE PAT (99.9%) ROE SAM 1/2 INT") == ["DOE PAT", "ROE SAM"]
+    assert names("DOE PAT TIC ROE SAM TIC") == ["DOE PAT", "ROE SAM"]
+    assert names("DOE PAT ESTATE 1/2 ROE SAM 1/6&OTHERS") == ["DOE PAT", "ROE SAM"]
+    assert names("DOE PAT L/E") == ["DOE PAT"]
+
+
+def test_roll_shorthand_seen_on_the_board():
+    assert names("DOE PAT 1/2 INTERES; ROE SAM 1/2 INTER ESTATE") == ["DOE PAT", "ROE SAM"]
+    assert names("UNDIVIDED INTEREST DOE PAT") == names("U/INT DOE PAT") == names("DOE PAT MARITAL INTEREST") \
+        == ["DOE PAT"]
+    assert names("DOE PAT 1/2INT ROE SAM 1/2INT") == ["DOE PAT", "ROE SAM"]
+    assert names("DOE PAT (JTWROS) II") == ["DOE PAT"]
+    assert names("DOE PAT Q (ESTATE") == names("DOE PAT Q OWNER") == names("DOE PAT Q ( )") == ["DOE PAT Q"]
+    assert names("DOE PAT Q LIFE; ESTATE AKA") == ["DOE PAT Q"]
+    assert names("DOE PAT, C\\O SAM AGENT") == names("DOE PAT C/OSAM AGENT") == ["DOE PAT"]
+    assert names("Pat Doe, plaintiff") == names("Pat Doe, by") == ["Pat Doe"]
+    for raw in ("All Lawful Heirs of Pat Doe", "Pat Doe at Law of", "at Law of Pat Doe"):
+        assert names(raw) == ["Pat Doe"], raw
+
+
+def test_one_heir_brackets_and_estate_phrases():
+    for raw in ("DOE PAT (HEIR)", "DOE PAT (HEIR", "Doe, Heir, Pat", "Doe, Minor Heir, Pat", "Doe, The Estate of Pat",
+                "DOE PAT (ESTATE)", "DOE PAT ESTATE OF THE", "DOE PAT-TRUSTEE", "DOE PAT FOR THE"):
+        assert len(names(raw)) == 1 and names(raw)[0].upper().replace(",", "") in ("DOE PAT",), raw
+    assert names("SOLE HEIR") == names("[-]") == names("balance of") == []
+    assert names("Minor, Pat") == ["Minor, Pat"]
+    assert [p["kind"] for p in split_names("QZX TIRE & OIL")] == ["organization"]
+
+
+def test_captions_give_only_the_asked_side():
+    assert split_names("Roe v. Doe") == []
+    assert [p["name"] for p in split_names("Roe v. Doe", "defendant")] == ["Doe"]
+    assert [p["name"] for p in split_names("Roe vs Doe", "plaintiff")] == ["Roe"]
+    assert names("PAT V. DOE") == ["PAT V. DOE"] and names("DOE PAT V JR") == ["DOE PAT V JR"]
+
+
 def test_suit_rows_are_named_by_plaintiff_with_nothing_invented():
     b = parties_block({"source": "x.lis_pendens", "defendant": "Doe, John", "owner_name": "ROE ANN"}, D)
     assert b["basis"] == "named by plaintiff"
