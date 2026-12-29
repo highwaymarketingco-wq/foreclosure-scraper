@@ -136,7 +136,9 @@ def tax_lines(rec: dict) -> list[dict]:
     if not years:
         return []
     amounts = _bill_amounts(raw)
-    current = _bill_amounts(raw, only=_WILDFIRE_BLOCKS)
+    # other sources carry an older copy of the wildfire block: only the live source is current
+    current = (_bill_amounts(raw, only=_WILDFIRE_BLOCKS)
+               if "wildfire" in str(rec.get("source") or "") else {})
     owed = raw.get("tax_owed")
     # a single-year balance only: a multi-year total is not one year's line
     if len(years) == 1 and isinstance(owed, dict) and _year(owed.get("year")) == years[0]:

@@ -87,9 +87,9 @@ def test_wildfire_amount_due_is_read_and_marked_current():
     raw = {"rutherford_wildfire": {"tax_years": [2025, 2024], "years_detail": [
         {"year": 2025, "amount_due": 120.5}, {"year": 2024, "amount_due": 80}]},
         "nc_its_public_tax": {"years": [2025], "bills": [{"year": 2025, "balance": 999}]}}
-    assert pv.tax_lines(_rec(raw=raw)) == [
-        {"year": 2024, "amount": 80.0, "source": "s.a", "current": True},
-        {"year": 2025, "amount": 120.5, "source": "s.a", "current": True}]
+    assert pv.tax_lines(dict(_rec(raw=raw), source="counties_nc.rutherford_wildfire_tax")) == [
+        {"year": 2024, "amount": 80.0, "source": "counties_nc.rutherford_wildfire_tax", "current": True},
+        {"year": 2025, "amount": 120.5, "source": "counties_nc.rutherford_wildfire_tax", "current": True}]
 
 
 def test_union_and_ptscloud_year_lists():
@@ -149,3 +149,12 @@ def test_dashboard_shows_wildfire_amount_over_an_older_report_figure():
                 {"year": 2024, "amount": 120, "source": "wildfire", "current": True}]}}]
     got = _js(f"(M={json.dumps(rows)},parcelTaxLines(M[0]))")
     assert [(t["year"], t["amount"]) for t in got] == [(2023, 50), (2024, 120)]
+
+
+def test_older_wildfire_copy_on_another_source_is_not_current():
+    block = {"years_detail": [{"year": 2024, "amount_due": 100.0}]}
+    def row(source):
+        return {"source": source, "raw": {"rutherford_wildfire": block,
+                "tax_owed": {"year": 2024, "balance": 100.0}}, "state": "NC", "county": "Rutherford"}
+    old = pv.tax_lines(row("counties_nc.rutherford_tax"))
+    assert not any(t.get("current") for t in old)
