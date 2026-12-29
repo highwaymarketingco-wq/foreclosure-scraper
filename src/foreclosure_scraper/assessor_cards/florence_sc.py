@@ -3,7 +3,7 @@ no CAPTCHA, no Cloudflare; verified live 2026-12-04).
 
 Replaces the Cloudflare-walled qPublic card for Florence. One GET per parcel:
 
-    https://web.florenceco.org/cgi-bin/ta/tax-pr.cgi?step=2&map=<5>&block=<2>&parcel=<3>
+    http://web.florenceco.org/cgi-bin/ta/tax-pr.cgi?step=2&map=<5>&block=<2>&parcel=<3>
 
 keyed by Map-Block-Parcel (= the TMS, e.g. 1012-01-215 -> map 01012). Returns a
 fixed-width text card: building use, year built, bedrooms/baths, living area, land +
@@ -22,8 +22,9 @@ from tenacity import AsyncRetrying, retry_if_exception_type, stop_after_attempt,
 from ..http_client import client
 from .base import CardResult, CardSale, money
 
-_URL = "https://web.florenceco.org/cgi-bin/ta/tax-pr.cgi"
-SOURCE_URL = "https://web.florenceco.org/cgi-bin/ta/tax-pr.cgi"
+# Plain http: the county host does not answer on 443 (checked 2026-12-29).
+_URL = "http://web.florenceco.org/cgi-bin/ta/tax-pr.cgi"
+SOURCE_URL = "http://web.florenceco.org/cgi-bin/ta/tax-pr.cgi"
 _UA = {"User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Chrome/126"}
 
 COUNTY = ("SC", "Florence")   # auto-discovery key (see enrichment_assessor_card._adapters)
