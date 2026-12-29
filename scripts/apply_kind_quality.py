@@ -34,7 +34,7 @@ HOLD = "property kind changed; value not recomputed yet"
 
 def _light(row):
     return SimpleNamespace(**{k: row.get(k) for k in
-                              ("street_address", "county", "state", "parcel_id", "zip_code")})
+                              ("street_address", "county", "state", "parcel_id", "zip_code", "owner_name")})
 
 
 def held(raw: dict) -> str:
@@ -146,6 +146,13 @@ def _patch(key, sets, raws):
             "raw": {k: board_db.DELETE_RAW_FIELD if v is None else v for k, v in raws.items()}}
 
 
+def _holds(doc: dict, values: dict) -> bool:
+    """True when the stored row has exactly these set/raw values (None: absent)."""
+    raw = doc.get("raw") or {}
+    return all(doc.get(k) == v for k, v in values["set"].items()) and \
+        all(raw.get(k) == v for k, v in values["raw"].items())
+
+
 def _write(patches, note):
     from foreclosure_scraper.web_artifact import patch_rows_by_id
     print(patch_rows_by_id(patches, {"notes": note}, str(ROOT / "docs")))
@@ -161,12 +168,10 @@ def apply(plan, undo_path):
             if not r or r[0] != p["key"]:
                 continue
             # a row another writer changed since the plan was built is left for the next run
-            now = json.loads(r[1])
-            nraw = now.get("raw") or {}
-            if any(now.get(k) != v for k, v in p["old"]["set"].items()) or \
-                    any(nraw.get(k) != v for k, v in p["old"]["raw"].items()):
+            if not _holds(json.loads(r[1]), p["old"]):
                 continue
-            u.write(json.dumps({"id": lid, "key": p["key"], "old": p["old"]}) + "\n")
+            u.write(json.dumps({"id": lid, "key": p["key"], "old": p["old"],
+                                "new": {"set": p["set"], "raw": p["raw"]}}) + "\n")
             patches[lid] = _patch(p["key"], p["set"], p["raw"])
         u.flush()
         print(f"{len(plan) - len(patches):,} rows changed since the plan and were skipped")
@@ -176,10 +181,17 @@ def apply(plan, undo_path):
 def undo(path):
     from foreclosure_scraper.web_artifact import board_lock
     with board_lock(str(ROOT), owner="kind_quality_undo", wait=2400, poll=10):
-        patches = {}
+        con = ro()
+        patches, skipped = {}, 0
         for line in open(path):
             e = json.loads(line)
+            r = con.execute("select dedupe_key,doc from listings where id=?", (e["id"],)).fetchone()
+            # a row changed since the apply wrote it (or never written) is left as it is
+            if not r or r[0] != e["key"] or "new" not in e or not _holds(json.loads(r[1]), e["new"]):
+                skipped += 1
+                continue
             patches[e["id"]] = _patch(e["key"], e["old"]["set"], e["old"]["raw"])
+        print(f"{skipped:,} rows no longer hold what the apply wrote and were skipped")
         _write(patches, "kind_quality undo")
 
 

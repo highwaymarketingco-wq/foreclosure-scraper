@@ -46,7 +46,7 @@ function load(now = new Date(2026, 8, 21, 15, 0, 0)) {   // 2026-09-21 15:00 loc
     "equityView", "propertyAddress", "dataFreshness", "fmtAgeHours", "stageOf", "deadlineInfo",
     "clockOf", "CLOCK_SORT_HORIZON_DAYS", "UPSET_BID_EST_DAYS", "FRESHNESS_STALE_HOURS",
     "scoredEvent", "stackTooltip", "bankruptcyLapsed", "BK_TTL_DAYS_CH7", "BK_TTL_DAYS_OTHER",
-    "FILING_DATE_SOURCES", "valueBasis", "arvEstimate", "arvHold",
+    "FILING_DATE_SOURCES", "valueBasis", "arvEstimate", "arvHold", "dealStatus",
   ];
   const code = `"use strict";\n${stub}\n${SLICE}\n;({ ${exportNames.join(", ")} })`;
   return vm.runInContext(code, sandbox);
@@ -697,4 +697,29 @@ test("an ARV with a low, county-wide or conflicted basis is held, with the reaso
     assert.equal(S.arvEstimate(mk(raw), { level: "ok" }), null);
   }
   assert.equal(S.arvHold(mk({ qa_flags: ["dup_address"] })), "");
+});
+
+test("a held value hides equity with the reason, and draws no deal verdict", () => {
+  const S = load();
+  const mk = (stamp, calc) => lead({ raw: { distress_stack: { value_basis: stamp },
+    calc: { arv_expected: 250000, as_is_value: 100000, arv_confidence: "HIGH", deal_status: "OK", ...calc },
+    equity: { value: 155000, pct: 0.62, arv_source: "calc_arv", payoff_estimate: 95000,
+      payoff_source: "recorded_deed_of_trust", confidence: "high" } } });
+  for (const stamp of ["arv", "both", undefined]) {
+    const clean = mk(stamp, {});
+    assert.equal(S.equityView(clean, { level: "ok" }).shown, true);
+    assert.equal(S.dealStatus(clean), "OK");
+    for (const calc of [{ arv_confidence: "LOW" }, { value_hold: "property kind changed" }]) {
+      const l = mk(stamp, calc);
+      const v = S.equityView(l, { level: "ok" });
+      assert.equal(v.shown, false);
+      assert.equal(v.why, "arv_held");
+      assert.equal(v.reason, S.arvHold(l));
+      assert.equal(v.value, undefined);
+      assert.equal(v.payoff, undefined);
+      assert.equal(S.dealStatus(l), "");
+    }
+  }
+  assert.match(JS, /const _deal = dealStatus\(l\);/);
+  assert.match(JS, /_evw\.why === "arv_held"/);
 });

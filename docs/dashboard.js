@@ -2301,6 +2301,11 @@ function arvHold(l) {
   return "";
 }
 
+/** The pipeline's deal verdict, or "" when the ARV it was computed from is held back. */
+function dealStatus(l) {
+  return arvHold(l) ? "" : String((_obj(_rawOf(l).calc) || {}).deal_status || "");
+}
+
 /**
  * The after-repair value, for a foreclosure-lane lead only. Internal estimate: never shown on a
  * distressed-only lead, never wording for a seller, never shown while arvHold() names a reason.
@@ -2321,7 +2326,8 @@ function arvEstimate(l, trust) {
 
 /**
  * Equity as it may be shown. `trust` is arvTrust(l), passed in so this stays
- * pure. Hidden when the block is withheld or the ARV trust gate refuses; when
+ * pure. Hidden whenever arvHold() names a reason (equity plus payoff would read
+ * the held value back), when the block is withheld or the ARV trust gate refuses; when
  * shown it carries its basis, because 60% of assessed value is not a mortgage.
  */
 function equityView(l, trust) {
@@ -2329,6 +2335,8 @@ function equityView(l, trust) {
   const basis = valueBasis(l);
   const out = { shown: false, why: "", reason: "", valueBasis: basis };
   if (!eq) return out;
+  const hold = arvHold(l);
+  if (hold) { out.why = "arv_held"; out.reason = hold; return out; }
   let value = eq.value, pct = eq.pct, underwater = !!eq.is_underwater;
   let debt = { payoff: eq.payoff_estimate, source: eq.payoff_source, confidence: eq.confidence,
     evidenced: eq.evidenced, taxBalance: !!eq.payoff_is_tax_balance };
@@ -5543,6 +5551,8 @@ function renderDetail(l, detailState) {
       rows.push(`<div class="calc-row"><div class="lbl">Owner Equity</div><div class="val big ${ec}">${fmtMoney(_evw.value)} <span class="muted">(${Math.round((_evw.pct || 0) * 100)}%) · ${_txt(_evw.label)}</span></div></div>`);
       rows.push(`<div class="calc-row"><div class="lbl">Est. Payoff</div><div class="val">${fmtMoney(_evw.payoff)} <span class="muted">${String(_evw.source || "").replace(/_/g, " ")} · ${_evw.confidence || ""}</span></div></div>`);
       if (_eq.senior_liens) rows.push(`<div class="calc-row"><div class="lbl">Senior Liens</div><div class="val neg">${fmtMoney(_eq.senior_liens)}</div></div>`);
+    } else if (_eq && _evw.why === "arv_held") {
+      rows.push(`<div class="calc-row"><div class="lbl">Owner Equity</div><div class="val">not shown <span class="muted">${_txt(_evw.reason)}</span></div></div>`);
     } else if (_eq && _evw.why === "no_as_is") {
       rows.push(`<div class="calc-row"><div class="lbl">Owner Equity</div><div class="val">not available <span class="muted">no as-is equity on file</span></div></div>`);
     } else if (_eq && _eq.value != null && _evw.why === "arv_trust") {
@@ -6006,11 +6016,12 @@ function renderDetail(l, detailState) {
     "NEGOTIATE": { label: "NEGOTIATE",   cls: "warn" },
     "PASS":      { label: "PASS",        cls: "neg" },
   };
-  if (calc.deal_status && dealStatusMap[calc.deal_status]) {
-    const s = dealStatusMap[calc.deal_status];
+  const _deal = dealStatus(l);
+  if (dealStatusMap[_deal]) {
+    const s = dealStatusMap[_deal];
     badges.push(`<span class="qbadge ${s.cls}" title="${calc.deal_message || ''}">${s.label}</span>`);
   }
-  if (calc.haircut_needed && calc.haircut_needed > 0) {
+  if (calc.haircut_needed && calc.haircut_needed > 0 && !arvHold(l)) {
     badges.push(`<span class="qbadge warn">Haircut needed: $${Number(calc.haircut_needed).toLocaleString()}</span>`);
   }
 
@@ -6329,8 +6340,8 @@ function renderDetail(l, detailState) {
     }).join(" ");
     const _dc2 = distressCategories(l);
     const _cats = _dc2.cats.map((c) => (catLabel[c] || String(c).toLowerCase().replace(/_/g, " "))).join(", ");
-    const _eb = _ds.equity_band
-      ? _ds.equity_band + (_evGate.shown && _evGate.basis === "estimated" ? " (estimated payoff)" : "") : _ds.equity_band;
+    const _eb = _ds.equity_band && _evGate.why !== "arv_held"
+      ? _ds.equity_band + (_evGate.shown && _evGate.basis === "estimated" ? " (estimated payoff)" : "") : "";
     // The same facts as the tier badge tooltip, for the phone that has no hover:
     // event ended, stayed, lane and days, title, equity estimated, uncounted.
     const _notes = stackTooltip(l, Date.now(), _scoredAtMs()).split("\n").slice(1);
@@ -6661,7 +6672,7 @@ function exportCsv() {
       phone_needs_dnc: op.needs_dnc_scrub ? "yes" : "",
       rod_mortgage: rod.has_mortgage ? "yes" : (rodU.has_mortgage ? "unconfirmed" : ""),
       rod_adverse: rod.has_adverse_lien ? "yes" : (rodU.has_adverse_lien ? "unconfirmed" : ""),
-      equity_band: ds.equity_band || "", senior_debt_risk: ds.surviving_senior_debt_risk ? "yes" : "",
+      equity_band: arvHold(l) ? "" : (ds.equity_band || ""), senior_debt_risk: ds.surviving_senior_debt_risk ? "yes" : "",
       days_to_auction: dta, stale_case: r.stale_case ? "yes" : "",
       clock_status: clockSummary(l, clockOf(l)),
       phone_block_reason: (() => { const b = ownerPhoneBlock(op); return b && b !== "no_phone" ? b : ""; })(),

@@ -124,3 +124,53 @@ def test_plan_holds_the_value_priced_on_the_old_kind(monkeypatch):
     assert p["raw"]["property_kind_basis"] == "county_land_use"
     assert A.held({**row["raw"], **p["raw"]}) == "kind changed"
     assert row["raw"]["qa_flags"] == ["dup_address"]
+
+
+@pytest.mark.parametrize("a,b,comparable", [
+    ("0412-33-1001", "0412-33-2002", True), ("1234567", "7654321", True),
+    ("1234", "001234", False), ("1234", "1234.000", False), ("R1234", "1234", False),
+    ("12340", "01234", False), ("R1234", "M1234", False), ("0412-33-1001", "88123", False)])
+def test_parcel_ids_comparable(a, b, comparable):
+    assert QA.parcel_ids_comparable(a, b) is comparable
+
+
+def test_dup_address_kept_for_one_owner_with_ids_that_cannot_be_compared():
+    def n(a, b):
+        return len(QA.dup_address_members([_ns(**a), _ns(**b)])[0])
+    me, other = "Testperson Alpha", "Sampleholder Beta"
+    assert n({"parcel_id": "1234", "owner_name": me}, {"parcel_id": "001234", "owner_name": me}) == 2
+    assert n({"parcel_id": "0412-33-1001", "owner_name": me}, {"parcel_id": "88123", "owner_name": me}) == 2
+    assert n({"parcel_id": "1001", "owner_name": me}, {"parcel_id": "2002", "owner_name": me}) == 0
+    assert n({"parcel_id": "1234", "owner_name": me}, {"parcel_id": "001234", "owner_name": other}) == 0
+    assert n({"parcel_id": "1234"}, {"parcel_id": "001234"}) == 0
+    assert n({"parcel_id": "1234", "owner_name": me, "zip_code": "28756"},
+             {"parcel_id": "001234", "owner_name": me, "zip_code": "28782"}) == 0
+
+
+def test_undo_restores_only_rows_still_holding_what_was_written(tmp_path, monkeypatch):
+    import json
+    import sqlite3
+    from contextlib import nullcontext
+
+    import apply_kind_quality as A
+    from foreclosure_scraper import web_artifact
+
+    db = tmp_path / "b.db"
+    con = sqlite3.connect(db)
+    con.execute("create table listings (id integer primary key, dedupe_key text, doc text)")
+    wrote = {"property_kind": "land", "raw": {"qa_flags": []}}
+    later = {"property_kind": "condo", "raw": {"qa_flags": []}}
+    for i, doc in ((1, wrote), (2, later), (3, wrote)):
+        con.execute("insert into listings values (?,?,?)", (i, "k2x" if i == 3 else f"k{i}", json.dumps(doc)))
+    con.commit()
+    entry = {"old": {"set": {"property_kind": "unknown"}, "raw": {"qa_flags": ["dup_address"], "calc": None}},
+             "new": {"set": {"property_kind": "land"}, "raw": {"qa_flags": []}}}
+    undo_file = tmp_path / "u.jsonl"
+    undo_file.write_text("".join(json.dumps({"id": i, "key": f"k{i}", **entry}) + "\n" for i in (1, 2, 3)))
+    wrote_patches = {}
+    monkeypatch.setattr(A, "ro", lambda: sqlite3.connect(db))
+    monkeypatch.setattr(web_artifact, "board_lock", lambda *a, **k: nullcontext())
+    monkeypatch.setattr(A, "_write", lambda patches, note: wrote_patches.update(patches))
+    A.undo(undo_file)
+    assert list(wrote_patches) == [1]
+    assert wrote_patches[1]["property_kind"] == "unknown"

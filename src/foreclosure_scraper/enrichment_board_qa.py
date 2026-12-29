@@ -572,11 +572,25 @@ def _retract_shared_anchor(li, raw: dict, info: dict) -> dict:
 _HOUSE_NUMBER = re.compile(r"^0*[1-9]")
 
 
+def parcel_ids_comparable(a: str, b: str) -> bool:
+    """True when two different parcel id strings are written in one scheme, so the difference
+    means two parcels. A different layout, a prefix or suffix, or zero padding can be one
+    parcel written twice, and proves nothing."""
+    def shape(s):
+        return re.sub(r"[a-z]", "a", re.sub(r"\d", "9", re.sub(r"[^a-z0-9]+", "-", s.strip().lower())))
+
+    def core(s):
+        return re.sub(r"\D", "", s).strip("0")
+
+    return shape(a) == shape(b) and core(a) != core(b)
+
+
 def dup_address_members(listings) -> tuple[set[int], int]:
     """``({id(li) of rows that repeat another row's address}, number of such groups)``.
 
     A repeat needs a house number (a road name alone is every lot on the road), and the two
-    rows must not name different parcels or different ZIPs (units, or two towns)."""
+    rows must not name different parcels or different ZIPs (units, or two towns). Parcel ids
+    that are not comparable (parcel_ids_comparable) do not separate rows of the same owner."""
     buckets: dict[tuple, list] = defaultdict(list)
     for li in listings:
         cs = _canon_street(" ".join((getattr(li, "street_address", "") or "").lower().replace(",", " ").split()))
@@ -589,14 +603,21 @@ def dup_address_members(listings) -> tuple[set[int], int]:
     for members in buckets.values():
         if len(members) < 2:
             continue
-        keys = [(re.sub(r"[^a-z0-9]", "", (getattr(li, "parcel_id", "") or "").lower()),
-                 (getattr(li, "zip_code", "") or "").strip()[:5]) for li in members]
-        counted = Counter(keys)
+        keys = []
+        for li in members:
+            written = (getattr(li, "parcel_id", "") or "").strip().lower()
+            keys.append((written, re.sub(r"[^a-z0-9]", "", written),
+                         (getattr(li, "zip_code", "") or "").strip()[:5],
+                         frozenset(_name_tokens(getattr(li, "owner_name", "") or ""))))
+        counted = Counter((pid, zc) for _, pid, zc, _ in keys)
+        distinct = set(keys)
         hit = False
-        for li, (pid, zc) in zip(members, keys):
+        for li, (written, pid, zc, owner) in zip(members, keys):
             same = counted[(pid, zc)] > 1 or any(
-                (p, z) != (pid, zc) and (not p or not pid or p == pid) and (not z or not zc or z == zc)
-                for p, z in counted)
+                (p, z) != (pid, zc) and (not z or not zc or z == zc)
+                and (not p or not pid or p == pid
+                     or bool(owner & o) and not parcel_ids_comparable(written, w))
+                for w, p, z, o in distinct)
             if same:
                 members_out.add(id(li))
                 hit = True
