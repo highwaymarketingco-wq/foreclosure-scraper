@@ -8,12 +8,12 @@
   "unconfirmed": 227,
   "wall": 0
  },
- "generated_at": "2026-12-29T01:06:20Z",
+ "generated_at": "2026-12-29T01:15:23Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-29T01:06:20Z",
+  "at": "2026-12-29T01:15:23Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
@@ -26,20 +26,20 @@
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
     "laurenscountygis.org": 3,
-    "www.courtlistener.com": 3
+    "www.courtlistener.com": 17
    }
   },
   "result": {
-   "checked": 5,
-   "unconfirmed": 5
+   "checked": 10,
+   "unconfirmed": 10
   },
-  "seconds": 60,
+  "seconds": 84,
   "selection": {
    "applies": 468,
    "band_3": 3,
-   "band_5": 2,
-   "due_retry": 5,
-   "not_due_retry": 161,
+   "band_5": 7,
+   "due_retry": 10,
+   "not_due_retry": 156,
    "not_due_ttl": 302
   },
   "source": null,
@@ -51,10 +51,10 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 779863,
+   "bytes": 781128,
    "file": "000.json",
    "rows": 615,
-   "sha256": "21e2610f92ca3c3fa158dc3bc9e4333275143796a63025abbc321d32046fd8b9"
+   "sha256": "9c7bf99f5fcc4e96feb9516dec9d59a3a2f714c900a993b59dfc350aef3ad66e"
   }
  ],
  "signal": "bankruptcy_stay",
