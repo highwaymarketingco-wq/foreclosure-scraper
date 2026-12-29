@@ -36,6 +36,7 @@ import structlog
 
 from . import board_db as _board_db
 from . import board_parts as _bp
+from . import junk_values
 from . import log_redact
 from .board_parts import BoardIntegrityError  # noqa: F401  (one class: re-exported here)
 from .models import Listing, addr_has_house_number
@@ -2452,6 +2453,7 @@ RAW_KEEP = {
     "tax_status": "*",                # paid_through / actual balance from GIS/qPayBill
     "tax_relief": "*",                # deferral / exemption (York HOMESTEAD, Anderson AG-rollback)
     "jail_booking": "*",             # net-new owner DOB + charges (contactability)
+    "junk_removed": "*",              # junk_values: placeholder values taken off the columns
     "jail_booking_screen": "*",       # {county, state, result: "no_match", checked_at}: a healthy roster
                                       # fetch that matched nobody -- "checked" for the gap matrix, never a
                                       # positive hit (that stays jail_booking only; _gate_jail would misread
@@ -4590,6 +4592,8 @@ def _to_dict(li: Listing) -> dict:
     # (county GIS + Google + Maps) into raw and flag old carryover leads as
     # link_may_be_stale. NEVER touches source_url; never drops the lead.
     annotate_stale_links(d)
+    # Placeholder address / acreage / market value (junk_values): kept in raw['junk_removed'].
+    junk_values.scrub_record(d)
     return d
 
 
@@ -6100,6 +6104,8 @@ def append_new_rows(new_listings: list[Listing], summary: dict,
     process last loaded it; refuses (BoardLoadTooLarge) if the existing board is over
     BOARD_APPEND_MAX_SOURCE_MB (BOARD_APPEND_ALLOW_LARGE=1 overrides for one supervised run).
     """
+    for li in new_listings:
+        junk_values.scrub_listing(li)      # before the dedupe signatures are computed
     docs = Path(docs_dir)
     docs.mkdir(parents=True, exist_ok=True)
     listings_path = docs / "listings.json"
@@ -6767,7 +6773,7 @@ def _patch_existing_rows_impl(patches: dict[str, dict], summary: dict,
                     if key in matched_keys:
                         dup_keys.add(key)
                     matched_keys.add(key)
-                    update = pending[key]
+                    update = junk_values.filter_patch(pending[key], rec)
                     raw_update = update.get("raw")
                     if isinstance(raw_update, dict):
                         raw = rec.get("raw")

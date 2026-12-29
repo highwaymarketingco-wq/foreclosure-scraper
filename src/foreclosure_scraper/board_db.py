@@ -42,6 +42,7 @@ from typing import Iterable, Iterator
 
 import structlog
 
+from . import junk_values
 log = structlog.get_logger()
 
 ENV = "BOARD_DB"
@@ -602,6 +603,8 @@ def append_new_rows(new_listings: list, summary: dict, *, sig_fn=None,
     (see zacchaeus_grid_corrector.py's own module docstring on exactly that gap)."""
     from .models import TERMINAL_AUCTION_STATUSES
     from .web_artifact import _APPEND_SIG_FIELDS, _append_skip_row_sigs, _to_dict
+    for li in new_listings:
+        junk_values.scrub_listing(li)      # before the dedupe signatures are computed
     if not new_listings:
         return {"existing": None, "candidates": 0, "added": 0, "already_on_board": 0,
                 "added_by_source": {}, "skipped_by_source": {}, "written": False,
@@ -790,6 +793,7 @@ def patch_existing_rows(patches: dict[str, dict], summary: dict, *,
                     dups.add(key)
                 for lid, doc, refs in rows:
                     rec = shared.inflate(json.loads(doc), refs)
+                    update = junk_values.filter_patch(pending[key], rec)
                     raw_update = update.get("raw")
                     if isinstance(raw_update, dict):
                         raw = rec.get("raw")
@@ -912,6 +916,7 @@ def patch_rows_by_id(patches: dict[int, dict], summary: dict) -> dict:
                     stale += 1
                     continue
                 rec = shared.inflate(json.loads(doc), refs)
+                update = junk_values.filter_patch(update, rec)
                 raw_update = update.get("raw")
                 if isinstance(raw_update, dict):
                     raw = rec.get("raw")

@@ -54,6 +54,8 @@ from urllib.parse import urlsplit
 
 import structlog
 
+from . import junk_values
+
 log = structlog.get_logger()
 
 NC_URL = "https://services.nconemap.gov/secure/rest/services/NC1Map_Parcels/FeatureServer/1/query"
@@ -399,8 +401,13 @@ def plausible_value(f: Optional[float]) -> Optional[float]:
     return f if f is not None and 100 <= f <= 5e8 else None
 
 
+def plausible_market(f: Optional[float]) -> Optional[float]:
+    """A market value: county layers write 0, 1, 500 as placeholders (junk_values)."""
+    return f if f is not None and junk_values.MAX_JUNK_VALUE < f <= 5e8 else None
+
+
 def plausible_acres(f: Optional[float]) -> Optional[float]:
-    return f if f is not None and 0 < f <= 100000 else None
+    return f if f is not None and junk_values.MIN_ACRES <= f <= 100000 else None
 
 
 _LEGAL_JUNK = re.compile(r"^(n/?a|none|null|unknown|see deed|see plat|tbd|\.+|-+|0+)$", re.I)
@@ -442,7 +449,7 @@ def parse_nc_attrs(a: dict) -> dict:
     legal = None if legal_as_deed_ref(legal_raw) else legal_text(legal_raw)
     date = iso_date(a.get("sourcedatx")) or iso_date(a.get("saledatetx"))
     deed = {"book": ref[0], "page": ref[1], "date": date} if ref else None
-    return {"deed": deed, "legal": legal, "market": plausible_value(num(a.get("parval"))),
+    return {"deed": deed, "legal": legal, "market": plausible_market(num(a.get("parval"))),
             "assessed": None, "acres": plausible_acres(num(a.get("gisacres"))),
             "address": plausible_address(a.get("siteadd"))}
 
@@ -452,7 +459,7 @@ def plausible_address(raw: Any) -> Optional[str]:
     enrichment_gis_attrs.py's existing street_address backfill filter: strip, collapse
     whitespace, skip PO boxes and noise too short to be a real street address."""
     s = re.sub(r"\s+", " ", str(raw or "").strip())
-    if not s or len(s) < 5 or s.upper().startswith("P.O."):
+    if not s or len(s) < 5 or s.upper().startswith("P.O.") or junk_values.street_junk(s):
         return None
     return s
 
@@ -473,7 +480,7 @@ def parse_sc_attrs(spec: dict, a: dict) -> dict:
     deed = {"book": ref[0], "page": ref[1], "date": date} if ref else None
     legal = legal_text(*[a.get(f) for f in spec.get("legal") or []]) if spec.get("legal") else None
     return {"deed": deed, "legal": legal,
-            "market": plausible_value(num(a.get(spec["market"]))) if spec.get("market") else None,
+            "market": plausible_market(num(a.get(spec["market"]))) if spec.get("market") else None,
             "assessed": plausible_value(num(a.get(spec["assessed"]))) if spec.get("assessed") else None,
             "acres": _first(a, spec.get("acres") or [], lambda v: plausible_acres(num(v)))}
 
