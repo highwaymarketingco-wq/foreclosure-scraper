@@ -587,6 +587,12 @@ async def _amain(args) -> int:
     need = [e for e in entries
             if scan[(e[0], e[1])]["eligible"] > 0 or scan[(e[0], e[1])]["stamped"]]
     gate = Gate(args.interval)
+    rest = REPO / "data" / "jail_rosters_rested_hosts.txt"
+    if rest.exists():  # hosts that refused earlier runs: never asked again
+        for ln in rest.read_text().splitlines():
+            host, _, why = ln.strip().partition(" ")
+            if host and not host.startswith("#"):
+                gate.blocked[host] = "rested: " + why
     with polite_curl_cffi(gate):
         rosters = await fetch_rosters(need, gate, dry_run=not args.apply)
     print("\n".join(report(entries, scan, rosters)))

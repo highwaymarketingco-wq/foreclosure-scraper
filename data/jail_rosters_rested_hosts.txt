@@ -1,0 +1,4 @@
+# host<space>reason. A listed host is never asked. Refused = rested (2026-12-29).
+cc.southernsoftware.com HTTP 403 (citizen_connect)
+webapps.moorecountync.gov HTTP 403 (Moore dcn_export)
+cms.revize.com HTTP 403 (Marion SC)
