@@ -117,6 +117,54 @@ def test_life_estate_owner_is_not_the_full_equity_owner(owner):
     assert not f["owners_complete"] and "under_per_owner_caution" not in f
 
 
+@pytest.mark.parametrize("owner, n", [
+    ("ACME HOLDINGS LLC ET AL", 1),
+    ("SMITH & SONS LLC ET AL", 1),
+    ("ACME LLC H/W", 1),
+    ("ACME LLC (JTWROS)", 1),
+    ("ACME LLC (JTWROS) DOE JANE (JTWROS)", 2),
+    ("ACME LLC LIFE ESTATE", 1),
+    ("ACME LLC & DOE JANE", 2),
+    ("DOE JANE A & ACME L.L.C.", 2),
+    ("DOE, JANE & ACME LLC", 2),
+    ("ACME PROPERTIES AND DOE JANE Q", 2),
+    ("DOE JANE & ACME LLC", 1),                      # reads like a company's own name
+    ("ACME PROPERTIES AND DOE JANE", 1),
+    ("U S FIDELITY & GUARANTY CO", 1),
+    ("ACME LLC/BETA INC", 2),
+])
+def test_company_shortcut_keeps_the_other_owners(owner, n):
+    got, complete, _ = L.owners_on_row(_li(owner, entity_type="entity"))
+    assert (got, complete) == (n, False)
+
+
+@pytest.mark.parametrize("owner", [
+    "ACME LLC", "SMITH & SONS LLC", "SMITH AND WESSON LLC", "DOE BUILDING AND SUPPLY CO",
+    "JOHN & JANE DOE LLC", "ACME LLC C/O DOE JANE", "SOUTHERN LIFE INSURANCE CO",
+    "BAR & GRILL INC", "A R & R INVESTMENTS LLC",
+    "ACME P&W II, LLC", "ACME INC/A OHIO CORP",
+])
+def test_one_company_is_still_one_complete_owner(owner):
+    assert L.owners_on_row(_li(owner, entity_type="entity")) == (1, True, False)
+
+
+@pytest.mark.parametrize("owner", [
+    "DOE JANE LIFE", "DOE JANE LIFE ESTAT", "DOE JANE LIFE ESTA", "DOE JANE LIFE ES",
+    "DOE JANE LIFE ONLY", "DOE JANE (LIFE", "DOE JANE LIFE ES; ROE JOHN",
+])
+def test_a_cut_off_life_estate_ending_is_a_life_estate(owner):
+    f = L.per_owner_fields(_li(owner), 120_000)
+    assert f["per_owner_note"] == L.NOTE_LIFE_ESTATE and not f["owners_complete"]
+
+
+@pytest.mark.parametrize("owner", [
+    "SOUTHERN LIFE", "WORD OF LIFE", "ABUNDANT NEW LIFE", "ACME LLC LIFE",
+    "FIRST BAPTIST CHURCH WAY OF LIFE", "DOE JANE LIFESTYLE",
+])
+def test_a_name_ending_in_life_is_not_a_life_estate(owner):
+    assert not L.life_estate_on_row(_li(owner))
+
+
 def test_undo_puts_the_stored_blocks_back(tmp_path, monkeypatch):
     monkeypatch.delenv(board_db.ENV, raising=False)
     board_db._BOUND_CACHE.clear()

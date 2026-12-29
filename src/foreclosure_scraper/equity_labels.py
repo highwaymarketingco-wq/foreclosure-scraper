@@ -32,6 +32,18 @@ NOTE_LIFE_ESTATE = "unknown: life estate; the life tenant does not hold the full
 _MORE_OWNERS_RE = re.compile(r"\bET\.?\s*(AL|UX|VIR)\b|\bETAL\b|\bETUX\b|\bETVIR\b|\bOTHERS\b", re.I)
 _LIFE_RE = re.compile(r"\bLIFE[\s\-]*(?:ESTATE|EST\b|TENANT)|\bLF[\s\-]+EST\b|\bL/E\b"
                       r"|\(\s*(?:LE|LIFE|L[\s\-]EST)\s*\)|\bREMAINDER", re.I)
+#: a life-estate ending cut off by the source's field width
+_LIFE_CUT_RE = re.compile(r"\(?\bLIFE(?:[\s\-]+(ONLY|ESTAT|ESTA|EST|ES|E))?[\s.)]*(?=$|;|&|\+)", re.I)
+#: "... LIFE" after one of these is a name ("WORD OF LIFE", "NEW LIFE")
+_LIFE_NAME_WORDS = frozenset("OF FOR IN NEW ABUNDANT CHURCH MINISTRIES".split())
+#: the last word of a company's name
+_CO_SUFFIX = frozenset("LLC INC CORP CO LP LLP LTD PLLC PC COMPANY CORPORATION INCORPORATED".split())
+_PERSON_SUFFIX = frozenset("JR SR II III IV".split())
+#: words that belong to a company's own name and do not by themselves make a second holder
+_CO_WORDS = _CO_SUFFIX | frozenset(
+    "SON SONS DAUGHTER DAUGHTERS BROTHER BROTHERS BRO BROS ASSOC ASSOCIATES PARTNER PARTNERS GROUP "
+    "BANK TRUST BUILDING SUPPLY SERVICE SERVICES PROPERTIES PROPERTY HOLDINGS INVESTMENTS INVESTMENT "
+    "ENTERPRISES DEVELOPMENT CONSTRUCTION REALTY FARM FARMS RENTALS THE".split())
 #: a care-of line runs to the end of its ';' field ("% NAME" is the same line; "50% INT" is not)
 _CARE_RE = re.compile(r"(?:\bC/O\b|(?<!\d)(?<!\d )%(?=\s*[A-Z]))[^;]*", re.I)
 _ALIAS_RE = re.compile(r"(?:\b[AFN]/K/A\b|\bD/B/A\b|\(\s*AKA\s*\))[^;&+]*", re.I)
@@ -54,6 +66,72 @@ def _care_of(entry) -> bool:
     return any(str(t or "").lstrip().upper().startswith(("C/O", "%")) for t in texts)
 
 
+def _words(text) -> list:
+    """Name words, with dotted initials run together ("L.L.C." -> "LLC")."""
+    return _key(str(text or "").replace(".", "")).split()
+
+
+def _cut_life(name: str) -> str:
+    """``name`` without any cut-off life-estate ending. A company name ending in LIFE is kept."""
+    from .name_normalize import classify_entity_type
+
+    def drop(m):
+        before = re.split(r"[;&+]", m.string[:m.start()])[-1]
+        words = _words(before)
+        if not words or classify_entity_type(before) in ("entity", "government"):
+            return m.group(0)
+        if not m.group(1) and (len(words) < 2 or words[-1] in _LIFE_NAME_WORDS):
+            return m.group(0)
+        return " "
+
+    return _LIFE_CUT_RE.sub(drop, name)
+
+
+def _company_holders(text: str) -> tuple[list, bool]:
+    """(holders in a company's owner field, may one of them be a second owner).
+
+    A joiner separates two where it follows a whole company name, or links a company to a piece
+    that is plainly a person. "SMITH & SONS LLC" is one. "DOE JANE & ACME LLC" reads the same as
+    "TURNER HEATING AND AIR LLC": counted as one, and the list is called possibly short."""
+    def personlike(words):
+        return (len(words) > 1 and any(len(w) > 1 for w in words)      # "A R" is no name
+                and not _CO_WORDS.intersection(words))
+
+    def plain_person(piece, words):
+        return personlike(words) and ("," in _SUFFIX_COMMA_RE.sub("", piece)
+                                      or bool(_PERSON_SUFFIX.intersection(words))
+                                      or (len(words) > 2 and len(words[-1]) == 1     # "DOE JANE A", not "U S FIDELITY"
+                                              and len(words[0]) > 1 and len(words[1]) > 1))
+
+    holders: list = []
+    unsure = False
+    if text.lstrip().startswith(","):                # what trails a survivorship tag
+        return holders, unsure
+    text = re.sub(r"\b([A-Z])&([A-Z])\b", r"\1\2", text, flags=re.I)       # "P&W" is one word
+    for piece in _JOINER_RE.split(text):
+        words = _words(piece)
+        described = words[:1] == ["A"] and len(words) > 2 and words[-1] in _CO_SUFFIX   # "/A OHIO CORP"
+        if described or not set(words) - _NOT_A_NAME - _CO_SUFFIX:
+            if holders:
+                holders[-1] += " " + piece
+            continue
+        if not holders:
+            holders.append(piece)
+            continue
+        prev = _words(holders[-1])
+        company = bool(_CO_SUFFIX.intersection(words))
+        if set(words) - _CO_WORDS - _NOT_A_NAME:     # the piece has a name of its own
+            if (prev[-1] in _CO_SUFFIX
+                    or (company and plain_person(holders[-1], prev))
+                    or (_CO_WORDS.intersection(prev) and plain_person(piece, words))):
+                holders.append(piece)
+                continue
+            unsure = unsure or (company and personlike(prev)) \
+                or bool(_CO_WORDS.intersection(prev) and personlike(words))
+        holders[-1] += " & " + piece
+    return holders, unsure
+
+
 def value_floor_fields(as_is_value) -> dict:
     """{} at or above the floor, or with no as-is value."""
     floor = setting("value_floor_as_is")
@@ -66,14 +144,15 @@ def life_estate_on_row(li) -> bool:
     raw = li.raw if isinstance(li.raw, dict) else {}
     heirs = raw.get("heir_estate") if isinstance(raw.get("heir_estate"), dict) else {}
     return bool(heirs.get("life_estate") or heirs.get("match") == "life_estate"
-                or _LIFE_RE.search(str(li.owner_name or "")))
+                or _LIFE_RE.search(str(li.owner_name or ""))
+                or _cut_life(str(li.owner_name or "")) != str(li.owner_name or ""))
 
 
 def _split_names(name: str, trust: bool) -> tuple[list, bool]:
     """(distinct owner names printed in the field, may the list be short or mis-split)."""
     short = bool(_MORE_OWNERS_RE.search(name)) or bool(_SPOUSE_RE.search(name)) \
         or bool(_ALIAS_RE.search(name))
-    text = _CARE_RE.sub(" ", name)
+    text = _cut_life(_CARE_RE.sub(" ", name))
     for pattern in (_ALIAS_RE, _SPOUSE_RE, _LIFE_RE, _FRACTION_RE):
         text = pattern.sub(" ", text)
     text, joint = _JOINT_RE.subn(";", text)
@@ -118,7 +197,16 @@ def owners_on_row(li) -> tuple[int, bool, bool]:
     estate = bool(heirs) or owner_names_a_death(str(li.owner_name or ""))
     kind = owner_kind(li) if name else "unknown"
     if not estate and kind == "entity" and ";" not in name and _key(_CARE_RE.sub(" ", name)):
-        return 1, True, False                    # the company is the one owner of record
+        # one owner of record, unless the field says otherwise or joins it to someone else
+        text = _cut_life(_CARE_RE.sub(" ", name))
+        for pattern in (_ALIAS_RE, _SPOUSE_RE, _LIFE_RE, _FRACTION_RE, _MORE_OWNERS_RE):
+            text = pattern.sub(" ", text)
+        parts = [_company_holders(part) for part in _JOINT_RE.split(text)]
+        holders = {_key(h) for found, _ in parts for h in found}
+        unsure = any(u for _, u in parts)
+        flagged = any(p.search(name) for p in (_MORE_OWNERS_RE, _SPOUSE_RE, _JOINT_RE)) \
+            or life_estate_on_row(li)
+        return max(len(holders), 1), len(holders) < 2 and not (flagged or unsure), False
     names, short = _split_names(name, kind == "trust")
     n = max(len(owners), len(names))
     complete = bool(n) and not estate and not short and not life_estate_on_row(li)
