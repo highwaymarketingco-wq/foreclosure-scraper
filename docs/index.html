@@ -257,6 +257,13 @@
     <select id="filter-source"><option value="">All sources</option></select>
   </div>
   <div class="filter-group">
+    <label title="Rows that share a parcel show as one lead. Nothing is deleted.">Rows per parcel</label>
+    <select id="filter-parcel">
+      <option value="">One per parcel</option>
+      <option value="all">Every row</option>
+    </select>
+  </div>
+  <div class="filter-group">
     <label>Distress</label>
     <select id="filter-distress">
       <option value="">Any</option>
@@ -559,7 +566,7 @@
 </footer>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<script src="dashboard.js?v=20261229"></script>
+<script src="dashboard.js?v=20261229q"></script>
 <script>
   // Theme toggle wiring (kept separate from dashboard.js so data/render logic stays untouched)
   (function () {

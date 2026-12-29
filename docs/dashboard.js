@@ -579,6 +579,7 @@ const _LEAN_RAW_SCALARS = [
   "intent_score", "intent_band", "multifamily_class",
   "stale_case", "geo_imprecise", "sold_confirmed", "kw_vacant", "acres",
   "child_support", "tax_big_old",
+  "parcel_group", "parcel_tax_lines",
 ];
 const _ACRE_KEYS = ["acreage", "acres", "calculatedAcres", "deededAcres"];
 
@@ -1350,7 +1351,7 @@ function paintFreshness() {
 // Every control except #search. #search is bound separately, debounced.
 const FILTER_IDS = ["filter-state", "filter-county", "filter-category", "filter-type", "filter-contact",
   "filter-land", "filter-board-category", "filter-strategy", "filter-source", "filter-distress",
-  "filter-signals", "filter-intent", "filter-grade", "filter-window"];
+  "filter-signals", "filter-intent", "filter-grade", "filter-window", "filter-parcel"];
 // The listener half of initFilters() must run EXACTLY once. It used to run on
 // every call, and initFilters() is called from both loadDataset() branches, so
 // after k dataset-pill clicks every keystroke ran applyFilters k+1 times and
@@ -2941,6 +2942,146 @@ function boardCategoryShown(l, choice) {
   return OUT_OF_LEAD_VIEWS.indexOf(c) < 0;
 }
 
+// ------------- One row per parcel ------------------------------------------
+// raw.parcel_group (parcel_view.py, stamped at publish) is set on rows that
+// share a parcel. The lead view shows one of them, the strongest; the others stay
+// on the board and are listed in the detail panel with their tax years.
+let _PARCEL_CACHE = { rows: null, n: 0, map: null };
+function parcelMembers(l) {
+  const k = l && l.raw && l.raw.parcel_group;
+  if (!k) return [];
+  if (_PARCEL_CACHE.rows !== LISTINGS || _PARCEL_CACHE.n !== LISTINGS.length) {
+    const map = new Map();
+    for (const x of LISTINGS) {
+      const g = x.raw && x.raw.parcel_group;
+      if (!g) continue;
+      if (map.has(g)) map.get(g).push(x); else map.set(g, [x]);
+    }
+    _PARCEL_CACHE = { rows: LISTINGS, n: LISTINGS.length, map };
+  }
+  return _PARCEL_CACHE.map.get(k) || [];
+}
+function _parcelStrength(l) {
+  const ds = (l.raw && l.raw.distress_stack) || {};
+  const tier = ds.tier === "HOT" ? 2 : ds.tier === "WARM" ? 1 : 0;
+  return tier * 1e6 + (ds.score || 0) * 1e3 + ((l.raw && l.raw.intent_score) || 0);
+}
+// Keeps the current sort order; a tie keeps the row that sorts first.
+function onePerParcel(rows) {
+  const best = new Map();
+  for (const l of rows) {
+    const k = l.raw && l.raw.parcel_group;
+    if (!k) continue;
+    const held = best.get(k);
+    if (!held || _parcelStrength(l) > _parcelStrength(held)) best.set(k, l);
+  }
+  return rows.filter((l) => !(l.raw && l.raw.parcel_group) || best.get(l.raw.parcel_group) === l);
+}
+function foldParcels() {
+  const el = $("filter-parcel");
+  if (el && el.value === "all") return 0;
+  const before = filtered.length;
+  filtered = onePerParcel(filtered);
+  return before - filtered.length;
+}
+// A phone, mailing address or coming sale date the shown row lacks and another row
+// on the parcel has. Read-only: the rows themselves are not changed.
+function parcelCarry(l, members, nowMs) {
+  const out = {};
+  if (members.length < 2) return out;
+  const raw = (x) => x.raw || {};
+  const digits = (p) => String(p || "").replace(/\D/g, "").slice(-10);
+  const blocked = new Set();
+  for (const x of members) {
+    const op = raw(x).owner_phone;
+    if (op && op.phone && ownerPhoneBlock(op)) blocked.add(digits(op.phone));
+  }
+  const phoneOf = (x) => {
+    const op = raw(x).owner_phone;
+    if (op && op.phone && !ownerPhoneBlock(op)) {
+      return { value: op.phone, source: x.source || "", via: op.source || "", needs_dnc: !!op.needs_dnc_scrub };
+    }
+    const st = (raw(x).skip_trace || {}).phone;
+    return st ? { value: st, source: x.source || "", via: "skip_trace", needs_dnc: false } : null;
+  };
+  const mailingOf = (x) => {
+    const om = raw(x).owner_mailing || {};
+    return om.mailing ? { value: om.mailing, state: om.mail_state || "", source: x.source || "" } : null;
+  };
+  const saleOf = (x) => {
+    const c = saleClock(x, nowMs);
+    if (!c.has || c.passed || /withdrawn|cancel/i.test(x.auction_status || "")) return null;
+    return { value: x.sale_date, days: c.days, source: x.source || "" };
+  };
+  const others = members.filter((x) => x !== l).sort((a, b) => _parcelStrength(b) - _parcelStrength(a));
+  if (!phoneOf(l)) {
+    const p = others.map(phoneOf).find((c) => c && !blocked.has(digits(c.value)));
+    if (p) out.phone = p;
+  }
+  if (!mailingOf(l)) {
+    const m = others.map(mailingOf).find(Boolean);
+    if (m) out.mailing = m;
+  }
+  if (!saleOf(l)) {
+    const s = others.map(saleOf).filter(Boolean).sort((a, b) => a.days - b.days)[0];
+    if (s) out.sale = s;
+  }
+  return out;
+}
+function parcelChip(l) {
+  const members = parcelMembers(l);
+  const n = members.length;
+  if (n < 2) return "";
+  const c = parcelCarry(l, members, Date.now());
+  const has = [c.phone && "phone", c.mailing && "mailing", c.sale && `sale ${fmtDate(c.sale.value)}`].filter(Boolean);
+  return ` <span class="distress-chip" title="${_attr(n + " board rows share this parcel. Open the lead to see them.")}">+${n - 1} same parcel${has.length ? " · " + _txt(has.join(", ")) : ""}</span>`;
+}
+// The parcel's unpaid years across its rows, each with the source that states it.
+function parcelTaxLines(l) {
+  const seen = new Map();
+  for (const x of parcelMembers(l)) {
+    for (const t of (x.raw && x.raw.parcel_tax_lines) || []) {
+      seen.set(`${t.year}|${t.amount}|${t.source}`, t);
+    }
+  }
+  // Where rows differ on a year, the live roll's amount due is shown, not an
+  // older report figure.
+  const live = new Map();
+  for (const t of seen.values()) {
+    if (!t.current || !t.amount) continue;
+    if (!live.has(t.year)) live.set(t.year, new Set());
+    live.get(t.year).add(t.amount);
+  }
+  return [...seen.values()]
+    .filter((t) => t.current || !t.amount || !live.has(t.year) || live.get(t.year).has(t.amount)).sort((a, b) => a.year - b.year || String(a.source).localeCompare(String(b.source)));
+}
+function renderParcelRows(l) {
+  const members = parcelMembers(l);
+  if (members.length < 2) return;
+  const lines = parcelTaxLines(l).map((t) =>
+    `<div>${_txt(String(t.year))} · ${t.amount ? fmtMoney(t.amount) : "amount not stated"} · ${_txt(t.source)}</div>`).join("");
+  const others = members.map((x, i) => {
+    const what = `${x.source || ""} · ${(x.listing_type || "").replace(/_/g, " ")}${x.owner_name ? " · " + x.owner_name : ""}`;
+    const tier = (getDistress(x) || {}).tier || "";
+    const here = x === l || (x.source === l.source && x.source_url === l.source_url && x.case_number === l.case_number);
+    return `<div>${_txt(what)}${tier && tier !== "COLD" ? " · " + _txt(tier) : ""}${here ? " (shown)" : ` <button type="button" data-parcel-row="${i}">open</button>`}</div>`;
+  }).join("");
+  const c = parcelCarry(l, members, Date.now());
+  const from = (label, v, text) => v
+    ? `<div class="lbl">${label}</div><div class="val">${_txt(text)} <span class="owner-src">(from ${_txt(v.source)})</span></div>` : "";
+  const carried =
+    from("Phone, other row", c.phone, c.phone && c.phone.value + (c.phone.needs_dnc ? " (Do Not Call list not checked yet)" : ""))
+    + from("Mailing, other row", c.mailing, c.mailing && c.mailing.value)
+    + from("Sale date, other row", c.sale, c.sale && fmtDate(c.sale.value));
+  const grid = $("d-grid");
+  grid.insertAdjacentHTML("beforeend",
+    carried + `<div class="lbl">Rows on this parcel</div><div class="val">${others}</div>`
+    + (lines ? `<div class="lbl">Unpaid tax years</div><div class="val">${lines}</div>` : ""));
+  grid.querySelectorAll("button[data-parcel-row]").forEach((b) => {
+    b.addEventListener("click", () => openDetail(members[parseInt(b.dataset.parcelRow, 10)]));
+  });
+}
+
 function applyFilters() {
   const q = $("search").value.toLowerCase();
   const st = $("filter-state").value;
@@ -3072,6 +3213,7 @@ function applyFilters() {
       if (ba !== bb) return ba - bb;
       return (da ? da.ts : Infinity) - (db ? db.ts : Infinity);
     });
+    foldParcels();
     renderTable();
     maybeRenderCards();
     updateFilterCount();
@@ -3096,13 +3238,22 @@ function applyFilters() {
     return 0;
   });
 
+  const folded = foldParcels();
+  if (folded) {
+    hot = 0; warm = 0;
+    for (const l of filtered) {
+      const t = (getDistress(l) || {}).tier;
+      if (t === "HOT") hot++; else if (t === "WARM") warm++;
+    }
+  }
   renderTable();
   maybeRenderCards();
   updateFilterCount();
   // Tier tally over the current filtered set (the operator-board headline),
   // counted during the filter pass above.
   const tally = hot || warm ? `  ·  🔥 ${hot} HOT · ${warm} WARM` : "";
-  $("result-count").textContent = `${filtered.length} of ${LISTINGS.length} listings${tally}`;
+  const foldedNote = folded ? `  ·  ${folded} more rows folded into their parcel` : "";
+  $("result-count").textContent = `${filtered.length} of ${LISTINGS.length} listings${tally}${foldedNote}`;
 }
 
 // ------------- Format helpers ------------------------------------------------
@@ -4387,7 +4538,7 @@ function renderTable() {
       <td>${dateCell}</td>
       <td>${l.state || ""}</td>
       <td>${l.county || ""}</td>
-      <td>${addrCell}</td>
+      <td>${addrCell}${parcelChip(l)}</td>
       <td>${l.city || ""}</td>
       <td>${fmtType(l.listing_type)}</td>
       <td class="num">${fmtMoney(l.opening_bid)}</td>
@@ -5674,6 +5825,7 @@ function renderDetail(l, detailState) {
     ["Auction Status", l.auction_status || ""],
   ].filter(([_, v]) => v);
   $("d-grid").innerHTML = fields.map(([k, v]) => `<div class="lbl">${k}</div><div class="val">${v}</div>`).join("");
+  renderParcelRows(l);
 
   // Strategy fit — which exit strategies this lead fits, + why
   const _sf = (l.raw && l.raw.strategy_fit) || null;
@@ -6697,6 +6849,7 @@ function exportCsv() {
     "call_lane", "call_tier", "call_rank", "call_reason", "call_unmet", "call_checked_on",
   ];
   const rows = [cols.join(",")];
+  const onePer = ($("filter-parcel") || {}).value !== "all";
   filtered.forEach((l) => {
     const g = getGrade(l) || {};
     const c = getCalc(l) || {};
@@ -6769,6 +6922,16 @@ function exportCsv() {
       case_number: l.case_number, plaintiff: l.plaintiff, defendant: l.defendant,
       trustee: l.trustee, source: l.source, source_url: l.source_url,
     };
+    // Folded rows are not exported: what only they hold goes on the shown row.
+    const carry = onePer ? parcelCarry(l, parcelMembers(l), Date.now()) : {};
+    if (carry.phone) {
+      row.owner_phone = carry.phone.value;
+      row.phone_source = `${carry.phone.via} (other row on parcel: ${carry.phone.source})`;
+      row.phone_needs_dnc = carry.phone.needs_dnc ? "yes" : "";
+      row.phone_block_reason = "";
+    }
+    if (carry.mailing) { row.owner_mailing = carry.mailing.value; row.mail_state = carry.mailing.state; }
+    if (carry.sale) { row.sale_date = carry.sale.value; row.days_to_auction = carry.sale.days; }
     // Leading "\n" rather than a trailing one so the concatenation of `rows` is
     // byte-for-byte what rows.join("\n") produced — the join materialised a
     // second ~19 MB string next to the first, and the Blob copied a third.

@@ -35,7 +35,7 @@ from typing import Callable, Iterator
 import structlog
 
 from . import payment_history
-from . import publish_internal
+from . import parcel_view, publish_internal
 from . import board_db as _board_db
 from . import board_parts as _bp
 from . import junk_values
@@ -2223,6 +2223,8 @@ RAW_KEEP = {
     # unrelated to this scraper, fixed here rather than left for a future "why is
     # landed_by empty on every landed row" investigation.
     "landed_by": "*",
+    "parcel_group": "*",    # parcel_view: rows sharing a parcel (derived at publish)
+    "parcel_tax_lines": "*",  # parcel_view: that row's unpaid years, kept as a list
     "landed_enrich": "*",   # scripts/enrich_landed.py: per-step result or "unknown: reason" on pull-landed rows
     # 2026-12-22 case-type mislabel fix: "criminal case" / "minor party" (SC Public
     # Index relabel) -- held out of lead views and both scores (distress_score._collect,
@@ -3750,6 +3752,7 @@ _SLIM_RAW_SCALARS = (
     "intent_score", "intent_band", "multifamily_class",
     "stale_case", "geo_imprecise", "sold_confirmed", "kw_vacant", "acres",
     "child_support", "tax_big_old",
+    "parcel_group", "parcel_tax_lines",
 )
 
 # Mirrors _ACRE_KEYS. The client probes three containers x four names = the
@@ -3916,6 +3919,17 @@ def _slim_kw_vacant(rec: dict):
     return None
 
 
+def _slim_contact(raw: dict) -> dict:
+    """A stub's raw, with each block cut to its _SLIM_RAW sub-keys where it has them."""
+    out = {}
+    for k, v in raw.items():
+        subs = _SLIM_RAW.get(k)
+        if isinstance(subs, tuple) and isinstance(v, dict):
+            v = {s: v[s] for s in subs if s in v}
+        out[k] = v
+    return out
+
+
 def _bulk_noise_stub(rec: dict) -> dict:
     """The lighter-than-slim projection for a bulk-noise row (_is_bulk_noise_row):
     _BULK_NOISE_STUB_FIELDS only, `raw` omitted entirely. Still exactly one
@@ -3924,6 +3938,13 @@ def _bulk_noise_stub(rec: dict) -> dict:
     kwv = _slim_kw_vacant(rec)
     if kwv is not None:
         out["kw_vacant"] = kwv
+    # all a stub keeps from raw: the parcel group (without it the lead view shows the parcel
+    # twice) and, on a grouped row, the contact the shown row may need from it
+    raw = rec.get("raw")
+    if isinstance(raw, dict) and raw.get(parcel_view.GROUP_KEY):
+        keep = (parcel_view.GROUP_KEY, parcel_view.LINES_KEY, "owner_phone", "owner_mailing",
+                "skip_trace")
+        out["raw"] = _slim_contact({k: raw[k] for k in keep if k in raw})
     return out
 
 
@@ -5553,6 +5574,7 @@ def write_artifact(
         rec = _to_dict(li)
         # internal blocks never enter a published file, database-backed or not
         kept = publish_internal.scrub_record(rec, internal=True)
+        parcel_view.stamp(rec, _parcel_groups)
         raw = rec.get("raw")
         d: dict = {}
         if isinstance(raw, dict):
@@ -5563,6 +5585,7 @@ def write_artifact(
         return rec, d
 
     _last_kept: list = [{}]
+    _parcel_groups: frozenset = frozenset()   # set after pass 1, before any _row() call
     # file board (no database to keep them): {(identity, content): kept} for the private copy
     _private: dict = {}
 
@@ -5582,10 +5605,15 @@ def write_artifact(
     _key_freq: dict = {}
     _skip_rows = {id(li) for li in no_prior_detail_rows}
     _skip_found = 0
+    _parcel_pairs: list = []
     for li in listings:
         _skip_found += id(li) in _skip_rows
-        for key in _identity_keys(_to_dict(li)):
+        _pre = _to_dict(li)
+        _parcel_pairs.append((parcel_view.rec_key(_pre), _pre.get("street_address")))
+        for key in _identity_keys(_pre):
             _key_freq[key] = _key_freq.get(key, 0) + 1
+    _parcel_groups = parcel_view.groupable_keys(_parcel_pairs)
+    del _parcel_pairs
     if _skip_found != len(_skip_rows):
         raise ValueError(f"write_artifact: {len(_skip_rows) - _skip_found} of {len(_skip_rows)} "
                          "no_prior_detail_rows are not on the board being written")
@@ -7059,7 +7087,8 @@ def refresh_key_by_id(expect: dict[int, str], summary: dict, docs_dir: Path | st
 
 def write_board_stream(docs: Path | str, rows: Iterator[dict], summary: dict, *,
                        count: int | None = None,
-                       event: str = "web_artifact.stream_written") -> dict:
+                       event: str = "web_artifact.stream_written",
+                       parcel_groups: frozenset | None = None) -> dict:
     """Rewrite the published board files in `docs` from an iterator of full board rows (lazy
     detail still inside `raw`), streamed: one row's parsed dict alive at a time. This is the
     file-writing half of patch_existing_rows() with the patching taken out, so a source other
@@ -7073,7 +7102,10 @@ def write_board_stream(docs: Path | str, rows: Iterator[dict], summary: dict, *,
     (a fresh clone, no plain listings.json): backing up after the new parts are on disk reads
     parts that no longer match the old manifest and fails with BoardIntegrityError, after the
     whole rewrite has already been paid for. Without `count`, the guard runs after the last row
-    but before any part is committed."""
+    but before any part is committed.
+
+    `parcel_groups` (parcel_view.groupable_keys over every row) restamps the lead view's
+    one-row-per-parcel keys; None carries each row's stamp as it is."""
     docs = Path(docs)
     docs.mkdir(parents=True, exist_ok=True)
     listings_path = docs / "listings.json"
@@ -7098,6 +7130,8 @@ def write_board_stream(docs: Path | str, rows: Iterator[dict], summary: dict, *,
             by_state[str(rec.get("state") or "").strip() or "unknown"] += 1
             by_source[str(rec.get("source") or "").strip() or "unknown"] += 1
             publish_internal.scrub_record(rec, internal=True)  # the database keeps them
+            if parcel_groups is not None:
+                parcel_view.stamp(rec, parcel_groups)
             raw = rec.get("raw")
             d: dict = {}
             if isinstance(raw, dict):
