@@ -8,12 +8,12 @@
   "unconfirmed": 128,
   "wall": 0
  },
- "generated_at": "2026-12-29T17:51:57Z",
+ "generated_at": "2026-12-29T18:01:58Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-29T17:51:57Z",
+  "at": "2026-12-29T18:01:55Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
@@ -26,14 +26,15 @@
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
     "laurenscountygis.org": 4,
-    "www.courtlistener.com": 5
+    "roster:anderson-so-sc.zuercherportal.com": 1,
+    "www.courtlistener.com": 4
    }
   },
   "result": {
    "checked": 2,
    "unconfirmed": 2
   },
-  "seconds": 87,
+  "seconds": 73,
   "selection": {
    "applies": 716,
    "band_2": 2,
@@ -53,7 +54,7 @@
    "bytes": 953827,
    "file": "000.json",
    "rows": 718,
-   "sha256": "a4ed0eecc4d14ea90a1c13d7e18c5221f0e7f8c40dc51b4533ac99da1086d763"
+   "sha256": "9707f465cd947c1ddb98c35ef500e48aef58221d0d5332ea26d1e289037844d7"
   }
  ],
  "signal": "foreclosure_sale_list",
