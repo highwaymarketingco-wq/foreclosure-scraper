@@ -8,54 +8,37 @@
   "unconfirmed": 128,
   "wall": 0
  },
- "generated_at": "2026-12-29T14:55:59Z",
+ "generated_at": "2026-12-29T15:06:44Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-29T14:55:59Z",
+  "at": "2026-12-29T15:06:44Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
   "per_verifier_rows": null,
   "recheck_only": false,
   "requests": {
-   "errors": {
-    "roster:legacyweb.randolphcountync.gov": 1
-   },
+   "errors": {},
    "requests": {
     "gis.buncombecounty.org": 4,
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
-    "laurenscountygis.org": 4,
-    "roster:anderson-so-sc.zuercherportal.com": 1,
-    "roster:cherokee-so-sc.zuercherportal.com": 1,
-    "roster:injail.catawbacountync.gov": 1,
-    "roster:kershaw-so-sc.zuercherportal.com": 1,
-    "roster:laurens-911-sc.zuercherportal.com": 1,
-    "roster:legacyweb.randolphcountync.gov": 1,
-    "roster:oconee-so-sc.zuercherportal.com": 1,
-    "roster:p2c.clevelandcounty.com": 1
+    "laurenscountygis.org": 4
    }
   },
   "result": {
-   "checked": 24,
-   "confirmed": 21,
-   "stale": 1,
+   "checked": 2,
    "unconfirmed": 2
   },
-  "seconds": 60,
+  "seconds": 72,
   "selection": {
    "applies": 716,
-   "band_1": 19,
    "band_2": 2,
-   "band_4": 3,
-   "band_5": 1,
    "due_new": 2,
-   "due_ttl": 23,
    "not_due_retry": 244,
-   "not_due_ttl": 447,
-   "same_property_queued": 1
+   "not_due_ttl": 470
   },
   "source": null,
   "tier": null
@@ -69,7 +52,7 @@
    "bytes": 949284,
    "file": "000.json",
    "rows": 718,
-   "sha256": "a1710eb266af31e663f4a2ef69e7cc5fd4dc284d131c8f771e0b1f3f4fd3fdf9"
+   "sha256": "54fc669aca432ee7d520e655de5a3fbc606f96a712bab75b7089f4446b82b8b8"
   }
  ],
  "signal": "foreclosure_sale_list",
