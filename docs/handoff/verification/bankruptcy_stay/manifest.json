@@ -8,12 +8,12 @@
   "unconfirmed": 227,
   "wall": 0
  },
- "generated_at": "2026-12-29T01:30:35Z",
+ "generated_at": "2026-12-29T01:40:24Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-29T01:30:35Z",
+  "at": "2026-12-29T01:40:23Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
@@ -22,31 +22,19 @@
   "requests": {
    "errors": {},
    "requests": {
-    "devsvcs.gastonianc.gov": 89,
     "gis.buncombecounty.org": 3,
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
     "laurenscountygis.org": 3,
-    "roster:forsythsheriffnc.policetocitizen.com": 1,
-    "roster:jail.richlandcountysc.gov": 1,
-    "roster:mecksheriffweb.mecklenburgcountync.gov": 1,
-    "roster:morgantonpdnc.policetocitizen.com": 1,
-    "roster:wakeso.policetocitizen.com": 1,
-    "roster:www.fcso.org": 1,
-    "www.courtlistener.com": 7
+    "roster:lexingtonsheriffsc.policetocitizen.com": 1,
+    "roster:www.stanlysheriff.us": 1
    }
   },
-  "result": {
-   "checked": 5,
-   "unconfirmed": 5
-  },
-  "seconds": 248,
+  "result": {},
+  "seconds": 54,
   "selection": {
    "applies": 468,
-   "band_3": 4,
-   "band_5": 1,
-   "due_retry": 5,
-   "not_due_retry": 161,
+   "not_due_retry": 166,
    "not_due_ttl": 302
   },
   "source": null,
