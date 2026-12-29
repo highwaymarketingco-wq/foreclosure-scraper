@@ -8,39 +8,48 @@
   "unconfirmed": 428,
   "wall": 0
  },
- "generated_at": "2026-12-29T16:35:57Z",
+ "generated_at": "2026-12-29T16:46:26Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-29T16:35:56Z",
+  "at": "2026-12-29T16:46:26Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
   "per_verifier_rows": null,
   "recheck_only": false,
   "requests": {
-   "errors": {},
+   "errors": {
+    "roster:legacyweb.randolphcountync.gov": 1
+   },
    "requests": {
     "gis.buncombecounty.org": 4,
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
     "laurenscountygis.org": 4,
-    "roster:forsythsheriffnc.policetocitizen.com": 1,
-    "roster:pickens-so-sc.zuercherportal.com": 1
+    "roster:brunswick-so-nc.zuercherportal.com": 1,
+    "roster:cc.southernsoftware.com": 2,
+    "roster:guilfordcountysheriff.policetocitizen.com": 1,
+    "roster:kershaw-so-sc.zuercherportal.com": 1,
+    "roster:legacyweb.randolphcountync.gov": 1,
+    "roster:oconee-so-sc.zuercherportal.com": 1,
+    "roster:p2c.lincolnsheriff.org": 1
    }
   },
   "result": {
-   "checked": 2,
-   "unconfirmed": 2
+   "checked": 9,
+   "unconfirmed": 9
   },
-  "seconds": 81,
+  "seconds": 98,
   "selection": {
    "applies": 631,
-   "band_3": 2,
-   "due_retry": 2,
-   "not_due_retry": 341,
-   "not_due_ttl": 288
+   "band_3": 1,
+   "band_5": 9,
+   "due_retry": 10,
+   "not_due_retry": 333,
+   "not_due_ttl": 288,
+   "same_property_queued": 1
   },
   "source": null,
   "tier": null
@@ -51,10 +60,10 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 2644357,
+   "bytes": 2644588,
    "file": "000.json",
    "rows": 1648,
-   "sha256": "0e00ce927a32235d60592919f593a60b34e96819d04f8f70c25dee39d005e15d"
+   "sha256": "b9c1c80b5dcf8b5bda274a34f7180a2d5cdf76be7c2b5ee6635c4e90327e1166"
   }
  ],
  "signal": "jail_booking",
