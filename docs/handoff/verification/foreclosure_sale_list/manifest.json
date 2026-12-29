@@ -8,12 +8,12 @@
   "unconfirmed": 128,
   "wall": 0
  },
- "generated_at": "2026-12-29T00:25:40Z",
+ "generated_at": "2026-12-29T00:45:41Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-29T00:25:40Z",
+  "at": "2026-12-29T00:45:37Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
@@ -26,14 +26,15 @@
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
     "laurenscountygis.org": 3,
-    "roster:lexingtonsheriffsc.policetocitizen.com": 1
+    "registerofdeeds.buncombenc.gov": 4,
+    "www.greenvillecounty.org": 1
    }
   },
   "result": {
    "checked": 2,
    "unconfirmed": 2
   },
-  "seconds": 59,
+  "seconds": 651,
   "selection": {
    "applies": 716,
    "band_2": 2,
@@ -53,7 +54,7 @@
    "bytes": 940765,
    "file": "000.json",
    "rows": 718,
-   "sha256": "702db1da62f5d7fd5dfb09877b1a673990b6e1ae43a9fbd6ac3f87c3aacc1182"
+   "sha256": "3234ec15defc363e96a87c5445eebf3f59f3c325096953d28cd9bd4cba1bb86b"
   }
  ],
  "signal": "foreclosure_sale_list",

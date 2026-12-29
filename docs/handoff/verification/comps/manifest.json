@@ -8,12 +8,12 @@
   "unconfirmed": 54034,
   "wall": 0
  },
- "generated_at": "2026-12-29T00:25:24Z",
+ "generated_at": "2026-12-29T00:45:20Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-29T00:25:10Z",
+  "at": "2026-12-29T00:45:04Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 2000,
@@ -26,7 +26,8 @@
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
     "laurenscountygis.org": 3,
-    "roster:lexingtonsheriffsc.policetocitizen.com": 1
+    "registerofdeeds.buncombenc.gov": 4,
+    "www.greenvillecounty.org": 1
    }
   },
   "result": {
@@ -34,7 +35,7 @@
    "confirmed": 2,
    "unconfirmed": 2
   },
-  "seconds": 59,
+  "seconds": 651,
   "selection": {
    "applies": 155391,
    "band_2": 4,
@@ -250,7 +251,7 @@
    "bytes": 4622188,
    "file": "028.json",
    "rows": 2400,
-   "sha256": "2e5c8518219ff197821303bdc75d9a5881e6f03d7e54763ffbacff7e2f79a856"
+   "sha256": "773e581ace4efb096beb258f7a2802cfd8bd189f7c1c8466cd971f36cf4b3acd"
   },
   {
    "bucket": 29,
@@ -418,7 +419,7 @@
    "bytes": 4584209,
    "file": "052.json",
    "rows": 2369,
-   "sha256": "5853870881e01a9d18c8a998499fde786cd7e88f62ee5816b4a888d10bf1f05a"
+   "sha256": "f5f13b3be90645a2e77206c3ef7e822af1b7a1b4dfa8759b28f19503b80a9d6c"
   },
   {
    "bucket": 53,
@@ -467,7 +468,7 @@
    "bytes": 4479700,
    "file": "059.json",
    "rows": 2327,
-   "sha256": "ef79fd3fac8b634bdfa3a37514f628c959b6384ccfd2fb388871d3c41aad2de2"
+   "sha256": "7c09fd325e2e22922acbb245fc35fa82a47ab7f9472846f18e150f77e7594d7f"
   },
   {
    "bucket": 60,
@@ -488,7 +489,7 @@
    "bytes": 4714051,
    "file": "062.json",
    "rows": 2437,
-   "sha256": "f044071643dc8e0baedfbe7f9a6375db2ba51cf10453ccf0231f273178a5fb82"
+   "sha256": "e616f80ebc719ef7f7d9401e69bcde1bece99f8e1f686e1b32aadca1f69ecacd"
   },
   {
    "bucket": 63,
