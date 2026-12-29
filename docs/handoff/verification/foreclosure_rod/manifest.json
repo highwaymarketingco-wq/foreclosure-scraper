@@ -8,31 +8,42 @@
   "unconfirmed": 209,
   "wall": 0
  },
- "generated_at": "2026-12-29T07:55:23Z",
+ "generated_at": "2026-12-29T08:09:03Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-29T07:55:23Z",
+  "at": "2026-12-29T08:09:03Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
   "per_verifier_rows": null,
   "recheck_only": false,
   "requests": {
-   "errors": {},
+   "errors": {
+    "roster:apps.pittcountync.gov": 1
+   },
    "requests": {
-    "gis.buncombecounty.org": 4,
+    "devsvcs.gastonianc.gov": 120,
+    "gis.buncombecounty.org": 9,
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
-    "laurenscountygis.org": 4
+    "laurenscountygis.org": 4,
+    "registerofdeeds.buncombenc.gov": 10,
+    "roster:apps.pittcountync.gov": 1,
+    "roster:injail.catawbacountync.gov": 1
    }
   },
-  "result": {},
-  "seconds": 58,
+  "result": {
+   "checked": 32,
+   "unconfirmed": 32
+  },
+  "seconds": 284,
   "selection": {
    "applies": 218,
-   "not_due_retry": 154,
+   "band_5": 32,
+   "due_retry": 32,
+   "not_due_retry": 122,
    "not_due_ttl": 64
   },
   "source": null,
@@ -44,10 +55,10 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 526732,
+   "bytes": 531794,
    "file": "000.json",
    "rows": 276,
-   "sha256": "0110d4de777ff1084d1aae00ac1e30374238cc4894ecdbf84cd535d29ffb641e"
+   "sha256": "4b3c9e8ce9732d8a52a30439f7ceb8c69774049f3641f5e93ed35605803bd10b"
   }
  ],
  "signal": "foreclosure_rod",
