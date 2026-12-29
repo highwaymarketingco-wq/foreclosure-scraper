@@ -6136,12 +6136,15 @@ function renderDetail(l, detailState) {
   }
 
   // Court
+  // "defendant" also carries the taxpayer or owner a list printed; it is a defendant only
+  // when the record carries a court case number (NC 26SP000001-100, SC 2026-CP-04-00001).
+  const hasCourtCase = (x) => /\d{2}\s*-?\s*(CVD|CVS|CVM|CV|CP|SP|M|E)\s*-?\s*\d{2}/i.test(String(x.case_number || ""));
   const raw = l.raw || {};
   const fmtUsd = (n) => "$" + Math.round(n).toLocaleString();
   const court = [
     ["Case Number", l.case_number],
     ["Plaintiff", l.plaintiff],
-    ["Defendant", l.defendant],
+    [hasCourtCase(l) ? "Defendant" : "Name on the source record", l.defendant],
     ["Trustee", l.trustee],
     ["Judgment", l.judgment_amount ? fmtUsd(l.judgment_amount) : null],
     ["Balance due", raw.court_balance_due
