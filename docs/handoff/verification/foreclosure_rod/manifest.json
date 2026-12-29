@@ -8,12 +8,12 @@
   "unconfirmed": 208,
   "wall": 0
  },
- "generated_at": "2026-12-29T20:51:53Z",
+ "generated_at": "2026-12-29T21:03:25Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-29T20:51:52Z",
+  "at": "2026-12-29T21:03:24Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
@@ -26,11 +26,11 @@
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
     "laurenscountygis.org": 4,
-    "meckgis.mecklenburgcountync.gov": 16
+    "portal-nc.tylertech.cloud": 12
    }
   },
   "result": {},
-  "seconds": 81,
+  "seconds": 82,
   "selection": {
    "applies": 218,
    "not_due_retry": 153,
