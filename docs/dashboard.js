@@ -2326,7 +2326,7 @@ function rehabShown(l) {
  * A figure with no basis was computed before the basis was recorded: it is an assumption too. */
 function rehabAssumed(l) {
   const c = _obj(_rawOf(l).calc) || {};
-  return c.rehab_expected > 0 && !String(c.rehab_basis || "").startsWith("observed");
+  return c.rehab_expected > 0 && String(c.rehab_basis || "").startsWith("assumed");
 }
 
 /** raw.grade.rationale without the clauses that would print a held figure. */
