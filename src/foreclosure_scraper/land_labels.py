@@ -397,6 +397,8 @@ def deed_out(rec: dict) -> dict | None:
         why = "register search not tied to this parcel"
     elif rc.get("status") == "ok" and not named:
         why = "register search was for a name that does not match the owner"
+    elif rc.get("status") == "ok" and ("conveyed_out_since" not in rc or rc.get("truncated")):
+        why = "register search did not fully check for a deed out"
     elif rc.get("status") == "ok":
         return {**out, "status": "no", "searched_on": searched,
                 "basis": "register of deeds search by owner name, tied to this parcel: none found"}

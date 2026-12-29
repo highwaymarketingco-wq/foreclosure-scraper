@@ -88,7 +88,7 @@ def test_deed_out_needs_a_register_search_for_no():
     stored = L.deed_out(rec(raw={"deed_chain": chain}))
     assert stored["status"] == "unknown" and stored["latest_stored_transfer"] == "2010-01-02"
     searched = {"status": "ok", "fetched_at": "2026-12-01T00:00:00Z", "owner_searched": "DOE, JANE",
-                "binding": {"status": "book_page"}}
+                "binding": {"status": "book_page"}, "conveyed_out_since": []}
     own = "DOE JANE Q"
     assert L.deed_out(rec(owner_name=own, raw={"rod_chain": searched}))["status"] == "no"
     assert L.deed_out(rec(owner_name=own, raw={"rod_chain": {
@@ -98,6 +98,13 @@ def test_deed_out_needs_a_register_search_for_no():
                           ({}, "ROE RICHARD")):
         got = L.deed_out(rec(owner_name=owner, raw={"rod_chain": {**searched, **change}}))
         assert got["status"] == "unknown", (change, owner)
+
+
+def test_deed_out_is_not_no_when_deeds_out_were_never_checked():
+    base = {"status": "ok", "owner_searched": "DOE, JANE", "binding": {"status": "book_page"}}
+    for chain in (base, {**base, "conveyed_out_since": [], "truncated": True}):
+        got = L.deed_out(rec(owner_name="DOE JANE", raw={"rod_chain": chain}))
+        assert got["status"] == "unknown", chain
 
 
 def test_deed_out_leaves_estate_rows_alone():
