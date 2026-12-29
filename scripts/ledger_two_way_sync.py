@@ -137,7 +137,9 @@ def push_to_vm(vm: str, sigs: list[str]) -> dict:
         return {"error": f"push failed: {r.stderr.strip()[:200]}"}
     for src, dst in ((REPO / "scripts" / "vm_ledger_merge_incoming.py", "ledger_two_way_merge.py"),
                      (REPO / "src" / "foreclosure_scraper" / "verification" / "ledger.py", "ledger_mac.py"),
-                     (REPO / "src" / "foreclosure_scraper" / "sc_tax_stage.py", "sc_tax_stage_mac.py")):
+                     (REPO / "src" / "foreclosure_scraper" / "sc_tax_stage.py", "sc_tax_stage_mac.py"),
+                     (REPO / "src" / "foreclosure_scraper" / "sc_county_sale_results.py",
+                      "sc_county_sale_results_mac.py")):
         c = _run(["scp", "-q", "-i", KEY, "-o", "ConnectTimeout=20", str(src), f"{host}:{dst}"], 120)
         if c.returncode != 0:
             return {"error": f"copy of {dst} failed: {c.stderr.strip()[:160]}"}

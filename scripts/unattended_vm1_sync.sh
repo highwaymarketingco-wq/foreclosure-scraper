@@ -34,6 +34,7 @@ CHUNK_SIZE=40
 CHUNK_WAIT_S=1800          # how long one chunk's apply step may wait for the board lock
 IDLE_SLEEP_S=600           # VM1 has fewer than CHUNK_SIZE unsynced files: back off 10 min
 MIN_BACKLOG_FOR_CHUNK=40
+MAX_WAIT_MIN=360           # fewer files than that still go once the oldest has waited this long
 LEDGER_SIGNAL="tax_lien"
 LEDGER_EVERY_S=3600        # hourly
 MAX_FAILS=3
@@ -62,6 +63,14 @@ remote_unsynced_count() {
     "ls $VM1_EXPORT_DIR/*.json 2>/dev/null | wc -l" 2>/dev/null | tr -d ' '
 }
 
+# 1 when any unsynced export is older than MAX_WAIT_MIN (else 0): below the chunk size a slow
+# producer's files would otherwise wait with no limit (18 files, 11h, 2026-12-29).
+remote_overdue_count() {
+  ssh -i "$SSH_KEY" -o ConnectTimeout=15 "$VM1_HOST" \
+    "find $VM1_EXPORT_DIR/ -maxdepth 1 -name '*.json' -mmin +$MAX_WAIT_MIN -print -quit 2>/dev/null | wc -l" \
+    2>/dev/null | tr -d ' '
+}
+
 while true; do
   NOW_EPOCH="$(date +%s)"
   if [ "$NOW_EPOCH" -ge "$EXPIRY_EPOCH" ]; then
@@ -82,7 +91,12 @@ while true; do
     continue
   fi
 
-  if [ "$BACKLOG" -ge "$MIN_BACKLOG_FOR_CHUNK" ]; then
+  OVERDUE=0
+  if [ "$BACKLOG" -gt 0 ] && [ "$BACKLOG" -lt "$MIN_BACKLOG_FOR_CHUNK" ]; then
+    OVERDUE="$(remote_overdue_count)"
+  fi
+
+  if [ "$BACKLOG" -ge "$MIN_BACKLOG_FOR_CHUNK" ] || [ "${OVERDUE:-0}" -gt 0 ]; then
     log "chunk start: backlog=$BACKLOG, pulling+merging+applying up to $CHUNK_SIZE files"
     OUT="$(cd "$ROOT" && BOARD_DB="$BOARD_DB_PATH" BOARD_PATCH_ALLOW_LARGE=1 \
       "$ROOT/.venv/bin/python3" "$ROOT/scripts/sync_vm_patch_exports.py" \

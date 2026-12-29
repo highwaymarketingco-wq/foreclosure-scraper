@@ -58,3 +58,22 @@ def test_went_back_is_an_older_answer_the_ledgers_rule_does_not_prefer():
     assert not sync.went_back(old, dec)                       # the rule's own older-wins case
     assert sync.went_back(dict(dec, checked_at="2026-12-20T00:00:00Z"), dec)      # decisive, older: a step back
     assert not sync.went_back(dec, dict(dec, checked_at="2026-12-20T00:00:00Z"))  # newer: never
+
+
+def test_push_copies_every_new_module_the_copied_stage_module_needs():
+    """2026-12-29: sc_tax_stage gained an import the VM checkout did not have, and every
+    Mac -> VM merge failed. A module it imports at top level must be pushed and preloaded."""
+    import ast
+    import re
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1]
+    tree = ast.parse((root / "src/foreclosure_scraper/sc_tax_stage.py").read_text())
+    needs = {n.module for n in tree.body
+             if isinstance(n, ast.ImportFrom) and n.level == 1 and "." not in n.module}
+    push = (root / "scripts/ledger_two_way_sync.py").read_text()
+    merge = (root / "scripts/vm_ledger_merge_incoming.py").read_text()
+    order = re.search(r"for _name in \(([^)]*)\)", merge).group(1)
+    for name in needs:
+        assert f'"{name}_mac.py"' in push, name
+        assert order.index(f'"{name}"') < order.index('"sc_tax_stage"'), name

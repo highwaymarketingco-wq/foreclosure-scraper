@@ -25,14 +25,17 @@ sys.path.insert(0, str(repo / "src"))
 _here = Path(sys.argv[0]).resolve().parent
 # ledger_mac.py imports names from sc_tax_stage that an older VM checkout does not have, so the
 # Mac's copy of that module is loaded first, the same way.
-_stage = _here / "sc_tax_stage_mac.py"
-if _stage.is_file():
+# sc_tax_stage in turn imports sc_county_sale_results (2026-12-29), so that one is loaded first.
+for _name in ("sc_county_sale_results", "sc_tax_stage"):
+    _copy = _here / f"{_name}_mac.py"
+    if not _copy.is_file():
+        continue
     import foreclosure_scraper.verification  # noqa: F401
-    _sn = "foreclosure_scraper.sc_tax_stage"
-    _sreal = repo / "src" / "foreclosure_scraper" / "sc_tax_stage.py"
+    _sn = f"foreclosure_scraper.{_name}"
+    _sreal = repo / "src" / "foreclosure_scraper" / f"{_name}.py"
     _sm = types.ModuleType(_sn); _sm.__file__ = str(_sreal); _sm.__package__ = "foreclosure_scraper"
     sys.modules[_sn] = _sm
-    exec(compile(_stage.read_text(), str(_sreal), "exec"), _sm.__dict__)
+    exec(compile(_copy.read_text(), str(_sreal), "exec"), _sm.__dict__)
 _alt = _here / "ledger_mac.py"
 if _alt.is_file():
     import foreclosure_scraper.verification  # noqa: F401
