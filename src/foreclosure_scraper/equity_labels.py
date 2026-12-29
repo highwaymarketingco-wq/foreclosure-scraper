@@ -29,7 +29,12 @@ NOTE_NO_OWNER = "unknown: no owner name on the row"
 NOTE_LIFE_ESTATE = "unknown: life estate; the life tenant does not hold the full equity"
 
 #: wording that says the name list is not the whole list
-_MORE_OWNERS_RE = re.compile(r"\bET\.?\s*(AL|UX|VIR)\b|\bETAL\b|\bETUX\b|\bETVIR\b|\bOTHERS\b", re.I)
+_MORE_OWNERS_RE = re.compile(
+    r"\bET\.?\s*(ALS?|UX|VIR)\b|\bETALS?\b|\bETUX\b|\bETVIR\b|\bOTHERS\b"
+    # wording that means at least one more owner than is named
+    r"|\bSURVIVORSHIP\b|(?:&|\bAND\b)\s*(?:WIFE|HUSBAND|SPOUSE)\b|\bSPOUSE\b|\bH\s*&\s*W\b"
+    # a trailing LE is usually life-estate shorthand: never call it a complete single owner
+    r"|[\s\-]LE\s*$", re.I)
 _LIFE_RE = re.compile(r"\bLIFE[\s\-]*(?:ESTATE|EST\b|TENANT)|\bLF[\s\-]+EST\b|\bL/E\b"
                       r"|\(\s*(?:LE|LIFE|L[\s\-]EST)\s*\)|\bREMAINDER", re.I)
 #: a life-estate ending cut off by the source's field width

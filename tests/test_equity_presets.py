@@ -192,3 +192,11 @@ def test_undo_puts_the_stored_blocks_back(tmp_path, monkeypatch):
     apply.undo(con, log)
     assert blocks() == before
     board_db._BOUND_CACHE.clear()
+
+
+@pytest.mark.parametrize("name", ["DOE JANE SURVIVORSHIP", "DOE JANE ETALS", "DOE JANE ET ALS",
+                                  "ACME LLC AND WIFE", "ACME LLC & SPOUSE", "ACME LLC H&W",
+                                  "ACME LLC SURVIVORSHIP", "DOE JANE - LE"])
+def test_more_owner_wording_is_never_a_complete_list(name):
+    from foreclosure_scraper.equity_labels import _MORE_OWNERS_RE
+    assert _MORE_OWNERS_RE.search(name)
