@@ -8,12 +8,12 @@
   "unconfirmed": 128,
   "wall": 0
  },
- "generated_at": "2026-12-29T14:15:56Z",
+ "generated_at": "2026-12-29T14:27:07Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-29T14:15:56Z",
+  "at": "2026-12-29T14:27:07Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
@@ -29,16 +29,20 @@
    }
   },
   "result": {
-   "checked": 2,
+   "checked": 12,
+   "confirmed": 10,
    "unconfirmed": 2
   },
   "seconds": 67,
   "selection": {
    "applies": 716,
+   "band_1": 7,
    "band_2": 2,
+   "band_4": 3,
    "due_new": 2,
+   "due_ttl": 10,
    "not_due_retry": 244,
-   "not_due_ttl": 470
+   "not_due_ttl": 460
   },
   "source": null,
   "tier": null
@@ -49,10 +53,10 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 945440,
+   "bytes": 946630,
    "file": "000.json",
    "rows": 718,
-   "sha256": "6556e91fe66d1037df50ef12c791dd339a71f1c67db008ed9fcd1f8bc05955e5"
+   "sha256": "36572438e660df9bca290e7f563b8cc853e0283c5ef6704c9fb58bb82a18561a"
   }
  ],
  "signal": "foreclosure_sale_list",
