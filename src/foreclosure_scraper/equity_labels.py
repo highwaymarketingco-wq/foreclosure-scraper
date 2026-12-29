@@ -192,7 +192,7 @@ def owners_on_row(li) -> tuple[int, bool, bool]:
     named = heirs.get("heir_names") if isinstance(heirs.get("heir_names"), list) else []
     owners, not_owners = [], set()
     for h in named:
-        if _care_of(h) or (isinstance(h, dict) and h.get("role") == "other"):
+        if _care_of(h) or (isinstance(h, dict) and h.get("role") in ("other", "care_of")):
             if isinstance(h, dict):
                 not_owners.update(_key(h.get(k)) for k in ("raw", "name") if h.get(k))
         else:

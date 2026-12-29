@@ -71,19 +71,19 @@ def test_owner_display_joins_and_dedupes():
 
 def test_parse_owner_field_strips_trailing_heirs_token():
     assert m._parse_owner_field("HARDIN CLARENCE HEIRS") == {
-        "raw": "HARDIN CLARENCE HEIRS", "name": "HARDIN CLARENCE", "role": "heir",
+        "raw": "HARDIN CLARENCE HEIRS", "name": "HARDIN CLARENCE", "role": "decedent",
     }
 
 
 def test_parse_owner_field_strips_trailing_estate_token():
     assert m._parse_owner_field("WALKER SALLY ESTATE") == {
-        "raw": "WALKER SALLY ESTATE", "name": "WALKER SALLY", "role": "estate",
+        "raw": "WALKER SALLY ESTATE", "name": "WALKER SALLY", "role": "decedent",
     }
 
 
 def test_parse_owner_field_strips_leading_estate_of():
     assert m._parse_owner_field("ESTATE OF JOHN SMITH") == {
-        "raw": "ESTATE OF JOHN SMITH", "name": "JOHN SMITH", "role": "estate",
+        "raw": "ESTATE OF JOHN SMITH", "name": "JOHN SMITH", "role": "decedent",
     }
 
 
@@ -92,7 +92,7 @@ def test_parse_owner_field_strips_trailing_fraction_after_role_token():
     interest sits AFTER the role token, not at the very end of the string
     before stripping."""
     assert m._parse_owner_field("SWOFFORD LEONARD HEIRS 1/2") == {
-        "raw": "SWOFFORD LEONARD HEIRS 1/2", "name": "SWOFFORD LEONARD", "role": "heir",
+        "raw": "SWOFFORD LEONARD HEIRS 1/2", "name": "SWOFFORD LEONARD", "role": "decedent",
     }
     assert m._parse_owner_field("SWOFFORD RONALD TRUSTEE 1/2") == {
         "raw": "SWOFFORD RONALD TRUSTEE 1/2", "name": "SWOFFORD RONALD", "role": "trustee",
@@ -110,7 +110,7 @@ def test_parse_owner_field_keeps_a_no_token_subfield_as_role_other():
 def test_heir_names_preserves_order_and_every_subfield():
     out = m._heir_names(["HARDIN CLARENCE HEIRS", "HARDIN OMA HEIRS"])
     assert [h["name"] for h in out] == ["HARDIN CLARENCE", "HARDIN OMA"]
-    assert all(h["role"] == "heir" for h in out)
+    assert all(h["role"] == "decedent" for h in out)
 
 
 def test_gaston_multi_heir_row_gets_a_real_list_not_just_the_joined_string(canned):
@@ -124,7 +124,7 @@ def test_gaston_multi_heir_row_gets_a_real_list_not_just_the_joined_string(canne
     assert len(rows) == 1
     names = rows[0].raw["heir_estate"]["heir_names"]
     assert [h["name"] for h in names] == ["HARDIN CLARENCE", "HARDIN OMA"]
-    assert all(h["role"] == "heir" for h in names)
+    assert all(h["role"] == "decedent" for h in names)
     # The raw originals are kept too, not just the stripped name.
     assert names[0]["raw"] == "HARDIN CLARENCE HEIRS"
 
@@ -168,7 +168,7 @@ def test_gaston_multi_heir_heir_names_survives_the_publish_slim(canned):
 
     assert after == before
     assert [h["name"] for h in after] == ["HARDIN CLARENCE", "HARDIN OMA"]
-    assert all(h["role"] == "heir" for h in after)
+    assert all(h["role"] == "decedent" for h in after)
     # Every OTHER heir_estate sibling key must also still be there -- a
     # wildcard keep is "the whole dict survives", not "heir_names in
     # particular happens to survive while something else is sub-projected".

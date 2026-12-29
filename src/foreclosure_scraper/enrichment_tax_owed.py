@@ -715,6 +715,23 @@ def tax_big_old(raw: dict, state: Optional[str], county: Optional[str],
     return past is not None and past >= BIG_TAX_BALANCE
 
 
+#: an heir/estate row's balance that no county check stands behind: the source states one bill (often
+#: the original levy), not the county's delinquent total
+ONE_BILL_BASIS = "one_bill_unverified"
+
+
+def heir_balance_label(raw: dict, status: Optional[dict] = None) -> dict:
+    """The fields raw['tax_owed'] carries on an heir/estate row until the county answers (a
+    verified balance replaces the whole block, tax_binding.restore_verified_tax). {} otherwise.
+    `may_include_not_late` when a bill that is not late yet is among the unpaid years."""
+    if not isinstance(raw.get("heir_estate"), dict):
+        return {}
+    out: dict = {"balance_basis": ONE_BILL_BASIS}
+    if (status or {}).get("not_yet_late_years"):
+        out["may_include_not_late"] = True
+    return out
+
+
 def _years_fields(status: Optional[dict]) -> dict:
     """The year fields raw['tax_owed'] carries. Only from a source that lists the years or states a
     count; a single stated year is left to enrichment_tax_aging, as before (never invented here)."""
@@ -784,6 +801,7 @@ def enrich_tax_owed(listings: Iterable[Listing], today: Optional[date] = None) -
         li.raw["tax_owed"] = {
             "balance": bal, "kind": kind, "source": _src,
             "year": year, "basis": "own_record", "parcel": li.parcel_id, **years,
+            **heir_balance_label(li.raw, status),
         }
         stamped += 1
         key = _county_county_key(li)
@@ -805,7 +823,8 @@ def enrich_tax_owed(listings: Iterable[Listing], today: Optional[date] = None) -
             continue
         hit = index.get(_county_county_key(li))
         if hit:
-            li.raw["tax_owed"] = {**hit, "basis": "parcel_cross_ref", "parcel": li.parcel_id}
+            li.raw["tax_owed"] = {**hit, "basis": "parcel_cross_ref", "parcel": li.parcel_id,
+                                  **heir_balance_label(li.raw)}
             xref += 1
     # an old cross reference that was not rebuilt: what was derived from it goes too
     xref_dropped = 0

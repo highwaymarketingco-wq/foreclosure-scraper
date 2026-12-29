@@ -440,6 +440,33 @@ def _validate_comps(li: Listing, stats: dict) -> None:
 
 # ---- public entry point ------------------------------------------------------
 
+#: a county's "no house number assigned" placeholder ("99999 SOME RD", any run of five or more 9s)
+_SENTINEL_HOUSE_RE = re.compile(r"^\s*(9{5,})\s+(\S.*?)\s*$")
+
+
+def sentinel_road(street_address) -> Optional[tuple[str, str]]:
+    """(placeholder, road) when the address is a road behind a placeholder house number."""
+    m = _SENTINEL_HOUSE_RE.match(str(street_address or ""))
+    return (m.group(1), m.group(2)) if m else None
+
+
+def road_only_note(number: str, road: str) -> dict:
+    """raw['situs_road_only'], the shape enrichment_situs_address writes."""
+    return {"road": road, "reason": f"sentinel_house_number:{number}",
+            "note": "road centroid only — not a building, never mail or Street View this"}
+
+
+def _validate_sentinel_house(li: Listing, stats: dict) -> None:
+    got = sentinel_road(li.street_address)
+    if not got:
+        return
+    if not isinstance(li.raw, dict):
+        li.raw = {}
+    li.raw["situs_road_only"] = road_only_note(*got)
+    li.street_address = None
+    stats["sentinel_house_to_road"] = stats.get("sentinel_house_to_road", 0) + 1
+
+
 def validate(listings: list[Listing]) -> dict:
     """Apply all validation gates in-place. Returns a stats dict suitable
     for the run summary.
@@ -474,6 +501,7 @@ def validate(listings: list[Listing]) -> dict:
             _validate_parcel_id(li, stats)
             _validate_numeric_bounds(li, stats)
             _validate_comps(li, stats)
+            _validate_sentinel_house(li, stats)
         except Exception as exc:  # noqa: BLE001
             stats["validation_exceptions"] += 1
             log.warning(

@@ -770,8 +770,12 @@ def verified_tax_owed(row: Any, rec: dict) -> Optional[dict]:
     years_delinquent or delinquent_by_year), or None when the evidence does not state both or
     the verifier did not check the row's own parcel."""
     ev = rec.get("evidence") if isinstance(rec.get("evidence"), dict) else {}
+    # two evidence shapes: delinquent_by_year/total_delinquent, and late_years_owed/
+    # total_late_balance (tax_lien_pwa, tax_lien_itsnet); both leave the not-late bill out
     total = _num(ev.get("total_delinquent"))
-    late = _year_keys(ev.get("delinquent_by_year"))
+    if total is None:
+        total = _num(ev.get("total_late_balance"))
+    late = _year_keys(ev.get("delinquent_by_year")) or _year_keys(ev.get("late_years_owed"))
     n = ev.get("years_delinquent")
     n = int(n) if isinstance(n, int) and not isinstance(n, bool) and n > 0 else len(late)
     if not total or total <= 0 or not n or not verified_checks_row(row, ev):

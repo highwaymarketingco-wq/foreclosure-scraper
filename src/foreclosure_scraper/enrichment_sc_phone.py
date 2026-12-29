@@ -117,6 +117,32 @@ _AGENT_MATCHES = frozenset({
 #: and _is_agent below, which checks match before this source-level trust applies).
 OWNER_OWN_SOURCES = frozenset({"liensnc_filing"})
 
+def decedent_row(li) -> bool:
+    """The row says a person has died: the county heir roll (a life estate excepted, its holder is
+    living), heirs / estate / deceased wording, a probate case, an attached obituary or a proven
+    death. No voter's phone is offered as the owner's on such a row."""
+    from .distress_score import (_case_proves_estate, _name_proves_estate, county_roll_death,
+                                 life_estate_only)
+    raw = li.raw if isinstance(getattr(li, "raw", None), dict) else {}
+    # `full` is a whole row; a phone-only view of one has no source or listing type to read
+    full = hasattr(li, "source") and hasattr(li, "listing_type")
+    if full and life_estate_only(li):
+        return False
+    he = raw.get("heir_estate")
+    heir_block = isinstance(he, dict) and not (he.get("life_estate") or he.get("match") == "life_estate")
+    if (heir_block or (full and county_roll_death(li))
+            or _name_proves_estate(getattr(li, "owner_name", None))):
+        return True
+    om = raw.get("obituary_match")
+    if isinstance(raw.get("obituary"), dict) or (isinstance(om, dict) and om.get("status") == "attached"):
+        return True
+    for key in ("death_status", "heir_research"):
+        b = raw.get(key)
+        if isinstance(b, dict) and "proven_dead" in (b.get("status"), b.get("death_status")):
+            return True
+    return full and _case_proves_estate(li, ())
+
+
 #: do_not_dial_reason values the gate wrote itself. Only these are cleared again when a phone
 #: later becomes corroborated; a flag somebody else set is never cleared here.
 GATE_REASON_PREFIX = "sc_xref_identity_"
@@ -310,16 +336,14 @@ def _is_fuzzy_tier(block: dict) -> bool:
 
 
 def _xref_blocks(raw: dict) -> list[dict]:
-    """The phone blocks on a row this gate polices: the cross-state xref lane (always), plus
-    a DIRECT_SOURCES (same-state) match once it carries the `matched_name` provenance a
-    freshness recheck needs -- see DIRECT_SOURCES' own comment. A DIRECT_SOURCES block with no
-    matched_name (legacy, written before this gate covered that lane) is left alone."""
+    """The voter-file phone blocks on a row: the cross-state xref lane and every same-state
+    (DIRECT_SOURCES) match, with or without `matched_name` (2026-12-29: a legacy block with none
+    was never re-checked, and 1 in 2 sampled HOT/WARM numbers sat under another name)."""
     out: list[dict] = []
     op = raw.get("owner_phone")
     if isinstance(op, dict) and op.get("phone"):
         src = str(op.get("source") or "")
-        if src in XREF_SOURCES or (src in DIRECT_SOURCES and (op.get("matched_name")
-                                                              or _is_fuzzy_tier(op))):
+        if src in XREF_SOURCES or src in DIRECT_SOURCES:
             out.append(op)
     sx = raw.get("sc_voter_xref")
     if isinstance(sx, dict) and sx.get("phone"):
@@ -365,70 +389,57 @@ def _check(li, raw: dict, block: dict, index: Optional[VoterIdentityIndex]) -> d
         return out(CONTRADICTED, "owner_name_missing")
     if owner_is_non_person(owner):
         return out(CONTRADICTED, "entity_or_estate_owner")
-    if str(block.get("source") or "") in DIRECT_SOURCES and _is_fuzzy_tier(block):
-        # FUZZY TIERS (audit 2026-10-09, column_accuracy). matched_name on a Soundex match is the
-        # OWNER's parsed name (the lookup key), not the voter's, so the name check below compared
-        # the owner with himself and passed every one. In a live sample 6 of 6 'fuzzy:soundex+
-        # county-unique' phones sat, in the voter file the enricher read, on a voter with another
-        # name (same first name, a different surname that only sounds alike), one of them call-ready.
-        # A fuzzy phone is the owner's only when a voter with the owner's own name holds it.
-        idx = index if index is not None else default_index()
-        cands = list(dict.fromkeys(([voter] if voter else []) + _owner_name_candidates(owner)))
-        idx.ensure(cands)
-        if idx.files_scanned or idx.has_records():
-            stored = _digits(block.get("phone"))
-            if any(r.phone == stored for c in cands for r in idx.records(*c)):
-                return out(CORROBORATED, "fuzzy_phone_on_owner_named_voter")
-            return out(UNVERIFIED, "fuzzy_phone_belongs_to_another_name")
-        # no voter files on this host: nothing to check against, the old verdict stands
-    if voter is None:
-        return out(UNVERIFIED, "no_match_key")
-    last, first = voter
-    tokens = _owner_tokens(owner)
-    if last not in tokens or first not in tokens:
-        return out(CONTRADICTED, "voter_name_not_in_owner")
+    if decedent_row(li):
+        return out(CONTRADICTED, "decedent_row")
 
-    if str(block.get("source") or "") in DIRECT_SOURCES:
-        # A DIRECT_SOURCES (same-state) match already required name AND
-        # (property-address or county-uniqueness) agreement AT WRITE TIME --
-        # see enrichment_voter_phone.py's 4-tier precedence. That is strictly
-        # MORE evidence than this function's own corroboration branches below
-        # exist to approximate for the cross-state xref lane (which starts
-        # from a name-only guess across a state line and has no address/
-        # county check of its own to lean on). Once the name check above still
-        # agrees with the CURRENT owner, there is nothing further to ask --
-        # falling through to those cross-state-specific branches would
-        # wrongly downgrade the ~85% of this lane that is still perfectly
-        # fine to "unverified: no_corroboration" for want of an NC mailing
-        # address or a middle-initial match neither tier ever needed.
-        return out(CORROBORATED, "direct_match_name_still_current")
-
-    # corroborated: independent evidence the voter and the owner are one person
+    direct = str(block.get("source") or "") in DIRECT_SOURCES
     idx = index if index is not None else default_index()
-    idx.ensure([voter])
-    stored = _digits(block.get("phone"))
-    recs = [r for r in idx.records(last, first) if r.phone == stored]
-    if not recs:
-        return out(UNVERIFIED, "voter_record_not_found")
-
     om = raw.get("owner_mailing")
-    if isinstance(om, dict) and _mail_state(om) == "NC":
-        key = _street_key(str(om.get("mailing") or ""))
-        at_street = [r for r in recs if key and r.street_key == key]
-        if at_street:
-            # Same street, but two provably different middle initials is a father and son
-            # sharing a house (or a Jr and Sr), and the phone may be the other one's.
-            if any(_middle_verdict(owner, r) != "conflict" for r in at_street):
-                return out(CORROBORATED, "nc_mailing_street_matches_voter")
-            return out(UNVERIFIED, "middle_initial_conflict")
+    om = om if isinstance(om, dict) else {}
+    if direct:
+        # A Soundex tier's matched_name is the OWNER's parsed name (the lookup key), and a legacy
+        # block has none: the owner's own readings are searched as well.
+        cands = list(dict.fromkeys(([voter] if voter else []) + _owner_name_candidates(owner)))
+        if voter and not _is_fuzzy_tier(block):
+            tokens = _owner_tokens(owner)
+            if voter[0] not in tokens or voter[1] not in tokens:
+                return out(CONTRADICTED, "voter_name_not_in_owner")
+        idx.ensure(cands)
+    else:
+        if voter is None:
+            return out(UNVERIFIED, "no_match_key")
+        tokens = _owner_tokens(owner)
+        if voter[0] not in tokens or voter[1] not in tokens:
+            return out(CONTRADICTED, "voter_name_not_in_owner")
+        cands = [voter]
+        idx.ensure(cands)
 
-    if str(getattr(li, "state", None) or "").upper() == "NC":
-        lead_county = _county_key(getattr(li, "county", None))
-        for r in recs:
-            if r.middle and lead_county and r.county == lead_county and _middle_verdict(owner, r) == "agrees":
-                return out(CORROBORATED, "name_middle_county_agree")
+    # corroborated only by NAME AND STREET: a voter with the owner's name holds this number and
+    # lives at the property (same county) or at the owner's mailing street
+    stored = _digits(block.get("phone"))
+    recs = [r for c in cands for r in idx.records(*c) if r.phone == stored]
+    if not recs:
+        if direct and not (idx.files_scanned or idx.has_records()):
+            # no voter files on this host: only a name+address match carries its own street
+            if str(block.get("match") or "") == "name+address":
+                return out(CORROBORATED, "name_address_match_no_voter_file")
+            return out(UNVERIFIED, "no_voter_file")
+        return out(UNVERIFIED, "phone_not_on_a_voter_with_owner_name")
 
-    return out(UNVERIFIED, "no_corroboration")
+    mail = str(om.get("mailing") or "")
+    mail_key = _street_key(mail) if mail and (direct or _mail_state(om) == "NC") else None
+    situs = str(getattr(li, "street_address", None) or "")
+    state = str(getattr(li, "state", None) or "").upper()
+    situs_key = _street_key(situs) if situs and state == "NC" else None
+    county = _county_key(getattr(li, "county", None))
+    at_street = [r for r in recs if r.street_key
+                 and (r.street_key == mail_key or (r.street_key == situs_key and r.county == county))]
+    if not at_street:
+        return out(UNVERIFIED, "name_without_street")
+    # two provably different middle initials on one street is a father and son (or Jr and Sr)
+    if all(_middle_verdict(owner, r) == "conflict" for r in at_street):
+        return out(UNVERIFIED, "middle_initial_conflict")
+    return out(CORROBORATED, "name_and_street_match_voter")
 
 
 # --------------------------------------------------------------------------------------
@@ -494,6 +505,10 @@ def owner_phone_block_reason(op) -> Optional[str]:
     if src not in OWNER_OWN_SOURCES and _is_walled(src):
         return WALLED_REASON
     if src in XREF_SOURCES and op.get("identity_check") != CORROBORATED:
+        return GATE_REASON_PREFIX + str(op.get("identity_check") or "unchecked")
+    # a same-state voter phone never re-checked: only a name+address match carries its own street
+    if (src in DIRECT_SOURCES and op.get("identity_check") != CORROBORATED
+            and str(op.get("match") or "") != "name+address"):
         return GATE_REASON_PREFIX + str(op.get("identity_check") or "unchecked")
     return None
 
@@ -566,7 +581,7 @@ def flag_unverified_xref_phones(listings, apply: bool = False,
         voter = _voter_name(block)
         if voter:
             names.add(voter)
-        if str(block.get("source") or "") in DIRECT_SOURCES and _is_fuzzy_tier(block):
+        if str(block.get("source") or "") in DIRECT_SOURCES:
             owner = str(getattr(li, "owner_name", None) or "").strip()
             names.update(_owner_name_candidates(owner))
     idx.ensure(names)

@@ -208,6 +208,7 @@ its OWN signal, not noise -- see the 2026-11-10 note above _EXCLUDE below.
 from __future__ import annotations
 
 import asyncio
+import html
 import os
 import re
 from datetime import datetime
@@ -560,60 +561,81 @@ def _owner_display(owner_fields: list[str]) -> str | None:
 
 # 2026-10-02 — heir-list breadth gap (owner: "if its multiple heirs and who
 # they are. i dont just want a name i want ALL data"). `_owner_display()`
-# above has ALWAYS joined every owner subfield into one "A HEIRS; B HEIRS"
-# string for `defendant` -- that join already preserves every name (nothing
-# was silently dropped), but it is not machine-readable as a LIST: nothing
-# downstream can answer "who are the heirs" without re-splitting a free-text
-# string. `_parse_owner_field()` below parses each raw subfield into a clean
-# name + the role token the county roll encoded inline with it, so
-# raw['heir_estate']['heir_names'] is a real list of {raw, name, role} dicts,
-# not a second copy of the same joined string.
-_ROLE_TOKENS: tuple[tuple[re.Pattern, str], ...] = (
-    (re.compile(r"\bHEIRS?\b", re.I), "heir"),
-    (re.compile(r"\bESTATE\b", re.I), "estate"),
-    (re.compile(r"\bTRUSTEE\b", re.I), "trustee"),
+# above joins every owner subfield into one "A HEIRS; B HEIRS" string;
+# `_heir_names()` parses it into a list of {raw, name, role} dicts, one per
+# PERSON (2026-12-29: one entry per subfield left two people in one name,
+# "( )" debris and C/O lines, and called the person who died an "heir").
+#
+# role: "decedent"    the name the roll marks HEIRS / ESTATE OF (the person said to have died)
+#       "life_tenant" a life-estate tag: a living holder
+#       "care_of"     a C/O or % line: a contact, not an owner
+#       "trustee"     trustee or trust
+#       "other"       a co-owner with no tag
+_CARE_SPLIT_RE = re.compile(r"(?=\bC\s*/\s*O\b)|(?=%)|(?=\bATTN\b)", re.I)
+_CARE_HEAD_RE = re.compile(r"^\s*(?:C\s*/\s*O\b|%|ATTN\b)\s*:?\s*", re.I)
+_DEAD_WORDS = r"(?:HEIRS?|ESTATE|EST(?=\s+OF\b))"
+_DEAD_RE = re.compile(r"\b" + _DEAD_WORDS + r"\b", re.I)
+_LIFE_TAG_RE = re.compile(r"\(\s*(?:L\s*/\s*E|LT|LE)\s*\)|'LT'|\bL/E\b|\bLIFE[\s-]*(?:ESTATE|EST|TENANT)\b", re.I)
+#: "(HEIRS OF) & SECOND PERSON": the tag sits between two people
+_TAG_AMP_RE = re.compile(r"(\(\s*" + _DEAD_WORDS + r"(?:\s+OF)?\s*\))\s*&\s*", re.I)
+_STRIP_RES = (
+    _LIFE_TAG_RE,
+    re.compile(r"\(\s*" + _DEAD_WORDS + r"(?:\s+OF)?\s*\)", re.I),
+    re.compile(r"^\s*(?:THE\s+)?" + _DEAD_WORDS + r"\s+OF\b", re.I),
+    re.compile(r"\b" + _DEAD_WORDS + r"(?:\s+OF)?\b", re.I),
+    re.compile(r"\bTRUSTEES?\b", re.I),
+    re.compile(r"\bET\s*AL\b\.?", re.I),
+    re.compile(r"\b\d+\s*/\s*\d+\b"),
+    re.compile(r"\(\s*(?:OF)?\s*\)", re.I),
 )
-# Trailing fractional-interest ("1/2") or Latin co-owner noise ("ET AL") left
-# over once the role token itself is stripped out of the middle/end of the
-# string (McDowell: "SWOFFORD LEONARD HEIRS 1/2" -> role-strip -> "SWOFFORD
-# LEONARD  1/2" -> this strip -> "SWOFFORD LEONARD").
-_TRAILING_NOISE_RE = re.compile(r"(?:\d+\s*/\s*\d+|ET\s*AL\.?|\bOF)\s*$", re.I)
+
+
+def _clean_name(piece: str) -> str:
+    name = _CARE_HEAD_RE.sub("", piece)
+    for pat in _STRIP_RES:
+        name = pat.sub(" ", name)
+    return re.sub(r"\s+", " ", name).strip(" ,;&-.")
+
+
+def _parse_owner_piece(piece: str) -> dict | None:
+    """One person's text -> {raw, name, role}, or None when nothing but tags is left."""
+    raw = piece.strip()
+    name = _clean_name(raw)
+    if not name:
+        return None
+    if _CARE_HEAD_RE.match(raw):
+        role = "care_of"
+    elif _DEAD_RE.search(_LIFE_TAG_RE.sub(" ", raw)):
+        role = "decedent"
+    elif _LIFE_TAG_RE.search(raw):
+        role = "life_tenant"
+    elif re.search(r"\bTRUST(?:EE)?S?\b", raw, re.I):
+        role = "trustee"
+    else:
+        role = "other"
+    return {"raw": raw, "name": name, "role": role}
 
 
 def _parse_owner_field(field: str) -> dict:
-    """One raw owner-of-record subfield -> a clean name + its encoded role.
-
-    County rolls fold the role into the name text itself rather than a
-    separate column, in three shapes seen live: trailing ("<NAME> HEIRS",
-    "<NAME> ESTATE", "<NAME> TRUSTEE 1/2") and leading ("ESTATE OF <NAME>").
-    Returns {"raw": <original>, "name": <role token stripped>, "role":
-    "heir"|"estate"|"trustee"|"other"} -- "other" for a plain co-owner/agent
-    subfield (e.g. "HUNTER LINDA PACE ET VIR") that carries no role token at
-    all; it still gets a dict here so NO subfield is silently dropped from
-    the structured list, matching what `_owner_display()` already does for
-    the joined string.
-    """
-    f = (field or "").strip()
-    m = re.match(r"^ESTATE\s+OF\s+(.+)$", f, re.I)
-    if m:
-        name, role = m.group(1), "estate"
-    else:
-        name, role = f, "other"
-        for pat, r in _ROLE_TOKENS:
-            if pat.search(f):
-                name, role = pat.sub(" ", f), r
-                break
-    name = _TRAILING_NOISE_RE.sub("", name).strip()
-    name = re.sub(r"\s+", " ", name).strip(" ,;")
-    return {"raw": field, "name": name or field, "role": role}
+    """One subfield that names one person (scripts/backfill_heir_names.py)."""
+    return _parse_owner_piece(field or "") or {"raw": field, "name": field, "role": "other"}
 
 
 def _heir_names(owner_fields: list[str]) -> list[dict]:
-    """Every owner subfield parsed into the structured {raw,name,role} shape,
-    in the SAME order as `owner_fields` (which is already spec-field order) --
-    no name is dropped or re-ordered relative to the joined `owner_of_record`
-    string this sits alongside in `raw['heir_estate']`."""
-    return [_parse_owner_field(f) for f in owner_fields]
+    """Every person named in the owner subfields, in roll order, split on ";" and at a C/O or %
+    line, HTML entities decoded first ("&amp;" holds a ";"). The same name with the same role is listed once."""
+    out: list[dict] = []
+    seen: set[tuple[str, str]] = set()
+    for field in owner_fields:
+        for part in html.unescape(str(field or "")).split(";"):
+            part = _TAG_AMP_RE.sub(r"\1;", part)
+            for chunk in part.split(";"):
+                for piece in _CARE_SPLIT_RE.split(chunk):
+                    got = _parse_owner_piece(piece or "")
+                    if got and (got["name"].upper(), got["role"]) not in seen:
+                        seen.add((got["name"].upper(), got["role"]))
+                        out.append(got)
+    return out
 
 
 class NCHeirEstateParcels(BaseScraper):
