@@ -23,7 +23,7 @@ from datetime import date
 from pathlib import Path
 from typing import Any, Iterable, Iterator, Optional
 
-from .models import _normalize_addr, _normalize_parcel
+from .models import _normalize_addr, _normalize_parcel, addr_has_house_number
 
 DEFAULT_PATH = Path(__file__).resolve().parents[2] / "data" / "lead_records.json"
 
@@ -61,7 +61,7 @@ def shared_key_reason(key: Optional[str], rows: Iterable[dict]) -> Optional[str]
         places.add((str(row.get("state") or "").upper(), str(row.get("county") or "").strip().lower()))
         parcel = _normalize_parcel(row.get("parcel_id"))
         street = str(row.get("street_address") or "").strip()
-        addr = _normalize_addr(street) if street else ""
+        addr = _normalize_addr(street) if street and addr_has_house_number(street) else ""
         parcels.add(parcel)
         addrs.add(addr)
         owners.add(" ".join(sorted(_tokens(row.get("owner_name")))))
@@ -79,9 +79,19 @@ def _tokens(name: Any) -> set[str]:
     return set(re.findall(r"[a-z0-9]+", str(name or "").lower().replace("'", "")))
 
 
+def _core(name: Any) -> set[str]:
+    """Name words without middle initials and suffixes (all of them when nothing is left)."""
+    words = _tokens(name)
+    return {w for w in words if len(w) > 1 and w not in ("jr", "sr", "ii", "iii", "iv")} or words
+
+
 def name_matches(person: str, on_row: Any) -> bool:
     """Same words in any order, or a full name (two words or more) inside a longer owner string."""
-    who, there = _tokens(person), _tokens(on_row)
+    who, there = _core(person), _core(on_row)
+    initials = {w for w in _tokens(on_row) if len(w) == 1}
+    spelled = {w for w in who - there if w[0] in initials}  # a middle name the row abbreviates
+    if len(who - spelled) > 1:
+        who -= spelled
     return bool(who) and (who == there or (len(who) > 1 and who <= there))
 
 

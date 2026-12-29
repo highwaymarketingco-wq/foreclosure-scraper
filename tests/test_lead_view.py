@@ -154,3 +154,15 @@ def test_cli_refuses_a_shared_key_but_keeps_do_not_contact(tmp_path, monkeypatch
     assert cli.main(base + ["contact", "--key", "shared", "--person", "Pat Sample", "--do-not-contact"]) == 0
     assert "shared" not in lead_records.load(p)
     assert "pat sample" in lead_records.suppressed(lead_records.load(p))["persons"]
+
+
+def test_road_only_rows_are_not_one_property_and_initials_do_not_lift_do_not_contact():
+    a = {"state": "NC", "county": "Testco", "street_address": "Invented Rd", "owner_name": "Quill Madeup"}
+    assert lead_records.shared_key_reason("k", [a, {**a, "owner_name": "Pat Sample"}])
+    assert lead_records.name_matches("Quill A Madeup", "MADEUP QUILL")
+    assert lead_records.name_matches("Quill Madeup Jr", "MADEUP QUILL")
+    assert lead_records.name_matches("Quill Avery Madeup", "MADEUP QUILL A")
+    assert not lead_records.name_matches("Quill Avery Madeup", "MADEUP QUILL B")
+    assert not lead_records.name_matches("Avery Madeup", "MADEUP QUILL A")
+    numbered = {**a, "street_address": "12 Invented Rd"}
+    assert lead_records.shared_key_reason("k", [numbered, numbered]) is None
