@@ -48,6 +48,7 @@ def compute(conn, today: date):
     """(members: parcel -> [(row id, key, old lane_scores)], ranked, current: parcel ->
     (county, tier, summed score), counts)."""
     groups, key_of, _per_key, _susp = plan(conn)
+    ties: dict = {}
     parcel_of = {lid: i for i, ids in enumerate(groups) for lid in ids}
     facts, members, current, c = defaultdict(list), defaultdict(list), {}, Counter()
     for lid, doc in conn.execute("SELECT id, doc FROM listings"):
@@ -67,27 +68,28 @@ def compute(conn, today: date):
                 members[pid].append((lid, key_of[lid], old, False))
             continue
         facts[pid].append(f)
+        ties[pid] = min(f["tie"], ties.get(pid, f["tie"]))
         members[pid].append((lid, key_of[lid], old, True))
         tier, score = ds.get("tier"), ds.get("score") or 0
         was = current.get(pid)
         current[pid] = (f["county"], tier if was is None or _TIER.get(tier, 0) > _TIER.get(was[1], 0) else was[1],
                         max(score, was[2]) if was else score)
     parcels = [(pid, rows[0]["county"], lane_scores.parcel_lanes(rows)) for pid, rows in facts.items()]
-    return members, lane_scores.rank(parcels), current, c
+    return members, lane_scores.rank(parcels), current, c, ties
 
 
-def summed_top(current: dict, ranked: dict, short: set) -> set:
+def summed_top(current: dict, ranked: dict, short: set, ties: dict) -> set:
     """The side-by-side yardstick: in each county, as many in-lane parcels as the lane shortlists
     hold, ordered on today's summed score."""
     want = Counter(current[p][0] for p in short)
     pools = defaultdict(list)
     for pid, (county, _tier, score) in current.items():
         if ranked.get(pid):
-            pools[county].append((-score, pid))
-    return {pid for county, pool in pools.items() for _s, pid in sorted(pool)[:want[county]]}
+            pools[county].append((-score, ties[pid], pid))
+    return {pid for county, pool in pools.items() for _s, _t, pid in sorted(pool)[:want[county]]}
 
 
-def report(ranked: dict, current: dict, c: Counter, pct: float) -> dict:
+def report(ranked: dict, current: dict, c: Counter, pct: float, ties: dict) -> dict:
     out: dict = {"shortlist_pct": pct, **c, "parcels": len(current)}
     tiers = Counter(t for _co, t, _s in current.values())
     out["current tier, parcels"] = dict(tiers)
@@ -113,7 +115,7 @@ def report(ranked: dict, current: dict, c: Counter, pct: float) -> dict:
     either = lists["dpa"] | lists["foreclosure"]
     hot = {p for p, v in current.items() if v[1] == "HOT"}
     warm = {p for p, v in current.items() if v[1] == "WARM"}
-    top = summed_top(current, ranked, either)
+    top = summed_top(current, ranked, either, ties)
     out["side by side"] = {
         "on a shortlist (either lane)": len(either),
         "current HOT parcels": len(hot), "current HOT on a shortlist": len(hot & either),
@@ -235,12 +237,12 @@ def main(argv=None) -> int:
         ap.error("--pct is for the dry run; change the setting to write another share")
     today, t0 = date.today(), time.time()
     conn = open_ro()
-    members, ranked, current, c = compute(conn, today)
+    members, ranked, current, c, ties = compute(conn, today)
     conn.close()
     if a.pct is not None:                  # re-cut the same order at another share
-        for pid_blocks in _recut(ranked, current, pct):
+        for pid_blocks in _recut(ranked, current, pct, ties):
             pid_blocks[0]["shortlist"] = pid_blocks[1]
-    out = report(ranked, current, c, pct)
+    out = report(ranked, current, c, pct, ties)
     counties = out.pop("counties")
     patches, undo = patches_for(members, ranked, today)
     out["rows that would be written"] = len(patches)
@@ -257,16 +259,16 @@ def main(argv=None) -> int:
     return 0
 
 
-def _recut(ranked: dict, current: dict, pct: float):
+def _recut(ranked: dict, current: dict, pct: float, ties: dict):
     pools = defaultdict(list)
     for pid, blocks in ranked.items():
         for lane, b in blocks.items():
             if b["rank"] is not None:
-                pools[(lane, current[pid][0])].append((b["rank"], pid, b))
+                pools[(lane, current[pid][0])].append((b["rank"], ties[pid], b))
     for pool in pools.values():
         pool.sort(key=lambda t: (t[0], t[1]))
         cut = math.ceil(len(pool) * pct)
-        for i, (_r, _p, b) in enumerate(pool):
+        for i, (_r, _t, b) in enumerate(pool):
             yield b, i < cut
 
 

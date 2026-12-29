@@ -21,6 +21,11 @@ Board choices (the material gives no rule): the order of the parts inside "worka
 day buckets, a title fact resting only on inference sorting below one on record, the value
 floor sorting before the title fact, and 30 days for "within weeks".
 
+A row with no parcel and no street address is about no property: it is never in the DPA lane.
+A death is proof only as distress_score.estate_proof says it (county heir roll, probate case,
+heirs / estate of / deceased in the name); a bare life-event tag or the bare word ESTATE is not,
+and a fact the scorer holds (held_signals) is not read around it.
+
 Gaps: no field says an interest holder lives there (setting 15), so nothing ranks down for it;
 date of death is on few rows, so most parcels sort as "unknown" there.
 """
@@ -33,8 +38,9 @@ from datetime import date
 from typing import Any, Optional
 
 from .distress_score import (
-    _DEATH_SIGNALS, _case_proves_estate, _dated_sale_days, _parcel_key, death_or_estate_fact,
-    flip_outside_footprint, owner_count,
+    JAIL_NAME_ONLY_HELD, RELATIONSHIP_HELD_NO_PROPERTY, _DEATH_SIGNALS, _dated_sale_days,
+    _parcel_key, estate_proof, flip_outside_footprint, has_property_address, owner_count,
+    roll_claim_ended, tax_listing_drop,
 )
 from .enrichment_tax_owed import tax_year_status
 from .lead_settings import value as setting
@@ -42,6 +48,7 @@ from .sc_tax_stage import classify as sc_classify, is_flc_source
 from .signal_freshness import to_date
 from .tax_ingest_guard import unpaid_years
 from .value_basis import _tax_sale_staged, foreclosure_stage, no_lane
+from .verification.core import suppressed_scorer_signals
 
 FLAG = "LANE_SCORES"
 RAW_KEY = "lane_scores"
@@ -77,7 +84,8 @@ def row_facts(li, today: date) -> Optional[dict]:
     is in neither lane (sold, unscored category, footprint cap)."""
     raw = li.raw if isinstance(li.raw, dict) else {}
     ds = _dict(raw.get("distress_stack"))
-    if (raw.get("sold_confirmed") or ds.get("unscored_category") or ds.get("scope_capped")
+    if (raw.get("sold_confirmed") or raw.get("not_a_lead_reason")
+            or ds.get("unscored_category") or ds.get("scope_capped")
             or no_lane(li) or flip_outside_footprint(li)):
         return None
     signals = set(ds.get("signals") or [])
@@ -94,15 +102,21 @@ def row_facts(li, today: date) -> Optional[dict]:
         or bool(sold and sold.get("status") == "redeemable")
 
     # ---- DPA lane: title fact, tax without a sale, debts ----------------------------------
+    # a DPA lead is about a property: a parcel or a street address, and not a name the scorer
+    # holds for having neither
+    held = set(ds.get("held_signals") or [])
+    about_property = bool((li.parcel_id or "").strip() or (li.street_address or "").strip())
+    if held & {RELATIONSHIP_HELD_NO_PROPERTY, JAIL_NAME_ONLY_HELD} and not has_property_address(li):
+        about_property = False
+    drop = tax_listing_drop(li, suppressed_scorer_signals(raw, today))
+    proof = estate_proof(li, drop) if about_property else set()
     deaths = signals & _DEATH_SIGNALS
-    on_record = (death_or_estate_fact(li) or _case_proves_estate(li, frozenset())
-                 or any(s not in evidence for s in deaths))
+    inferred = about_property and any(evidence.get(s) not in _WEAK for s in deaths)
     entity = _dict(raw.get("sc_sos_entity"))
     dissolved = bool(entity.get("distress") is True
                      or "dissol" in str(_dict(raw.get("sos_dissolution")).get("status") or ""))
-    title = 2 if (on_record or dissolved or signals & _CHAIN_SIGNALS) else (
-        1 if any(evidence.get(s) not in _WEAK for s in deaths) else 0)
-    tax = bool(signals & _TAX_SIGNALS)
+    chain = about_property and bool(dissolved or signals & _CHAIN_SIGNALS)
+    tax = about_property and bool(signals & _TAX_SIGNALS)
     tax_unsold = tax and not _tax_sale_staged(li, today, sold)
     sc_executed = None
     if state == "SC" and tax:
@@ -113,7 +127,7 @@ def row_facts(li, today: date) -> Optional[dict]:
         sc_executed = bool(block.get("stage") in _EXECUTED or is_flc_source(li.source)
                            or (sold and sold.get("status") != "redeemed")
                            or (years and sc_classify(min(years), today=today).stage == "in_execution"))
-    debt = bool(signals & _DEBT_SIGNALS) or bool(ds.get("lien_category"))
+    debt = about_property and bool(signals & _DEBT_SIGNALS or ds.get("lien_category"))
 
     # ---- money ----------------------------------------------------------------------------
     eq = _dict(raw.get("equity"))
@@ -145,8 +159,9 @@ def row_facts(li, today: date) -> Optional[dict]:
         "stale": bool(ds.get("stale_reason")), "stayed": bool(ds.get("stay")),
         "senior": bool(ds.get("surviving_senior_debt_risk")),
         "sold_out": bool(ds.get("distress_excluded")),
-        "story_only": not stage, "title": title, "tax": tax_unsold, "debt": debt,
-        "sc_executed": sc_executed, "other_story": bool(title or debt),
+        "proof": frozenset(proof), "roll_ended": roll_claim_ended(li, drop), "chain": chain,
+        "inferred": inferred, "tax": tax_unsold, "debt": debt, "sc_executed": sc_executed,
+        "tie": tie_key(li),
         "as_is": as_is, "payoff": payoff, "arv_equity": arv_equity, "balance": balance,
         "arv_basis": ds.get("value_basis") == "arv",
         "owners": owner_count(li), "entity": kind == "entity" and not dissolved,
@@ -157,6 +172,24 @@ def row_facts(li, today: date) -> Optional[dict]:
         "plan": bool(plan) and plan != "not_published",
         "relief": str(relief) if relief else None,
     }
+
+
+def tie_key(li) -> str:
+    """What orders two parcels with equal sort keys: the row's own identity, the same on every
+    run and every machine (never id() or the order rows were read in)."""
+    return "|".join(str(v or "") for v in (li.dedupe_key(), li.source, li.source_url,
+                                           li.case_number, li.parcel_id, li.street_address))
+
+
+def _title(rows: list) -> int:
+    """2 on record, 1 inferred only, 0 none. A county verdict that ended the heir-roll claim on
+    one row ends the owner-name proof on the parcel (distress_score._score_group)."""
+    proof = set().union(*(r["proof"] for r in rows))
+    if any(r["roll_ended"] for r in rows):
+        proof.discard("owner_name")
+    if proof or any(r["chain"] for r in rows):
+        return 2
+    return 1 if any(r["inferred"] for r in rows) else 0
 
 
 def _equity_class(v: Optional[float]) -> int:
@@ -192,6 +225,7 @@ def parcel_lanes(rows: list[dict]) -> dict:
     out: dict = {}
     if not rows:
         return out
+    tie = min(r["tie"] for r in rows)
     as_is = _least(rows, "as_is")
     balance = max(r["balance"] for r in rows)
 
@@ -218,13 +252,13 @@ def parcel_lanes(rows: list[dict]) -> dict:
         key = (_floor_class(as_is), clock, 0 if senior else 1, bucket, _equity_class(equity),
                -(days if days is not None else 100_000), equity if equity is not None else 0.0)
         out["foreclosure"] = {
-            "key": None if clock == 0 else key,
+            "key": None if clock == 0 else key, "tie": tie,
             "exit": "sale date passed or event over: check the status" if clock == 0 else None,
             "facts": {"days_to_sale": days, "pre_foreclosure": clock == 2, "equity": _round(equity),
                       "as_is": _round(as_is), "senior_debt_risk": senior,
                       "stayed": any(r["stayed"] for r in rows)}}
 
-    title = max(r["title"] for r in rows)
+    title = _title(rows)
     debt = any(r["debt"] for r in rows)
     tax = any(r["tax"] for r in rows)
     # an SC parcel whose only problem is property tax is not a lead before execution
@@ -253,7 +287,7 @@ def parcel_lanes(rows: list[dict]) -> dict:
                int(vacant), int(absentee), _death_class(death_days),
                equity if equity is not None else 0.0)
         out["dpa"] = {
-            "key": None if reason else key, "exit": reason,
+            "key": None if reason else key, "tie": tie, "exit": reason,
             "facts": {"title_fact": ("none", "inferred", "record")[title], "debt": debt, "tax": tax,
                       "equity": _round(equity), "as_is": _round(as_is), "owners": n,
                       "vacant": vacant, "absentee": absentee,
@@ -268,7 +302,7 @@ def _round(v: Optional[float]) -> Optional[int]:
 def rank(parcels: list[tuple[str, str, dict]], pct: Optional[float] = None) -> dict:
     """Order each lane within each county. `parcels` is [(parcel key, county, parcel_lanes())].
     Returns {parcel key: {lane: stored block}}. Parcels with equal keys share a rank and a
-    score; the shortlist takes the first ceil(n * pct), in parcel-key order among equals."""
+    score; the shortlist takes the first ceil(n * pct), in tie_key order among equals."""
     pct = setting("shortlist_pct") if pct is None else pct
     out: dict = defaultdict(dict)
     pools: dict = defaultdict(list)
@@ -278,14 +312,15 @@ def rank(parcels: list[tuple[str, str, dict]], pct: Optional[float] = None) -> d
                 out[pkey][lane] = {"score": None, "rank": None, "shortlist": False,
                                    "exit": block["exit"], "facts": block["facts"]}
             else:
-                pools[(lane, county)].append((block["key"], pkey, block["facts"]))
+                pools[(lane, county)].append((block["key"], block.get("tie") or str(pkey),
+                                              pkey, block["facts"]))
     for (lane, _county), pool in pools.items():
         pool.sort(key=lambda t: t[1])
         pool.sort(key=lambda t: t[0], reverse=True)
         n = len(pool)
         cut = math.ceil(n * pct)
         position, previous = 0, None
-        for i, (key, pkey, facts) in enumerate(pool, 1):
+        for i, (key, _tie, pkey, facts) in enumerate(pool, 1):
             if key != previous:
                 position, previous = i, key
             out[pkey][lane] = {"score": round(100.0 * (n - position + 1) / n, 1), "rank": position,
