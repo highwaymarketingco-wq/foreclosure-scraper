@@ -8,12 +8,12 @@
   "unconfirmed": 128,
   "wall": 0
  },
- "generated_at": "2026-12-29T09:41:37Z",
+ "generated_at": "2026-12-29T09:52:35Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-29T09:41:33Z",
+  "at": "2026-12-29T09:52:35Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
@@ -22,21 +22,18 @@
   "requests": {
    "errors": {},
    "requests": {
-    "devsvcs.gastonianc.gov": 26,
-    "gis.buncombecounty.org": 3,
+    "devsvcs.gastonianc.gov": 69,
+    "gis.buncombecounty.org": 4,
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
-    "laurenscountygis.org": 4,
-    "roster:guilfordcountysheriff.policetocitizen.com": 1,
-    "roster:injail.catawbacountync.gov": 1,
-    "roster:pickens-so-sc.zuercherportal.com": 1
+    "laurenscountygis.org": 4
    }
   },
   "result": {
    "checked": 2,
    "unconfirmed": 2
   },
-  "seconds": 112,
+  "seconds": 184,
   "selection": {
    "applies": 716,
    "band_2": 2,
@@ -56,7 +53,7 @@
    "bytes": 940765,
    "file": "000.json",
    "rows": 718,
-   "sha256": "22d37682b34d9cedc2a3015214ed49badf823791946d8b8a6a805a5cf213f26e"
+   "sha256": "cc1505d0a815a7d62db6e624810228b831a943a23ec9c7f28c0f76ae2080748d"
   }
  ],
  "signal": "foreclosure_sale_list",
