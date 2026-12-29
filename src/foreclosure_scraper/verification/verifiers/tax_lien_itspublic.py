@@ -157,6 +157,7 @@ from datetime import date, datetime
 from typing import Any, Optional
 
 from ... import tax_calendar
+from ... import payment_history as ph
 from ..core import VerificationResult, result
 from . import _tax_common as tc
 
@@ -1124,7 +1125,7 @@ async def view(client: Any, portal: Portal, year: int, bill: str) -> dict:
 # verify
 # ---------------------------------------------------------------------------
 
-_KEYS = ("reason", "url", "county", "tax_parcel", "tax_parcel_from", "board_parcel", "searched",
+_KEYS = ("payment_history", "reason", "url", "county", "tax_parcel", "tax_parcel_from", "board_parcel", "searched",
          "latest_levy_year", "latest_delinquent_eligible_levy", "delinquent_by_year",
          "total_delinquent", "years_delinquent", "under_500", "de_minimis", "not_yet_delinquent_due",
          "flags", "claimed_years", "bills_checked", "owner_match", "note", "error", "portal_health",
@@ -1428,6 +1429,9 @@ async def _decide(row: dict, client, portal: Portal, bills: list[dict], claimed:
     late_years = {c["year"]: c for c in ok if c["paid_late"]}
     complete = not truncated and len(ok) == len(checked)
     ev["bills_checked"] = checked
+    ev["payment_history"] = ph.public_block(
+        [{"year": c["year"], "paid_on": c.get("paid_on"), "owed": c.get("balance_on_bill_page")}
+         for c in checked])
     ev.update(history_from_levy=tc.HISTORY_FROM_LEVY, history_bills_read=len(ok),
               history_complete=complete, late_levy_years=sorted(late_years),
               late_payment_dates={str(y): late_years[y]["late_payment_dates"] for y in sorted(late_years)},

@@ -207,6 +207,7 @@ from typing import Iterable
 import httpx
 import structlog
 
+from ... import payment_history
 from ...base_scraper import BaseScraper, OUTCOME_OK, OUTCOME_BLOCKED, OUTCOME_PARTIAL, OUTCOME_ZERO
 from ...http_client import client as throttled_client
 from ...models import Listing, ListingType, PropertyKind
@@ -527,6 +528,10 @@ def _aggregate(rows: Iterable[dict], detail_by_account: dict[str, dict]) -> list
     owner's lead carried a wrong, often out-of-state, "property" address).
     """
     by_parcel: dict[str, list[dict]] = {}
+    every: dict[str, list[dict]] = {}          # paid rows too: the payment history
+    rows = list(rows)
+    for r in rows:
+        every.setdefault(_parcel_prefix(r["account"], r["tax_year"])[0], []).append(r)
     for r in rows:
         if not r["unpaid"] or not r["amount"] or r["amount"] <= 0:
             continue
@@ -575,6 +580,13 @@ def _aggregate(rows: Iterable[dict], detail_by_account: dict[str, dict]) -> list
         if bill:
             raw_block["bill"] = {k: v for k, v in bill.items() if k not in ("situs_address", "mailing_address")}
         raw: dict = {"greenwood_corebtpay_delinquent_tax": raw_block}
+        history = payment_history.public_block(
+            [{"year": g["tax_year"], "paid_on": g.get("date_paid"), "status": g.get("status_text"),
+              # a paid row's figure is what was billed, not necessarily what was paid
+              **({"owed": g["amount"]} if g["unpaid"] else {"billed": g["amount"]})}
+             for g in every.get(parcel_id, [])])
+        if history:
+            raw["payment_history"] = history
         if total_due:
             raw["tax_owed"] = {"balance": total_due, "kind": "delinquent_tax", "source": SLUG,
                                "year": years[-1] if years else None, "basis": "own_record"}

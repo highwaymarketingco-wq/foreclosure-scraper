@@ -139,6 +139,7 @@ from typing import Any, Optional
 from urllib.parse import quote_plus
 
 from ..core import VerificationResult, digits, result
+from ... import payment_history as ph
 from . import _tax_common as tc
 
 SIGNAL = "tax_lien"
@@ -801,6 +802,7 @@ async def _decide(row: dict, client, pin: str, page: dict, claimed: list[int], t
     todo = (decision + extra)[:tc.MAX_HISTORY_BILLS]
     truncated = len(decision) + len(extra) > len(todo)
     checked = []
+    series: list[dict] = []
     for i, b in enumerate(todo):
         burl = BILL_URL.format(bill=b["bill"])
         base = {"year": b["year"], "bill": b["bill"], "url": burl}
@@ -815,6 +817,9 @@ async def _decide(row: dict, client, pin: str, page: dict, claimed: list[int], t
             checked.append(dict(base, error="transactions_unreadable"))
             continue
         chk = payment_check(b["year"], bill)
+        series.extend({"year": b["year"], "paid_on": t["date"],
+                       "amount": abs(t["total"]) if t.get("total") is not None else None}
+                      for t in bill["transactions"] if _is_payment(t) and t["date"])
         if i >= len(decision):                     # history only: the fields the history needs
             chk = {k: chk[k] for k in ("paid_late", "paid_on", "late_payment_dates",
                                        "last_late_payment_on", "delinquent_from") if k in chk}
@@ -829,6 +834,7 @@ async def _decide(row: dict, client, pin: str, page: dict, claimed: list[int], t
                                   for y in sorted(regular_late)},
               chronic_claim=tc.history_claims(regular_late, complete))
     ev["bills_checked"] = checked
+    ev["payment_history"] = ph.public_block(series)
     first_seen = tc.first_seen_date(row)
     dchecks = checked[:len(decision)]
     claimed_late = sorted(c["year"] for c in ok if c["paid_late"] and c["year"] in claimed_set)

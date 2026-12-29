@@ -103,6 +103,7 @@ from datetime import date, datetime, timedelta
 from typing import Any, Optional
 
 from ... import tax_calendar
+from ... import payment_history as ph
 from ..core import VerificationResult, result
 from . import _tax_common as tc
 
@@ -426,7 +427,8 @@ def parse_bill(page: str) -> Optional[dict]:
 
 
 def parse_payments(page: str) -> Optional[list[dict]]:
-    """The activity rows of a ViewPayments page: [{type, posted, amount}] (Paid By is never read),
+    """The activity rows of a ViewPayments page: [{type, posted, amount, paid_by?}] (paid_by is a
+    name: private store and owner category only, never evidence),
     or None when the page holds no activity table."""
     i = (page or "").find(">Activity<")
     if i < 0:
@@ -440,7 +442,8 @@ def parse_payments(page: str) -> Optional[list[dict]]:
         posted = _date(tds[1])
         if posted is None:
             continue
-        out.append({"type": tds[0], "posted": posted.isoformat(), "amount": _money(tds[-1])})
+        out.append({"type": tds[0], "posted": posted.isoformat(), "amount": _money(tds[-1]),
+                    **({"paid_by": tds[4]} if len(tds) >= 6 and tds[4] else {})})
     return out
 
 
@@ -632,7 +635,7 @@ async def payments(client: Any, portal: Portal, parcel: str, bill: dict) -> list
 # verify
 # ---------------------------------------------------------------------------
 
-_KEYS = ("reason", "url", "county", "tax_parcel", "board_parcel", "claim_block_other_parcel",
+_KEYS = ("payment_history", "reason", "url", "county", "tax_parcel", "board_parcel", "claim_block_other_parcel",
          "latest_levy_year", "latest_delinquent_eligible_levy", "delinquent_by_year",
          "total_delinquent", "total_complete", "years_delinquent", "under_500", "de_minimis",
          "claimed_years", "bills_checked", "bills_viewed", "owner_match",
@@ -804,6 +807,7 @@ async def _decide(row: dict, client, portal: Portal, parcel: str, bills: list[di
     todo = (decision + extra)[:MAX_PAYMENT_PAGES]
     truncated = len(decision) + len(extra) > len(todo)
     checked = []
+    series: list[dict] = []
     for y in todo:
         b = by_year[y]
         try:
@@ -815,6 +819,12 @@ async def _decide(row: dict, client, portal: Portal, parcel: str, bills: list[di
             checked.append({"year": y, "error": f"{type(exc).__name__}: {str(exc)[:100]}"})
             continue
         checked.append({"year": y, **payment_check(y, county, act, page.get("pay_by"))})
+        series.extend({"year": y, "paid_on": a["posted"], "amount": abs(a["amount"]) if a["amount"] is not None
+                       else None, "paid_by": a.get("paid_by")}
+                      for a in act if a["type"].strip().lower() == "payment")
+    ev["payment_history"] = ph.public_block(series, owner=row.get("owner_name"))
+    if any(s["paid_by"] for s in series):
+        ph.keep_private(_NAME, county, parcel, series)
     ok = [c for c in checked if "error" not in c]
     late_years = {c["year"]: c for c in ok if c["paid_late"]}
     complete = not truncated and len(ok) == len(checked)

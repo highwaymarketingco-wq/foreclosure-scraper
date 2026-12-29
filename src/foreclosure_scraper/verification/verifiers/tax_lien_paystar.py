@@ -63,6 +63,7 @@ from typing import Any, Optional
 from urllib.parse import urlencode
 
 from ..core import VerificationResult, result
+from ... import payment_history as ph
 from . import _tax_common as tc
 from . import tax_lien_qpaybill as qp
 
@@ -274,7 +275,7 @@ async def detail(client: Any, st: _State, slug: str, row: dict) -> dict:
 # verify
 # ---------------------------------------------------------------------------
 
-_KEYS = ("reason", "tenant", "county", "searched", "decided_on", "delinquent_parcel", "claim_ident",
+_KEYS = ("payment_history", "reason", "tenant", "county", "searched", "decided_on", "delinquent_parcel", "claim_ident",
          "board_parcel", "latest_levy_year", "latest_delinquent_eligible_levy", "delinquent_by_year",
          "total_delinquent", "years_delinquent", "under_500", "de_minimis", "not_yet_delinquent_years",
          "sold_at_tax_sale_years", "pending_years", "claimed_years", "bills_checked", "owner_match",
@@ -431,6 +432,8 @@ async def verify(row: dict, client, *, today: Optional[date] = None) -> Verifica
         return _res("unconfirmed", dict(ev, reason="fetch_failed", tenant_failure=kind,
                                         http_status=code, error=f"{type(exc).__name__}: {str(exc)[:160]}"))
     ev["bills_checked"] = checks
+    ev["payment_history"] = ph.public_block(
+        [{"year": c["year"], "paid_on": c.get("paid_on"), "status": c.get("status")} for c in checks])
     late = sorted(c["year"] for c in checks if c.get("paid_late"))
     ev["late_levy_years"] = late
     ev["chronic_claim"] = tc.history_claims(late, False)

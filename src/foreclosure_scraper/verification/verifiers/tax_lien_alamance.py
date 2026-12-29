@@ -66,6 +66,7 @@ from datetime import date
 from typing import Any, Optional
 
 from ..core import VerificationResult, result
+from ... import payment_history as ph
 from . import _tax_common as tc
 
 SIGNAL = "tax_lien"
@@ -111,7 +112,7 @@ def _res(verdict: str, ev: dict) -> VerificationResult:
     return result(SIGNAL, verdict, tc.pick(ev, _KEYS), source=SOURCE, version=VERSION, verifier=_NAME)
 
 
-_KEYS = ("reason", "parid", "bills_on_parid", "years_checked", "amount_due", "checked_on",
+_KEYS = ("payment_history", "reason", "parid", "bills_on_parid", "years_checked", "amount_due", "checked_on",
          "error")
 
 
@@ -166,6 +167,9 @@ async def verify(row: dict, client: Any, *, today: Optional[date] = None) -> Ver
     if not mine:
         return _res("unconfirmed", dict(ev, reason="ambiguous_parid"))
 
+    ev["payment_history"] = ph.public_block(
+        [{"year": r.get("TaxYear"), "paid_on": r.get("DatePaid"), "owed": r.get("BalanceDue"),
+          "status": r.get("Status")} for r in mine])
     unpaid = [r for r in mine if str(r.get("Status") or "").strip().lower() != _PAID_STATUS]
     if not unpaid:
         return _res("stale", dict(ev, reason="paid_since_snapshot",
