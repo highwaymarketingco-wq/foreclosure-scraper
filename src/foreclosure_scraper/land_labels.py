@@ -20,6 +20,8 @@ from datetime import date
 from pathlib import Path
 from typing import Any
 
+from .identity import rod_chain_conveyance_owner
+
 ROOT = Path(__file__).resolve().parent.parent.parent
 NEW_BLOCKS = ("value_split", "road_access", "county_size", "competition_labels", "code_problems",
               "person_cautions", "deed_out")
@@ -44,6 +46,12 @@ def _num(v) -> float | None:
     except (TypeError, ValueError):
         return None
     return f if f == f and f >= 0 else None
+
+
+def _says_improved(blk: dict) -> bool:
+    """An improved-parcel flag under any spelling of the key (IMPROVED, Improved, improved)."""
+    return any(str(k).lower() == "improved" and str(v).strip().upper() in ("YES", "Y", "TRUE", "1")
+               for k, v in blk.items())
 
 
 def hot_warm(raw: dict) -> bool:
@@ -96,7 +104,7 @@ def value_split(rec: dict, cache: dict | None = None) -> dict | None:
             continue
         land, bldg = _num(blk.get(lk)), _num(blk.get(bk))
         # a building figure of 0 on a parcel the same source calls improved is a blank, not a zero
-        if bldg == 0 and str(blk.get("IMPROVED") or "").upper() == "YES":
+        if bldg == 0 and _says_improved(blk):
             bldg = None
         if not land and not bldg:
             continue
@@ -182,6 +190,15 @@ _ESTATE_NAMING = (
 )
 
 
+#: "LIFE ESTATE" (a tenure) and "REAL ESTATE" (a business) name no decedent's estate
+_NOT_AN_ESTATE = re.compile(r"\b(?:LIFE|REAL)[\s-]+EST(?:ATES?)?\b")
+
+
+def estate_marks(rec: dict) -> list[str]:
+    lines = [_NOT_AN_ESTATE.sub(" ", n).strip() for n in owner_lines(rec).split(" | ")]
+    return [label for label, rx in _ESTATE_NAMING if any(rx.search(n) for n in lines)]
+
+
 def owner_lines(rec: dict) -> str:
     gis = _d(_d(rec.get("raw")).get("gis"))
     return " | ".join(str(v).upper() for v in (rec.get("owner_name"), gis.get("owner")) if v)
@@ -207,8 +224,7 @@ def arrears_cutoffs(balances: dict[tuple, list[float]]) -> dict[tuple, float]:
 def competition_labels(rec: dict, cutoffs: dict, today: date) -> dict | None:
     raw = _d(rec.get("raw"))
     reasons = []
-    names = owner_lines(rec)
-    marks = [label for label, rx in _ESTATE_NAMING if any(rx.search(n) for n in names.split(" | "))]
+    marks = estate_marks(rec)
     if marks:
         reasons.append("estate naming on the roll (" + ", ".join(marks) + ")")
     if _d(raw.get("competition")).get("level") == "high":
@@ -325,8 +341,7 @@ def is_estate_row(rec: dict) -> bool:
     raw = _d(rec.get("raw"))
     return bool(raw.get("heir_research") or raw.get("heir_estate")
                 or raw.get("life_event") == "death"
-                or any(rx.search(owner_lines(rec)) for label, rx in _ESTATE_NAMING
-                       if label in ("estate of", "heirs of")))
+                or {"estate of", "heirs of"} & set(estate_marks(rec)))
 
 
 def _instrument(x: dict) -> dict:
@@ -334,9 +349,29 @@ def _instrument(x: dict) -> dict:
     return {k: x[k] for k in ("book", "page", "instrument_no", "recorded", "date") if x.get(k)}
 
 
+#: chain bindings that tie the name search to this row's parcel (enrichment_rod_chain.bind_chain)
+_BOUND = ("book_page", "sale_date")
+_NAME_SKIP = frozenset({"THE", "AND", "LLC", "INC", "INCORPORATED", "CORP", "CO", "COMPANY", "LTD",
+                        "LP", "LLP", "PLLC", "JR", "SR", "II", "III", "IV", "ETAL", "ET", "AL"})
+
+
+def _name_words(name: Any) -> set[str]:
+    return {w for w in re.sub(r"[^A-Z0-9]", " ", str(name or "").upper()).split()
+            if w not in _NAME_SKIP}
+
+
+def searched_name_is_owner(searched: Any, owner: Any) -> bool:
+    """Every word of the searched name is on the row's owner line. A one-word search (a bare
+    surname) counts only when the owner line is that one word."""
+    s, o = _name_words(searched), _name_words(owner)
+    return bool(s) and s <= o and (len(s) > 1 or s == o)
+
+
 def deed_out(rec: dict) -> dict | None:
-    """yes / no / unknown, dated. "no" requires a register search by owner name (rules 2B test,
-    field 3): a county roll that still names the owner is not a land-records search."""
+    """yes / no / unknown, dated. "yes" requires a conveyance confirmed as this parcel's
+    (identity.rod_chain_conveyance_owner). "no" requires a register search by this row's owner
+    name whose chain is bound to the parcel by book and page or sale date (rules 2B test, field 3):
+    a county roll that still names the owner is not a land-records search."""
     raw = _d(rec.get("raw"))
     if is_estate_row(rec):
         return None
@@ -349,18 +384,28 @@ def deed_out(rec: dict) -> dict | None:
     if last:
         out["latest_stored_transfer"] = str(last["date"])[:10]
     searched = str(rc.get("fetched_at") or "")[:10]
-    if rc.get("conveyed_out_since"):
-        newest = max(rc["conveyed_out_since"], key=lambda x: str(x.get("recorded") or ""))
+    confirmed = rod_chain_conveyance_owner(rec)
+    if confirmed:
         return {**out, "status": "yes", "searched_on": searched,
-                "instrument": _instrument(newest), "basis": "register of deeds search by owner name"}
-    if rc.get("status") == "ok":
+                "instrument": _instrument(confirmed), "tie": confirmed["tie"],
+                "basis": "register of deeds: conveyance confirmed for this parcel"}
+    bound = _d(rc.get("binding")).get("status") in _BOUND
+    named = searched_name_is_owner(rc.get("owner_searched"), rec.get("owner_name"))
+    if rc.get("status") == "ok" and rc.get("conveyed_out_since"):
+        why = "a deed out under the name is not confirmed for this parcel"
+    elif rc.get("status") == "ok" and not bound:
+        why = "register search not tied to this parcel"
+    elif rc.get("status") == "ok" and not named:
+        why = "register search was for a name that does not match the owner"
+    elif rc.get("status") == "ok":
         return {**out, "status": "no", "searched_on": searched,
-                "basis": "register of deeds search by owner name: none found"}
-    why = {"not_found": "register search found no record for the name",
-           "partial": "register search incomplete",
-           "unbound": "register result could not be tied to this owner",
-           "no_owner_name": "owner name not searchable"}.get(rc.get("status"),
-                                                             "no register search by owner name yet")
+                "basis": "register of deeds search by owner name, tied to this parcel: none found"}
+    else:
+        why = {"not_found": "register search found no record for the name",
+               "partial": "register search incomplete",
+               "unbound": "register result could not be tied to this owner",
+               "no_owner_name": "owner name not searchable"}.get(rc.get("status"),
+                                                                 "no register search by owner name yet")
     return {**out, "status": "unknown", "reason": why,
             "chain": "stored transfers only" if dc else "no transfer held"}
 

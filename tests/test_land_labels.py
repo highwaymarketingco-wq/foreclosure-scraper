@@ -87,12 +87,56 @@ def test_deed_out_needs_a_register_search_for_no():
     chain = {"transfers": [{"date": "2010-01-02", "source": "gis.last_sale"}]}
     stored = L.deed_out(rec(raw={"deed_chain": chain}))
     assert stored["status"] == "unknown" and stored["latest_stored_transfer"] == "2010-01-02"
-    searched = {"status": "ok", "fetched_at": "2026-12-01T00:00:00Z"}
-    assert L.deed_out(rec(raw={"rod_chain": searched}))["status"] == "no"
-    gone = L.deed_out(rec(raw={"rod_chain": {**searched, "conveyed_out_since": [
-        {"book": "1", "page": "2", "recorded": "2026-02-02", "grantees": ["X"]}]}}))
-    assert gone["status"] == "yes" and "grantees" not in gone["instrument"]
-    assert L.deed_out(rec(owner_name="ESTATE OF JOHN DOE", raw={"deed_chain": chain})) is None
+    searched = {"status": "ok", "fetched_at": "2026-12-01T00:00:00Z", "owner_searched": "DOE, JANE",
+                "binding": {"status": "book_page"}}
+    own = "DOE JANE Q"
+    assert L.deed_out(rec(owner_name=own, raw={"rod_chain": searched}))["status"] == "no"
+    assert L.deed_out(rec(owner_name=own, raw={"rod_chain": {
+        **searched, "binding": {"status": "sale_date"}}}))["status"] == "no"
+    for change, owner in (({"binding": {"status": "name_only"}}, own), ({"binding": None}, own),
+                          ({"owner_searched": "DOE, JOHN"}, own), ({"owner_searched": "DOE"}, own),
+                          ({}, "ROE RICHARD")):
+        got = L.deed_out(rec(owner_name=owner, raw={"rod_chain": {**searched, **change}}))
+        assert got["status"] == "unknown", (change, owner)
+
+
+def test_deed_out_leaves_estate_rows_alone():
+    assert L.deed_out(rec(owner_name="ESTATE OF JOHN DOE", raw={"deed_chain": {"transfers": []}, "distress_stack": {"tier": "HOT"}})) is None
+
+
+def test_deed_out_yes_only_for_a_conveyance_confirmed_for_the_parcel():
+    entry = {"book": "1", "page": "2", "recorded": "2026-02-02", "grantees": ["X"]}
+    chain = {"status": "ok", "owner_searched": "DOE, JANE", "binding": {"status": "name_only"},
+             "conveyed_out_since": [entry]}
+    loose = L.deed_out(rec(owner_name="DOE JANE", raw={"rod_chain": chain}))
+    assert loose["status"] == "unknown" and "not confirmed" in loose["reason"]
+    tied = L.deed_out(rec(owner_name="DOE JANE", raw={
+        "rod_chain": chain, "county_deed_ref": {"book": "1", "page": "2"}}))
+    assert tied["status"] == "yes" and tied["tie"] == "book_page"
+    assert tied["instrument"] == {"book": "1", "page": "2", "recorded": "2026-02-02"}
+    by_pin = L.deed_out(rec(parcel_id="12345678", raw={"rod_chain": {
+        **chain, "conveyed_out_since": [{**entry, "description": "PIN 1234-5678"}]}}))
+    assert by_pin["status"] == "yes"
+
+
+def test_life_estate_and_real_estate_are_not_estate_naming():
+    for name in ("DOE JOHN LIFE ESTATE", "ALPHA REAL ESTATE", "REAL ESTATE OF ALPHA LLC",
+                 "DOE JOHN LIFE EST"):
+        row = rec(owner_name=name, raw=hw())
+        assert L.competition_labels(row, {}, TODAY) is None, name
+        assert not L.is_estate_row(row), name
+    both = rec(owner_name="ESTATE OF JOHN DOE LIFE ESTATE")
+    assert L.is_estate_row(both) and L.competition_labels(both, {}, TODAY)
+    assert L.is_estate_row(rec(owner_name="DOE JOHN ESTATE"))
+
+
+def test_zero_building_on_an_improved_parcel_reads_any_spelling_of_the_flag():
+    for flag, yes in (("IMPROVED", "YES"), ("improved", "yes"), ("Improved", "Y")):
+        row = rec(raw={"greenville_distress": {"land_value": 100, "building_value": 0, flag: yes}})
+        assert L.value_split(row)["building_value"] is None, flag
+    vacant = rec(raw={"greenville_distress": {"land_value": 100, "building_value": 0,
+                                              "improved": "NO"}})
+    assert L.value_split(vacant)["building_value"] == 0
 
 
 class FakeSource:
