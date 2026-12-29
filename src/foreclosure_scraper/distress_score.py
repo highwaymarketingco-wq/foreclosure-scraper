@@ -63,6 +63,7 @@ from .quiet_title.names import is_entity as _is_entity_name, roll_markers as _ro
 from .sc_tax_stage import (SOLD_OUT_OF_DISTRESS, classify as _sc_classify, is_flc_source,
                            sc_tax_sale_status)
 from .models import Listing
+from .name_checks import refused_signals
 from .name_normalize import caption_case_agrees, party_middle_verdict
 from .enrichment_equity import (
     equity_is_evidenced, is_countable_debt, valuation_ran_without_arv, debt_is_tax_balance)
@@ -1814,6 +1815,7 @@ def _collect(li: Listing, prior_price: Optional[float], today: date) -> _Collect
         c.events = [e for e in c.events if e[0] not in RELATIONSHIP_SIGNALS]
         c.held.append(RELATIONSHIP_HELD_NO_PROPERTY)
     _mark_name_matches(li, r, c)
+    _drop_unconfirmed_names(li, r, c)
     c.estate_proof = estate_proof(li, drop)
     c.roll_claim_ended = roll_claim_ended(li, drop)
     return c
@@ -1955,6 +1957,27 @@ def _mark_name_matches(li: Listing, r: dict, c: "_Collected") -> None:
         if row or (death and name in _DEATH_SIGNALS):
             c.name_matched.add(name)
             c.methods |= row | (death if name in _DEATH_SIGNALS else set())
+
+
+def _drop_unconfirmed_names(li: Listing, r: dict, c: "_Collected") -> None:
+    """Rule 57 (owner, 2026-12-27): a signal only a name supports stops counting once every
+    second check failed (raw['name_check'], name_checks.py). It stays visible, marked not
+    confirmed. A signal that is no longer name-based (a county record now states it) is kept."""
+    refused = refused_signals(r, li.parcel_id)
+    if not refused:
+        return
+    gone = {n for n, _c, _w, e in (*c.signals, *c.year_gated)
+            if n in refused and (e in _WEAK_EVIDENCE or n in c.name_matched)}
+    if not gone:
+        return
+    c.signals[:] = [x for x in c.signals if x[0] not in gone]
+    c.events = [e for e in c.events if e[0] not in gone]
+    c.year_gated = [x for x in c.year_gated if x[0] not in gone]
+    c.years_unknown = c.years_unknown and bool(c.year_gated)
+    c.recheck = c.recheck and c.years_unknown
+    if gone & {"recorded_debt", "tax_lien", "tax_sale"}:
+        c.big_old = c.two_year = False
+    c.held.extend(f"name match not confirmed: {n}" for n in sorted(gone))
 
 
 def _is_tax_sale_stage(li: Listing) -> bool:

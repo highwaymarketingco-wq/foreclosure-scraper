@@ -1,0 +1,379 @@
+"""Second checks for name-only matches (rule 57, owner decision 2026-12-27).
+
+A signal that only a name ties to a property stops counting only after every available second
+check has been tried and none passes:
+
+  address      an address the SOURCE record itself publishes (the person's, or the property's) is the
+               parcel's site address or the owner's mailing address
+  parcel_deed  the source record's own parcel number is this parcel; or a SECOND person the same
+               record names (co-debtor, spouse, personal representative, survivor, co-defendant)
+               is also on the parcel's owner line or deed chain; or the county's own parcel record
+               states the fact
+  dob          no owner date of birth is held on any row or parcel record: never available
+
+Pure: held data only, no network. `check()` returns the raw['name_check'] block; the scorer
+(distress_score._collect) drops the signals listed in its `not_confirmed`. The block holds check
+names and signal names only, never a person's name or address.
+"""
+from __future__ import annotations
+
+import re
+from datetime import date
+from typing import Any, Optional
+
+from .name_normalize import is_entity, person_orderings, strong_person_match
+from .signal_freshness import owner_names_a_death
+
+VERSION = 1
+
+#: sources whose records name people and no property: any parcel on such a row came from a name
+PARTY_ONLY = ("nc_ecourts", "sc_public_index", "newberry_probate", "greenwood_probate",
+              "charleston_rod", "nc_cchs_us4_rod", "courtlistener_bankruptcy", "ncnotices",
+              "gannett_obituaries")
+
+_NAME_CONF = ("unique_match", "exact", "strong")
+_DEATH = ("estate_lead", "probate", "probate_notice", "probate_deed")
+_HOUSE = re.compile(r"^\s*(\d*[1-9]\d*)[A-Za-z]?\s+(.+)$")
+_SPLIT = re.compile(r"\s*(?:;|&|\band\b|\bvs?\.?\s|\n)\s*", re.I)
+_SUFFIX_WORDS = frozenset("RD ROAD ST STREET AVE AVENUE DR DRIVE LN LANE CT COURT CIR CIRCLE HWY "
+                          "HIGHWAY BLVD PL PLACE WAY TRL TRAIL PKWY TER TERRACE LOOP RUN".split())
+_DIRS = frozenset("N S E W NE NW SE SW NORTH SOUTH EAST WEST".split())
+
+
+def _d(v) -> dict:
+    return v if isinstance(v, dict) else {}
+
+
+def name_attached(row: dict) -> bool:
+    """True when the property on this row was chosen by a person's name."""
+    raw = _d(row.get("raw"))
+    if _d(raw.get("resolved_from_name")).get("confidence") in _NAME_CONF:
+        return True
+    if _d(raw.get("lis_pendens_resolution")).get("matched_owner"):
+        return True
+    if raw.get("parcel_from_address"):
+        return False
+    src = str(row.get("source") or "")
+    return any(p in src for p in PARTY_ONLY)
+
+
+def has_property(row: dict) -> bool:
+    return bool(str(row.get("parcel_id") or "").strip()
+                or _HOUSE.match(str(row.get("street_address") or "")))
+
+
+# ---------------------------------------------------------------- addresses
+def _street_words(text: str) -> tuple:
+    words = [w for w in re.sub(r"[^A-Z0-9 ]", " ", str(text or "").upper()).split()]
+    out = []
+    for w in words:
+        if w in _DIRS and not out:
+            continue
+        if w in _SUFFIX_WORDS and out:
+            break
+        out.append(w)
+    return tuple(out[:3])
+
+
+def address_key(text: Any) -> Optional[tuple]:
+    """(house number, street name words) of an address string, or None without a house number."""
+    m = _HOUSE.match(str(text or "").split(",")[0])
+    if not m:
+        return None
+    words = _street_words(m.group(2))
+    return (m.group(1), words) if words else None
+
+
+def _same_address(a: tuple, b: tuple) -> bool:
+    if a[0] != b[0]:
+        return False
+    n = min(len(a[1]), len(b[1]))
+    return n > 0 and a[1][:n] == b[1][:n]
+
+
+def _reps(raw: dict) -> list:
+    case = _d(raw.get("probate")).get("es_case_number")
+    return [_d(r) for r in _d(_d(raw.get("probate_index_reps")).get("cases")).get(case) or []]
+
+
+def source_addresses(row: dict, signal: str) -> list[str]:
+    """Addresses the fact's own record publishes (never a county layer's). A fact looked up by
+    name (block match) counts only its own record's address, not the row's."""
+    raw = _d(row.get("raw"))
+    probate = [_d(raw.get("probate")).get("pr_address")] + [r.get("prAddress") for r in _reps(raw)]
+    obituary = [_d(raw.get("obituary")).get("home_address")]
+    petition = [_d(raw.get("bankruptcy_petition")).get("street")]
+    if _is_block_match(row, signal):
+        out = {"divorce": [], "bankruptcy": petition, "probate": probate}.get(signal, obituary)
+    else:
+        out = obituary + probate + petition
+        if not name_attached(row):
+            out.append(row.get("street_address"))
+    return [str(x) for x in out if x]
+
+
+def parcel_addresses(row: dict, parcel: Optional[dict]) -> list[str]:
+    """The parcel's site address and the owner's mailing address, from county records."""
+    raw = _d(row.get("raw"))
+    p = _d(parcel)
+    out = [p.get("address"), p.get("situs"), p.get("mailing"), p.get("owner_mailing"),
+           _d(raw.get("gis")).get("mailing"), _d(raw.get("gis")).get("situs")]
+    om = raw.get("owner_mailing")
+    if isinstance(om, dict):
+        out += [om.get("mailing"), om.get("address"), om.get("street"), om.get("mailing_address")]
+    elif om:
+        out.append(om)
+    return [str(x) for x in out if x]
+
+
+def source_text(row: dict) -> str:
+    """The words the source published: the description and any stored notice text."""
+    raw = _d(row.get("raw"))
+    out = [row.get("description")]
+    for key in ("public_notice", "column", "court_bid"):
+        v = raw.get(key)
+        out += [x for x in (v.values() if isinstance(v, dict) else [v]) if isinstance(x, str)]
+    return " ".join(str(x) for x in out if x)
+
+
+def _text_publishes_street(row: dict, parcel: Optional[dict]) -> bool:
+    """The source's own words carry the parcel's street (name, with number or ZIP/city)."""
+    text = " " + re.sub(r"[^A-Z0-9 ]", " ", source_text(row).upper()) + " "
+    text = re.sub(r"\s+", " ", text)
+    p = _d(parcel)
+    for situs in (p.get("address"), p.get("situs")):
+        s = str(situs or "").split(",")[0]
+        key = address_key(s)
+        if key:
+            if f" {key[0]} {' '.join(key[1])} " in text:
+                return True
+            words = key[1]
+        else:
+            words = _street_words(s)
+        where = [str(row.get(k) or "").upper().strip() for k in ("zip_code", "city")]
+        if len(words) >= 2 and f" {' '.join(words)} " in text and any(
+                w and f" {w} " in text for w in where):
+            return True
+    return False
+
+
+def check_address(row: dict, signal: str, parcel: Optional[dict]) -> str:
+    theirs = [k for k in map(address_key, source_addresses(row, signal)) if k]
+    ours = [k for k in map(address_key, parcel_addresses(row, parcel)) if k]
+    if theirs and ours and any(_same_address(a, b) for a in theirs for b in ours):
+        return "pass"
+    if name_attached(row) and not _is_block_match(row, signal) and _text_publishes_street(row, parcel):
+        return "pass"
+    return "fail" if theirs and ours else "no_data"
+
+
+# ---------------------------------------------------------------- second person
+def _people(*strings) -> list[str]:
+    out = []
+    for s in strings:
+        for part in _SPLIT.split(str(s or "")):
+            part = part.strip(" .,")
+            if part and not is_entity(part):
+                out.append(part)
+    return out
+
+
+def source_people(row: dict, signal: str) -> list[list[str]]:
+    """The people each single record names, one list per record. Two names count together only
+    when the SAME record names both. A fact looked up by name uses only that fact's record. On a
+    name-attached row owner_name may have been rewritten from the county layer, so it is left out
+    (the name the match was made on is resolved_from_name.query_name)."""
+    raw = _d(row.get("raw"))
+    divorce = [_people(_d(c).get("parties")) for c in _d(raw.get("divorce")).get("cases") or []]
+    bankruptcy = [_people(_d(raw.get("bankruptcy")).get("case_name"))]
+    probate = [_people(_d(raw.get("probate")).get("decedent"),
+                       _d(raw.get("probate")).get("personal_representative"),
+                       *[r.get("prName") for r in _reps(raw)])]
+    obituary = [_people(_d(raw.get("obituary")).get("decedent"),
+                        *[_d(s).get("name") for k in ("obituary", "obituary_match")
+                          for s in _d(raw.get(k)).get("survivors") or []])]
+    if _is_block_match(row, signal):
+        return {"divorce": divorce, "bankruptcy": bankruptcy, "probate": probate}.get(signal, obituary)
+    rn = _d(raw.get("resolved_from_name"))
+    own = [rn.get("query_name"), row.get("defendant"),
+           _d(raw.get("lis_pendens_resolution")).get("matched_owner")]
+    if not name_attached(row):
+        own.append(row.get("owner_name"))
+    debtors = [_d(d).get("name") for d in _d(raw.get("nc_ecourts")).get("debtors_raw") or []]
+    court = _d(raw.get("court"))
+    parties = [_d(court.get("parties")).get("defendant"), *(court.get("co_defendants") or [])]
+    groups = [_people(*own, *debtors), _people(*parties)]
+    if signal in _DEATH:
+        groups += probate + obituary
+    return groups
+
+
+def parcel_people(row: dict, parcel: Optional[dict]) -> list[str]:
+    """Owner lines and deed parties of this parcel."""
+    raw = _d(row.get("raw"))
+    strings = [_d(parcel).get("owner"), _d(raw.get("gis")).get("owner"),
+               _d(raw.get("owner_mailing")).get("owner")]
+    for t in _d(raw.get("deed_chain")).get("transfers") or []:
+        strings += [_d(t).get(k) for k in ("grantor", "grantee", "owner", "buyer", "seller")]
+    dl = _d(raw.get("deed_latest"))
+    for k in ("grantors", "grantees"):
+        strings += list(dl.get(k) or [])
+    return [str(s) for s in strings if s]
+
+
+def _readings(name: str):
+    return [p for p in person_orderings(name) if p.given and len(p.given[0]) > 1]
+
+
+def _same_given(a: str, b: str) -> bool:
+    """One first name, however it was typed: equal, a prefix, or one letter apart."""
+    if a.startswith(b) or b.startswith(a):
+        return True
+    n = 0
+    for x, y in zip(a, b):
+        if x != y:
+            break
+        n += 1
+    return n >= max(3, max(len(a), len(b)) - 2)
+
+
+def two_people_on_record(people: list[str], records: list[str]) -> bool:
+    """Two people with different first names, both named by one record, both on the parcel record.
+    One of them is the person the match was made on; the other is the second identifier."""
+    on: set[str] = set()
+    owner_parts = [part for r in records for part in (_SPLIT.split(r) + [r]) if part.strip()]
+    for name in people:
+        for i, p in enumerate(_readings(name)):
+            if any(strong_person_match(p, part, require_all_given=i > 0) for part in owner_parts):
+                if not any(_same_given(p.given[0], g) for g in on):
+                    on.add(p.given[0])
+                break
+    return len(on) >= 2
+
+
+def check_parcel_deed(row: dict, signal: str, parcel: Optional[dict]) -> str:
+    raw = _d(row.get("raw"))
+    if signal in _DEATH and str(row.get("parcel_id") or "").strip() and not name_attached(row):
+        owners = [_d(parcel).get("owner"), _d(raw.get("gis")).get("owner"), row.get("owner_name")]
+        if raw.get("mcdowell_probate") or any(owner_names_a_death(o) for o in owners):
+            return "pass"
+    if not _is_block_match(row, signal) and (source_number_is_this_parcel(row)
+                                             or source_text_names_parcel(row)):
+        return "pass"
+    groups, records = source_people(row, signal), parcel_people(row, parcel)
+    if not records or not any(len(g) > 1 for g in groups):
+        own_number = not _is_block_match(row, signal) and source_parcel_numbers(row)
+        return "fail" if own_number else "no_data"
+    return "pass" if any(two_people_on_record(g, records) for g in groups) else "fail"
+
+
+# ---------------------------------------------------------------- the source's own parcel number
+_SRC_ID_KEYS = frozenset({"parcel", "parcel_raw", "pin", "parcel_id", "parcelid", "tms", "parcel_key",
+                          "county_id", "reid"})
+_ATTR_ID = re.compile(r"^(parcel_?id|par_?id|parno|alt_?parno|nparno|pin(num)?|pin14|reid|tms|map_?num(ber)?)$",
+                      re.I)
+
+
+def _id(v: Any) -> str:
+    return re.sub(r"[^A-Z0-9]", "", str(v or "").upper())
+
+
+def source_parcel_numbers(row: dict) -> set[str]:
+    """Parcel numbers printed by the source's own record (its raw block is named after it)."""
+    raw = _d(row.get("raw"))
+    slug = str(row.get("source") or "").split(".")[-1]
+    names = {slug, slug.replace("_foreclosures", "_foreclosure"),
+             slug.replace("_parcels", ""), slug.replace("_xlsx", "")}
+    return {_id(v) for n in names for k, v in _d(raw.get(n)).items()
+            if k.lower() in _SRC_ID_KEYS and not isinstance(v, bool) and len(_id(v)) >= 4}
+
+
+def source_number_is_this_parcel(row: dict) -> bool:
+    """The source's own parcel number is the parcel id on the row, or one of the other numbers the
+    county layer holds for that parcel. No name is involved in that comparison."""
+    theirs = source_parcel_numbers(row)
+    pid = str(row.get("parcel_id") or "")
+    if not theirs or not pid:
+        return False
+    ours = {_id(pid), _id(pid.split("-000")[0]) if pid.endswith("-000") else _id(pid)}
+    ours |= {_id(v) for k, v in _d(_d(row.get("raw")).get("gis_attrs_full")).items() if _ATTR_ID.match(k)}
+    return bool(theirs & ours)
+
+
+_BOOK_PAGE = re.compile(r"\bbook\s+([A-Z]?\d+[A-Z]?)\s*(?:,|at)?\s*(?:at\s+)?page\s+(\d+)", re.I)
+
+
+def source_text_names_parcel(row: dict) -> bool:
+    """The source's own words carry this parcel's number, or the book and page of its deed."""
+    text = source_text(row)
+    pid = _id(row.get("parcel_id"))
+    if len(pid) >= 7 and any(_id(t) == pid for t in re.findall(r"[A-Za-z0-9][A-Za-z0-9.\-]{5,}[A-Za-z0-9]", text)):
+        return True
+    raw = _d(row.get("raw"))
+    deeds = {(_id(d.get("book")).lstrip("0"), _id(d.get("page")).lstrip("0"))
+             for d in (_d(raw.get("county_deed_ref")), _d(_d(raw.get("gis")).get("last_sale")))
+             if d.get("book") and d.get("page")}
+    return any((_id(b).lstrip("0"), p.lstrip("0")) in deeds for b, p in _BOOK_PAGE.findall(text))
+
+
+# ---------------------------------------------------------------- the block
+def _is_block_match(row: dict, signal: str) -> bool:
+    """The signal is a fact looked up by name and written onto the row (not the row's own record)."""
+    raw = _d(row.get("raw"))
+    lt = str(row.get("listing_type") or "")
+    if signal == "divorce":
+        return bool(_d(raw.get("divorce")).get("case_count"))
+    if signal == "bankruptcy":
+        return lt != "bankruptcy" or name_attached(row)
+    if signal == "probate":
+        return bool(_d(raw.get("probate")).get("match_confidence"))
+    if signal in _DEATH:
+        return isinstance(raw.get("obituary"), dict) \
+            or _d(raw.get("obituary_match")).get("status") == "attached"
+    return False
+
+
+def check(row: dict, signals: list[str], parcel: Optional[dict] = None,
+          today: Optional[date] = None) -> Optional[dict]:
+    """The name_check block for a row whose name-based signals are `signals`, or None."""
+    if not signals:
+        return None
+    confirmed: dict[str, str] = {}
+    refused: list[str] = []
+    tried = {"address": "no_data", "parcel_deed": "no_data", "dob": "no_data"}
+    rank = {"no_data": 0, "fail": 1, "pass": 2}
+    for sig in sorted(set(signals)):
+        if not has_property(row):
+            refused.append(sig)
+            continue
+        if not name_attached(row) and not _is_block_match(row, sig):
+            confirmed[sig] = "source_record_names_property"
+            continue
+        results = {"address": check_address(row, sig, parcel),
+                   "parcel_deed": check_parcel_deed(row, sig, parcel)}
+        for k, v in results.items():
+            if rank[v] > rank[tried[k]]:
+                tried[k] = v
+        passed = [k for k in ("parcel_deed", "address") if results[k] == "pass"]
+        if passed:
+            confirmed[sig] = passed[0]
+        else:
+            refused.append(sig)
+    out = {"v": VERSION, "as_of": (today or date.today()).isoformat(),
+           "parcel_id": str(row.get("parcel_id") or ""), "tried": tried}
+    if confirmed:
+        out["confirmed"] = confirmed
+    if refused:
+        out["not_confirmed"] = refused
+        if not has_property(row):
+            out["why"] = "no parcel or street address to match against"
+    return out
+
+
+def refused_signals(row_raw: dict, parcel_id: Any) -> frozenset:
+    """Signals the stored block refused, only while the row still sits on the parcel it was
+    checked against."""
+    b = row_raw.get("name_check") if isinstance(row_raw, dict) else None
+    if not isinstance(b, dict) or str(b.get("parcel_id") or "") != str(parcel_id or ""):
+        return frozenset()
+    return frozenset(b.get("not_confirmed") or ())
