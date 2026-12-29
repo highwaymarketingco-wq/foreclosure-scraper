@@ -7,6 +7,8 @@ confirmed at the next re-score; nothing is deleted and no score is written here.
   scripts/apply_name_checks.py --apply --plan F   # board lock, undo file first, write by row id
   scripts/apply_name_checks.py --undo FILE
 
+--out DIR writes the dry-run plan there instead of data/.
+
 --root DIR reads board.db and data/parcel_cache from another checkout (dry run only)."""
 from __future__ import annotations
 
@@ -115,6 +117,8 @@ def main() -> int:
     ap.add_argument("--plan", metavar="FILE")
     ap.add_argument("--undo", metavar="FILE")
     ap.add_argument("--root", default=str(ROOT))
+    ap.add_argument("--out", metavar="DIR", default=str(ROOT / "data"),
+                    help="where the dry run writes its plan")
     ap.add_argument("--today", help="YYYY-MM-DD (default today)")
     a = ap.parse_args()
     root = Path(a.root)
@@ -142,8 +146,8 @@ def main() -> int:
     plan, counts, moves = build(_ro(root), today)
     for k, v in sorted(counts.items()) + sorted(moves.items()):
         print(f"{v:>8,}  {k}")
-    (ROOT / "data").mkdir(exist_ok=True)
-    path = ROOT / "data" / f"name_check_plan_{today}.jsonl"
+    Path(a.out).mkdir(parents=True, exist_ok=True)
+    path = Path(a.out) / f"name_check_plan_{today}.jsonl"
     path.write_text("".join(json.dumps(e) + "\n" for e in plan))
     print(f"{len(plan):,} rows in the plan: {path}")
     print("dry run: board not written")
