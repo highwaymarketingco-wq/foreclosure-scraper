@@ -8,45 +8,45 @@
   "unconfirmed": 427,
   "wall": 0
  },
- "generated_at": "2026-12-29T01:54:01Z",
+ "generated_at": "2026-12-29T02:02:16Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-29T01:54:01Z",
+  "at": "2026-12-29T02:02:16Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
   "per_verifier_rows": null,
   "recheck_only": false,
   "requests": {
-   "errors": {},
+   "errors": {
+    "roster:buncombecountyso.policetocitizen.com": 1
+   },
    "requests": {
-    "gis.buncombecounty.org": 4,
+    "gis.buncombecounty.org": 10,
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
-    "laurenscountygis.org": 3,
-    "registerofdeeds.buncombenc.gov": 100,
+    "laurenscountygis.org": 6,
+    "roster:": 1,
+    "roster:buncombecountyso.policetocitizen.com": 1,
     "roster:cc.southernsoftware.com": 2,
-    "roster:forsythsheriffnc.policetocitizen.com": 1,
-    "roster:guilfordcountysheriff.policetocitizen.com": 1,
-    "roster:mecksheriffweb.mecklenburgcountync.gov": 1,
-    "roster:pasquotank-911-nc.zuercherportal.com": 1,
     "roster:pickens-so-sc.zuercherportal.com": 1,
-    "roster:wakeso.policetocitizen.com": 1
+    "roster:www.fcso.org": 1,
+    "roster:www.gcsheriff.org": 1
    }
   },
   "result": {
-   "checked": 12,
-   "unconfirmed": 12
+   "checked": 11,
+   "unconfirmed": 11
   },
-  "seconds": 258,
+  "seconds": 157,
   "selection": {
    "applies": 625,
-   "band_3": 5,
-   "band_5": 7,
-   "due_retry": 12,
-   "not_due_retry": 329,
+   "band_3": 3,
+   "band_5": 8,
+   "due_retry": 11,
+   "not_due_retry": 330,
    "not_due_ttl": 284
   },
   "source": null,
@@ -58,10 +58,10 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 2637559,
+   "bytes": 2637656,
    "file": "000.json",
    "rows": 1645,
-   "sha256": "a9c807365272cf24b5c7e653b302a636c8a5fe37db69c91756b24de6413ea0a2"
+   "sha256": "a5b11b7dea2ea160749185f26c5692c5978bda51088b444cebd1b5a7a8eaff6d"
   }
  ],
  "signal": "jail_booking",
