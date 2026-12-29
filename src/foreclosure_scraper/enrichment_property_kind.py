@@ -22,6 +22,7 @@ from typing import Optional
 
 import structlog
 
+from .enrichment_source_consistency import land_use_kind_conflict
 from .models import Listing, ListingType, PropertyKind
 
 log = structlog.get_logger()
@@ -335,8 +336,26 @@ def enrich_property_kind(listings: list[Listing]) -> None:
                 counts["from_cama_building_type"] += 1
                 continue
 
+            # No building size is not a size of zero. Where the county class says a
+            # building stands, acreage alone must not make the row LAND, and a row the
+            # county-evidence pass left unknown stays unknown until a size arrives.
+            basis = str((raw.get("property_kind_basis") or ""))
+            if li.living_sqft is None and (
+                    basis.startswith("unknown:")
+                    or (_implies_dwelling(li.source)
+                        and land_use_kind_conflict("land", li.land_use)
+                        and not (li.street_address or "")[:1].isdigit())):
+                if not basis.startswith("unknown:"):
+                    _stamp_basis(li, "unknown:county_class_says_building_no_size")
+                li.property_kind = PropertyKind.UNKNOWN
+                counts["unknown_no_size"] = counts.get("unknown_no_size", 0) + 1
+                continue
+
             # Tier 2: structure data
-            kind = _classify_from_structure(li)
+            if li.living_sqft is None and land_use_kind_conflict("land", li.land_use):
+                kind = None
+            else:
+                kind = _classify_from_structure(li)
             if kind:
                 li.property_kind = kind
                 _stamp_basis(li, "from_structure")

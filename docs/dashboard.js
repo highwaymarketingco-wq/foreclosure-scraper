@@ -571,6 +571,8 @@ const _LEAN_RAW = {
   // this parcel: shown as "unconfirmed", never as a mortgage. Mirrors the entry appended at the
   // end of _SLIM_RAW in web_artifact.py.
   rod_unconfirmed: ["has_mortgage", "has_adverse_lien"],
+  // why an ARV is held back (arvHold)
+  comps_geo_warning: "*",
 };
 const _LEAN_RAW_KEYS = Object.keys(_LEAN_RAW);
 const _LEAN_RAW_SCALARS = [
@@ -1595,7 +1597,7 @@ function getSortValue(l, k) {
     _memo(l, "_sv_dl", { at: now, v });
     return v;
   }
-  if (k === "_rehab") return (getCalc(l) || {}).rehab_expected || 0;
+  if (k === "_rehab") return rehabShown(l) || 0;
   if (k === "_max_bid") return (getCalc(l) || {}).max_bid_70 || 0;
   if (k === "_roi") return (getCalc(l) || {}).roi_pct;
   if (k === "_fullmer") {
@@ -2283,16 +2285,70 @@ function asIsEquity(l, eq) {
   return { ...old, value: eq.value, pct: eq.pct };
 }
 
+/** Why this row's after-repair value is not shown as a figure, or "". */
+function arvHold(l) {
+  const raw = _rawOf(l);
+  const c = _obj(raw.calc) || {};
+  const q = Array.isArray(raw.qa_flags) ? raw.qa_flags : [];
+  const dq = (_obj(raw.data_quality) || {}).flags || [];
+  if (c.value_hold) return String(c.value_hold);
+  if (q.indexOf("land_use_kind_conflict") >= 0) return "the county land use and the property kind disagree";
+  if (q.indexOf("gis_row_shared") >= 0) return "the county record is shared with other parcels";
+  if (q.indexOf("owner_record_mismatch") >= 0) return "the county record names a different owner";
+  if (q.indexOf("arv_outlier") >= 0 || dq.indexOf("arv_outlier") >= 0) return "the value is outside a believable range";
+  if (String(raw.comps_geo_warning || "").indexOf("county-wide") >= 0) return "the comparable sales are county-wide, not local";
+  if (String(c.arv_confidence || "").toUpperCase() === "LOW") return "low confidence estimate";
+  return "";
+}
+
+/** A hold reason that also covers as-is figures: the county row itself is not this parcel's. */
+function countyRecordBad(l) {
+  const q = _rawOf(l).qa_flags;
+  return Array.isArray(q) && (q.indexOf("gis_row_shared") >= 0 || q.indexOf("owner_record_mismatch") >= 0);
+}
+
+/** Why equity is not shown, or "". Equity on the county's as-is value does not rest on the held ARV. */
+function equityHold(l) {
+  const hold = arvHold(l);
+  return hold && (valueBasis(l) !== "as_is" || countyRecordBad(l)) ? hold : "";
+}
+
+/** Est. rehab, or null while the ARV is held: calc caps rehab at a share of the ARV. */
+function rehabShown(l) {
+  return arvHold(l) ? null : (_obj(_rawOf(l).calc) || {}).rehab_expected;
+}
+
+/** raw.grade.rationale without the clauses that would print a held figure. */
+function rationaleShown(l) {
+  const list = (_obj(_rawOf(l).grade) || {}).rationale || [];
+  const hold = arvHold(l);
+  if (!hold) return list;
+  const bad = countyRecordBad(l);
+  const leaks = (p) => />= ARV/.test(p) || (/real equity|high equity|negative equity/.test(p)
+    && (bad || !/as-is\)$/.test(p)));
+  return list.map((entry) => {
+    const parts = String(entry).split("; ");
+    const kept = parts.filter((p) => !leaks(p));
+    if (kept.length === parts.length) return entry;
+    return kept.concat(`equity not shown (${hold})`).join("; ");
+  });
+}
+
+/** The pipeline's deal verdict, or "" when the ARV it was computed from is held back. */
+function dealStatus(l) {
+  return arvHold(l) ? "" : String((_obj(_rawOf(l).calc) || {}).deal_status || "");
+}
+
 /**
  * The after-repair value, for a foreclosure-lane lead only. Internal estimate: never shown on a
- * distressed-only lead, never wording for a seller.
+ * distressed-only lead, never wording for a seller, never shown while arvHold() names a reason.
  */
 function arvEstimate(l, trust) {
   const stamp = _basisStamp(l);
   if (stamp !== "arv" && stamp !== "both") return null;
   const c = _obj(_rawOf(l).calc) || {};
   const tl = trust && trust.level, ta = trust && trust.absent;
-  if (!c.arv_expected || tl === "bad" || ta === "withheld" || ta === "refused") return null;
+  if (!c.arv_expected || tl === "bad" || ta === "withheld" || ta === "refused" || arvHold(l)) return null;
   return {
     value: c.arv_expected, low: c.arv_low, high: c.arv_high,
     confidence: String(c.arv_confidence || "").toLowerCase(),
@@ -2303,7 +2359,8 @@ function arvEstimate(l, trust) {
 
 /**
  * Equity as it may be shown. `trust` is arvTrust(l), passed in so this stays
- * pure. Hidden when the block is withheld or the ARV trust gate refuses; when
+ * pure. Hidden whenever equityHold() names a reason (equity plus payoff would read
+ * the held value back), when the block is withheld or the ARV trust gate refuses; when
  * shown it carries its basis, because 60% of assessed value is not a mortgage.
  */
 function equityView(l, trust) {
@@ -2311,6 +2368,8 @@ function equityView(l, trust) {
   const basis = valueBasis(l);
   const out = { shown: false, why: "", reason: "", valueBasis: basis };
   if (!eq) return out;
+  const hold = equityHold(l);
+  if (hold) { out.why = "arv_held"; out.reason = hold; return out; }
   let value = eq.value, pct = eq.pct, underwater = !!eq.is_underwater;
   let debt = { payoff: eq.payoff_estimate, source: eq.payoff_source, confidence: eq.confidence,
     evidenced: eq.evidenced, taxBalance: !!eq.payoff_is_tax_balance };
@@ -4309,7 +4368,7 @@ function renderTable() {
       <td>${l.city || ""}</td>
       <td>${fmtType(l.listing_type)}</td>
       <td class="num">${fmtMoney(l.opening_bid)}</td>
-      <td class="num">${fmtMoney(c.rehab_expected)}</td>
+      <td class="num">${fmtMoney(rehabShown(l))}</td>
       <td class="num">${fmtNum(l.bedrooms)}</td>
       <td class="num">${fmtNum(l.bathrooms)}</td>
       <td class="num">${l.living_sqft ? Math.round(l.living_sqft).toLocaleString() : ""}</td>
@@ -5442,7 +5501,7 @@ function renderDetail(l, detailState) {
         <div class="grade-sub-item"><span class="gs-letter">${g.risk}</span><span class="gs-label">Risk</span></div>
       </div>`;
     $("d-grade-section").style.display = "block";
-    $("d-grade-rationale").innerHTML = (g.rationale || []).map((r, i) => {
+    $("d-grade-rationale").innerHTML = rationaleShown(l).map((r, i) => {
       const labels = ["Financial", "Property", "Location", "Risk"];
       return `<div class="rationale-row"><span class="icon">•</span><span><strong>${labels[i] || "Note"}:</strong> ${r}</span></div>`;
     }).join("");
@@ -5476,7 +5535,10 @@ function renderDetail(l, detailState) {
         + `<div><div class="arv-weak-note"><strong>This parcel sits in a stamped-value cluster.</strong> `
         + `${_attr(STAMP_CLUSTER_NOTE)}</div></div></div>`);
     }
-    if (c.rehab_expected != null) {
+    if (c.rehab_expected != null && arvHold(l)) {
+      rows.push(`<div class="calc-row"><div class="lbl">Est. Rehab</div>`
+        + `<div class="val">not shown <span class="muted">${_txt(arvHold(l))}</span></div></div>`);
+    } else if (c.rehab_expected != null) {
       rows.push(`
         <div class="calc-row">
           <div class="lbl">Est. Rehab</div>
@@ -5495,6 +5557,11 @@ function renderDetail(l, detailState) {
                 : ""}
           </div>
         </div>`);
+    }
+    const _held = c.arv_expected && valueBasis(l) !== "as_is" ? arvHold(l) : "";
+    if (_held) {
+      rows.push(`<div class="calc-row"><div class="lbl">Est. ARV (after repair)</div>`
+        + `<div class="val">not shown <span class="muted">${_txt(_held)}</span></div></div>`);
     }
     const _arvE = arvEstimate(l, _at);
     if (_arvE) {
@@ -5520,6 +5587,8 @@ function renderDetail(l, detailState) {
       rows.push(`<div class="calc-row"><div class="lbl">Owner Equity</div><div class="val big ${ec}">${fmtMoney(_evw.value)} <span class="muted">(${Math.round((_evw.pct || 0) * 100)}%) · ${_txt(_evw.label)}</span></div></div>`);
       rows.push(`<div class="calc-row"><div class="lbl">Est. Payoff</div><div class="val">${fmtMoney(_evw.payoff)} <span class="muted">${String(_evw.source || "").replace(/_/g, " ")} · ${_evw.confidence || ""}</span></div></div>`);
       if (_eq.senior_liens) rows.push(`<div class="calc-row"><div class="lbl">Senior Liens</div><div class="val neg">${fmtMoney(_eq.senior_liens)}</div></div>`);
+    } else if (_eq && _evw.why === "arv_held") {
+      rows.push(`<div class="calc-row"><div class="lbl">Owner Equity</div><div class="val">not shown <span class="muted">${_txt(_evw.reason)}</span></div></div>`);
     } else if (_eq && _evw.why === "no_as_is") {
       rows.push(`<div class="calc-row"><div class="lbl">Owner Equity</div><div class="val">not available <span class="muted">no as-is equity on file</span></div></div>`);
     } else if (_eq && _eq.value != null && _evw.why === "arv_trust") {
@@ -5983,11 +6052,12 @@ function renderDetail(l, detailState) {
     "NEGOTIATE": { label: "NEGOTIATE",   cls: "warn" },
     "PASS":      { label: "PASS",        cls: "neg" },
   };
-  if (calc.deal_status && dealStatusMap[calc.deal_status]) {
-    const s = dealStatusMap[calc.deal_status];
+  const _deal = dealStatus(l);
+  if (dealStatusMap[_deal]) {
+    const s = dealStatusMap[_deal];
     badges.push(`<span class="qbadge ${s.cls}" title="${calc.deal_message || ''}">${s.label}</span>`);
   }
-  if (calc.haircut_needed && calc.haircut_needed > 0) {
+  if (calc.haircut_needed && calc.haircut_needed > 0 && !arvHold(l)) {
     badges.push(`<span class="qbadge warn">Haircut needed: $${Number(calc.haircut_needed).toLocaleString()}</span>`);
   }
 
@@ -6306,8 +6376,8 @@ function renderDetail(l, detailState) {
     }).join(" ");
     const _dc2 = distressCategories(l);
     const _cats = _dc2.cats.map((c) => (catLabel[c] || String(c).toLowerCase().replace(/_/g, " "))).join(", ");
-    const _eb = _ds.equity_band
-      ? _ds.equity_band + (_evGate.shown && _evGate.basis === "estimated" ? " (estimated payoff)" : "") : _ds.equity_band;
+    const _eb = _ds.equity_band && _evGate.why !== "arv_held"
+      ? _ds.equity_band + (_evGate.shown && _evGate.basis === "estimated" ? " (estimated payoff)" : "") : "";
     // The same facts as the tier badge tooltip, for the phone that has no hover:
     // event ended, stayed, lane and days, title, equity estimated, uncounted.
     const _notes = stackTooltip(l, Date.now(), _scoredAtMs()).split("\n").slice(1);
@@ -6628,7 +6698,7 @@ function exportCsv() {
     // scratchpad/b/harness.mjs over the real board.
     const row = {
       grade_overall: g.overall,
-      rehab_expected: c.rehab_expected,
+      rehab_expected: rehabShown(l),
       // contact + signal block
       distress_tier: ds.tier || "", distress_score: ds.score != null ? ds.score : "",
       contactable: ds.contactable ? "yes" : "",
@@ -6638,7 +6708,7 @@ function exportCsv() {
       phone_needs_dnc: op.needs_dnc_scrub ? "yes" : "",
       rod_mortgage: rod.has_mortgage ? "yes" : (rodU.has_mortgage ? "unconfirmed" : ""),
       rod_adverse: rod.has_adverse_lien ? "yes" : (rodU.has_adverse_lien ? "unconfirmed" : ""),
-      equity_band: ds.equity_band || "", senior_debt_risk: ds.surviving_senior_debt_risk ? "yes" : "",
+      equity_band: equityHold(l) ? "" : (ds.equity_band || ""), senior_debt_risk: ds.surviving_senior_debt_risk ? "yes" : "",
       days_to_auction: dta, stale_case: r.stale_case ? "yes" : "",
       clock_status: clockSummary(l, clockOf(l)),
       phone_block_reason: (() => { const b = ownerPhoneBlock(op); return b && b !== "no_phone" ? b : ""; })(),
