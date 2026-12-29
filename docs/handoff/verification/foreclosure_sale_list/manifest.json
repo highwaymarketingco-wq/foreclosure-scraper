@@ -8,37 +8,48 @@
   "unconfirmed": 128,
   "wall": 0
  },
- "generated_at": "2026-12-29T12:20:32Z",
+ "generated_at": "2026-12-29T12:53:58Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-29T12:20:32Z",
+  "at": "2026-12-29T12:53:58Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
   "per_verifier_rows": null,
   "recheck_only": false,
   "requests": {
-   "errors": {},
+   "errors": {
+    "gisportal.dorchestercounty.net": 3
+   },
+   "not_sent_host_resting": {
+    "gisportal.dorchestercounty.net": 140
+   },
    "requests": {
-    "gis.buncombecounty.org": 4,
+    "gis.buncombecounty.org": 3,
     "gis.rutherfordcountync.gov": 4,
+    "gisportal.dorchestercounty.net": 3,
     "gisweb.hendersoncountync.gov": 3,
-    "laurenscountygis.org": 4
+    "laurenscountygis.org": 4,
+    "services.nconemap.gov": 209,
+    "services6.arcgis.com": 25
    }
   },
   "result": {
-   "checked": 2,
+   "checked": 4,
+   "confirmed": 2,
    "unconfirmed": 2
   },
-  "seconds": 55,
+  "seconds": 1444,
   "selection": {
    "applies": 716,
    "band_2": 2,
+   "band_4": 2,
    "due_new": 2,
+   "due_ttl": 2,
    "not_due_retry": 244,
-   "not_due_ttl": 470
+   "not_due_ttl": 468
   },
   "source": null,
   "tier": null
@@ -49,10 +60,10 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 940765,
+   "bytes": 941003,
    "file": "000.json",
    "rows": 718,
-   "sha256": "3c56606357f6e46ef651bdce3ec8de4511cd51626ce4d024978c531db6569d09"
+   "sha256": "53db1165cf9d6abc1b65dd62c76ec7f553439d159f440219a0472580f6c7f50c"
   }
  ],
  "signal": "foreclosure_sale_list",
