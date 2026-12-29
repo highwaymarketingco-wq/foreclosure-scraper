@@ -35,9 +35,14 @@ REASONS = NO_BILL_FOUND | {"not_yet_delinquent"}
 def why_affected(rec: dict) -> str:
     raw = rec.get("raw") if isinstance(rec.get("raw"), dict) else {}
     for v in raw.get("verification") or []:
-        if isinstance(v, dict) and v.get("signal") == "tax_lien" and v.get("verdict") == "stale" \
-                and (v.get("evidence") or {}).get("reason") in REASONS:
-            return "tax: " + v["evidence"]["reason"]
+        if not (isinstance(v, dict) and v.get("signal") == "tax_lien"):
+            continue
+        reason = (v.get("evidence") or {}).get("reason")
+        # a score pass stores a no-bill 'stale' as 'unconfirmed', so both are accepted: the
+        # restamp works whether it runs before or after scoring
+        if (reason in NO_BILL_FOUND and v.get("verdict") in ("stale", "unconfirmed")) \
+                or (reason == "not_yet_delinquent" and v.get("verdict") in ("stale", "refuted")):
+            return "tax: " + reason
     return "name picked the parcel" if name_resolution_chose_parcel(rec) else ""
 
 
