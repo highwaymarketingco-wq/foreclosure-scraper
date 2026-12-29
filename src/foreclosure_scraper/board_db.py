@@ -957,6 +957,59 @@ def patch_rows_by_id(patches: dict[int, dict], summary: dict) -> dict:
     return stats
 
 
+def connect_ro(path: Path | str | None = None) -> sqlite3.Connection:
+    """A connection that cannot write (no schema script, no journal change): for dry runs."""
+    p = Path(path) if path is not None else db_path()
+    if p is None:
+        raise RuntimeError(f"{ENV} is not set")
+    return sqlite3.connect(f"{p.resolve().as_uri()}?mode=ro", uri=True, timeout=BUSY_SECONDS,
+                           isolation_level=None)
+
+
+def rows_for_key(conn, key: str, shared: _Shared, *, max_rows: int) -> list | None:
+    """[(id, record)] stored under `key`; None when more than `max_rows` share it."""
+    found = conn.execute("SELECT id, doc, shared_refs FROM listings WHERE dedupe_key=? "
+                         "ORDER BY id LIMIT ?", (key, max_rows + 1)).fetchall()
+    if len(found) > max_rows:
+        return None
+    return [(lid, shared.inflate(json.loads(doc), refs)) for lid, doc, refs in found]
+
+
+def transform_rows(plan, *, before_commit=None) -> int:
+    """Read, decide and write rows inside ONE write transaction, so no other writer can change
+    a row between the read and the write. `plan(conn, shared)` returns {row id: new record};
+    `before_commit(records)` runs before anything is written (an undo file). A change to any
+    IDENTITY_FIELDS is refused: nothing here re-keys a row. Returns the rows written."""
+    conn = connect()
+    with closing(conn):
+        shared = _Shared(conn)
+        with write_txn(conn):
+            changes = plan(conn, shared)
+            if not changes:
+                return 0
+            for lid, rec in changes.items():
+                doc, refs = conn.execute("SELECT doc, shared_refs FROM listings WHERE id=?",
+                                         (lid,)).fetchone()
+                old = shared.inflate(json.loads(doc), refs)
+                moved = [f for f in IDENTITY_FIELDS if old.get(f) != rec.get(f)]
+                if moved:
+                    raise ValueError(f"transform_rows: row {lid} changes identity {sorted(moved)}")
+            if before_commit is not None:
+                before_commit(changes)
+            for lid, rec in changes.items():
+                rec = json.loads(_ENC.encode(rec))
+                sigs = _row_sig_hashes(rec)
+                vals = _row_values(rec, shared)
+                conn.execute("UPDATE listings SET dedupe_key=?, state=?, county=?, source=?,"
+                             " parcel_id=?, shared_refs=?, doc=?, updated_at=? WHERE id=?",
+                             (*vals, lid))
+                conn.execute("DELETE FROM sigs WHERE listing_id=?", (lid,))
+                conn.executemany("INSERT OR IGNORE INTO sigs(sig,listing_id) VALUES (?,?)",
+                                 [(s, lid) for s in sigs])
+            _bump(conn)
+    return len(changes)
+
+
 def rekey_rows_by_id(changes: dict[int, dict], summary: dict, *,
                      allow_same_key: bool = False) -> dict:
     """Change a row's IDENTITY fields (IDENTITY_FIELDS) by database row id, re-keying it.
