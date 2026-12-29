@@ -2309,6 +2309,8 @@ RAW_KEEP = {
     # file's own comments document repeatedly, in case the slug is ever
     # re-enabled as a board source.
     "sc_dew_lien_registry": "*",        # SC DEW UI-tax/benefit lien: balance + tax/interest/penalty breakdown
+    "qpublic_card_value": "*",          # where a carried-back qPublic card value came from
+                                        # (scripts/carry_back_vm_rows.py values)
     "deed_chain": "*",                  # synthesized ownership transfer timeline + summary
     "deed_chain_candidates": "*",       # transfers the binding gate rejected (unbound, not deleted)
     # 2026-12-23: written to raw but dropped at publish with no error (test_raw_keep_covers_enrichers).
