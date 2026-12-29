@@ -8,12 +8,12 @@
   "unconfirmed": 428,
   "wall": 0
  },
- "generated_at": "2026-12-29T16:25:09Z",
+ "generated_at": "2026-12-29T16:35:57Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-29T16:25:09Z",
+  "at": "2026-12-29T16:35:56Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
@@ -25,14 +25,21 @@
     "gis.buncombecounty.org": 4,
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
-    "laurenscountygis.org": 4
+    "laurenscountygis.org": 4,
+    "roster:forsythsheriffnc.policetocitizen.com": 1,
+    "roster:pickens-so-sc.zuercherportal.com": 1
    }
   },
-  "result": {},
-  "seconds": 54,
+  "result": {
+   "checked": 2,
+   "unconfirmed": 2
+  },
+  "seconds": 81,
   "selection": {
    "applies": 631,
-   "not_due_retry": 343,
+   "band_3": 2,
+   "due_retry": 2,
+   "not_due_retry": 341,
    "not_due_ttl": 288
   },
   "source": null,
@@ -44,10 +51,10 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 2644358,
+   "bytes": 2644357,
    "file": "000.json",
    "rows": 1648,
-   "sha256": "ad6afc384635e82803313e77ac385d5d7cda363ab1132ae3f075e8ab08ffac6a"
+   "sha256": "0e00ce927a32235d60592919f593a60b34e96819d04f8f70c25dee39d005e15d"
   }
  ],
  "signal": "jail_booking",
