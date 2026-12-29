@@ -2820,7 +2820,8 @@ def sc_tax_only_before_execution(active: list[Listing], sigs: list, sold: Option
            for n, _c, w, _e in sigs):
         return False
     rows = [li for li in active if (li.state or "").upper() == "SC" and not other_lien_listing(li)]
-    if not rows or sold:
+    # a redemption undoes the tax sale: the parcel is back to unpaid tax, not past execution
+    if not rows or (sold and sold.get("status") != "redeemed"):
         return False
     for li in rows:
         raw = li.raw if isinstance(li.raw, dict) else {}

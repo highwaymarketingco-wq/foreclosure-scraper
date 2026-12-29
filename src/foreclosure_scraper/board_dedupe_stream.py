@@ -161,6 +161,8 @@ SCORE_RAW_KEYS = frozenset({
     # read by estate_proof / name_match_methods (2026-12-28): a marriage record, or a case placed
     # only by a name search, must not stream as a proven probate case
     "sc_probate_net", "lis_pendens_resolution", "obituary", "obituary_match",
+    # read by is_asking_price_amount: a list price carried on the row is never a recorded debt
+    "list_price", "craigslist",
     # the stack on the board: KEEP_SCORE_SOURCES parcels are left standing by score_board
     "distress_stack",
     "demolition_permit", "gis_attrs", "gis_attrs_full",

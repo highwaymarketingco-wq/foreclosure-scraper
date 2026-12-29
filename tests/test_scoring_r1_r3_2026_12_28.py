@@ -186,3 +186,18 @@ def test_a_list_price_merged_onto_another_record_is_not_debt_and_a_real_bid_is()
     real = row(lt="foreclosure_sale", source="law_firms.test", raw={"amount_owed": ao})
     assert "recorded_debt" not in {n for n, _c, _w in D._signals_for(merged, today=TODAY)}
     assert "recorded_debt" in {n for n, _c, _w in D._signals_for(real, today=TODAY)}
+
+
+def test_streamed_rows_keep_the_list_price_keys():
+    from foreclosure_scraper.board_dedupe_stream import SCORE_RAW_KEYS
+    assert {"list_price", "craigslist"} <= SCORE_RAW_KEYS
+
+
+def test_a_redemption_does_not_lift_the_before_execution_cap():
+    from datetime import date
+    from foreclosure_scraper import distress_score as ds
+    li = sc_row(2026)
+    sigs = [("tax_lien", "tax", ds._HOT_PROBLEM_MIN_WEIGHT, None)]
+    day = date(2027, 2, 15)
+    assert ds.sc_tax_only_before_execution([li], sigs, {"status": "redeemed"}, day)
+    assert not ds.sc_tax_only_before_execution([li], sigs, {"status": "sold"}, day)
