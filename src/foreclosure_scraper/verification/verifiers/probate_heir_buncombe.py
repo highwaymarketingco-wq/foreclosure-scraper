@@ -1183,7 +1183,7 @@ async def find_parcel(row: dict, client) -> tuple[Optional[dict], Optional[str]]
         return (parcel, "pin") if parcel else (None, None)
     hs = F.house_and_street(row.get("street_address"))
     if hs:
-        parcel, _ = F.parcel_from_gis(await _layer(client, F.gis_url_address(*hs)))
+        parcel, _ = F.parcel_from_gis(await _layer(client, F.gis_url_address(*hs)), hs[1])
         if parcel:
             return parcel, "address"
     return None, None

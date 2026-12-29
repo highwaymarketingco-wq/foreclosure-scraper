@@ -43,6 +43,7 @@ sys.path.insert(0, str(REPO / "src"))
 
 from foreclosure_scraper.models import _normalize_addr  # noqa: E402
 from foreclosure_scraper.parcel_cache import _db_path  # noqa: E402
+from foreclosure_scraper.situs_match import exact_house_street  # noqa: E402
 from foreclosure_scraper.web_artifact import board_lock, load_board, write_artifact  # noqa: E402
 
 _MAX_ADDRS_PER_ID = 3
@@ -106,7 +107,8 @@ def best_match(by_house, poisoned, addr: str) -> str | None:
         if pid in poisoned:
             continue
         s = fuzz.token_sort_ratio(remainder, cand_street)
-        if s >= _THRESHOLD:
+        # the score ranks; it is never enough ("oak hill rd" scores high against "oak mill rd")
+        if s >= _THRESHOLD and exact_house_street(f"{hn} {remainder}", f"{hn} {cand_street}"):
             scored.append((s, pid))
     if not scored:
         return None

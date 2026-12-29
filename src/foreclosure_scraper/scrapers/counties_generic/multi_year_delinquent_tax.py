@@ -403,6 +403,11 @@ def _norm_addr(s: str | None) -> str:
     return re.sub(r"[^a-z0-9]", "", (s or "").lower())
 
 
+def _addr_words(s: str | None) -> str:
+    """Words kept apart, so '1 elm st' is not read inside '11 elm st'."""
+    return " ".join(re.findall(r"[a-z0-9]+", (s or "").lower()))
+
+
 def _buncombe_owner(attrs: dict) -> str | None:
     """Buncombe splits owners into last/first/third/suffix columns. Rebuild the
     regional GIS record-owner form ("LAST FIRST MIDDLE SUFFIX") and join a
@@ -967,7 +972,7 @@ def build_listing(state: str, county: str, parcel_key: str, obs: list[_Obs],
             "situs": situs,
             "parcel_id": None,
             "mail_state": mail_state,
-            "absentee": bool(situs and _norm_addr(situs) not in _norm_addr(mailing)),
+            "absentee": bool(situs and f" {_addr_words(situs)} " not in f" {_addr_words(mailing)} "),
             "out_of_state": bool(mail_state and mail_state != state),
             "source": "county_tax_roll",
         }

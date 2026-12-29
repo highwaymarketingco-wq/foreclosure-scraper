@@ -28,6 +28,8 @@ backfills executor/heirs (or an address) onto these staged records.
 """
 from __future__ import annotations
 
+import re
+
 from datetime import date
 from typing import Any, Iterable, Optional
 
@@ -63,9 +65,8 @@ def build_side_index(staged_rows: Iterable[dict]) -> list[dict]:
     return out
 
 
-def _norm_addr(addr: Any) -> str:
-    import re
-    return re.sub(r"[^0-9A-Z]", "", str(addr or "").upper())
+def _words(addr: Any) -> str:
+    return " ".join(re.findall(r"[0-9A-Z]+", str(addr or "").upper()))
 
 
 def _case_party_text(case: dict) -> str:
@@ -100,15 +101,14 @@ def _board_addresses(board_row: Any) -> list[str]:
 
 
 def address_match(case: dict, board_row: Any) -> bool:
-    """A board address (street or mailing/situs) appears, normalized, inside the case's own
-    party text. False whenever the case carries no address-shaped text at all (today: always,
-    per the module docstring's audit finding) -- never a guess, never a fuzzy score."""
-    party_text = _norm_addr(_case_party_text(case))
-    if not party_text:
-        return False
+    """A board address (street or mailing/situs) appears inside the case's own party text as
+    whole words, so "1 Elm St" is not found inside "11 Elm St". False whenever the case carries
+    no address-shaped text at all (today: always, per the module docstring's audit finding) --
+    never a guess, never a fuzzy score."""
+    party_text = f" {_words(_case_party_text(case))} "
     for addr in _board_addresses(board_row):
-        na = _norm_addr(addr)
-        if na and len(na) >= 6 and na in party_text:
+        na = _words(addr)
+        if re.search(r"\d", na) and len(na) >= 6 and f" {na} " in party_text:
             return True
     return False
 

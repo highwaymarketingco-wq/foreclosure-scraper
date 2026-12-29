@@ -317,6 +317,8 @@ async def check_comp(comp: dict, client: Any, counter: list, today: date) -> dic
         return await _not_found(view, claimed, board_price, client, counter, today)
 
     cands = xc.narrow_candidates(feats, parts)
+    if not cands:                  # only other streets came back ("CREEK" for HAW CREEK)
+        return _done(view, "unresolvable", "no_exact_street_match")
     if len(cands) > 1:
         rec = xc._disambiguate(cands, claimed)
         view["candidates"] = len(cands)

@@ -34,6 +34,7 @@ from __future__ import annotations
 import re
 
 from ..http_client import client
+from ..situs_match import exact_house_street
 from .base import CardResult, CardSale, money
 
 _PARCEL_QUERY = "https://gis.lincolncountync.gov/server/rest/services/Tax/Server_OperationalSP/MapServer/6/query"
@@ -139,6 +140,11 @@ async def fetch(li) -> CardResult | None:
                     parcels = await _query(
                         c, _PARCEL_QUERY, f"UPPER(PHYSICALADDR) LIKE UPPER('%{_esc(addr)}%')"
                     )
+                    # LIKE '%1 ELM ST%' also returns 11 ELM ST: keep only the row's own address
+                    parcels = [p for p in parcels
+                               if exact_house_street(addr, p.get("PHYSICALADDR"))]
+                    if len(parcels) != 1:
+                        return None
 
             if not parcels:
                 return None

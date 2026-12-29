@@ -519,7 +519,7 @@ def test_targeted_scan_keeps_only_the_wanted_active_voters_with_a_phone(tmp_path
     recs = idx.records("SMITH", "JOHN")
     assert len(recs) == 1
     assert (recs[0].county, recs[0].middle, recs[0].phone) == ("WAKE", "ANDREW", "9195551234")
-    assert recs[0].street_key == ("1124", "TYLER")
+    assert recs[0].street_key == ("1124", "TYLER FARMS DR")
     assert idx.records("JONES", "MARY") == [] and idx.files_scanned == 1
     idx.ensure([("SMITH", "JOHN")])                                            # already covered: no second scan
     assert idx.files_scanned == 1

@@ -66,6 +66,7 @@ from typing import Any, Optional
 
 import structlog
 
+from .situs_match import exact_house_street
 from .http_client import client
 from .models import Listing
 from .signal_freshness import stamp
@@ -252,19 +253,13 @@ def _street_name_words(addr: Any) -> list[str]:
 
 
 def _address_match(li: Listing, feat: dict, cfg: dict) -> bool:
-    """True only when the city's record is for THIS address: same house number and every word
-    of the street's name present. A tag must never rest on the search keyword alone: the
+    """True only when the city's record is for THIS address: same house number and the whole
+    street name (2026-12-28: "every word of the row's street is in the record" let "1 OAK ST"
+    take the case of "1 OAK HILL DR"). A tag must never rest on the search keyword alone: the
     keyword for "626 QUEEN CHARLOTTE'S CT" is "CHARLOTTE", which every Charlotte address
     contains (2026-12-21)."""
-    num = _house_number(li.street_address)
-    name = _street_name_words(li.street_address)
-    if not num or not name:
-        return False
     rec = _pick(feat.get("attributes", {}) or {}, cfg["addr_fields"])
-    if not rec or _house_number(rec) != num:
-        return False
-    rec_words = _addr_words(rec)
-    return all(w in rec_words for w in name)
+    return bool(rec) and exact_house_street(li.street_address, rec, city=getattr(li, "city", None))
 
 
 #: A city's own compound status text (e.g. Wake County's "Closed - VIO Resolved",

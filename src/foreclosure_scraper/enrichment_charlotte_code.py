@@ -36,6 +36,7 @@ from typing import Any, Optional
 
 import structlog
 
+from .situs_match import exact_house_street
 from .http_client import client
 from .models import Listing
 
@@ -295,6 +296,9 @@ async def _lookup_charlotte_code(listing: Listing) -> list[dict[str, Any]] | Non
                 log.warning("charlotte_code.strategy_exception",
                             strategy=label, error=str(exc)[:120])
                 result = None
+            # the query matched a street keyword: keep only the records at this address
+            result = [v for v in result or [] if exact_house_street(
+                listing.street_address, v.get("address"), city=listing.city)]
             if result:
                 log.info("charlotte_code.found",
                          strategy=label, count=len(result))

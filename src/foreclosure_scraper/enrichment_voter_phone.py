@@ -35,13 +35,14 @@ import csv
 import re
 from pathlib import Path
 
+from .situs_match import street_key
+
 _DATA = Path(__file__).resolve().parent.parent.parent / "data" / "ncvoter"
 _INDEX: dict | None = None
 _NAME_COUNTY: dict | None = None
 _FUZZY_INDEX: dict | None = None          # (soundex(last), first3(first)) -> phone
 _FUZZY_NAME_INDEX: dict | None = None     # (soundex(last), first3(first)) -> phone (name-unique)
 _NAME_COUNTY_FUZZY: dict | None = None    # (county, soundex(last), first3(first)) -> phone (unique in county)
-_DIRECTIONAL = {"N", "S", "E", "W", "NE", "NW", "SE", "SW", "NORTH", "SOUTH", "EAST", "WEST"}
 
 # Common nicknames -> canonical first name. Used so "Bob Smith" in the deed
 # matches "Robert Smith" in the voter file.
@@ -114,17 +115,10 @@ def _canon_first(name: str) -> str:
 
 
 def _street_key(addr: str | None):
-    """('16 CRIS LN') -> ('16', 'CRIS') — house number + first real street token (6 chars)."""
-    if not addr:
-        return None
-    s = re.sub(r"\s+", " ", addr.upper().strip())
-    m = re.match(r"(\d+)\s+(.+)", s)
-    if not m:
-        return None
-    toks = [t for t in re.split(r"[\s.,]+", m.group(2)) if t and t not in _DIRECTIONAL]
-    if not toks:
-        return None
-    return (m.group(1), toks[0][:6])
+    """('16 CRIS LN') -> ('16', 'CRIS LN'): house number (with its letter) + the WHOLE street,
+    keeping route numbers, directions and 'EXT'. It was the first 6 letters of the first word,
+    so '12 Oak Hill Rd' took the phone of a voter at '12 Oak Ridge Rd' (2026-12-28)."""
+    return street_key(addr)
 
 
 def _valid_nanp(phone: str) -> bool:
@@ -141,14 +135,14 @@ def _valid_nanp(phone: str) -> bool:
 def _build_index():
     """Returns (addr_index, name_county_unique, fuzzy_addr, fuzzy_namecty).
 
-    addr_index keys (last,first,house,street6)->phone.
+    addr_index keys (last,first,house,street)->phone.
     name_county_unique keys (COUNTY,last,first)->phone ONLY when exactly one active voter with
     that name+county has a phone (unambiguous = safe to assign to an absentee owner).
-    fuzzy_addr keys (soundex(last),canon_first,house,street6)->phone (soundex+nickname fuzzy).
+    fuzzy_addr keys (soundex(last),canon_first,house,street)->phone (soundex+nickname fuzzy).
     fuzzy_namecty keys (COUNTY,soundex(last),canon_first)->phone (unambiguous within county)."""
     idx: dict = {}
     nc_phones: dict = {}   # (county,last,first) -> set(phones)
-    fz_addr: dict = {}     # (soundex(last),canon_first,house,street6) -> set(phones)
+    fz_addr: dict = {}     # (soundex(last),canon_first,house,street) -> set(phones)
     fz_nc: dict = {}      # (county,soundex(last),canon_first) -> set(phones)
     for f in sorted(_DATA.glob("ncvoter*.txt")):
         try:

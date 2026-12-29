@@ -24,6 +24,7 @@ import httpx
 import structlog
 
 from .http_client import client
+from .situs_match import exact_house_street
 from .models import Listing, ListingType, PropertyKind
 from . import owner_freshness
 from .sensitive_fields import drop_sensitive
@@ -874,6 +875,47 @@ def split_situs(attrs: dict[str, Any], parts) -> str | None:
     return " ".join(v for v in vals if v) or None
 
 
+def _records_at_address(results: list[dict[str, Any]], street: str, city: str | None = None,
+                        zip_code: str | None = None, addr_field: str | None = None
+                        ) -> list[dict[str, Any]]:
+    """The records whose own situs is `street`: same house number and whole street name. The
+    query that found them matched substrings ('1 ELM' is inside '11 ELM ST'), so no record is
+    used on the query alone. A record with no readable situs is not a match. Where the record
+    states a situs ZIP or city and the row has one, they must not disagree."""
+    out = []
+    for r in results:
+        view = situs_view(r)
+        sites = [_pick(view, FIELD_ALIASES["site_address"]), r.get("_queried_situs")]
+        # explicit physical-situs columns only (the generic ADDRESS names can be mailing)
+        explicit = _ADDR_FIELD_CANDIDATES[:_ADDR_FIELD_CANDIDATES.index("LocAddr") + 1]
+        sites += [_pick(view, (c,)) for c in explicit]
+        if addr_field and not addr_field.startswith("__concat:"):
+            sites.append(_pick(view, (addr_field,)))
+        if "HouseNumber" in r:
+            sites.append(_stitch_situs(r))
+        elif "StreetNumber" in r:
+            sites.append(_stitch_situs(r, ("StreetNumber", "StreetName")))
+        if not any(exact_house_street(street, s, city=city) for s in sites if s):
+            continue
+        rz = str(view.get("PROP_ZIP") or "").strip()[:5]
+        lz = str(zip_code or "").strip()[:5]
+        if rz.isdigit() and len(rz) == 5 and lz and rz != lz:
+            continue
+        rc = str(view.get("PROP_CITY") or "").strip().casefold()
+        if rc and city and not (rz and lz) and rc != str(city).strip().casefold():
+            continue
+        out.append(r)
+    return out
+
+
+def _one_parcel(matches: list[dict[str, Any]]) -> bool:
+    """True when the matching records are one parcel (one record, or one parcel id)."""
+    if len(matches) == 1:
+        return True
+    ids = {str(_pick(r, FIELD_ALIASES["parcel_id"]) or "").strip() for r in matches}
+    return len(ids) == 1 and "" not in ids
+
+
 def _street_key(s: Any) -> str:
     return re.sub(r"[^A-Z0-9]", "", str(s or "").upper())
 
@@ -1286,6 +1328,9 @@ async def _arcgis_query(
         # numeric answers this with an error, which falls through to the LIKE below.
         wheres.append(f"{concat_fields[0]}='{house_no}' AND " + _like(f"%{keyword}%"))
     if house_no and not concat_situs:
+        # The anchored form first: '%1%ELM%' also returns 11 ELM ST and 100 ELM ST, and with
+        # 8 rows per reply the row's own parcel may not be among them.
+        wheres.append(_like(f"{house_no} %{keyword}%"))
         wheres.append(_like(f"%{house_no}%{keyword}%"))
     wheres.append(_like(f"%{keyword}%"))
 
@@ -1335,6 +1380,10 @@ async def _arcgis_query(
                         cy = sum(p[1] for p in pts) / len(pts)
                 if cx is not None and cy is not None:
                     attrs["_centroid"] = (cy, cx)  # (lat, lng) — outSR=4326 returns lng,lat
+                # the column the query matched on (auto-detected above), for the
+                # caller's exact-address check
+                if not concat_situs and attrs.get(addr_field):
+                    attrs["_queried_situs"] = attrs[addr_field]
                 out.append(attrs)
             if out:
                 return out
@@ -1805,15 +1854,13 @@ async def enrich(listings: list[Listing], concurrency: int = 8) -> list[Listing]
                 results = await _wfs_query(c, wfs_cfg, li.street_address, house_no)
                 if not results:
                     return
+                matches = _records_at_address(results, li.street_address, li.city, li.zip_code,
+                                              wfs_cfg.get("addr_field"))
+                if not matches or not _one_parcel(matches):
+                    counts["address_mismatch"] = counts.get("address_mismatch", 0) + 1
+                    return
                 counts["matched"] += 1
-                best = results[0]
-                confident = len(results) == 1
-                if house_no:
-                    for r in results:
-                        if str(_pick(r, ("adrno", "ADRNO", "HouseNumber"))).strip().lstrip("0") == house_no:
-                            best = r
-                            confident = True
-                            break
+                best, confident = matches[0], True
                 best["_match_confident"] = confident
                 counts["fields_filled"] += _apply_attrs(li, best)
             return
@@ -1905,29 +1952,16 @@ async def enrich(listings: list[Listing], concurrency: int = 8) -> list[Listing]
                                           li.street_address, house_no, out_fields=out_fields)
             if not results:
                 return
+            # Only a record whose own situs is this row's house number and street. Two
+            # different parcels at that address (two towns) are not told apart: nothing is
+            # written from either.
+            matches = _records_at_address(results, li.street_address, li.city, li.zip_code,
+                                          addr_field)
+            if not matches or not _one_parcel(matches):
+                counts["address_mismatch"] = counts.get("address_mismatch", 0) + 1
+                return
             counts["matched"] += 1
-            # Pick the best-looking record (one with the most matching house_no)
-            best = results[0]
-            confident = len(results) == 1  # single hit = fairly confident
-            if house_no:
-                hits = [r for r in results
-                        if str(_pick(r, ("STRNUM", "HouseNumber", "ADDRNO", "house_num"))).strip() == house_no]
-                if hits:
-                    # Several parcels can share the house number on streets that contain the
-                    # keyword (21 LAUREL AVE / 21 MOUNTAIN LAUREL DR / 21 LAUREL PARK DR, live
-                    # Buncombe 2026-10-06). Prefer the one whose own situs is the lead's
-                    # street; with no such parcel and several candidates, do not claim one.
-                    want = _street_key(li.street_address)
-
-                    def _same_street(r: dict) -> bool:
-                        k = _street_key(_pick(situs_view(r), FIELD_ALIASES["site_address"]))
-                        return bool(want and k and (k.startswith(want) or want.startswith(k)))
-
-                    same = [r for r in hits if _same_street(r)]
-                    if same:
-                        best, confident = same[0], len(same) == 1
-                    else:
-                        best, confident = hits[0], len(hits) == 1
+            best, confident = matches[0], True
             # Stash confidence on the chosen result so _apply_attrs can be picky
             # about which fields to write. Specifically: parcel_id only when
             # confident, since a wrong parcel_id corrupts the dedupe key.

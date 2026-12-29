@@ -96,6 +96,8 @@ _RAW_WATCH_KEYS = (
     "comps", "comps_note", "comps_geo_warning", "comp_median_ppsf",
     "rent_comps", "rent_median_ppsf", "estimated_monthly_rent",
     "condition_tier", "condition_source", "market_velocity",
+    # provenance of a spec fill (2026-12-28): without these the filled values landed unmarked
+    "sqft_source", "living_sqft_estimated", "spec_fill",
 )
 # top-level scalar fields _backfill_property_data() can fill (only when currently
 # None -- never clears an existing value).

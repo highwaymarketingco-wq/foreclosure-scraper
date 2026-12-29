@@ -68,6 +68,7 @@ from typing import Any
 import httpx
 import structlog
 
+from .situs_match import exact_house_street
 from . import condo_units
 from .http_client import client
 from .models import Listing, PropertyKind
@@ -397,11 +398,15 @@ async def _fetch_by_pins(
 async def _fetch_by_address(
     c: httpx.AsyncClient, cfg: dict[str, Any], street: str
 ) -> dict[str, Any] | None:
-    """Per-lead street-LIKE fallback for a lead with no parcel_id (rare)."""
+    """Per-lead street-LIKE fallback for a lead with no parcel_id (rare).
+
+    The LIKE query only finds candidates. A condition is taken from the one record whose own
+    address is this house number on this street, never from the first record the query returns."""
     from .enrichment_arcgis import _street_keywords  # reuse tested tokenizer
 
     keyword = _street_keywords(street)
-    if not keyword:
+    house = re.match(r"\s*(\d+)", street or "")
+    if not keyword or not house:
         return None
     base = cfg["url"].rstrip("/") + "/query"
     # A county parcel layer with a Condition column still needs an address field;
@@ -413,15 +418,15 @@ async def _fetch_by_address(
         cfg["addr_field"] = addr_field  # memoize on the cfg for the run
     if not addr_field:
         return None
-    pat = f"%{keyword}%".replace("'", "''")
+    pat = f"%{house.group(1)}%{keyword}%".replace("'", "''")
     params = {
         "where": f"UPPER({addr_field}) LIKE UPPER('{pat}')",
         "outFields": ",".join(
             f for f in (cfg.get("condition_field"), cfg.get("grade_field"),
-                        cfg.get("year_field")) if f
-        ) or "*",
+                        cfg.get("year_field"), addr_field) if f
+        ),
         "returnGeometry": "false",
-        "resultRecordCount": "1",
+        "resultRecordCount": "50",
         "f": "json",
     }
     try:
@@ -429,10 +434,11 @@ async def _fetch_by_address(
         if r.status_code != 200:
             return None
         data = r.json()
-        feats = data.get("features") or []
-        if not feats:
+        hits = [f.get("attributes") or {} for f in data.get("features") or []]
+        hits = [a for a in hits if exact_house_street(street, a.get(addr_field))]
+        if len(hits) != 1:
             return None
-        attrs = feats[0].get("attributes") or {}
+        attrs = hits[0]
         return {
             "condition": attrs.get(cfg["condition_field"]) if cfg.get("condition_field") else None,
             "grade": attrs.get(cfg["grade_field"]) if cfg.get("grade_field") else None,

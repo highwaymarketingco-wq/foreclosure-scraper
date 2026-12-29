@@ -3328,6 +3328,8 @@ RAW_KEEP = {
     "lincoln_bulk": "*",         # {parcel_id, akpar, source}: nc_lincoln_bulk filled this row's gis
                                  # block from the county bulk file (14,893 rows)
     "sqft_source": "*",          # 'comp_backfill': enrichment_comps estimated living_sqft
+    "spec_fill": "*",            # {field: {source, record_street, record_city, record_zip}}:
+                                 # enrichment_comps spec backfill, where each filled spec came from
     "derived_from": "*",         # enrichment_relationship_deeds: the source row a derived lead came from
     "sp_case": "*",              # law_firms.mcmichael_taylor_gray: the special-proceeding case number
                                  # beside mtg_file (a conditional `raw={...} if ... else None` the

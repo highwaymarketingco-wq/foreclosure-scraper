@@ -40,7 +40,7 @@ def test_a_new_address_match_stamps_matched_name_and_is_corroborated(monkeypatch
     monkeypatch.setattr(V, "_NAME_COUNTY", {})
     monkeypatch.setattr(V, "_FUZZY_INDEX", {})
     monkeypatch.setattr(V, "_NAME_COUNTY_FUZZY", {})
-    monkeypatch.setattr(V, "_INDEX", {("SMITH", "JOHN", "16", "CRIS"): "9195551234"})
+    monkeypatch.setattr(V, "_INDEX", {("SMITH", "JOHN", "16", "CRIS LN"): "9195551234"})
     _gate_index(monkeypatch)
     li = _listing(owner="SMITH JOHN A", street="16 Cris Ln")
 
@@ -150,7 +150,7 @@ def test_mixed_batch_only_gates_the_eligible_rows(monkeypatch):
     monkeypatch.setattr(V, "_NAME_COUNTY", {})
     monkeypatch.setattr(V, "_FUZZY_INDEX", {})
     monkeypatch.setattr(V, "_NAME_COUNTY_FUZZY", {})
-    monkeypatch.setattr(V, "_INDEX", {("DOE", "JANE", "1", "ELM"): "9195550001"})
+    monkeypatch.setattr(V, "_INDEX", {("DOE", "JANE", "1", "ELM ST"): "9195550001"})
     _gate_index(monkeypatch)
 
     fresh = _listing(owner="DOE JANE", street="1 Elm St")
@@ -267,7 +267,7 @@ def test_build_index_never_indexes_a_placeholder_voter_phone(tmp_path, monkeypat
 
     idx, name_county, fz_addr, fz_nc = V._build_index()
 
-    assert ("SMITH", "JOHN", "16", "CRIS") not in idx
+    assert ("SMITH", "JOHN", "16", "CRIS LN") not in idx
     assert ("WAKE", "SMITH", "JOHN") not in name_county
-    assert idx[("JONES", "MARY", "20", "OAK")] == "9195551234"
+    assert idx[("JONES", "MARY", "20", "OAK ST")] == "9195551234"
     assert name_county[("WAKE", "JONES", "MARY")] == "9195551234"

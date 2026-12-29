@@ -30,6 +30,7 @@ import re
 import pdfplumber
 
 from ..http_client import client
+from ..situs_match import exact_house_street
 from .base import CardResult, CardSale, money
 
 _BASE = "https://services1.arcgis.com/23uf7jKvz6SRPFWJ/arcgis/rest/services/Parcels/FeatureServer/0/query"
@@ -97,6 +98,11 @@ async def _resolve(c, li) -> dict | None:
             feats = await _query(
                 c, f"UPPER(PHYSICAL_STREET_ADDRESS) LIKE UPPER('%{_esc(addr)}%')"
             )
+            # LIKE '%1 ELM ST%' also returns 11 ELM ST: keep only the row's own address
+            feats = [f for f in feats if exact_house_street(
+                addr, (f.get("attributes") or {}).get("PHYSICAL_STREET_ADDRESS"))]
+            if len(feats) != 1:
+                return None
 
     if not feats:
         return None

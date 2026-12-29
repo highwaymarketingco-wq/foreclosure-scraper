@@ -28,6 +28,7 @@ from __future__ import annotations
 import re
 
 from ..http_client import client
+from ..situs_match import exact_house_street
 from .base import CardResult, CardSale, money
 
 COUNTY = ("NC", "Henderson")
@@ -139,7 +140,7 @@ async def _resolve_reid(c, headers: dict, li) -> str | None:
             continue
         for row in d.get("results") or d.get("searchResults") or []:
             for f in row.get("display") or []:
-                if f.get("id") == "LOCATION_ADDR" and want in _norm_addr(f.get("value")):
+                if f.get("id") == "LOCATION_ADDR" and exact_house_street(addr, f.get("value")):
                     rid = row.get("order_parcel_REID") or row.get("ParcelIdentifier")
                     if rid is not None:
                         return str(rid)

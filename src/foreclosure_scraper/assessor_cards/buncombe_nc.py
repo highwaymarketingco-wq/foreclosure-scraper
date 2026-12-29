@@ -28,6 +28,7 @@ import json
 import re
 
 from ..http_client import client
+from ..situs_match import exact_house_street
 from .base import CardResult, CardSale, money
 
 COUNTY = ("NC", "Buncombe")   # auto-discovery key
@@ -117,7 +118,8 @@ def _pin_candidate(li) -> str | None:
 async def _gis_query(c, where: str) -> list[dict]:
     params = {
         "where": where,
-        "outFields": "pinnum,pin,propcard,Address,HouseNumber,streetname",
+        "outFields": "pinnum,pin,propcard,Address,HouseNumber,NumberSuffix,direction,"
+                     "streetname,StreetType",
         "returnGeometry": "false",
         "f": "json",
         "resultRecordCount": 10,
@@ -169,15 +171,24 @@ async def _resolve_pin(c, li) -> str | None:
     addr = _clean(getattr(li, "street_address", None))
     if not addr:
         return None
-    rows = await _gis_query(c, f"UPPER(Address) LIKE UPPER('%{_esc(addr)}%')")
+    def _here(rs: list) -> list:
+        """The rows whose own address is `addr` ('%1 ELM ST%' also returns 11 ELM ST)."""
+        def situs(r: dict) -> str:
+            split = " ".join(str(r.get(k) or "").strip() for k in
+                             ("HouseNumber", "NumberSuffix", "direction", "streetname", "StreetType"))
+            return " ".join(split.split())
+        return [r for r in rs
+                if exact_house_street(addr, situs(r)) or exact_house_street(addr, r.get("Address"))]
+
+    rows = _here(await _gis_query(c, f"UPPER(Address) LIKE UPPER('%{_esc(addr)}%')"))
     if not rows:
         m = re.match(r"^\s*(\d+)\s+(.*)$", addr)
         if m:
             num, rest = m.group(1), m.group(2).strip()
             street = re.split(r"\b(ST|AVE|RD|DR|LN|CT|BLVD|HWY|WAY|PL|CIR|TER)\b",
                               rest.upper(), maxsplit=1)[0].strip() or rest
-            rows = await _gis_query(
-                c, f"HouseNumber='{_esc(num)}' AND UPPER(streetname) LIKE UPPER('%{_esc(street)}%')")
+            rows = _here(await _gis_query(
+                c, f"HouseNumber='{_esc(num)}' AND UPPER(streetname) LIKE UPPER('%{_esc(street)}%')"))
     if rows:
         pin = _pin_from_attrs(rows[0])
         if pin:
