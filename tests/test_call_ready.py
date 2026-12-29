@@ -482,3 +482,10 @@ def test_a_search_that_found_no_bill_is_no_answer_not_paid():
         assert records_of(raw)[0]["verdict"] == "unconfirmed"
         assert rec["verdict"] == "stale"            # the stored record is not edited
         assert not tax_ledger_paid(raw)
+
+
+def test_a_parcel_sold_at_tax_sale_is_not_call_ready_unless_it_can_still_redeem():
+    base = {"listing_type": "tax_lien", "state": "SC", "county": "Pickens", "parcel_id": "1", "source": "s"}
+    for status, blocked in (("date_unknown", True), ("over", True), ("redeemable", False)):
+        out = CR.call_ready(dict(base, raw={"distress_stack": {"sc_sold": {"status": status}}}), date(2026, 12, 29))
+        assert ("sold_at_tax_sale" in out["unmet"]) is blocked

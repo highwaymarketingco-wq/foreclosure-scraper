@@ -1157,6 +1157,13 @@ def _call_ready(row: Any, today: date) -> dict:
     # Applied last and unconditionally: it overrides any tier the branches above
     # computed, it never gets bypassed by an early return, and it still applies
     # when the row has no lane at all (tier is already "D" there).
+    # a county tax-sale list or the tax check says the parcel sold and nothing shows it can still
+    # be redeemed (sc_tax_stage.sc_tax_sale_status): confirm who owns it before anyone calls.
+    # "redeemable" keeps its tier; the owner can still redeem (owner decision 2026-12-27)
+    stack = raw.get("distress_stack") if isinstance(raw.get("distress_stack"), dict) else {}
+    if isinstance(stack.get("sc_sold"), dict) and stack["sc_sold"].get("status") in ("over", "date_unknown"):
+        unmet.append("sold_at_tax_sale")
+        tier = "D"
     if raw.get("owner_name_unverified"):
         if "owner_name_unverified" not in unmet:
             unmet.append("owner_name_unverified")

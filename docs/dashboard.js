@@ -6146,6 +6146,10 @@ function renderDetail(l, detailState) {
     ["Plaintiff", l.plaintiff],
     [hasCourtCase(l) ? "Defendant" : "Name on the source record", l.defendant],
     ["Trustee", l.trustee],
+    ["Tax sale", raw.distress_stack && raw.distress_stack.sc_sold
+      ? raw.distress_stack.sc_sold.label
+        + (raw.distress_stack.sc_sold.sale_date ? " (sale " + raw.distress_stack.sc_sold.sale_date + ")" : "")
+      : null],
     ["Judgment", l.judgment_amount ? fmtUsd(l.judgment_amount) : null],
     ["Balance due", raw.court_balance_due
       ? `${fmtUsd(raw.court_balance_due)}${raw.court_balance_due_as_of ? " (as of " + raw.court_balance_due_as_of + ")" : ""}`
