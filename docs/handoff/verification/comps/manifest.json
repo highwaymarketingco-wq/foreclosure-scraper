@@ -8,25 +8,54 @@
   "unconfirmed": 54052,
   "wall": 0
  },
- "generated_at": "2026-12-29T18:21:49Z",
+ "generated_at": "2026-12-29T18:35:18Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-29T18:21:34Z",
+  "at": "2026-12-29T18:35:04Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 2000,
   "per_verifier_rows": null,
   "recheck_only": false,
   "requests": {
-   "errors": {},
+   "errors": {
+    "roster:inmatesinjail.yorkcountygov.com": 1
+   },
    "requests": {
     "gis.buncombecounty.org": 4,
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
     "laurenscountygis.org": 4,
-    "www.courtlistener.com": 9
+    "roster:": 1,
+    "roster:anderson-so-sc.zuercherportal.com": 1,
+    "roster:apps.pittcountync.gov": 1,
+    "roster:bookings.darlingtonsheriff.org": 1,
+    "roster:buncombecountyso.policetocitizen.com": 1,
+    "roster:cc.southernsoftware.com": 4,
+    "roster:cherokee-so-sc.zuercherportal.com": 1,
+    "roster:cumberlandsheriffnc.gov": 1,
+    "roster:forsythsheriffnc.policetocitizen.com": 1,
+    "roster:guilfordcountysheriff.policetocitizen.com": 1,
+    "roster:inmate.lancastercountysc.net": 1,
+    "roster:inmatesinjail.yorkcountygov.com": 1,
+    "roster:jail.richlandcountysc.gov": 1,
+    "roster:lexingtonsheriffsc.policetocitizen.com": 1,
+    "roster:mecksheriffweb.mecklenburgcountync.gov": 1,
+    "roster:p2c.clevelandcounty.com": 1,
+    "roster:p2c.lincolnsheriff.org": 1,
+    "roster:p2c.nhcgov.com": 1,
+    "roster:pasquotank-911-nc.zuercherportal.com": 1,
+    "roster:pickens-so-sc.zuercherportal.com": 1,
+    "roster:rowancountync.policetocitizen.com": 1,
+    "roster:tepsweb.cityofgastonia.com": 1,
+    "roster:wakeso.policetocitizen.com": 1,
+    "roster:www.horrycountysc.gov": 1,
+    "roster:www.stanlysheriff.us": 1,
+    "roster:www2.co.davidson.nc.us": 1,
+    "roster:www2.dconc.gov": 1,
+    "www.courtlistener.com": 4
    }
   },
   "result": {
@@ -34,7 +63,7 @@
    "confirmed": 4,
    "unconfirmed": 1
   },
-  "seconds": 74,
+  "seconds": 330,
   "selection": {
    "applies": 155398,
    "band_2": 6,
@@ -251,7 +280,7 @@
    "bytes": 4624182,
    "file": "028.json",
    "rows": 2401,
-   "sha256": "80234fba08db436a8ce72b2601e530c20bb0524a41f640c28647c0fd0536b800"
+   "sha256": "c9a5d1e4d81e2e9cd1afd22597f5e32e138433206dc2ea6d51f8b1c93289dca6"
   },
   {
    "bucket": 29,
@@ -419,7 +448,7 @@
    "bytes": 4584209,
    "file": "052.json",
    "rows": 2369,
-   "sha256": "5fb6a06e1022db016e96d5ccd657ba44547d1d8d3dc84c3047231d533f96ef01"
+   "sha256": "48de6b4e9db8688954d767796725ff304f21e0257585f691938fd72bad43378a"
   },
   {
    "bucket": 53,
@@ -433,7 +462,7 @@
    "bytes": 4465539,
    "file": "054.json",
    "rows": 2303,
-   "sha256": "ce6077b5f3aa7d0894bce1d17425bf2cf29920edbc36d50a50f65d2c313c3325"
+   "sha256": "42467fa9cc745170f222121c3ba43ef8f07c7dbfd2f30069e6a74d36b9a8fabe"
   },
   {
    "bucket": 55,
@@ -468,7 +497,7 @@
    "bytes": 4479700,
    "file": "059.json",
    "rows": 2327,
-   "sha256": "267c5a76d29137ff913aafd06fa3939eb4e84f1f5bac53c8337b8fbca916a6ca"
+   "sha256": "44c2055f0ec4c692d52ec7dc048c6fb517a788889c7afb590f7f45aba70e48a4"
   },
   {
    "bucket": 60,
@@ -489,7 +518,7 @@
    "bytes": 4716084,
    "file": "062.json",
    "rows": 2438,
-   "sha256": "3f08e2bfe8f7bf9a275f9fb586fe262398030db9c9765c509f9a37434e8a5693"
+   "sha256": "9db9b273bc9ad1e2235fcd7d226ae38124b84028205f22f22f538c0c8a30e783"
   },
   {
    "bucket": 63,
