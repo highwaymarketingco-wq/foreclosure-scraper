@@ -448,6 +448,9 @@ const _LEAN_TOP = [
 // test the block for existence rather than reading it (raw.upset_bid at :349,
 // raw.bankruptcy at :632).
 const _LEAN_RAW = {
+  // sale_stage.py: the dated foreclosure stage (pre-foreclosure badge) and the follow-up flag
+  "foreclosure_stage": "*",
+  "sale_followup": "*",
   // grade and calc are kept WHOLE ("*"), not sub-allowlisted.
   //
   // They were sub-allowlisted, and both drifted immediately. The grade badge row
@@ -2006,6 +2009,12 @@ function clockBadges(l, clock, nowMs) {
   const today = _todayNum(nowMs);
   const out = [];
   const { sale, upset, redemption, stay } = clock;
+  const stage = _obj(_rawOf(l).foreclosure_stage);
+  if (stage && stage.pre_foreclosure && !(sale.has && !sale.passed)) {
+    out.push({ kind: "pre_foreclosure", tone: "warn", text: stage.label || "pre-foreclosure: headed to foreclosure",
+      title: `A foreclosure or tax suit is on record with no sale date yet (${stage.date ? stage.date_kind + " " + stage.date : "no date published"}).`
+        + (stage.may_be_withdrawn ? " It has dropped off its source list: confirm it is still open." : "") });
+  }
   if (stay) out.push({ kind: "stay", tone: "bad", text: stay.label, title: stayLines(stay, nowMs).join(" ") });
   if (clock.withdrawn) {
     out.push({ kind: "withdrawn", tone: "bad", text: "presumed withdrawn",
