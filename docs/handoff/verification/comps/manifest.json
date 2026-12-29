@@ -8,12 +8,12 @@
   "unconfirmed": 54034,
   "wall": 0
  },
- "generated_at": "2026-12-29T00:58:24Z",
+ "generated_at": "2026-12-29T01:06:35Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-29T00:58:09Z",
+  "at": "2026-12-29T01:06:22Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 2000,
@@ -22,13 +22,11 @@
   "requests": {
    "errors": {},
    "requests": {
-    "gis.buncombecounty.org": 4,
+    "gis.buncombecounty.org": 3,
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
     "laurenscountygis.org": 3,
-    "registerofdeeds.buncombenc.gov": 98,
-    "rockhillgis.cityofrockhill.com": 3,
-    "webgis2.durhamnc.gov": 3
+    "www.courtlistener.com": 3
    }
   },
   "result": {
@@ -36,7 +34,7 @@
    "confirmed": 2,
    "unconfirmed": 2
   },
-  "seconds": 250,
+  "seconds": 60,
   "selection": {
    "applies": 155391,
    "band_2": 4,
@@ -252,7 +250,7 @@
    "bytes": 4622188,
    "file": "028.json",
    "rows": 2400,
-   "sha256": "a94d355450291bedf8adceed85ea666b8bd01a6852e2f78498b74ae3758190a6"
+   "sha256": "d3e6ca8f4f45e976abad434b1e9bdbcc306a3eca0263ba58af488542e0a29917"
   },
   {
    "bucket": 29,
@@ -420,7 +418,7 @@
    "bytes": 4584209,
    "file": "052.json",
    "rows": 2369,
-   "sha256": "f6e0ff13607c97fab2b548e64a00d957d738726db52270e6de2552868fd87ced"
+   "sha256": "1fc83e01624e61c712011fb58c7222335e341b9e712cb8b240a2fc795fc334b8"
   },
   {
    "bucket": 53,
@@ -469,7 +467,7 @@
    "bytes": 4479700,
    "file": "059.json",
    "rows": 2327,
-   "sha256": "90e04091abfb34d817e6d071a8157ccebca4c431ecb2d2d82a6557ecba14b147"
+   "sha256": "a7b19c153c553028ad7ce2e3099f774a4c076f963d4700c2a5f3550a1cfdedc5"
   },
   {
    "bucket": 60,
@@ -490,7 +488,7 @@
    "bytes": 4714051,
    "file": "062.json",
    "rows": 2437,
-   "sha256": "07a1aa37048cc686b17fb067a9981c56124236ad47e345ff99b8d545632dd625"
+   "sha256": "8db799c74c03f38ab42c0b8f90c1a7edfada9d906485848a319b3f015e16a537"
   },
   {
    "bucket": 63,
