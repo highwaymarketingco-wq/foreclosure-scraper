@@ -184,3 +184,18 @@ def test_a_parcel_layer_keys_its_own_parcel_only_with_its_block():
     r = resolved(raw={"vacant": {"source": "spartanburg_city_registry"}}, **kw)
     assert N.check(r, ["tax_lien"], None, TODAY)["confirmed"] == {"tax_lien": "parcel_deed"}
     assert N.check(resolved(**kw), ["tax_lien"], None, TODAY)["not_confirmed"] == ["tax_lien"]
+
+
+def test_a_parcel_picked_by_the_name_resolver_is_name_matched():
+    from foreclosure_scraper import name_checks as nc
+    picked = {"source": "nc_county_pdf_delinquent_tax", "parcel_id": "1234-56", "street_address": "1 Test Rd",
+              "raw": {"name_resolution": {"matched_owner": "DOE JANE", "parcel_id": "123456"}}}
+    assert nc.name_resolution_chose_parcel(picked) and nc.name_attached(picked)
+    # the source's own roll printed the same parcel number: the name chose nothing
+    roll = {"source": "counties_sc.qpaybill_delinquent_roll", "parcel_id": "123456", "raw": dict(
+        picked["raw"], qpaybill_roll={"identification_no": "123456"})}
+    assert not nc.name_resolution_chose_parcel(roll)
+    # an account number is not a parcel number; an unresolved row (no parcel, no address) is nothing
+    other = dict(picked, parcel_id="999")
+    assert not nc.name_resolution_chose_parcel(other)
+    assert not nc.name_resolution_chose_parcel(dict(picked, parcel_id=None, street_address=""))

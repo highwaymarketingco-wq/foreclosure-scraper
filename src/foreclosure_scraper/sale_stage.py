@@ -23,6 +23,7 @@ from typing import Optional
 
 from .enrichment_corroboration import _classify_slug
 from .signal_freshness import to_date
+from .verification.core import bill_not_late
 
 PRE_LABEL = "pre-foreclosure: headed to foreclosure"
 SALE_NEAR_DAYS = 14
@@ -79,8 +80,10 @@ def _verdict(raw: dict, signal: str, verdict: str, reason: str | None = None) ->
 
 
 def tax_ledger_paid(raw: dict) -> bool:
-    """The county tax check says the bill was paid (stale) or never owed (refuted)."""
+    """The county tax check says the bill was paid (stale) or never owed (refuted). A 'stale'
+    answer that only says the open bill is not late yet is neither."""
     return any(e.get("signal") == "tax_lien" and e.get("verdict") in ("stale", "refuted")
+               and not bill_not_late(e)
                for e in _verdicts(raw))
 
 
@@ -91,7 +94,7 @@ def _ledger_paid_timing(raw: dict, sale: date) -> Optional[str]:
     if not tax_ledger_paid(raw):
         return None
     for e in _verdicts(raw):
-        if e.get("signal") != "tax_lien" or e.get("verdict") not in ("stale", "refuted"):
+        if e.get("signal") != "tax_lien" or e.get("verdict") not in ("stale", "refuted") or bill_not_late(e):
             continue
         ev = e.get("evidence") if isinstance(e.get("evidence"), dict) else {}
         if ev.get("sold_at_tax_sale_years") or ev.get("sold_at_tax_sale_on"):

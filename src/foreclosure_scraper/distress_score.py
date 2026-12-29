@@ -75,6 +75,7 @@ from .signal_freshness import (
 from .valuation.grading import ARV_TRUST_BLOCKS_DERIVED, arv_trust, equity_pct_for_ranking
 from .lead_settings import value as setting
 from .state_law import SC_TAX_REDEMPTION_DAYS, SCORE_STALE_GRACE_DAYS
+from .verification.core import bill_not_late
 from .value_basis import (
     ARV, AS_IS, BOTH, distress_story, foreclosure_stage, no_lane, reader_basis, value_basis)
 from .verification.core import (block_suppressed, is_expired, qualifiers, records_of,
@@ -2382,8 +2383,11 @@ def two_year_tax_hold(li: Listing, today: Optional[date] = None) -> Optional[str
     from .verification.core import records_of
     checks = [r for r in records_of(raw) if r.get("signal") in ("tax_lien", "tax_sale")
               and r.get("verdict") in ("confirmed", "stale", "refuted")]
-    if any(r.get("verdict") in ("stale", "refuted") for r in checks):
+    ended = [r for r in checks if r.get("verdict") in ("stale", "refuted")]
+    if any(not bill_not_late(r) for r in ended):
         return "county_check_says_paid"                 # any such answer on the row, expired or not
+    if ended:
+        return "county_check_bill_not_late"             # nothing paid, nothing past due either
     confirmed = sorted((r for r in checks if r.get("verdict") == "confirmed"),
                        key=lambda r: str(r.get("checked_at") or ""))
     if any((r.get("evidence") or {}).get("owner_match") == "different" for r in confirmed):

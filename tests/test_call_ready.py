@@ -456,3 +456,18 @@ def test_every_unmet_code_has_words():
     assert used                        # the vocabulary is read from the module itself
     for code in ("tax_check_missing", "no_property_on_row", "decedent_tie_unproven", "dnc_registered"):
         assert code in CR.UNMET_WORDS
+
+
+def test_a_bill_that_is_not_late_yet_is_not_reported_paid():
+    """A 'stale' answer with reason not_yet_delinquent says nothing was paid."""
+    from foreclosure_scraper.sale_stage import tax_ledger_paid
+    from foreclosure_scraper.tax_binding import county_check_note
+    from foreclosure_scraper.verification.core import bill_not_late
+    late = {"signal": "tax_lien", "verdict": "stale", "evidence": {"reason": "not_yet_delinquent"}}
+    paid = {"signal": "tax_lien", "verdict": "stale", "evidence": {"reason": "paid_since_snapshot"}}
+    assert bill_not_late(late) and not bill_not_late(paid)
+    assert not tax_ledger_paid({"verification": [late]})
+    assert tax_ledger_paid({"verification": [paid]})
+    assert "paid" not in county_check_note(late)["detail"]
+    assert "paid" in county_check_note(paid)["detail"]
+    assert "not late" in CR.UNMET_WORDS["tax_bill_not_due"]
