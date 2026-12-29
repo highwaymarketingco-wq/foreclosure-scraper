@@ -208,6 +208,7 @@ its OWN signal, not noise -- see the 2026-11-10 note above _EXCLUDE below.
 from __future__ import annotations
 
 import asyncio
+import html
 import os
 import re
 from datetime import datetime
@@ -622,11 +623,11 @@ def _parse_owner_field(field: str) -> dict:
 
 def _heir_names(owner_fields: list[str]) -> list[dict]:
     """Every person named in the owner subfields, in roll order, split on ";" and at a C/O or %
-    line. The same name with the same role is listed once."""
+    line, HTML entities decoded first ("&amp;" holds a ";"). The same name with the same role is listed once."""
     out: list[dict] = []
     seen: set[tuple[str, str]] = set()
     for field in owner_fields:
-        for part in str(field or "").split(";"):
+        for part in html.unescape(str(field or "")).split(";"):
             part = _TAG_AMP_RE.sub(r"\1;", part)
             for chunk in part.split(";"):
                 for piece in _CARE_SPLIT_RE.split(chunk):

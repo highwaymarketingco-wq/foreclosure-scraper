@@ -133,3 +133,39 @@ def test_the_bills_real_value_is_read_not_its_total():
     page = ("<p>Real Value:</p><p>$84,000.00</p><p>Exempt Value:</p><p>$42,000.00</p>"
             "<p>Total Value:</p><p>$42,000.00</p>")
     assert A.bill_real_value(page) == 84000.0
+
+
+def test_html_entities_do_not_split_a_name():
+    got = _heir_names(["SAMPLE PAT &amp; LEE HEIRS"])
+    assert [h["name"] for h in got] == ["SAMPLE PAT & LEE"]
+
+
+def test_a_page_total_on_a_row_marks_nothing(tmp_path, monkeypatch):
+    """A tax page's "Value" is net of exemptions: no county read, no mark."""
+    import json
+    import sqlite3
+    row = {"market_value": 100000.0, "parcel_id": "1234567890", "state": "NC", "county": "Buncombe",
+           "raw": {"verification": [{"signal": "tax_lien", "evidence": {
+               "url": "https://tax.buncombenc.gov/parcel/details/1234567890",
+               "value_county": 40000.0}}]}}
+    db = tmp_path / "b.db"
+    con = sqlite3.connect(db)
+    con.execute("create table listings(id integer primary key, dedupe_key text, doc text)")
+    con.execute("insert into listings values(1,'k',?)", (json.dumps(row),))
+    con.commit()
+    monkeypatch.setattr(A, "_ro", lambda root: sqlite3.connect(db))
+    plan, counts = A.build(tmp_path, TODAY, ("value",), None, lambda hot: {})
+    assert not plan and not any(k.startswith("value: marked") for k in counts)
+
+
+def test_the_probate_verifier_reads_role_decedent_as_the_person_who_died():
+    from foreclosure_scraper.verification.verifiers import probate_heir_buncombe as ph
+    row = {"state": "NC", "county": "Buncombe", "listing_type": "estate_lead",
+           "raw": {"heir_estate": {"owner_of_record": "SAMPLE MORGAN", "heir_names": [
+               {"name": "PLACEHOLDER ADELL", "role": "other", "raw": "PLACEHOLDER ADELL"},
+               {"name": "SAMPLE MORGAN", "role": "decedent", "raw": "SAMPLE MORGAN"}]}}}
+    dec = ph.decedent_of(row)
+    assert (dec["field"], dec["raw"]) == ("heir_estate.heir_names", "SAMPLE MORGAN")
+    assert not ph.roll_only_without_death_word(row)
+    groups = [g for g, _p, _c in ph.named_parties(row, dec["persons"][0])]
+    assert groups == ["co_owner_named", "decedent_named"]

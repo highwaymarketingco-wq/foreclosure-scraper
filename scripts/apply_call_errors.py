@@ -3,8 +3,9 @@
 
   value      HOT Buncombe rows: the county page and its newest bill are read, and the bill's
              "Real Value" is written where it differs (the page's "Value" is the bill's Total,
-             net of exemptions, so it is never written by itself). Any other row where a county
-             figure disagrees: marked unverified (raw['value_check']). Never a parcel cache.
+             net of exemptions, so it is never written and never marks a row). Other HOT rows
+             where the county parcel layer disagrees: marked unverified (raw['value_check']).
+             Never a parcel cache.
   tax        heir/estate rows: the county check's past-due total and years where it answered
              (tax_binding.restore_verified_tax); otherwise labelled one bill, not verified
   road       "99999 SOME RD" leaves street_address and is kept as raw['situs_road_only']
@@ -47,7 +48,6 @@ from foreclosure_scraper.enrichment_tax_owed import (VERIFIED_SOURCE, heir_balan
                                                      tax_year_status)
 from foreclosure_scraper.models import Listing  # noqa: E402
 from foreclosure_scraper.scrapers.counties_nc.nc_heir_estate_parcels import _heir_names  # noqa: E402
-from foreclosure_scraper.verification.core import records_of  # noqa: E402
 from foreclosure_scraper.verification.verifiers.tax_lien_buncombe import pin_of  # noqa: E402
 
 PARTS = ("value", "tax", "road", "phone", "heir_names", "sale_date")
@@ -60,7 +60,7 @@ PHONE_KEYS = ("owner_phone", "sc_voter_xref", "owner_mailing", "heir_estate", "l
               "obituary", "obituary_match", "death_status", "heir_research", "probate", "estate",
               "also_seen_in", "sc_probate_net", "resolved_from_name", "lis_pendens_resolution")
 SALE_DATE_TYPE = "estate_lead"     # only an estate_lead row's sale_date can be the deed date
-PREFILTER = ("heir_estate", "ncsbe_voter", "sc_voter_xref", "99999", "sc_heir_estate", PAGE_HOST,
+PREFILTER = ("heir_estate", "ncsbe_voter", "sc_voter_xref", "99999", "sc_heir_estate",
              '"HOT"')
 
 
@@ -74,20 +74,6 @@ def _digits(s) -> str:
 
 def differs(board, county) -> bool:
     return bool(board and county) and abs(float(board) - float(county)) / float(county) > VALUE_TOLERANCE
-
-
-def page_value(row: dict) -> dict | None:
-    """The value the county's own tax page showed for THIS row's parcel, from a check on the row."""
-    for rec in records_of(row.get("raw") or {}):
-        ev = rec.get("evidence") or {}
-        url = str(ev.get("url") or "")
-        if rec.get("signal") != "tax_lien" or PAGE_HOST not in url or ev.get("followed_from_pin"):
-            continue
-        pin = url.rsplit("/", 1)[-1].upper()
-        if not (ev.get("value_county") and pin == pin_of(row)):
-            continue
-        return {"value": float(ev["value_county"]), "url": url, "checked_at": rec.get("checked_at")}
-    return None
 
 
 def equity_after(row: dict) -> dict | None:
@@ -311,10 +297,7 @@ def build(root: Path, today: date, parts, voter_index, county_values=None, deed_
         new = copy.deepcopy(old)
         why = []
         if "value" in parts:
-            c, pv = got.get(str(lid)), page_value(new)
-            if c is None and pv:
-                c = {**pv, "kind": "layer"}       # a page figure alone is net of exemptions
-            why.append(fix_value(new, c, today))
+            why.append(fix_value(new, got.get(str(lid)), today))
         if "tax" in parts:
             why.append(fix_tax(new, today))
         if "road" in parts:
