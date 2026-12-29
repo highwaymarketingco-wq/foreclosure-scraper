@@ -6,7 +6,9 @@ keys on rows that share a parcel, and docs/dashboard.js shows one of them per pa
 others listed under it:
 
   raw['parcel_group']      "ST|county|parcel[|unit:x]", only when 2+ published rows carry it
-  raw['parcel_tax_lines']  [{"year", "amount" or None, "source"}] this row's own unpaid years
+  raw['parcel_tax_lines']  [{"year", "amount" or None, "source"}] this row's own unpaid years;
+                           "current": True marks a Wildfire live amount_due, which the
+                           dashboard shows over another row's older figure for that year
 
 A parcel id is not trusted as a grouping key when placeholder_twins.parcel_key() rejects it
 (short, repeated character, document-number pattern), when a geocoder fallback point attached
@@ -18,6 +20,7 @@ from __future__ import annotations
 from typing import Any, Iterable, Optional
 
 # placeholder_twins imports web_artifact, which imports this module: import it on first use
+from .enrichment_tax_owed import ptscloud_levy_year
 from .models import _UNIT_RE
 from .tax_ingest_guard import unpaid_years
 
@@ -78,16 +81,29 @@ def _year(v: Any) -> Optional[int]:
     return y if 1980 <= y <= 2100 else None
 
 
-def _bill_amounts(raw: dict) -> dict[int, float]:
+#: the county's live bill roll: what is due today
+_WILDFIRE_BLOCKS = ("rutherford_wildfire", "avalon_wildfire")
+#: (block, list key, year of a bill, amount key, drop a repeated bill). Union's list carries no
+#: bill number, so two equal entries are two bills and both count.
+_BILL_BLOCKS = (
+    *((b, "years_detail", "year", "amount_due", True) for b in _WILDFIRE_BLOCKS),
+    ("nc_its_public_tax", "bills", "year", "balance", True),
+    ("nc_columbus_tax", "by_year", "tax_year", "amount_due", True),
+    ("greenville_tax_history", "bills", "year", "owed", True),
+    ("greenwood_corebtpay_delinquent_tax", "bills", "year", "amount", True),
+    ("union_delinquent_tax", "by_year", "tax_year", "total_due", False),
+    ("nc_ptscloud_delinquent_tax", "by_year", ptscloud_levy_year, "total_due", True),
+)
+
+
+def _bill_amounts(raw: dict, only: Optional[tuple] = None) -> dict[int, float]:
     """Per-year balances from the blocks that list them bill by bill. The first block that
-    speaks for a year wins (two reads of one bill are never added together)."""
+    speaks for a year wins (two reads of one bill are never added together), Wildfire first.
+    `only` limits the read to those blocks."""
     out: dict[int, float] = {}
-    for block, rows_key, year_key, amount_key in (
-        ("nc_its_public_tax", "bills", "year", "balance"),
-        ("nc_columbus_tax", "by_year", "tax_year", "amount_due"),
-        ("greenville_tax_history", "bills", "year", "owed"),
-        ("greenwood_corebtpay_delinquent_tax", "bills", "year", "amount"),
-    ):
+    for block, rows_key, year_key, amount_key, dedupe in _BILL_BLOCKS:
+        if only is not None and block not in only:
+            continue
         blk = raw.get(block)
         if not isinstance(blk, dict) or not isinstance(blk.get(rows_key), list):
             continue
@@ -96,11 +112,12 @@ def _bill_amounts(raw: dict) -> dict[int, float]:
         for bill in blk[rows_key]:
             if not isinstance(bill, dict) or str(bill.get("status") or "").lower() == "paid":
                 continue
-            y, amt = _year(bill.get(year_key)), _money(bill.get(amount_key))
+            y = _year(year_key(bill) if callable(year_key) else bill.get(year_key))
+            amt = _money(bill.get(amount_key))
             # the Greenwood roll repeats one bill many times
             ident = (y, amt, bill.get("account") or bill.get("receipt") or bill.get("bill")
                      or bill.get("bill_number"))
-            if y is None or amt is None or ident in seen:
+            if y is None or amt is None or (dedupe and ident in seen):
                 continue
             seen.add(ident)
             sums[y] = round(sums.get(y, 0.0) + amt, 2)
@@ -119,6 +136,7 @@ def tax_lines(rec: dict) -> list[dict]:
     if not years:
         return []
     amounts = _bill_amounts(raw)
+    current = _bill_amounts(raw, only=_WILDFIRE_BLOCKS)
     owed = raw.get("tax_owed")
     # a single-year balance only: a multi-year total is not one year's line
     if len(years) == 1 and isinstance(owed, dict) and _year(owed.get("year")) == years[0]:
@@ -126,7 +144,8 @@ def tax_lines(rec: dict) -> list[dict]:
         if amt is not None:
             amounts.setdefault(years[0], amt)
     source = str(rec.get("source") or "")
-    return [{"year": y, "amount": amounts.get(y), "source": source} for y in years]
+    return [{"year": y, "amount": amounts.get(y), "source": source,
+             **({"current": True} if y in current else {})} for y in years]
 
 
 def stamp(rec: dict, groupable: frozenset) -> None:

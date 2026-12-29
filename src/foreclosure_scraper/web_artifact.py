@@ -3919,6 +3919,17 @@ def _slim_kw_vacant(rec: dict):
     return None
 
 
+def _slim_contact(raw: dict) -> dict:
+    """A stub's raw, with each block cut to its _SLIM_RAW sub-keys where it has them."""
+    out = {}
+    for k, v in raw.items():
+        subs = _SLIM_RAW.get(k)
+        if isinstance(subs, tuple) and isinstance(v, dict):
+            v = {s: v[s] for s in subs if s in v}
+        out[k] = v
+    return out
+
+
 def _bulk_noise_stub(rec: dict) -> dict:
     """The lighter-than-slim projection for a bulk-noise row (_is_bulk_noise_row):
     _BULK_NOISE_STUB_FIELDS only, `raw` omitted entirely. Still exactly one
@@ -3927,10 +3938,13 @@ def _bulk_noise_stub(rec: dict) -> dict:
     kwv = _slim_kw_vacant(rec)
     if kwv is not None:
         out["kw_vacant"] = kwv
-    # the one thing a stub keeps from raw: without it the lead view shows the parcel twice
+    # all a stub keeps from raw: the parcel group (without it the lead view shows the parcel
+    # twice) and, on a grouped row, the contact the shown row may need from it
     raw = rec.get("raw")
     if isinstance(raw, dict) and raw.get(parcel_view.GROUP_KEY):
-        out["raw"] = {k: raw[k] for k in (parcel_view.GROUP_KEY, parcel_view.LINES_KEY) if k in raw}
+        keep = (parcel_view.GROUP_KEY, parcel_view.LINES_KEY, "owner_phone", "owner_mailing",
+                "skip_trace")
+        out["raw"] = _slim_contact({k: raw[k] for k in keep if k in raw})
     return out
 
 

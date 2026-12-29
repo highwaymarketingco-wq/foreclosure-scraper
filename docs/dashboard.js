@@ -2984,9 +2984,57 @@ function foldParcels() {
   filtered = onePerParcel(filtered);
   return before - filtered.length;
 }
+// A phone, mailing address or coming sale date the shown row lacks and another row
+// on the parcel has. Read-only: the rows themselves are not changed.
+function parcelCarry(l, members, nowMs) {
+  const out = {};
+  if (members.length < 2) return out;
+  const raw = (x) => x.raw || {};
+  const digits = (p) => String(p || "").replace(/\D/g, "").slice(-10);
+  const blocked = new Set();
+  for (const x of members) {
+    const op = raw(x).owner_phone;
+    if (op && op.phone && ownerPhoneBlock(op)) blocked.add(digits(op.phone));
+  }
+  const phoneOf = (x) => {
+    const op = raw(x).owner_phone;
+    if (op && op.phone && !ownerPhoneBlock(op)) {
+      return { value: op.phone, source: x.source || "", via: op.source || "", needs_dnc: !!op.needs_dnc_scrub };
+    }
+    const st = (raw(x).skip_trace || {}).phone;
+    return st ? { value: st, source: x.source || "", via: "skip_trace", needs_dnc: false } : null;
+  };
+  const mailingOf = (x) => {
+    const om = raw(x).owner_mailing || {};
+    return om.mailing ? { value: om.mailing, state: om.mail_state || "", source: x.source || "" } : null;
+  };
+  const saleOf = (x) => {
+    const c = saleClock(x, nowMs);
+    if (!c.has || c.passed || /withdrawn|cancel/i.test(x.auction_status || "")) return null;
+    return { value: x.sale_date, days: c.days, source: x.source || "" };
+  };
+  const others = members.filter((x) => x !== l).sort((a, b) => _parcelStrength(b) - _parcelStrength(a));
+  if (!phoneOf(l)) {
+    const p = others.map(phoneOf).find((c) => c && !blocked.has(digits(c.value)));
+    if (p) out.phone = p;
+  }
+  if (!mailingOf(l)) {
+    const m = others.map(mailingOf).find(Boolean);
+    if (m) out.mailing = m;
+  }
+  if (!saleOf(l)) {
+    const s = others.map(saleOf).filter(Boolean).sort((a, b) => a.days - b.days)[0];
+    if (s) out.sale = s;
+  }
+  return out;
+}
 function parcelChip(l) {
-  const n = parcelMembers(l).length;
-  return n > 1 ? ` <span class="distress-chip" title="${_attr(n + " board rows share this parcel. Open the lead to see them.")}">+${n - 1} same parcel</span>` : "";
+  const members = parcelMembers(l);
+  const n = members.length;
+  if (n < 2) return "";
+  const c = parcelCarry(l, members, Date.now());
+  const has = [c.phone && "phone", c.mailing && "mailing", c.sale && `sale ${fmtDate(c.sale.value)}`].filter(Boolean);
+  return ` <span class="distress-chip" title="${_attr(n + " board rows share this parcel. Open the lead to see them.")}">+${n - 1} same parcel${has.length ? " · " + _txt(has.join(", ")) : ""}</span>`;
 }
 // The parcel's unpaid years across its rows, each with the source that states it.
 function parcelTaxLines(l) {
@@ -2996,7 +3044,16 @@ function parcelTaxLines(l) {
       seen.set(`${t.year}|${t.amount}|${t.source}`, t);
     }
   }
-  return [...seen.values()].sort((a, b) => a.year - b.year || String(a.source).localeCompare(String(b.source)));
+  // Where rows differ on a year, the live roll's amount due is shown, not an
+  // older report figure.
+  const live = new Map();
+  for (const t of seen.values()) {
+    if (!t.current || !t.amount) continue;
+    if (!live.has(t.year)) live.set(t.year, new Set());
+    live.get(t.year).add(t.amount);
+  }
+  return [...seen.values()]
+    .filter((t) => t.current || !t.amount || !live.has(t.year) || live.get(t.year).has(t.amount)).sort((a, b) => a.year - b.year || String(a.source).localeCompare(String(b.source)));
 }
 function renderParcelRows(l) {
   const members = parcelMembers(l);
@@ -3009,9 +3066,16 @@ function renderParcelRows(l) {
     const here = x === l || (x.source === l.source && x.source_url === l.source_url && x.case_number === l.case_number);
     return `<div>${_txt(what)}${tier && tier !== "COLD" ? " · " + _txt(tier) : ""}${here ? " (shown)" : ` <button type="button" data-parcel-row="${i}">open</button>`}</div>`;
   }).join("");
+  const c = parcelCarry(l, members, Date.now());
+  const from = (label, v, text) => v
+    ? `<div class="lbl">${label}</div><div class="val">${_txt(text)} <span class="owner-src">(from ${_txt(v.source)})</span></div>` : "";
+  const carried =
+    from("Phone, other row", c.phone, c.phone && c.phone.value + (c.phone.needs_dnc ? " (Do Not Call list not checked yet)" : ""))
+    + from("Mailing, other row", c.mailing, c.mailing && c.mailing.value)
+    + from("Sale date, other row", c.sale, c.sale && fmtDate(c.sale.value));
   const grid = $("d-grid");
   grid.insertAdjacentHTML("beforeend",
-    `<div class="lbl">Rows on this parcel</div><div class="val">${others}</div>`
+    carried + `<div class="lbl">Rows on this parcel</div><div class="val">${others}</div>`
     + (lines ? `<div class="lbl">Unpaid tax years</div><div class="val">${lines}</div>` : ""));
   grid.querySelectorAll("button[data-parcel-row]").forEach((b) => {
     b.addEventListener("click", () => openDetail(members[parseInt(b.dataset.parcelRow, 10)]));
@@ -6785,6 +6849,7 @@ function exportCsv() {
     "call_lane", "call_tier", "call_rank", "call_reason", "call_unmet", "call_checked_on",
   ];
   const rows = [cols.join(",")];
+  const onePer = ($("filter-parcel") || {}).value !== "all";
   filtered.forEach((l) => {
     const g = getGrade(l) || {};
     const c = getCalc(l) || {};
@@ -6857,6 +6922,16 @@ function exportCsv() {
       case_number: l.case_number, plaintiff: l.plaintiff, defendant: l.defendant,
       trustee: l.trustee, source: l.source, source_url: l.source_url,
     };
+    // Folded rows are not exported: what only they hold goes on the shown row.
+    const carry = onePer ? parcelCarry(l, parcelMembers(l), Date.now()) : {};
+    if (carry.phone) {
+      row.owner_phone = carry.phone.value;
+      row.phone_source = `${carry.phone.via} (other row on parcel: ${carry.phone.source})`;
+      row.phone_needs_dnc = carry.phone.needs_dnc ? "yes" : "";
+      row.phone_block_reason = "";
+    }
+    if (carry.mailing) { row.owner_mailing = carry.mailing.value; row.mail_state = carry.mailing.state; }
+    if (carry.sale) { row.sale_date = carry.sale.value; row.days_to_auction = carry.sale.days; }
     // Leading "\n" rather than a trailing one so the concatenation of `rows` is
     // byte-for-byte what rows.join("\n") produced — the join materialised a
     // second ~19 MB string next to the first, and the Blob copied a third.
