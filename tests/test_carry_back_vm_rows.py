@@ -141,7 +141,7 @@ def test_card_values_go_only_to_the_matching_empty_row(tmp_path, monkeypatch):
     got = _docs(board)
     assert got[0]["market_value"] == 90000.0
     assert got[0]["raw"]["qpublic_card_value"]["matched_on"] == "county+street_address"
-    assert [d.get("market_value") for d in got[1:]] == [5.0, None, None]
+    assert [d.get("market_value") for d in got[1:]] == [50000.0, None, None]
     with pytest.raises(FileExistsError):
         T.apply_values(patches, board, undo)
 
