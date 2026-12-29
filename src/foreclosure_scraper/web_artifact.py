@@ -2755,6 +2755,7 @@ RAW_KEEP = {
     "gis_attrs_full": "*",            # full GIS attribute snapshot
     "foreclosure_judgment_entered": "*",  # Charleston/SC Public Index: foreclosure judgment entered, Master-in-Equity sale likely ahead
     "situs_address_source": "*",      # situs address provenance
+    "location_fill": "*",             # scripts/location_fill.py: what was filled from where, or why still unknown
     "address_not_property": "*",      # {address, reason, notices}: a court/office address taken from the notice text, removed (enrichment_address_final)
     # enrichment_prior_correction (HANDOFF item 71): audit records of carried data corrected in a run.
     "parcel_withdrawn_fallback_point": "*",  # {parcel_id, reason, point, cleared, raw_removed}: a parcel resolved at a geocoder fallback point, withdrawn
