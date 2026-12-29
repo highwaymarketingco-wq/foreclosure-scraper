@@ -1,10 +1,11 @@
 """SC tax-sale dates and results from county-published lists (item R8). Pure parsers: no I/O.
 
-Sources (docs/handoff/sc_tax_sale_results_sources.md, fetched by
+Sources (docs/handoff/sc_county_sale_readers.md, fetched by
 scripts/apply_sc_county_sale_results.py):
 
   Pickens     "Tax Sale Results" PDFs 2024-2026 (parcel; PBO = taken off, BF = bid off to the
-              Forfeited Land Commission; the sale date is in the header when the county prints it)
+              Forfeited Land Commission; FORFEIT or a "$ -" price = not sold; the sale date is in
+              the header when the county prints it)
   Georgetown  "Properties Sold at Tax Sale" PDFs 2024, 2025; the 2026 pre-sale list; the FLC list
   Beaufort    Treasurer redemption lists 2025 and 2026 (xlsx: redemption date / status per PIN)
 
@@ -12,8 +13,10 @@ York and Spartanburg county sites refused (HTTP 403) on 2026-12-29 and are left 
 page states the sale date but links no parcel list. Their per-bill "sold" status already reaches
 the board through the tax verifiers.
 
-One entry per parcel per sale: {outcome, sale_year, sale_date?, redeem_by?, redeemed_on?, url}.
-outcome: sold | flc | redeemed | void | pulled | listed. A date the county does not print is
+One entry per parcel per sale: {outcome, sale_year, sale_date?, redeem_by?, redeemed_on?,
+redemptions_reported?, url}. outcome: sold | flc | redeemed | void | pulled | not_sold | listed.
+redemptions_reported is set only for a list that says whether a sold parcel was redeemed
+(Beaufort); without it a sold or flc entry never supports "redemption over". A date the county does not print is
 left out, never derived. No owner names are read into an entry.
 """
 from __future__ import annotations
@@ -29,6 +32,8 @@ RAW_KEY = "sc_county_sale"
 RESULT_OUTCOMES = ("sold", "flc", "redeemed", "void")
 
 _PICKENS_PARCEL = re.compile(r"\b\d{4}-\d{2}-\d{2}-\d{4}\b")
+_PICKENS_FORFEIT = re.compile(r"\bFORF(?:EI|IE)T", re.I)
+_PICKENS_NO_PRICE = re.compile(r"[^$]*\$\s*-")           # the first money column is "$ -"
 _PICKENS_SALE = re.compile(r"\b(\d{1,2})-(\d{1,2})-(20\d\d)\s+TAX SALE", re.I)
 _GT_TMS = re.compile(r"(?<![\w-])\d{2}-\d{4}[A-Z]?-\d{3}-?\d{2}-?\d{2}(?:\.\d{3})?(?![\w-])")
 _GT_SOLD_HDR = re.compile(r"SOLD AT TAX SALE\s+(\d{1,2})/(\d{1,2})/(20\d\d)", re.I)
@@ -57,7 +62,15 @@ def parse_pickens(text: str, year: int, url: str) -> list[tuple[str, dict]]:
             continue
         head = line[: p.start()].split()
         code = head[0].upper() if head else ""
-        outcome = "pulled" if code in ("PBO", "PB0") else "flc" if code == "BF" else "sold"
+        tail = line[p.end():]
+        if code in ("PBO", "PB0"):
+            outcome = "pulled"
+        elif code == "BF":
+            outcome = "flc"
+        elif _PICKENS_FORFEIT.search(tail) or _PICKENS_NO_PRICE.match(tail):
+            outcome = "not_sold"
+        else:
+            outcome = "sold"
         out.append((parcel_key(p.group(0)),
                     entry(outcome, year, url, sale_date=sale if outcome != "pulled" else None)))
     return out
@@ -147,15 +160,17 @@ def parse_beaufort(rows: Iterable[dict], sale_year: int, url: str, *,
     for key, (outcome, when, parent) in seen.items():
         if outcome == "sold" and parent in seen:
             outcome, when = seen[parent][0], seen[parent][1]
-        out.append((key, entry(outcome, sale_year, url, sale_date=sale_date,
-                               redeem_by=redeem_by, redeemed_on=when)))
+        e = entry(outcome, sale_year, url, sale_date=sale_date, redeem_by=redeem_by,
+                  redeemed_on=when)
+        e["redemptions_reported"] = True
+        out.append((key, e))
     return out
 
 
 def merge(records: Iterable[tuple[str, dict]]) -> dict[str, list[dict]]:
     """{parcel: entries, oldest sale first}. One entry per sale year; within a year a result
     beats a listing, and an FLC listing does not erase the county's sold/redeemed answer."""
-    rank = {"listed": 0, "flc": 1, "pulled": 2, "sold": 2, "redeemed": 3, "void": 3}
+    rank = {"listed": 0, "flc": 1, "pulled": 2, "not_sold": 2, "sold": 2, "redeemed": 3, "void": 3}
     by: dict[str, dict[int, dict]] = {}
     for key, e in records:
         if len(key) < 10:

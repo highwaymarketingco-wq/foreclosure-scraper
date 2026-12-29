@@ -61,7 +61,8 @@ def test_stage_and_sold_status_from_county_lists():
     sold25 = R.entry("sold", 2025, "u", sale_date=date(2025, 11, 3))
     blk, _ = S.stage_block(_row([sold25]), TODAY)
     assert blk["stage"] == "past_redemption_unknown_sale_result" and blk["sale_date"] == "2025-11-03"
-    assert S.sc_tax_sale_status([(_row([sold25])["raw"], None)], TODAY)["status"] == "over"
+    st = S.sc_tax_sale_status([(_row([sold25])["raw"], None)], TODAY)
+    assert st["status"] == "date_unknown" and st["why"] == "redemptions_not_reported"
 
     listed = R.entry("listed", 2026, "u", sale_date=date(2026, 12, 7))
     assert S.stage_block(_row([listed]), TODAY)[0]["stage"] == "on_sale_list_result_unknown"
@@ -79,6 +80,34 @@ def test_stage_and_sold_status_from_county_lists():
     assert S.stage_block(_row([pulled]), TODAY)[0] is None
     undated = R.entry("sold", 2024, "u")
     assert S.stage_block(_row([undated]), TODAY)[0]["stage"] == "sold_date_unknown"
+
+
+def test_pickens_forfeit_and_dash_price_are_not_sold():
+    text = ("10-13-2024 TAX SALE\n"
+            "196 00326 4175-01-17-5628 A B FORFEIT $ - $ -\n"
+            "197 00327 4175-01-17-5629 A B FORFIET $ - $ -\n"
+            "198 00328 4175-01-17-5630 A B $ - $ 10.00\n"
+            "199 00329 4175-01-17-5631 A B $ 9 ,000.00 $ - $ 1.00\n")
+    got = [e for _, e in R.parse_pickens(text, 2024, "u")]
+    assert [e["outcome"] for e in got] == ["not_sold"] * 3 + ["sold"]
+    row = _row(got[:1])
+    assert S.sc_tax_sale_status([(row["raw"], None)], TODAY) is None
+    assert S.county_sale_stage(row["raw"], TODAY, set()) is None
+
+
+def test_over_needs_a_list_that_reports_redemptions():
+    def status(e):
+        return S.sc_tax_sale_status([(_row([e])["raw"], None)], TODAY)["status"]
+
+    for outcome in ("sold", "flc"):
+        assert status(R.entry(outcome, 2024, "u", sale_date=date(2024, 10, 7))) == "date_unknown"
+        assert status(R.entry(outcome, 2026, "u", sale_date=date(2026, 10, 13))) == "redeemable"
+    reported = R.entry("sold", 2024, "u", sale_date=date(2024, 10, 7))
+    reported["redemptions_reported"] = True
+    assert status(reported) == "over"
+    rows = [{"PIN": "R100 000 000 0004 0000", "RedemptionDate": ""}]
+    [(_, e)] = R.parse_beaufort(rows, 2025, "u", sale_date=None, redeem_by=date(2026, 10, 7))
+    assert e["redemptions_reported"] is True
 
 
 def test_block_is_not_published():

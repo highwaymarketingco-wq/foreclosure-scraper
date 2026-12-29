@@ -226,6 +226,8 @@ def county_sale_stage(raw: dict, today: date, years) -> Optional[tuple[Optional[
     outcome, sale, redeem_by = e.get("outcome"), _day(e.get("sale_date")), _day(e.get("redeem_by"))
     if outcome == "pulled":
         return None, "county results: taken off the list before the sale"
+    if outcome == "not_sold":
+        return None     # offered but not sold: staged from the row's own bill, like any other row
     deadline = redeem_by or (sale + relativedelta(months=REDEMPTION_MONTHS) if sale else None)
     if outcome == "listed":
         if not sale:
@@ -376,9 +378,13 @@ def sc_tax_sale_status(rows, today: date) -> Optional[dict]:
     account): those only say that something sold. 'over' is further blocked by any billing for a
     levy year at or after the sale's year, or by sales in several different years.
 
+    A sold or Forfeited Land Commission entry from a county list that does not report redemptions
+    (no redemptions_reported) never makes 'over' by itself: past its 12 months it is
+    'date_unknown'.
+
     Pickens' results rows carry no sale date (their deadline is an assumed 31 Dec), so on their
     own they are 'date_unknown'."""
-    sold = redeemed = bare = False
+    sold = redeemed = bare = unreported = False
     days: list[date] = []
     levy: set[int] = set()
     year_only: set[int] = set()
@@ -459,11 +465,17 @@ def sc_tax_sale_status(rows, today: date) -> Optional[dict]:
             else:
                 sold = True
                 d, _ = _sale_day(e.get("sale_date"))
-                if d:
+                if not d:
+                    bare = True
+                elif (e.get("redemptions_reported")
+                      or d + relativedelta(months=REDEMPTION_MONTHS) >= today):
                     days.append(d)
                     levy.add(d.year - 1)
                 else:
-                    bare = True
+                    # the list cannot say whether it was redeemed: it dates no "over", but a
+                    # later sale still puts another record's "over" in doubt
+                    unreported = True
+                    listed.append(d)
         pk = raw.get("pickens_tax_sale")
         if isinstance(pk, dict):
             if pk.get("disposition") == "redeemed_or_pulled":
@@ -490,7 +502,8 @@ def sc_tax_sale_status(rows, today: date) -> Optional[dict]:
         return out("redeemed")
     days = [d for d in days if d <= today]
     if not days:
-        return out("date_unknown", why="no_own_sale_date")
+        return out("date_unknown",
+                   why="redemptions_not_reported" if unreported else "no_own_sale_date")
     last = max(days)
     if last + relativedelta(months=REDEMPTION_MONTHS) >= today:
         return out("redeemable", last)
