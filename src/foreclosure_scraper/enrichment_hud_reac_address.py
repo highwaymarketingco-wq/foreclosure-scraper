@@ -17,7 +17,8 @@ live-verified 2026-06 it resolves ~82% of our REAC leads (e.g. A.R.P. MANOR ->
 
 Once a real address + lat/lng land here, the downstream GIS chain (parcel_from_geo
 -> gis_attrs) + comps + Vision all fire on the lead like any other. Free, public,
-no auth. Gate off with FORECLOSURE_HUD_REAC_ADDR=0.
+no auth. OFF by default since 2026-12-28 (HUD is a permanently excluded source);
+FORECLOSURE_HUD_REAC_ADDR=1 turns it on.
 """
 from __future__ import annotations
 
@@ -99,7 +100,7 @@ async def _build_index() -> dict[str, dict]:
 
 async def enrich_hud_reac_address(listings: Iterable[Listing]) -> dict:
     """Fill street_address + lat/lng on HUD REAC leads via the REMS-id join."""
-    if os.environ.get("FORECLOSURE_HUD_REAC_ADDR", "1") == "0":
+    if os.environ.get("FORECLOSURE_HUD_REAC_ADDR", "0") != "1":
         return {"matched": 0, "skipped": "disabled"}
 
     targets = [

@@ -86,3 +86,11 @@ def test_disabled_via_env(monkeypatch):
     li = _reac_lead("A.R.P. MANOR", "800012450")
     stats = asyncio.run(mod.enrich_hud_reac_address([li]))
     assert stats["matched"] == 0
+
+import pytest
+
+
+@pytest.fixture(autouse=True)
+def _step_on(monkeypatch):
+    """The step is off by default since 2026-12-28; these tests exercise it switched on."""
+    monkeypatch.setenv("FORECLOSURE_HUD_REAC_ADDR", "1")
