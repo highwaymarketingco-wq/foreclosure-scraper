@@ -18,6 +18,8 @@ Dry run by default. --apply writes by row id under the board lock, with an undo 
 The one-year part applies only to sources in distress_score.YEAR_ENUMERATING_SOURCES.
 
   scripts/tax_label_sync.py [--per-source-out FILE] [--sample-out FILE --sample 20]
+  scripts/tax_label_sync.py --careful --plan-out data/plans/FILE.jsonl
+  scripts/tax_label_sync.py --undo data/undo/FILE.jsonl [--apply]
   scripts/tax_label_sync.py --apply [--only not_due|one_year] [--min-free-gb 6] [--stop-at-minute 55]
 """
 from __future__ import annotations
@@ -25,6 +27,7 @@ from __future__ import annotations
 import argparse
 import json
 import random
+import re
 import shutil
 import sys
 import time
@@ -56,6 +59,89 @@ def restore_blocked(cur: str, want: str, was: str, standing_kind: str) -> bool:
             and standing_kind not in ("2_to_4_years", "5_plus_years"))
 
 
+#: signals on a row that take it out of the year rule (docs/DPA_LEAD_RULES.md 1.2)
+SCOPE_SIGNALS = frozenset({"estate_lead", "probate_deed", "probate", "obituary", "life_estate", "sos_dissolution",
+                           "lis_pendens", "foreclosure_sale", "sheriff_sale", "auction", "hoa_sale"})
+#: a single unpaid year this many years back or older is not moved: the owner has not ruled on it
+OLD_YEARS = 3
+
+
+def scope_guard_reason(li) -> str:
+    """Why a row is outside the plain-tax-balance year rule, or ''."""
+    raw = li.raw if isinstance(li.raw, dict) else {}
+    if li.sale_date:
+        return "a sale date"
+    for key in ("foreclosure_stage", "heir_estate", "probate", "sos_dissolution"):
+        if raw.get(key):
+            return key
+    heir = raw.get("heir_research")
+    if isinstance(heir, dict) and str(heir.get("death_status") or "") not in ("", "unproven"):
+        return "death on record"
+    stack = raw.get("distress_stack")
+    hit = SCOPE_SIGNALS & {str(x) for x in (stack.get("signals") or [])} if isinstance(stack, dict) else set()
+    if hit:
+        return sorted(hit)[0]
+    events = raw.get("life_events")
+    if events and re.search(r"deceas|death|died|estate|probate|heir", json.dumps(events, default=str), re.I):
+        return "death in life_events"
+    return ""
+
+
+def newest_unpaid_year(li):
+    """The newest unpaid levy year the row or its county check names, or None."""
+    years = set(guard.unpaid_years(li) or [])
+    owed = (li.raw or {}).get("tax_owed")
+    if isinstance(owed, dict) and isinstance(owed.get("delinquent_years"), list):
+        years |= {int(y) for y in owed["delinquent_years"] if str(y).isdigit()}
+    for rec in (li.raw or {}).get("verification") or []:
+        if isinstance(rec, dict) and rec.get("signal") == "tax_lien" and rec.get("verdict") == "confirmed":
+            by_year = (rec.get("evidence") or {}).get("delinquent_by_year")
+            if isinstance(by_year, dict):
+                years |= {int(y) for y in by_year if str(y).isdigit()}
+    return max(years) if years else None
+
+
+def careful_hold(li, cur: str, want: str, was: str, standing_kind: str, today: date) -> str:
+    """--careful: why this type change is left for a person, or ''."""
+    if want in guard.LABEL_TYPES and cur not in guard.LABEL_TYPES:
+        reason = scope_guard_reason(li)
+        if reason:
+            return f"relabel held: {reason}"
+        year = newest_unpaid_year(li)
+        if want == "tax_one_year_late" and year is not None and year <= today.year - OLD_YEARS:
+            return "relabel held: its one unpaid year is old (owner has not ruled)"
+    if cur in guard.LABEL_TYPES and want == was and standing_kind not in ("2_to_4_years", "5_plus_years"):
+        sc_confirmed = str(li.state or "").upper() == "SC" and {
+            r.get("verdict") for r in (li.raw or {}).get("verification") or []
+            if isinstance(r, dict) and r.get("signal") == "tax_lien"} == {"confirmed"}
+        if not sc_confirmed:
+            return f"restore held: no 2+ year record on the row ({standing_kind})"
+    return ""
+
+
+def undo(path: Path, apply: bool, batch: int = 2000) -> int:
+    """Put back the listing_type and tax_label an earlier --apply changed."""
+    rows = [json.loads(x) for x in path.read_text().splitlines() if x.strip()]
+    first = {}
+    for r in rows:
+        first.setdefault(str(r["id"]), r)
+    print(f"undo file: {len(first):,} rows")
+    if not apply:
+        print("DRY RUN: nothing written.")
+        return 0
+    items, done = list(first.values()), 0
+    for i in range(0, len(items), batch):
+        patches = {r["id"]: {"_expect_key": r["key"], "listing_type": r["listing_type"],
+                             "raw": {guard.MARK: r["tax_label"] if r["tax_label"] is not None
+                                     else board_db.DELETE_RAW_FIELD}}
+                   for r in items[i:i + batch]}
+        with board_lock(REPO, owner="tax_label_sync", wait=1800, poll=10):
+            res = patch_rows_by_id(patches, {"tax_label_sync_undo": f"{len(patches)} ids"}, docs_dir=REPO / "docs")
+        done += int(res.get("applied") or 0)
+    print(f"RESTORED: {done:,} rows.")
+    return 0
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--apply", action="store_true")
@@ -70,7 +156,13 @@ def main(argv=None) -> int:
     ap.add_argument("--batch", type=int, default=2000)
     ap.add_argument("--min-free-gb", type=float, default=0.0)
     ap.add_argument("--stop-at-minute", type=int, default=-1)
+    ap.add_argument("--careful", action="store_true",
+                    help="hold rows outside the year rule's scope, single old years, and restores without 2+ years")
+    ap.add_argument("--plan-out", default="", help="write the planned changes (ids and types, no personal data)")
+    ap.add_argument("--undo", default="", help="an undo file from an earlier --apply; with --apply puts it back")
     args = ap.parse_args(argv)
+    if args.undo:
+        return undo(Path(args.undo), args.apply, args.batch)
     today = date.fromisoformat(args.as_of) if args.as_of else date.today()
     # a dry run cannot write (no schema statement); --apply writes through patch_rows_by_id
     conn = board_db.connect() if args.apply else board_db.connect_ro(board_db.db_path())
@@ -115,6 +207,11 @@ def main(argv=None) -> int:
             continue
         if want == cur:
             continue
+        if args.careful:
+            why = careful_hold(li, cur, want, was, standing[0], today)
+            if why:
+                c[why] += 1
+                continue
         if args.only and want in guard.LABEL_TYPES and want != ONLY[args.only]:
             c[f"would become {want}: not in this run (--only {args.only})"] += 1
             continue
@@ -162,6 +259,10 @@ def main(argv=None) -> int:
         Path(args.per_source_out).write_text(json.dumps({s_: dict(cc) for s_, cc in per_source.items()}, indent=1))
     if args.sample_out:
         Path(args.sample_out).write_text(json.dumps(samples, indent=1, default=str))
+    if args.plan_out:
+        Path(args.plan_out).parent.mkdir(parents=True, exist_ok=True)
+        Path(args.plan_out).write_text("".join(
+            json.dumps({"id": lid, "from": cur, "to": want}) + "\n" for lid, _k, want, _m, cur, _o in plan))
     if not args.apply:
         print("DRY RUN: nothing written.")
         return 0
