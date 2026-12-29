@@ -3323,6 +3323,11 @@ def score_board(listings: list[Listing], previous_path: Optional[Path] = None,
         counts["tier_floor_tax_two_year"] += ds.get("tier_floor") == "tax_two_year"
         counts["tier_floor_estate_absentee"] += ds.get("tier_floor") == "estate_absentee"
         counts[TAX_SALE_NO_AMOUNT] += bool(ds.get(TAX_SALE_NO_AMOUNT))
+    # R11, behind LANE_SCORES=1: two lane scores beside the stack. A county's percentile needs
+    # the whole board, so a subset call (suspicious_keys given: late rows, batches) is skipped.
+    from . import lane_scores            # lazy: lane_scores imports this module
+    if lane_scores.enabled() and suspicious_keys is None:
+        counts["lane_scores_rows"] = lane_scores.attach(listings, today, suspicious_keys=suspicious)
     LAST_STATS.update(counts)
     LAST_STATS["tiers"] = dict(hist)
     log.info("distress_score.done", **hist, **counts)
