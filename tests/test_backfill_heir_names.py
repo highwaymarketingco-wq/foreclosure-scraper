@@ -42,7 +42,7 @@ def test_derive_heir_names_matches_live_buncombe_shape():
     """Live-captured board shape (Buncombe, 2026-10-04): a single-heir row's
     already-published owner_of_record, with no second subfield."""
     out = B.derive_heir_names("ALICE METCALF HEIRS")
-    assert out == [{"raw": "ALICE METCALF HEIRS", "name": "ALICE METCALF", "role": "heir"}]
+    assert out == [{"raw": "ALICE METCALF HEIRS", "name": "ALICE METCALF", "role": "decedent"}]
 
 
 def test_derive_heir_names_splits_multi_heir_join_and_matches_scraper_output():
@@ -59,7 +59,7 @@ def test_derive_heir_names_splits_multi_heir_join_and_matches_scraper_output():
 def test_derive_heir_names_handles_care_of_and_estate_of_shapes():
     out = B.derive_heir_names("ESTATE OF JOHN SMITH; HUNTER LINDA PACE ET VIR")
     assert out == [
-        {"raw": "ESTATE OF JOHN SMITH", "name": "JOHN SMITH", "role": "estate"},
+        {"raw": "ESTATE OF JOHN SMITH", "name": "JOHN SMITH", "role": "decedent"},
         {"raw": "HUNTER LINDA PACE ET VIR", "name": "HUNTER LINDA PACE ET VIR", "role": "other"},
     ]
 
@@ -154,7 +154,7 @@ def test_collect_targets_skips_row_that_already_has_heir_names(monkeypatch, tmp_
     row = _row(raw_heir_estate={
         "owner_of_record": "ALICE METCALF HEIRS", "mailing": None,
         "care_of": None, "match": "heirs",
-        "heir_names": [{"raw": "ALICE METCALF HEIRS", "name": "ALICE METCALF", "role": "heir"}],
+        "heir_names": [{"raw": "ALICE METCALF HEIRS", "name": "ALICE METCALF", "role": "decedent"}],
     })
     monkeypatch.setattr(B, "iter_board_rows", lambda path: iter([row]))
     _, eligible, already_has, _, _, candidates = B._collect_targets(tmp_path)

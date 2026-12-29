@@ -501,7 +501,7 @@ const _LEAN_RAW = {
   zillow: ["photo"],
   gis: ["owner"],
   lrcpwa: ["absentee", "mail_state"],
-  tax_owed: ["balance"],
+  tax_owed: ["balance", "balance_basis", "may_include_not_late"],
   upset_bid: ["in_window", "days_remaining", "deadline_iso"],
   // APPENDED LAST, on purpose: this is a NEW entry, and the key order of this
   // object is the key order of every record in the slim file, so a new key goes
@@ -1643,6 +1643,9 @@ function ownerPhoneBlock(op) {
         || _PG_AGENT_MATCH.indexOf(String(op.match || "").toLowerCase()) >= 0) return "agent_contact";
   }
   if (_PG_XREF_SRC.indexOf(src) >= 0 && op.identity_check !== "corroborated") {
+    return "sc_xref_identity_" + (op.identity_check || "unchecked");
+  }
+  if (src === "ncsbe_voter" && op.identity_check !== "corroborated" && op.match !== "name+address") {
     return "sc_xref_identity_" + (op.identity_check || "unchecked");
   }
   return null;

@@ -263,7 +263,7 @@ def _decedent_tokens(row: Any) -> set[tuple[frozenset, Optional[str]]]:
         strings.append(str((om.get("name_fit") or {}).get("decedent_reading") or ""))
     he = raw.get("heir_estate") if isinstance(raw.get("heir_estate"), dict) else {}
     for h in he.get("heir_names") or []:
-        if isinstance(h, dict) and h.get("role") in ("heir", "estate") and h.get("name"):
+        if isinstance(h, dict) and h.get("role") in ("decedent", "heir", "estate") and h.get("name"):
             strings.append(str(h["name"]))
     for s in strings:
         if not s:
@@ -382,10 +382,10 @@ def _county_candidates(row: Any, dec: set[frozenset]) -> list[dict]:
     url = _get(row, "source_url")
     he = raw.get("heir_estate") if isinstance(raw.get("heir_estate"), dict) else {}
     for h in he.get("heir_names") or []:
-        if not isinstance(h, dict) or h.get("role") != "other" or not h.get("name"):
+        if not isinstance(h, dict) or h.get("role") not in ("other", "care_of") or not h.get("name"):
             continue
         nm = str(h["name"])
-        care = bool(re.match(r"\s*C/O\b", nm, re.I))
+        care = h.get("role") == "care_of" or bool(re.match(r"\s*C/O\b", nm, re.I))
         nm = re.sub(r"^\s*C/O\s+", "", nm, flags=re.I)
         # a roll entry that itself says DECEASED / HEIRS / ESTATE is a decedent, not a contact
         if is_entity(nm) or roll_markers(nm) or _is_decedent(nm, dec):

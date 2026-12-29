@@ -2719,6 +2719,7 @@ RAW_KEEP = {
     "bankruptcy_unbound_property": "*", "unbound_property_blocks": "*", "retyped": "*",
     "resolved_from_name": "*",        # name->property resolver provenance {county, strategy, confidence}
     "_resolved_deep_enriched": "*",   # marker: resolved lead already got the same-run comps/Vision catch-up
+    "value_check": "*",              # county value disagrees: {status, county_value, board_value}
     "tax_owed": "*",                  # normalized delinquent-tax balance {balance, kind, source, year, basis}
     "tenure": "*",                    # owner tenure {years_held, long_tenure} — high-equity proxy
     "contact": "*",                   # ingested skip-trace contact {phones, emails, mailing, needs_dnc_scrub}
@@ -3631,7 +3632,7 @@ _SLIM_RAW: dict[str, str | tuple[str, ...]] = {
     "zillow": ("photo",),
     "gis": ("owner",),
     "lrcpwa": ("absentee", "mail_state"),
-    "tax_owed": ("balance",),
+    "tax_owed": ("balance", "balance_basis", "may_include_not_late"),
     # deadline_iso (2026-09-21, scorer handoff): the scorer reads the deadline when present and
     # falls back to the in_window flag, so a scorer run over slim-only rows treated a frozen
     # in_window=true as open. With the deadline in slim the read-time check is exact (F15).

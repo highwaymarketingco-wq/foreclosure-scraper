@@ -1363,7 +1363,7 @@ def _resolved_by_name(r: dict) -> bool:
 class _Collected:
     """Everything one listing contributes to its parcel group."""
     __slots__ = ("signals", "stale", "events", "stay", "big_old", "two_year", "tax_standing", "tax_arrears", "held",
-                 "year_gated", "years_unknown", "recheck", "life_estate", "name_matched", "methods",
+                 "year_gated", "years_unknown", "recheck", "life_estate", "life_tenant", "name_matched", "methods",
                  "estate_proof", "roll_claim_ended")
 
     def __init__(self) -> None:
@@ -1380,6 +1380,7 @@ class _Collected:
         self.years_unknown: bool = False                       # one of them is held for unknown years
         self.recheck: bool = False                             # only an expired county check shows 2+ years
         self.life_estate: bool = False                         # a caution, not a signal (rule 82)
+        self.life_tenant: bool = False                         # life-estate wording only: nobody died
         self.name_matched: set[str] = set()                    # signals this row supports by a name match only
         self.methods: set[str] = set()                         # how that name match was made
         self.estate_proof: set[str] = set()                    # estate_proof(): the absentee-estate floor
@@ -1821,6 +1822,7 @@ def _collect(li: Listing, prior_price: Optional[float], today: date) -> _Collect
         c.held.append(RELATIONSHIP_HELD_NO_PROPERTY)
     _mark_name_matches(li, r, c)
     _drop_unconfirmed_names(li, r, c)
+    _drop_life_estate_death(li, r, c, drop)
     c.estate_proof = estate_proof(li, drop)
     c.roll_claim_ended = roll_claim_ended(li, drop)
     return c
@@ -1929,6 +1931,55 @@ def estate_proof(li: Listing, drop=()) -> set[str]:
     if _name_proves_estate(li.owner_name) and not roll_claim_ended(li, drop):
         out.add("owner_name")
     return out
+
+
+#: every way a roll writes a life estate
+_LIFE_WORDING_RE = re.compile(r"\bLIFE[\s\-]*(?:EST|TENAN)|\(\s*L\s*/\s*E\s*\)|\bL/E\b|'LT'", re.I)
+LABEL_LIFE_TENANT = "life tenant, presumed living"
+#: heir-roll keywords: what a producer tags from the owner wording alone
+_ROLL_WORDING_KEYWORDS = frozenset({"heir_estate_owner_of_record", "life_estate_owner_of_record"})
+
+
+def life_estate_only(li: Listing, drop=()) -> bool:
+    """The only wording that looks like a death on this row is a LIFE ESTATE: the life tenant is a
+    living person (rule book: "a life-estate entry on the roll is not proof"). False when the name
+    also says heirs / estate of / deceased, or a probate case, an attached obituary or a proven
+    death stands on the row."""
+    raw = li.raw if isinstance(li.raw, dict) else {}
+    he = raw.get("heir_estate") if isinstance(raw.get("heir_estate"), dict) else {}
+    names = [str(li.owner_name or ""), str(he.get("owner_of_record") or "")]
+    tags = raw.get("life_events")
+    life = bool(he.get("life_estate") or he.get("match") == "life_estate"
+                or (isinstance(tags, (list, tuple, set)) and "life_estate" in tags)
+                or any(_LIFE_WORDING_RE.search(n) for n in names))
+    if not life:
+        return False
+    if any(_name_proves_estate(_LIFE_WORDING_RE.sub(" LIFE ESTATE ", n)) for n in names):
+        return False
+    om = raw.get("obituary_match")
+    if isinstance(raw.get("obituary"), dict) or (isinstance(om, dict) and om.get("status") == "attached"):
+        return False
+    ds = raw.get("death_status")
+    hr = raw.get("heir_research")
+    if any(isinstance(b, dict) and b.get("status") == "proven_dead" for b in (ds,)) \
+            or (isinstance(hr, dict) and hr.get("death_status") == "proven_dead"):
+        return False
+    return not _case_proves_estate(li, drop)
+
+
+def _drop_life_estate_death(li: Listing, r: dict, c: "_Collected", drop) -> None:
+    """Take estate_lead and probate_deed off a row whose only wording is a life estate. A probate
+    deed read from a recorded instrument (another keyword) stays."""
+    if not life_estate_only(li, drop):
+        return
+    c.life_estate = True
+    c.life_tenant = True
+    rs = r.get("relationship_signal")
+    gone = {"estate_lead"}
+    if not isinstance(rs, dict) or rs.get("keyword") in _ROLL_WORDING_KEYWORDS:
+        gone.add("probate_deed")
+    c.signals[:] = [s for s in c.signals if s[0] not in gone]
+    c.year_gated[:] = [s for s in c.year_gated if s[0] not in gone]
 
 
 def name_match_methods(li: Listing) -> tuple[set[str], set[str]]:
@@ -2530,6 +2581,9 @@ def _equity_info(li: Listing, basis: Optional[str] = None) -> tuple[Optional[str
             return None, False, False
         if eqb.get("withheld"):
             return None, False, False
+    vc = raw.get("value_check")
+    if isinstance(vc, dict) and vc.get("status") == "unverified" and vc.get("board_value") == li.market_value:
+        return None, False, True      # the county shows another value and no county page settles it
     if eqb.get("as_is_conflict"):
         # The as-is anchor failed its own sanity check (enrichment_equity.
         # as_is_value_implausible). "Don't trust this row's valuation" -- not "fall
@@ -2841,7 +2895,12 @@ def _dated_sale_days(li: Listing, today: date) -> Optional[int]:
     return (sd - today).days
 
 
-def _labels_and_cautions(active: list, names: set, life_estate: bool, today: date) -> tuple[list, list]:
+CAUTION_VALUE_UNVERIFIED = "value not verified: the county shows a different figure"
+CAUTION_ONE_BILL = "tax balance not verified with the county: it may be one bill, not the total past due"
+
+
+def _labels_and_cautions(active: list, names: set, life_estate: bool, today: date,
+                         life_tenant: bool = False) -> tuple[list, list]:
     """Words shown on the row. They never change rank."""
     from .call_ready import owner_kind
     labels: list[str] = []
@@ -2861,6 +2920,16 @@ def _labels_and_cautions(active: list, names: set, life_estate: bool, today: dat
         cautions.append(CAUTION_GOV_LIEN)
     if life_estate:
         cautions.append(CAUTION_LIFE_ESTATE)
+    if life_tenant and not names & _DEATH_SIGNALS:
+        labels.append(LABEL_LIFE_TENANT)
+    for li in active:
+        raw = li.raw if isinstance(li.raw, dict) else {}
+        vc, to = raw.get("value_check"), raw.get("tax_owed")
+        if isinstance(vc, dict) and vc.get("status") == "unverified" and vc.get("board_value") == li.market_value:
+            cautions.append(CAUTION_VALUE_UNVERIFIED)
+        if isinstance(to, dict) and to.get("balance_basis") == "one_bill_unverified":
+            cautions.append(CAUTION_ONE_BILL)
+    cautions = list(dict.fromkeys(cautions))
     if names & _DEATH_SIGNALS or any(owner_names_a_death(li.owner_name) for li in active):
         cautions.append(CAUTION_ESTATE)
     return labels, cautions
@@ -2925,6 +2994,7 @@ def _score_group(active: list[Listing], prior_prices: dict, today: date,
     years_unknown = False
     recheck = False
     life_estate = False
+    life_tenant = False
     name_matched: set[str] = set()
     record_matched: set[str] = set()
     methods: set[str] = set()
@@ -2940,6 +3010,7 @@ def _score_group(active: list[Listing], prior_prices: dict, today: date,
         years_unknown = years_unknown or col.years_unknown
         recheck = recheck or col.recheck
         life_estate = life_estate or col.life_estate
+        life_tenant = life_tenant or col.life_tenant
         name_matched |= col.name_matched
         methods |= col.methods
         proof |= col.estate_proof
@@ -3193,7 +3264,7 @@ def _score_group(active: list[Listing], prior_prices: dict, today: date,
         ds["held_signals"] = sorted(set(held))
     if without_lot:
         ds["without_lot"] = without_lot
-    labels, cautions = _labels_and_cautions(active, names, life_estate, today)
+    labels, cautions = _labels_and_cautions(active, names, life_estate, today, life_tenant)
     if unknown_exempt:
         labels.append(TAX_UNKNOWN_EXEMPT_LABEL)
     if labels:

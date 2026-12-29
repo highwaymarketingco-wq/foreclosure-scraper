@@ -84,7 +84,7 @@ def test_contradicted_when_the_owner_is_an_entity_or_estate(owner):
     li = _listing(owner=owner, raw={"owner_phone": _xref("nc_xref:SMITH,JOHN")})
     res = G.xref_identity_check(li, index=_index(_rec()))
     assert res["verdict"] == G.CONTRADICTED
-    assert res["reason"] in ("entity_or_estate_owner", "owner_name_missing")
+    assert res["reason"] in ("entity_or_estate_owner", "owner_name_missing", "decedent_row")
 
 
 @pytest.mark.parametrize("owner", ["POST WILLIAM D", "SMITH JOHN A LIFE ESTATE", "SMITH JOHN A"])
@@ -105,7 +105,7 @@ def test_corroborated_when_owner_mails_to_the_voters_nc_street():
         "owner_mailing": _mailing("1124 TYLER FARMS DR RALEIGH NC 27612", "NC")})
     res = G.xref_identity_check(li, index=_index(_rec()))
     assert res["verdict"] == G.CORROBORATED
-    assert res["reason"] == "nc_mailing_street_matches_voter"
+    assert res["reason"] == "name_and_street_match_voter"
 
 
 def test_corroborated_by_address_reads_state_off_the_mailing_string_when_mail_state_is_missing():
@@ -140,12 +140,26 @@ def test_same_street_but_a_different_middle_initial_is_not_corroboration():
         assert G.xref_identity_verdict(li, index=_index(_rec(middle="ANDREW"))) == G.CORROBORATED
 
 
-def test_corroborated_by_name_middle_initial_and_county_for_an_nc_lead():
+def test_name_middle_initial_and_county_without_a_street_is_not_enough():
     li = _listing(state="NC", county="Wake", owner="SMITH JOHN A",
                   raw={"owner_phone": _xref()})
     res = G.xref_identity_check(li, index=_index(_rec(middle="ANDREW", county="WAKE")))
-    assert res["verdict"] == G.CORROBORATED
-    assert res["reason"] == "name_middle_county_agree"
+    assert (res["verdict"], res["reason"]) == (G.UNVERIFIED, "name_without_street")
+
+
+def test_the_property_street_corroborates_only_in_the_voters_county():
+    for county, verdict in (("WAKE", G.CORROBORATED), ("DURHAM", G.UNVERIFIED)):
+        li = _listing(state="NC", county="Wake", owner="SMITH JOHN A", street="1124 Tyler Farms Dr",
+                      raw={"owner_phone": _xref()})
+        assert G.xref_identity_verdict(li, index=_index(_rec(county=county))) == verdict
+
+
+def test_never_on_a_decedent_row_and_the_number_is_kept():
+    li = _listing(state="NC", county="Wake", owner="SMITH JOHN A", street="1124 Tyler Farms Dr",
+                  raw={"owner_phone": _xref(), "heir_estate": {"owner_of_record": "SMITH JOHN A HEIRS"}})
+    G.flag_unverified_xref_phones([li], apply=True, index=_index(_rec()))
+    op = li.raw["owner_phone"]
+    assert (op["identity_check"], op["do_not_dial"], op["phone"]) == (G.CONTRADICTED, True, FMT)
 
 
 def test_middle_initial_conflict_wrong_county_or_no_middle_is_only_unverified():
@@ -174,14 +188,14 @@ def test_unverified_when_the_name_matches_but_nothing_else_does():
     li = _listing(owner="SMITH JOHN A", raw={
         "owner_phone": _xref(), "owner_mailing": _mailing("22 MAIN ST SPARTANBURG SC 29301", "SC")})
     res = G.xref_identity_check(li, index=_index(_rec()))
-    assert res["verdict"] == G.UNVERIFIED and res["reason"] == "no_corroboration"
+    assert res["verdict"] == G.UNVERIFIED and res["reason"] == "name_without_street"
 
 
 def test_unverified_when_there_is_no_match_key_or_no_voter_record():
     li = _listing(raw={"owner_phone": _xref(match="")})
     assert G.xref_identity_check(li, index=_index())["reason"] == "no_match_key"
     li = _listing(raw={"owner_phone": _xref()})
-    assert G.xref_identity_check(li, index=_index())["reason"] == "voter_record_not_found"
+    assert G.xref_identity_check(li, index=_index())["reason"] == "phone_not_on_a_voter_with_owner_name"
 
 
 def test_a_row_with_no_xref_phone_is_unverified_not_an_error():
@@ -552,13 +566,13 @@ def test_many_fuzzy_tier_leads_with_distinct_owner_names_still_scan_the_voter_fi
         {"county": "WAKE", "last": "WILLIAMS", "first": "ROBERT", "street": "3 C ST", "phone": "9195553333"},
     ])
     board = [
-        _listing(owner="SMITH JOHN A", raw={"owner_phone": _xref(
+        _listing(state="NC", county="Wake", street="1 A St", owner="SMITH JOHN A", raw={"owner_phone": _xref(
             source="ncsbe_voter", match="fuzzy:soundex+county-unique", matched_name="SMITH,JOHN",
             phone="(919) 555-1111")}),
-        _listing(owner="JONES MARY B", raw={"owner_phone": _xref(
+        _listing(state="NC", county="Wake", street="2 B St", owner="JONES MARY B", raw={"owner_phone": _xref(
             source="ncsbe_voter", match="fuzzy:soundex+county-unique", matched_name="JONES,MARY",
             phone="(919) 555-2222")}),
-        _listing(owner="WILLIAMS ROBERT C", raw={"owner_phone": _xref(
+        _listing(state="NC", county="Wake", street="3 C St", owner="WILLIAMS ROBERT C", raw={"owner_phone": _xref(
             source="ncsbe_voter", match="fuzzy:soundex+county-unique", matched_name="WILLIAMS,ROBERT",
             phone="(919) 555-3333")}),
     ]
@@ -665,8 +679,8 @@ def test_script_dry_run_counts_by_lane_verdict_and_segment(tmp_path, monkeypatch
     # SC: 4 rows carry a phone, only the corroborated xref phone survives the gate
     assert (m["before"]["SC"], m["after"]["SC"], m["after_strict"]["SC"]) == (4, 1, 1)
     assert (m["before"]["SC_HOT"], m["after"]["SC_HOT"]) == (1, 1)
-    # NC: all three stay; the name-only fallback drops out of the strict count only
-    assert (m["before"]["NC"], m["after"]["NC"], m["after_strict"]["NC"]) == (3, 3, 2)
+    # NC: a voter phone matched by name alone and never re-checked is not offered
+    assert (m["before"]["NC"], m["after"]["NC"], m["after_strict"]["NC"]) == (3, 2, 2)
     assert m["after_strict"]["NC_no_liensnc"] == 1 and m["after"]["NC_liensnc"] == 1
     assert m["blocked_by"]["SC|agent_contact"] == 1
     assert m["blocked_by"]["SC|sc_xref_identity_unverified"] == 1

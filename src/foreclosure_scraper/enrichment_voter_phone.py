@@ -221,8 +221,7 @@ def enrich_voter_phone(listings) -> dict:
     if _INDEX is None:
         _INDEX, _NAME_COUNTY, _FUZZY_INDEX, _NAME_COUNTY_FUZZY = _build_index()
     stats = {"index_size": len(_INDEX), "nc_targets": 0,
-             "matched_addr": 0, "matched_namecty": 0,
-             "matched_fuzzy_addr": 0, "matched_fuzzy_namecty": 0}
+             "matched_addr": 0, "skipped_decedent": 0}
     written: list = []   # matched THIS run -- needs its first identity verdict
     earlier: list = []   # matched an EARLIER run (carries matched_name) -- re-verified every run,
                          # same "phones already stored are re-checked on every run" policy
@@ -240,67 +239,29 @@ def enrich_voter_phone(listings) -> dict:
             # attempted here; a legacy block with no matched_name, or any other source,
             # is left exactly alone.
             op = raw.get("owner_phone")
-            if isinstance(op, dict) and op.get("source") == "ncsbe_voter" and (
-                    op.get("matched_name") or str(op.get("match") or "").startswith("fuzzy:")):
-                # a legacy Soundex match (no matched_name) is re-gated too: its phone is checked
-                # against the voter file (audit 2026-10-09 column_accuracy, enrichment_sc_phone)
-                earlier.append(li)
+            if isinstance(op, dict) and op.get("source") == "ncsbe_voter":
+                earlier.append(li)           # every stored voter phone is re-checked each run
+            continue
+        from .enrichment_sc_phone import decedent_row   # lazy: circular at import time
+        if decedent_row(li):
+            stats["skipped_decedent"] += 1              # never a voter's phone on a decedent row
             continue
         stats["nc_targets"] += 1
-        cands = list(_name_candidates(li.owner_name))
-        # 1) high-confidence name + property address (owner-occupants)
-        sk = _street_key(li.street_address) if li.street_address else None
-        hit = False
-        if sk:
-            for last, first in cands:
-                ph = _INDEX.get((last, first, sk[0], sk[1]))
-                if ph:
-                    _set_phone(li, ph, "name+address", voter_name=f"{last},{first}")
-                    stats["matched_addr"] += 1
-                    hit = True
-                    written.append(li)
-                    break
-        # 2) fallback: name unique within the county (catches absentee owners)
-        if not hit and li.county:
-            cty = li.county.upper().replace(" COUNTY", "").strip()
-            for last, first in cands:
-                ph = _NAME_COUNTY.get((cty, last, first))
-                if ph:
-                    _set_phone(li, ph, "name+county-unique", voter_name=f"{last},{first}")
-                    stats["matched_namecty"] += 1
-                    hit = True
-                    written.append(li)
-                    break
-        # 3) FUZZY: Soundex(last) + canonical first name + address
-        if not hit and sk:
-            for last, first in cands:
-                sx = _soundex(last)
-                cf = _canon_first(first)
-                if not cf:
-                    continue
-                ph = _FUZZY_INDEX.get((sx, cf, sk[0], sk[1]))
-                if ph:
-                    _set_phone(li, ph, "fuzzy:soundex+addr", voter_name=f"{last},{first}")
-                    stats["matched_fuzzy_addr"] += 1
-                    hit = True
-                    written.append(li)
-                    break
-        # 4) FUZZY: Soundex(last) + canonical first name unique within county
-        if not hit and li.county:
-            cty = li.county.upper().replace(" COUNTY", "").strip()
-            for last, first in cands:
-                sx = _soundex(last)
-                cf = _canon_first(first)
-                if not cf:
-                    continue
-                ph = _NAME_COUNTY_FUZZY.get((cty, sx, cf))
-                if ph:
-                    _set_phone(li, ph, "fuzzy:soundex+county-unique", voter_name=f"{last},{first}")
-                    stats["matched_fuzzy_namecty"] += 1
-                    written.append(li)
-                    break
-    stats["matched"] = (stats["matched_addr"] + stats["matched_namecty"]
-                        + stats["matched_fuzzy_addr"] + stats["matched_fuzzy_namecty"])
+        # NAME PLUS STREET ONLY (2026-12-29): the property address, or the owner's mailing street.
+        # The county-unique and Soundex tiers are gone: "unique" counted only voters who list a
+        # phone, so a common name looked unique, and a Soundex hit is another surname.
+        om = raw.get("owner_mailing") if isinstance(raw.get("owner_mailing"), dict) else {}
+        keys = [k for k in (_street_key(li.street_address) if li.street_address else None,
+                            _street_key(str(om.get("mailing"))) if om.get("mailing") else None) if k]
+        hit = next(((last, first, ph) for k in keys for last, first in _name_candidates(li.owner_name)
+                    if (ph := _INDEX.get((last, first, k[0], k[1])))), None)
+        if hit:
+            last, first, ph = hit
+            _set_phone(li, ph, "name+address", voter_name=f"{last},{first}")
+            stats["matched_addr"] += 1
+            written.append(li)
+
+    stats["matched"] = stats["matched_addr"]
 
     to_gate = written + earlier
     stats["regated"] = len(earlier)
