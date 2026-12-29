@@ -8,12 +8,12 @@
   "unconfirmed": 128,
   "wall": 0
  },
- "generated_at": "2026-12-29T00:45:41Z",
+ "generated_at": "2026-12-29T00:58:41Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-29T00:45:37Z",
+  "at": "2026-12-29T00:58:41Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
@@ -22,19 +22,20 @@
   "requests": {
    "errors": {},
    "requests": {
-    "gis.buncombecounty.org": 3,
+    "gis.buncombecounty.org": 4,
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
     "laurenscountygis.org": 3,
-    "registerofdeeds.buncombenc.gov": 4,
-    "www.greenvillecounty.org": 1
+    "registerofdeeds.buncombenc.gov": 98,
+    "rockhillgis.cityofrockhill.com": 3,
+    "webgis2.durhamnc.gov": 3
    }
   },
   "result": {
    "checked": 2,
    "unconfirmed": 2
   },
-  "seconds": 651,
+  "seconds": 250,
   "selection": {
    "applies": 716,
    "band_2": 2,
@@ -54,7 +55,7 @@
    "bytes": 940765,
    "file": "000.json",
    "rows": 718,
-   "sha256": "3234ec15defc363e96a87c5445eebf3f59f3c325096953d28cd9bd4cba1bb86b"
+   "sha256": "6da9f1ec08691e656233832d2fd78e8b241cf654e6ea616c14c61f0b60fb2af6"
   }
  ],
  "signal": "foreclosure_sale_list",

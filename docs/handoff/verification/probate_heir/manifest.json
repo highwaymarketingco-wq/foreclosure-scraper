@@ -8,12 +8,12 @@
   "unconfirmed": 1433,
   "wall": 0
  },
- "generated_at": "2026-12-29T00:45:53Z",
+ "generated_at": "2026-12-29T00:58:57Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-29T00:45:53Z",
+  "at": "2026-12-29T00:58:56Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
@@ -22,28 +22,26 @@
   "requests": {
    "errors": {},
    "requests": {
-    "gis.buncombecounty.org": 3,
+    "gis.buncombecounty.org": 4,
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
     "laurenscountygis.org": 3,
-    "registerofdeeds.buncombenc.gov": 4,
-    "www.greenvillecounty.org": 1
+    "registerofdeeds.buncombenc.gov": 98,
+    "rockhillgis.cityofrockhill.com": 3,
+    "webgis2.durhamnc.gov": 3
    }
   },
   "result": {
-   "checked": 53,
-   "confirmed": 51,
-   "deferred": 4,
-   "rechecked_after_deferral": 4,
-   "unconfirmed": 2
+   "checked": 50,
+   "unconfirmed": 50
   },
-  "seconds": 651,
+  "seconds": 250,
   "selection": {
    "applies": 2719,
-   "band_2": 53,
-   "due_new": 53,
-   "not_due_retry": 1198,
-   "not_due_ttl": 1468
+   "band_5": 50,
+   "due_retry": 50,
+   "not_due_retry": 1150,
+   "not_due_ttl": 1519
   },
   "source": null,
   "tier": null
@@ -54,10 +52,10 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 3887135,
+   "bytes": 3894780,
    "file": "000.json",
    "rows": 2954,
-   "sha256": "4185b016922fa80e17b842926134ddcf7ff95176cf3656442bd9ff6fe0b82f58"
+   "sha256": "866caec0c73a1f7b4cdc01cca7069052432131079f94ff34e2bc0d719e9f12bb"
   }
  ],
  "signal": "probate_heir",

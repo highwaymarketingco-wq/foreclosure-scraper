@@ -8,12 +8,12 @@
   "unconfirmed": 71,
   "wall": 0
  },
- "generated_at": "2026-12-29T00:45:04Z",
+ "generated_at": "2026-12-29T00:58:09Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-29T00:45:03Z",
+  "at": "2026-12-29T00:58:07Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 2000,
@@ -22,20 +22,27 @@
   "requests": {
    "errors": {},
    "requests": {
-    "gis.buncombecounty.org": 3,
+    "gis.buncombecounty.org": 4,
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
     "laurenscountygis.org": 3,
-    "registerofdeeds.buncombenc.gov": 4,
-    "www.greenvillecounty.org": 1
+    "registerofdeeds.buncombenc.gov": 98,
+    "rockhillgis.cityofrockhill.com": 3,
+    "webgis2.durhamnc.gov": 3
    }
   },
-  "result": {},
-  "seconds": 651,
+  "result": {
+   "checked": 9,
+   "refuted": 9
+  },
+  "seconds": 250,
   "selection": {
    "applies": 11715,
+   "band_1": 1,
+   "band_4": 8,
+   "due_ttl": 9,
    "not_due_retry": 2070,
-   "not_due_ttl": 9645
+   "not_due_ttl": 9636
   },
   "source": null,
   "tier": null
@@ -46,17 +53,17 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 5066723,
+   "bytes": 5066839,
    "file": "000.json",
    "rows": 4439,
-   "sha256": "8b089fc49596c021e71fec4574364cae54fea1722a0ac40e041719db9b6f76dd"
+   "sha256": "b9168335cc8f61e588816c46bc7512c27a39b6c0331b1579583e319c80315d4c"
   },
   {
    "bucket": 1,
-   "bytes": 5219844,
+   "bytes": 5220429,
    "file": "001.json",
    "rows": 4575,
-   "sha256": "30cab3cf98e714b83d8705bf2c4a1479e1a9b025b7818f4d97f52157c040e111"
+   "sha256": "8e94bf753d1bf04f8b44d4931aa96c000046428489dcb04568c8acf2c533bb0d"
   },
   {
    "bucket": 2,
@@ -67,10 +74,10 @@
   },
   {
    "bucket": 3,
-   "bytes": 5371889,
+   "bytes": 5372237,
    "file": "003.json",
    "rows": 4659,
-   "sha256": "d66d16d98f0397d2d84dc2f4c99310feb48df3497be310c1b570a0683a91ff92"
+   "sha256": "563b232556c7ceaeaaf755060309d0c93ab28eed6d6f8c8ff08c7b5b38cd9ef5"
   }
  ],
  "signal": "code_enforcement",
