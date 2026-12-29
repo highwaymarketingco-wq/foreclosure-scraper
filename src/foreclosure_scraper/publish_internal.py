@@ -5,8 +5,8 @@
   internal  heir_research, payment history and the refresh note. The board database keeps them;
             the files written from it do not carry them.
 
-Internal keys are only removed where the database holds the board (web_artifact.write_artifact on
-a routed docs/, and write_board_stream). A file board is its own store, so it keeps them.
+web_artifact.write_artifact and write_board_stream remove them from every file they publish. For a
+file board (no database) write_artifact keeps a private copy (web_artifact.private_internal_path).
 Nothing here mutates its argument.
 """
 from __future__ import annotations

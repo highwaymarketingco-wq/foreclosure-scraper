@@ -51,8 +51,12 @@ def cmd_import(a) -> int:
     p = _need_db()
     docs = Path(a.docs)
     print(f"importing {docs} -> {p}", flush=True)
-    stats = board_db.import_from_docs(
-        docs, p, progress=lambda n, s: print(f"  {n:,} rows, {s:.0f}s", flush=True))
+    try:
+        stats = board_db.import_from_docs(
+            docs, p, progress=lambda n, s: print(f"  {n:,} rows, {s:.0f}s", flush=True),
+            drop_unplaced_internal=a.drop_unplaced_internal)
+    except board_db.InternalValuesNotPlaced as e:
+        sys.exit(f"FAILED: {e}")
     print(json.dumps(stats))
     return 0
 
@@ -122,8 +126,12 @@ def cmd_setup(a) -> int:
         sys.exit("not enough free disk; free some up or pass --force")
     # 4. import
     print(f"importing {docs} -> {p}", flush=True)
-    stats = board_db.import_from_docs(
-        docs, p, progress=lambda n, s: print(f"  {n:,} rows, {s:.0f}s", flush=True))
+    try:
+        stats = board_db.import_from_docs(
+            docs, p, progress=lambda n, s: print(f"  {n:,} rows, {s:.0f}s", flush=True),
+            drop_unplaced_internal=a.drop_unplaced_internal)
+    except board_db.InternalValuesNotPlaced as e:
+        sys.exit(f"FAILED: {e}")
     print(json.dumps(stats), flush=True)
     # 5. prove it
     want = _manifest_count(docs)
@@ -256,6 +264,9 @@ def main(argv=None) -> int:
             s.add_argument("--quick", action="store_true", help="skip the row-by-row compare")
             s.add_argument("--force", action="store_true",
                            help="rebuild an existing database / ignore the disk check")
+        if name in ("setup", "import"):
+            s.add_argument("--drop-unplaced-internal", action="store_true",
+                           help="discard database-only values a re-import cannot match to a row")
         s.set_defaults(fn=fn)
     a = ap.parse_args(argv)
     return a.fn(a)
