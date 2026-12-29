@@ -937,5 +937,5 @@ The board's "as-is value" is almost always the county's market value (some rows 
 
 ### 10.6 Where the person's record fields live
 
-Grade with written reason, revisit date, occupancy, willingness to sell, probate status, contact log and do-not-contact are in a private file (`data/lead_records.json`, `foreclosure_scraper/lead_records.py`), keyed on the board's row key, default "unknown". They are never published. `scripts/lead_view.py` shows them with the 15-second view (setting 23) and the state-law table (`state_law.load_state_law`, read from section 5).
+Grade with written reason, revisit date, occupancy, willingness to sell, probate status, contact log and do-not-contact are in a private file (`data/lead_records.json`, `foreclosure_scraper/lead_records.py`), keyed on the board's row key (refused for a source-link key or a key shared by different properties; do-not-contact is held per person and per number, on every lead), default "unknown". They are never published. `scripts/lead_view.py` shows them with the 15-second view (setting 23) and the state-law table (`state_law.load_state_law`, read from section 5).
 

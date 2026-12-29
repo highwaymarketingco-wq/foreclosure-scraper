@@ -6,6 +6,10 @@ contact log with a cap. Every field defaults to "unknown" or empty; nothing is d
 Kept in data/lead_records.json (gitignored), keyed on the board's dedupe_key, and NEVER written
 into the board: the board is published and this holds names and call notes. A row with no entry
 reads as default_record().
+
+A dedupe_key is not unique: a record is read or written only when every row under the key is the
+same property (shared_key_reason). Do-not-contact is not tied to a key: it holds for the person or
+number on every lead.
 """
 from __future__ import annotations
 
@@ -13,10 +17,13 @@ import copy
 import fcntl
 import json
 import os
+import re
 from contextlib import contextmanager
 from datetime import date
 from pathlib import Path
-from typing import Any, Iterator, Optional
+from typing import Any, Iterable, Iterator, Optional
+
+from .models import _normalize_addr, _normalize_parcel
 
 DEFAULT_PATH = Path(__file__).resolve().parents[2] / "data" / "lead_records.json"
 
@@ -39,6 +46,82 @@ _DEFAULT: dict[str, Any] = {
 }
 
 
+#: reserved entry in the records file: persons and numbers suppressed without a lead record
+SUPPRESSED_KEY = "__do_not_contact__"
+
+
+def shared_key_reason(key: Optional[str], rows: Iterable[dict]) -> Optional[str]:
+    """Why no private record may sit under `key`; None when `rows` (every board row with that
+    key) are one property. A url: key is a source page, not a property."""
+    if not key or key.startswith("url:") or key == SUPPRESSED_KEY:
+        return "the row's key is a source link, not a property"
+    places, parcels, addrs, owners, n, unplaced = set(), set(), set(), set(), 0, False
+    for row in rows:
+        n += 1
+        places.add((str(row.get("state") or "").upper(), str(row.get("county") or "").strip().lower()))
+        parcel = _normalize_parcel(row.get("parcel_id"))
+        street = str(row.get("street_address") or "").strip()
+        addr = _normalize_addr(street) if street else ""
+        parcels.add(parcel)
+        addrs.add(addr)
+        owners.add(" ".join(sorted(_tokens(row.get("owner_name")))))
+        unplaced = unplaced or not (parcel or addr)
+    if n <= 1:
+        return None
+    for values in (parcels, addrs, owners):
+        values.discard("")
+    if len(places) > 1 or len(parcels) > 1 or len(addrs) > 1 or unplaced or (not addrs and len(owners) > 1):
+        return f"{n} rows share this key and are not clearly one property"
+    return None
+
+
+def _tokens(name: Any) -> set[str]:
+    return set(re.findall(r"[a-z0-9]+", str(name or "").lower().replace("'", "")))
+
+
+def name_matches(person: str, on_row: Any) -> bool:
+    """Same words in any order, or a full name (two words or more) inside a longer owner string."""
+    who, there = _tokens(person), _tokens(on_row)
+    return bool(who) and (who == there or (len(who) > 1 and who <= there))
+
+
+def number_key(value: Any) -> Optional[str]:
+    """The last ten digits of a US phone number, or None."""
+    text = str(value or "").strip()
+    if not re.fullmatch(r"[+\d().\- ]+", text):
+        return None
+    digits = re.sub(r"\D", "", text)
+    if len(digits) == 11 and digits.startswith("1"):
+        digits = digits[1:]
+    return digits if len(digits) == 10 else None
+
+
+def suppressed(records: dict) -> dict[str, set[str]]:
+    """Every do-not-contact person and number on file, whatever key it was recorded under."""
+    out: dict[str, set[str]] = {"persons": set(), "numbers": set()}
+    for key, rec in records.items():
+        out["persons"].update(rec.get("persons" if key == SUPPRESSED_KEY else "do_not_contact") or [])
+        if key == SUPPRESSED_KEY:
+            out["numbers"].update(rec.get("numbers") or [])
+    return out
+
+
+def suppress(path: Path | str = DEFAULT_PATH, *, person: Optional[str] = None,
+             number: Optional[str] = None) -> None:
+    """Record a do-not-contact request. Needs no lead key, so it is never refused for one."""
+    who = (person or "").strip().lower()
+    digits = number_key(number)
+    if number and not digits:
+        raise ValueError("a do-not-contact number needs ten digits")
+    if not who and not digits:
+        raise ValueError("do-not-contact needs a person or a number")
+    with _locked(path) as records:
+        entry = records.setdefault(SUPPRESSED_KEY, {"persons": [], "numbers": []})
+        for field, value in (("persons", who), ("numbers", digits)):
+            if value and value not in entry[field]:
+                entry[field].append(value)
+
+
 def default_record() -> dict:
     return copy.deepcopy(_DEFAULT)
 
@@ -57,19 +140,26 @@ def get(records: dict, key: str) -> dict:
 
 
 @contextmanager
-def editing(key: str, path: Path | str = DEFAULT_PATH) -> Iterator[dict]:
-    """Change one record under a file lock; saved atomically only if the block does not raise."""
+def _locked(path: Path | str) -> Iterator[dict]:
+    """The whole file under a lock; saved atomically only if the block does not raise."""
     p = Path(path)
     p.parent.mkdir(parents=True, exist_ok=True)
     with open(str(p) + ".lock", "w") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         records = load(p)
-        rec = get(records, key)
-        yield rec
-        records[key] = rec
+        yield records
         tmp = Path(str(p) + ".tmp")
         tmp.write_text(json.dumps(records, indent=1, sort_keys=True))
         os.replace(tmp, p)
+
+
+@contextmanager
+def editing(key: str, path: Path | str = DEFAULT_PATH) -> Iterator[dict]:
+    """Change one record under the file lock. The caller checks shared_key_reason first."""
+    with _locked(path) as records:
+        rec = get(records, key)
+        yield rec
+        records[key] = rec
 
 
 def _iso(value: str) -> str:
@@ -112,12 +202,12 @@ def attempts(rec: dict, person: str) -> int:
 
 
 def log_contact(rec: dict, person: str, method: str, outcome: str, on: date,
-                cap: int = CONTACT_CAP) -> None:
+                cap: int = CONTACT_CAP, blocked: Iterable[str] = ()) -> None:
     """One attempt on one person. Refused past the cap or for a do-not-contact person."""
     who = person.strip().lower()
     if not who:
         raise ValueError("a contact needs the person")
-    if who in rec["do_not_contact"]:
+    if who in rec["do_not_contact"] or any(name_matches(b, who) for b in blocked):
         raise ValueError("this person is marked do-not-contact")
     if attempts(rec, who) >= cap:
         raise ValueError(f"contact cap of {cap} attempts reached for this person")

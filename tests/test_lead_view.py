@@ -65,3 +65,92 @@ def test_state_law_every_row_cited_and_unconfirmed_is_empty():
     assert all(r["value"] for r in rows if r["confirmed"])
     assert all(r["value"] is None for r in rows if not r["confirmed"])
     assert any(r["state"] == "NC" and r["topic"] == "Upset bid" and r["value"].startswith("10 days") for r in rows)
+
+
+def _tax_row(verdict="confirmed", listed=3, **ev):
+    evidence = {"tax_parcel_row_own": True, "years_delinquent": 4, "total_delinquent": 1234.5, **ev}
+    check = {"signal": "tax_lien", "verdict": verdict, "checked_at": "2026-12-20", "verifier": "testco_tax",
+             "verifier_version": "99", "source": "county site", "evidence": evidence}
+    owed = {"years_delinquent": listed, "source": "made-up list", "balance": 500}
+    return {**BARE, "parcel_id": "100-200", "raw": {"tax_owed": owed, "verification": [check]}}
+
+
+def _tax_value(row):
+    return lead_view.quick_view(row, lead_records.default_record(), TODAY)[1]["value"]
+
+
+def test_tax_line_shows_verifier_figures_for_this_parcel():
+    assert _tax_value(_tax_row()).startswith("4 ($1,234.50); check: confirmed")
+    assert _tax_value(_tax_row(verdict="stale")).startswith("none:")
+    assert "sold at a tax sale" in _tax_value(_tax_row(sold_at_tax_sale_on="2026-01-05"))
+
+
+@pytest.mark.parametrize("row, status", [
+    (_tax_row(verdict="unconfirmed", years_delinquent=0, total_delinquent=0), "could not decide"),
+    (_tax_row(verdict="wall"), "cannot be checked by code"),
+    (_tax_row(tax_parcel_row_own=False, pin="999-999"), "different parcel"),
+    (_tax_row(verdict="stale", tax_parcel_row_own=False), "not tied to this row's parcel"),
+    (_tax_row(verdict="unconfirmed", sold_at_tax_sale_on="2026-01-05", years_delinquent=None,
+              tax_parcel_row_own=False), "not tied to this row's parcel"),
+])
+def test_tax_line_falls_back_to_the_list_figure(row, status):
+    value = _tax_value(row)
+    assert value.startswith("3 (from the list") and status in value
+    assert "1,234" not in value
+    del row["raw"]["tax_owed"]
+    assert _tax_value(row).startswith("unknown:") and status in _tax_value(row)
+
+
+def test_sold_without_years_never_reads_zero():
+    row = _tax_row(verdict="unconfirmed", sold_at_tax_sale_on="2026-01-05", years_delinquent=None,
+                   total_delinquent=None)
+    assert _tax_value(row).startswith("3 (from the list")
+
+
+def test_shared_and_url_keys_take_no_record():
+    a = {"state": "NC", "county": "Testco", "parcel_id": "100-200", "street_address": "1 Invented Rd"}
+    assert lead_records.shared_key_reason("parcel:NC:testco:100200", [a]) is None
+    assert lead_records.shared_key_reason("parcel:NC:testco:100200", [a, {**a, "parcel_id": "100200"}]) is None
+    assert lead_records.shared_key_reason("url:http://example.invalid/list", [a])
+    assert lead_records.shared_key_reason("url:None", [])
+    for other in ({"county": "Elsewhere"}, {"street_address": "2 Invented Rd"}, {"parcel_id": "300"}):
+        assert lead_records.shared_key_reason("k", [a, {**a, **other}]), other
+    bare = {"state": "NC", "county": "Testco"}
+    assert lead_records.shared_key_reason("case:NC:testco:1", [bare, bare])
+
+
+def test_do_not_contact_is_shown_and_follows_person_and_number(tmp_path):
+    p = tmp_path / "r.json"
+    lead_records.suppress(p, person="Quill Madeup", number="(555) 010-0199")
+    with lead_records.editing("other", p) as rec:
+        lead_records.mark_do_not_contact(rec, "Lee Invented")
+    blocked = lead_records.suppressed(lead_records.load(p))
+    row = {**BARE, "owner_name": "MADEUP QUILL", "raw": {"owner_phone": {"phone": "555-010-0199"}}}
+    text = lead_view.render(row, lead_records.default_record(), TODAY, suppressed=blocked)
+    assert text.startswith("*** DO NOT CONTACT: person quill madeup")
+    assert "number ending 0199" in text and "010-0199" not in text
+    assert "DO NOT CONTACT" not in lead_view.render(BARE, lead_records.default_record(), TODAY, suppressed=blocked)
+    with pytest.raises(ValueError):
+        lead_records.log_contact(lead_records.default_record(), "Invented Lee", "call", "x", TODAY,
+                                 blocked=blocked["persons"])
+    rec = lead_records.default_record()
+    lead_records.mark_do_not_contact(rec, "Pat")
+    assert "DO NOT CONTACT: person pat" in lead_view.render(BARE, rec, TODAY)
+
+
+def test_cli_refuses_a_shared_key_but_keeps_do_not_contact(tmp_path, monkeypatch, capsys):
+    import importlib.util
+    from pathlib import Path
+    spec = importlib.util.spec_from_file_location(
+        "lead_view_cli", Path(__file__).resolve().parents[1] / "scripts" / "lead_view.py")
+    cli = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(cli)
+    rows = [{**BARE, "parcel_id": "1", "county": c} for c in ("Testco", "Elsewhere")]
+    monkeypatch.setattr(cli, "select_rows", lambda db, **kw: (("shared", r) for r in rows))
+    p = tmp_path / "r.json"
+    base = ["--records", str(p)]
+    assert cli.main(base + ["grade", "--key", "shared", "--grade", "B", "--reason", "x", "--grader", "t"]) == 2
+    assert not p.exists()
+    assert cli.main(base + ["contact", "--key", "shared", "--person", "Pat Sample", "--do-not-contact"]) == 0
+    assert "shared" not in lead_records.load(p)
+    assert "pat sample" in lead_records.suppressed(lead_records.load(p))["persons"]

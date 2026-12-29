@@ -6,6 +6,7 @@
   python scripts/lead_view.py set --key K [--occupancy vacant --how "drive-by"] [--willing no]
         [--probate none_found] [--disposition said_no --revisit 2027-03-01]
   python scripts/lead_view.py contact --key K --person NAME --method call --outcome "no answer"
+  python scripts/lead_view.py contact [--key K] [--person NAME] [--number N] --do-not-contact
   python scripts/lead_view.py law [--state NC]
 
 The board is read through a read-only board.db connection and never written. Records go to
@@ -45,6 +46,13 @@ def select_rows(db: Path, *, keys=None, county=None, state=None):
         conn.close()
 
 
+def key_problem(db: Path, key: str) -> str | None:
+    """Why `key` cannot carry a private record. Looks at every board row under it."""
+    if not key or key.startswith("url:"):
+        return lead_records.shared_key_reason(key, ())
+    return lead_records.shared_key_reason(key, (row for _, row in select_rows(db, keys=[key])))
+
+
 def _score(row: dict) -> float:
     return float(((row.get("raw") or {}).get("distress_stack") or {}).get("score") or 0)
 
@@ -65,13 +73,17 @@ def cmd_view(a, today) -> int:
             picked.append((key, row))
     layups = {pin10(c.pin): i for i, c in enumerate(scan.candidates(), 1)} if scan else {}
     picked.sort(key=lambda kr: -_score(kr[1]))
+    blocked = lead_records.suppressed(records)
     for key, row in picked[: a.top]:
         rank = layups.get(pin10(row.get("parcel_id"))) if scan else None
         layup = None
         if scan:
             layup = f"yes, rank {rank} in the county (rules R1-R5)" if rank else "no (does not pass R1-R5)"
         print(f"key: {key}")
-        print(lead_view.render(row, lead_records.get(records, key), today, layup=layup))
+        problem = key_problem(a.db, key)
+        rec = lead_records.default_record() if problem else lead_records.get(records, key)
+        print(lead_view.render(row, rec, today, layup=layup, suppressed=blocked,
+                               record_note=problem if key in records else None))
         print("-" * 72)
     print(f"[{min(len(picked), a.top)} of {len(picked)} rows]", file=sys.stderr)
     return 0 if picked else 1
@@ -93,8 +105,9 @@ def main(argv=None) -> int:
     g = sub.add_parser("grade")
     s = sub.add_parser("set")
     c = sub.add_parser("contact")
-    for p in (g, s, c):
+    for p in (g, s):
         p.add_argument("--key", required=True)
+    c.add_argument("--key")
     g.add_argument("--grade", required=True, choices=lead_records.GRADES)
     g.add_argument("--reason", required=True)
     g.add_argument("--grader", required=True)
@@ -104,7 +117,8 @@ def main(argv=None) -> int:
     s.add_argument("--probate", choices=lead_records.PROBATE_STATUS)
     s.add_argument("--disposition", choices=lead_records.DISPOSITIONS)
     s.add_argument("--revisit")
-    c.add_argument("--person", required=True)
+    c.add_argument("--person")
+    c.add_argument("--number")
     c.add_argument("--method")
     c.add_argument("--outcome")
     c.add_argument("--do-not-contact", action="store_true")
@@ -120,9 +134,25 @@ def main(argv=None) -> int:
         if not a.key and not (a.county and a.state):
             ap.error("view needs --key, or --county and --state")
         return cmd_view(a, today)
+    if a.cmd == "contact" and a.do_not_contact:
+        # holds for the person or number on every lead, so no key is needed and none can block it
+        try:
+            lead_records.suppress(a.records, person=a.person, number=a.number)
+        except ValueError as exc:
+            print(exc, file=sys.stderr)
+            return 2
+        if not a.key or key_problem(a.db, a.key) or not a.person:
+            print("saved")
+            return 0
+    if a.cmd == "contact" and not (a.key and a.person):
+        ap.error("contact needs --key and --person")
     if not any(True for _ in select_rows(a.db, keys=[a.key])):
         print("no board row has that key", file=sys.stderr)
         return 1
+    problem = key_problem(a.db, a.key)
+    if problem:
+        print(f"not saved: {problem}", file=sys.stderr)
+        return 2
     try:
         with lead_records.editing(a.key, a.records) as rec:
             if a.cmd == "grade":
@@ -139,7 +169,11 @@ def main(argv=None) -> int:
             elif a.do_not_contact:
                 lead_records.mark_do_not_contact(rec, a.person)
             else:
-                lead_records.log_contact(rec, a.person, a.method or "unknown", a.outcome or "unknown", today)
+                if a.number and lead_records.number_key(a.number) in lead_records.suppressed(
+                        lead_records.load(a.records))["numbers"]:
+                    raise ValueError("this number is marked do-not-contact")
+                lead_records.log_contact(rec, a.person, a.method or "unknown", a.outcome or "unknown", today,
+                                         blocked=lead_records.suppressed(lead_records.load(a.records))["persons"])
     except ValueError as exc:
         print(exc, file=sys.stderr)
         return 2
