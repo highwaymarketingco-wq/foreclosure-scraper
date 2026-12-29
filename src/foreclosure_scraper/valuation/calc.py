@@ -31,6 +31,8 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 from ..condition_evidence import trusted_condition
+from ..equity_labels import value_floor_fields
+from ..lead_settings import value as setting
 from ..models import Listing, PropertyKind
 
 
@@ -55,7 +57,7 @@ MOBILE_REHAB_TIERS = {
 }
 
 CLOSING_PCT = 0.04        # buyer-side closing (title, recording, attorney)
-SELLING_PCT = 0.07        # 6% commission + 1% misc
+SELLING_PCT = setting("selling_cost_pct")   # lead_settings.py says whose number
 HOLDING_RATE_MONTH = 0.005  # ~6% APR / 12 mo of bid value
 HOLDING_MONTHS = 6
 DOWN_PCT = 0.25           # cash down for cash-on-cash
@@ -311,11 +313,11 @@ ARV_ANCHOR_HARD_MULT_LAND = 20.0      # just under p99
 # (target ~30), and the exit is a cleaned-but-unrenovated resale at 85-95 cents.
 # Above AS_IS_OFFER_MAX_PCT the deal is dead by their own rule. Published
 # ALONGSIDE the ARV/70%-rule figures, which stay untouched for the flip lens.
-AS_IS_OFFER_LOW_PCT = 0.10
-AS_IS_OFFER_TARGET_PCT = 0.30
-AS_IS_OFFER_MAX_PCT = 0.50
-AS_IS_RESALE_PCT = 0.90          # midpoint of the stated 85-95% band
-AS_IS_CLEANUP_COST = 5000.0      # flat mow/trim/haul, NOT a $/sqft rehab tier
+AS_IS_OFFER_LOW_PCT = setting("offer_low_pct")       # whose numbers: lead_settings.py
+AS_IS_OFFER_TARGET_PCT = setting("offer_target_pct")
+AS_IS_OFFER_MAX_PCT = setting("offer_max_pct")
+AS_IS_RESALE_PCT = setting("resale_pct_of_as_is")
+AS_IS_CLEANUP_COST = setting("cleanup_cost")         # flat mow/trim/haul, NOT a $/sqft rehab tier
 
 COUNTY_VALUE_DISAGREE_MULT = 3.0        # two appraisal-basis figures
 COUNTY_VALUE_DISAGREE_MULT_TAX = 10.0   # market value vs the tax roll
@@ -672,6 +674,8 @@ class Calc:
     offer_target: float | None = None
     offer_max: float | None = None
     est_resale_as_is: float | None = None
+    under_value_floor: bool | None = None   # as-is value under the floor: a sorting label only
+    value_floor: float | None = None
     est_gross_margin: float | None = None
     confidence: str = "LOW"
     # ARV-METHOD confidence (distinct from `confidence`, which scores overall
@@ -2465,6 +2469,8 @@ def compute(li: Listing) -> Calc:
     if _av and _av > 0 and "land_ppa_ceiling" not in arv_flags:
         out.as_is_value = float(_av)
         out.as_is_source = _asrc
+        for _k, _v in value_floor_fields(out.as_is_value).items():
+            setattr(out, _k, _v)
         out.offer_low = round(_av * AS_IS_OFFER_LOW_PCT, -2)
         out.offer_target = round(_av * AS_IS_OFFER_TARGET_PCT, -2)
         out.offer_max = round(_av * AS_IS_OFFER_MAX_PCT, -2)

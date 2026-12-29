@@ -1593,7 +1593,8 @@ function getSortValue(l, k) {
     const now = Date.now();
     const m = l._sv_dl;
     if (m && now - m.at < _DL_TTL_MS) return m.v;
-    const v = deadlineSortValue(clockOf(l), (getDistress(l) || {}).tier, Math.max(0, getSortValue(l, "_grade")));
+    const v = deadlineSortValue(clockOf(l), (getDistress(l) || {}).tier, Math.max(0, getSortValue(l, "_grade")),
+      asIsLabels(l).belowFloor);
     _memo(l, "_sv_dl", { at: now, v });
     return v;
   }
@@ -1604,7 +1605,7 @@ function getSortValue(l, k) {
     const f = l.raw && l.raw.fullmer;
     return f && typeof f.rank === "number" ? f.rank : -1;
   }
-  if (k === "_distress") return (getDistress(l) || {}).score || 0;
+  if (k === "_distress") return ((getDistress(l) || {}).score || 0) - (asIsLabels(l).belowFloor ? 0.5 : 0);
   if (k === "_intent") return getIntent(l);
   return l[k];
 }
@@ -1982,10 +1983,11 @@ function leadClock(l, nowMs, scoredAtMs) {
  * soonest first, then tier (HOT, WARM, other), then grade. Demoted leads sit at
  * the bottom whatever their tier.
  */
-function deadlineSortValue(clock, tier, gradeScore) {
+function deadlineSortValue(clock, tier, gradeScore, belowFloor) {
   const tierRank = tier === "HOT" ? 2 : tier === "WARM" ? 1 : 0;
   const g = Math.min(999, Math.max(0, Number(gradeScore) || 0));
-  let v = clock.group * 1e10 + tierRank * 1000 + g;
+  // below the as-is value floor: lower inside the same tier, never hidden
+  let v = clock.group * 1e10 + tierRank * 2000 + (belowFloor ? 0 : 1000) + g;
   if (clock.group === 3) v += (9999 - Math.min(9999, Math.max(0, clock.live.days))) * 1e5;
   return v;
 }
@@ -2401,6 +2403,27 @@ function equityView(l, trust) {
   if (src === "assessed_value_estimate" || (basis !== "as_is" && eq.arv_source === "assessed_value")) {
     out.label += " (assessed, unverified)";
   }
+  return out;
+}
+
+/**
+ * As-is value and per-owner lines for a row (equity_labels.py writes the fields). As-is is the
+ * county's own value, never an after-repair figure. Per owner only on an as-is equity figure.
+ * Labels only; a below-floor row sorts lower inside its tier.
+ */
+function asIsLabels(l) {
+  const c = _obj(_rawOf(l).calc) || {}, eq = _obj(_rawOf(l).equity) || {};
+  const money = (n) => (n < 0 ? "-$" : "$") + Math.abs(Math.round(n)).toLocaleString("en-US");
+  const out = { value: null, belowFloor: !!c.under_value_floor, perOwner: null, warnings: [] };
+  if (c.as_is_value) out.value = `${money(c.as_is_value)} (${c.as_is_source || "county value"}, not comparable sales)`;
+  if (out.belowFloor) out.warnings.push(`as-is value under ${money(c.value_floor)}`);
+  if (valueBasis(l) !== "as_is") return out;
+  if (eq.per_owner_note) {
+    out.perOwner = eq.per_owner_as_is == null ? eq.per_owner_note
+      : `${money(eq.per_owner_as_is)} (${eq.owners_named} named; ${eq.per_owner_note})`;
+  }
+  if (eq.under_per_owner_caution) out.warnings.push("equity per owner under the caution line");
+  if (eq.under_spread_floor) out.warnings.push("spread under the floor");
   return out;
 }
 
@@ -4860,6 +4883,9 @@ function renderCards() {
           + (eqv.basis === "recorded" ? "Built from a debt figure on record." : "No mortgage of record was used; the payoff is a statistical guess.");
         signalChips.push(`<span class="distress-chip" style="color:${eqColor};border-color:${eqColor}" title="${_attr(eqTip)}">${_txt(eqLabel)}</span>`);
       }
+      const ail = asIsLabels(l);
+      if (ail.perOwner) signalChips.push(`<span class="distress-chip">${_txt(`Per owner ${ail.perOwner}`)}</span>`);
+      ail.warnings.forEach((w) => signalChips.push(`<span class="distress-chip" style="color:var(--dq-soft)">${_txt(w)}</span>`));
       // (2) Absentee / out-of-state — standalone signals, shown on COLD cards too.
       //     distressChips() suppresses these for COLD tier, so emit from here using
       //     the owner_mailing flags (the authoritative absentee source).
@@ -5582,6 +5608,10 @@ function renderDetail(l, detailState) {
     // value, an amortised last sale). Only the first can look like a strong
     // number; an estimate is drawn plainly and says so (audit F4/F19).
     const _evw = equityView(l, _at);
+    const _ail = asIsLabels(l);
+    if (_ail.value) rows.push(`<div class="calc-row"><div class="lbl">As-is Value</div><div class="val">${_txt(_ail.value)}</div></div>`);
+    if (_ail.perOwner) rows.push(`<div class="calc-row"><div class="lbl">Equity per Owner</div><div class="val">${_txt(_ail.perOwner)}</div></div>`);
+    if (_ail.warnings.length) rows.push(`<div class="calc-row"><div class="lbl">Sorting labels</div><div class="val">${_txt(_ail.warnings.join("; "))}</div></div>`);
     if (_eq && _evw.shown) {
       const ec = _evw.underwater ? "neg" : (_evw.basis === "recorded" && (_evw.pct || 0) >= 0.4 ? "pos" : "");
       rows.push(`<div class="calc-row"><div class="lbl">Owner Equity</div><div class="val big ${ec}">${fmtMoney(_evw.value)} <span class="muted">(${Math.round((_evw.pct || 0) * 100)}%) · ${_txt(_evw.label)}</span></div></div>`);

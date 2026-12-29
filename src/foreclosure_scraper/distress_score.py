@@ -72,6 +72,7 @@ from .signal_freshness import (
     incarceration_held_reason, owner_names_a_death,
 )
 from .valuation.grading import ARV_TRUST_BLOCKS_DERIVED, arv_trust, equity_pct_for_ranking
+from .lead_settings import value as setting
 from .state_law import SC_TAX_REDEMPTION_DAYS, SCORE_STALE_GRACE_DAYS
 from .value_basis import (
     ARV, AS_IS, BOTH, distress_story, foreclosure_stage, no_lane, reader_basis, value_basis)
@@ -2757,7 +2758,8 @@ CAUTION_LIFE_ESTATE = "life estate: the life tenant alone cannot sell; the remai
 CAUTION_GOV_LIEN = "government lien: expect a slow payoff or release"
 CAUTION_ESTATE = "estate: confirm who can sign (heirs, probate) before any agreement"
 #: owner or heir count: a soft cap, never a rejection (docs/DPA_LEAD_RULES.md setting 8)
-OWNER_COUNT_CAUTION, OWNER_COUNT_STRONG = 5, 10
+OWNER_COUNT_CAUTION = setting("owner_count_caution")
+OWNER_COUNT_STRONG = setting("owner_count_strong_caution")
 #: state lien registries: a lien on a person, not a county property-tax bill
 REGISTRY_LIEN_SOURCES = frozenset({"counties_sc.sc_dew_lien_registry", "counties_sc.sc_state_tax_lien",
                                    "counties_sc.sc_dor_tax_lien"})
