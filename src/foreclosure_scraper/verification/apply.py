@@ -33,9 +33,8 @@ from typing import Any, Iterable, Optional
 
 import structlog
 
-from ..sc_current_year import clean_record
 
-from .core import (SUPPRESSING, expires_at, is_expired, records_of, row_keys, scoped_keys,
+from .core import (read_record, SUPPRESSING, expires_at, is_expired, records_of, row_keys, scoped_keys,
                    split_key, utc_now)
 from .ledger import ledger_dir, load_all
 
@@ -81,7 +80,7 @@ def attachable(entry: dict, meta: Optional[dict] = None) -> Optional[dict]:
     lat = entry.get("latest")
     if not isinstance(lat, dict) or not lat.get("verdict"):
         return None
-    rec = dict(clean_record(lat))       # an SC bill that was not late when read is no late year
+    rec = dict(read_record(lat))        # an SC bill not late when read is no late year; no bill found is no answer
     v = (meta or {}).get(rec.get("verifier") or "")
     ttl = v.ttl_days if v is not None else entry.get("ttl_days")
     gov = list(v.governs_of(rec)) if v is not None else list(entry.get("governs") or [])

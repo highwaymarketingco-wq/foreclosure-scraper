@@ -58,9 +58,32 @@ def name_attached(row: dict) -> bool:
         return True
     if _d(raw.get("lis_pendens_resolution")).get("matched_owner"):
         return True
+    if name_resolution_chose_parcel(row):
+        return True
     if raw.get("parcel_from_address"):
         return False
     return _party_only(row)
+
+
+def name_resolution_chose_parcel(row: dict) -> bool:
+    """True when scripts/resolve_names_from_parcel_cache.py picked this row's property by owner
+    name. The resolver only runs on a row with no street address, and only fills an empty
+    parcel id, so a parcel id the source's own record prints is the source's, not the name's."""
+    raw = _d(row.get("raw"))
+    nr = _d(raw.get("name_resolution"))
+    if not nr.get("matched_owner"):
+        return False
+    pid, chosen = _id(row.get("parcel_id")), _id(nr.get("parcel_id"))
+    if not (pid == chosen if pid else str(row.get("street_address") or "").strip()):
+        return False
+    if pid:
+        roll = _d(raw.get("qpaybill_roll"))
+        if _id(roll.get("identification_no")) == pid and not roll.get("is_account_id_not_parcel"):
+            return False
+        if "_parcels" in str(row.get("source") or "") or source_number_is_this_parcel(row) \
+                or parcel_from_source(row):
+            return False
+    return True
 
 
 def _party_only(row: dict) -> bool:

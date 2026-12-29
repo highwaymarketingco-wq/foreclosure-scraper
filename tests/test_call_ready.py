@@ -456,3 +456,62 @@ def test_every_unmet_code_has_words():
     assert used                        # the vocabulary is read from the module itself
     for code in ("tax_check_missing", "no_property_on_row", "decedent_tie_unproven", "dnc_registered"):
         assert code in CR.UNMET_WORDS
+
+
+def test_a_bill_that_is_not_late_yet_is_not_reported_paid():
+    """A 'stale' answer with reason not_yet_delinquent says nothing was paid."""
+    from foreclosure_scraper.sale_stage import tax_ledger_paid
+    from foreclosure_scraper.tax_binding import county_check_note
+    from foreclosure_scraper.verification.core import bill_not_late
+    late = {"signal": "tax_lien", "verdict": "stale", "evidence": {"reason": "not_yet_delinquent"}}
+    paid = {"signal": "tax_lien", "verdict": "stale", "evidence": {"reason": "paid_since_snapshot"}}
+    assert bill_not_late(late) and not bill_not_late(paid)
+    assert not tax_ledger_paid({"verification": [late]})
+    assert tax_ledger_paid({"verification": [paid]})
+    assert "paid" not in county_check_note(late)["detail"]
+    assert "paid" in county_check_note(paid)["detail"]
+    assert "not late" in CR.UNMET_WORDS["tax_bill_not_due"]
+
+
+def test_a_search_that_found_no_bill_is_no_answer_not_paid():
+    from foreclosure_scraper.sale_stage import tax_ledger_paid
+    from foreclosure_scraper.verification.core import records_of
+    for reason in ("not_in_current_search", "no_record"):
+        rec = {"signal": "tax_lien", "verdict": "stale", "evidence": {"reason": reason}}
+        raw = {"verification": [rec]}
+        assert records_of(raw)[0]["verdict"] == "unconfirmed"
+        assert rec["verdict"] == "stale"            # the stored record is not edited
+        assert not tax_ledger_paid(raw)
+
+
+def test_a_parcel_sold_at_tax_sale_is_not_call_ready_unless_it_can_still_redeem():
+    base = {"listing_type": "tax_lien", "state": "SC", "county": "Pickens", "parcel_id": "1", "source": "s"}
+    for status, blocked in (("date_unknown", True), ("over", True), ("redeemable", False)):
+        out = CR.call_ready(dict(base, raw={"distress_stack": {"sc_sold": {"status": status}}}), date(2026, 12, 29))
+        assert ("sold_at_tax_sale" in out["unmet"]) is blocked
+
+
+def test_a_not_late_answer_does_not_turn_into_a_claim_when_the_bill_falls_due():
+    from foreclosure_scraper.verification.core import is_expired
+    rec = {"expires_at": "2027-01-16T00:00:00Z", "evidence": {"reason": "not_yet_delinquent"}}
+    at = lambda m, d: datetime(2027, m, d, tzinfo=timezone.utc)
+    assert not is_expired(rec, at(1, 17)) and not is_expired(rec, at(2, 14))
+    assert is_expired(rec, at(2, 15))
+    assert is_expired(dict(rec, evidence={"reason": "paid"}), at(1, 17))
+
+
+def test_a_keyword_listing_is_unscored():
+    from foreclosure_scraper.distress_score import unscored_category
+    from foreclosure_scraper.models import Listing
+    li = Listing(source="national.landwatch", source_url="https://example.test/1", listing_type="unknown", state="NC")
+    assert unscored_category(li) == "listed_for_sale"
+
+
+def test_a_refused_name_check_also_covers_a_copy_of_the_same_record():
+    from foreclosure_scraper.distress_score import _refused_on_copies, _same_record_key
+    from foreclosure_scraper.models import Listing
+    def row(**raw):
+        return Listing(source="s", source_url="https://example.test/1", listing_type="tax_lien", state="NC",
+                       parcel_id="100200300", owner_name="Sample  Person", opening_bid=5.0, raw=raw)
+    checked = row(name_check={"parcel_id": "100200300", "not_confirmed": ["tax_lien"]})
+    assert _refused_on_copies([checked, row()]) == {_same_record_key(row()): frozenset({"tax_lien"})}

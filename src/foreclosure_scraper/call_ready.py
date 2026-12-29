@@ -73,6 +73,7 @@ VERSION = 1
 from .valuation.grading import ARV_TRUST_BLOCKS_DERIVED, arv_trust  # noqa: E402
 from .value_basis import ARV, reader_basis  # noqa: E402
 from .tax_calendar import TAX_LEAD_MIN_COMPLETED_YEARS  # noqa: E402
+from .verification.core import bill_not_late  # noqa: E402
 CHECK_MAX_AGE_DAYS = 30
 #: lane D: the sale must have been re-seen at its source this recently
 STATUS_RECHECK_MAX_DAYS = 7
@@ -103,6 +104,7 @@ UNMET_WORDS = {
     "tax_check_unconfirmed": "the county tax site check could not decide",
     "tax_check_wall": "the county tax site cannot be checked by code (a person checks it)",
     "tax_paid": "the county tax site shows the delinquent bill was paid",
+    "tax_bill_not_due": "the county tax site shows no past-due bill; the open bill is not late yet",
     "tax_not_owed": "the county tax site shows no delinquent bill for the claimed years",
     "tax_check_old": "the county tax site check is older than 30 days",
     "tax_check_other_parcel": "the county check was for a different parcel than this row's",
@@ -260,7 +262,9 @@ def tax_fact(row: Any, today: date) -> dict:
     sold = bool(ev.get("sold_at_tax_sale_years") or ev.get("sold_at_tax_sale_on")
                 or str(ev.get("reason") or "") == "sold_at_tax_sale")
     out["sold_at_tax_sale"] = sold
-    if verdict == "stale":
+    if bill_not_late(rec):
+        out["status"] = "tax_bill_not_due"
+    elif verdict == "stale":
         out["status"] = "tax_paid"
     elif verdict == "refuted":
         out["status"] = "tax_not_owed"
@@ -1153,6 +1157,13 @@ def _call_ready(row: Any, today: date) -> dict:
     # Applied last and unconditionally: it overrides any tier the branches above
     # computed, it never gets bypassed by an early return, and it still applies
     # when the row has no lane at all (tier is already "D" there).
+    # a county tax-sale list or the tax check says the parcel sold and nothing shows it can still
+    # be redeemed (sc_tax_stage.sc_tax_sale_status): confirm who owns it before anyone calls.
+    # "redeemable" keeps its tier; the owner can still redeem (owner decision 2026-12-27)
+    stack = raw.get("distress_stack") if isinstance(raw.get("distress_stack"), dict) else {}
+    if isinstance(stack.get("sc_sold"), dict) and stack["sc_sold"].get("status") in ("over", "date_unknown"):
+        unmet.append("sold_at_tax_sale")
+        tier = "D"
     if raw.get("owner_name_unverified"):
         if "owner_name_unverified" not in unmet:
             unmet.append("owner_name_unverified")

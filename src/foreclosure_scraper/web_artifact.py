@@ -2240,6 +2240,14 @@ RAW_KEEP = {
     # appended row (patch_existing_rows/patch_rows_by_id don't go through _slim_raw, so
     # existing-row patches were unaffected; only new appends lost them).
     "board_category": "*",
+    # 2026-12-29: board keys decided as published -- what a closer must see before trusting a row.
+    # Every other board-only key is in publish_internal.BOARD_ONLY.
+    "tax_record_type": "*",                # "P" = a personal-property bill, not the land
+    "current_tax_bill": "*",               # this year's open bill (amount, years, late or not)
+    "address_basis": "*",                  # where the address came from when not the parcel record
+    "tax_data_unverified": ("reason",),
+    "owner_name_unverified": ("stamped_at",),
+    "tax_old_bill": ("old_years", "later_years_paid"),
     "registry_site_verified": "*",     # dashboard hides a registry_site row only when true
     "list_price": "*",
     # 2026-12-22 lien_claim correction (sc_case_subtype.classify_sc_subtype): the

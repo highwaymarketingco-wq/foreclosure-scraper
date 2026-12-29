@@ -75,6 +75,7 @@ from .signal_freshness import (
 from .valuation.grading import ARV_TRUST_BLOCKS_DERIVED, arv_trust, equity_pct_for_ranking
 from .lead_settings import value as setting
 from .state_law import SC_TAX_REDEMPTION_DAYS, SCORE_STALE_GRACE_DAYS
+from .verification.core import bill_not_late
 from .value_basis import (
     ARV, AS_IS, BOTH, distress_story, foreclosure_stage, no_lane, reader_basis, value_basis)
 from .verification.core import (block_suppressed, is_expired, qualifiers, records_of,
@@ -2296,6 +2297,10 @@ TWO_YEAR_TAX_EXCLUDED = "tax_two_year_excluded"
 UNSCORED_CATEGORIES = frozenset({"bank_owned", "listed_for_sale", "registry_site", "personal_property_bill"})
 
 
+#: sources whose rows are ordinary asking-price listings found by a keyword (rule 6): the scorer
+#: labels and unscores them itself, so a newly landed row needs no separate labelling pass
+KEYWORD_LISTING_SOURCES = frozenset({"national.craigslist_fsbo", "national.landandfarm", "national.landwatch"})
+
 #: rules 20, 21, 23, 35 and 73: an unscored row has no score either, not only a COLD tier
 RULE_UNSCORED_ZERO_SCORE = True
 
@@ -2308,6 +2313,8 @@ def unscored_category(li) -> str | None:
         return cat
     lt = getattr(li, "listing_type", None)
     lt = str(getattr(lt, "value", lt) or "")
+    if str(getattr(li, "source", "") or "") in KEYWORD_LISTING_SOURCES:
+        return "listed_for_sale"
     if lt == "tax_sale_overage":
         return "surplus"                  # rule 73: money left after a sale, not a property lead
     return "bank_owned" if lt == "reo" else None
@@ -2382,8 +2389,11 @@ def two_year_tax_hold(li: Listing, today: Optional[date] = None) -> Optional[str
     from .verification.core import records_of
     checks = [r for r in records_of(raw) if r.get("signal") in ("tax_lien", "tax_sale")
               and r.get("verdict") in ("confirmed", "stale", "refuted")]
-    if any(r.get("verdict") in ("stale", "refuted") for r in checks):
+    ended = [r for r in checks if r.get("verdict") in ("stale", "refuted")]
+    if any(not bill_not_late(r) for r in ended):
         return "county_check_says_paid"                 # any such answer on the row, expired or not
+    if ended:
+        return "county_check_bill_not_late"             # nothing paid, nothing past due either
     confirmed = sorted((r for r in checks if r.get("verdict") == "confirmed"),
                        key=lambda r: str(r.get("checked_at") or ""))
     if any((r.get("evidence") or {}).get("owner_match") == "different" for r in confirmed):
@@ -2976,6 +2986,27 @@ def sc_tax_only_before_execution(active: list[Listing], sigs: list, sold: Option
     return True
 
 
+def _same_record_key(li: Listing) -> Optional[tuple]:
+    """What makes two rows the same source record held twice; None when too thin to say."""
+    owner = " ".join(str(li.owner_name or li.defendant or "").upper().split())
+    address = " ".join(str(li.street_address or "").upper().split())
+    if not owner or not str(li.parcel_id or "").strip():
+        return None
+    return (str(li.source or ""), str(li.parcel_id), owner, address, li.opening_bid)
+
+
+def _refused_on_copies(active: list[Listing]) -> dict:
+    """{record key: signals a name check refused}, so a copy of a checked row is not left saying
+    what the check refused (rule 57)."""
+    out: dict = {}
+    for li in active:
+        raw = li.raw if isinstance(li.raw, dict) else {}
+        refused, key = refused_signals(raw, li.parcel_id), _same_record_key(li)
+        if refused and key:
+            out[key] = out.get(key, frozenset()) | refused
+    return out
+
+
 def _score_group(active: list[Listing], prior_prices: dict, today: date,
                  context: tuple = ()) -> dict:
     """The `distress_stack` of one parcel group (every listing on it, sold ones excluded).
@@ -3002,9 +3033,20 @@ def _score_group(active: list[Listing], prior_prices: dict, today: date,
     roll_ended = False
     tax_standing: Optional[tuple] = None
     tax_arrears: Optional[float] = None
+    on_copies = _refused_on_copies(active)
     for li in active:
         prior_price = prior_prices.get(li.dedupe_key()) if prior_prices else None
         col = _collect(li, prior_price, today)
+        if on_copies and not (li.raw or {}).get("name_check"):
+            gone = on_copies.get(_same_record_key(li), frozenset())
+            if gone:
+                col.signals[:] = [x for x in col.signals if x[0] not in gone]
+                col.events = [e for e in col.events if e[0] not in gone]
+                col.year_gated = [x for x in col.year_gated if x[0] not in gone]
+                col.years_unknown = col.years_unknown and bool(col.year_gated)
+                col.recheck = col.recheck and col.years_unknown
+                if gone & {"recorded_debt", "tax_lien", "tax_sale"}:
+                    col.big_old = col.two_year = False
         held.extend(col.held)
         year_gated.extend(col.year_gated)
         years_unknown = years_unknown or col.years_unknown
@@ -3428,8 +3470,8 @@ def score_board(listings: list[Listing], previous_path: Optional[Path] = None,
             _cat = unscored_category(li)
             if _cat:
                 own = li.raw["distress_stack"]
-                if RULE_UNSCORED_ZERO_SCORE and _cat == "bank_owned":
-                    li.raw.setdefault("board_category", _cat)      # label the REO row
+                if RULE_UNSCORED_ZERO_SCORE and _cat in ("bank_owned", "listed_for_sale"):
+                    li.raw.setdefault("board_category", _cat)      # label the REO / listing row
                 ranked = own.get("tier") in ("HOT", "WARM")
                 if ranked:
                     own["tier_withheld"] = own["tier"]      # what the stack alone would have given

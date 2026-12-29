@@ -6136,13 +6136,27 @@ function renderDetail(l, detailState) {
   }
 
   // Court
+  // "defendant" also carries the taxpayer or owner a list printed; it is a defendant only
+  // when the record carries a court case number (NC 26SP000001-100, SC 2026-CP-04-00001).
+  const hasCourtCase = (x) => /\d{2}\s*-?\s*(CVD|CVS|CVM|CV|CP|SP|M|E)\s*-?\s*\d{2}/i.test(String(x.case_number || ""));
   const raw = l.raw || {};
   const fmtUsd = (n) => "$" + Math.round(n).toLocaleString();
   const court = [
+    ["Check first", [
+      raw.tax_data_unverified ? "tax figure not verified" : null,
+      raw.owner_name_unverified ? "owner name not verified" : null,
+      raw.tax_record_type === "P" ? "this tax bill is personal property, not the land" : null,
+      raw.address_basis ? "address: " + raw.address_basis : null,
+      raw.tax_old_bill && raw.tax_old_bill.later_years_paid ? "only an old bill is open; later years are paid" : null,
+    ].filter(Boolean).join("; ")],
     ["Case Number", l.case_number],
     ["Plaintiff", l.plaintiff],
-    ["Defendant", l.defendant],
+    [hasCourtCase(l) ? "Defendant" : "Name on the source record", l.defendant],
     ["Trustee", l.trustee],
+    ["Tax sale", raw.distress_stack && raw.distress_stack.sc_sold
+      ? raw.distress_stack.sc_sold.label
+        + (raw.distress_stack.sc_sold.sale_date ? " (sale " + raw.distress_stack.sc_sold.sale_date + ")" : "")
+      : null],
     ["Judgment", l.judgment_amount ? fmtUsd(l.judgment_amount) : null],
     ["Balance due", raw.court_balance_due
       ? `${fmtUsd(raw.court_balance_due)}${raw.court_balance_due_as_of ? " (as of " + raw.court_balance_due_as_of + ")" : ""}`

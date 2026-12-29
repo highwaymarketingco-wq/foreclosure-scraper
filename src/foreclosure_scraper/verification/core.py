@@ -52,6 +52,15 @@ DECISIVE = frozenset({"confirmed", "refuted", "stale"})
 #: verdicts that take the governed signal out of scoring (while not expired)
 SUPPRESSING = frozenset({"refuted", "stale"})
 
+
+def bill_not_late(rec) -> bool:
+    """A tax verifier's 'stale' or 'refuted' answer that does NOT say anything was paid: the county shows an
+    unpaid bill that is not delinquent yet (evidence reason 'not_yet_delinquent')."""
+    if not isinstance(rec, dict) or rec.get("verdict") not in ("stale", "refuted"):
+        return False
+    ev = rec.get("evidence")
+    return isinstance(ev, dict) and ev.get("reason") == "not_yet_delinquent"
+
 SCHEMA_VERSION = 1
 
 
@@ -94,11 +103,23 @@ def expires_at(checked_at: Any, ttl_days: Optional[float]) -> Optional[str]:
     return iso_z(t + timedelta(days=float(ttl_days)))
 
 
+#: days after its stamped expiry that a "not late yet" answer still holds (the re-read of the county
+#: list is planned after 2027-01-25, past the postmark grace of the 01-15 due date)
+NOT_LATE_REREAD_DAYS = 30
+
+
 def is_expired(record: dict, now: Optional[datetime] = None) -> bool:
     """A record past its expires_at. A record with no expires_at never expires here (the
     sweep's TTL check is what re-verifies it); the apply step always stamps one."""
     exp = parse_ts(record.get("expires_at"))
-    return exp is not None and (now or utc_now()) >= exp
+    if exp is None:
+        return False
+    ev = record.get("evidence")
+    if isinstance(ev, dict) and ev.get("reason") == "not_yet_delinquent":
+        # a "not late yet" answer is stamped to expire the day the bill becomes late. Expiring
+        # then would claim delinquency nobody has read; it holds until the list is read again
+        exp += timedelta(days=NOT_LATE_REREAD_DAYS)
+    return (now or utc_now()) >= exp
 
 
 # ---------------------------------------------------------------------------
@@ -579,17 +600,34 @@ def tier_rank(row: Any) -> int:
 # the read side: what a row's raw['verification'] says (scorer, lead signals, dashboard)
 # ---------------------------------------------------------------------------
 
+#: a tax checker's reasons for "the county search returned no bill at all for this number"
+NO_BILL_FOUND = frozenset({"not_in_current_search", "no_record"})
+
+
+def read_record(rec: dict) -> dict:
+    """A stored record as every reader should see it (a copy when it differs). A tax 'stale'
+    answer whose search returned no bill at all is 'unconfirmed': a paid bill still shows in
+    those counties' searches, so zero results says the number was not recognised (often the
+    wrong format), not that anything was paid."""
+    from ..sc_current_year import clean_record   # lazy: tax_calendar imports this package
+    rec = clean_record(rec)
+    ev = rec.get("evidence")
+    if rec.get("signal") == "tax_lien" and rec.get("verdict") == "stale" and isinstance(ev, dict) \
+            and ev.get("reason") in NO_BILL_FOUND:
+        return dict(rec, verdict="unconfirmed")
+    return rec
+
+
 def records_of(raw: Any) -> list[dict]:
     """raw['verification'] as a list of record dicts (tolerates absence and junk). A South
     Carolina tax record is read without the bills that were not late when it was checked
     (sc_current_year.clean_record; a copy, the stored list is not changed)."""
-    from ..sc_current_year import clean_record   # lazy: tax_calendar imports this package
     v = raw.get("verification") if isinstance(raw, dict) else None
     if isinstance(v, dict):
         v = list(v.values())
     if not isinstance(v, list):
         return []
-    return [clean_record(r) for r in v if isinstance(r, dict) and r.get("signal")]
+    return [read_record(r) for r in v if isinstance(r, dict) and r.get("signal")]
 
 
 def active_records(raw: Any, now: Optional[datetime] = None) -> list[dict]:

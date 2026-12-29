@@ -60,7 +60,7 @@ from typing import Any, Iterable, Optional
 from . import parcel_alias
 from .models import _normalize_parcel
 from .sc_current_year import clean_stored_owed, drop_stored_owed
-from .verification.core import address_key, address_relation
+from .verification.core import address_key, address_relation, bill_not_late
 
 #: block name -> the fields that name the parcel (or roll account) its bill is for, checked
 #: against each scraper's own assignment of parcel_id. qpaybill_roll's identification_no is an
@@ -728,6 +728,8 @@ def county_check_note(rec: dict) -> dict:
     if verdict == "confirmed":
         n = ev.get("years_delinquent")
         detail = f"{_money_text(total)} past due" + (f" over {n} year{'s' if n != 1 else ''}" if isinstance(n, int) else "")
+    elif bill_not_late(rec):
+        detail = "no past-due bill"
     elif verdict == "stale":
         detail = "the delinquent bill was paid; nothing past due now" if total <= 0 else f"{_money_text(total)} past due"
     else:
