@@ -8,34 +8,39 @@
   "unconfirmed": 428,
   "wall": 0
  },
- "generated_at": "2026-12-29T11:11:48Z",
+ "generated_at": "2026-12-29T11:22:39Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-29T11:11:48Z",
+  "at": "2026-12-29T11:22:39Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
   "per_verifier_rows": null,
   "recheck_only": false,
   "requests": {
-   "errors": {
-    "gis.buncombecounty.org": 3
-   },
+   "errors": {},
    "requests": {
-    "gis.buncombecounty.org": 3,
+    "devsvcs.gastonianc.gov": 38,
+    "gis.buncombecounty.org": 4,
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
-    "laurenscountygis.org": 4
+    "laurenscountygis.org": 4,
+    "roster:p2c.lincolnsheriff.org": 1
    }
   },
-  "result": {},
-  "seconds": 76,
+  "result": {
+   "checked": 1,
+   "confirmed": 1
+  },
+  "seconds": 146,
   "selection": {
    "applies": 632,
+   "band_4": 1,
+   "due_ttl": 1,
    "not_due_retry": 345,
-   "not_due_ttl": 287
+   "not_due_ttl": 286
   },
   "source": null,
   "tier": null
@@ -49,7 +54,7 @@
    "bytes": 2642784,
    "file": "000.json",
    "rows": 1647,
-   "sha256": "821ab69cb7cb0fcbb07072767fe8dbcbdce14fb4c67b723514ff6538da63b3b8"
+   "sha256": "5321be08219e971963588501e485df3f5993da8f3fbee9fd540b905e6334640d"
   }
  ],
  "signal": "jail_booking",
