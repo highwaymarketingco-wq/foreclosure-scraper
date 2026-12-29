@@ -165,3 +165,61 @@ def test_apply_and_undo_round_trip(tmp_path, monkeypatch):
     undo = next((tmp_path / "data" / "undo").iterdir())
     aps.main(["--undo", str(undo), "--apply"])
     assert "parties" not in raw()
+
+
+def test_care_of_before_the_separator_stops_the_agent():
+    assert names("DOE PAT HEIRS C/O; ROE SAM") == ["DOE PAT"]
+    assert names("DOE PAT ESTATE C\\O; ROE, SAM, JR.") == ["DOE PAT"]
+    assert names("DOE PAT; C/O; ROE SAM") == ["DOE PAT"]
+    assert names("DOE PAT & C/; ROE SAM") == ["DOE PAT"]
+
+
+def test_role_and_ownership_words_become_flags():
+    for raw in ("DOE PAT REMAINDER", "DOE PAT REMAINDERMAN", "DOE PAT LIFE EST", "DOE PAT LIFE/ESTATE",
+                "DOE PAT LF ESTATE", "DOE PAT (DET. LIFE ESTATE)", "DOE PAT/LT", "DOE PAT (LE)", "DOE PAT LF"):
+        assert split_names(raw) == [{"name": "DOE PAT", "kind": "person", "life_estate": True}], raw
+    for raw in ("DOE PAT/EXR", "DOE PAT ADM.", "DOE PAT POA", "DOE PAT/ AGT", "DOE PAT AGENT"):
+        assert split_names(raw) == [{"name": "DOE PAT", "kind": "person", "role_listed": True}], raw
+    for raw in ("Pat Doe, Executor of the Estate of Sam Roe", "Pat Doe administratrix of the Estate of Sam Roe",
+                "Pat Doe, Individually and as Guardian of S. R.", "Pat Doe in her own capacity as heir"):
+        assert names(raw) == ["Pat Doe"], raw
+    assert names("Metropolitan Life Insurance Company") == ["Metropolitan Life Insurance Company"]
+    assert names("LE, PAT") == ["LE, PAT"]
+    assert split_names("QZX HILLS POA")[0]["kind"] == "organization"
+
+
+def test_dangling_joiners_are_cut():
+    for raw in ("DOE PAT AND", "DOE PAT, et", "DOE PAT &ET", "DOE PAT SP", "DOE PAT HEIRS AND", "DOE PAT ETALS AND"):
+        assert names(raw) == ["DOE PAT"], raw
+    for raw in ("ET", "SP", "LF", "LE"):
+        assert names(f"{raw}; DOE PAT") == ["DOE PAT"], raw
+
+
+def test_business_names_split_on_and_stay_whole():
+    for raw in ("QZX HEATING & AIR", "Qzx Bait and Tackle", "QZX TILE & MARBLE", "ZED AND SONS",
+                "QZX ELECTRIC HEATING AND AIR"):
+        assert [(p["name"], p["kind"]) for p in split_names(raw)] == [(raw, "organization")], raw
+    assert names("BARBER PAT & BARBER SAM") == ["BARBER PAT", "BARBER SAM"]
+    assert names("STONE PAT & JANE") == ["STONE PAT", "JANE"]
+
+
+def test_legal_notice_fragments_and_spouse_leftovers():
+    for raw in ("applied first to costs", "If for any reason the", "through his Guardian", "somelogin",
+                "All heirs/assigns/devisees thereof", "Legal or Equitable Interest in Parcels"):
+        assert names(raw) == [], raw
+    p = split_names("Doe, Pat; Doe, Spouse if any of Pat; Roe, Sam")
+    assert [x["name"] for x in p] == ["Doe, Pat", "Roe, Sam"]
+    assert p[0]["spouse_not_named"] and "spouse_not_named" not in p[1]
+    assert names("Doe, Unk Spouse and/or Successors in Interest Pat Q") == ["Doe, Pat Q"]
+    assert names("Doe, Pat, all assignees, heirs at law, and devisees of") == ["Doe, Pat"]
+    assert names("DOE ESTATE OF PAT") == ["DOE PAT"]
+    assert split_names("DOE PAT ESTATE ROE SAM")[0]["check_name"]
+
+
+def test_life_tenant_and_solely_clauses_and_single_successor_words():
+    assert names("Doe, Life Tenant, Pat") == ["Doe, Pat"]
+    assert names("PAT DOE, solely in his capacity as agent") == ["PAT DOE"]
+    assert names("Doe, Estate of Pat") == ["Doe, Pat"]
+    assert names("QZX BANK, Successor By Merger To ZED BANK") == ["QZX BANK, Successor By Merger To ZED BANK"]
+    assert split_names("DOE PAT LIFE ESTATE SAM ROE")[0]["check_name"]
+    assert names("DOE PAT, JR, CO-ADMIN.") == ["DOE PAT, JR"]
