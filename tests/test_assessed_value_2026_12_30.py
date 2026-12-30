@@ -1,4 +1,5 @@
 """An SC assessed figure is never a market value (2026-12-30). Invented data."""
+import json
 import sqlite3
 import sys
 from pathlib import Path
@@ -6,6 +7,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 
 import fix_sc_assessed_values as F  # noqa: E402
+from foreclosure_scraper import board_db  # noqa: E402
 from foreclosure_scraper import parcel_cache as pc  # noqa: E402
 
 
@@ -51,3 +53,10 @@ def test_old_and_new_caches_of_one_name_are_read_apart(tmp_path):
         con.close()
     for name, value in (("old", 600.0), ("new", 10000.0), ("old", 600.0)):
         assert F._hit(tmp_path / name, "Barnwell", "111-00-01")["market_value"] == value
+
+
+def test_a_saved_plan_removes_keys_instead_of_writing_a_marker():
+    saved = json.loads(json.dumps({"market_value": None, "raw": {"calc": None, "grade": {"a": 1}}}))
+    got = F.ready(saved)
+    assert got["market_value"] is None and got["raw"]["calc"] is board_db.DELETE_RAW_FIELD
+    assert got["raw"]["grade"] == {"a": 1}
