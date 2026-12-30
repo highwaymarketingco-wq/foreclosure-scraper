@@ -62,3 +62,18 @@ def test_department_of_revenue_balances_are_not_property_tax():
     for src in ("counties_sc.sc_dor_tax_lien", "counties_sc.sc_state_tax_lien"):
         raw = {"tax_owed": {"balance": 5.0, "kind": "delinquent_tax", "source": src}}
         assert property_tax_balance(raw, src) is None
+
+
+def test_a_merged_row_whose_balance_is_the_lien_s_is_renamed_and_keeps_its_type():
+    li = _li(ListingType.TAX_LIEN, "delinquent_tax")
+    li.raw["also_seen_in"] = [{"source": "counties_sc.qpaybill_delinquent_roll", "url": "u"}]
+    new, _old = R.change(li.model_dump(mode="json"))
+    assert "listing_type" not in new
+    assert new["raw"]["tax_owed"]["kind"] == "state_tax_lien" and new["raw"]["tax_owed"]["balance"] == 900.0
+    enrich_tax_owed([li], date(2026, 12, 30))
+    assert li.raw["tax_owed"]["kind"] == "state_tax_lien" and li.raw["tax_owed"]["balance"] == 900.0
+    # and when the lien's own block still states the figure, a later pass reads it as the lien's
+    li.raw["sc_state_tax_lien"] = {"balance": 900.0, "source": R.DEW}
+    li.raw["tax_owed"]["basis"] = "own_record"
+    enrich_tax_owed([li], date(2026, 12, 30))
+    assert li.raw["tax_owed"]["kind"] == "state_tax_lien"

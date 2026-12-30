@@ -51,7 +51,9 @@ from .sc_current_year import as_of, split_years
 from .tax_binding import (
     VERIFIED_SOURCE, _EXTRA_TAX_BLOCKS, drop_derived_tax, scrub_unbound_tax, usable_id,
 )
-from .state_lien import county_tax_present, is_state_lien_source
+from .state_lien import (
+    county_balance, county_owed, county_tax_present, is_lien_figure, is_state_lien_source,
+    owes_the_lien)
 from .verification.verifiers._tax_common import NON_PROPERTY_TAX_SOURCES
 
 log = structlog.get_logger()
@@ -253,7 +255,8 @@ def _extract_via(li: Listing) -> tuple[Optional[float], Optional[str], object, O
     bal, kind, year = _extract_passes(li)
     if bal is None:
         return None, None, None, None
-    if kind == "delinquent_tax" and is_state_lien_source(li.source) and not county_tax_present(li.raw, li.source):
+    if kind == "delinquent_tax" and is_state_lien_source(li.source) and (
+            is_lien_figure(li.raw, bal, li.judgment_amount) or not county_tax_present(li.raw, li.source)):
         kind, year = "state_tax_lien", None      # a lien on a person, never a property-tax bill
     return bal, kind, year, ("carried" if _carried_only(li, bal) else "block")
 
@@ -649,6 +652,8 @@ def property_tax_balance(raw: dict, source: Optional[str] = None) -> Optional[fl
     if not isinstance(to, dict) or to.get("kind") != "delinquent_tax":
         return None
     srcs = (str(source or ""), str(to.get("source") or ""))
+    if county_owed(raw, source):
+        return _money(to.get("balance"))
     if any(m in s for s in srcs for m in _NOT_PROPERTY_TAX_MARKS) or srcs[0] in NON_PROPERTY_TAX_SOURCES:
         return None
     return _money(to.get("balance"))
@@ -775,13 +780,20 @@ def enrich_tax_owed(listings: Iterable[Listing], today: Optional[date] = None) -
         if isinstance(to, dict) and to.get("basis") in ("parcel_cross_ref", VERIFIED_SOURCE):
             li.raw.pop("tax_owed", None)
             old_xref.add(id(li))
-        elif (isinstance(to, dict) and to.get("kind") == "delinquent_tax"
-              and is_state_lien_source(li.source) and not county_tax_present(li.raw, li.source)):
+        elif (isinstance(to, dict) and to.get("kind") == "delinquent_tax" and is_state_lien_source(li.source)
+              and (owes_the_lien(li.raw, li.source, li.judgment_amount)
+                   or not county_tax_present(li.raw, li.source))):
             to["kind"] = "state_tax_lien"      # stamped before 2026-12-30
 
     # Pass 1 — normalize each tax lead's own amount.
     for li in listings:
         bal, kind, year, via = _extract_via(li)
+        # A state lien row merged with a county roll: the county's balance is the property tax,
+        # filed under the county's name (the lien amount stays in its own block).
+        county = county_balance(li.raw) if is_state_lien_source(li.source) else None
+        tax_source = li.source
+        if county:
+            (bal, tax_source), kind, year, via = county, "delinquent_tax", None, "block"
         if bal is None:
             prev = li.raw.get("tax_owed") if isinstance(li.raw, dict) else None
             if (isinstance(prev, dict) and prev.get("basis") == "own_record" and _money(prev.get("balance"))
@@ -803,7 +815,7 @@ def enrich_tax_owed(listings: Iterable[Listing], today: Optional[date] = None) -
                                  li.state, li.county, today)
         years = _years_fields(status)
         # a qPayBill fill keeps its mark through the re-stamp, so the next run still knows it
-        _src = prev.get("source") if via == "carried" and str(prev.get("source") or "").startswith(_FILL_SOURCE_PREFIX) else li.source
+        _src = prev.get("source") if via == "carried" and str(prev.get("source") or "").startswith(_FILL_SOURCE_PREFIX) else tax_source
         li.raw["tax_owed"] = {
             "balance": bal, "kind": kind, "source": _src,
             "year": year, "basis": "own_record", "parcel": li.parcel_id, **years,
@@ -812,7 +824,7 @@ def enrich_tax_owed(listings: Iterable[Listing], today: Optional[date] = None) -
         stamped += 1
         key = _county_county_key(li)
         if via == "block" and _cross_ref_key_ok(key[2]):
-            entry = {"balance": bal, "kind": kind, "source": li.source, "year": year, **years}
+            entry = {"balance": bal, "kind": kind, "source": tax_source, "year": year, **years}
             if key not in index:
                 index[key] = entry
             elif index[key]["balance"] != bal:
