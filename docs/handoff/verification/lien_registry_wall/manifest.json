@@ -8,12 +8,12 @@
   "unconfirmed": 0,
   "wall": 48787
  },
- "generated_at": "2026-12-30T01:44:20Z",
+ "generated_at": "2026-12-30T02:01:59Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-30T01:44:18Z",
+  "at": "2026-12-30T02:01:57Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 2000,
@@ -22,27 +22,25 @@
   "requests": {
    "errors": {},
    "requests": {
-    "devsvcs.gastonianc.gov": 68,
-    "gis.buncombecounty.org": 15,
+    "gis.buncombecounty.org": 4,
+    "gis.gastoncountync.gov": 7,
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
     "laurenscountygis.org": 4,
-    "registerofdeeds.buncombenc.gov": 24,
-    "roster:cherokee-so-sc.zuercherportal.com": 1,
+    "roster:cc.southernsoftware.com": 2,
     "roster:forsythsheriffnc.policetocitizen.com": 1,
-    "roster:inmate.lancastercountysc.net": 1,
-    "roster:jail.richlandcountysc.gov": 1,
-    "roster:laurens-911-sc.zuercherportal.com": 1,
+    "roster:guilfordcountysheriff.policetocitizen.com": 1,
+    "roster:lexingtonsheriffsc.policetocitizen.com": 1,
     "roster:mecksheriffweb.mecklenburgcountync.gov": 1,
-    "roster:oconee-so-sc.zuercherportal.com": 1,
-    "roster:p2c.lincolnsheriff.org": 1,
     "roster:pasquotank-911-nc.zuercherportal.com": 1,
-    "roster:www.fcso.org": 1,
-    "vt.ncsbe.gov": 36
+    "roster:pickens-so-sc.zuercherportal.com": 1,
+    "roster:wakeso.policetocitizen.com": 1,
+    "roster:www.stanlysheriff.us": 1,
+    "www.courtlistener.com": 3
    }
   },
   "result": {},
-  "seconds": 181,
+  "seconds": 125,
   "selection": {
    "applies": 9622,
    "not_due_ttl": 9622
