@@ -31,188 +31,15 @@ REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "src"))
 
 from foreclosure_scraper import board_db  # noqa: E402
-from foreclosure_scraper.call_ready import DNC_BLOCKED, mailing_text  # noqa: E402
-from foreclosure_scraper.enrichment_sc_phone import (  # noqa: E402
-    CORROBORATED, decedent_row, flag_unverified_xref_phones, VoterIdentityIndex)
-from foreclosure_scraper.enrichment_voter_phone import _name_candidates, _valid_nanp  # noqa: E402
-from foreclosure_scraper.mailing_shape import mailing_of  # noqa: E402
+from foreclosure_scraper.enrichment_sc_phone import CORROBORATED, flag_unverified_xref_phones, VoterIdentityIndex  # noqa: E402
+from foreclosure_scraper.enrichment_voter_phone import (  # noqa: E402,F401
+    blocked_numbers, build_index, choose, internal_dnc, names, phone_block, places, mail_out_of_state,
+    wanted_keys, why_not_searched)
 from foreclosure_scraper.models import Listing  # noqa: E402
-from foreclosure_scraper.name_normalize import classify_entity_type  # noqa: E402
-from foreclosure_scraper.situs_match import street_key  # noqa: E402
 from foreclosure_scraper.web_artifact import board_lock, patch_rows_by_id  # noqa: E402
 
 UNDO_DIR = REPO / "data" / "undo"
 MARK = "phone_search"
-SUFFIXES = frozenset({"JR", "SR", "II", "III", "IV", "V"})
-YOUNGER = SUFFIXES - {"SR"}
-_ZIP = re.compile(r"\b(\d{5})(?:-\d{4})?\s*$")
-
-
-def zip5(text) -> str:
-    m = _ZIP.search(str(text or "").strip())
-    return m.group(1) if m else ""
-
-
-def words(text) -> str:
-    return " " + " ".join(re.findall(r"[A-Z0-9]+", str(text or "").upper())) + " "
-
-
-def why_not_searched(li: Listing) -> str:
-    kind = classify_entity_type(li.owner_name)
-    if kind == "unknown":
-        return "no owner name"
-    if kind == "estate" or decedent_row(li):
-        return "owner deceased or estate"
-    if kind != "individual":
-        return "owner is not a person"
-    return ""
-
-
-def mail_out_of_state(raw: dict) -> bool:
-    """The owner's tax mail goes to another state: they are not the person living at the property."""
-    om, text = mailing_of(raw), mailing_text(raw).upper()
-    state = str(om.get("state") or "").strip().upper()
-    if state:
-        return state not in ("NC", "NORTH CAROLINA")
-    z = str(om.get("zip") or "")[:5] or zip5(text)
-    if z:
-        return z[:2] not in ("27", "28")
-    m = re.search(r",\s*([A-Z]{2})\s*$", text)
-    return bool(m) and m.group(1) != "NC"
-
-
-def places(li: Listing) -> list:
-    """[(kind, street key, county or "", zip, city text)] where the owner could be registered."""
-    out = []
-    raw = li.raw if isinstance(li.raw, dict) else {}
-    if li.street_address and (k := street_key(li.street_address)) and not mail_out_of_state(raw):
-        out.append(("property", k, str(li.county or "").strip().upper(),
-                    str(li.zip_code or "")[:5] or zip5(li.street_address),
-                    words(f"{li.city or ''} {li.street_address}")))
-    text = mailing_text(raw)
-    om = mailing_of(raw)
-    state = str(om.get("state") or "").strip().upper()
-    if text and state in ("", "NC") and (k := street_key(str(om.get("street") or text))):
-        z = str(om.get("zip") or "")[:5] or zip5(text)
-        out.append(("mailing", k, "", z, words(text)))
-    return out
-
-
-def names(owner: str) -> set:
-    out = set()
-    for part in re.split(r"[;&/]|\bAND\b", str(owner or "").upper()):
-        out.update((a, b) for a, b in _name_candidates(part) if len(a) > 1 and len(b) > 1)
-    return out
-
-
-def lives_there(voter: dict, place: tuple) -> bool:
-    kind, _key, county, z, city_text = place
-    same_zip = bool(z and voter["zip"]) and z == voter["zip"]
-    same_city = bool(voter["city"].strip()) and voter["city"] in city_text
-    if kind == "property":
-        if voter["county"] != county:
-            return False
-        # one county can hold the same street in two towns
-        return same_zip or same_city or not (z and voter["zip"])
-    # a mailing address names no county: the ZIP, or failing that the city, has to agree
-    return same_zip if (z and voter["zip"]) else same_city
-
-
-def younger_generation(owner: str, voter: dict) -> bool:
-    """A JR or a III the owner name does not carry. Checked after the one-voter rule, so a father
-    and son at one address stay ambiguous."""
-    mine = SUFFIXES & set(re.findall(r"[A-Z]+", str(owner or "").upper()))
-    return not mine and voter["suffix"] in YOUNGER
-
-
-def same_person(owner: str, voter: dict) -> bool:
-    """No conflicting suffix, and no middle name or initial that is not the voter's. The middle is
-    read from the part of the owner name that carries the voter's first name."""
-    text = str(owner or "").upper().replace("'", "")
-    toks = re.findall(r"[A-Z]+", text)
-    mine = SUFFIXES & set(toks)
-    if mine and voter["suffix"] and voter["suffix"] not in mine:
-        return False
-    if not voter["middle"]:
-        return True
-    last, first = voter["name"].split(",", 1)
-    known = SUFFIXES | set(last.split()) | set(first.split()) | {"ETAL", "ET", "AL", "LIFE"}
-    for part in re.split(r"[;&/]|\bAND\b", text):
-        words_ = re.findall(r"[A-Z]+", part)
-        if first not in words_:
-            continue
-        extra = [t for t in words_ if t not in known]
-        if extra and not any(t == voter["middle"] or (len(t) == 1 and t == voter["middle"][0]) for t in extra):
-            return False
-    return True
-
-
-def build_index(voter_dir: Path, wanted: set) -> dict:
-    """{(last, first, house, street): [voter]} for the wanted keys only, voters without a phone
-    included so two people of one name at one address are seen."""
-    idx: dict = defaultdict(list)
-    for f in sorted(voter_dir.glob("ncvoter*.txt")):
-        with open(f, encoding="latin-1") as fh:
-            r = csv.reader(fh, delimiter="\t")
-            next(r)
-            for row in r:
-                if len(row) < 25 or row[8].strip() != "A" or row[24].strip().upper() == "Y":
-                    continue
-                last, first = row[4].strip().upper(), row[5].strip().upper()
-                k = street_key(row[12])
-                if not k or (last, first, *k) not in wanted:
-                    continue
-                phone = re.sub(r"\D", "", row[23] or "")
-                idx[(last, first, *k)].append({
-                    "ncid": row[3], "county": row[1].strip().upper(), "city": words(row[13]),
-                    "zip": row[15].strip()[:5], "middle": row[6].strip().upper(),
-                    "suffix": row[7].strip().upper().strip("."),
-                    "phone": phone if _valid_nanp(phone) else "", "name": f"{last},{first}"})
-    return idx
-
-
-def choose(li: Listing, idx: dict) -> tuple[dict | None, str, str]:
-    """(voter, where it matched, "") or (None, "", why not)."""
-    found: dict = {}
-    for place in places(li):
-        for last, first in names(li.owner_name):
-            for v in idx.get((last, first, *place[1]), ()):
-                if lives_there(v, place) and same_person(li.owner_name, v):
-                    found.setdefault(v["ncid"], (v, place[0]))
-    if not found:
-        return None, "", "no voter of that name at the address"
-    if len(found) > 1:
-        return None, "", "more than one voter of that name"
-    v, kind = next(iter(found.values()))
-    if younger_generation(li.owner_name, v):
-        return None, "", "the voter is a younger namesake (JR, II, III)"
-    if not v["phone"]:
-        return None, "", "voter lists no phone"
-    return v, kind, ""
-
-
-def owner_phone(v: dict, kind: str) -> dict:
-    p = v["phone"]
-    return {"phone": f"({p[:3]}) {p[3:6]}-{p[6:]}", "source": "ncsbe_voter", "line_type": "unknown",
-            "needs_dnc_scrub": True, "match": "name+address", "matched_on": kind, "matched_name": v["name"]}
-
-
-def blocked_numbers(raw: dict) -> set:
-    out = set()
-    for e in raw.get("dnc_scrub") or [] if isinstance(raw.get("dnc_scrub"), list) else []:
-        if isinstance(e, dict) and (e.get("dnc_status") in DNC_BLOCKED or e.get("internal_dnc") is True):
-            out.add(re.sub(r"\D", "", str(e.get("phone") or ""))[-10:])
-    op = raw.get("owner_phone")
-    if isinstance(op, dict) and op.get("do_not_dial"):
-        out.add(re.sub(r"\D", "", str(op.get("phone") or ""))[-10:])
-    return out - {""}
-
-
-def internal_dnc() -> set:
-    p = REPO / "data" / "internal_dnc.csv"
-    if not p.exists():
-        return set()
-    return {d[-10:] for row in csv.reader(open(p)) for c in row if len(d := re.sub(r"\D", "", c)) >= 10}
 
 
 def write(patches: dict) -> int:
@@ -246,7 +73,7 @@ def main(argv=None) -> int:
     counties = {c.strip().upper() for c in args.county}
     conn = board_db.connect_ro(board_db.db_path())
     shared = board_db._Shared(conn)
-    blocked = internal_dnc()
+    blocked = internal_dnc(REPO / "data" / "internal_dnc.csv")
     rows: list = []
     for lid, key, doc, refs in conn.execute(
             "SELECT id, dedupe_key, doc, shared_refs FROM listings WHERE state='NC'"):
@@ -271,9 +98,7 @@ def main(argv=None) -> int:
     print(f"NC HOT/WARM rows with no phone: {len(rows):,}")
 
     skip = {lid: why for lid, _k, li in rows if (why := why_not_searched(li))}
-    wanted = {(last, first, *p[1]) for lid, _k, li in rows if lid not in skip
-              for p in places(li) for last, first in names(li.owner_name)}
-    idx = build_index(Path(args.voters), wanted)
+    idx = build_index(Path(args.voters), wanted_keys(li for lid, _k, li in rows if lid not in skip))
 
     found: dict = {}
     for lid, _k, li in rows:
@@ -289,7 +114,7 @@ def main(argv=None) -> int:
         elif v["phone"] in blocked:
             skip[lid] = "number is on a do-not-call or do-not-dial mark"
         else:
-            li.raw["owner_phone"] = owner_phone(v, kind)
+            li.raw["owner_phone"] = phone_block(v, kind)
             found[lid] = li
     # the gate every stored voter phone passes each run: whatever it would block is not attached
     flag_unverified_xref_phones(list(found.values()), apply=True, index=VoterIdentityIndex(Path(args.voters)))

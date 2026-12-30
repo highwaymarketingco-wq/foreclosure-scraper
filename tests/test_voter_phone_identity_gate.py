@@ -17,12 +17,19 @@ def _listing(owner="SMITH JOHN A", county="Wake", street="16 Cris Ln", raw=None,
                    raw=raw if raw is not None else {}, **kw)
 
 
+def _voters(monkeypatch, *keys):
+    """The voter file as enrich_voter_phone() sees it: hand-built, no real-file build.
+    keys: (last, first, house, street, phone)."""
+    idx = {}
+    for last, first, house, street, phone in keys:
+        idx.setdefault((last, first, house, street), []).append(
+            {"ncid": f"{last}{house}", "county": "WAKE", "city": " ", "zip": "", "middle": "", "suffix": "",
+             "phone": phone, "name": f"{last},{first}", "street": (house, street)})
+    monkeypatch.setattr(V, "build_index", lambda voter_dir, wanted, *a, **k: idx)
+
+
 def _empty_index(monkeypatch):
-    """Point enrich_voter_phone() at empty, hand-built indices -- no real-file build."""
-    monkeypatch.setattr(V, "_INDEX", {})
-    monkeypatch.setattr(V, "_NAME_COUNTY", {})
-    monkeypatch.setattr(V, "_FUZZY_INDEX", {})
-    monkeypatch.setattr(V, "_NAME_COUNTY_FUZZY", {})
+    _voters(monkeypatch)
 
 
 def _gate_index(monkeypatch, *recs: "G.VoterRec"):
@@ -37,10 +44,7 @@ def _gate_index(monkeypatch, *recs: "G.VoterRec"):
 # a fresh match
 # --------------------------------------------------------------------------------------
 def test_a_new_address_match_stamps_matched_name_and_is_corroborated(monkeypatch):
-    monkeypatch.setattr(V, "_NAME_COUNTY", {})
-    monkeypatch.setattr(V, "_FUZZY_INDEX", {})
-    monkeypatch.setattr(V, "_NAME_COUNTY_FUZZY", {})
-    monkeypatch.setattr(V, "_INDEX", {("SMITH", "JOHN", "16", "CRIS LN"): "9195551234"})
+    _voters(monkeypatch, ("SMITH", "JOHN", "16", "CRIS LN", "9195551234"))
     _gate_index(monkeypatch)
     li = _listing(owner="SMITH JOHN A", street="16 Cris Ln")
 
@@ -56,10 +60,8 @@ def test_a_new_address_match_stamps_matched_name_and_is_corroborated(monkeypatch
 
 
 def test_no_new_match_on_a_name_alone(monkeypatch):
-    """The county-unique and Soundex tiers are gone: name plus street only."""
-    monkeypatch.setattr(V, "_INDEX", {})
-    monkeypatch.setattr(V, "_NAME_COUNTY", {("WAKE", "SMITH", "JON"): "9195551234"})
-    monkeypatch.setattr(V, "_NAME_COUNTY_FUZZY", {("WAKE", V._soundex("SMITH"), "JON"): "9195551234"})
+    """Name plus street only: with no street there is nothing to match."""
+    _voters(monkeypatch, ("SMITH", "JON", "16", "CRIS LN", "9195551234"))
     _gate_index(monkeypatch)
     li = _listing(owner="SMITH JON A", county="Wake", street=None)
 
@@ -68,8 +70,18 @@ def test_no_new_match_on_a_name_alone(monkeypatch):
     assert "owner_phone" not in li.raw
 
 
+def test_no_new_match_for_a_namesake_in_another_county(monkeypatch):
+    _voters(monkeypatch, ("SMITH", "JOHN", "16", "CRIS LN", "9195551234"))
+    _gate_index(monkeypatch)
+    li = _listing(owner="SMITH JOHN", county="Buncombe")
+
+    V.enrich_voter_phone([li])
+
+    assert "owner_phone" not in li.raw
+
+
 def test_no_new_match_on_a_decedent_row(monkeypatch):
-    monkeypatch.setattr(V, "_INDEX", {("SMITH", "JOHN", "16", "CRIS LN"): "9195551234"})
+    _voters(monkeypatch, ("SMITH", "JOHN", "16", "CRIS LN", "9195551234"))
     _gate_index(monkeypatch)
     li = _listing(owner="SMITH JOHN A", raw={"heir_estate": {"owner_of_record": "SMITH JOHN A HEIRS"}})
 
@@ -148,10 +160,7 @@ def test_a_phone_from_another_source_is_never_gated_or_clobbered(monkeypatch):
 def test_mixed_batch_only_gates_the_eligible_rows(monkeypatch):
     """One fresh match, one stale earlier match, one legacy block, one foreign-source block --
     only the first two go through the gate; the other two are untouched."""
-    monkeypatch.setattr(V, "_NAME_COUNTY", {})
-    monkeypatch.setattr(V, "_FUZZY_INDEX", {})
-    monkeypatch.setattr(V, "_NAME_COUNTY_FUZZY", {})
-    monkeypatch.setattr(V, "_INDEX", {("DOE", "JANE", "1", "ELM ST"): "9195550001"})
+    _voters(monkeypatch, ("DOE", "JANE", "1", "ELM ST", "9195550001"))
     _gate_index(monkeypatch)
 
     fresh = _listing(owner="DOE JANE", street="1 Elm St")
