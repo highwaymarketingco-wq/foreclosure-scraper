@@ -8,12 +8,12 @@
   "unconfirmed": 53991,
   "wall": 0
  },
- "generated_at": "2026-12-30T02:55:59Z",
+ "generated_at": "2026-12-30T03:11:22Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-30T02:55:43Z",
+  "at": "2026-12-30T03:11:08Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 2000,
@@ -25,7 +25,9 @@
     "gis.buncombecounty.org": 4,
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
-    "laurenscountygis.org": 4
+    "laurenscountygis.org": 4,
+    "portal-nc.tylertech.cloud": 19,
+    "roster:p2c.clevelandcounty.com": 1
    }
   },
   "result": {
@@ -33,7 +35,7 @@
    "confirmed": 3,
    "unconfirmed": 2
   },
-  "seconds": 70,
+  "seconds": 86,
   "selection": {
    "applies": 155398,
    "band_2": 6,
@@ -247,10 +249,10 @@
   },
   {
    "bucket": 28,
-   "bytes": 4625055,
+   "bytes": 4625057,
    "file": "028.json",
    "rows": 2401,
-   "sha256": "e3b8e91f55a5ba7e3bffb0b14187ed616328d5d45afe0b7a57da439c30f9e20b"
+   "sha256": "135b4710c81e6a3ace065a817a4b925ed0cb771bef3bb944401752668c0a7677"
   },
   {
    "bucket": 29,
@@ -418,7 +420,7 @@
    "bytes": 4584457,
    "file": "052.json",
    "rows": 2369,
-   "sha256": "1181ea0762f217bcc07a7e4bbf6fbc9f32b07c5253072dfdea14d1251c7daffc"
+   "sha256": "8291ec75cfec5d5400208d85d013c2e0b9d6aee91fbbdf12bdc8a17e344eabe9"
   },
   {
    "bucket": 53,
@@ -432,7 +434,7 @@
    "bytes": 4466706,
    "file": "054.json",
    "rows": 2303,
-   "sha256": "f80db7231dc321ef99c8374504827165e96773e8615ba85c8cc4eca258605d66"
+   "sha256": "e83c75bcd34147034fadb61c00e426bae17daf5ab36d3d0be26c863ac93b3639"
   },
   {
    "bucket": 55,
@@ -467,7 +469,7 @@
    "bytes": 4480248,
    "file": "059.json",
    "rows": 2327,
-   "sha256": "2bd6a0c09fae3d3e661193ca388304917a9413f9df4b3c7eb413060fd0520b48"
+   "sha256": "b7b18d95f0e7649470e12405193af1b8d1a734c77edd35c5b2e84b91028ff98e"
   },
   {
    "bucket": 60,
@@ -488,7 +490,7 @@
    "bytes": 4717575,
    "file": "062.json",
    "rows": 2438,
-   "sha256": "c36d98230a9ec47f7d300c03eda24c7c6204ab956f20c35db1c341cf218fdc0f"
+   "sha256": "3b60705369f4d1918e94dbc824a1ed54b0b931d2b31d105256eecd2b2885f48d"
   },
   {
    "bucket": 63,
