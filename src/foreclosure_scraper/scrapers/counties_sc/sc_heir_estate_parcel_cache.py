@@ -195,6 +195,8 @@ def _county_rows(county: str) -> list[dict]:
         return []
     for row in rows:
         pid, *rest = row
+        if parcel_cache.holds_assessed_value(county, path):
+            rest = [None if c in ("market_value", "tax_value") else v for c, v in zip(_READ_COLS, rest)]
         key = tuple(dict(zip(_READ_COLS, rest)).get(c) for c in _DEDUP_COLS)
         existing = groups.get(key)
         if existing is None:

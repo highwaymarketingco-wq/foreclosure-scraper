@@ -106,7 +106,7 @@ def test_jasper_row_maps_mailing_situs_value_and_sale():
     assert out["owner"] == "TESTOWNER JANE Q"
     assert out["owner_mailing"] == "123 SAMPLE PINE LN HARDEEVILLE SC 29927"   # no care-of line
     assert out["address"] == "45 MADEUP OAK RD"
-    assert out["market_value"] == 88400.0
+    assert out["market_value"] is None      # TotMarketAppr is the assessed figure (2026-12-30)
     assert out["acreage"] == 1.0
     assert pc.sale_amount(out["sale_price"]) == 65000.0
     assert out["sale_date"] is None and out["living_sqft"] is None
@@ -244,7 +244,7 @@ def test_refresh_jasper_offline(cache_env, monkeypatch):
     assert st["ok"] and st["downloaded"] == 1
     hit = pc.lookup("Jasper", "081-00 -01-024", "SC")
     assert hit["owner_mailing"] == "123 SAMPLE PINE LN HARDEEVILLE SC 29927"
-    assert hit["market_value"] == 88400.0
+    assert hit.get("market_value") is None
 
 
 # ------------------------------------------------------------------------------ refresh script
@@ -303,7 +303,7 @@ def test_measure_counts_id_join_fills_and_unapplied_mailing(cache_env, monkeypat
     c = res["targets"]["SC:Jasper"]
     assert c["rows"] == 3 and c["id_join_hit"] == 2
     assert c["base_mail"] == 1 and c["after_mail"] == 2
-    assert c["id_join_adds_value"] == 2 and c["after_value"] == 2
+    assert c["id_join_adds_value"] == 0 and c["after_value"] == 0
     assert c["id_join_adds_sale"] == 2
     assert res["unapplied_cached_mailing_total"] == 1        # only the first row
     assert res["unapplied_cached_mailing_top"] == [("SC:Jasper", 1)]

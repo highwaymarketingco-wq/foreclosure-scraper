@@ -1,0 +1,53 @@
+"""An SC assessed figure is never a market value (2026-12-30). Invented data."""
+import sqlite3
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+
+import fix_sc_assessed_values as F  # noqa: E402
+from foreclosure_scraper import parcel_cache as pc  # noqa: E402
+
+
+def _cache(tmp_path, version):
+    p = tmp_path / "c.sqlite"
+    con = sqlite3.connect(p)
+    con.execute(f"PRAGMA user_version={version}")
+    con.commit()
+    con.close()
+    return p
+
+
+def test_only_a_cache_built_with_the_market_figure_is_read(tmp_path):
+    old = _cache(tmp_path, 0)
+    assert pc.holds_assessed_value("Barnwell", old) and pc.holds_assessed_value("Jasper", old)
+    new = _cache(tmp_path, pc.CACHE_MARKET_VERSION)
+    assert not pc.holds_assessed_value("Barnwell", new) and pc.holds_assessed_value("Jasper", new)
+    assert not pc.holds_assessed_value("York", old)
+
+
+def test_the_county_market_figure_is_the_sum_of_its_parts():
+    spec = pc.PARCEL_LAYERS["Barnwell"]["map"]["market_value"]
+    rec = {"Tot_Market_Acres": 1000, "Tot_Market_Lots": 0, "Tot_Market_Bldgs": 9000, "Tot_Assesd_Value": 600}
+    assert pc._map_val(rec, "market_value", spec) == 10000.0
+
+
+def test_an_assessed_value_is_replaced_or_blanked_and_others_stay():
+    row = {"market_value": 600.0, "tax_value": 24600.0, "raw": {}}
+    assert F.new_values(row, {600.0}, 10000.0) == {"market_value": 10000.0}
+    assert F.new_values(row, {600.0}, None) == {"market_value": None}
+    assert F.new_values(row, set(), None) == {}
+    assert F.new_values(row, set(), 10000.0) == {"market_value": 10000.0}     # 6% of it: assessed
+
+
+def test_old_and_new_caches_of_one_name_are_read_apart(tmp_path):
+    for name, value in (("old", 600.0), ("new", 10000.0)):
+        d = tmp_path / name
+        d.mkdir()
+        con = sqlite3.connect(d / "barnwell.sqlite")
+        con.execute(pc.PARCELS_DDL)
+        con.execute("INSERT INTO parcels(id, market_value) VALUES ('1110001', ?)", (value,))
+        con.commit()
+        con.close()
+    for name, value in (("old", 600.0), ("new", 10000.0), ("old", 600.0)):
+        assert F._hit(tmp_path / name, "Barnwell", "111-00-01")["market_value"] == value
