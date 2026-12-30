@@ -1,0 +1,290 @@
+#!/usr/bin/env python3
+"""FEMA flood zone for HOT/WARM rows that have a map point and none yet (burndown R45).
+
+    python scripts/hw_flood_zone.py plan --board B --cache C --out F [--points P]   board read only
+    python scripts/hw_flood_zone.py apply --plan F [--apply]                        dry run by default
+    python scripts/hw_flood_zone.py undo --undo F
+
+`plan` asks the FEMA National Flood Hazard Layer (free, public) once per distinct point, three at a
+time, and keeps every answer in --cache so a second run asks only for what is new. --points adds the
+parcel centroids of fetch_parcel_points.py for rows that have no point yet; such an entry is applied
+only once the row holds that point. A shared, approximate or county-seat point is never asked. A
+point outside every mapped polygon is stored as "none mapped", with no in/out claim.
+"""
+from __future__ import annotations
+
+import argparse
+import contextlib
+import json
+import sqlite3
+import sys
+import time
+from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timezone
+from pathlib import Path
+
+import httpx
+
+REPO = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(REPO / "src"))
+sys.path.insert(0, str(REPO / "scripts"))
+
+from _dq_common import norm_county  # noqa: E402
+from enrich_landed import shared_points  # noqa: E402
+from foreclosure_scraper import board_db, parcel_cache as pc  # noqa: E402
+from foreclosure_scraper.enrichment_flood import FEMA_NFHL_LAYER  # noqa: E402
+from foreclosure_scraper.enrichment_flood_zone import flood_zone_from_flood  # noqa: E402
+from foreclosure_scraper.enrichment_geocode import imprecise_point_flag, is_county_seat_point  # noqa: E402
+from foreclosure_scraper.rested_hosts import is_rested  # noqa: E402
+
+UA = {"User-Agent": "public-records-research"}
+WORKERS = 3
+PACE_S = 0.4
+NONE_MAPPED = {"in_sfha": None, "zone": "none mapped", "flood_risk": "unknown",
+               "zone_description": "No FEMA flood map polygon at this point", "source": "fema_nfhl"}
+
+
+def key_of(lat, lon) -> tuple[float, float]:
+    return (round(float(lat), 4), round(float(lon), 4))
+
+
+class Refused(RuntimeError):
+    pass
+
+
+def ask(client, lat: float, lon: float) -> dict | None:
+    """The FEMA attributes at a point, {} when no polygon covers it, None when not answered."""
+    time.sleep(PACE_S)
+    try:
+        r = client.get(FEMA_NFHL_LAYER, params={
+            "geometry": f"{lon},{lat}", "geometryType": "esriGeometryPoint", "inSR": "4326",
+            "spatialRel": "esriSpatialRelIntersects", "outFields": "FLD_ZONE,ZONE_SUBTY,SFHA_TF,STATIC_BFE",
+            "returnGeometry": "false", "f": "json"}, timeout=30.0)
+        if r.status_code in (401, 403, 429):
+            raise Refused(f"FEMA refused: HTTP {r.status_code}")
+        if r.status_code != 200:
+            return None
+        data = r.json()
+    except (httpx.HTTPError, ValueError):
+        return None
+    if "features" not in data:
+        return None
+    feats = [f.get("attributes") or {} for f in data["features"]]
+    if not feats:
+        return {}
+    # the high-risk polygon wins where two overlap
+    return next((a for a in feats if str(a.get("SFHA_TF") or "").upper() == "T"), feats[0])
+
+
+def blocks(a: dict) -> dict:
+    """The raw patch for one FEMA answer."""
+    zone = str(a.get("FLD_ZONE") or "").strip()
+    if not zone:
+        return {"flood_zone": dict(NONE_MAPPED)}
+    sfha = str(a.get("SFHA_TF") or "").upper() == "T"
+    flood = {"zone": zone, "subtype": a.get("ZONE_SUBTY"), "sfha_tf": sfha, "in_sfha": sfha,
+             "static_bfe": a.get("STATIC_BFE") if (a.get("STATIC_BFE") or -9999) > -9999 else None}
+    fz = flood_zone_from_flood(flood)
+    return {"flood": flood, "flood_zone": fz} if fz else {"flood": flood}
+
+
+def read_points(path: str | None) -> dict:
+    out = {}
+    if path and Path(path).is_file():
+        for line in open(path):
+            e = json.loads(line)
+            if e.get("answer"):
+                out[(e["state"], e["county"], e["id"])] = (e["answer"]["lat"], e["answer"]["lon"])
+    return out
+
+
+def targets(board: str, points: dict) -> tuple[list, Counter]:
+    con = sqlite3.connect(f"file:{board}?mode=ro", uri=True, timeout=60)
+    cols = ",".join(f"json_extract(doc,'$.{k}')" for k in
+                    ("latitude", "longitude", "raw.geo_imprecise", "raw.geocoded_by_name",
+                     "raw.flood_zone", "raw.flood"))
+    rows = con.execute(f"select id,dedupe_key,state,county,parcel_id,{cols} from listings where "
+                       "json_extract(doc,'$.raw.distress_stack.tier') in ('HOT','WARM')").fetchall()
+    shared = shared_points([(r[5], r[6]) for r in rows if r[5] is not None and r[6] is not None])
+    out, why = [], Counter()
+    for lid, key, state, county, pid, lat, lon, gi, gbn, fz, flood in rows:
+        if fz:
+            why["already has a flood zone"] += 1
+            continue
+        if flood:
+            mirrored = flood_zone_from_flood(json.loads(flood))
+            if mirrored:
+                out.append({"id": lid, "key": key, "point": None, "raw": {"flood_zone": mirrored}})
+                why["copied from the flood block held"] += 1
+                continue
+        raw = {}
+        for k, v in (("geo_imprecise", gi), ("geocoded_by_name", gbn)):
+            if v is not None:
+                try:
+                    raw[k] = json.loads(v)
+                except (TypeError, ValueError):
+                    raw[k] = v
+        if lat is None or lon is None:
+            got = points.get((str(state).upper(), norm_county(county), pc._norm_id(pid)))
+            if not got:
+                why["no map point"] += 1
+                continue
+            lat, lon = got
+        elif (imprecise_point_flag(raw) or is_county_seat_point(lat, lon)
+              or (round(lat, 5), round(lon, 5)) in shared):
+            why["map point is shared or approximate"] += 1
+            continue
+        out.append({"id": lid, "key": key, "point": [lat, lon]})
+    return out, why
+
+
+def plan(a) -> int:
+    rows, why = targets(a.board, read_points(a.points))
+    cache: dict = {}
+    cpath = Path(a.cache)
+    if cpath.is_file():
+        for line in open(cpath):
+            e = json.loads(line)
+            cache[tuple(e["q"])] = e["a"]
+    want = sorted({key_of(*r["point"]) for r in rows if r["point"]} - set(cache))
+    print(f"{len(rows):,} rows to fill, {len(want):,} new points to ask", flush=True)
+    host = "hazards.fema.gov"
+    if want and not a.offline and not is_rested(host):
+        cpath.parent.mkdir(parents=True, exist_ok=True)
+        misses = 0
+        with httpx.Client(headers=UA) as client, open(cpath, "a") as f, \
+                ThreadPoolExecutor(WORKERS) as pool:
+            for off in range(0, len(want), 150):
+                part = want[off:off + 150]
+                try:
+                    got = list(pool.map(lambda q: ask(client, *q), part))
+                except Refused as exc:
+                    print(f"{exc}; stopping", flush=True)
+                    break
+                for q, ans in zip(part, got):
+                    if ans is not None:
+                        cache[q] = ans
+                        f.write(json.dumps({"q": q, "a": ans}) + "\n")
+                f.flush()
+                misses = misses + 1 if sum(x is None for x in got) > len(part) // 2 else 0
+                if misses >= 3:
+                    print("FEMA stopped answering; run again later", flush=True)
+                    break
+                print(f"{off + len(part):,}/{len(want):,}", flush=True)
+    out = Path(a.out)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    zones = Counter()
+    with open(out, "w") as f:
+        for r in rows:
+            if r["point"]:
+                q = key_of(*r["point"])
+                if q not in cache:
+                    why["point not answered yet"] += 1
+                    continue
+                r["raw"] = blocks(cache[q])
+            zones[(r["raw"].get("flood_zone") or r["raw"].get("flood"))["zone"]] += 1
+            f.write(json.dumps(r) + "\n")
+    print(json.dumps({"rows_in_plan": sum(zones.values()), "zones": dict(zones.most_common()),
+                      "notes": dict(why)}, indent=1))
+    return 0
+
+
+def still_applies(entry: dict, rec: dict) -> str | None:
+    """Why a planned entry may not be written onto the row as it stands now."""
+    raw = rec.get("raw") or {}
+    if raw.get("flood_zone"):
+        return "row has a flood zone now"
+    if entry["point"]:
+        lat, lon = rec.get("latitude"), rec.get("longitude")
+        if lat is None or lon is None:
+            return "row has no point yet (apply the location fill first)"
+        if key_of(lat, lon) != key_of(*entry["point"]):
+            return "row's point changed"
+    return None
+
+
+def apply(a) -> int:
+    db = board_db.db_path()
+    if not db or not Path(db).exists():
+        print("REFUSED: set BOARD_DB to the board database")
+        return 2
+    root = Path(db).resolve().parent
+    from foreclosure_scraper.web_artifact import board_lock, patch_rows_by_id
+    lock = board_lock(root, owner="hw_flood") if a.apply else contextlib.nullcontext()
+    undo = root / "data" / "undo" / f"hw_flood_{datetime.now(timezone.utc):%Y%m%dT%H%M%SZ}.jsonl"
+    counts: Counter = Counter()
+    ro = sqlite3.connect(f"file:{db}?mode=ro", uri=True, timeout=60)
+    with open(a.plan) as f:
+        items = [json.loads(x) for x in f]
+    with lock:
+        if a.apply:
+            undo.parent.mkdir(parents=True, exist_ok=True)
+        for off in range(0, len(items), 5000):
+            patches, lines = {}, []
+            for e in items[off:off + 5000]:
+                got = ro.execute("select dedupe_key,doc from listings where id=?", (e["id"],)).fetchone()
+                if not got or got[0] != e["key"]:
+                    counts["skipped: row gone or key changed"] += 1
+                    continue
+                rec = json.loads(got[1])
+                why = still_applies(e, rec)
+                if why:
+                    counts["skipped: " + why] += 1
+                    continue
+                old = {k: (rec.get("raw") or {}).get(k) for k in e["raw"]}
+                lines.append(json.dumps({"id": e["id"], "key": e["key"], "old": old}) + "\n")
+                patches[e["id"]] = {"_expect_key": e["key"], "raw": e["raw"]}
+            counts["rows to write"] += len(patches)
+            if a.apply and patches:
+                with open(undo, "a") as u:
+                    u.writelines(lines)
+                res = patch_rows_by_id(patches, {"notes": "hw_flood_zone"}, str(root / "docs"))
+                counts.update({k: int(res.get(k) or 0) for k in ("applied", "stale", "not_found")})
+    print(json.dumps(dict(counts), indent=1))
+    print(f"undo file: {undo}" if a.apply else "dry run: nothing written (add --apply)")
+    return 0
+
+
+def undo(a) -> int:
+    db = board_db.db_path()
+    if not db or not Path(db).exists():
+        print("REFUSED: set BOARD_DB to the board database")
+        return 2
+    root = Path(db).resolve().parent
+    from foreclosure_scraper.web_artifact import board_lock, patch_rows_by_id
+    with open(a.undo) as f:
+        items = [json.loads(x) for x in f]
+    total: Counter = Counter()
+    with board_lock(root, owner="hw_flood_undo"):
+        for off in range(0, len(items), 5000):
+            res = patch_rows_by_id(
+                {e["id"]: {"_expect_key": e["key"],
+                           "raw": {k: board_db.DELETE_RAW_FIELD if v is None else v
+                                   for k, v in e["old"].items()}} for e in items[off:off + 5000]},
+                {"notes": "hw_flood_zone undo"}, str(root / "docs"))
+            total.update({k: int(res.get(k) or 0) for k in ("applied", "stale", "not_found")})
+    print(dict(total))
+    return 0
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    p = sub.add_parser("plan")
+    p.add_argument("--board", default=str(REPO / "board.db"))
+    p.add_argument("--cache", default=str(REPO / "data" / "flood_zone_cache.jsonl"))
+    p.add_argument("--out", default=str(REPO / "data" / "hw_flood_plan.jsonl"))
+    p.add_argument("--points")
+    p.add_argument("--offline", action="store_true")
+    q = sub.add_parser("apply")
+    q.add_argument("--plan", required=True)
+    q.add_argument("--apply", action="store_true")
+    u = sub.add_parser("undo")
+    u.add_argument("--undo", required=True)
+    a = ap.parse_args(argv)
+    return {"plan": plan, "apply": apply, "undo": undo}[a.cmd](a)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
