@@ -57,7 +57,7 @@ LANES = ("dpa", "foreclosure")
 
 DEATH_TOO_RECENT_DAYS = 30
 _TAX_SIGNALS = frozenset({"tax_lien", "tax_sale", "tax_lien_chronic"})
-_DEBT_SIGNALS = frozenset({"judgment_lien", "lien_claim"})
+_DEBT_SIGNALS = frozenset({"judgment_lien", "lien_claim", "state_lien"})
 _CHAIN_SIGNALS = frozenset({"life_estate", "partition"})
 _WEAK = frozenset({"name_joined", "name_only"})
 _EXECUTED = frozenset({"in_execution", "sale_scheduled", "on_sale_list_result_unknown",

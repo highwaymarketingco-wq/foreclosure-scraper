@@ -39,8 +39,8 @@ STORY_SIGNALS = frozenset({
     "tax_lien", "tax_lien_chronic", "estate_lead", "probate", "probate_notice", "probate_deed",
     "life_estate", "partition", "divorce", "divorce_notice", "code_enforcement", "condemned",
     "distressed", "distressed_condition", "helene_restricted", "helene_unsafe",
-    "helene_destroyed", "lien_claim", "judgment_lien"})
-STORY_TYPES = frozenset({"estate_lead", "probate_notice", "divorce_notice", "lien_claim",
+    "helene_destroyed", "lien_claim", "judgment_lien", "state_lien"})
+STORY_TYPES = frozenset({"estate_lead", "probate_notice", "divorce_notice", "lien_claim", "state_lien",
                          "distressed", "elderly_disabled"})
 TAX_TYPES = frozenset({"tax_sale", "tax_lien"})
 #: board categories the owner decided are not leads: neither lane (distress_score.UNSCORED_CATEGORIES)

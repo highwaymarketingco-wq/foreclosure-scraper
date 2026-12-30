@@ -47,7 +47,7 @@ async def enrich_dew_liens(listings: list[Listing]) -> dict:
     # 2) Attach to matching property leads (skip lien rows themselves).
     matched = 0
     for li in listings:
-        if li.listing_type is ListingType.TAX_LIEN:
+        if li.listing_type in (ListingType.TAX_LIEN, ListingType.STATE_LIEN):
             continue
         toks = _owner_tokens(li)
         if len(toks) < 3:

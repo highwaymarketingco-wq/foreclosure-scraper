@@ -117,7 +117,7 @@ class SCDORDelinquentTaxpayers(BaseScraper):
             out.append(Listing(
                 source="counties_sc.sc_dor_delinquent_taxpayers",
                 source_url=PAGE_URL,
-                listing_type=ListingType.TAX_LIEN,
+                listing_type=ListingType.STATE_LIEN,
                 property_kind=PropertyKind.UNKNOWN,
                 state="SC",
                 county="Statewide",

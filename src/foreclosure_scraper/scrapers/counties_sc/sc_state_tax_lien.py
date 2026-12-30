@@ -235,7 +235,7 @@ def _to_listing(cells: list[str], kind: str, slug: str) -> Listing | None:
         desc += f" (balance ${amt:,.0f})"
     return Listing(
         source=slug, source_url=SOURCE_URL,
-        listing_type=ListingType.TAX_LIEN, property_kind=PropertyKind.UNKNOWN,
+        listing_type=ListingType.STATE_LIEN, property_kind=PropertyKind.UNKNOWN,
         state="SC",
         county=(county or "").strip().title() or None,
         city=(city or "").strip().title() or None,

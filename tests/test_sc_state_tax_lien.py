@@ -21,7 +21,7 @@ def test_parses_sc_row():
     assert li.zip_code == "29385"
     assert li.street_address == "100 MAIN ST"
     assert li.defendant == "COPELAND, QUINTESSA"
-    assert li.listing_type is ListingType.TAX_LIEN
+    assert li.listing_type is ListingType.STATE_LIEN
     assert li.judgment_amount == 2201776.42
     assert "tax lien" in (li.description or "").lower()
     assert li.raw["sc_state_tax_lien"]["balance"] == 2201776.42

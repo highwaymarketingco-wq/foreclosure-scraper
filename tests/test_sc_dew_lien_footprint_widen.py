@@ -6,7 +6,7 @@ found while investigating docs/completeness_audit_2026-09-29.md's 17-county
 BUG. `_to_listing()`'s admission gate used `config.in_scope(county, "SC")`, the
 narrow 7-county SC flip footprint (Spartanburg/Anderson/Pickens/Oconee/Cherokee/
 Union/Laurens) plus a 5-county hand-picked coastal allowlist (`_SC_COASTAL`).
-This module emits `ListingType.TAX_LIEN` rows, which is not in
+This module emits `ListingType.STATE_LIEN` rows, which is not in
 `main._FLIP_LISTING_TYPES` -- a distress signal, not a flip -- so per the
 2026-09-15 owner rule ("if its a distressed property its anywhere in nc and
 sc") it belongs on `config.in_scope_distressed()` instead, same as every other
@@ -90,7 +90,7 @@ def test_thin_cluster_lien_rows_now_survive_to_listing():
         # rather than assert an exact string this module never claimed to produce.
         assert li.county.lower() == c.lower()
         assert li.state == "SC"
-        assert li.listing_type.value == "tax_lien"
+        assert li.listing_type.value == "state_lien"
 
 
 def test_every_real_sc_county_passes():

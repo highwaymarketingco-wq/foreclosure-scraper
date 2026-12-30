@@ -146,7 +146,7 @@ _TAXISH = ("tax", "flc", "forfeited", "delinquent", "lien")
 DERIVED_TAX_KEYS = frozenset({"tax_owed", "tax_aging_surfaced", "two_year_delinquent", "tax_aging_high",
                               "tax_big_old", "tax_not_yet_late"})
 #: not a county property-tax roll: a person's lien or a filing (enrichment_tax_owed keeps the same list)
-NON_PROPERTY_TAX_MARKS = ("sc_dew_lien_registry", "sc_state_tax_lien", "ust_registry", "ust_incidents",
+NON_PROPERTY_TAX_MARKS = ("sc_dew_lien_registry", "sc_state_tax_lien", "sc_dor_tax_lien", "sc_dor_delinquent", "ust_registry", "ust_incidents",
                           "liensnc", "ecourts", "lien_registry")
 #: block name -> source slug tails that write it, where the names differ
 _BLOCK_SOURCE_TAILS: dict[str, tuple[str, ...]] = {

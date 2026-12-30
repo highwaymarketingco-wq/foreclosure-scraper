@@ -421,6 +421,10 @@ class ListingType(str, Enum):
     # pending action about the property), so it never feeds a lis_pendens column, lane or the HOT
     # gate; its own, lower-weight signal lien_claim (court_signals audit 2026-10-09).
     LIEN_CLAIM = "lien_claim"
+    # STATE_LIEN = a lien a state agency recorded against a person (SC DEW unemployment
+    # contributions or benefit overpayments). A distress signal of its own, never a county
+    # property-tax delinquency (2026-12-30).
+    STATE_LIEN = "state_lien"
     UNKNOWN = "unknown"
 
 
@@ -784,4 +788,8 @@ class Listing(BaseModel):
                 _add(d.get("source"), d.get("url"), _lt(d.get("listing_type")))
         if seen:
             out.raw["also_seen_in"] = seen
+        if out.listing_type is ListingType.STATE_LIEN:
+            from .state_lien import county_tax_present
+            if county_tax_present(out.raw, out.source):
+                out.listing_type = ListingType.TAX_LIEN      # the county's tax record keeps its signal
         return out

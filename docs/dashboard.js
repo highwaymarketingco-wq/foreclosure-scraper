@@ -1710,7 +1710,7 @@ const NAME_ONLY_SIGNALS = ["incarceration", "bankruptcy"];
 const SIGNAL_CATEGORY = {
   foreclosure_sale: "FINANCIAL", lis_pendens: "FINANCIAL", tax_sale: "FINANCIAL",
   tax_lien: "FINANCIAL", court_sale: "FINANCIAL", upset_bid: "FINANCIAL",
-  lien_claim: "FINANCIAL", judgment_lien: "FINANCIAL",
+  lien_claim: "FINANCIAL", judgment_lien: "FINANCIAL", state_lien: "FINANCIAL",
   recorded_debt: "FINANCIAL", str_permit_lapsed: "FINANCIAL", deferral_rollback: "FINANCIAL",
   sheriff_sale: "SALES", auction: "SALES", reo: "SALES", mls_withdrawn_expired: "SALES",
   stale_on_market: "SALES", price_cut: "SALES", partition: "SALES",
