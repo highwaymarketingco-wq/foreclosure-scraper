@@ -22,6 +22,7 @@ import asyncio
 import json
 from urllib.parse import quote
 import re
+import shutil
 import sqlite3
 from datetime import datetime, timezone
 import time
@@ -471,8 +472,10 @@ PARCEL_LAYERS: dict[str, dict] = {
         "map": {"owner": ["Name", "Name_2"],
                 "address": ["Street_Number_E911", "Street_Name_E911"],
                 "owner_mailing": ["Address_1", "Address_2"],
-                # Tot_Assesd_Value is SC's 4%/6% ASSESSED figure, not a value:
-                # see ASSESSED_ONLY_COUNTIES.
+                # Tot_Assesd_Value is SC's 4%/6% ASSESSED figure, not a value. The county's
+                # market figure is published in three parts (2026-12-30).
+                "market_value": {"sum": ["Tot_Market_Acres", "Tot_Market_Lots", "Tot_Market_Bldgs"]},
+                "tax_value": {"sum": ["Tot_Market_Acres", "Tot_Market_Lots", "Tot_Market_Bldgs"]},
                 "acreage": "Tot_Number_Acres", "living_sqft": "SqFt_Total",
                 # land_use (PT163_Class) is SC's 4%/6% owner-occupancy RATIO
                 # class (1/2/3/4/6), not a vacant/improved flag -- confirmed
@@ -526,7 +529,14 @@ PARCEL_LAYERS: dict[str, dict] = {
         "map": {"owner": ["SDE.DBO.AssessorData.Name", "SDE.DBO.AssessorData.Name_2"],
                 "address": ["SDE.DBO.AssessorData.Street_Number_E911", "SDE.DBO.AssessorData.Street_Name_E911"],
                 "owner_mailing": ["SDE.DBO.AssessorData.Address_1", "SDE.DBO.AssessorData.Address_2"],
-                "acreage": "SDE.DBO.AssessorData.Tot_Number_Acres"},
+                "acreage": "SDE.DBO.AssessorData.Tot_Number_Acres",
+                # the county's market figure, in three parts (Tot_Assesd_Value is 4%/6% of it)
+                "market_value": {"sum": ["SDE.DBO.AssessorData.Tot_Market_Acres",
+                                         "SDE.DBO.AssessorData.Tot_Market_Lots",
+                                         "SDE.DBO.AssessorData.Tot_Market_Bldgs"]},
+                "tax_value": {"sum": ["SDE.DBO.AssessorData.Tot_Market_Acres",
+                                      "SDE.DBO.AssessorData.Tot_Market_Lots",
+                                      "SDE.DBO.AssessorData.Tot_Market_Bldgs"]}},
     },
     "Calhoun": {  # Calhoun was 0% mailing on 512 board rows
         # AECOM-hosted ArcGIS Server, found via the county's Esri Web
@@ -1107,7 +1117,10 @@ PARCEL_LAYERS: dict[str, dict] = {
         "map": {"owner": "Expr3",
                 "address": ["StreetNumberE911", "StreetNameE911"],
                 "owner_mailing": ["Address2", "Address3", "ZipCode"],
-                "market_value": "TotMarketAppr", "acreage": "TotNumberAcres",
+                # TotMarketAppr holds the assessed figure in the live cache (a median 4% of the
+                # recorded sale price, 2026-12-30): holds_assessed_value keeps it from being read.
+                "market_value": "TotMarketAppr",
+                "acreage": "TotNumberAcres",
                 "sale_price": "Consideration"},
     },
 }
@@ -2330,6 +2343,7 @@ async def refresh_county(county: str, state: str | None = None) -> dict:
         tmp.unlink()
     con = sqlite3.connect(tmp)
     con.execute(PARCELS_DDL)
+    con.execute(f"PRAGMA user_version={CACHE_MARKET_VERSION}")
     m = cfg["map"]
     recs = []
     addr_i = _COLS.index("address")
@@ -2366,13 +2380,38 @@ async def refresh_county(county: str, state: str | None = None) -> dict:
     con.executemany("INSERT INTO parcels VALUES(" + ",".join("?" * (2 + len(_COLS))) + ")", recs)
     con.execute("CREATE INDEX idx_id ON parcels(id)")
     con.commit(); con.close()
-    tmp.replace(_db_path(county, cfg.get("state")))   # atomic overwrite-in-place
+    final = _db_path(county, cfg.get("state"))
+    lost = lost_market_values(final, tmp) if "market_value" in m else None
+    if lost:
+        tmp.unlink()
+        return {"county": county, "ok": False, "downloaded": len(rows), "expected": exp,
+                "error": f"{lost}, cache NOT replaced"}
+    if county.lower() in _MARKET_MAPPED and final.exists():
+        shutil.copy2(final, final.with_name(f"{final.name}.bak"))
+    tmp.replace(final)                                # atomic overwrite-in-place
     status = {"county": county, "ok": True, "downloaded": len(rows), "expected": exp,
               "seconds": round(time.time() - t0, 1),
               "mb": round(_db_path(county, cfg.get("state")).stat().st_size / 1e6, 1)}
     if ocfg:
         status["overlay_addresses"] = overlay_filled
     return status
+
+
+def lost_market_values(old: Path, new: Path) -> str | None:
+    """Why `new` must not replace `old`: it lost most of the market values (a renamed field
+    reads as blank on every row). None when it is fine to replace."""
+    def count(p: Path) -> int:
+        try:
+            con = sqlite3.connect(f"file:{p}?mode=ro", uri=True)
+            try:
+                return con.execute("SELECT count(*) FROM parcels WHERE market_value>0").fetchone()[0]
+            finally:
+                con.close()
+        except sqlite3.Error:
+            return 0
+    had = count(old) if old.exists() else 0
+    has = count(new)
+    return f"market values fell from {had} to {has}" if has < had / 2 else None
 
 
 _CONN: dict[str, sqlite3.Connection] = {}
@@ -2516,7 +2555,53 @@ def _roll_value_stale(prov_date) -> bool:
 #: SC counties whose only value column is the assessed figure (4% or 6% of the taxable value,
 #: about $100 on 39 acres of farm land). Caches built before 2026-12-30 still hold it as
 #: market_value/tax_value, so it is dropped on the way out too.
-ASSESSED_ONLY_COUNTIES = frozenset({"barnwell", "saluda"})
+ASSESSED_ONLY_COUNTIES = frozenset({"barnwell", "saluda", "jasper"})
+#: of those, the ones whose layer also publishes the market figure: a cache built with it carries
+#: CACHE_MARKET_VERSION and its values are read
+_MARKET_MAPPED = frozenset({"barnwell", "saluda"})
+CACHE_MARKET_VERSION = 1
+
+
+#: assessed is 4% or 6% of market; a cache whose median value is under this share of the
+#: recorded sale price holds assessed figures
+_ASSESSED_SALE_SHARE = 0.15
+_SHARE_SEEN: dict[tuple, bool] = {}
+
+
+def _small_share_of_sales(path) -> bool:
+    """True unless the cache's own sales show its values are market figures."""
+    where = " FROM parcels WHERE market_value>0 AND sale_price+0>10000"
+    try:
+        key = (str(path), Path(path).stat().st_mtime_ns)
+        if key not in _SHARE_SEEN:
+            con = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
+            try:
+                n = con.execute("SELECT count(*)" + where).fetchone()[0]
+                mid = con.execute("SELECT market_value/(sale_price+0)" + where + " ORDER BY 1 LIMIT 1 OFFSET ?",
+                                  (n // 2,)).fetchone()
+            finally:
+                con.close()
+            _SHARE_SEEN[key] = mid is None or mid[0] < _ASSESSED_SALE_SHARE
+        return _SHARE_SEEN[key]
+    except (OSError, sqlite3.Error):
+        return True
+
+
+def holds_assessed_value(county: str | None, path) -> bool:
+    """The cache file's market_value/tax_value is an assessed figure and must not be read."""
+    c = str(county or "").strip().lower()
+    if c not in ASSESSED_ONLY_COUNTIES:
+        return False
+    if c not in _MARKET_MAPPED:
+        return _small_share_of_sales(path)
+    try:
+        con = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
+        try:
+            return con.execute("PRAGMA user_version").fetchone()[0] < CACHE_MARKET_VERSION
+        finally:
+            con.close()
+    except sqlite3.Error:
+        return True
 
 
 def lookup_with_tier(county: str, parcel_id: str,
@@ -2550,7 +2635,7 @@ def lookup_with_tier(county: str, parcel_id: str,
     main_hit, tier = (None, None)
     if p.exists():
         main_hit, tier = _query_file(p, county, parcel_id, cache_is_stale(county, state))
-    if main_hit and str(county or "").strip().lower() in ASSESSED_ONLY_COUNTIES:
+    if main_hit and holds_assessed_value(county, p):
         main_hit = {k: v for k, v in main_hit.items() if k not in ("market_value", "tax_value")}
     roll_hit, roll_tier = (None, None)
     if r.exists():

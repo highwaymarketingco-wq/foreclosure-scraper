@@ -177,6 +177,11 @@ def patches_for(members: dict, ranked: dict, today: date):
     return patches, undo
 
 
+def only_parcels(members: dict, ids: set) -> dict:
+    """The parcels holding one of `ids`, each with all its rows."""
+    return {pid: rows for pid, rows in members.items() if any(r[0] in ids for r in rows)}
+
+
 def write(patches: dict, undo: list, docs: Path, undo_path: Path | None) -> Counter:
     from foreclosure_scraper.web_artifact import board_lock, patch_rows_by_id
     old = {u["id"]: u for u in undo}
@@ -208,6 +213,7 @@ def main(argv=None) -> int:
     ap.add_argument("--docs-dir", default="", help="the docs/ directory the database was imported from")
     ap.add_argument("--apply", action="store_true")
     ap.add_argument("--restore", default="")
+    ap.add_argument("--only-ids", default="", help="JSON list of row ids: write only their parcels")
     ap.add_argument("--pct", type=float, default=None, help="shortlist share (default: the setting)")
     ap.add_argument("--json", default="", help="also write the report to this file")
     a = ap.parse_args(argv)
@@ -244,6 +250,8 @@ def main(argv=None) -> int:
             pid_blocks[0]["shortlist"] = pid_blocks[1]
     out = report(ranked, current, c, pct, ties)
     counties = out.pop("counties")
+    if a.only_ids:          # ranks still come from the whole county; only the write narrows
+        members = only_parcels(members, {int(x) for x in json.loads(Path(a.only_ids).read_text())})
     patches, undo = patches_for(members, ranked, today)
     out["rows that would be written"] = len(patches)
     print(json.dumps(out, indent=1, default=str))
