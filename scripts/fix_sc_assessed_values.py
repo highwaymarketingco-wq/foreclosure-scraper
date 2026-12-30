@@ -15,6 +15,7 @@ Rescore the ids from --ids-out afterwards.
 from __future__ import annotations
 
 import argparse
+import asyncio
 import json
 import sys
 import time
@@ -26,6 +27,7 @@ sys.path.insert(0, str(REPO / "src"))
 sys.path.insert(0, str(REPO / "scripts"))
 
 from foreclosure_scraper import board_db, fullmer_rank, parcel_cache  # noqa: E402
+from foreclosure_scraper.enrichment_equity import enrich_equity  # noqa: E402
 from foreclosure_scraper.web_artifact import board_lock, patch_rows_by_id  # noqa: E402
 from recompute_valuation_streaming import recompute_one  # noqa: E402
 from score_board_streaming import hydrate  # noqa: E402
@@ -36,7 +38,7 @@ COUNTIES = ("Barnwell", "Saluda", "Jasper")
 FIELDS = ("market_value", "tax_value")
 #: assessed is 4% or 6% of the market figure (less on farm land); no real value is under 7.5% of it
 ASSESSED_SHARE = 0.075
-RAW = ("calc", "grade", "strategy_fit", "fullmer", "amount_owed", "value_check", "low_value_parcel", "tax_value_low")
+RAW = ("calc", "grade", "strategy_fit", "fullmer", "equity", "amount_owed", "value_check", "low_value_parcel", "tax_value_low")
 
 
 def _num(v):
@@ -46,14 +48,56 @@ def _num(v):
         return None
 
 
-def new_values(row: dict, assessed: set, market) -> dict:
-    """The value fields to change: {field: market figure or None}."""
+#: the county's use value (farm land) and taxable value: real county figures, far under market
+USE_FIELDS = ("Tot_Tax_Cap_Appr", "Tot_Agri_Use_Value")
+#: a county record whose acreage is this far from the billed acreage is not the billed land
+ACRE_SHARE, ACRE_MIN = 0.25, 0.5
+
+
+def county_use_values(county: str) -> dict:
+    """{parcel id variant: {use and taxable values}} from the county layer (dry run only)."""
+    cfg = parcel_cache.PARCEL_LAYERS[county]
+    spec = cfg["map"]["market_value"]["sum"][0]
+    prefix = spec[: spec.rfind(".") + 1]
+    fields = parcel_cache._src_fields(cfg["id_fields"],  # noqa: SLF001
+                                      {"use": [prefix + f for f in USE_FIELDS]})
+    rows, exp = asyncio.run(parcel_cache._download_rows(  # noqa: SLF001
+        cfg["url"], cfg.get("where", "1=1"), fields, cfg.get("page"), keyset=cfg.get("keyset")))
+    if not parcel_cache._complete(rows, exp):  # noqa: SLF001
+        raise SystemExit(f"{county}: use values download incomplete ({len(rows)} of {exp})")
+    out: dict = {}
+    for r in rows:
+        values = {_num(r.get(prefix + f)) for f in USE_FIELDS} - {None, 0.0}
+        for f in cfg["id_fields"]:
+            for k in parcel_cache._id_variants(r.get(f)):  # noqa: SLF001
+                out.setdefault(k, set()).update(values)
+    return out
+
+
+def _use_of(use: dict, pid) -> set:
+    for k, _tier in parcel_cache._lookup_candidates(pid or ""):  # noqa: SLF001
+        if k in use:
+            return use[k]
+    return set()
+
+
+def other_land(billed, recorded) -> bool:
+    billed, recorded = _num(billed), _num(recorded)
+    if not billed or not recorded:
+        return False
+    return abs(billed - recorded) > max(ACRE_MIN, billed * ACRE_SHARE)
+
+
+def new_values(row: dict, assessed: set, market, keep: set = frozenset()) -> dict:
+    """The value fields to change: {field: market figure or None}. `keep` holds real county
+    figures (bill appraisal, use value) that the small-share rule must not touch."""
     out = {}
     for f in FIELDS:
         v = _num(row.get(f))
         if not v:
             continue
-        is_assessed = any(abs(v - a) < 1 for a in assessed) or bool(market and v <= market * ASSESSED_SHARE)
+        is_assessed = any(abs(v - a) < 1 for a in assessed) or bool(
+            market and v <= market * ASSESSED_SHARE and not any(abs(v - k) < 1 for k in keep))
         if is_assessed and v != market:
             out[f] = market
     return out
@@ -69,7 +113,7 @@ def _hit(cache_dir: Path, county: str, pid):
     return hit or {}
 
 
-def plan_row(row: dict, old_cache: Path, new_cache: Path):
+def plan_row(row: dict, old_cache: Path, new_cache: Path, use: dict | None = None):
     """(patch, old values) for one row dict, or None."""
     county, pid, raw = row.get("county"), row.get("parcel_id"), row.get("raw") or {}
     detail = ((raw.get("qpaybill_roll") or {}).get("detail") or {}) if isinstance(raw.get("qpaybill_roll"), dict) else {}
@@ -77,9 +121,13 @@ def plan_row(row: dict, old_cache: Path, new_cache: Path):
     assessed = {a for a in (old_hit, _num(row.get("assessed_value")), _num(detail.get("assessed_value"))) if a}
     if str(row.get("source") or "").endswith("sc_heir_estate_parcel_cache"):
         assessed |= {v for v in (_num(row.get(f)) for f in FIELDS) if v}   # read straight from the cache
-    market = _num(_hit(new_cache, county, pid).get("market_value")) or _num(detail.get("appraised_value"))
+    hit = _hit(new_cache, county, pid)
+    bill = _num(detail.get("appraised_value"))
+    record = None if other_land(detail.get("acres"), hit.get("acreage")) else _num(hit.get("market_value"))
+    market = record or bill
     market = market if market and market > 0 else None
-    fields = new_values(row, assessed, market)
+    keep = {v for v in (bill,) if v} | _use_of((use or {}).get(county) or {}, pid)
+    fields = new_values(row, assessed, market, keep)
     if not fields:
         return None
     before = {f: row.get(f) for f in fields}
@@ -90,9 +138,13 @@ def plan_row(row: dict, old_cache: Path, new_cache: Path):
         after.pop("amount_owed")
     for k in ("value_check", "low_value_parcel", "tax_value_low"):
         after.pop(k, None)
+    after.pop("equity", None)          # rebuilt below: a blanked value leaves none
     li = hydrate(after_row)
     if li is not None:
         derived = recompute_one(li)
+        li.raw = after
+        after.update({k: derived[k] for k in ("calc", "grade", "strategy_fit") if k in derived})
+        enrich_equity([li])
         for k in ("calc", "grade", "strategy_fit"):
             if k in derived:
                 after[k] = derived[k]
@@ -166,8 +218,9 @@ def main(argv=None) -> int:
         print("A dry run needs --new-cache: caches rebuilt with the county market fields.")
         return 2
     plan, c = {}, Counter()
+    use = {county: county_use_values(county) for county in ("Barnwell", "Saluda")}
     for lid, key, row in _rows(conn):
-        got = plan_row(row, Path(args.old_cache), Path(args.new_cache))
+        got = plan_row(row, Path(args.old_cache), Path(args.new_cache), use)
         if not got:
             continue
         patch, before = got
@@ -176,6 +229,9 @@ def main(argv=None) -> int:
             if f in patch:
                 c[f"{row['county']} {f} {'replaced' if patch[f] else 'blanked'}"] += 1
         c[f"{row['county']} rows"] += 1
+        detail = ((row["raw"].get("qpaybill_roll") or {}).get("detail") or {})
+        if other_land(detail.get("acres"), _hit(Path(args.new_cache), row["county"], row.get("parcel_id")).get("acreage")):
+            c[f"{row['county']} record acreage differs from the bill"] += 1
     Path(args.plan).parent.mkdir(parents=True, exist_ok=True)
     Path(args.plan).write_text(json.dumps(plan, default=str))
     if args.ids_out:

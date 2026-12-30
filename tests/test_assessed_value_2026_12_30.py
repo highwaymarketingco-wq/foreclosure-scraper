@@ -40,6 +40,7 @@ def test_an_assessed_value_is_replaced_or_blanked_and_others_stay():
     assert F.new_values(row, {600.0}, None) == {"market_value": None}
     assert F.new_values(row, set(), None) == {}
     assert F.new_values(row, set(), 10000.0) == {"market_value": 10000.0}     # 6% of it: assessed
+    assert F.new_values(row, set(), 10000.0, {600.0}) == {}      # a county use value stays
 
 
 def test_old_and_new_caches_of_one_name_are_read_apart(tmp_path):
@@ -60,3 +61,28 @@ def test_a_saved_plan_removes_keys_instead_of_writing_a_marker():
     got = F.ready(saved)
     assert got["market_value"] is None and got["raw"]["calc"] is board_db.DELETE_RAW_FIELD
     assert got["raw"]["grade"] == {"a": 1}
+
+
+def test_a_record_of_a_different_size_is_not_the_billed_land():
+    assert F.other_land("12.10", 2.0) and not F.other_land("9.50", 9.5) and not F.other_land(".00", 2.0)
+
+
+def test_a_refresh_that_blanks_the_values_does_not_replace_the_cache(tmp_path):
+    def cache(name, values):
+        p = tmp_path / name
+        con = sqlite3.connect(p)
+        con.execute(pc.PARCELS_DDL)
+        con.executemany("INSERT INTO parcels(id, market_value) VALUES (?, ?)", list(enumerate(values)))
+        con.commit()
+        con.close()
+        return p
+    old = cache("old", [1.0] * 10)
+    assert pc.lost_market_values(old, cache("blank", [None] * 10))
+    assert pc.lost_market_values(old, cache("full", [2.0] * 10)) is None
+    assert pc.lost_market_values(tmp_path / "none", old) is None
+
+
+def test_lane_scores_can_be_written_for_chosen_parcels_only():
+    import lane_scores as L
+    members = {1: [(10, "k", None, True), (11, "k", None, True)], 2: [(20, "j", None, True)]}
+    assert L.only_parcels(members, {11}) == {1: members[1]}

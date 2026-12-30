@@ -22,6 +22,7 @@ import asyncio
 import json
 from urllib.parse import quote
 import re
+import shutil
 import sqlite3
 from datetime import datetime, timezone
 import time
@@ -2378,13 +2379,38 @@ async def refresh_county(county: str, state: str | None = None) -> dict:
     con.executemany("INSERT INTO parcels VALUES(" + ",".join("?" * (2 + len(_COLS))) + ")", recs)
     con.execute("CREATE INDEX idx_id ON parcels(id)")
     con.commit(); con.close()
-    tmp.replace(_db_path(county, cfg.get("state")))   # atomic overwrite-in-place
+    final = _db_path(county, cfg.get("state"))
+    lost = lost_market_values(final, tmp) if "market_value" in m else None
+    if lost:
+        tmp.unlink()
+        return {"county": county, "ok": False, "downloaded": len(rows), "expected": exp,
+                "error": f"{lost}, cache NOT replaced"}
+    if county.lower() in _MARKET_MAPPED and final.exists():
+        shutil.copy2(final, final.with_name(f"{final.name}.bak"))
+    tmp.replace(final)                                # atomic overwrite-in-place
     status = {"county": county, "ok": True, "downloaded": len(rows), "expected": exp,
               "seconds": round(time.time() - t0, 1),
               "mb": round(_db_path(county, cfg.get("state")).stat().st_size / 1e6, 1)}
     if ocfg:
         status["overlay_addresses"] = overlay_filled
     return status
+
+
+def lost_market_values(old: Path, new: Path) -> str | None:
+    """Why `new` must not replace `old`: it lost most of the market values (a renamed field
+    reads as blank on every row). None when it is fine to replace."""
+    def count(p: Path) -> int:
+        try:
+            con = sqlite3.connect(f"file:{p}?mode=ro", uri=True)
+            try:
+                return con.execute("SELECT count(*) FROM parcels WHERE market_value>0").fetchone()[0]
+            finally:
+                con.close()
+        except sqlite3.Error:
+            return 0
+    had = count(old) if old.exists() else 0
+    has = count(new)
+    return f"market values fell from {had} to {has}" if has < had / 2 else None
 
 
 _CONN: dict[str, sqlite3.Connection] = {}
