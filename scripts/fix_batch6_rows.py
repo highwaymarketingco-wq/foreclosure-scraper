@@ -116,7 +116,7 @@ def main(argv=None) -> int:
         [json.dumps({"id": i, "lane_scores": v}) + "\n" for i, (_k, v) in lanes.items()]
         + [json.dumps({"id": i, "street_address": v}) + "\n" for i, (_k, v) in streets.items()]))
     print(f"undo file: {path}")
-    write(lanes, {i: (k, None) for i, (k, _v) in streets.items()})
+    write({i: (k, None) for i, (k, _v) in lanes.items()}, {i: (k, None) for i, (k, _v) in streets.items()})
     return 0
 
 
