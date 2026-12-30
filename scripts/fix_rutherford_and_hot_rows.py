@@ -50,6 +50,13 @@ from foreclosure_scraper.verification.core import records_of  # noqa: E402
 from foreclosure_scraper.web_artifact import board_lock, patch_rows_by_id  # noqa: E402
 
 UNDO_DIR = REPO / "data" / "undo"
+#: rows a review found must not be written yet (the roll read has a gap in tax year 2025; some
+#: county amounts are doubled). Read by default so a forgotten flag cannot erase a real debt.
+HOLD_FILES = (REPO / "data" / "plans" / "rutherford_hold_ids_2026-12-29.txt",
+              REPO / "data" / "plans" / "hold_batch4_rest_2026-12-29.json")
+#: what a hidden twin hands to the heir row that stays, where that row has none
+CARRY_CONTACT = ("owner_phone", "dnc_scrub", "skip_trace", "payment_history")
+CARRY_TAX = ("tax_owed", "amount_owed")
 PARTS = ("roll", "names", "phantom", "unsourced", "pickens", "road", "twins")
 FIELDS = ("judgment_amount", "owner_name", "living_sqft", "property_kind")
 HEIR = "counties_nc.nc_heir_estate_parcels"
@@ -323,6 +330,32 @@ def twin_patches(groups: dict) -> list:
     return out
 
 
+def hold_ids(paths) -> set:
+    """Row ids from .json lists or one-id-per-line files. A missing file stops the run."""
+    out: set = set()
+    for p in paths:
+        text = Path(p).read_text()
+        out |= {int(x) for x in (json.loads(text) if str(p).endswith(".json") else text.split())}
+    return out
+
+
+def carry_over(heir: dict, twin: dict) -> dict:
+    """{raw key or "judgment_amount": value} the kept heir row takes from its hidden twin. Contact
+    facts only where both rows name the same person; a tax figure only where the heir row has none
+    and the county roll has not said there is none."""
+    raw, other = heir.get("raw") or {}, twin.get("raw") or {}
+    out = {}
+    if any(same_person(p, q) for p in people(heir.get("owner_name")) for q in people(twin.get("owner_name"))):
+        out = {k: other[k] for k in CARRY_CONTACT if other.get(k) and not raw.get(k)}
+        if raw.get("owner_phone"):
+            out.pop("dnc_scrub", None)
+    if other.get("tax_owed") and not raw.get("tax_owed") and not rutherford_roll.says_nothing_unpaid(raw):
+        out.update({k: other[k] for k in CARRY_TAX if other.get(k)})
+        if num(twin.get("judgment_amount")) and not num(heir.get("judgment_amount")):
+            out["judgment_amount"] = twin["judgment_amount"]
+    return out
+
+
 def write(patches: dict) -> int:
     done, items = 0, list(patches.items())
     for i in range(0, len(items), 2000):
@@ -356,6 +389,8 @@ def main(argv=None) -> int:
     ap.add_argument("--buncombe", default=str(REPO / "data" / "plans" / "buncombe_building_2026-12-29.json"))
     ap.add_argument("--ids-out", default="")
     ap.add_argument("--plan-out", default="")
+    ap.add_argument("--hold-ids", action="append", default=None,
+                    help="files of row ids to leave out of the write and of every id list")
     args = ap.parse_args(argv)
     if args.undo:
         patches = {}
@@ -378,16 +413,27 @@ def main(argv=None) -> int:
     c, held, patches, undo, plan = Counter(), Counter(), {}, {}, {}
     twins: dict = defaultdict(list)
     stacks: dict = {}
+    rows_after: dict = {}
+    hold = hold_ids(args.hold_ids if args.hold_ids is not None else HOLD_FILES)
+    held_parcels: set = set()
     q = ("SELECT id, dedupe_key, doc, shared_refs FROM listings"
          " WHERE county IN ('Rutherford','Buncombe','Pickens','Transylvania') OR doc LIKE '%nc_heir_estate%'")
     for lid, key, doc, refs in conn.execute(q):
         row = shared.inflate(json.loads(doc), refs)
-        if row.get("county") == "Rutherford" and row.get("parcel_id") and row.get("source") in (HEIR, *ROLL_ROWS):
-            twins[str(row["parcel_id"]).strip()].append(
+        twin_parcel = (str(row["parcel_id"]).strip() if row.get("county") == "Rutherford"
+                       and row.get("parcel_id") and row.get("source") in (HEIR, *ROLL_ROWS) else "")
+        if lid in hold:
+            held["held by --hold-ids"] += 1
+            held_parcels.add(twin_parcel)      # no twin of a held row is hidden
+            continue
+        if twin_parcel:
+            twins[twin_parcel].append(
                 (lid, row["source"], people(row.get("owner_name")), row.get("sale_date")))
         already = (row.get("raw") or {}).get("duplicate_of")
         stacks[lid] = (row.get("raw") or {}).get("distress_stack")
         patch, old, why = change_for(row, parts, roll, buncombe, held)
+        if twin_parcel:
+            rows_after[lid] = row
         if not patch:
             if "twins" in parts and not already:
                 plan[lid] = {"id": lid, "key": key, "why": []}
@@ -397,6 +443,8 @@ def main(argv=None) -> int:
         undo[lid] = {"id": lid, "key": key, "old": old}
         plan[lid] = {"id": lid, "key": key, "why": why}
     if "twins" in parts:
+        for parcel in held_parcels:
+            twins.pop(parcel, None)
         for lid, mark in twin_patches(twins):
             key = plan.get(lid, {}).get("key")
             if key is None:
@@ -409,6 +457,22 @@ def main(argv=None) -> int:
             old_raw.setdefault("distress_stack", stacks.get(lid))
             plan[lid]["why"].append("twins: marked duplicate of the heir row")
             c["twins: marked duplicate of the heir row"] += 1
+            hid = mark["id"]
+            take = carry_over(rows_after[hid], rows_after[lid])
+            if take:
+                hkey = plan[hid]["key"]
+                patch = patches.setdefault(hid, {"_expect_key": hkey})
+                old = undo.setdefault(hid, {"id": hid, "key": hkey, "old": {}})["old"]
+                for k, v in take.items():
+                    if k == "judgment_amount":
+                        old.setdefault(k, rows_after[hid].get(k))
+                        patch[k] = v
+                    else:
+                        old.setdefault("raw", {}).setdefault(k, (rows_after[hid].get("raw") or {}).get(k))
+                        patch.setdefault("raw", {})[k] = v
+                    rows_after[hid].setdefault("raw", {})[k] = v
+                    c[f"twins: heir row takes {k}"] += 1
+                plan[hid]["why"].append("twins: facts carried from the hidden row")
     for k in sorted(c):
         print(f"  {k}: {c[k]:,}")
     for k in sorted(held):

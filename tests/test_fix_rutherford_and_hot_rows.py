@@ -11,6 +11,7 @@ from foreclosure_scraper import rutherford_roll  # noqa: E402
 from foreclosure_scraper.distress_score import unscored_category  # noqa: E402
 from foreclosure_scraper.enrichment_tax_owed import enrich_tax_owed  # noqa: E402
 from foreclosure_scraper.models import Listing  # noqa: E402
+from foreclosure_scraper.tax_binding import amount_only_total, restore_verified_tax  # noqa: E402
 
 PIN = "0000000123"
 
@@ -97,3 +98,32 @@ def test_a_marked_twin_is_unscored():
                                  "county": "Rutherford", "source_url": "https://example.test/r",
                                  "raw": {"duplicate_of": marks[0][1]}})
     assert unscored_category(li) == "duplicate_row"
+
+
+def test_a_list_balance_applies_to_a_tax_owed_with_no_years():
+    rec = {"signal": "tax_lien", "verdict": "confirmed", "verifier": "tax_lien_pickens",
+           "checked_at": "2099-01-01T00:00:00Z", "expires_at": "2099-02-01T00:00:00Z",
+           "evidence": {"pin": "1111-22-33-4444", "amount_due": 75.0, "accounts_on_list": 1}}
+    li = Listing.model_validate({"source": "counties_sc.sample_roll", "listing_type": "tax_lien",
+                                 "state": "SC", "county": "Pickens", "parcel_id": "1111-22-33-4444",
+                                 "source_url": "https://example.test/p",
+                                 "raw": {"tax_owed": {"balance": 100.0, "kind": "delinquent_tax"},
+                                         "verification": [rec]}})
+    stats = restore_verified_tax([li])
+    assert stats["amount_only"] == 1 and li.raw["tax_owed"]["balance"] == 75.0
+    assert amount_only_total(li, dict(rec, evidence=dict(rec["evidence"], accounts_on_list=2))) is None
+
+
+def test_the_kept_heir_row_takes_contact_facts_only_for_the_same_person():
+    heir = {"owner_name": "SAMPLE, PAT", "raw": {}}
+    twin = {"owner_name": "SAMPLE, PAT HEIRS", "judgment_amount": 40.0,
+            "raw": {"owner_phone": {"phone": "x"}, "tax_owed": {"balance": 40.0}}}
+    assert F.carry_over(heir, twin) == {"owner_phone": {"phone": "x"}, "tax_owed": {"balance": 40.0},
+                                        "judgment_amount": 40.0}
+    assert "owner_phone" not in F.carry_over({"owner_name": "SAMPLE, ROBIN", "raw": {}}, twin)
+
+
+def test_hold_files_are_read_as_lists_or_lines(tmp_path):
+    (tmp_path / "a.txt").write_text("1\n2\n")
+    (tmp_path / "b.json").write_text("[3]")
+    assert F.hold_ids([tmp_path / "a.txt", tmp_path / "b.json"]) == {1, 2, 3}

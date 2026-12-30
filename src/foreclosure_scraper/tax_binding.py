@@ -802,6 +802,8 @@ def amount_only_total(row: Any, rec: dict) -> Optional[float]:
     ev = rec.get("evidence") if isinstance(rec.get("evidence"), dict) else {}
     if rec.get("verdict") != "confirmed" or rec.get("verifier") not in AMOUNT_ONLY_VERIFIERS:
         return None
+    if (_num(ev.get("accounts_on_list")) or 1) > 1:
+        return None     # summed over several list entries: a bill listed twice doubles it
     total = _num(ev.get("amount_due")) or _num(ev.get("total_delinquent"))
     if not total or total <= 0 or not verified_checks_row(row, ev):
         return None
@@ -870,9 +872,12 @@ def restore_verified_tax(listings: Iterable[Any], now=None) -> dict:
                 continue
             stats["amount_only"] = stats.get("amount_only", 0) + 1
             raw["tax_county_check"] = county_check_note(rec)
-            _apply_verified(li, raw, dict(old, balance=total, basis=VERIFIED_SOURCE, source=VERIFIED_SOURCE,
-                                          verifier=rec.get("verifier"), checked_at=rec.get("checked_at")),
-                            rec, _tax_owed_promotion, BIG_TAX_BALANCE)
+            # only the amount is the county's: the list states no years, so no aging field moves
+            raw["tax_owed"] = dict(old, balance=total, basis=VERIFIED_SOURCE, source=VERIFIED_SOURCE,
+                                   verifier=rec.get("verifier"), checked_at=rec.get("checked_at"))
+            ao = _tax_owed_promotion(raw, li)
+            if ao is not None:
+                raw["amount_owed"] = ao
             continue
         stats["restored"] += 1
         if isinstance(old, dict):
