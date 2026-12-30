@@ -8,12 +8,12 @@
   "unconfirmed": 128,
   "wall": 0
  },
- "generated_at": "2026-12-30T02:01:52Z",
+ "generated_at": "2026-12-30T02:12:56Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-30T02:01:51Z",
+  "at": "2026-12-30T02:12:56Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
@@ -22,36 +22,31 @@
   "requests": {
    "errors": {},
    "requests": {
-    "gis.buncombecounty.org": 4,
-    "gis.gastoncountync.gov": 7,
+    "gis.buncombecounty.org": 17,
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
     "laurenscountygis.org": 4,
+    "portal-nc.tylertech.cloud": 6,
+    "registerofdeeds.buncombenc.gov": 27,
+    "roster:": 1,
+    "roster:buncombecountyso.policetocitizen.com": 1,
     "roster:cc.southernsoftware.com": 2,
-    "roster:forsythsheriffnc.policetocitizen.com": 1,
-    "roster:guilfordcountysheriff.policetocitizen.com": 1,
-    "roster:lexingtonsheriffsc.policetocitizen.com": 1,
-    "roster:mecksheriffweb.mecklenburgcountync.gov": 1,
-    "roster:pasquotank-911-nc.zuercherportal.com": 1,
     "roster:pickens-so-sc.zuercherportal.com": 1,
-    "roster:wakeso.policetocitizen.com": 1,
-    "roster:www.stanlysheriff.us": 1,
-    "www.courtlistener.com": 3
+    "roster:www.fcso.org": 1,
+    "roster:www.gcsheriff.org": 1,
+    "vt.ncsbe.gov": 33
    }
   },
   "result": {
-   "checked": 5,
-   "unconfirmed": 5
+   "checked": 2,
+   "unconfirmed": 2
   },
-  "seconds": 125,
+  "seconds": 174,
   "selection": {
    "applies": 732,
    "band_2": 2,
-   "band_3": 2,
-   "band_5": 1,
    "due_new": 2,
-   "due_retry": 3,
-   "not_due_retry": 241,
+   "not_due_retry": 244,
    "not_due_ttl": 486
   },
   "source": null,
@@ -66,7 +61,7 @@
    "bytes": 980138,
    "file": "000.json",
    "rows": 734,
-   "sha256": "979b98f78b8842af473957ce1b003429a12b5df8bf70f433c66f1535c39fab76"
+   "sha256": "683fb20f4a2b31a77e7ae23135c7294dcf2611aee00d6822d5e6abedd5862cbb"
   }
  ],
  "signal": "foreclosure_sale_list",
