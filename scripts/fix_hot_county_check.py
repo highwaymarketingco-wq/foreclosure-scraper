@@ -17,7 +17,9 @@ Held back (review 2026-12-29):
   Rutherford's layer total is the present-use value where a deferment applies, so market value is
           total + Total_Value_Deferred, read from --deferred; a parcel not in that file is left alone.
   A row whose county house number differs from its own may sit on the wrong parcel: no value or
-          vacant write. ROW_HOLD rows are not touched; OWED_HOLD balances look like another
+          vacant write, and none where the row has a house number but the parcel is a vacant
+          "0 ..." lot worth under half. A balance is written less its not-yet-late part, and not at
+          all when it is over 5% from the row's own county-confirmed total. ROW_HOLD rows are not touched; OWED_HOLD balances look like another
           account's wildfire bill and are not copied until checked.
 
 After the two steps below, run --refresh-equity IDS.json [--apply]: the scorer leaves heir-estate
@@ -58,7 +60,7 @@ FIELDS = ("judgment_amount", "market_value", "tax_value", "assessed_value", "liv
 #: a county total under this is a placeholder (Rutherford prints 100 on some parcels), not a value
 MIN_VALUE = 1000.0
 HOUSE_KINDS = ("single_family", "mobile", "townhouse", "multi_family")
-ROW_HOLD = frozenset({160159})
+ROW_HOLD = frozenset({160159, 938059})
 OWED_HOLD = frozenset({
     9206, 292288, 292685, 293378, 294951, 295250, 295663, 295853, 296547, 297381, 297855, 298648,
     300231, 300646, 913462, 292806, 294037, 296662, 297012, 298950, 299109, 300621})
@@ -76,6 +78,23 @@ def off(a, b, pct: float = 0.05) -> bool:
     return bool(num(a) and num(b)) and abs(num(a) - num(b)) / num(b) > pct
 
 
+def corrupt_bill(raw: dict) -> bool:
+    """A county tax-feed year whose amount due on ONE bill is far above what that bill was for
+    (more than 10% a year plus $75): the feed's figure is broken, so nothing is copied from it."""
+    this_year = date.today().year
+    for block in raw.values():
+        if not isinstance(block, dict):
+            continue
+        for y in block.get("years_detail") or ():
+            if not isinstance(y, dict) or len(y.get("bills") or ()) != 1:
+                continue
+            due, billed = num(y.get("amount_due")), num(y.get("original_due"))
+            age = max(this_year - int(num(y.get("year")) or this_year), 1)
+            if billed > 0 and due > billed * (1 + 0.10 * age) + 75:
+                return True
+    return False
+
+
 def fix_owed(row: dict, raw: dict) -> str:
     ao = raw.get("amount_owed")
     if not isinstance(ao, dict) or ao.get("source") not in ("judgment", "tax_owed"):
@@ -85,13 +104,21 @@ def fix_owed(row: dict, raw: dict) -> str:
     if ao["source"] == "judgment" and not ("nc_heir_estate" in str(row.get("source"))
                                            or is_standing_tax_roll_row(row)):
         return ""          # a judgment figure from another source may be a real lien
+    if corrupt_bill(raw):
+        return ""          # left for a person
     owed = raw.get("tax_owed") if isinstance(raw.get("tax_owed"), dict) else {}
     check = next((r for r in records_of(raw) if r.get("signal") == "tax_lien"), None)
     paid = bool(check and check.get("verdict") in ("stale", "refuted") and not bill_not_late(check))
-    balance = num(owed.get("balance"))
+    # the current bill is inside the balance until it is late; it is not owed as delinquent yet
+    balance = round(num(owed.get("balance")) - num(owed.get("not_yet_late_amount")), 2)
     new = None
+    if num(owed.get("balance")) > 0 and balance <= 0 and not paid:
+        return ""          # nothing but a bill that is not late: left for a person
     if balance > 0 and not paid:
-        new = _tax_owed_promotion(dict(raw, amount_owed=None), row)
+        new = _tax_owed_promotion(dict(raw, amount_owed=None, tax_owed=dict(owed, balance=balance)), row)
+        counted = county_total(raw)
+        if new and counted and off(new["value"], counted):
+            return ""      # the row's own county-confirmed record says a different figure
     elif not paid and not (ao["source"] == "tax_owed"):
         return ""          # no balance and no county answer: nothing proves the figure wrong
     if new and abs(num(ao.get("value")) - new["value"]) < 0.01 and ao["source"] == "tax_owed":
@@ -103,6 +130,23 @@ def fix_owed(row: dict, raw: dict) -> str:
     if num(row.get("judgment_amount")):
         row["judgment_amount"] = new["value"] if new else None
     return "owed: follows the current balance" if new else "owed: paid or not late, removed"
+
+
+def county_total(raw: dict) -> float:
+    """The past-due total the row's own confirmed county check states, or 0."""
+    for rec in records_of(raw):
+        if rec.get("signal") != "tax_lien" or rec.get("verdict") != "confirmed":
+            continue
+        ev = rec.get("evidence") or {}
+        for key in ("total_late_balance", "total_delinquent"):
+            if num(ev.get(key)) > 0:
+                return num(ev[key])
+        for key in ("late_years_owed", "delinquent_by_year"):
+            if isinstance(ev.get(key), dict):
+                total = sum(num(v) for v in ev[key].values())
+                if total > 0:
+                    return total
+    return 0.0
 
 
 def cache_of(row: dict) -> dict:
@@ -125,8 +169,18 @@ def other_house(row: dict, cache: dict) -> bool:
     return bool(mine and county and mine != county)
 
 
+def vacant_lot_beside(row: dict, cache: dict) -> bool:
+    """The row has a house number, but its parcel id is a vacant "0 ..." lot worth far less: the
+    house is on another parcel."""
+    county_address = html.unescape(str(cache.get("address") or "")).strip()
+    return bool(house_number(row.get("street_address"))
+                and re.match(r"0+(\s|$)", county_address)
+                and str(cache.get("land_use") or "").strip().upper().startswith("VACANT")
+                and 0 < num(cache.get("market_value")) < 0.5 * num(row.get("market_value")))
+
+
 def fix_value(row: dict, raw: dict, cache: dict, today: date, deferred: dict | None = None) -> str:
-    if row.get("state") != "NC" or other_house(row, cache):
+    if row.get("state") != "NC" or other_house(row, cache) or vacant_lot_beside(row, cache):
         return ""          # SC assessed and taxable values are ratios of market, not errors
     check = raw.get("value_check") if isinstance(raw.get("value_check"), dict) else {}
     layer, market = num(cache.get("market_value")), num(row.get("market_value"))
@@ -163,7 +217,7 @@ def fix_value(row: dict, raw: dict, cache: dict, today: date, deferred: dict | N
 
 def fix_vacant(row: dict, raw: dict, cache: dict, today: date) -> str:
     foot = raw.get("footprint") if isinstance(raw.get("footprint"), dict) else {}
-    if other_house(row, cache):
+    if other_house(row, cache) or vacant_lot_beside(row, cache):
         return ""
     if not (str(cache.get("land_use") or "").strip().upper().startswith("VACANT")
             and not num(cache.get("living_sqft")) and foot.get("estimated")
