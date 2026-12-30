@@ -42,7 +42,7 @@ from _dq_common import county_in_state, norm_county  # noqa: E402
 from fill_address_from_parcel import has_house_number, street_words  # noqa: E402
 from foreclosure_scraper import board_db, geo_fit, parcel_cache as pc  # noqa: E402
 from foreclosure_scraper.enrichment_last_sale import enrich_last_sale  # noqa: E402
-from foreclosure_scraper.land_labels import sound_split, value_split  # noqa: E402
+from foreclosure_scraper.land_labels import has_building, value_split  # noqa: E402
 from foreclosure_scraper.models import Listing  # noqa: E402
 from foreclosure_scraper.situs_match import same_street_address  # noqa: E402
 
@@ -687,8 +687,12 @@ def build_entry(p: dict, rec: dict, key: str, ro, claimed: set, stamp: str, coun
     if fills.get("year_built") and not rec.get("year_built"):
         fields["year_built"] = fills["year_built"]
     if fills.get("value_split") and not raw.get("value_split"):
-        split = sound_split(fills["value_split"], dict(rec, year_built=rec.get("year_built") or fills.get("year_built")))
-        if split:
+        # reconciled with the county total at plan time; a row may have gained a year built since
+        split = dict(fills["value_split"])
+        if split.get("building_value") == 0 and has_building(
+                dict(rec, year_built=rec.get("year_built") or fills.get("year_built"))):
+            split["building_value"] = None
+        if split.get("land_value") or split.get("building_value"):
             raw_new["value_split"] = split
     sale = fills.get("sale")
     if sale:
