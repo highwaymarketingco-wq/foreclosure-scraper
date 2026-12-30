@@ -199,6 +199,10 @@ def fix_phantom(row: dict, raw: dict, roll: Roll | None, buncombe: dict, held: C
         return ""
     if not values or any(v is None or str(v).strip() == "" or num(v) > 0 for v in values):
         return ""
+    card = raw.get("assessor_card_check") if isinstance(raw.get("assessor_card_check"), dict) else {}
+    if num(row.get("bedrooms")) or num(row.get("bathrooms")) or num(row.get("year_built")) or card.get("beds_baths"):
+        held["phantom: the row has beds, baths or a year built"] += 1
+        return ""
     foot = raw.get("footprint") if isinstance(raw.get("footprint"), dict) else {}
     estimate = bool(foot.get("estimated")) and abs(num(foot.get("est_living_sqft")) - num(row["living_sqft"])) < 1
     if not (estimate or row.get("source") == HEIR):
