@@ -51,7 +51,9 @@ from .sc_current_year import as_of, split_years
 from .tax_binding import (
     VERIFIED_SOURCE, _EXTRA_TAX_BLOCKS, drop_derived_tax, scrub_unbound_tax, usable_id,
 )
-from .state_lien import county_balance, county_owed, county_tax_present, is_state_lien_source
+from .state_lien import (
+    county_balance, county_owed, county_tax_present, is_lien_figure, is_state_lien_source,
+    owes_the_lien)
 from .verification.verifiers._tax_common import NON_PROPERTY_TAX_SOURCES
 
 log = structlog.get_logger()
@@ -253,7 +255,8 @@ def _extract_via(li: Listing) -> tuple[Optional[float], Optional[str], object, O
     bal, kind, year = _extract_passes(li)
     if bal is None:
         return None, None, None, None
-    if kind == "delinquent_tax" and is_state_lien_source(li.source) and not county_tax_present(li.raw, li.source):
+    if kind == "delinquent_tax" and is_state_lien_source(li.source) and (
+            is_lien_figure(li.raw, bal, li.judgment_amount) or not county_tax_present(li.raw, li.source)):
         kind, year = "state_tax_lien", None      # a lien on a person, never a property-tax bill
     return bal, kind, year, ("carried" if _carried_only(li, bal) else "block")
 
@@ -777,8 +780,9 @@ def enrich_tax_owed(listings: Iterable[Listing], today: Optional[date] = None) -
         if isinstance(to, dict) and to.get("basis") in ("parcel_cross_ref", VERIFIED_SOURCE):
             li.raw.pop("tax_owed", None)
             old_xref.add(id(li))
-        elif (isinstance(to, dict) and to.get("kind") == "delinquent_tax"
-              and is_state_lien_source(li.source) and not county_tax_present(li.raw, li.source)):
+        elif (isinstance(to, dict) and to.get("kind") == "delinquent_tax" and is_state_lien_source(li.source)
+              and (owes_the_lien(li.raw, li.source, li.judgment_amount)
+                   or not county_tax_present(li.raw, li.source))):
             to["kind"] = "state_tax_lien"      # stamped before 2026-12-30
 
     # Pass 1 — normalize each tax lead's own amount.
