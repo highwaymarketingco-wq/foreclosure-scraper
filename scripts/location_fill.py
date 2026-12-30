@@ -44,6 +44,7 @@ from foreclosure_scraper import board_db, parcel_cache as pc  # noqa: E402
 from foreclosure_scraper.enrichment_last_sale import enrich_last_sale  # noqa: E402
 from foreclosure_scraper.land_labels import value_split  # noqa: E402
 from foreclosure_scraper.models import Listing  # noqa: E402
+from foreclosure_scraper.situs_match import same_street_address  # noqa: E402
 
 KEY = "location_fill"
 CENSUS_URL = "https://geocoding.geo.census.gov/geocoder/geographies/addressbatch"
@@ -122,14 +123,39 @@ def read_points(path) -> dict:
             e = json.loads(line)
             if e.get("answer"):
                 out[(e["state"], e["county"], e["id"])] = (e["answer"], e["source"])
+    drop_default_dates(out)
     return out
+
+
+def drop_default_dates(points: dict) -> None:
+    """A sale date that a large share of one county's parcels carry is the county's filler, not a sale."""
+    total, seen = Counter(), Counter()
+    for (state, county, _), (ans, _source) in points.items():
+        total[(state, county)] += 1
+        seen[(state, county, (ans.get("attrs") or {}).get("saledate"))] += 1
+    for (state, county, _), (ans, _source) in points.items():
+        d = (ans.get("attrs") or {}).get("saledate")
+        if d and seen[(state, county, d)] >= 20 and seen[(state, county, d)] > 0.1 * total[(state, county)]:
+            del ans["attrs"]["saledate"]
 
 
 def point_of(r: dict, points: dict) -> tuple[dict, str] | None:
     """The fetched parcel answer for a row whose parcel id may be read, else None."""
     if r["block"] or not points:
         return None
-    return points.get((r["state"], r["county"], pc._norm_id(r["parcel_id"])))
+    got = points.get((r["state"], r["county"], pc._norm_id(r["parcel_id"])))
+    if got and other_property(r, got[0].get("attrs") or {}):
+        return None
+    return got
+
+
+def other_property(r: dict, attrs: dict) -> bool:
+    """Owner and numbered street both disagree with the parcel record: the row's parcel id is doubtful."""
+    mine, theirs = str(r.get("street_address") or ""), str(attrs.get("siteadd") or "")
+    owner, listed = str(r.get("owner_name") or ""), str(attrs.get("ownname") or "")
+    return bool(owner and listed and not af.owners_agree(owner, listed)
+                and has_house_number(mine) and has_house_number(theirs)
+                and same_street_address(mine, theirs) is False)
 
 
 def layer_city(v) -> str:

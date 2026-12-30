@@ -79,3 +79,20 @@ def test_second_pass_match_needs_owner_or_street():
     assert fp.corroborated(f, "", "12 Sample Road")
     assert not fp.corroborated(f, "OTHER PERSON", "99 SAMPLE RD")
     assert "123456 789" in fp.id_variants("123456789")
+
+
+def test_county_filler_sale_dates_are_dropped():
+    pts = {("NC", "Testwood", str(i)): ({"attrs": {"saledate": "2001-01-01" if i < 30 else f"2010-03-{i}"}}, "x")
+           for i in range(40)}
+    lf.drop_default_dates(pts)
+    assert "saledate" not in pts[("NC", "Testwood", "0")][0]["attrs"]
+    assert pts[("NC", "Testwood", "31")][0]["attrs"]["saledate"] == "2010-03-31"
+
+
+def test_doubtful_parcel_and_far_point_are_not_used():
+    r = {"owner_name": "EXAMPLE PAT", "street_address": "12 SAMPLE RD"}
+    assert lf.other_property(r, {"ownname": "OTHER PERSON", "siteadd": "99 TEST ST"})
+    assert not lf.other_property(r, {"ownname": "OTHER PERSON", "siteadd": "12 SAMPLE RD"})
+    assert hf.far_from_parcel(35.0, -80.0, (35.1, -80.0))
+    assert not hf.far_from_parcel(35.0, -80.0, (35.005, -80.0))
+    assert not hf.far_from_parcel(35.0, -80.0, None)

@@ -89,6 +89,11 @@ def blocks(a: dict) -> dict:
     return {"flood": flood, "flood_zone": fz} if fz else {"flood": flood}
 
 
+def far_from_parcel(lat, lon, parcel, limit_deg: float = 0.02) -> bool:
+    """The row's point is over about 2 km from its own parcel's centroid: no zone is read from it."""
+    return bool(parcel) and max(abs(lat - parcel[0]), abs(lon - parcel[1])) > limit_deg
+
+
 def read_points(path: str | None) -> dict:
     out = {}
     if path and Path(path).is_file():
@@ -131,6 +136,9 @@ def targets(board: str, points: dict) -> tuple[list, Counter]:
                 why["no map point"] += 1
                 continue
             lat, lon = got
+        elif far_from_parcel(lat, lon, points.get((str(state).upper(), norm_county(county), pc._norm_id(pid)))):
+            why["map point is far from the row's parcel"] += 1
+            continue
         elif (imprecise_point_flag(raw) or is_county_seat_point(lat, lon)
               or (round(lat, 5), round(lon, 5)) in shared):
             why["map point is shared or approximate"] += 1
