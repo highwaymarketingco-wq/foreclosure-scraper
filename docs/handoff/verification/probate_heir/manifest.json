@@ -8,30 +8,32 @@
   "unconfirmed": 1492,
   "wall": 0
  },
- "generated_at": "2026-12-30T07:50:08Z",
+ "generated_at": "2026-12-30T08:04:51Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-30T07:50:07Z",
+  "at": "2026-12-30T08:04:50Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
   "per_verifier_rows": null,
   "recheck_only": false,
   "requests": {
-   "errors": {},
+   "errors": {
+    "portal-nc.tylertech.cloud": 9
+   },
    "requests": {
     "gis.buncombecounty.org": 4,
-    "gis.lincolncountync.gov": 6,
+    "gis.lincolncountync.gov": 11,
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
     "laurenscountygis.org": 4,
-    "roster:www.johnstonnc.com": 1
+    "portal-nc.tylertech.cloud": 19
    }
   },
   "result": {},
-  "seconds": 312,
+  "seconds": 232,
   "selection": {
    "applies": 2761,
    "not_due_retry": 1237,
