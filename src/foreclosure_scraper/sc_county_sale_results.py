@@ -100,8 +100,77 @@ def parse_georgetown_flc(text: str, url: str) -> list[tuple[str, dict]]:
     return out
 
 
-def xlsx_rows(data: bytes) -> list[dict]:
-    """First sheet as {header: cell text}; the header row is the one naming PIN."""
+#: Current-cycle county sale lists: parcel number as each county prints it (one per line).
+LIST_PARCELS = {
+    "Bamberg": r"^\d{4}-\d{2}-\d{2}-\d{3}\.(?:\d{2})?",
+    "Colleton": r"\b\d{3}-\d{2}-\d{2}-\d{3}\.\d{3}\b",
+    "Lexington": r"\b\d{6}-\d{2}-\d{3}\b",
+    "Marion": r"\b\d{3}-\d{2}-\d{2}-\d{3}-\d{3}\b",
+    "Saluda": r"\b\d{3}-\d{2}-\d{2}-\d{3}\b",
+    "Williamsburg": r"\b\d{2}-\d{3}-\d{3}(?:\.[0-9A-Z]+)?\s*$",
+}
+#: Williamsburg's numbers are 8 characters; everything else is 10 or more.
+SHORT_KEY = {"Williamsburg": 8}
+
+
+def parse_list(text: str, county: str, sale: date, url: str) -> list[tuple[str, dict]]:
+    """A county's pre-sale list: every parcel number on it is 'listed' for that sale."""
+    rx = re.compile(LIST_PARCELS[county])
+    return [(parcel_key(m), entry("listed", sale.year, url, sale_date=sale))
+            for line in (text or "").splitlines() for m in rx.findall(line)]
+
+
+_NAME_WORD = re.compile(r"[A-Z]{3,}")
+_NOT_A_NAME = frozenset(("THE", "LLC", "INC", "EST", "ETAL", "AND", "HEIRS", "TRUST", "ACRES", "BLDG"))
+
+
+def name_words(text) -> set[str]:
+    return set(_NAME_WORD.findall(str(text or "").upper())) - _NOT_A_NAME
+
+
+def suffixed_names(text: str, county: str) -> dict[str, set[str]]:
+    """{suffixed number: name words on its lines}. A suffix (".A") marks a mobile home on the
+    parcel and the letters are reused, so such a number alone does not identify the home. Used
+    in memory only; names are never stored."""
+    rx, plain = re.compile(LIST_PARCELS[county]), SHORT_KEY[county]
+    out: dict[str, set[str]] = {}
+    for line in (text or "").splitlines():
+        for m in rx.findall(line):
+            if len(parcel_key(m)) > plain:
+                out.setdefault(parcel_key(m), set()).update(name_words(line.replace(m, "")))
+    return out
+
+
+def parse_greenville(page: str, sale: date, url: str) -> list[tuple[str, dict]]:
+    """Greenville's live sale table links each real-estate row by MapNumber."""
+    return [(parcel_key(m), entry("listed", sale.year, url, sale_date=sale))
+            for m in re.findall(r"MapNumber=([0-9A-Za-z]+)", page or "")]
+
+
+def parse_tms_column(grid: list[list[str]], sale: date, url: str) -> list[tuple[str, dict]]:
+    """A spreadsheet list with a 'TMS #' column (Orangeburg)."""
+    for i, row in enumerate(grid):
+        heads = [c.strip().upper() for c in row]
+        if "TMS #" in heads:
+            col = heads.index("TMS #")
+            return [(parcel_key(r[col]), entry("listed", sale.year, url, sale_date=sale))
+                    for r in grid[i + 1:] if len(r) > col and parcel_key(r[col])]
+    raise ValueError("no header row naming TMS #")
+
+
+def no_date_block(as_of: date, why: str, county_sale_date: Optional[date] = None) -> dict:
+    out = {"sales": [], "as_of": as_of.isoformat(), "date_status": "no published date", "why": why}
+    if county_sale_date:
+        out["county_sale_date"] = county_sale_date.isoformat()
+    return out
+
+
+def xlsx_grid(data: bytes) -> list[list[str]]:
+    """First sheet as rows of cell text, empty trailing cells dropped."""
+    return [[cells[k] for k in sorted(cells, key=lambda c: (len(c), c))] for cells in _sheet(data)]
+
+
+def _sheet(data: bytes) -> list[dict]:
     ns = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
     z = zipfile.ZipFile(io.BytesIO(data))
     shared = []
@@ -119,6 +188,12 @@ def xlsx_rows(data: bytes) -> list[dict]:
                 v = shared[int(v)]
             cells[c.get("r", "").rstrip("0123456789")] = v.strip()
         grid.append(cells)
+    return grid
+
+
+def xlsx_rows(data: bytes) -> list[dict]:
+    """First sheet as {header: cell text}; the header row is the one naming PIN."""
+    grid = _sheet(data)
     for i, cells in enumerate(grid):
         if "PIN" in cells.values():
             return [{name: r.get(col, "") for col, name in cells.items()} for r in grid[i + 1:]]
@@ -167,13 +242,13 @@ def parse_beaufort(rows: Iterable[dict], sale_year: int, url: str, *,
     return out
 
 
-def merge(records: Iterable[tuple[str, dict]]) -> dict[str, list[dict]]:
+def merge(records: Iterable[tuple[str, dict]], min_len: int = 10) -> dict[str, list[dict]]:
     """{parcel: entries, oldest sale first}. One entry per sale year; within a year a result
     beats a listing, and an FLC listing does not erase the county's sold/redeemed answer."""
     rank = {"listed": 0, "flc": 1, "pulled": 2, "not_sold": 2, "sold": 2, "redeemed": 3, "void": 3}
     by: dict[str, dict[int, dict]] = {}
     for key, e in records:
-        if len(key) < 10:
+        if len(key) < min_len:
             continue
         years = by.setdefault(key, {})
         old = years.get(e["sale_year"])
