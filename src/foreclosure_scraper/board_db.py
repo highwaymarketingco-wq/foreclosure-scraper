@@ -467,11 +467,11 @@ def _digest(value) -> bytes:
 def _match_marks(rec: dict) -> tuple:
     """(published content, identity fields, dedupe_key) of a full record. The first is the same
     for a database row and its unchanged exported copy."""
-    from .publish_internal import scrub_raw
+    from .publish_internal import mask_names, scrub_raw
     raw = rec.get("raw")
     public = scrub_raw(raw, internal=True)[0] if isinstance(raw, dict) else {}
     key = _light_key(rec)
-    return (_digest({**rec, "raw": public or {}}),
+    return (_digest(mask_names({**rec, "raw": public or {}})),
             _digest([rec.get(f) for f in _IDENT_FIELDS]),
             _digest(key) if key else None)
 
