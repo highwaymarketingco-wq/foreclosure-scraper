@@ -1,19 +1,19 @@
 {
  "buckets": 1,
  "counts": {
-  "confirmed": 575,
+  "confirmed": 576,
   "refuted": 0,
-  "rows": 739,
+  "rows": 742,
   "stale": 36,
-  "unconfirmed": 128,
+  "unconfirmed": 130,
   "wall": 0
  },
- "generated_at": "2026-12-30T16:21:23Z",
+ "generated_at": "2026-12-30T18:01:55Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-30T16:21:23Z",
+  "at": "2026-12-30T18:01:55Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
@@ -21,74 +21,86 @@
   "recheck_only": false,
   "requests": {
    "errors": {
-    "roster:legacyweb.randolphcountync.gov": 1,
-    "services.nconemap.gov": 7
-   },
-   "not_sent_host_resting": {
-    "services.nconemap.gov": 527
+    "roster:legacyweb.randolphcountync.gov": 1
    },
    "requests": {
-    "devsvcs.gastonianc.gov": 205,
-    "gis.buncombecounty.org": 4,
-    "gis.lincolncountync.gov": 24,
+    "devsvcs.gastonianc.gov": 7,
+    "gis.berkeleycountysc.gov": 3,
+    "gis.buncombecounty.org": 9,
+    "gis.lincolncountync.gov": 22,
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
-    "laurenscountygis.org": 4,
-    "portal-nc.tylertech.cloud": 24,
+    "laurenscountygis.org": 8,
+    "portal-nc.tylertech.cloud": 184,
+    "registerofdeeds.buncombenc.gov": 2,
+    "rockhillgis.cityofrockhill.com": 6,
+    "roster:": 1,
     "roster:anderson-so-sc.zuercherportal.com": 1,
-    "roster:apps.alamance-nc.com": 1,
+    "roster:apps.pittcountync.gov": 1,
+    "roster:bookings.darlingtonsheriff.org": 1,
+    "roster:brunswick-so-nc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
-    "roster:cc.southernsoftware.com": 4,
+    "roster:cc.southernsoftware.com": 5,
+    "roster:cherokee-so-sc.zuercherportal.com": 1,
+    "roster:cumberlandsheriffnc.gov": 1,
     "roster:forsythsheriffnc.policetocitizen.com": 1,
     "roster:guilfordcountysheriff.policetocitizen.com": 1,
     "roster:injail.catawbacountync.gov": 1,
+    "roster:inmate.lancastercountysc.net": 1,
+    "roster:kershaw-so-sc.zuercherportal.com": 1,
     "roster:laurens-911-sc.zuercherportal.com": 1,
     "roster:legacyweb.randolphcountync.gov": 1,
     "roster:lexingtonsheriffsc.policetocitizen.com": 1,
     "roster:mecksheriffweb.mecklenburgcountync.gov": 1,
-    "roster:morgantonpdnc.policetocitizen.com": 1,
     "roster:oconee-so-sc.zuercherportal.com": 1,
     "roster:onlineservices.cabarruscounty.us": 1,
+    "roster:p2c.clevelandcounty.com": 1,
     "roster:p2c.iredellcountync.gov": 1,
+    "roster:p2c.lincolnsheriff.org": 1,
     "roster:p2c.nhcgov.com": 1,
+    "roster:pasquotank-911-nc.zuercherportal.com": 2,
     "roster:pickens-so-sc.zuercherportal.com": 1,
-    "roster:rowancountync.policetocitizen.com": 1,
     "roster:tepsweb.cityofgastonia.com": 1,
     "roster:union-so-sc.zuercherportal.com": 1,
-    "roster:www.fcso.org": 1,
-    "roster:www.stanlysheriff.us": 1,
-    "roster:www2.dconc.gov": 1,
-    "services.nconemap.gov": 243
+    "roster:wakeso.policetocitizen.com": 1,
+    "roster:www.johnstonnc.com": 1,
+    "services6.arcgis.com": 26,
+    "webgis2.durhamnc.gov": 3
    }
   },
   "result": {
-   "checked": 79,
-   "unconfirmed": 79
+   "checked": 110,
+   "confirmed": 1,
+   "deferred": 1,
+   "rechecked_after_deferral": 1,
+   "unconfirmed": 109
   },
-  "seconds": 5103,
+  "seconds": 443,
   "selection": {
-   "applies": 737,
+   "applies": 738,
+   "band_0": 1,
    "band_2": 2,
-   "band_3": 28,
-   "band_5": 49,
-   "due_new": 2,
-   "due_retry": 77,
-   "not_due_retry": 167,
-   "not_due_ttl": 491
+   "band_3": 6,
+   "band_5": 102,
+   "due_new": 3,
+   "due_retry": 108,
+   "not_due_retry": 136,
+   "not_due_ttl": 491,
+   "same_property_queued": 1
   },
   "source": null,
   "tier": null
  },
- "rows": 739,
+ "rows": 742,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 988314,
+   "bytes": 1000154,
    "file": "000.json",
-   "rows": 739,
-   "sha256": "68e141293b5cafc1bf9c031d2b784a82065824b105f6898dddd1c62096d39fb9"
+   "rows": 742,
+   "sha256": "896129fa12178e1c5e3c1cacd9950b280f5b64ff09deb04cdabc137a919025fb"
   }
  ],
  "signal": "foreclosure_sale_list",
