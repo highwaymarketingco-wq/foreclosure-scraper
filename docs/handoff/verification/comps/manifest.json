@@ -8,12 +8,12 @@
   "unconfirmed": 53960,
   "wall": 0
  },
- "generated_at": "2026-12-30T07:05:18Z",
+ "generated_at": "2026-12-30T07:14:58Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-30T07:05:03Z",
+  "at": "2026-12-30T07:14:45Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 2000,
@@ -34,7 +34,7 @@
    "confirmed": 5,
    "unconfirmed": 1
   },
-  "seconds": 72,
+  "seconds": 65,
   "selection": {
    "applies": 155398,
    "band_2": 7,
@@ -52,10 +52,10 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 4434214,
+   "bytes": 4434325,
    "file": "000.json",
    "rows": 2288,
-   "sha256": "5ee2ddc60c731515d586751020b8bbce0df7a1436bdbe55dc4de0aefaeb12847"
+   "sha256": "e7b2061cf2369520fc6189ab5b0eda9994be36acd86c7868ba41c85529eb2bab"
   },
   {
    "bucket": 1,
@@ -251,7 +251,7 @@
    "bytes": 4625408,
    "file": "028.json",
    "rows": 2401,
-   "sha256": "586a0ed1a433966dde49844dd17e93f071d3438a8c4ac090125cd21b62929528"
+   "sha256": "cedc01aea9c37ebcf501b2afe96ac90a6ab485ad2f6a2e663bfd82e3bab7a283"
   },
   {
    "bucket": 29,
@@ -419,7 +419,7 @@
    "bytes": 4584909,
    "file": "052.json",
    "rows": 2369,
-   "sha256": "bfd023d754ed4543fef1a14bf08e073ed8a2609065eae162c0121a6e0f3f4f04"
+   "sha256": "c3d017f28fd4329daf27b69e174b7d491a763f4efe34c98addaade94a7e416be"
   },
   {
    "bucket": 53,
@@ -433,7 +433,7 @@
    "bytes": 4463504,
    "file": "054.json",
    "rows": 2301,
-   "sha256": "c03b9704a9a6a4a2adb84796ea21155bf36753d7fa3c736706c6df9060bcadcf"
+   "sha256": "2178a487120ac84b16cb28f32853c58e762b78b15719f4ea97762509089757b7"
   },
   {
    "bucket": 55,
@@ -468,7 +468,7 @@
    "bytes": 4482563,
    "file": "059.json",
    "rows": 2328,
-   "sha256": "a777cf057798571d693751a7001e46f84265bde998834fee316c5c8c3de88efe"
+   "sha256": "6a2c2c1feed10004ed7087d5b0df9e04a0f4039fd1002d166a3cf0472c6eb393"
   },
   {
    "bucket": 60,
@@ -489,7 +489,7 @@
    "bytes": 4718504,
    "file": "062.json",
    "rows": 2438,
-   "sha256": "26946a74b763b5dc33f921c83c98cebd8ad02e9d2a286ee2dce80b2a0548bbfc"
+   "sha256": "56769ff6f7ed518858d16369a80c4cea7d4057ca826fb7061c0c127455b5dc3a"
   },
   {
    "bucket": 63,

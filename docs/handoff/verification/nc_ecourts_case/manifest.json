@@ -8,12 +8,12 @@
   "unconfirmed": 263,
   "wall": 0
  },
- "generated_at": "2026-12-30T07:05:57Z",
+ "generated_at": "2026-12-30T07:15:28Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-30T07:05:53Z",
+  "at": "2026-12-30T07:15:22Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 2000,
@@ -29,11 +29,16 @@
     "laurenscountygis.org": 4
    }
   },
-  "result": {},
-  "seconds": 72,
+  "result": {
+   "checked": 3,
+   "unconfirmed": 3
+  },
+  "seconds": 65,
   "selection": {
    "applies": 51283,
-   "not_due_retry": 267,
+   "band_5": 3,
+   "due_retry": 3,
+   "not_due_retry": 264,
    "not_due_ttl": 51016
   },
   "source": null,
@@ -69,7 +74,7 @@
    "bytes": 4083066,
    "file": "003.json",
    "rows": 3154,
-   "sha256": "4ad261c90613b6416aee7ab5cfba0ed245d206a1923c832f6aa4694ba09842ef"
+   "sha256": "85beb1cfb6fc9857f194089bedf855eeb1a9892029b4dd96048d0ce80680c64a"
   },
   {
    "bucket": 4,
@@ -83,7 +88,7 @@
    "bytes": 4279707,
    "file": "005.json",
    "rows": 3302,
-   "sha256": "944e0555752702e89d60b3d9573519e84f94288e1fb98fb2955115ca27ee695b"
+   "sha256": "6ebd4371fc0a2a291d0e8a0becc996eae556055ca8fbcfd1c306e2fa82159806"
   },
   {
    "bucket": 6,
