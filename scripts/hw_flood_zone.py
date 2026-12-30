@@ -32,7 +32,7 @@ sys.path.insert(0, str(REPO / "scripts"))
 
 from _dq_common import norm_county  # noqa: E402
 from enrich_landed import shared_points  # noqa: E402
-from foreclosure_scraper import board_db, parcel_cache as pc  # noqa: E402
+from foreclosure_scraper import board_db, geo_fit, parcel_cache as pc  # noqa: E402
 from foreclosure_scraper.enrichment_flood import FEMA_NFHL_LAYER  # noqa: E402
 from foreclosure_scraper.enrichment_flood_zone import flood_zone_from_flood  # noqa: E402
 from foreclosure_scraper.enrichment_geocode import imprecise_point_flag, is_county_seat_point  # noqa: E402
@@ -104,7 +104,7 @@ def read_points(path: str | None) -> dict:
     return out
 
 
-def targets(board: str, points: dict) -> tuple[list, Counter]:
+def targets(board: str, points: dict, fit) -> tuple[list, Counter]:
     con = sqlite3.connect(f"file:{board}?mode=ro", uri=True, timeout=60)
     cols = ",".join(f"json_extract(doc,'$.{k}')" for k in
                     ("latitude", "longitude", "raw.geo_imprecise", "raw.geocoded_by_name",
@@ -143,12 +143,15 @@ def targets(board: str, points: dict) -> tuple[list, Counter]:
               or (round(lat, 5), round(lon, 5)) in shared):
             why["map point is shared or approximate"] += 1
             continue
+        if fit.in_county(state, norm_county(county), lat, lon) is not True:
+            why["map point is not inside the row's county"] += 1
+            continue
         out.append({"id": lid, "key": key, "point": [lat, lon]})
     return out, why
 
 
 def plan(a) -> int:
-    rows, why = targets(a.board, read_points(a.points))
+    rows, why = targets(a.board, read_points(a.points), geo_fit.load(Path(a.data)))
     cache: dict = {}
     cpath = Path(a.cache)
     if cpath.is_file():
@@ -198,7 +201,7 @@ def plan(a) -> int:
     return 0
 
 
-def still_applies(entry: dict, rec: dict) -> str | None:
+def still_applies(entry: dict, rec: dict, fit=None) -> str | None:
     """Why a planned entry may not be written onto the row as it stands now."""
     raw = rec.get("raw") or {}
     if raw.get("flood_zone"):
@@ -209,6 +212,8 @@ def still_applies(entry: dict, rec: dict) -> str | None:
             return "row has no point yet (apply the location fill first)"
         if key_of(lat, lon) != key_of(*entry["point"]):
             return "row's point changed"
+        if fit is not None and fit.in_county(rec.get("state"), norm_county(rec.get("county")), lat, lon) is not True:
+            return "row's point is not inside its county"
     return None
 
 
@@ -225,6 +230,7 @@ def apply(a) -> int:
     ro = sqlite3.connect(f"file:{db}?mode=ro", uri=True, timeout=60)
     with open(a.plan) as f:
         items = [json.loads(x) for x in f]
+    fit = geo_fit.load(Path(a.data))
     with lock:
         if a.apply:
             undo.parent.mkdir(parents=True, exist_ok=True)
@@ -236,12 +242,12 @@ def apply(a) -> int:
                     counts["skipped: row gone or key changed"] += 1
                     continue
                 rec = json.loads(got[1])
-                why = still_applies(e, rec)
+                why = still_applies(e, rec, fit)
                 if why:
                     counts["skipped: " + why] += 1
                     continue
                 old = {k: (rec.get("raw") or {}).get(k) for k in e["raw"]}
-                lines.append(json.dumps({"id": e["id"], "key": e["key"], "old": old}) + "\n")
+                lines.append(json.dumps({"id": e["id"], "key": e["key"], "old": old, "new": e["raw"]}) + "\n")
                 patches[e["id"]] = {"_expect_key": e["key"], "raw": e["raw"]}
             counts["rows to write"] += len(patches)
             if a.apply and patches:
@@ -252,6 +258,24 @@ def apply(a) -> int:
     print(json.dumps(dict(counts), indent=1))
     print(f"undo file: {undo}" if a.apply else "dry run: nothing written (add --apply)")
     return 0
+
+
+def undo_patches(ro, items: list, counts: Counter) -> dict:
+    """Old values back, only for keys that still hold what the apply wrote."""
+    patches = {}
+    for e in items:
+        got = ro.execute("select dedupe_key,doc from listings where id=?", (e["id"],)).fetchone()
+        if not got or got[0] != e["key"]:
+            counts["left: row gone or key changed"] += 1
+            continue
+        raw = json.loads(got[1]).get("raw") or {}
+        back = {k: board_db.DELETE_RAW_FIELD if v is None else v
+                for k, v in e["old"].items() if raw.get(k) == e["new"].get(k)}
+        if len(back) < len(e["old"]):
+            counts["left: value changed since the apply"] += 1
+        if back:
+            patches[e["id"]] = {"_expect_key": e["key"], "raw": back}
+    return patches
 
 
 def undo(a) -> int:
@@ -265,12 +289,12 @@ def undo(a) -> int:
         items = [json.loads(x) for x in f]
     total: Counter = Counter()
     with board_lock(root, owner="hw_flood_undo"):
+        ro = sqlite3.connect(f"file:{db}?mode=ro", uri=True, timeout=60)
         for off in range(0, len(items), 5000):
-            res = patch_rows_by_id(
-                {e["id"]: {"_expect_key": e["key"],
-                           "raw": {k: board_db.DELETE_RAW_FIELD if v is None else v
-                                   for k, v in e["old"].items()}} for e in items[off:off + 5000]},
-                {"notes": "hw_flood_zone undo"}, str(root / "docs"))
+            patches = undo_patches(ro, items[off:off + 5000], total)
+            if not patches:
+                continue
+            res = patch_rows_by_id(patches, {"notes": "hw_flood_zone undo"}, str(root / "docs"))
             total.update({k: int(res.get(k) or 0) for k in ("applied", "stale", "not_found")})
     print(dict(total))
     return 0
@@ -284,9 +308,11 @@ def main(argv=None) -> int:
     p.add_argument("--cache", default=str(REPO / "data" / "flood_zone_cache.jsonl"))
     p.add_argument("--out", default=str(REPO / "data" / "hw_flood_plan.jsonl"))
     p.add_argument("--points")
+    p.add_argument("--data", default=str(REPO / "data"))
     p.add_argument("--offline", action="store_true")
     q = sub.add_parser("apply")
     q.add_argument("--plan", required=True)
+    q.add_argument("--data", default=str(REPO / "data"))
     q.add_argument("--apply", action="store_true")
     u = sub.add_parser("undo")
     u.add_argument("--undo", required=True)

@@ -96,3 +96,66 @@ def test_doubtful_parcel_and_far_point_are_not_used():
     assert hf.far_from_parcel(35.0, -80.0, (35.1, -80.0))
     assert not hf.far_from_parcel(35.0, -80.0, (35.005, -80.0))
     assert not hf.far_from_parcel(35.0, -80.0, None)
+
+
+class Fit:
+    def __init__(self, zip_code="27000", inside=True):
+        self.zip_code, self.inside = zip_code, inside
+
+    def zip_at(self, lat, lon):
+        return self.zip_code
+
+    def in_county(self, state, county, lat, lon):
+        return self.inside
+
+
+def test_point_in_polygon_and_county():
+    from foreclosure_scraper import geo_fit
+    fit = geo_fit.Fit({("NC", "Testwood"): [square(-80.0, 35.0, 1.0)]}, {"27000": [square(-80.0, 35.0, 0.5)]})
+    assert fit.in_county("NC", "testwood county", 35.2, -79.8) is True
+    assert fit.in_county("NC", "Testwood", 36.5, -79.8) is False
+    assert fit.in_county("NC", "Elsewhere", 35.2, -79.8) is None
+    assert fit.zip_at(35.2, -79.8) == "27000" and fit.zip_at(35.9, -79.1) is None
+
+
+def test_layer_city_and_zip_must_fit_the_point():
+    r = row(latitude=35.0, longitude=-80.0)
+    pairs = {("SAMPLE", "27000")}
+    assert lf.fitting_situs(r, "SAMPLE", "27000", Fit(), pairs, {}, True) == ("SAMPLE", "27000")
+    assert lf.fitting_situs(r, "FARAWAY", "28999", Fit(), pairs, {}, True) == (None, None)
+    assert lf.fitting_situs(row(), "SAMPLE", "27000", Fit(), pairs, {}, True) == (None, None)
+
+
+def test_location_note_keeps_earlier_provenance():
+    prior = {"at": "2026-01-01", "filled": ["city"], "source": {"city": "a"},
+             "unknown": {"year_built": "no", "sale": "no"}}
+    note = {"at": "2026-01-02", "filled": ["year_built"], "source": {"year_built": "b", "city": "not written"}}
+    got = lf.merged_note(prior, note)
+    assert got["filled"] == ["city", "year_built"]
+    assert got["source"] == {"city": "a", "year_built": "b"}
+    assert got["unknown"] == {"sale": "no"} and got["first_at"] == "2026-01-01"
+
+
+def test_split_must_reconcile_and_zero_building_on_a_house_is_unknown():
+    from foreclosure_scraper.land_labels import sound_split
+    s = {"land_value": 100.0, "building_value": 0.0}
+    assert sound_split(s, {"property_kind": "land"}, totals=(100.0,)) == s
+    assert sound_split(s, {"property_kind": "single_family"}, totals=(100.0,))["building_value"] is None
+    assert sound_split(s, {"year_built": 1970}, totals=(100.0,))["building_value"] is None
+    assert sound_split(s, {}, totals=(20.0,)) is None
+    assert sound_split({"land_value": 60.0, "building_value": 60.0}, {"market_value": 100.0})
+    assert sound_split({"land_value": 90.0, "building_value": 60.0}, {"market_value": 100.0}) is None
+
+
+def test_flood_undo_leaves_a_value_changed_since(tmp_path):
+    import json, sqlite3
+    from collections import Counter
+    db = sqlite3.connect(tmp_path / "b.db")
+    db.execute("create table listings(id,dedupe_key,doc)")
+    db.execute("insert into listings values(1,'k',?)", (json.dumps({"raw": {"flood_zone": {"zone": "X"}}}),))
+    db.execute("insert into listings values(2,'k2',?)", (json.dumps({"raw": {"flood_zone": {"zone": "AE"}}}),))
+    items = [{"id": i, "key": k, "old": {"flood_zone": None}, "new": {"flood_zone": {"zone": "X"}}}
+             for i, k in ((1, "k"), (2, "k2"))]
+    counts = Counter()
+    assert list(hf.undo_patches(db, items, counts)) == [1]
+    assert counts["left: value changed since the apply"] == 1

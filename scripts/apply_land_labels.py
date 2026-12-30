@@ -168,7 +168,7 @@ def apply(a) -> int:
                     total["stale or gone"] += 1
                     continue
                 raw = json.loads(r[1]).get("raw") or {}
-                u.write(json.dumps({"id": e["id"], "key": e["key"],
+                u.write(json.dumps({"id": e["id"], "key": e["key"], "new": e["raw"],
                                     "old": {k: raw.get(k) for k in e["raw"]}}) + "\n")
                 patches[e["id"]] = {"_expect_key": e["key"], "raw": e["raw"]}
             u.flush()
@@ -184,11 +184,24 @@ def undo(a) -> int:
     from foreclosure_scraper.web_artifact import board_lock
     total: Counter = Counter()
     with board_lock(str(ROOT), owner="land_labels_undo", wait=2400, poll=10):
+        con = ro(ROOT / "board.db")
         for batch in plan_batches(a.undo):
-            total += _write({e["id"]: {"_expect_key": e["key"],
-                                       "raw": {k: DELETE_RAW_FIELD if v is None else v
-                                               for k, v in e["old"].items()}}
-                             for e in batch}, "land_labels undo")
+            patches = {}
+            for e in batch:
+                r = con.execute("select dedupe_key,doc from listings where id=?", (e["id"],)).fetchone()
+                if not r or r[0] != e["key"]:
+                    total["left: row gone or key changed"] += 1
+                    continue
+                raw = json.loads(r[1]).get("raw") or {}
+                # only a key that still holds what the apply wrote is put back
+                back = {k: DELETE_RAW_FIELD if v is None else v
+                        for k, v in e["old"].items() if "new" not in e or raw.get(k) == e["new"].get(k)}
+                if len(back) < len(e["old"]):
+                    total["left: value changed since the apply"] += 1
+                if back:
+                    patches[e["id"]] = {"_expect_key": e["key"], "raw": back}
+            if patches:
+                total += _write(patches, "land_labels undo")
     print(dict(total))
     return 0
 
