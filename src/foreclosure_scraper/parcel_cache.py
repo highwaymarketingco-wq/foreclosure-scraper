@@ -1117,8 +1117,9 @@ PARCEL_LAYERS: dict[str, dict] = {
         "map": {"owner": "Expr3",
                 "address": ["StreetNumberE911", "StreetNameE911"],
                 "owner_mailing": ["Address2", "Address3", "ZipCode"],
-                # TotMarketAppr is NOT mapped (2026-12-30): it holds the assessed figure, a median 4% of
-                # the recorded sale price. The layer now needs a token, so no other field is read.
+                # TotMarketAppr holds the assessed figure in the live cache (a median 4% of the
+                # recorded sale price, 2026-12-30): holds_assessed_value keeps it from being read.
+                "market_value": "TotMarketAppr",
                 "acreage": "TotNumberAcres",
                 "sale_price": "Consideration"},
     },
@@ -2561,13 +2562,38 @@ _MARKET_MAPPED = frozenset({"barnwell", "saluda"})
 CACHE_MARKET_VERSION = 1
 
 
+#: assessed is 4% or 6% of market; a cache whose median value is under this share of the
+#: recorded sale price holds assessed figures
+_ASSESSED_SALE_SHARE = 0.15
+_SHARE_SEEN: dict[tuple, bool] = {}
+
+
+def _small_share_of_sales(path) -> bool:
+    """True unless the cache's own sales show its values are market figures."""
+    where = " FROM parcels WHERE market_value>0 AND sale_price+0>10000"
+    try:
+        key = (str(path), Path(path).stat().st_mtime_ns)
+        if key not in _SHARE_SEEN:
+            con = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
+            try:
+                n = con.execute("SELECT count(*)" + where).fetchone()[0]
+                mid = con.execute("SELECT market_value/(sale_price+0)" + where + " ORDER BY 1 LIMIT 1 OFFSET ?",
+                                  (n // 2,)).fetchone()
+            finally:
+                con.close()
+            _SHARE_SEEN[key] = mid is None or mid[0] < _ASSESSED_SALE_SHARE
+        return _SHARE_SEEN[key]
+    except (OSError, sqlite3.Error):
+        return True
+
+
 def holds_assessed_value(county: str | None, path) -> bool:
     """The cache file's market_value/tax_value is an assessed figure and must not be read."""
     c = str(county or "").strip().lower()
     if c not in ASSESSED_ONLY_COUNTIES:
         return False
     if c not in _MARKET_MAPPED:
-        return True
+        return _small_share_of_sales(path)
     try:
         con = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
         try:

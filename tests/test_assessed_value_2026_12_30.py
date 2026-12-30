@@ -86,3 +86,17 @@ def test_lane_scores_can_be_written_for_chosen_parcels_only():
     import lane_scores as L
     members = {1: [(10, "k", None, True), (11, "k", None, True)], 2: [(20, "j", None, True)]}
     assert L.only_parcels(members, {11}) == {1: members[1]}
+
+
+def test_jasper_is_read_only_when_its_sales_show_market_figures(tmp_path):
+    def cache(name, value):
+        p = tmp_path / name
+        con = sqlite3.connect(p)
+        con.execute(pc.PARCELS_DDL)
+        con.executemany("INSERT INTO parcels(id, market_value, sale_price) VALUES (?, ?, 100000)",
+                        [(str(i), value) for i in range(5)])
+        con.commit()
+        con.close()
+        return p
+    assert pc.holds_assessed_value("Jasper", cache("assessed", 4000.0))
+    assert not pc.holds_assessed_value("Jasper", cache("market", 90000.0))
