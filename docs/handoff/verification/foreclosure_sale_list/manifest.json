@@ -8,12 +8,12 @@
   "unconfirmed": 131,
   "wall": 0
  },
- "generated_at": "2026-12-30T19:00:45Z",
+ "generated_at": "2026-12-30T19:15:53Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-30T19:00:45Z",
+  "at": "2026-12-30T19:15:53Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
@@ -21,42 +21,27 @@
   "recheck_only": false,
   "requests": {
    "errors": {
-    "roster:services3.arcgis.com": 1
+    "roster:anderson-so-sc.zuercherportal.com": 1
    },
    "requests": {
-    "devsvcs.gastonianc.gov": 154,
-    "gis.buncombecounty.org": 20,
-    "gis.lincolncountync.gov": 7,
+    "devsvcs.gastonianc.gov": 10,
+    "gis.buncombecounty.org": 4,
+    "gis.lincolncountync.gov": 9,
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
     "laurenscountygis.org": 4,
-    "roster:buncombecountyso.policetocitizen.com": 1,
-    "roster:cc.southernsoftware.com": 3,
-    "roster:cherokee-so-sc.zuercherportal.com": 1,
-    "roster:cumberlandsheriffnc.gov": 1,
-    "roster:hoke-so-nc.zuercherportal.com": 1,
-    "roster:inmate.lancastercountysc.net": 1,
-    "roster:jail.richlandcountysc.gov": 1,
-    "roster:kershaw-so-sc.zuercherportal.com": 1,
-    "roster:mecksheriffweb.mecklenburgcountync.gov": 1,
-    "roster:mugshots.spartanburgsheriff.org": 1,
+    "portal-nc.tylertech.cloud": 44,
+    "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:pickens-so-sc.zuercherportal.com": 1,
-    "roster:rowancountync.policetocitizen.com": 1,
-    "roster:services3.arcgis.com": 1,
-    "roster:tepsweb.cityofgastonia.com": 1,
-    "roster:wakeso.policetocitizen.com": 1,
-    "roster:www.fcso.org": 1,
-    "roster:www.horrycountysc.gov": 1,
-    "services1.arcgis.com": 4,
-    "tax.buncombenc.gov": 36,
-    "vt.ncsbe.gov": 24
+    "roster:union-so-sc.zuercherportal.com": 1,
+    "roster:www.johnstonnc.com": 1
    }
   },
   "result": {
    "checked": 3,
    "unconfirmed": 3
   },
-  "seconds": 362,
+  "seconds": 305,
   "selection": {
    "applies": 738,
    "band_2": 4,
@@ -77,7 +62,7 @@
    "bytes": 1001829,
    "file": "000.json",
    "rows": 743,
-   "sha256": "848f4008e01bcddb4ffa65c3fc4d4761d6b90727f811c524958ade97f127ee19"
+   "sha256": "cef60e7b59ee296805fda90cd945f2d4bcdcc48886b214df6807efb45b711bc5"
   }
  ],
  "signal": "foreclosure_sale_list",
