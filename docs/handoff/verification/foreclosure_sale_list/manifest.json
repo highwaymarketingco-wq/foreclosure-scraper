@@ -8,12 +8,12 @@
   "unconfirmed": 131,
   "wall": 0
  },
- "generated_at": "2026-12-30T20:21:21Z",
+ "generated_at": "2026-12-30T20:36:13Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-30T20:21:21Z",
+  "at": "2026-12-30T20:36:13Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
@@ -22,19 +22,20 @@
   "requests": {
    "errors": {},
    "requests": {
-    "devsvcs.gastonianc.gov": 3,
+    "devsvcs.gastonianc.gov": 143,
     "gis.buncombecounty.org": 4,
-    "gis.lincolncountync.gov": 6,
+    "gis.lincolncountync.gov": 11,
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
-    "laurenscountygis.org": 4
+    "laurenscountygis.org": 4,
+    "roster:mugshots.spartanburgsheriff.org": 1
    }
   },
   "result": {
    "checked": 3,
    "unconfirmed": 3
   },
-  "seconds": 60,
+  "seconds": 341,
   "selection": {
    "applies": 738,
    "band_2": 4,
@@ -52,10 +53,10 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 1001829,
+   "bytes": 1001881,
    "file": "000.json",
    "rows": 743,
-   "sha256": "899d1e3788b1dfacaa52158f934068c4b70b041e05563d86cff04345cfe74489"
+   "sha256": "923f02daf74cadc5db5f8f8175866f162594a7d4bc28de9000dbc7bbe121ae42"
   }
  ],
  "signal": "foreclosure_sale_list",

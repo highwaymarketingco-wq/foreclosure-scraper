@@ -1,19 +1,19 @@
 {
  "buckets": 1,
  "counts": {
-  "confirmed": 875,
+  "confirmed": 874,
   "refuted": 29,
   "rows": 1659,
-  "stale": 322,
+  "stale": 323,
   "unconfirmed": 431,
   "wall": 0
  },
- "generated_at": "2026-12-30T20:21:28Z",
+ "generated_at": "2026-12-30T20:36:19Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-30T20:21:28Z",
+  "at": "2026-12-30T20:36:19Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
@@ -22,20 +22,26 @@
   "requests": {
    "errors": {},
    "requests": {
-    "devsvcs.gastonianc.gov": 3,
+    "devsvcs.gastonianc.gov": 143,
     "gis.buncombecounty.org": 4,
-    "gis.lincolncountync.gov": 6,
+    "gis.lincolncountync.gov": 11,
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
-    "laurenscountygis.org": 4
+    "laurenscountygis.org": 4,
+    "roster:mugshots.spartanburgsheriff.org": 1
    }
   },
-  "result": {},
-  "seconds": 60,
+  "result": {
+   "checked": 1,
+   "stale": 1
+  },
+  "seconds": 341,
   "selection": {
    "applies": 632,
+   "band_4": 1,
+   "due_ttl": 1,
    "not_due_retry": 342,
-   "not_due_ttl": 290
+   "not_due_ttl": 289
   },
   "source": null,
   "tier": null
@@ -46,10 +52,10 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 2674403,
+   "bytes": 2674375,
    "file": "000.json",
    "rows": 1659,
-   "sha256": "6d8f27cda946f3edab80de5778bb88c8d4baa40788c21bf30e2a924c441e5a8e"
+   "sha256": "7725da0f67b8a6f1b9a61f6acd59bd449913d1576eab01f3a3ab3741265108d1"
   }
  ],
  "signal": "jail_booking",
