@@ -8,12 +8,12 @@
   "unconfirmed": 1457,
   "wall": 0
  },
- "generated_at": "2026-12-30T01:27:59Z",
+ "generated_at": "2026-12-30T01:44:23Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-30T01:27:59Z",
+  "at": "2026-12-30T01:44:23Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
@@ -22,21 +22,35 @@
   "requests": {
    "errors": {},
    "requests": {
-    "gis.buncombecounty.org": 3,
-    "gis.gastoncountync.gov": 13,
+    "devsvcs.gastonianc.gov": 68,
+    "gis.buncombecounty.org": 15,
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
-    "laurenscountygis.org": 9,
-    "portal-nc.tylertech.cloud": 21,
+    "laurenscountygis.org": 4,
+    "registerofdeeds.buncombenc.gov": 24,
+    "roster:cherokee-so-sc.zuercherportal.com": 1,
+    "roster:forsythsheriffnc.policetocitizen.com": 1,
+    "roster:inmate.lancastercountysc.net": 1,
     "roster:jail.richlandcountysc.gov": 1,
-    "roster:mecksheriffweb.mecklenburgcountync.gov": 1
+    "roster:laurens-911-sc.zuercherportal.com": 1,
+    "roster:mecksheriffweb.mecklenburgcountync.gov": 1,
+    "roster:oconee-so-sc.zuercherportal.com": 1,
+    "roster:p2c.lincolnsheriff.org": 1,
+    "roster:pasquotank-911-nc.zuercherportal.com": 1,
+    "roster:www.fcso.org": 1,
+    "vt.ncsbe.gov": 36
    }
   },
-  "result": {},
-  "seconds": 93,
+  "result": {
+   "checked": 10,
+   "unconfirmed": 10
+  },
+  "seconds": 181,
   "selection": {
    "applies": 2726,
-   "not_due_retry": 1202,
+   "band_5": 10,
+   "due_retry": 10,
+   "not_due_retry": 1192,
    "not_due_ttl": 1524
   },
   "source": null,
@@ -48,10 +62,10 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 4048824,
+   "bytes": 4049935,
    "file": "000.json",
    "rows": 2984,
-   "sha256": "d33a6684b3610c292b8a8b8f72a33e61f51c1b9bcb64c017c30373e58203709b"
+   "sha256": "2b8da45ab9753c645a71383ac11b7360c232d8e01f0c09604d152d7ce3c0606c"
   }
  ],
  "signal": "probate_heir",

@@ -1,19 +1,19 @@
 {
  "buckets": 1,
  "counts": {
-  "confirmed": 874,
+  "confirmed": 875,
   "refuted": 29,
-  "rows": 1658,
+  "rows": 1659,
   "stale": 318,
   "unconfirmed": 435,
   "wall": 0
  },
- "generated_at": "2026-12-30T01:27:53Z",
+ "generated_at": "2026-12-30T01:44:18Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-30T01:27:53Z",
+  "at": "2026-12-30T01:44:18Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
@@ -22,43 +22,55 @@
   "requests": {
    "errors": {},
    "requests": {
-    "gis.buncombecounty.org": 3,
-    "gis.gastoncountync.gov": 13,
+    "devsvcs.gastonianc.gov": 68,
+    "gis.buncombecounty.org": 15,
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
-    "laurenscountygis.org": 9,
-    "portal-nc.tylertech.cloud": 21,
+    "laurenscountygis.org": 4,
+    "registerofdeeds.buncombenc.gov": 24,
+    "roster:cherokee-so-sc.zuercherportal.com": 1,
+    "roster:forsythsheriffnc.policetocitizen.com": 1,
+    "roster:inmate.lancastercountysc.net": 1,
     "roster:jail.richlandcountysc.gov": 1,
-    "roster:mecksheriffweb.mecklenburgcountync.gov": 1
+    "roster:laurens-911-sc.zuercherportal.com": 1,
+    "roster:mecksheriffweb.mecklenburgcountync.gov": 1,
+    "roster:oconee-so-sc.zuercherportal.com": 1,
+    "roster:p2c.lincolnsheriff.org": 1,
+    "roster:pasquotank-911-nc.zuercherportal.com": 1,
+    "roster:www.fcso.org": 1,
+    "vt.ncsbe.gov": 36
    }
   },
   "result": {
-   "checked": 2,
-   "confirmed": 1,
-   "unconfirmed": 1
+   "checked": 15,
+   "confirmed": 6,
+   "unconfirmed": 9
   },
-  "seconds": 93,
+  "seconds": 181,
   "selection": {
-   "applies": 631,
-   "band_0": 1,
+   "applies": 632,
    "band_2": 1,
-   "due_new": 2,
-   "not_due_retry": 345,
-   "not_due_ttl": 284
+   "band_4": 5,
+   "band_5": 9,
+   "due_new": 1,
+   "due_retry": 9,
+   "due_ttl": 5,
+   "not_due_retry": 337,
+   "not_due_ttl": 280
   },
   "source": null,
   "tier": null
  },
- "rows": 1658,
+ "rows": 1659,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 2665095,
+   "bytes": 2667825,
    "file": "000.json",
-   "rows": 1658,
-   "sha256": "fe03f9c4d645a5750e4e5748806103ccdab1a200c708aa2a544518309da43b26"
+   "rows": 1659,
+   "sha256": "d9677c56a59b21a03aa91060f477d9c9c9c6b21d6469c23c3f7621262035383d"
   }
  ],
  "signal": "jail_booking",
