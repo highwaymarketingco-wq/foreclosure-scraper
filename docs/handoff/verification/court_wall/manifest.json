@@ -3,17 +3,17 @@
  "counts": {
   "confirmed": 0,
   "refuted": 0,
-  "rows": 16791,
+  "rows": 16827,
   "stale": 0,
   "unconfirmed": 0,
-  "wall": 16791
+  "wall": 16827
  },
- "generated_at": "2026-12-29T23:35:46Z",
+ "generated_at": "2026-12-30T00:01:58Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-29T23:35:45Z",
+  "at": "2026-12-30T00:01:57Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
@@ -22,39 +22,48 @@
   "requests": {
    "errors": {},
    "requests": {
-    "gis.buncombecounty.org": 4,
+    "gis.buncombecounty.org": 15,
+    "gis.charlottenc.gov": 499,
+    "gis.gastoncountync.gov": 5,
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
     "laurenscountygis.org": 4,
-    "portal-nc.tylertech.cloud": 7
+    "services3.arcgis.com": 3,
+    "vt.ncsbe.gov": 15,
+    "webgis2.durhamnc.gov": 3
    }
   },
-  "result": {},
-  "seconds": 61,
+  "result": {
+   "checked": 36,
+   "wall": 36
+  },
+  "seconds": 1048,
   "selection": {
-   "applies": 10318,
+   "applies": 10354,
+   "band_2": 36,
+   "due_new": 36,
    "not_due_ttl": 10318
   },
   "source": null,
   "tier": null
  },
- "rows": 16791,
+ "rows": 16827,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 6240041,
+   "bytes": 6255674,
    "file": "000.json",
-   "rows": 8270,
-   "sha256": "a54109140293ed2dc632367baf0eb28e6a317e8b216cedd35ff78368642dc1f8"
+   "rows": 8291,
+   "sha256": "14f68b91d7b0ec8e1066655a28bbe29aed41d0eceeb23a15216066d3fc0e1367"
   },
   {
    "bucket": 1,
-   "bytes": 6425712,
+   "bytes": 6436876,
    "file": "001.json",
-   "rows": 8521,
-   "sha256": "e115f5135b6a2f5bd8b549da8c6c79159a12c9776a585419c211d1c882c327fb"
+   "rows": 8536,
+   "sha256": "f3004d29b4e5ddf28604dabfef6949409d9451f989d84d4f28bc7892e9f6a05f"
   }
  ],
  "signal": "court_wall",
