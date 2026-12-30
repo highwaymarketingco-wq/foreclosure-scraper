@@ -8,12 +8,12 @@
   "unconfirmed": 53953,
   "wall": 0
  },
- "generated_at": "2026-12-30T08:15:57Z",
+ "generated_at": "2026-12-30T08:25:34Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-30T08:15:43Z",
+  "at": "2026-12-30T08:25:13Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 2000,
@@ -27,9 +27,7 @@
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
     "laurenscountygis.org": 4,
-    "portal-nc.tylertech.cloud": 19,
-    "roster:apps.pittcountync.gov": 1,
-    "roster:injail.catawbacountync.gov": 1
+    "roster:oconee-so-sc.zuercherportal.com": 1
    }
   },
   "result": {
@@ -37,7 +35,7 @@
    "confirmed": 5,
    "unconfirmed": 1
   },
-  "seconds": 106,
+  "seconds": 83,
   "selection": {
    "applies": 155398,
    "band_2": 7,
@@ -58,7 +56,7 @@
    "bytes": 4434442,
    "file": "000.json",
    "rows": 2288,
-   "sha256": "300cb438cfbda96f810ba2e83ec0ac2be3344581ac486c55da1776ed8a43c086"
+   "sha256": "7a219c5566e123ef79531e8b5eaa5709ec01394b4215c682aa2cd31111a10718"
   },
   {
    "bucket": 1,
@@ -254,7 +252,7 @@
    "bytes": 4625672,
    "file": "028.json",
    "rows": 2401,
-   "sha256": "43108c5b0a81fe4ee7e463d1be10f7d1b883be23e079b45afd3900b6fa3a8ba3"
+   "sha256": "a6699457d7e298d52c7250d0149b373ebdbcf12155d8f20fc97fb20af34ada44"
   },
   {
    "bucket": 29,
@@ -422,7 +420,7 @@
    "bytes": 4585052,
    "file": "052.json",
    "rows": 2369,
-   "sha256": "ffdbd57a828c0692d44ee4285684e7fc238efee9d9b8bb1a5c2cdd00191b2412"
+   "sha256": "00503157274ca7a53518736ed7e3eab90eb441013442d079713cc0d0628c7398"
   },
   {
    "bucket": 53,
@@ -436,7 +434,7 @@
    "bytes": 4463504,
    "file": "054.json",
    "rows": 2301,
-   "sha256": "c6f100571ee8ff10680b797efcac338efaf7d3d2db2ed26491ba040320abe971"
+   "sha256": "8d89bd46eb70b73b577ad4fa47dd57d7a89e603a2bba3d2b164952dc397ed3ab"
   },
   {
    "bucket": 55,
@@ -471,7 +469,7 @@
    "bytes": 4482644,
    "file": "059.json",
    "rows": 2328,
-   "sha256": "a723367931aa94be3a9d382638dd93681afed33810212b6b26a5750d180a3b14"
+   "sha256": "e01c869ca3001214e17210f70117c0a7d8e98b76b71a4e289aa86cb19480eba4"
   },
   {
    "bucket": 60,
@@ -492,7 +490,7 @@
    "bytes": 4718615,
    "file": "062.json",
    "rows": 2438,
-   "sha256": "ad57b0ce8d8b917494bc065987f1736dc528d937c2d9d7bb4b32f1afda14c395"
+   "sha256": "ff1d9399cf2d37a5732cd435461b9d667df2bdd8797cc13a92600de5b60007d0"
   },
   {
    "bucket": 63,
