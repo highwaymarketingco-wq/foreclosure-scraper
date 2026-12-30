@@ -471,7 +471,8 @@ PARCEL_LAYERS: dict[str, dict] = {
         "map": {"owner": ["Name", "Name_2"],
                 "address": ["Street_Number_E911", "Street_Name_E911"],
                 "owner_mailing": ["Address_1", "Address_2"],
-                "market_value": "Tot_Assesd_Value", "tax_value": "Tot_Assesd_Value",
+                # Tot_Assesd_Value is SC's 4%/6% ASSESSED figure, not a value:
+                # see ASSESSED_ONLY_COUNTIES.
                 "acreage": "Tot_Number_Acres", "living_sqft": "SqFt_Total",
                 # land_use (PT163_Class) is SC's 4%/6% owner-occupancy RATIO
                 # class (1/2/3/4/6), not a vacant/improved flag -- confirmed
@@ -525,7 +526,6 @@ PARCEL_LAYERS: dict[str, dict] = {
         "map": {"owner": ["SDE.DBO.AssessorData.Name", "SDE.DBO.AssessorData.Name_2"],
                 "address": ["SDE.DBO.AssessorData.Street_Number_E911", "SDE.DBO.AssessorData.Street_Name_E911"],
                 "owner_mailing": ["SDE.DBO.AssessorData.Address_1", "SDE.DBO.AssessorData.Address_2"],
-                "market_value": "SDE.DBO.AssessorData.Tot_Assesd_Value",
                 "acreage": "SDE.DBO.AssessorData.Tot_Number_Acres"},
     },
     "Calhoun": {  # Calhoun was 0% mailing on 512 board rows
@@ -2513,6 +2513,12 @@ def _roll_value_stale(prov_date) -> bool:
     return (datetime.now(timezone.utc) - d).days > ROLL_VALUE_MAX_AGE_DAYS
 
 
+#: SC counties whose only value column is the assessed figure (4% or 6% of the taxable value,
+#: about $100 on 39 acres of farm land). Caches built before 2026-12-30 still hold it as
+#: market_value/tax_value, so it is dropped on the way out too.
+ASSESSED_ONLY_COUNTIES = frozenset({"barnwell", "saluda"})
+
+
 def lookup_with_tier(county: str, parcel_id: str,
                      state: str | None = None) -> tuple[Optional[dict], Optional[str]]:
     """lookup() plus WHICH id form matched: 'exact' (the forms this module has always
@@ -2544,6 +2550,8 @@ def lookup_with_tier(county: str, parcel_id: str,
     main_hit, tier = (None, None)
     if p.exists():
         main_hit, tier = _query_file(p, county, parcel_id, cache_is_stale(county, state))
+    if main_hit and str(county or "").strip().lower() in ASSESSED_ONLY_COUNTIES:
+        main_hit = {k: v for k, v in main_hit.items() if k not in ("market_value", "tax_value")}
     roll_hit, roll_tier = (None, None)
     if r.exists():
         roll_hit, roll_tier = _query_file(r, county, parcel_id, False)

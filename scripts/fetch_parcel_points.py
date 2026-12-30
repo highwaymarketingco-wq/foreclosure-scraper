@@ -43,7 +43,8 @@ PACE_S = 1.5
 NC_BATCH = 50
 SC_BATCH = 400
 CONFLICT_DEG = 0.005  # about 500 m: one parcel number naming two places answers nothing
-NC_FIELDS = "parno,altparno,ownname,siteadd,scity,szip,saledate,structyear,landval,improvval,parval"
+NC_FIELDS = ("parno,altparno,ownname,siteadd,scity,szip,saledate,structyear,landval,improvval,parval,"
+             "mailadd,mcity,mstate,mzip,parusedesc")
 PROVENANCE_RAW = ("parcel_from_geo", "resolved_from_name", "name_resolution",
                   "lis_pendens_resolution", "parcel_resolution", "parcel_from_address")
 
@@ -269,6 +270,41 @@ def run_sc(src: Source, county: str, ids: dict, write) -> None:
                     got[k].append(f)
     for n in ids:
         write("SC", county, n, answer(got.get(n, [])), f"{county} County parcel layer")
+
+
+#: an SC layer is paged whole, so a recurring run waits until a county has this many new numbers
+SC_MIN = 25
+
+
+def fetch_missing(todo: dict, path: Path, sc_min: int = SC_MIN, client=None) -> int:
+    """Ask for every (state, county, id) in `todo` that the answer file does not hold yet, and
+    append the answers. `todo` is {(state, county): {normalized id: id as spelled}}."""
+    done = set()
+    if path.is_file():
+        done = {(e["state"], e["county"], e["id"]) for e in map(json.loads, open(path))}
+    left = {}
+    for (st, co), ids in todo.items():
+        new = {n: p for n, p in ids.items() if (st, co, n) not in done}
+        if new and (st == "NC" or len(new) >= sc_min):
+            left[(st, co)] = new
+    if not left:
+        return 0
+    path.parent.mkdir(parents=True, exist_ok=True)
+    today = datetime.now(timezone.utc).date().isoformat()
+    with open(path, "a") as out, (client or httpx.Client(headers=UA)) as c:
+        src = Source(c)
+
+        def write(state, county, n, ans, source, second=False):
+            out.write(json.dumps({"state": state, "county": county, "id": n, "answer": ans,
+                                  "source": source, "at": today}) + "\n")
+
+        for (st, co), ids in sorted(left.items()):
+            try:
+                (run_nc if st == "NC" else run_sc)(src, co, ids, write)
+            except Rest as exc:
+                print(f"{st} {co}: {exc}", flush=True)
+            out.flush()
+        return src.requests
 
 
 def main() -> int:

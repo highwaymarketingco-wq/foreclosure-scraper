@@ -52,6 +52,8 @@ def db(tmp_path, monkeypatch):
     ], {"notes": "seed"}, docs_dir=docs)
     monkeypatch.setenv(board_db.ENV, str(tmp_path / "board.db"))
     board_db.import_from_docs(docs)
+    import fetch_parcel_points
+    monkeypatch.setattr(fetch_parcel_points, "fetch_missing", lambda *a, **k: 0)
     monkeypatch.setattr(el, "census_batch", _geo)
     monkeypatch.setattr(el, "fema_query", _fema)
     yield tmp_path
@@ -124,6 +126,24 @@ def test_apply_fills_only_and_undo_restores(db):
         assert set(back[k]["raw"]) == set(before[k]["raw"]), k
 
 
+def test_saved_plan_applies_and_undoes(db):
+    before = _rows(db)
+    plan = db / "plan.jsonl"
+    _run(db, "--save-plan", str(plan))
+    assert _rows(db) == before                          # saving a plan writes no row
+    _run(db, "--plan", str(plan), "--apply")
+    one = _rows(db)["1"]
+    assert one["parcel_id"] == "0123456789" and one["market_value"] == 150000
+    assert one["raw"]["flood_zone"]["zone"] == "AE"
+    undo = next((db / "data" / "undo").glob("enrich_landed_undo_*.jsonl"))
+    _run(db, "--undo", str(undo), "--apply")
+    back = _rows(db)
+    for k in before:
+        for f in ("parcel_id", "latitude", "market_value", "property_kind"):
+            assert back[k].get(f) == before[k].get(f), (k, f)
+        assert set(back[k]["raw"]) == set(before[k]["raw"]), k
+
+
 def test_failed_federal_call_is_marked_for_retry(db, monkeypatch):
     async def down(client, lat, lon):
         return "failed", None
@@ -132,3 +152,84 @@ def test_failed_federal_call_is_marked_for_retry(db, monkeypatch):
     assert el.main(["--apply"]) == 0
     st = _rows(db)["1"]["raw"]["landed_enrich"]
     assert st["flood"] == "unknown: FEMA request failed" and st["retry"] is True
+
+
+# --- parcel point step (invented values) -----------------------------------------------------------
+def _li(**kw):
+    from foreclosure_scraper.models import Listing, ListingType
+    base = dict(source="counties_nc.x", source_url="https://example.test/p", state="NC", county="Gaston",
+                listing_type=ListingType.TAX_SALE, parcel_id="123456789", owner_name="DOE JOHN")
+    base.update(kw)
+    return Listing(**base)
+
+
+class _Fit:
+    def __init__(self, ok):
+        self.ok = ok
+
+    def in_county(self, *a):
+        return self.ok
+
+
+def _answers(**attrs):
+    import enrich_landed as E
+    return {E.point_key("NC", "Gaston", "123456789"): ({"lat": 35.3, "lon": -81.2, "attrs": attrs},
+                                                       "NC OneMap parcels")}
+
+
+def test_point_step_fills_from_the_parcel_record_and_types_bare_land():
+    import enrich_landed as E
+    li, st = _li(), [{}]
+    pts = _answers(parval=900, landval=900, improvval=0, ownname="DOE JOHN", mailadd="1 Any St", mcity="X")
+    records = E.step_point([li], st, points=pts, fit=_Fit(True))
+    assert (li.latitude, li.market_value) == (35.3, 900)
+    assert li.raw["owner_mailing"]["mailing"] == "1 Any St X"
+    E.step_kind([li], st, records)
+    assert li.property_kind_value() == "land"
+
+
+def test_point_step_refuses_a_point_outside_the_county_or_a_built_parcel_as_land():
+    import enrich_landed as E
+    li, st = _li(), [{}]
+    E.step_point([li], st, points=_answers(parval=900), fit=_Fit(False))
+    assert li.latitude is None and li.market_value is None
+    assert not E.no_building({"parval": 900, "landval": 100, "improvval": 800})
+    assert not E.no_building({"parval": 900, "landval": 900, "improvval": 0, "structyear": 1990})
+
+
+def test_use_wording_needs_to_name_the_structure():
+    import enrich_landed as E
+    assert E.kind_from_use("1.01-SFD Dwelling").value == "single_family"
+    assert E.kind_from_use("RA 01-SFR-CONST(01-SFR)").value == "single_family"
+    assert E.kind_from_use("VAC RES/ RURAL < 10").value == "land"
+    assert E.kind_from_use("Residential") is None and E.kind_from_use("RA") is None
+
+
+def test_fetch_missing_asks_only_for_new_numbers(tmp_path):
+    import json
+    import fetch_parcel_points as F
+    out = tmp_path / "p.jsonl"
+    out.write_text(json.dumps({"state": "NC", "county": "Gaston", "id": "1", "answer": None}) + "\n")
+    assert F.fetch_missing({("NC", "Gaston"): {"1": "1"}, ("SC", "York"): {"2": "2"}}, out) == 0
+
+
+def test_saved_plan_skips_what_changed():
+    import enrich_landed as E
+    p = {"id": 1, "key": "k", "source_url": "u", "identity": {}, "fields": {"latitude": 1.0, "city": "A"},
+         "raw": {"a": 1, "b": 2}, "before": {"latitude": None, "city": None}, "raw_before": {"b": 0}}
+    got = E.still_applies(p, {"latitude": 5.0, "city": None, "raw": {"b": 9}})
+    assert got["fields"] == {"city": "A"} and got["raw"] == {"a": 1}
+
+
+def test_assessed_only_county_cache_gives_no_value(monkeypatch, tmp_path):
+    """Barnwell/Saluda caches hold the SC assessed figure; it must not come out as a value."""
+    from foreclosure_scraper import parcel_cache as pc
+    f = tmp_path / "x.sqlite"
+    f.write_text("")
+    monkeypatch.setattr(pc, "_db_path", lambda county, state: f)
+    monkeypatch.setattr(pc, "roll_db_path", lambda county, state: tmp_path / "none")
+    monkeypatch.setattr(pc, "cache_is_stale", lambda county, state: False)
+    monkeypatch.setattr(pc, "_query_file",
+                        lambda *a: ({"owner": "A B", "market_value": 100.0, "tax_value": 100.0}, "exact"))
+    assert pc.lookup("Barnwell", "0930000009", "SC") == {"owner": "A B"}
+    assert pc.lookup("Kershaw", "0930000009", "SC")["market_value"] == 100.0
