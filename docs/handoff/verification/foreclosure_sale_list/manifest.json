@@ -8,33 +8,39 @@
   "unconfirmed": 128,
   "wall": 0
  },
- "generated_at": "2026-12-30T07:25:19Z",
+ "generated_at": "2026-12-30T07:36:46Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-30T07:25:19Z",
+  "at": "2026-12-30T07:36:45Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
   "per_verifier_rows": null,
   "recheck_only": false,
   "requests": {
-   "errors": {},
+   "errors": {
+    "roster:legacyweb.randolphcountync.gov": 1
+   },
    "requests": {
     "gis.buncombecounty.org": 4,
-    "gis.lincolncountync.gov": 15,
+    "gis.lincolncountync.gov": 6,
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
     "laurenscountygis.org": 4,
-    "roster:laurens-911-sc.zuercherportal.com": 1
+    "portal-nc.tylertech.cloud": 26,
+    "roster:legacyweb.randolphcountync.gov": 1,
+    "roster:p2c.clevelandcounty.com": 1,
+    "roster:pasquotank-911-nc.zuercherportal.com": 1,
+    "roster:wakeso.policetocitizen.com": 1
    }
   },
   "result": {
    "checked": 2,
    "unconfirmed": 2
   },
-  "seconds": 77,
+  "seconds": 122,
   "selection": {
    "applies": 732,
    "band_2": 2,
@@ -54,7 +60,7 @@
    "bytes": 980138,
    "file": "000.json",
    "rows": 734,
-   "sha256": "4a2ab940861d231e67a1fded3e7cdf481bc889903d2edf08d004dff3f7f0f375"
+   "sha256": "95e408db7b2a7ee2d9609459130c0b57621920af20f874898c6bf91d4c08f14a"
   }
  ],
  "signal": "foreclosure_sale_list",
