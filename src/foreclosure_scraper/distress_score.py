@@ -1460,6 +1460,8 @@ def _collect(li: Listing, prior_price: Optional[float], today: date) -> _Collect
     drop = tax_listing_drop(li, suppressed_scorer_signals(r, today))
     if rutherford_roll.applies_to(li.source) and rutherford_roll.says_nothing_unpaid(r):
         drop = set(drop) | {"tax_lien", "tax_sale", "recorded_debt:tax"}
+    if tax_bill_unread_since_due(li, r, today) and not _is_tax_sale_stage(li):
+        drop = set(drop) | {"recorded_debt:tax", "tax_lien", "tax_sale"}
 
     # ---- the listing-type signal ---------------------------------------------------
     override = None
@@ -2101,6 +2103,24 @@ def _charlotte_case_closed(li: Listing, r: dict, today: date) -> bool:
                 rec, datetime(today.year, today.month, today.day, tzinfo=timezone.utc)):
             return True
     return False
+
+
+def _tax_read_day(li: Listing, r: dict) -> Optional[date]:
+    """The last day anything read this row's tax bill: the source row, the county check that wrote
+    the balance, or a later check that confirmed it."""
+    days = [li.last_seen.date() if li.last_seen else None]
+    owed = r.get("tax_owed") if isinstance(r.get("tax_owed"), dict) else {}
+    days.append(to_date(owed.get("checked_at")))
+    days += [to_date(rec.get("checked_at")) for rec in records_of(r)
+             if rec.get("signal") in ("tax_lien", "tax_sale") and rec.get("verdict") == "confirmed"]
+    return max((d for d in days if d), default=None)
+
+
+def tax_bill_unread_since_due(li: Listing, r: dict, today: date) -> bool:
+    """The only unpaid bill was not late on the last day anything read it. The due date passing
+    does not show it went unpaid, so it is no delinquency until something reads it again (R6)."""
+    read = _tax_read_day(li, r)
+    return bool(read and read < today and not tax_not_yet_late(li, today) and tax_not_yet_late(li, read))
 
 
 _GASTONIA_CASE_SOURCE = "counties_nc.gastonia_code_enforcement"
