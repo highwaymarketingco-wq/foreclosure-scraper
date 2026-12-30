@@ -32,7 +32,7 @@ BOARD_ONLY = frozenset({
     "tenure_candidates", "columbus_map_account_crosswalk", "last_sale_candidates",
     "storm_damage_candidates", "divorce_date_rescore", "cama_candidates", "owner_conflict_candidates",
     "avalon_wildfire_recovered", "skip_trace_candidates", "owner_phone_candidates",
-    "parcel_from_point", "owner_mailing_removed", "owner_of_record_unresolved",
+    "parcel_from_point", "owner_mailing_removed", "owner_of_record_unresolved", "phone_search",
 })
 INTERNAL_BLOCKS = INTERNAL_BLOCKS | BOARD_ONLY
 #: payment history carried inside another block (county tax blocks, verification evidence), any depth
