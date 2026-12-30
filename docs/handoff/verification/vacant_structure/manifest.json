@@ -8,12 +8,12 @@
   "unconfirmed": 19,
   "wall": 0
  },
- "generated_at": "2026-12-30T05:55:48Z",
+ "generated_at": "2026-12-30T06:04:56Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-30T05:55:48Z",
+  "at": "2026-12-30T06:04:56Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
@@ -24,15 +24,21 @@
    "requests": {
     "gis.buncombecounty.org": 4,
     "gis.rutherfordcountync.gov": 4,
-    "gisweb.hendersoncountync.gov": 3,
-    "laurenscountygis.org": 4
+    "gisweb.hendersoncountync.gov": 4,
+    "laurenscountygis.org": 4,
+    "services1.arcgis.com": 3
    }
   },
-  "result": {},
-  "seconds": 74,
+  "result": {
+   "checked": 1,
+   "unconfirmed": 1
+  },
+  "seconds": 61,
   "selection": {
    "applies": 2132,
-   "not_due_retry": 29,
+   "band_5": 1,
+   "due_retry": 1,
+   "not_due_retry": 28,
    "not_due_ttl": 2103
   },
   "source": null,
@@ -44,10 +50,10 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 2116457,
+   "bytes": 2116497,
    "file": "000.json",
    "rows": 2132,
-   "sha256": "51a77da9eefaf8916224105d661adddf691ac9631186b521a10c12879c491e96"
+   "sha256": "e2040922cfc96134ddefed99ff58068da353c1b3bd806b9f139ee7288743e16e"
   }
  ],
  "signal": "vacant_structure",
