@@ -1005,7 +1005,7 @@ class NCECourtsEstates(BaseScraper):
                 s = tss.open_session(max_attempts=3)
                 if s is None:
                     log.warning("nc_ecourts_estates.http_waf_wall_worker", worker=i)
-                    break
+                    continue  # keep trying remaining workers instead of giving up
                 sessions.append(s)
             if not sessions:
                 log.warning("nc_ecourts_estates.http_waf_wall")
