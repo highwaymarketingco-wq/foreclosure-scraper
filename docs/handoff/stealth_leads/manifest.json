@@ -1,6 +1,6 @@
 {
  "format": "stealth_leads/2",
- "generated_at": "2026-12-28T15:32:30.843954+00:00",
+ "generated_at": "2026-12-30T15:08:27.457277+00:00",
  "host": "Cashs-MacBook-Pro.local",
  "sources_run": 56,
  "by_source": [
@@ -56,17 +56,17 @@
   },
   {
    "slug": "counties_nc.nc_ecourts_divorce",
-   "count": 5134,
+   "count": 5067,
    "outcome": "OK"
   },
   {
    "slug": "counties_nc.nc_ecourts_estates",
-   "count": 0,
-   "outcome": "ZERO_RESULT"
+   "count": 13402,
+   "outcome": "PARTIAL"
   },
   {
    "slug": "counties_nc.nc_ecourts_lis_pendens",
-   "count": 26800,
+   "count": 26300,
    "outcome": "OK"
   },
   {
@@ -106,7 +106,7 @@
   },
   {
    "slug": "counties_sc.sc_coastal_rosters",
-   "count": 40,
+   "count": 39,
    "outcome": "OK"
   },
   {
@@ -126,22 +126,22 @@
   },
   {
    "slug": "counties_sc.sc_dor_tax_lien",
-   "count": 1691,
+   "count": 1639,
    "outcome": "OK"
   },
   {
    "slug": "counties_sc.sc_public_index",
-   "count": 745,
+   "count": 700,
    "outcome": "PARTIAL"
   },
   {
    "slug": "counties_sc.sc_public_index_lis_pendens",
-   "count": 1129,
+   "count": 1110,
    "outcome": "OK"
   },
   {
    "slug": "counties_sc.sc_public_notices",
-   "count": 3236,
+   "count": 3237,
    "outcome": "OK"
   },
   {
@@ -151,7 +151,7 @@
   },
   {
    "slug": "counties_sc.sc_rod_walled",
-   "count": 334,
+   "count": 258,
    "outcome": "OK"
   },
   {
@@ -161,12 +161,12 @@
   },
   {
    "slug": "law_firms.brock_scott",
-   "count": 80,
+   "count": 81,
    "outcome": "OK"
   },
   {
    "slug": "law_firms.hutchens",
-   "count": 93,
+   "count": 92,
    "outcome": "OK"
   },
   {
@@ -176,7 +176,7 @@
   },
   {
    "slug": "law_firms.mcmichael_taylor_gray",
-   "count": 97,
+   "count": 94,
    "outcome": "OK"
   },
   {
@@ -186,12 +186,12 @@
   },
   {
    "slug": "law_firms.zacchaeus",
-   "count": 185,
+   "count": 182,
    "outcome": "OK"
   },
   {
    "slug": "national.auction_dot_com",
-   "count": 124,
+   "count": 130,
    "outcome": "OK"
   },
   {
@@ -201,7 +201,7 @@
   },
   {
    "slug": "national.estate_sales",
-   "count": 34,
+   "count": 35,
    "outcome": "OK"
   },
   {
@@ -241,17 +241,17 @@
   },
   {
    "slug": "national.sc_public_index",
-   "count": 619,
+   "count": 206,
    "outcome": "OK"
   },
   {
    "slug": "national.trulia",
-   "count": 18,
+   "count": 19,
    "outcome": "OK"
   },
   {
    "slug": "national.xome",
-   "count": 76,
+   "count": 75,
    "outcome": "OK"
   },
   {
@@ -261,7 +261,7 @@
   },
   {
    "slug": "national.zillow_foreclosures",
-   "count": 593,
+   "count": 591,
    "outcome": "OK"
   },
   {
@@ -271,12 +271,12 @@
   },
   {
    "slug": "public_notices.nc_notices_counties",
-   "count": 990,
+   "count": 1060,
    "outcome": "OK"
   },
   {
    "slug": "public_notices.ncnotices",
-   "count": 88,
+   "count": 86,
    "outcome": "OK"
   },
   {
@@ -285,8 +285,8 @@
    "outcome": "OK"
   }
  ],
- "lead_count": 47519,
- "shard_count": 36,
+ "lead_count": 59816,
+ "shard_count": 37,
  "shard_max_bytes": 20971520,
  "shards": [
   {
@@ -294,252 +294,259 @@
    "slug": "counties_nc.nc_civicplus_tax_sale",
    "count": 52,
    "bytes": 60812,
-   "sha256": "45295a6451d96eadb2eab28e4e958fe287250dfa86c4533dfd99f9107eada77d"
+   "sha256": "aafcf75c9ce382f3c42574ac306e472bb7e1b8dcf3daf2a672999ca1c8290079"
   },
   {
    "file": "counties_nc.nc_county_tax_foreclosure.000.jsonl",
    "slug": "counties_nc.nc_county_tax_foreclosure",
    "count": 89,
-   "bytes": 136423,
-   "sha256": "063719728f2fff3f81e8b29aaf778d486e89e240a9f70da02e23904f1dddac21"
+   "bytes": 136424,
+   "sha256": "2420e3d7ddee82ba5d259abeb434197236a0429d578f4a96fb5573e16f93863b"
   },
   {
    "file": "counties_nc.nc_ecourts_divorce.000.jsonl",
    "slug": "counties_nc.nc_ecourts_divorce",
-   "count": 5134,
-   "bytes": 7820095,
-   "sha256": "c9e86692c53d2ebd31e20c9e3943467ffb14b137ab478dbb92060d0f5035f409"
+   "count": 5067,
+   "bytes": 7718029,
+   "sha256": "3c8c0aaad26e0c59c8e94b80c931d9aa2d85d58f40d4f338fd1eb9add7bed10b"
+  },
+  {
+   "file": "counties_nc.nc_ecourts_estates.000.jsonl",
+   "slug": "counties_nc.nc_ecourts_estates",
+   "count": 13402,
+   "bytes": 19516037,
+   "sha256": "ccec6bad294d0f31d30875ddf3f5991f0a96c5536b566d96e39d0f29f1720add"
   },
   {
    "file": "counties_nc.nc_ecourts_lis_pendens.000.jsonl",
    "slug": "counties_nc.nc_ecourts_lis_pendens",
-   "count": 13537,
-   "bytes": 20971186,
-   "sha256": "c536bdd960cceb93c97a7f4d4c1d8b6ff68bba3a118132efd3c4f9df20fc0d65"
+   "count": 13541,
+   "bytes": 20971034,
+   "sha256": "642458186ffb9af280759d6265d3cc95a4ec7386a0671e4fb5544452da864765"
   },
   {
    "file": "counties_nc.nc_ecourts_lis_pendens.001.jsonl",
    "slug": "counties_nc.nc_ecourts_lis_pendens",
-   "count": 13263,
-   "bytes": 20512217,
-   "sha256": "55dd4b7a599f0833a3535c0011bc37ada4fd3d2179f7553ffda39c1fcb1cade7"
+   "count": 12759,
+   "bytes": 19729490,
+   "sha256": "9f60eccbed0b6031f6e525188eac5a6b3bed7bdfea256b436f55342fc7b06eb9"
   },
   {
    "file": "counties_nc.polk_tax.000.jsonl",
    "slug": "counties_nc.polk_tax",
    "count": 1,
    "bytes": 1121,
-   "sha256": "55c324b4dfe0c929227d93360a8d07ed65d19d85b83c19125d6a778a963531a8"
+   "sha256": "6eee3e75c57ec08543ba8701258870c8043721c1348b14b91a46b6c91ef5bbce"
   },
   {
    "file": "counties_nc.rutherford_wildfire_tax.000.jsonl",
    "slug": "counties_nc.rutherford_wildfire_tax",
    "count": 3081,
-   "bytes": 12797708,
-   "sha256": "d1ae924b97845d14ab670523304957745c5a5c68ab515edc89f74537a919ea51"
+   "bytes": 15181502,
+   "sha256": "18ed6ac758ffaec64c2fa6d180f0597fb0bca012928198027607a1681e433863"
   },
   {
    "file": "counties_nc.union_delinquent_tax.000.jsonl",
    "slug": "counties_nc.union_delinquent_tax",
    "count": 290,
    "bytes": 515102,
-   "sha256": "a1670962294e75e607a923f4e6d9f9472db7e35c29d05668712ab22b44024920"
+   "sha256": "611804d775642c537db7c0db62c17ac1dcef9803dbfe01478bb5ba873932fca5"
   },
   {
    "file": "counties_sc.pickens_master_in_equity.000.jsonl",
    "slug": "counties_sc.pickens_master_in_equity",
    "count": 21,
    "bytes": 28224,
-   "sha256": "3d7eaec33105b111c416f0239ae18bfd552e4601d050b1f7d9b83b43eddcdbf0"
+   "sha256": "7e691adc7cc9fea188adf4199e60d58baa304fc14fbf8f6702cbfce18b52065f"
   },
   {
    "file": "counties_sc.sc_coastal_rosters.000.jsonl",
    "slug": "counties_sc.sc_coastal_rosters",
-   "count": 40,
-   "bytes": 66836,
-   "sha256": "f5cd89c09a1ba7f14e4fdcc92c5f6b987d48dc953e68170cd272c19256634b92"
+   "count": 39,
+   "bytes": 65113,
+   "sha256": "b1bec15a70ddb589f36f0abb002c5df89150e58abf4d0b148f02b7f397a984a5"
   },
   {
    "file": "counties_sc.sc_county_rosters.000.jsonl",
    "slug": "counties_sc.sc_county_rosters",
    "count": 9,
    "bytes": 11354,
-   "sha256": "0405eaf431b6110a2f1f410697da82d981527ea56e5c758ad286d043fce12bda"
+   "sha256": "f8053d1870921c5d5f675200fa5c8a85087de5fa881d4754107a9b70c621270b"
   },
   {
    "file": "counties_sc.sc_des_brownfields.000.jsonl",
    "slug": "counties_sc.sc_des_brownfields",
    "count": 69,
-   "bytes": 170889,
-   "sha256": "ce31d60b17a8ba89efc62bf97822f8acad0f537fe965749f46e37e0612f76d28"
+   "bytes": 170843,
+   "sha256": "e8f9c24cc7454873368a3c98073144f9c9e2e5795a89e7f5c746404976971dc6"
   },
   {
    "file": "counties_sc.sc_dor_tax_lien.000.jsonl",
    "slug": "counties_sc.sc_dor_tax_lien",
-   "count": 1691,
-   "bytes": 2263198,
-   "sha256": "e45540eb6f4dd6e458d9a928359ee7db5df8e1c494f224513f1b354c8f260d63"
+   "count": 1639,
+   "bytes": 2193242,
+   "sha256": "553837b45b51b542ec75310559e636f0b98cabe420197839fa8f93ce696fc6bd"
   },
   {
    "file": "counties_sc.sc_public_index.000.jsonl",
    "slug": "counties_sc.sc_public_index",
-   "count": 745,
-   "bytes": 1297133,
-   "sha256": "26004193e7d326f0c064f97ed53e0593b4bfe3e4cb3361f17226651089b8780a"
+   "count": 700,
+   "bytes": 1216275,
+   "sha256": "f855cc9563f5136250e8da1569aa9e7fca77414b7091c2e7fce30618988a50cd"
   },
   {
    "file": "counties_sc.sc_public_index_lis_pendens.000.jsonl",
    "slug": "counties_sc.sc_public_index_lis_pendens",
-   "count": 1129,
-   "bytes": 1649179,
-   "sha256": "ae76015a83274cb4bf511c77ab944b913cdfe3026d98d331f654161fc1e08442"
+   "count": 1110,
+   "bytes": 1621147,
+   "sha256": "1c17f7555f5be212459b688fdd811ace6d851c392a7f413993e0d248e26b920e"
   },
   {
    "file": "counties_sc.sc_public_notices.000.jsonl",
    "slug": "counties_sc.sc_public_notices",
-   "count": 3236,
-   "bytes": 5973170,
-   "sha256": "a2769a18d37a82677029cc1708b5f2b9f591996d9eb1681b4083104fd45dfc79"
+   "count": 3237,
+   "bytes": 5969748,
+   "sha256": "32db7e799b449e1d812bef4c0305fc7126ece3de125adbeac8d776dd8f1656c7"
   },
   {
    "file": "counties_sc.sc_rod_walled.000.jsonl",
    "slug": "counties_sc.sc_rod_walled",
-   "count": 334,
-   "bytes": 644465,
-   "sha256": "478332eea87177ab78d2b456c2c2169a045cc32611fb68cfa5a5fe917a59bddc"
+   "count": 258,
+   "bytes": 483082,
+   "sha256": "12cae26f36727db0ddfb93e644f3ccd257e7e0bd1a872001cedfc71654c0378c"
   },
   {
    "file": "counties_sc.sc_state_tax_lien.000.jsonl",
    "slug": "counties_sc.sc_state_tax_lien",
    "count": 345,
    "bytes": 389526,
-   "sha256": "36e762afdd13b05be33a8f26b47ab7b5800647dcf9e2353d8c895a9c7e5408db"
+   "sha256": "f4f9536a9dda16797df01706612bb102f3c4af36211580da0f093190d1ae604e"
   },
   {
    "file": "law_firms.brock_scott.000.jsonl",
    "slug": "law_firms.brock_scott",
-   "count": 80,
-   "bytes": 106828,
-   "sha256": "adf9acb2c7837f10a599a5c23b0e807daf9f5fa75367c86f2b3d452863258a4d"
+   "count": 81,
+   "bytes": 108153,
+   "sha256": "88655c29e0d8e6bc6871860279d57ab9c3b08f30e7119e0a97b4760ed20afaf5"
   },
   {
    "file": "law_firms.hutchens.000.jsonl",
    "slug": "law_firms.hutchens",
-   "count": 93,
-   "bytes": 119870,
-   "sha256": "0f9abb78e352c204a92902806114eebc01f3dee320312c8b5305c8f07ac67a41"
+   "count": 92,
+   "bytes": 118596,
+   "sha256": "d45376ea60fc9ab5b412d1f36cd1bd55367ba4d13c2f1486d936a82444459256"
   },
   {
    "file": "law_firms.mcmichael_taylor_gray.000.jsonl",
    "slug": "law_firms.mcmichael_taylor_gray",
-   "count": 97,
-   "bytes": 117517,
-   "sha256": "d1d18819d8b32f42d7d76266d1e6e3a6c5bb9337300b8a2482e85247b1219f9e"
+   "count": 94,
+   "bytes": 113915,
+   "sha256": "098fc96ec778f4ef18d896860995120223db0aa43d0f3c611dda92637c33ba94"
   },
   {
    "file": "law_firms.zacchaeus.000.jsonl",
    "slug": "law_firms.zacchaeus",
-   "count": 185,
-   "bytes": 298017,
-   "sha256": "8ee62982d2251fd015227ad441877aa41210ef02e1fe9e014ac84fc7258bb548"
+   "count": 182,
+   "bytes": 293270,
+   "sha256": "3171da416c689eb3c8f638c0492e36dfc2d0f2b8b60f9859df159f9e8dd47764"
   },
   {
    "file": "national.auction_dot_com.000.jsonl",
    "slug": "national.auction_dot_com",
-   "count": 124,
-   "bytes": 158276,
-   "sha256": "585af760aaeaf4d5efc3de9c6189147090a4a9aa5b61158f74c2328863332bee"
+   "count": 130,
+   "bytes": 162867,
+   "sha256": "c6a9ead03447e6ab8d66b0b50e40d2924edbdac680e26c48617d947ba5dc97a7"
   },
   {
    "file": "national.estate_sales.000.jsonl",
    "slug": "national.estate_sales",
-   "count": 34,
-   "bytes": 70396,
-   "sha256": "b3f30f8a81d0ddb7e85d02516d14aaaf18e5db24d3b8e54b818940a1c281116e"
+   "count": 35,
+   "bytes": 70605,
+   "sha256": "88e42d2be0e79cb40ee84e523004ffab797b01211f82f6364df10be126180a3e"
   },
   {
    "file": "national.first_citizens_reo.000.jsonl",
    "slug": "national.first_citizens_reo",
    "count": 13,
    "bytes": 15235,
-   "sha256": "ae78b9ae6ff370426fe4d618b936a4109bb7e7d4afdc844a8d9beafc193af94b"
+   "sha256": "c2443bae685c1b41e8b568336777c2242a8dcecebd24ac2789497a33cf202894"
   },
   {
    "file": "national.landandfarm.000.jsonl",
    "slug": "national.landandfarm",
    "count": 650,
-   "bytes": 1568022,
-   "sha256": "498c4812e587add4cb49a6b9fd8f4e42d6f5e6be0c03f3fa0c3bbc29195f3a67"
+   "bytes": 1568276,
+   "sha256": "ff5d662f5e2894ce06ad8dad14fff4e3130982728212a8089cbf34f5449f5ca1"
   },
   {
    "file": "national.landwatch.000.jsonl",
    "slug": "national.landwatch",
    "count": 650,
-   "bytes": 1593889,
-   "sha256": "02c7585b0e4e41c29b387dfd851c0751f48237ef0866f01dc5879e34ad0b2df4"
+   "bytes": 1597763,
+   "sha256": "69caf1fe8720b41511567fcba2ee209882fe251e1ed360e1841edd4be55d1039"
   },
   {
    "file": "national.sc_public_index.000.jsonl",
    "slug": "national.sc_public_index",
-   "count": 619,
-   "bytes": 803224,
-   "sha256": "e31c8668838470a5faf90c52820c5394183158626d03c50b2f0f750b86de4266"
+   "count": 206,
+   "bytes": 270154,
+   "sha256": "c98081a9e8902d8941363955fe95ddd986c225ae02e22191fd5db29861691bc6"
   },
   {
    "file": "national.trulia.000.jsonl",
    "slug": "national.trulia",
-   "count": 18,
-   "bytes": 60912,
-   "sha256": "baa3b298ba917980c121b89eb666cb680652b084acfc8bd8e927dc1447dd271b"
+   "count": 19,
+   "bytes": 63514,
+   "sha256": "b024ed4a65efbc61623d9c164f4e09a1d295be6099300dfc345b885922364fc2"
   },
   {
    "file": "national.xome.000.jsonl",
    "slug": "national.xome",
-   "count": 76,
-   "bytes": 142162,
-   "sha256": "6a38f375f35c75965aad5fb1b01acb75d84db9b1a3862e8d369cd7126da9a805"
+   "count": 75,
+   "bytes": 134773,
+   "sha256": "f3ecb34ff0b4842e2c65e555b57f7b370c07efe7565052b243758c84fe914a4e"
   },
   {
    "file": "national.zillow_bulk.000.jsonl",
    "slug": "national.zillow_bulk",
    "count": 82,
-   "bytes": 304340,
-   "sha256": "718dae4171c031f27474f4bb15c1b1f1492bd8af5b14f591cfbaa577b63a22de"
+   "bytes": 308912,
+   "sha256": "cbafc30ec9e2a5606a3845cd29c316461d2bc7d790f3cea657d50b214e48cdad"
   },
   {
    "file": "national.zillow_foreclosures.000.jsonl",
    "slug": "national.zillow_foreclosures",
-   "count": 593,
-   "bytes": 1965326,
-   "sha256": "3ca159fe6145c5520794e28674acd53247dd9ddecb897df7a4a38746aac83869"
+   "count": 591,
+   "bytes": 1939632,
+   "sha256": "39246e85fcb9ffc6ab302b45ecec3f5bf1277aa0b7cc1fdff1ed9a52fefb30f8"
   },
   {
    "file": "newspapers.coastland_times.000.jsonl",
    "slug": "newspapers.coastland_times",
    "count": 9,
    "bytes": 29187,
-   "sha256": "6e4577b18885a93ec4c27d145e402a8fa67f16b12d4bee215d52998e52dd46f4"
+   "sha256": "52a549e41b890cd0801b18740df3555cbe46fe168747b2781cd372a43e0eb326"
   },
   {
    "file": "public_notices.nc_notices_counties.000.jsonl",
    "slug": "public_notices.nc_notices_counties",
-   "count": 990,
-   "bytes": 1881243,
-   "sha256": "957aa6f8755ecdff8a5bc2cab4f98d7c35e37e3bb295c0f5db0a04cde3cbae1e"
+   "count": 1060,
+   "bytes": 2017608,
+   "sha256": "46daadcf26f2f9cc57c6ffda853bf1a5cbd52c10107dcfbf76841feb4f38aef1"
   },
   {
    "file": "public_notices.ncnotices.000.jsonl",
    "slug": "public_notices.ncnotices",
-   "count": 88,
-   "bytes": 162181,
-   "sha256": "c4cf285815f9470e0b2cae893391330d738d4ae8da1aed624d1add7885fd3025"
+   "count": 86,
+   "bytes": 159060,
+   "sha256": "cda01f6321f8a63bea12144c2e0ac754b9db6e6eb23d4a221048430890ce1366"
   },
   {
    "file": "sc.sc_sos_dissolutions.000.jsonl",
    "slug": "sc.sc_sos_dissolutions",
    "count": 52,
    "bytes": 54860,
-   "sha256": "43dd2ce34d6476d600237f210945c49b8f3a9434534d5924d8748f6be67cd6a2"
+   "sha256": "b8f0467ea63f743abdaf2bf818af9809b150f4f34f76749412c9043f18dc7ff5"
   }
  ]
 }
