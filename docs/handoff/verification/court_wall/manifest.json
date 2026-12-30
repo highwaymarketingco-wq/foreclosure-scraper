@@ -8,12 +8,12 @@
   "unconfirmed": 0,
   "wall": 17062
  },
- "generated_at": "2026-12-30T18:27:39Z",
+ "generated_at": "2026-12-30T18:46:26Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-30T18:27:32Z",
+  "at": "2026-12-30T18:46:21Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
@@ -21,21 +21,46 @@
   "recheck_only": false,
   "requests": {
    "errors": {
-    "registerofdeeds.buncombenc.gov": 1
+    "portal-nc.tylertech.cloud": 1,
+    "roster:anderson-so-sc.zuercherportal.com": 1
    },
    "requests": {
-    "devsvcs.gastonianc.gov": 17,
     "gis.buncombecounty.org": 4,
-    "gis.lincolncountync.gov": 8,
+    "gis.lincolncountync.gov": 6,
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
     "laurenscountygis.org": 4,
-    "registerofdeeds.buncombenc.gov": 69,
-    "www.southcarolinaprobate.net": 330
+    "portal-nc.tylertech.cloud": 15,
+    "roster:": 1,
+    "roster:anderson-so-sc.zuercherportal.com": 1,
+    "roster:apps.pittcountync.gov": 1,
+    "roster:bookings.darlingtonsheriff.org": 1,
+    "roster:buncombecountyso.policetocitizen.com": 1,
+    "roster:cc.southernsoftware.com": 4,
+    "roster:cherokee-so-sc.zuercherportal.com": 1,
+    "roster:cumberlandsheriffnc.gov": 1,
+    "roster:forsythsheriffnc.policetocitizen.com": 1,
+    "roster:guilfordcountysheriff.policetocitizen.com": 1,
+    "roster:inmatesinjail.yorkcountygov.com": 1,
+    "roster:jail.richlandcountysc.gov": 1,
+    "roster:lexingtonsheriffsc.policetocitizen.com": 1,
+    "roster:mecksheriffweb.mecklenburgcountync.gov": 1,
+    "roster:p2c.clevelandcounty.com": 1,
+    "roster:p2c.lincolnsheriff.org": 1,
+    "roster:p2c.nhcgov.com": 1,
+    "roster:pasquotank-911-nc.zuercherportal.com": 1,
+    "roster:pickens-so-sc.zuercherportal.com": 1,
+    "roster:rowancountync.policetocitizen.com": 1,
+    "roster:tepsweb.cityofgastonia.com": 1,
+    "roster:wakeso.policetocitizen.com": 1,
+    "roster:www.horrycountysc.gov": 1,
+    "roster:www.stanlysheriff.us": 1,
+    "roster:www2.co.davidson.nc.us": 1,
+    "roster:www2.dconc.gov": 1
    }
   },
   "result": {},
-  "seconds": 1040,
+  "seconds": 381,
   "selection": {
    "applies": 10591,
    "not_due_ttl": 10591

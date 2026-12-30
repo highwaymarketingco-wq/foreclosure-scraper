@@ -8,12 +8,12 @@
   "unconfirmed": 53904,
   "wall": 0
  },
- "generated_at": "2026-12-30T18:27:30Z",
+ "generated_at": "2026-12-30T18:46:19Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-30T18:27:10Z",
+  "at": "2026-12-30T18:46:04Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 2000,
@@ -21,35 +21,57 @@
   "recheck_only": false,
   "requests": {
    "errors": {
-    "registerofdeeds.buncombenc.gov": 1
+    "portal-nc.tylertech.cloud": 1,
+    "roster:anderson-so-sc.zuercherportal.com": 1
    },
    "requests": {
-    "devsvcs.gastonianc.gov": 17,
     "gis.buncombecounty.org": 4,
-    "gis.lincolncountync.gov": 8,
+    "gis.lincolncountync.gov": 6,
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
     "laurenscountygis.org": 4,
-    "registerofdeeds.buncombenc.gov": 69,
-    "www.southcarolinaprobate.net": 330
+    "portal-nc.tylertech.cloud": 15,
+    "roster:": 1,
+    "roster:anderson-so-sc.zuercherportal.com": 1,
+    "roster:apps.pittcountync.gov": 1,
+    "roster:bookings.darlingtonsheriff.org": 1,
+    "roster:buncombecountyso.policetocitizen.com": 1,
+    "roster:cc.southernsoftware.com": 4,
+    "roster:cherokee-so-sc.zuercherportal.com": 1,
+    "roster:cumberlandsheriffnc.gov": 1,
+    "roster:forsythsheriffnc.policetocitizen.com": 1,
+    "roster:guilfordcountysheriff.policetocitizen.com": 1,
+    "roster:inmatesinjail.yorkcountygov.com": 1,
+    "roster:jail.richlandcountysc.gov": 1,
+    "roster:lexingtonsheriffsc.policetocitizen.com": 1,
+    "roster:mecksheriffweb.mecklenburgcountync.gov": 1,
+    "roster:p2c.clevelandcounty.com": 1,
+    "roster:p2c.lincolnsheriff.org": 1,
+    "roster:p2c.nhcgov.com": 1,
+    "roster:pasquotank-911-nc.zuercherportal.com": 1,
+    "roster:pickens-so-sc.zuercherportal.com": 1,
+    "roster:rowancountync.policetocitizen.com": 1,
+    "roster:tepsweb.cityofgastonia.com": 1,
+    "roster:wakeso.policetocitizen.com": 1,
+    "roster:www.horrycountysc.gov": 1,
+    "roster:www.stanlysheriff.us": 1,
+    "roster:www2.co.davidson.nc.us": 1,
+    "roster:www2.dconc.gov": 1
    }
   },
   "result": {
-   "checked": 49,
+   "checked": 6,
    "confirmed": 5,
-   "stale": 8,
-   "unconfirmed": 36
+   "unconfirmed": 1
   },
-  "seconds": 1040,
+  "seconds": 381,
   "selection": {
    "applies": 155398,
    "band_2": 7,
-   "band_5": 91,
    "due_new": 7,
-   "due_retry": 91,
-   "not_due_retry": 56663,
-   "not_due_ttl": 98637,
-   "same_property_queued": 49
+   "not_due_retry": 56738,
+   "not_due_ttl": 98653,
+   "same_property_queued": 1
   },
   "source": null,
   "tier": null
@@ -63,7 +85,7 @@
    "bytes": 4435271,
    "file": "000.json",
    "rows": 2288,
-   "sha256": "02fae38d75f58f09fd4af5fef23389686e7ec326c42d07eebf469958ce45371a"
+   "sha256": "f795a14e343b5a3fc353919509cde6abb50ab6ec6822aafee9adef7b4ebe6e7a"
   },
   {
    "bucket": 1,
@@ -256,10 +278,10 @@
   },
   {
    "bucket": 28,
-   "bytes": 4626683,
+   "bytes": 4626681,
    "file": "028.json",
    "rows": 2401,
-   "sha256": "299a5c2d79df32ff9c50264d43793444a5ca067db913f2d16a9907a74cc428a5"
+   "sha256": "8ae1656209f3051e88ea9f7ae9e96c6df76c6c4f198e8e7dfca2ce1b31e35ed8"
   },
   {
    "bucket": 29,
@@ -427,7 +449,7 @@
    "bytes": 4585555,
    "file": "052.json",
    "rows": 2369,
-   "sha256": "fa95c2c01565a7d624b35a831a943f8a84cd45441502dc775eadfe0e2dd6a9ab"
+   "sha256": "be18c7ce0a44082968a1165e8890c0566857a0261487b404304c13e9ecc3a61f"
   },
   {
    "bucket": 53,
@@ -441,7 +463,7 @@
    "bytes": 4464279,
    "file": "054.json",
    "rows": 2301,
-   "sha256": "e31d432adc6e348fb08e9c27c34d64153d7f7c18bede2eef80bbdde7487946b9"
+   "sha256": "4830d611706391d65c28d76c785cd4214204e55c157f56b63c26f70f66e08a72"
   },
   {
    "bucket": 55,
@@ -476,7 +498,7 @@
    "bytes": 4484476,
    "file": "059.json",
    "rows": 2329,
-   "sha256": "db3eebfc8b01eb71ae62f8d08e9c60024f107252b4e6b918441ea035ea9bbc29"
+   "sha256": "b2a6c4ff8afb5e0cb3193a7023129db8aa54dd525de1f20bb29c3acf6336f9b3"
   },
   {
    "bucket": 60,
@@ -497,7 +519,7 @@
    "bytes": 4719341,
    "file": "062.json",
    "rows": 2438,
-   "sha256": "ee94f946ca5a339fbc86b5873071e9e23d28347f5c1e00aef2c7c61d088da042"
+   "sha256": "eb416886e04ecb69ed029ab17d375c81a2fa2911cad2b1acd75bd510ac24163a"
   },
   {
    "bucket": 63,
