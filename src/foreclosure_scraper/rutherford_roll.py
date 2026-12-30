@@ -15,7 +15,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from .enrichment_amount_owed import _COURT_OR_LIEN_TYPES, _tax_owed_promotion
+from .enrichment_amount_owed import _COURT_OR_LIEN_TYPES, _tax_owed_promotion, tax_bill_copy
 
 KEY = "rutherford_roll"
 SOURCES = frozenset({"counties_nc.rutherford_tax", "counties_nc.rutherford_wildfire_tax",
@@ -42,16 +42,29 @@ def applies_to(source: str) -> bool:
     return str(source or "") in SOURCES
 
 
+def covers(source: str, raw: Any) -> bool:
+    """A Rutherford roll row, or a row whose merged copy of a roll bill was checked (marker
+    "merged", scripts/fix_judgment_tax_copies.py)."""
+    m = marker(raw)
+    return applies_to(source) or bool(m and m.get("merged"))
+
+
 def apply(row: dict) -> None:
     """Make one row dict agree with its marker. Idempotent."""
     raw = row.get("raw")
     m = marker(raw)
-    if not m or not applies_to(row.get("source")):
+    if not m or not covers(row.get("source"), raw):
         return
+    merged = bool(m.get("merged"))       # another record's row: never leave a judgment amount
     lt = str(row.get("listing_type") or "")
     court = lt in _COURT_OR_LIEN_TYPES and str(row.get("source")) == "counties_nc.nc_heir_estate_parcels"
     promoted = isinstance(raw.get("amount_owed"), dict) \
         and raw["amount_owed"].get("source") in ("tax_owed", "judgment")
+    # on another record's row a judgment that is not the bill is a court's own: keep it
+    ao = raw.get("amount_owed") if isinstance(raw.get("amount_owed"), dict) else {}
+    real_amount = bool(merged and ao.get("source") == "judgment" and not tax_bill_copy(raw, ao.get("value")))
+    real_judgment = bool(merged and row.get("judgment_amount") and not tax_bill_copy(raw, row["judgment_amount"]))
+    promoted = promoted and not real_amount
     by_year = {str(y): round(float(v), 2) for y, v in (m.get("by_year") or {}).items()}
     raw.pop("rutherford_tax", None)
     for k in _DERIVED:
@@ -60,7 +73,7 @@ def apply(row: dict) -> None:
         raw.pop("amount_owed", None)
     if not by_year:
         raw.pop("rutherford_wildfire", None)
-        if not court:
+        if not court and not real_judgment:
             row["judgment_amount"] = None
         return
     total = round(sum(by_year.values()), 2)
@@ -81,15 +94,18 @@ def apply(row: dict) -> None:
     if court:
         return
     owed = _tax_owed_promotion(dict(raw, amount_owed=None), row)
-    if owed:
+    if owed and not real_amount:
         raw["amount_owed"] = owed
-    row["judgment_amount"] = total
+    if not merged:
+        row["judgment_amount"] = total
+    elif not real_judgment:
+        row["judgment_amount"] = None
 
 
 def reassert(li: Any) -> None:
     """apply() on a Listing."""
     raw = li.raw if isinstance(getattr(li, "raw", None), dict) else None
-    if not marker(raw) or not applies_to(li.source) or _searched_again(raw):
+    if not marker(raw) or not covers(li.source, raw) or _searched_again(raw):
         return
     lt = getattr(li.listing_type, "value", li.listing_type)
     row = {"raw": raw, "source": li.source, "listing_type": lt, "parcel_id": li.parcel_id,
