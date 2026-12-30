@@ -252,6 +252,8 @@ def _extract_via(li: Listing) -> tuple[Optional[float], Optional[str], object, O
     bal, kind, year = _extract_passes(li)
     if bal is None:
         return None, None, None, None
+    if kind == "delinquent_tax" and str(li.source or "").endswith("sc_dew_lien_registry"):
+        kind, year = "state_tax_lien", None      # a lien on the employer, never a property-tax bill
     return bal, kind, year, ("carried" if _carried_only(li, bal) else "block")
 
 
@@ -772,6 +774,9 @@ def enrich_tax_owed(listings: Iterable[Listing], today: Optional[date] = None) -
         if isinstance(to, dict) and to.get("basis") in ("parcel_cross_ref", VERIFIED_SOURCE):
             li.raw.pop("tax_owed", None)
             old_xref.add(id(li))
+        elif (isinstance(to, dict) and to.get("kind") == "delinquent_tax"
+              and str(li.source or "").endswith("sc_dew_lien_registry")):
+            to["kind"] = "state_tax_lien"      # stamped before 2026-12-30
 
     # Pass 1 — normalize each tax lead's own amount.
     for li in listings:

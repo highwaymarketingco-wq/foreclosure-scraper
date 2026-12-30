@@ -456,6 +456,7 @@ _LISTING_TYPE_SIGNAL = {
     # property. Weighted under recorded_debt; name-only evidence (_type_evidence), so it never
     # completes a stack or makes a row record-linked for the HOT gate.
     "lien_claim": ("FINANCIAL", 10),
+    "state_lien": ("FINANCIAL", 10),   # a lien on the person, weighted as any other lien
 }
 _TAX_SALE_STANDING_ROLL_WEIGHT = 20   # a delinquent roll with no upcoming sale date = tax_lien (F10)
 #: listing types an NC Judgment Search hit becomes (court_record_ended governs their type signal)
@@ -477,7 +478,7 @@ SIGNAL_CATEGORY = {
     "hoa_sale": "FINANCIAL", "tax_sale_overage": "FINANCIAL", "court_sale": "FINANCIAL",
     "upset_bid": "FINANCIAL", "recorded_debt": "FINANCIAL", "str_permit_lapsed": "FINANCIAL",
     "deferral_rollback": "FINANCIAL", "lien": "FINANCIAL", "builder_distress": "FINANCIAL",
-    "judgment_lien": "FINANCIAL", "lien_claim": "FINANCIAL",
+    "judgment_lien": "FINANCIAL", "lien_claim": "FINANCIAL", "state_lien": "FINANCIAL",
     "auction": "SALES", "reo": "SALES", "mls_withdrawn_expired": "SALES",
     "stale_on_market": "SALES", "price_cut": "SALES", "partition": "SALES",
     "distressed": "PROPERTY", "code_enforcement": "PROPERTY", "distressed_condition": "PROPERTY",
@@ -1169,7 +1170,7 @@ def tax_prior_cycle_only(li: Listing) -> bool:
 
 RULE_PAID_VERDICT_COVERS_EQUAL_AMOUNT = True
 RULE_JUDGMENT_LABEL_NEEDS_A_RECORD = False       # held: dry run reviewed first (2026-12-23)
-_COURT_OR_LIEN_TYPES = frozenset({"foreclosure_sale", "lis_pendens", "judgment_lien", "lien_claim",
+_COURT_OR_LIEN_TYPES = frozenset({"foreclosure_sale", "lis_pendens", "judgment_lien", "lien_claim", "state_lien",
                                   "sheriff_sale", "auction", "hoa_sale", "upset_bid", "bankruptcy"})
 _COURT_OR_LIEN_BLOCKS = ("liens", "judgment_lien", "judgments", "liensnc", "court", "court_record", "nc_ecourts")
 

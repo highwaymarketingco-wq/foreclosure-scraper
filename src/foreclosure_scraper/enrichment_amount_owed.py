@@ -170,7 +170,7 @@ def enrich_amount_owed(listings: list[Listing]) -> dict[str, int]:
     return counts
 
 
-_COURT_OR_LIEN_TYPES = frozenset({"foreclosure_sale", "lis_pendens", "judgment_lien", "lien_claim",
+_COURT_OR_LIEN_TYPES = frozenset({"foreclosure_sale", "lis_pendens", "judgment_lien", "lien_claim", "state_lien",
                                   "sheriff_sale", "auction", "hoa_sale", "upset_bid", "bankruptcy"})
 
 
