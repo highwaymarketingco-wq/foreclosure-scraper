@@ -605,7 +605,10 @@ def flag_unverified_xref_phones(listings, apply: bool = False,
             # why a Soundex phone passed or failed (audit 2026-10-09, column_accuracy): the
             # column-accuracy invariant reads it to tell a re-checked fuzzy phone from an old one
             touched |= _set(b, "identity_basis", res["reason"])
-        if want_flag:
+        theirs = str(b.get("do_not_dial_reason") or "")
+        if b.get("do_not_dial") and theirs and not theirs.startswith(GATE_REASON_PREFIX):
+            pass            # a flag set by someone else (a voter_rule_ mark) keeps its own reason
+        elif want_flag:
             touched |= _set(b, "do_not_dial", True)
             touched |= _set(b, "do_not_dial_reason", GATE_REASON_PREFIX + verdict)
         elif b.get("do_not_dial") and str(b.get("do_not_dial_reason") or "").startswith(GATE_REASON_PREFIX):

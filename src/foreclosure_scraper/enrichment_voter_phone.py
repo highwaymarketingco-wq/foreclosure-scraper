@@ -225,11 +225,43 @@ def why_not_searched(li) -> str:
     return ""
 
 
+#: last word of a mailing line that stops at the street: it names no city
+_STREET_ENDS = frozenset(
+    "RD ROAD ST STREET DR DRIVE LN LANE CT COURT CIR CIRCLE AVE AV AVENUE BLVD HWY HIGHWAY PL PLACE WAY "
+    "TRL TRAIL LOOP PKWY TER TERRACE RUN RDG RIDGE CV COVE PT POINT EXT N S E W NE NW SE SW".split())
+
+
+_US_STATES = frozenset(
+    "AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC "
+    "ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY PR VI GU".split())
+
+
+def _mail_state(om: dict) -> str:
+    """The mailing block's state. `mail_state` was cut from the end of the line and is often the
+    street ending ("RD", "CT" for Court), so it counts only when it can be nothing but a state, or
+    the line carries a ZIP."""
+    if str(om.get("state") or "").strip():
+        return str(om["state"]).strip().upper()
+    s = str(om.get("mail_state") or "").strip().upper()
+    if s in _US_STATES and (s not in _STREET_ENDS or zip5(om.get("mailing"))):
+        return s
+    return ""
+
+
+def names_a_city(om: dict, text: str) -> bool:
+    if str(om.get("city") or "").strip():
+        return True
+    toks = re.findall(r"[A-Z0-9]+", text.upper())
+    while toks and toks[-1] in ("NC", "USA"):
+        toks.pop()
+    return bool(toks) and not (toks[-1] in _STREET_ENDS or toks[-1].isdigit() or len(toks[-1]) == 1)
+
+
 def mail_out_of_state(raw: dict) -> bool:
     """The owner's tax mail goes to another state: they are not the person living at the property."""
     from .call_ready import mailing_text
     om, text = mailing_of(raw), mailing_text(raw).upper()
-    state = str(om.get("state") or "").strip().upper()
+    state = _mail_state(om)
     if state:
         return state not in ("NC", "NORTH CAROLINA")
     z = str(om.get("zip") or "")[:5] or zip5(text)
@@ -250,10 +282,12 @@ def places(li) -> list:
     from .call_ready import mailing_text
     text = mailing_text(raw)
     om = mailing_of(raw)
-    state = str(om.get("state") or "").strip().upper()
-    if text and state in ("", "NC") and (k := street_key(str(om.get("street") or text))):
+    state = _mail_state(om)
+    if text and state in ("", "NC", "NORTH CAROLINA") and (k := street_key(str(om.get("street") or text))):
         z = str(om.get("zip") or "")[:5] or zip5(text)
-        out.append(("mailing", k, "", z, words(text)))
+        # a line with no ZIP and no city is read as in the row's own county
+        county = "" if z or names_a_city(om, text) else str(li.county or "").strip().upper()
+        out.append(("mailing", k, county, z, words(text)))
     return out
 
 
@@ -273,6 +307,8 @@ def lives_there(voter: dict, place: tuple) -> bool:
             return False
         # one county can hold the same street in two towns
         return same_zip or same_city or not (z and voter["zip"])
+    if county:                          # a bare street line
+        return voter["county"] == county
     # a mailing address names no county: the ZIP, or failing that the city, has to agree
     return same_zip if (z and voter["zip"]) else same_city
 
@@ -292,8 +328,15 @@ def same_person(owner: str, voter: dict) -> bool:
     mine = SUFFIXES & set(toks)
     if mine and voter["suffix"] and voter["suffix"] not in mine:
         return False
-    if not voter["middle"]:
+    mids = re.findall(r"[A-Z]+", voter["middle"].replace("'", ""))
+    if not mids:
         return True
+
+    def agrees(t: str) -> bool:
+        # the file may hold only an initial, or two middle names
+        return (t in mids or t == "".join(mids)
+                or any(len(t) == 1 and m.startswith(t) or len(m) == 1 and t.startswith(m) for m in mids))
+
     last, first = voter["name"].split(",", 1)
     known = SUFFIXES | set(last.split()) | set(first.split()) | {"ETAL", "ET", "AL", "LIFE"}
     for part in re.split(r"[;&/]|\bAND\b", text):
@@ -301,7 +344,7 @@ def same_person(owner: str, voter: dict) -> bool:
         if first not in words_:
             continue
         extra = [t for t in words_ if t not in known]
-        if extra and not any(t == voter["middle"] or (len(t) == 1 and t == voter["middle"][0]) for t in extra):
+        if extra and not any(agrees(t) for t in extra):
             return False
     return True
 
@@ -337,8 +380,14 @@ def build_index(voter_dir: Path, wanted: set, phones: set | None = None, holders
     return idx
 
 
-def identify(li, idx: dict) -> tuple[dict | None, str, str]:
-    """(the one voter who is this owner, where matched, "") or (None, "", why not)."""
+def people_named(owner) -> int:
+    parts = re.split(r"[;&/]|\bAND\b", str(owner or "").upper())
+    return sum(1 for p in parts if any(len(t) > 1 for t in re.findall(r"[A-Z]+", p)))
+
+
+def candidates(li, idx: dict) -> tuple[list, str]:
+    """([(voter, where matched)], "") or ([], why not). One voter, or, where the owner field names
+    two or more people, one voter for each differently named owner, in the field's order."""
     found: dict = {}
     for place in places(li):
         for last, first in names(li.owner_name):
@@ -346,13 +395,22 @@ def identify(li, idx: dict) -> tuple[dict | None, str, str]:
                 if lives_there(v, place) and same_person(li.owner_name, v):
                     found.setdefault(v["ncid"], (v, place[0]))
     if not found:
-        return None, "", "no voter of that name at the address"
-    if len(found) > 1:
-        return None, "", "more than one voter of that name"
-    v, kind = next(iter(found.values()))
-    if younger_generation(li.owner_name, v):
-        return None, "", "the voter is a younger namesake (JR, II, III)"
-    return v, kind, ""
+        return [], "no voter of that name at the address"
+    hits = list(found.values())
+    if len(hits) > 1 and (people_named(li.owner_name) < 2 or len({v["name"] for v, _k in hits}) < len(hits)):
+        return [], "more than one voter of that name"
+    hits = [(v, k) for v, k in hits if not younger_generation(li.owner_name, v)]
+    if not hits:
+        return [], "the voter is a younger namesake (JR, II, III)"
+    owner = str(li.owner_name or "").upper()
+    hits.sort(key=lambda h: owner.find(h[0]["name"].split(",", 1)[1]))
+    return hits, ""
+
+
+def identify(li, idx: dict) -> tuple[dict | None, str, str]:
+    """(the voter who is this owner, where matched, "") or (None, "", why not)."""
+    hits, why = candidates(li, idx)
+    return (*hits[0], "") if hits else (None, "", why)
 
 
 def wanted_keys(rows) -> set:
@@ -360,11 +418,12 @@ def wanted_keys(rows) -> set:
 
 
 def choose(li, idx: dict) -> tuple[dict | None, str, str]:
-    """identify(), and the voter has to list a phone."""
-    v, kind, why = identify(li, idx)
-    if v is not None and not v["phone"]:
-        return None, "", "voter lists no phone"
-    return v, kind, why
+    """candidates(), and the voter has to list a phone."""
+    hits, why = candidates(li, idx)
+    for v, kind in hits:
+        if v["phone"]:
+            return v, kind, ""
+    return None, "", "voter lists no phone" if hits else why
 
 
 def phone_block(v: dict, kind: str) -> dict:

@@ -48,13 +48,15 @@ def verdict(li, number: str, idx: dict, holders: dict, blocked: set) -> str:
     why = V.why_not_searched(li)
     if why:
         return WHY[why]
-    v, _kind, why = V.identify(li, idx)
+    hits, why = V.candidates(li, idx)
     held = holders.get(number) or []
-    if v is not None:
-        if v["phone"] == number or not held or any(h["ncid"] == v["ncid"] for h in held):
+    if hits:
+        mine = [v for v, _kind in hits]
+        if not held or any(v["phone"] == number for v in mine) \
+                or {v["ncid"] for v in mine} & {h["ncid"] for h in held}:
             return ""
         # a household shares a number: its holder lives where the owner does
-        if any(h["street"] == v["street"] and h["zip"] == v["zip"] for h in held):
+        if any(h["street"] == v["street"] and h["zip"] == v["zip"] for h in held for v in mine):
             return ""
         return "another_voters_number"
     if why in WHY:
