@@ -26,7 +26,7 @@ def _idx(*voters):
 
 def test_name_and_street_in_the_same_county_match():
     v, kind, why = P.choose(_li(), _idx(_voter()))
-    assert (kind, why) == ("property", "") and P.owner_phone(v, kind)["match"] == "name+address"
+    assert (kind, why) == ("property", "") and P.phone_block(v, kind)["match"] == "name+address"
 
 
 def test_the_same_street_in_another_county_or_town_is_not_the_owner():

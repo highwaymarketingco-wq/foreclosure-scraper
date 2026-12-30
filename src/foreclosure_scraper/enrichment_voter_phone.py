@@ -4,10 +4,12 @@ NCSBE publishes the full voter file as a free bulk download; the `full_phone_num
 is ~69% populated (live-verified Buncombe 2026-06-29). For NC owner-OCCUPANTS we match the
 foreclosure owner (name AND property address) to an ACTIVE voter record -> phone.
 
-CONSERVATIVE BY DESIGN: both the name and the street (house number + street token) must match,
-so a hit means the same person at the same address — near-zero false positives. Absentee owners
-(owner mailing address != property) won't match here; their phone isn't in this file, and that's
-fine (they're the direct-mail / business-phone lane).
+CONSERVATIVE BY DESIGN (2026-12-30): a living person; full surname and first name; the voter
+lives at the property's house number and street in the same county (ZIP or city agreeing where
+both state one) or at the owner's mailing address; the tax mail is not out of state; no
+conflicting middle name or suffix, no younger namesake; exactly one such voter; the number is not
+blocked. Before this, name plus street matched anywhere in the state. Absentee owners won't match;
+they're the direct-mail lane.
 
 COMPLIANCE: every number is tagged source=ncsbe_voter + needs_dnc_scrub=True and is NEVER
 call-ready until scrubbed against the National DNC Registry (re-scrub >=31 days), dialed
@@ -33,16 +35,14 @@ from __future__ import annotations
 
 import csv
 import re
+from collections import defaultdict
 from pathlib import Path
 
+from .mailing_shape import mailing_of
+from .name_normalize import classify_entity_type
 from .situs_match import street_key
 
 _DATA = Path(__file__).resolve().parent.parent.parent / "data" / "ncvoter"
-_INDEX: dict | None = None
-_NAME_COUNTY: dict | None = None
-_FUZZY_INDEX: dict | None = None          # (soundex(last), first3(first)) -> phone
-_FUZZY_NAME_INDEX: dict | None = None     # (soundex(last), first3(first)) -> phone (name-unique)
-_NAME_COUNTY_FUZZY: dict | None = None    # (county, soundex(last), first3(first)) -> phone (unique in county)
 
 # Common nicknames -> canonical first name. Used so "Bob Smith" in the deed
 # matches "Robert Smith" in the voter file.
@@ -196,70 +196,251 @@ def _name_candidates(owner: str):
         yield (toks[-1], toks[0])    # FIRST [MIDDLE] LAST
 
 
-def _set_phone(li, ph, match, voter_name=None):
-    if not isinstance(li.raw, dict):
-        li.raw = {}
-    payload = {
-        "phone": f"({ph[0:3]}) {ph[3:6]}-{ph[6:]}",
-        "source": "ncsbe_voter", "line_type": "unknown",
-        "needs_dnc_scrub": True, "match": match,
-    }
-    if voter_name:
-        # "LAST,FIRST" of the voter this phone was matched to -- WHO it was matched
-        # against, not just that a match happened. Added 2026-10-03: without this, a
-        # later ownership change can never be told apart from a still-good match (see
-        # enrichment_sc_phone.DIRECT_SOURCES' comment for the live-confirmed example:
-        # Buncombe parcel 9648-62-3059-C0401 still carries voter BAKER,BETTY's phone
-        # under owner_name "MAXWELL, RONALD"). Consumed by
-        # enrichment_sc_phone._voter_name() to re-verify this match is still live.
-        payload["matched_name"] = voter_name
-    li.raw["owner_phone"] = payload
+SUFFIXES = frozenset({"JR", "SR", "II", "III", "IV", "V"})
+YOUNGER = SUFFIXES - {"SR"}
+_ZIP = re.compile(r"\b(\d{5})(?:-\d{4})?\s*$")
+#: do_not_dial_reason prefixes that mean "matched to the wrong person", per row
+VOTER_RULE_REASON = "voter_rule_"
+IDENTITY_REASONS = (VOTER_RULE_REASON, "sc_xref_identity_")
+
+
+def zip5(text) -> str:
+    m = _ZIP.search(str(text or "").strip())
+    return m.group(1) if m else ""
+
+
+def words(text) -> str:
+    return " " + " ".join(re.findall(r"[A-Z0-9]+", str(text or "").upper())) + " "
+
+
+def why_not_searched(li) -> str:
+    from .enrichment_sc_phone import decedent_row   # lazy: circular at import time
+    kind = classify_entity_type(li.owner_name)
+    if kind == "unknown":
+        return "no owner name"
+    if kind == "estate" or decedent_row(li):
+        return "owner deceased or estate"
+    if kind != "individual":
+        return "owner is not a person"
+    return ""
+
+
+def mail_out_of_state(raw: dict) -> bool:
+    """The owner's tax mail goes to another state: they are not the person living at the property."""
+    from .call_ready import mailing_text
+    om, text = mailing_of(raw), mailing_text(raw).upper()
+    state = str(om.get("state") or "").strip().upper()
+    if state:
+        return state not in ("NC", "NORTH CAROLINA")
+    z = str(om.get("zip") or "")[:5] or zip5(text)
+    if z:
+        return z[:2] not in ("27", "28")
+    m = re.search(r",\s*([A-Z]{2})\s*$", text)
+    return bool(m) and m.group(1) != "NC"
+
+
+def places(li) -> list:
+    """[(kind, street key, county or "", zip, city text)] where the owner could be registered."""
+    out = []
+    raw = li.raw if isinstance(li.raw, dict) else {}
+    if li.street_address and (k := street_key(li.street_address)) and not mail_out_of_state(raw):
+        out.append(("property", k, str(li.county or "").strip().upper(),
+                    str(li.zip_code or "")[:5] or zip5(li.street_address),
+                    words(f"{li.city or ''} {li.street_address}")))
+    from .call_ready import mailing_text
+    text = mailing_text(raw)
+    om = mailing_of(raw)
+    state = str(om.get("state") or "").strip().upper()
+    if text and state in ("", "NC") and (k := street_key(str(om.get("street") or text))):
+        z = str(om.get("zip") or "")[:5] or zip5(text)
+        out.append(("mailing", k, "", z, words(text)))
+    return out
+
+
+def names(owner: str) -> set:
+    out = set()
+    for part in re.split(r"[;&/]|\bAND\b", str(owner or "").upper()):
+        out.update((a, b) for a, b in _name_candidates(part) if len(a) > 1 and len(b) > 1)
+    return out
+
+
+def lives_there(voter: dict, place: tuple) -> bool:
+    kind, _key, county, z, city_text = place
+    same_zip = bool(z and voter["zip"]) and z == voter["zip"]
+    same_city = bool(voter["city"].strip()) and voter["city"] in city_text
+    if kind == "property":
+        if voter["county"] != county:
+            return False
+        # one county can hold the same street in two towns
+        return same_zip or same_city or not (z and voter["zip"])
+    # a mailing address names no county: the ZIP, or failing that the city, has to agree
+    return same_zip if (z and voter["zip"]) else same_city
+
+
+def younger_generation(owner: str, voter: dict) -> bool:
+    """A JR or a III the owner name does not carry. Checked after the one-voter rule, so a father
+    and son at one address stay ambiguous."""
+    mine = SUFFIXES & set(re.findall(r"[A-Z]+", str(owner or "").upper()))
+    return not mine and voter["suffix"] in YOUNGER
+
+
+def same_person(owner: str, voter: dict) -> bool:
+    """No conflicting suffix, and no middle name or initial that is not the voter's. The middle is
+    read from the part of the owner name that carries the voter's first name."""
+    text = str(owner or "").upper().replace("'", "")
+    toks = re.findall(r"[A-Z]+", text)
+    mine = SUFFIXES & set(toks)
+    if mine and voter["suffix"] and voter["suffix"] not in mine:
+        return False
+    if not voter["middle"]:
+        return True
+    last, first = voter["name"].split(",", 1)
+    known = SUFFIXES | set(last.split()) | set(first.split()) | {"ETAL", "ET", "AL", "LIFE"}
+    for part in re.split(r"[;&/]|\bAND\b", text):
+        words_ = re.findall(r"[A-Z]+", part)
+        if first not in words_:
+            continue
+        extra = [t for t in words_ if t not in known]
+        if extra and not any(t == voter["middle"] or (len(t) == 1 and t == voter["middle"][0]) for t in extra):
+            return False
+    return True
+
+
+def build_index(voter_dir: Path, wanted: set, phones: set | None = None, holders: dict | None = None) -> dict:
+    """{(last, first, house, street): [voter]} for the wanted keys only, voters without a phone
+    included so two people of one name at one address are seen. With `phones`, every voter holding
+    one of those numbers is also put in holders[number]."""
+    idx: dict = defaultdict(list)
+    for f in sorted(voter_dir.glob("ncvoter*.txt")):
+        with open(f, encoding="latin-1") as fh:
+            r = csv.reader(fh, delimiter="\t")
+            next(r)
+            for row in r:
+                if len(row) < 25 or row[8].strip() != "A" or row[24].strip().upper() == "Y":
+                    continue
+                last, first = row[4].strip().upper(), row[5].strip().upper()
+                phone = re.sub(r"\D", "", row[23] or "")
+                held = phones is not None and phone in phones
+                k = street_key(row[12])
+                wants = bool(k) and (last, first, *k) in wanted
+                if not (wants or held):
+                    continue
+                voter = {
+                    "ncid": row[3], "county": row[1].strip().upper(), "city": words(row[13]),
+                    "zip": row[15].strip()[:5], "middle": row[6].strip().upper(),
+                    "suffix": row[7].strip().upper().strip("."),
+                    "phone": phone if _valid_nanp(phone) else "", "name": f"{last},{first}", "street": k}
+                if wants:
+                    idx[(last, first, *k)].append(voter)
+                if held:
+                    holders.setdefault(phone, []).append(voter)
+    return idx
+
+
+def identify(li, idx: dict) -> tuple[dict | None, str, str]:
+    """(the one voter who is this owner, where matched, "") or (None, "", why not)."""
+    found: dict = {}
+    for place in places(li):
+        for last, first in names(li.owner_name):
+            for v in idx.get((last, first, *place[1]), ()):
+                if lives_there(v, place) and same_person(li.owner_name, v):
+                    found.setdefault(v["ncid"], (v, place[0]))
+    if not found:
+        return None, "", "no voter of that name at the address"
+    if len(found) > 1:
+        return None, "", "more than one voter of that name"
+    v, kind = next(iter(found.values()))
+    if younger_generation(li.owner_name, v):
+        return None, "", "the voter is a younger namesake (JR, II, III)"
+    return v, kind, ""
+
+
+def wanted_keys(rows) -> set:
+    return {(last, first, *p[1]) for li in rows for p in places(li) for last, first in names(li.owner_name)}
+
+
+def choose(li, idx: dict) -> tuple[dict | None, str, str]:
+    """identify(), and the voter has to list a phone."""
+    v, kind, why = identify(li, idx)
+    if v is not None and not v["phone"]:
+        return None, "", "voter lists no phone"
+    return v, kind, why
+
+
+def phone_block(v: dict, kind: str) -> dict:
+    p = v["phone"]
+    return {"phone": f"({p[:3]}) {p[3:6]}-{p[6:]}", "source": "ncsbe_voter", "line_type": "unknown",
+            "needs_dnc_scrub": True, "match": "name+address", "matched_on": kind, "matched_name": v["name"]}
+
+
+def blocked_numbers(raw: dict) -> set:
+    from .call_ready import DNC_BLOCKED   # lazy: circular at import time
+    out = set()
+    for e in raw.get("dnc_scrub") or [] if isinstance(raw.get("dnc_scrub"), list) else []:
+        if not isinstance(e, dict):
+            continue
+        # the scrub echoes a row's identity flag as "do_not_dial": that is about the row's person
+        if (e.get("dnc_status") == "do_not_dial" and e.get("internal_dnc") is not True
+                and str(e.get("block_reason") or "").startswith(IDENTITY_REASONS)):
+            continue
+        if e.get("dnc_status") in DNC_BLOCKED or e.get("internal_dnc") is True:
+            out.add(re.sub(r"\D", "", str(e.get("phone") or ""))[-10:])
+    op = raw.get("owner_phone")
+    if (isinstance(op, dict) and op.get("do_not_dial")
+            and not str(op.get("do_not_dial_reason") or "").startswith(IDENTITY_REASONS)):
+        out.add(re.sub(r"\D", "", str(op.get("phone") or ""))[-10:])
+    return out - {""}
+
+
+def internal_dnc(path: Path | None = None) -> set:
+    p = path or _DATA.parent / "internal_dnc.csv"
+    if not p.exists():
+        return set()
+    return {d[-10:] for row in csv.reader(open(p)) for c in row if len(d := re.sub(r"\D", "", c)) >= 10}
 
 
 def enrich_voter_phone(listings) -> dict:
-    global _INDEX, _NAME_COUNTY, _FUZZY_INDEX, _NAME_COUNTY_FUZZY
-    if _INDEX is None:
-        _INDEX, _NAME_COUNTY, _FUZZY_INDEX, _NAME_COUNTY_FUZZY = _build_index()
-    stats = {"index_size": len(_INDEX), "nc_targets": 0,
-             "matched_addr": 0, "skipped_decedent": 0}
+    """Attach a voter's number to NC rows with no phone, under the rules above (identify), then
+    run every stored voter phone through the identity gate."""
+    listings = list(listings)
+    stats = {"nc_targets": 0, "matched_addr": 0, "skipped_decedent": 0, "blocked_number": 0}
     written: list = []   # matched THIS run -- needs its first identity verdict
-    earlier: list = []   # matched an EARLIER run (carries matched_name) -- re-verified every run,
-                         # same "phones already stored are re-checked on every run" policy
-                         # enrichment_sc_voter_xref.py already uses for the cross-state lane,
-                         # because owner_name can be promoted/refreshed by a LATER enrichment
-                         # step (e.g. owner_freshness.py's GIS refresh) after this one ran.
+    earlier: list = []   # matched an EARLIER run -- re-verified every run (owner_name can be
+                         # refreshed by a later enrichment step)
+    targets: list = []
+    blocked = internal_dnc()
     for li in listings:
+        raw = li.raw if isinstance(li.raw, dict) else {}
+        blocked |= blocked_numbers(raw)
         if li.state != "NC" or not li.owner_name:
             continue
-        raw = li.raw if isinstance(li.raw, dict) else {}
-        if raw.get("owner_phone"):
-            # Skip if already has a phone from any source -- never clobbers an existing
-            # match. A prior run's OWN match (source ncsbe_voter + matched_name) is still
-            # eligible for a fresh identity re-check below even though no NEW match is
-            # attempted here; a legacy block with no matched_name, or any other source,
-            # is left exactly alone.
-            op = raw.get("owner_phone")
+        op = raw.get("owner_phone")
+        if op:
+            # never clobbers an existing phone, from any source
             if isinstance(op, dict) and op.get("source") == "ncsbe_voter":
-                earlier.append(li)           # every stored voter phone is re-checked each run
+                earlier.append(li)
             continue
-        from .enrichment_sc_phone import decedent_row   # lazy: circular at import time
-        if decedent_row(li):
-            stats["skipped_decedent"] += 1              # never a voter's phone on a decedent row
+        why = why_not_searched(li)
+        if why:
+            stats["skipped_decedent"] += why == "owner deceased or estate"
             continue
-        stats["nc_targets"] += 1
-        # NAME PLUS STREET ONLY (2026-12-29): the property address, or the owner's mailing street.
-        # The county-unique and Soundex tiers are gone: "unique" counted only voters who list a
-        # phone, so a common name looked unique, and a Soundex hit is another surname.
-        om = raw.get("owner_mailing") if isinstance(raw.get("owner_mailing"), dict) else {}
-        keys = [k for k in (_street_key(li.street_address) if li.street_address else None,
-                            _street_key(str(om.get("mailing"))) if om.get("mailing") else None) if k]
-        hit = next(((last, first, ph) for k in keys for last, first in _name_candidates(li.owner_name)
-                    if (ph := _INDEX.get((last, first, k[0], k[1])))), None)
-        if hit:
-            last, first, ph = hit
-            _set_phone(li, ph, "name+address", voter_name=f"{last},{first}")
-            stats["matched_addr"] += 1
-            written.append(li)
+        targets.append(li)
+
+    stats["nc_targets"] = len(targets)
+    idx = build_index(_DATA, wanted_keys(targets)) if targets else {}
+    stats["index_size"] = len(idx)
+    for li in targets:
+        v, kind, _why = choose(li, idx)
+        if v is None:
+            continue
+        if v["phone"] in blocked:
+            stats["blocked_number"] += 1
+            continue
+        if not isinstance(li.raw, dict):
+            li.raw = {}
+        li.raw["owner_phone"] = phone_block(v, kind)
+        stats["matched_addr"] += 1
+        written.append(li)
 
     stats["matched"] = stats["matched_addr"]
 
