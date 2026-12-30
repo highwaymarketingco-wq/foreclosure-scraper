@@ -57,3 +57,24 @@ def test_a_different_full_middle_name_is_someone_else():
     assert P.choose(_li("TESTER ADA ROSE"), idx)[0] is None
     assert P.choose(_li("TESTER ADA QUINN"), idx)[0] is not None
     assert P.choose(_li("TESTER ADA & TESTER BOB"), idx)[0] is not None
+
+
+def test_a_younger_generation_is_not_an_owner_without_the_suffix():
+    assert P.choose(_li(), _idx(_voter(suffix="JR")))[0] is None
+    assert P.choose(_li("TESTER ADA Q JR"), _idx(_voter(suffix="JR")))[0] is not None
+
+
+def test_tax_mail_out_of_state_stops_the_property_match():
+    for mail in ({"mailing": "9 ELSE ST OTHERTOWN VA 24000"}, {"mailing": "9 ELSE ST", "state": "GA"}):
+        assert P.choose(_li(raw={"owner_mailing": mail}), _idx(_voter()))[0] is None
+    assert P.choose(_li(raw={"owner_mailing": {"mailing": "9 ELSE ST OTHERTOWN NC 27000"}}), _idx(_voter()))[0]
+
+
+def test_the_search_mark_is_never_published():
+    from foreclosure_scraper.publish_internal import scrub_raw
+    assert "phone_search" not in scrub_raw({"phone_search": {"result": "no free match"}}, internal=True)[0]
+
+
+def test_a_father_and_son_stay_ambiguous():
+    idx = _idx(_voter(), _voter(ncid="A2", suffix="JR"))
+    assert P.choose(_li(), idx)[2] == "more than one voter of that name"

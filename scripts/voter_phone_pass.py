@@ -44,6 +44,7 @@ from foreclosure_scraper.web_artifact import board_lock, patch_rows_by_id  # noq
 UNDO_DIR = REPO / "data" / "undo"
 MARK = "phone_search"
 SUFFIXES = frozenset({"JR", "SR", "II", "III", "IV", "V"})
+YOUNGER = SUFFIXES - {"SR"}
 _ZIP = re.compile(r"\b(\d{5})(?:-\d{4})?\s*$")
 
 
@@ -67,14 +68,27 @@ def why_not_searched(li: Listing) -> str:
     return ""
 
 
+def mail_out_of_state(raw: dict) -> bool:
+    """The owner's tax mail goes to another state: they are not the person living at the property."""
+    om, text = mailing_of(raw), mailing_text(raw).upper()
+    state = str(om.get("state") or "").strip().upper()
+    if state:
+        return state not in ("NC", "NORTH CAROLINA")
+    z = str(om.get("zip") or "")[:5] or zip5(text)
+    if z:
+        return z[:2] not in ("27", "28")
+    m = re.search(r",\s*([A-Z]{2})\s*$", text)
+    return bool(m) and m.group(1) != "NC"
+
+
 def places(li: Listing) -> list:
     """[(kind, street key, county or "", zip, city text)] where the owner could be registered."""
     out = []
-    if li.street_address and (k := street_key(li.street_address)):
+    raw = li.raw if isinstance(li.raw, dict) else {}
+    if li.street_address and (k := street_key(li.street_address)) and not mail_out_of_state(raw):
         out.append(("property", k, str(li.county or "").strip().upper(),
                     str(li.zip_code or "")[:5] or zip5(li.street_address),
                     words(f"{li.city or ''} {li.street_address}")))
-    raw = li.raw if isinstance(li.raw, dict) else {}
     text = mailing_text(raw)
     om = mailing_of(raw)
     state = str(om.get("state") or "").strip().upper()
@@ -102,6 +116,13 @@ def lives_there(voter: dict, place: tuple) -> bool:
         return same_zip or same_city or not (z and voter["zip"])
     # a mailing address names no county: the ZIP, or failing that the city, has to agree
     return same_zip if (z and voter["zip"]) else same_city
+
+
+def younger_generation(owner: str, voter: dict) -> bool:
+    """A JR or a III the owner name does not carry. Checked after the one-voter rule, so a father
+    and son at one address stay ambiguous."""
+    mine = SUFFIXES & set(re.findall(r"[A-Z]+", str(owner or "").upper()))
+    return not mine and voter["suffix"] in YOUNGER
 
 
 def same_person(owner: str, voter: dict) -> bool:
@@ -163,6 +184,8 @@ def choose(li: Listing, idx: dict) -> tuple[dict | None, str, str]:
     if len(found) > 1:
         return None, "", "more than one voter of that name"
     v, kind = next(iter(found.values()))
+    if younger_generation(li.owner_name, v):
+        return None, "", "the voter is a younger namesake (JR, II, III)"
     if not v["phone"]:
         return None, "", "voter lists no phone"
     return v, kind, ""
@@ -257,7 +280,8 @@ def main(argv=None) -> int:
         if lid in skip:
             continue
         if not places(li):
-            skip[lid] = "no house number and street to match"
+            skip[lid] = ("tax mail goes out of state" if mail_out_of_state(li.raw or {})
+                         else "no house number and street to match")
             continue
         v, kind, why = choose(li, idx)
         if v is None:
