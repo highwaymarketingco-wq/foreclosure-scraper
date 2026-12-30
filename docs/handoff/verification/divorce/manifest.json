@@ -8,12 +8,12 @@
   "unconfirmed": 0,
   "wall": 16897
  },
- "generated_at": "2026-12-30T00:20:50Z",
+ "generated_at": "2026-12-30T00:34:08Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-30T00:20:49Z",
+  "at": "2026-12-30T00:34:08Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
@@ -22,14 +22,16 @@
   "requests": {
    "errors": {},
    "requests": {
-    "gis.buncombecounty.org": 4,
+    "gis.buncombecounty.org": 16,
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
-    "laurenscountygis.org": 4
+    "laurenscountygis.org": 4,
+    "registerofdeeds.buncombenc.gov": 93,
+    "roster:lexingtonsheriffsc.policetocitizen.com": 1
    }
   },
   "result": {},
-  "seconds": 51,
+  "seconds": 257,
   "selection": {},
   "source": null,
   "tier": null
