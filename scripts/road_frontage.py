@@ -7,6 +7,7 @@ scripts/apply_land_labels.py, which folds them into raw.road_access and the land
 
   scripts/road_frontage.py --count          # targets only, no request
   scripts/road_frontage.py --limit 200      # first 200 targets
+  scripts/road_frontage.py --every-hot-warm # every NC HOT/WARM parcel, not only land
 """
 from __future__ import annotations
 
@@ -60,7 +61,7 @@ class Source:
         return body
 
 
-def targets(db: Path, done: set) -> dict[str, list[str]]:
+def targets(db: Path, done: set, every: bool = False) -> dict[str, list[str]]:
     con = sqlite3.connect(f"file:{db}?mode=ro", uri=True, timeout=60)
     out: dict[str, set] = defaultdict(set)
     for (doc,) in con.execute("select doc from listings where state='NC'"):
@@ -71,7 +72,7 @@ def targets(db: Path, done: set) -> dict[str, list[str]]:
             continue
         land = rec.get("property_kind") == "land" or bool(raw.get("vacant_lot"))
         flagged = bool((raw.get("landlocked") or {}).get("candidate"))
-        if flagged or (land and L.hot_warm(raw)):
+        if flagged or ((every or land) and L.hot_warm(raw)):
             out[county].add(pid)
     return {k: sorted(v) for k, v in sorted(out.items())}
 
@@ -175,12 +176,14 @@ def main() -> int:
     ap.add_argument("--out", default=str(ROOT / "data" / "road_frontage.jsonl"))
     ap.add_argument("--limit", type=int)
     ap.add_argument("--count", action="store_true")
+    ap.add_argument("--every-hot-warm", action="store_true",
+                    help="improved parcels too, not only land")
     a = ap.parse_args()
     path = Path(a.out)
     done = set()
     if path.is_file():
         done = {(e["county"], e["parcel_id"]) for e in map(json.loads, open(path))}
-    todo = targets(Path(a.db), done)
+    todo = targets(Path(a.db), done, a.every_hot_warm)
     if a.limit:
         left = a.limit
         for k in list(todo):

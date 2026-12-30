@@ -93,7 +93,43 @@ def _block(raw: dict, path: str) -> dict:
     return _d(cur)
 
 
-def value_split(rec: dict, cache: dict | None = None) -> dict | None:
+HOUSE_KINDS = {"single_family", "mobile", "multi_family", "condo", "townhouse"}
+#: a split further than this from the county's own total is not a split of that total
+TOTAL_TOLERANCE = 0.25
+
+
+def has_building(rec: dict, cache: dict | None = None) -> bool:
+    """The row is typed as a house, or some county record gives it a year built."""
+    raw = _d(rec.get("raw"))
+    years = [rec.get("year_built"), _d(cache).get("year_built")]
+    years += [_d(raw.get(k)).get("year_built") for k in ("gis", "cama", "assessor_card")]
+    return rec.get("property_kind") in HOUSE_KINDS or any((_num(y) or 0) > 1700 for y in years)
+
+
+def sound_split(split: dict | None, rec: dict, cache: dict | None = None,
+                totals: tuple = ()) -> dict | None:
+    """The split as it may be stored, or None. A building value of 0 on a property with a building is
+    unknown, not 0. A split more than 25% away from any county total (the parcel layer's, else the
+    row's market value) is left unset."""
+    if not split:
+        return None
+    out = dict(split)
+    if out.get("building_value") == 0 and has_building(rec, cache):
+        out["building_value"] = None
+    land, bldg = out.get("land_value"), out.get("building_value")
+    if not land and not bldg:
+        return None
+    county = [t for t in (_num(x) for x in (*totals, _d(cache).get("market_value"))) if t]
+    for total in county or [t for t in (_num(rec.get("market_value")),) if t]:
+        if land is not None and bldg is not None:
+            if abs(land + bldg - total) > TOTAL_TOLERANCE * total:
+                return None
+        elif (land if land is not None else bldg) > (1 + TOTAL_TOLERANCE) * total:
+            return None
+    return out
+
+
+def value_split(rec: dict, cache: dict | None = None, totals: tuple = ()) -> dict | None:
     """{"land_value", "building_value", "basis", "source"} or None. A missing half stays None.
     `cache` is a parcel-cache row carrying land_value and/or improvement_value."""
     raw = _d(rec.get("raw"))
@@ -111,7 +147,7 @@ def value_split(rec: dict, cache: dict | None = None) -> dict | None:
         out = {"land_value": land, "building_value": bldg, "basis": basis,
                "source": path or "county_record_on_row"}
         if land is not None and bldg is not None:
-            return out
+            return sound_split(out, rec, cache, totals)
         best = best or out
     if cache:
         land = _num(cache.get("land_value"))
@@ -125,8 +161,8 @@ def value_split(rec: dict, cache: dict | None = None) -> dict | None:
             out = {"land_value": land, "building_value": bldg, "basis": "county parcel layer",
                    "source": "parcel_cache"}
             if best is None or (land is not None and bldg is not None):
-                return out
-    return best
+                return sound_split(out, rec, cache, totals)
+    return sound_split(best, rec, cache, totals)
 
 
 # --- R14 ----------------------------------------------------------------------------------------

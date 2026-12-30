@@ -40,9 +40,11 @@ import enrich_landed as el  # noqa: E402
 import resolve_parcel_from_address as rp  # noqa: E402
 from _dq_common import county_in_state, norm_county  # noqa: E402
 from fill_address_from_parcel import has_house_number, street_words  # noqa: E402
-from foreclosure_scraper import board_db, parcel_cache as pc  # noqa: E402
+from foreclosure_scraper import board_db, geo_fit, parcel_cache as pc  # noqa: E402
 from foreclosure_scraper.enrichment_last_sale import enrich_last_sale  # noqa: E402
+from foreclosure_scraper.land_labels import has_building, value_split  # noqa: E402
 from foreclosure_scraper.models import Listing  # noqa: E402
+from foreclosure_scraper.situs_match import same_street_address  # noqa: E402
 
 KEY = "location_fill"
 CENSUS_URL = "https://geocoding.geo.census.gov/geocoder/geographies/addressbatch"
@@ -51,6 +53,8 @@ ZIP_PREFIX = {"NC": ("27", "28"), "SC": ("29",)}
 STATE_FIPS = {"NC": "37", "SC": "45"}
 THIS_YEAR = datetime.now(timezone.utc).year
 NEAR_DEG = 0.015          # about 1.5 km: a geocode must agree with a usable point on the row
+#: sale dates a county writes on parcels with no sale on record (too few on our rows to trip the share test)
+FILLER_SALE_DATES = {("NC", "Mecklenburg", "1975-01-01")}
 
 
 # ------------------------------------------------------------------------------------ helpers
@@ -113,11 +117,127 @@ def one(values):
     return s.pop() if len(s) == 1 else None
 
 
+def read_points(path) -> dict:
+    """{(state, county, norm id): (answer, source)} from fetch_parcel_points.py."""
+    out = {}
+    if path and Path(path).is_file():
+        for line in open(path):
+            e = json.loads(line)
+            if e.get("answer"):
+                out[(e["state"], e["county"], e["id"])] = (e["answer"], e["source"])
+    drop_default_dates(out)
+    return out
+
+
+def drop_default_dates(points: dict) -> None:
+    """A sale date that a large share of one county's parcels carry is the county's filler, not a sale."""
+    total, seen = Counter(), Counter()
+    for (state, county, _), (ans, _source) in points.items():
+        total[(state, county)] += 1
+        seen[(state, county, (ans.get("attrs") or {}).get("saledate"))] += 1
+    for (state, county, _), (ans, _source) in points.items():
+        d = (ans.get("attrs") or {}).get("saledate")
+        if d and seen[(state, county, d)] >= 20 and seen[(state, county, d)] > 0.1 * total[(state, county)]:
+            del ans["attrs"]["saledate"]
+
+
+def postal_pairs(cache_files) -> set:
+    """{(CITY, zip)} and {(state, county FIPS, CITY)} from addresses the Census geocoder matched."""
+    out: set = set()
+    for path in cache_files:
+        if not Path(path).is_file():
+            continue
+        for line in open(path):
+            a = json.loads(line).get("a")
+            parts = [p.strip() for p in a[0].split(",")] if a else []
+            if len(parts) >= 4:
+                city = parts[-3].upper()
+                out.add((city, parts[-1][:5]))
+                out.add((a[4], a[5], city))
+    return out
+
+
+def fitting_situs(r: dict, city: str | None, zp: str | None, fit, pairs: set, fips: dict,
+                  need_point: bool) -> tuple[str | None, str | None]:
+    """(city, zip) from a parcel layer or county file, each kept only when it fits where the row is:
+    the ZIP must be the ZIP area at the point, the city one the Census geocoder knows for that ZIP or
+    county. With no point, a county file's value stands and a layer's does not (`need_point`)."""
+    lat, lon = r["latitude"], r["longitude"]
+    if lat is None or fit.in_county(r["state"], r["county"], lat, lon) is False:
+        lat, lon = r["fills"].get("latitude"), r["fills"].get("longitude")
+    if lat is None:
+        return (None, None) if need_point else (city, zp)
+    here = fit.zip_at(lat, lon)
+    county = (STATE_FIPS.get(r["state"]), fips.get((r["state"], r["county"])))
+    ok_zip = zp if zp and zp == here else None
+    ok_city = city if city and ((city.upper(), here) in pairs or (*county, city.upper()) in pairs) else None
+    return ok_city, ok_zip
+
+
+def point_of(r: dict, points: dict) -> tuple[dict, str] | None:
+    """The fetched parcel answer for a row whose parcel id may be read, else None."""
+    if r["block"] or not points:
+        return None
+    got = points.get((r["state"], r["county"], pc._norm_id(r["parcel_id"])))
+    if got and other_property(r, got[0].get("attrs") or {}):
+        return None
+    return got
+
+
+def other_property(r: dict, attrs: dict) -> bool:
+    """Owner and numbered street both disagree with the parcel record: the row's parcel id is doubtful."""
+    mine, theirs = str(r.get("street_address") or ""), str(attrs.get("siteadd") or "")
+    owner, listed = str(r.get("owner_name") or ""), str(attrs.get("ownname") or "")
+    return bool(owner and listed and not af.owners_agree(owner, listed)
+                and has_house_number(mine) and has_house_number(theirs)
+                and same_street_address(mine, theirs) is False)
+
+
+def layer_city(v) -> str:
+    """A situs city as the layer spells it, or '' for the county's own name and other filler."""
+    s = " ".join(str(v or "").split()).upper()
+    return "" if not s or "COUNTY" in s or "UNINCORP" in s or not re.fullmatch(r"[A-Z][A-Z .'-]{2,}", s) else s
+
+
+def layer_record(ans: dict, source: str) -> dict:
+    a = ans.get("attrs") or {}
+    zp = str(a.get("szip") or "").strip()[:5]
+    return {"source": source, "year_built": a.get("structyear"), "sale_date": a.get("saledate"),
+            "city": layer_city(a.get("scity")), "zip": zp if len(zp) == 5 and zp.isdigit() else ""}
+
+
+def step_points(rows: list[dict], points: dict, fit=None) -> None:
+    """R44 and R29 from the parcel itself: its centroid, and its land and building value."""
+    for r in rows:
+        got = point_of(r, points) if r["tier"] != "other" else None
+        if not got:
+            continue
+        ans, source = got
+        if r["latitude"] is None and r["longitude"] is None \
+                and (fit is None or fit.in_county(r["state"], r["county"], ans["lat"], ans["lon"]) is not False):
+            r["fills"]["latitude"], r["fills"]["longitude"] = ans["lat"], ans["lon"]
+            r["src"]["point"] = "parcel_centroid: " + source
+        a = ans.get("attrs") or {}
+        held = None
+        try:
+            held = pc.lookup(r["county"], r["parcel_id"], r["state"])
+        except Exception:  # noqa: BLE001 - one bad cache must not stop the run
+            pass
+        rec = {"property_kind": r.get("property_kind"), "market_value": r.get("market_value"),
+               "year_built": r.get("year_built") or clean_year(a.get("structyear"))
+               or clean_year((held or {}).get("year_built"))}
+        split = value_split(rec, cache={"land_value": a.get("landval"), "improvement_value": a.get("improvval"),
+                                        "market_value": a.get("parval")},
+                            totals=((held or {}).get("market_value"),))
+        if split:
+            r["fills"]["value_split"] = dict(split, source=source)
+
+
 # ------------------------------------------------------------------------------------ plan
 
 COLS = ("id", "dedupe_key", "state", "county", "parcel_id", "source")
 DOC = ("street_address", "city", "zip_code", "latitude", "longitude", "year_built", "owner_name",
-       "listing_type")
+       "listing_type", "property_kind", "market_value")
 RAW = ("parcel_from_geo", "resolved_from_name", "name_resolution", "lis_pendens_resolution",
        "parcel_resolution", "address_was_owner_mailing", "situs_nulled", "parcel_from_address",
        "last_sale", "gis", "cama", "assessor_card", "tenure", "geocode_source", "geo_precision")
@@ -207,7 +327,7 @@ def has_sale(r: dict) -> bool:
                 or r["raw"].get("tenure"))
 
 
-def step_addresses(rows: list[dict]) -> None:
+def step_addresses(rows: list[dict], points: dict | None = None) -> None:
     """R25: numbered street from parcel data, owner-agreement rules of address_fill_dry_run."""
     want = defaultdict(set)
     todo = []
@@ -222,6 +342,14 @@ def step_addresses(rows: list[dict]) -> None:
         todo.append(r)
     hits, cama = af.load_sources(want)
     for r in todo:
+        got = point_of(r, points or {})
+        a = (got[0].get("attrs") or {}) if got else {}
+        if a.get("siteadd"):
+            # the layer joins the same owner-agreement test as every held county file
+            rec = (got[1], a.get("ownname"), a.get("siteadd"))
+            bucket = hits[(r["state"], r["county"])][r["cands"][0][0]]
+            if rec not in bucket:
+                bucket.append(rec)
         k = (r["state"], r["county"])
         ch = {c: cama[k][c] for c, _ in r["cands"] if c in cama[k]} if k in cama else {}
         arow = {"street": af._clean(r["street_address"]), "owner": af._clean(r["owner_name"]), "raw": r["raw"]}
@@ -235,7 +363,8 @@ def step_addresses(rows: list[dict]) -> None:
                                   }.get(status, "not filled: " + status.replace("_", " "))
 
 
-def step_facts(rows: list[dict], data: Path) -> dict:
+def step_facts(rows: list[dict], data: Path, points: dict | None = None, fit=None,
+               pairs: set | None = None, fips: dict | None = None) -> dict:
     """R48: year built and last sale. Returns {row id: (city, zip, source)} for SC situs."""
     want = defaultdict(set)
     hw = [r for r in rows if r["tier"] != "other"]
@@ -262,13 +391,21 @@ def step_facts(rows: list[dict], data: Path) -> dict:
                         recs.append(rec)
                 if seen:
                     break
+        got = point_of(r, points or {})
+        if got and (got[0].get("attrs") or {}):
+            recs.append(layer_record(*got))
         none = r["block"] or ("parcel not in a held county file" if not recs else
                               "not published in the held county files")
         city = one(x.get("city", "").upper() for x in recs)
         zp = one(x.get("zip", "") for x in recs)
         if (city or zp) and not wrong_state_zip(r["state"], zp):
-            situs[r["id"]] = (city.title() if city else None, zp if zp and zp.isdigit() else None,
-                              "sc_parcel_mailing")
+            source = next(x["source"] for x in recs if x.get("city") or x.get("zip"))
+            zp = zp if zp and zp.isdigit() else None
+            if fit is not None:
+                city, zp = fitting_situs(r, city, zp, fit, pairs or set(), fips or {},
+                                         need_point=source.startswith("NC OneMap"))
+            if city or zp:
+                situs[r["id"]] = (city.title() if city else None, zp, source)
 
         if not r["year_built"]:
             held = [("row." + k, clean_year((raw.get(k) or {}).get("year_built")))
@@ -285,7 +422,7 @@ def step_facts(rows: list[dict], data: Path) -> dict:
             pick = None
             for x in recs:
                 d = clean_date(x.get("sale_date"))
-                if not d:
+                if not d or (r["state"], r["county"], d) in FILLER_SALE_DATES:
                     continue
                 amt = pc.sale_amount(x.get("sale_price"))
                 cand = (d, amt if amt and amt > 1000 else None, x["source"])
@@ -376,7 +513,7 @@ def step_location(rows: list[dict], situs: dict, fips: dict, shared: set, offlin
             if got[1] and not r["zip"]:
                 r["fills"]["zip_code"] = r["zip"] = got[1]
                 r["src"]["zip"] = got[2]
-        if r["latitude"] is not None and r["zip"] and r["city"]:
+        if (r["latitude"] is not None or "latitude" in r["fills"]) and r["zip"] and r["city"]:
             continue
         street = r["fills"].get("street_address") or r["street_address"]
         deny = r["source"].split(".")[-1] in rp.DENY_SOURCES and "street_address" not in r["fills"]
@@ -423,9 +560,11 @@ def step_location(rows: list[dict], situs: dict, fips: dict, shared: set, offlin
             continue
         city, zip5 = ok
         lat, lon = got[2], got[3]
-        have = r["latitude"] is not None
-        if have and (round(r["latitude"], 5), round(r["longitude"], 5)) not in shared and \
-                max(abs(r["latitude"] - lat), abs(r["longitude"] - lon)) > NEAR_DEG:
+        at = (r["latitude"], r["longitude"]) if r["latitude"] is not None else \
+            (r["fills"].get("latitude"), r["fills"].get("longitude"))
+        have = at[0] is not None
+        if have and (round(at[0], 5), round(at[1], 5)) not in shared and \
+                max(abs(at[0] - lat), abs(at[1] - lon)) > NEAR_DEG:
             r["why"]["location"] = "geocoder match is far from the point on the row"
             continue
         if not have:
@@ -450,13 +589,17 @@ def plan(args) -> int:
     for r in rows:
         r["block"] = parcel_block(r, susp)
     shared = el.shared_points([(r["latitude"], r["longitude"]) for r in rows if r["latitude"] is not None])
-    step_addresses(rows)
-    print("addresses done", flush=True)
-    situs = step_facts(rows, data)
-    print("facts done", flush=True)
+    points = read_points(args.points)
+    fit, fips = geo_fit.load(data), county_fips(data)
     out = Path(args.out)
+    pairs = postal_pairs({data / "location_fill" / "census_cache.jsonl", out.parent / "census_cache.jsonl"})
+    step_points(rows, points, fit)
+    step_addresses(rows, points)
+    print("addresses done", flush=True)
+    situs = step_facts(rows, data, points, fit, pairs, fips)
+    print("facts done", flush=True)
     out.parent.mkdir(parents=True, exist_ok=True)
-    step_location(rows, situs, county_fips(data), shared, args.offline,
+    step_location(rows, situs, fips, shared, args.offline,
                   out.parent / "census_cache.jsonl")
     fills, why = Counter(), Counter()
     with open(out, "w") as f:
@@ -482,6 +625,42 @@ def plan(args) -> int:
 
 # ------------------------------------------------------------------------------------ apply
 
+UNKNOWN_OF = {"street_address": "street", "year_built": "year_built", "last_sale": "sale",
+              "latitude": "location", "value_split": "value_split"}
+
+
+SOURCE_OF = {"street_address": "street", "zip_code": "zip", "latitude": "point", "longitude": "point",
+             "last_sale": "sale"}
+
+
+def merged_note(prior, note: dict) -> dict:
+    """raw.location_fill keeps what earlier runs filled and from where; a reason goes only once filled."""
+    if not isinstance(prior, dict):
+        return note
+    out = dict(prior, at=note["at"])
+    if prior.get("at") and prior.get("at") != note["at"]:
+        out["first_at"] = prior.get("first_at") or prior["at"]
+    for k, v in note.items():
+        if k not in ("at", "filled", "source", "unknown"):
+            out[k] = v
+    filled = sorted(set(prior.get("filled") or ()) | set(note.get("filled") or ()))
+    if filled:
+        out["filled"] = filled
+        # only what this run wrote may rename a source; the rest keeps where it first came from
+        written = {SOURCE_OF.get(f, f) for f in note.get("filled") or ()}
+        source = {**(prior.get("source") or {}),
+                  **{k: v for k, v in (note.get("source") or {}).items() if k in written}}
+        if source:
+            out["source"] = source
+    unknown = {**(prior.get("unknown") or {}), **(note.get("unknown") or {})}
+    for f in filled:
+        unknown.pop(UNKNOWN_OF.get(f, f), None)
+    out.pop("unknown", None)
+    if unknown:
+        out["unknown"] = unknown
+    return out
+
+
 def build_entry(p: dict, rec: dict, key: str, ro, claimed: set, stamp: str, counts: Counter) -> dict | None:
     """The fill-only change for one row as it stands NOW, in enrich_landed's plan-entry shape."""
     raw = rec.get("raw") or {}
@@ -503,9 +682,18 @@ def build_entry(p: dict, rec: dict, key: str, ro, claimed: set, stamp: str, coun
         fields["city"] = fills["city"]
     if fills.get("latitude") is not None and rec.get("latitude") is None:
         fields["latitude"], fields["longitude"] = fills["latitude"], fills["longitude"]
-        raw_new["geocode_source"] = "us_census_batch"
+        raw_new["geocode_source"] = ("parcel_centroid" if str(p["src"].get("point", "")).startswith("parcel_centroid")
+                                     else "us_census_batch")
     if fills.get("year_built") and not rec.get("year_built"):
         fields["year_built"] = fills["year_built"]
+    if fills.get("value_split") and not raw.get("value_split"):
+        # reconciled with the county total at plan time; a row may have gained a year built since
+        split = dict(fills["value_split"])
+        if split.get("building_value") == 0 and has_building(
+                dict(rec, year_built=rec.get("year_built") or fills.get("year_built"))):
+            split["building_value"] = None
+        if split.get("land_value") or split.get("building_value"):
+            raw_new["value_split"] = split
     sale = fills.get("sale")
     if sale:
         gis = dict(raw.get("gis") or {})
@@ -539,7 +727,8 @@ def build_entry(p: dict, rec: dict, key: str, ro, claimed: set, stamp: str, coun
         claimed.add(new_key)
 
     note = {"at": stamp}
-    filled = sorted(set(fields) | set(identity) | ({"last_sale"} if "gis" in raw_new else set()))
+    filled = sorted(set(fields) | set(identity) | ({"last_sale"} if "gis" in raw_new else set())
+                    | ({"value_split"} & set(raw_new)))
     if filled:
         note["filled"] = filled
         note["source"] = p["src"]
@@ -551,12 +740,14 @@ def build_entry(p: dict, rec: dict, key: str, ro, claimed: set, stamp: str, coun
     prior = raw.get(KEY)
     if not (fields or identity or raw_new) and isinstance(prior, dict) and prior.get("unknown") == p["why"]:
         return None
-    raw_new[KEY] = note
+    raw_new[KEY] = merged_note(prior, note)
     changed = list(fields) + list(identity)
     for f in changed:
         counts["fill " + f] += 1
     if "gis" in raw_new:
         counts["fill last_sale"] += 1
+    if "value_split" in raw_new:
+        counts["fill value_split"] += 1
     return {"id": p["id"], "key": key, "source_url": rec.get("source_url"), "identity": identity,
             "fields": fields, "raw": raw_new, "before": {f: rec.get(f) for f in changed},
             "raw_before": {k: raw[k] for k in raw_new if k in raw}}
@@ -615,6 +806,7 @@ def main(argv=None) -> int:
     ap.add_argument("--undo", default="")
     ap.add_argument("--apply", action="store_true")
     ap.add_argument("--offline", action="store_true")
+    ap.add_argument("--points", default="", help="fetch_parcel_points.py answers (parcel centroid and facts)")
     a = ap.parse_args(argv)
     a.out = a.out or str(Path(a.data) / "location_fill" / "plan.jsonl")
     a.plan = a.plan or a.out
