@@ -2258,8 +2258,6 @@ RAW_KEEP = {
     "outreach": "*",     # owner contact + channels (no drafts: publish_internal)
     # kept on the board, never published (publish_internal.INTERNAL_BLOCKS)
     "heir_research": "*", "pull_refresh": "*", "sc_county_sale": "*",
-    # the county's unpaid-roll answer and the twin mark (scripts/fix_rutherford_and_hot_rows.py); board only
-    "rutherford_roll": "*", "duplicate_of": "*", "vacant_per_county": "*",
     "heir_custody": "*",  # scripts/heir_custody.py, names a person in a jail roster: never published
     "lane_scores": "*",  # two lane scores (lane_scores.py, behind LANE_SCORES)
     # land and label facts (land_labels.py, burndown R14/R24/R29/R33). person_cautions is
