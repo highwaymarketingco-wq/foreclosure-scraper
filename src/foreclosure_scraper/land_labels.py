@@ -120,6 +120,17 @@ def sound_split(split: dict | None, rec: dict, cache: dict | None = None,
     if not land and not bldg:
         return None
     county = [t for t in (_num(x) for x in (*totals, _d(cache).get("market_value"))) if t]
+    if str(out.get("basis") or "").startswith("taxable"):
+        # A capped taxable value (SC) is meant to sit below market value: it has to agree with the
+        # county's taxable total, or with market value; with no taxable total it may only not exceed it.
+        both = (land or 0) + (bldg or 0)
+        taxable = _num(_d(cache).get("tax_value"))
+        if taxable == _num(_d(cache).get("market_value")):
+            taxable = None          # the layer has no separate taxable total
+        if any(abs(both - t) <= TOTAL_TOLERANCE * t for t in (taxable, *county) if t):
+            return out
+        top = max(county or [_num(rec.get("market_value")) or 0])
+        return None if taxable or (top and both > (1 + TOTAL_TOLERANCE) * top) else out
     for total in county or [t for t in (_num(rec.get("market_value")),) if t]:
         if land is not None and bldg is not None:
             if abs(land + bldg - total) > TOTAL_TOLERANCE * total:
