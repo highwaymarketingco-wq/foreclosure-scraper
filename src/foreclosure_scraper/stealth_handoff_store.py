@@ -39,6 +39,8 @@ import shutil
 from pathlib import Path
 from typing import Any, Iterator
 
+from .publish_internal import mask_names, scrub_raw
+
 FORMAT = "stealth_leads/2"
 DIR_NAME = "stealth_leads"
 MANIFEST = "manifest.json"
@@ -65,6 +67,23 @@ def _slug_file_stem(slug: str) -> str:
     return stem[:120]
 
 
+def scrub_line(line: str) -> str:
+    """The lead's line without what no published file carries (publish_internal: payment history,
+    drafts, board-only blocks). The repo is public and these shards are tracked. A line with
+    nothing to remove is returned as it was."""
+    row = json.loads(line)
+    if not isinstance(row, dict):
+        return line
+    out = mask_names(row)
+    if isinstance(out.get("raw"), dict):
+        clean, _ = scrub_raw(out["raw"], internal=True)
+        if clean is not out["raw"]:
+            out = {**out, "raw": clean}
+    if out is row:
+        return line
+    return json.dumps(out, separators=(",", ":"), ensure_ascii=False)
+
+
 def _iter_chunks(lines: list[str], max_bytes: int) -> Iterator[list[str]]:
     """Split one source's lines into runs of at most max_bytes (a single line bigger than the
     cap still gets a shard of its own: a lead is never split)."""
@@ -88,7 +107,7 @@ def write_sharded(handoff_dir: Path, meta: dict[str, Any],
     """Write the hand-off as shards + manifest under handoff_dir/stealth_leads, atomically.
 
     lines_by_slug: producing scraper slug -> its leads, each already one line of JSON (no
-    newline). meta: the header fields (generated_at, host, sources_run, by_source). The whole
+    newline); each is scrubbed (scrub_line) before it is written. meta: the header fields (generated_at, host, sources_run, by_source). The whole
     directory is built beside the live one and swapped in with two renames, so a crash leaves
     either the old hand-off or the new one, never a manifest that names missing shards.
     Returns the manifest."""
@@ -108,7 +127,7 @@ def write_sharded(handoff_dir: Path, meta: dict[str, Any],
     total = 0
     used: set[str] = set()
     for slug in sorted(lines_by_slug):
-        lines = lines_by_slug[slug]
+        lines = [scrub_line(x) for x in lines_by_slug[slug]]
         if not lines:
             continue
         stem = _slug_file_stem(slug)

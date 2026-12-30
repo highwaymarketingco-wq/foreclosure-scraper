@@ -342,8 +342,8 @@
    "file": "counties_nc.rutherford_wildfire_tax.000.jsonl",
    "slug": "counties_nc.rutherford_wildfire_tax",
    "count": 3081,
-   "bytes": 15181502,
-   "sha256": "18ed6ac758ffaec64c2fa6d180f0597fb0bca012928198027607a1681e433863"
+   "bytes": 12496600,
+   "sha256": "40d509f10173f7a1a5fe1aaf83b90c9f249ff5e99acb1807b9b4a984428fc746"
   },
   {
    "file": "counties_nc.union_delinquent_tax.000.jsonl",
