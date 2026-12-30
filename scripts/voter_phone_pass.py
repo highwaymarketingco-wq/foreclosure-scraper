@@ -105,12 +105,25 @@ def lives_there(voter: dict, place: tuple) -> bool:
 
 
 def same_person(owner: str, voter: dict) -> bool:
-    toks = re.findall(r"[A-Z]+", str(owner or "").upper().replace("'", ""))
+    """No conflicting suffix, and no middle name or initial that is not the voter's. The middle is
+    read from the part of the owner name that carries the voter's first name."""
+    text = str(owner or "").upper().replace("'", "")
+    toks = re.findall(r"[A-Z]+", text)
     mine = SUFFIXES & set(toks)
     if mine and voter["suffix"] and voter["suffix"] not in mine:
         return False
-    initials = {t for t in toks if len(t) == 1 and t != "V"}
-    return not (initials and voter["middle"] and voter["middle"][0] not in initials)
+    if not voter["middle"]:
+        return True
+    last, first = voter["name"].split(",", 1)
+    known = SUFFIXES | set(last.split()) | set(first.split()) | {"ETAL", "ET", "AL", "LIFE"}
+    for part in re.split(r"[;&/]|\bAND\b", text):
+        words_ = re.findall(r"[A-Z]+", part)
+        if first not in words_:
+            continue
+        extra = [t for t in words_ if t not in known]
+        if extra and not any(t == voter["middle"] or (len(t) == 1 and t == voter["middle"][0]) for t in extra):
+            return False
+    return True
 
 
 def build_index(voter_dir: Path, wanted: set) -> dict:

@@ -50,3 +50,10 @@ def test_companies_and_estates_are_not_searched():
     assert P.why_not_searched(_li("TESTER HOLDINGS LLC")) == "owner is not a person"
     assert P.why_not_searched(_li("TESTER ADA HEIRS")) == "owner deceased or estate"
     assert P.why_not_searched(_li()) == ""
+
+
+def test_a_different_full_middle_name_is_someone_else():
+    idx = _idx(_voter(middle="QUINN"))
+    assert P.choose(_li("TESTER ADA ROSE"), idx)[0] is None
+    assert P.choose(_li("TESTER ADA QUINN"), idx)[0] is not None
+    assert P.choose(_li("TESTER ADA & TESTER BOB"), idx)[0] is not None
