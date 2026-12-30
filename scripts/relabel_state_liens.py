@@ -5,7 +5,8 @@ SC DEW and SC Department of Revenue lien rows were typed tax_lien, many with raw
 kind delinquent_tax. Each is a state lien on a person: still a distress signal
 (docs/DPA_LEAD_RULES.md: registry liens get their own category, still scored), never a county
 property-tax bill. This retypes them state_lien and relabels the balance state_tax_lien. A row
-merged with a county tax roll is left as it is. No row is removed and no amount changes.
+merged with a county tax roll keeps its type; its balance is relabelled only when it is the
+lien's own figure and the roll states none. No row is removed and no amount changes.
 
 Dry run by default. --apply writes by row id with an undo file; --undo FILE [--apply] restores.
 Rescore the ids from --ids-out afterwards.
@@ -23,7 +24,7 @@ REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "src"))
 
 from foreclosure_scraper import board_db  # noqa: E402
-from foreclosure_scraper.state_lien import SOURCES, county_tax_present  # noqa: E402
+from foreclosure_scraper.state_lien import SOURCES, county_tax_present, owes_the_lien  # noqa: E402
 from foreclosure_scraper.web_artifact import board_lock, patch_rows_by_id  # noqa: E402
 
 UNDO_DIR = REPO / "data" / "undo"
@@ -34,9 +35,11 @@ def change(row: dict) -> tuple[dict, dict]:
     """(patch, old values) for one registry row dict; empty when already right or merged with a
     county tax roll."""
     new, old = {}, {}
-    if county_tax_present(row.get("raw"), row.get("source")):
+    merged = county_tax_present(row.get("raw"), row.get("source"))
+    if merged and not owes_the_lien(row.get("raw"), row.get("source"), row.get("judgment_amount")):
         return new, old
-    if row.get("listing_type") in ("tax_lien", "tax_bill_not_due", "tax_one_year_late"):
+    # a merged row keeps its tax type (the county roll's signal); only the lien's balance is renamed
+    if not merged and row.get("listing_type") in ("tax_lien", "tax_bill_not_due", "tax_one_year_late"):
         new["listing_type"], old["listing_type"] = "state_lien", row["listing_type"]
     to = (row.get("raw") or {}).get("tax_owed")
     if isinstance(to, dict) and to.get("kind") == "delinquent_tax":
@@ -79,7 +82,7 @@ def main(argv=None) -> int:
         row = shared.inflate(json.loads(doc), refs)
         new, old = change(row)
         if county_tax_present(row.get("raw"), row.get("source")):
-            c["left: merged with a county tax roll"] += 1
+            c["merged with a county tax roll (type kept)"] += 1
         if not new:
             continue
         patches[lid] = {**new, "_expect_key": key}

@@ -70,3 +70,27 @@ def county_owed(raw: Optional[dict], source: Optional[str]) -> bool:
     to = raw.get("tax_owed") if isinstance(raw, dict) else None
     return (is_state_lien_source(source) and isinstance(to, dict)
             and to.get("kind") == "delinquent_tax" and _county_name(str(to.get("source") or "")))
+
+
+def owes_the_lien(raw: Optional[dict], source: Optional[str], lien_amount) -> bool:
+    """tax_owed is labelled delinquent tax but its balance is the lien's own: a state lien row,
+    no county block stating an amount, and the figure matches the row's lien amount. This holds
+    for a row merged with a county roll too: the roll named no figure."""
+    to = raw.get("tax_owed") if isinstance(raw, dict) else None
+    if not (is_state_lien_source(source) and isinstance(to, dict) and to.get("kind") == "delinquent_tax"):
+        return False
+    return is_lien_figure(raw, to.get("balance"), lien_amount)
+
+
+def is_lien_figure(raw: Optional[dict], balance, lien_amount) -> bool:
+    """`balance` is the lien's own amount and no county block on the row states one."""
+    raw = raw if isinstance(raw, dict) else {}
+    if county_balance(raw):
+        return False
+    blocks = [raw.get(k) for k in ("sc_dew_lien_registry", "sc_state_tax_lien", "sc_dor_tax_lien")]
+    amounts = [lien_amount] + [b.get("balance") for b in blocks if isinstance(b, dict)]
+    try:
+        owed = float(balance)
+        return any(a is not None and abs(float(a) - owed) < 0.01 for a in amounts)
+    except (TypeError, ValueError):
+        return False
