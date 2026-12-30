@@ -36,3 +36,29 @@ def test_a_later_pass_keeps_the_balance_off_property_tax():
     enrich_tax_owed([li], date(2026, 12, 30))
     to = li.raw["tax_owed"]
     assert to["kind"] == "state_tax_lien" and property_tax_balance(li.raw, li.source) is None
+
+
+def _merged_row():
+    li = _li(ListingType.TAX_LIEN, "delinquent_tax")
+    li.raw["also_seen_in"] = [{"source": "counties_sc.qpaybill_delinquent_roll", "url": "u"}]
+    li.raw["qpaybill_roll"] = {"balance_owed": 900.0, "years_unpaid": ["2024", "2025"]}
+    return li
+
+
+def test_a_row_merged_with_a_county_roll_is_left_alone():
+    li = _merged_row()
+    assert R.change(li.model_dump(mode="json")) == ({}, {})
+    enrich_tax_owed([li], date(2026, 12, 30))
+    assert li.raw["tax_owed"]["kind"] == "delinquent_tax" and li.listing_type is ListingType.TAX_LIEN
+
+
+def test_a_new_lien_pull_cannot_take_the_county_row_s_tax_type():
+    old, new = _merged_row(), _li(ListingType.STATE_LIEN, "state_tax_lien")
+    for got in (old.merge(new), new.merge(old)):
+        assert got.listing_type is ListingType.TAX_LIEN
+
+
+def test_department_of_revenue_balances_are_not_property_tax():
+    for src in ("counties_sc.sc_dor_tax_lien", "counties_sc.sc_state_tax_lien"):
+        raw = {"tax_owed": {"balance": 5.0, "kind": "delinquent_tax", "source": src}}
+        assert property_tax_balance(raw, src) is None

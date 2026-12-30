@@ -788,4 +788,8 @@ class Listing(BaseModel):
                 _add(d.get("source"), d.get("url"), _lt(d.get("listing_type")))
         if seen:
             out.raw["also_seen_in"] = seen
+        if out.listing_type is ListingType.STATE_LIEN:
+            from .state_lien import county_tax_present
+            if county_tax_present(out.raw, out.source):
+                out.listing_type = ListingType.TAX_LIEN      # the county's tax record keeps its signal
         return out

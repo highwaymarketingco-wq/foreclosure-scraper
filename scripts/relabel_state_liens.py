@@ -1,14 +1,11 @@
 #!/usr/bin/env python3
-"""SC DEW liens are not delinquent property tax (2026-12-30).
+"""State agency liens are not delinquent property tax (2026-12-30).
 
-sc_dew_lien_registry rows were typed tax_lien and most carry raw['tax_owed'] of kind
-delinquent_tax. A DEW lien is a state agency's lien on an employer or claimant: still a distress
-signal (docs/DPA_LEAD_RULES.md: registry liens get their own category, still scored), never a
-county property-tax bill. This retypes them state_lien and relabels the balance
-state_tax_lien. No row is removed and no amount changes.
-
---source adds another registry (the SC Department of Revenue ones) if the owner wants them
-treated the same way.
+SC DEW and SC Department of Revenue lien rows were typed tax_lien, many with raw['tax_owed'] of
+kind delinquent_tax. Each is a state lien on a person: still a distress signal
+(docs/DPA_LEAD_RULES.md: registry liens get their own category, still scored), never a county
+property-tax bill. This retypes them state_lien and relabels the balance state_tax_lien. A row
+merged with a county tax roll is left as it is. No row is removed and no amount changes.
 
 Dry run by default. --apply writes by row id with an undo file; --undo FILE [--apply] restores.
 Rescore the ids from --ids-out afterwards.
@@ -26,15 +23,19 @@ REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "src"))
 
 from foreclosure_scraper import board_db  # noqa: E402
+from foreclosure_scraper.state_lien import SOURCES, county_tax_present  # noqa: E402
 from foreclosure_scraper.web_artifact import board_lock, patch_rows_by_id  # noqa: E402
 
 UNDO_DIR = REPO / "data" / "undo"
-DEW = "counties_sc.sc_dew_lien_registry"
+DEW = SOURCES[0]
 
 
 def change(row: dict) -> tuple[dict, dict]:
-    """(patch, old values) for one row dict of a named source; empty when already right."""
+    """(patch, old values) for one registry row dict; empty when already right or merged with a
+    county tax roll."""
     new, old = {}, {}
+    if county_tax_present(row.get("raw"), row.get("source")):
+        return new, old
     if row.get("listing_type") in ("tax_lien", "tax_bill_not_due", "tax_one_year_late"):
         new["listing_type"], old["listing_type"] = "state_lien", row["listing_type"]
     to = (row.get("raw") or {}).get("tax_owed")
@@ -60,7 +61,6 @@ def main(argv=None) -> int:
     ap.add_argument("--apply", action="store_true")
     ap.add_argument("--undo", default="")
     ap.add_argument("--ids-out", default="")
-    ap.add_argument("--source", action="append", default=[], help="another source to treat the same way")
     args = ap.parse_args(argv)
     if args.undo:
         patches = {}
@@ -69,7 +69,7 @@ def main(argv=None) -> int:
             patches[u["id"]] = {**u["old"], "_expect_key": u["key"]}
         print(f"RESTORED: {write(patches):,}" if args.apply else f"DRY RUN: {len(patches):,} rows.")
         return 0
-    sources = [DEW, *args.source]
+    sources = list(SOURCES)
     conn = board_db.connect_ro(board_db.db_path())
     shared = board_db._Shared(conn)
     patches, undo, c = {}, [], Counter()
@@ -78,13 +78,15 @@ def main(argv=None) -> int:
             sources):
         row = shared.inflate(json.loads(doc), refs)
         new, old = change(row)
+        if county_tax_present(row.get("raw"), row.get("source")):
+            c["left: merged with a county tax roll"] += 1
         if not new:
             continue
         patches[lid] = {**new, "_expect_key": key}
         undo.append({"id": lid, "key": key, "old": old})
         c.update(new.keys())
         c["tier " + str(((row.get("raw") or {}).get("distress_stack") or {}).get("tier"))] += 1
-    print(f"{len(patches):,} rows from {sources}: {dict(c)}")
+    print(f"{len(patches):,} registry rows: {dict(c)}")
     if args.ids_out:
         Path(args.ids_out).write_text(json.dumps(sorted(patches)))
     if not args.apply:

@@ -156,7 +156,8 @@ def classify(
 
 TAX_TYPES = ("tax_lien", "tax_sale", "tax_bill_not_due", "tax_one_year_late")
 #: Not county property tax: a state agency's lien registry. Never staged.
-NOT_COUNTY_TAX_SOURCES = ("sc_dew_lien_registry",)
+NOT_COUNTY_TAX_SOURCES = ("sc_dew_lien_registry", "sc_dor_tax_lien", "sc_state_tax_lien",
+                          "sc_dor_delinquent_taxpayers")
 #: Sources that are a Forfeited Land Commission's own list: the Commission is the holder.
 FLC_SOURCE_MARKS = ("_flc", "forfeited_land")
 BASIS = ("row's oldest unpaid bill (tax_ingest_guard.unpaid_years) and, on a sale row, its own "

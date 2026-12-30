@@ -53,7 +53,7 @@ LIENSNC_SOURCES = frozenset({"counties_generic.liensnc", "liensnc"})
 SC_REGISTRY_SOURCES = frozenset({"counties_sc.sc_dew_lien_registry", "counties_sc.sc_state_tax_lien"})
 #: Rutherford REMOVED 2026-10-13 -- avalon_tax.py is now a live, non-wall verifier for these two
 #: sources (see the module docstring above). No longer part of this wall.
-TAX_TYPES = frozenset({"tax_lien", "tax_sale"})
+TAX_TYPES = frozenset({"tax_lien", "tax_sale", "state_lien"})
 
 _NAME = __name__.rsplit(".", 1)[-1]
 

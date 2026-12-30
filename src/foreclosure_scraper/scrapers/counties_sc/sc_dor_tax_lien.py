@@ -248,7 +248,7 @@ def _row_to_listing(row: dict[str, Any], slug: str) -> Listing | None:
     return Listing(
         source=slug,
         source_url=_SOURCE_URL,
-        listing_type=ListingType.TAX_LIEN,
+        listing_type=ListingType.STATE_LIEN,
         property_kind=PropertyKind.UNKNOWN,
         state=state,
         county=county,

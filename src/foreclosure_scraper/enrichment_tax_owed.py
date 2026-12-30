@@ -51,6 +51,7 @@ from .sc_current_year import as_of, split_years
 from .tax_binding import (
     VERIFIED_SOURCE, _EXTRA_TAX_BLOCKS, drop_derived_tax, scrub_unbound_tax, usable_id,
 )
+from .state_lien import county_tax_present, is_state_lien_source
 from .verification.verifiers._tax_common import NON_PROPERTY_TAX_SOURCES
 
 log = structlog.get_logger()
@@ -252,8 +253,8 @@ def _extract_via(li: Listing) -> tuple[Optional[float], Optional[str], object, O
     bal, kind, year = _extract_passes(li)
     if bal is None:
         return None, None, None, None
-    if kind == "delinquent_tax" and str(li.source or "").endswith("sc_dew_lien_registry"):
-        kind, year = "state_tax_lien", None      # a lien on the employer, never a property-tax bill
+    if kind == "delinquent_tax" and is_state_lien_source(li.source) and not county_tax_present(li.raw, li.source):
+        kind, year = "state_tax_lien", None      # a lien on a person, never a property-tax bill
     return bal, kind, year, ("carried" if _carried_only(li, bal) else "block")
 
 
@@ -630,7 +631,7 @@ def tax_year_status(raw: dict, state: Optional[str], county: Optional[str],
 #: liens (_tax_common.NON_PROPERTY_TAX_SOURCES: SC DEW and DOR liens, LiensNC, eCourts judgments)
 #: and the UST registries (their tax_owed is a merged-in SC state lien). Matched on the row's
 #: source and on tax_owed's own source.
-_NOT_PROPERTY_TAX_MARKS = ("sc_dew_lien_registry", "sc_state_tax_lien", "ust_registry",
+_NOT_PROPERTY_TAX_MARKS = ("sc_dew_lien_registry", "sc_state_tax_lien", "sc_dor_tax_lien", "sc_dor_delinquent", "ust_registry",
                            "ust_incidents", "liensnc", "ecourts")
 #: Sources that emit a parcel only when one of its levy years is already late, so a row from one (or
 #: merged with one, raw['also_seen_in']) is never "only a current bill" whatever is left of its year
@@ -775,7 +776,7 @@ def enrich_tax_owed(listings: Iterable[Listing], today: Optional[date] = None) -
             li.raw.pop("tax_owed", None)
             old_xref.add(id(li))
         elif (isinstance(to, dict) and to.get("kind") == "delinquent_tax"
-              and str(li.source or "").endswith("sc_dew_lien_registry")):
+              and is_state_lien_source(li.source) and not county_tax_present(li.raw, li.source)):
             to["kind"] = "state_tax_lien"      # stamped before 2026-12-30
 
     # Pass 1 — normalize each tax lead's own amount.

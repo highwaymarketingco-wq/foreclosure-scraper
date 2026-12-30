@@ -169,7 +169,7 @@ def main() -> int:
                 skipped_no_key += 1
             else:
                 key_counts[key] += 1
-                if rec.get("listing_type") == "tax_lien":
+                if rec.get("listing_type") in ("tax_lien", "state_lien"):
                     skipped_tax_lien += 1
                 else:
                     toks = _owner_tokens(light)
