@@ -138,7 +138,8 @@ def enrich_amount_owed(listings: list[Listing]) -> dict[str, int]:
         )
 
         if li.judgment_amount and li.judgment_amount > 0:
-            if is_standing_tax_roll_row(li) or tax_bill_copy(li.raw, li.judgment_amount):
+            if is_standing_tax_roll_row(li) or (
+                    not other_lien_listing(li) and tax_bill_copy(li.raw, li.judgment_amount)):
                 # A tax-roll scraper puts the roll balance in judgment_amount. Label it for what it
                 # is, so equity does not read a tax bill as an evidenced mortgage payoff and the
                 # recorded_debt:tax verification rule can remove the credit (same label the second
@@ -245,7 +246,8 @@ def _tax_owed_promotion(raw: dict, row=None) -> Optional[dict]:
         same_as_balance = (ao_src == "judgment" and row is not None and to.get("basis") == "own_record"
                            and _same_amount(ao.get("value"), balance)
                            and _row_type(row) not in _COURT_OR_LIEN_TYPES and not other_lien_listing(row))
-        copied = ao_src == "judgment" and tax_bill_copy(raw, ao.get("value"))
+        copied = (ao_src == "judgment" and row is not None and not other_lien_listing(row)
+                  and tax_bill_copy(raw, ao.get("value")))
         if not (mislabelled_tax_roll or same_as_balance or copied):
             return None
     # Idempotent: a row already correctly promoted (source == "tax_owed", same value) would
