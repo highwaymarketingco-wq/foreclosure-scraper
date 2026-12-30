@@ -8,12 +8,12 @@
   "unconfirmed": 0,
   "wall": 48787
  },
- "generated_at": "2026-12-30T02:31:52Z",
+ "generated_at": "2026-12-30T02:45:38Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-30T02:31:50Z",
+  "at": "2026-12-30T02:45:36Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 2000,
@@ -23,15 +23,21 @@
    "errors": {},
    "requests": {
     "gis.buncombecounty.org": 4,
-    "gis.gastoncountync.gov": 2,
     "gis.rutherfordcountync.gov": 4,
+    "gis.transylvaniacounty.org": 1,
     "gisweb.hendersoncountync.gov": 3,
     "laurenscountygis.org": 4,
-    "www.courtlistener.com": 1
+    "maps.lex-co.com": 3,
+    "maps.spartanburgcounty.org": 3,
+    "marlborosc.wthgis.com": 18,
+    "mccormicksc.wthgis.com": 100,
+    "portal-nc.tylertech.cloud": 17,
+    "services1.arcgis.com": 4,
+    "williamsburgsc.wthgis.com": 2
    }
   },
   "result": {},
-  "seconds": 67,
+  "seconds": 284,
   "selection": {
    "applies": 9622,
    "not_due_ttl": 9622

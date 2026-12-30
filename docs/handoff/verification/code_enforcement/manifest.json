@@ -1,19 +1,19 @@
 {
  "buckets": 4,
  "counts": {
-  "confirmed": 6367,
+  "confirmed": 6369,
   "refuted": 6656,
-  "rows": 18721,
+  "rows": 18723,
   "stale": 5626,
   "unconfirmed": 72,
   "wall": 0
  },
- "generated_at": "2026-12-30T02:31:04Z",
+ "generated_at": "2026-12-30T02:44:52Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-30T02:31:02Z",
+  "at": "2026-12-30T02:44:51Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 2000,
@@ -23,40 +23,51 @@
    "errors": {},
    "requests": {
     "gis.buncombecounty.org": 4,
-    "gis.gastoncountync.gov": 2,
     "gis.rutherfordcountync.gov": 4,
+    "gis.transylvaniacounty.org": 1,
     "gisweb.hendersoncountync.gov": 3,
     "laurenscountygis.org": 4,
-    "www.courtlistener.com": 1
+    "maps.lex-co.com": 3,
+    "maps.spartanburgcounty.org": 3,
+    "marlborosc.wthgis.com": 18,
+    "mccormicksc.wthgis.com": 100,
+    "portal-nc.tylertech.cloud": 17,
+    "services1.arcgis.com": 4,
+    "williamsburgsc.wthgis.com": 2
    }
   },
-  "result": {},
-  "seconds": 67,
+  "result": {
+   "checked": 2,
+   "confirmed": 2
+  },
+  "seconds": 284,
   "selection": {
-   "applies": 12248,
+   "applies": 12250,
+   "band_2": 2,
+   "due_new": 2,
    "not_due_retry": 2071,
    "not_due_ttl": 10177
   },
   "source": null,
   "tier": null
  },
- "rows": 18721,
+ "rows": 18723,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 5191403,
+   "bytes": 5192769,
    "file": "000.json",
-   "rows": 4560,
-   "sha256": "c013542cb5a0c31e7f462bf4f0591ae7e5a5465011da022a33cd6e343b63e50e"
+   "rows": 4561,
+   "sha256": "27f101c4bc9a1dee83bc01b9dfe8fdece30a84635bbcb0bbcf2674d9b1b5dd4c"
   },
   {
    "bucket": 1,
-   "bytes": 5358195,
+   "bytes": 5359595,
    "file": "001.json",
-   "rows": 4710,
-   "sha256": "8219bbb3450e7766ea70e3a3108af9f3b2097f16c6e30ef04ed15344a4b106f5"
+   "rows": 4711,
+   "sha256": "d66008b08463341c4dda473d5275207b25248deeb7f72174b2a9c028347e198b"
   },
   {
    "bucket": 2,
