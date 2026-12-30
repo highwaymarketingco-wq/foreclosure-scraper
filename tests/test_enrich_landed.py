@@ -126,6 +126,24 @@ def test_apply_fills_only_and_undo_restores(db):
         assert set(back[k]["raw"]) == set(before[k]["raw"]), k
 
 
+def test_saved_plan_applies_and_undoes(db):
+    before = _rows(db)
+    plan = db / "plan.jsonl"
+    _run(db, "--save-plan", str(plan))
+    assert _rows(db) == before                          # saving a plan writes no row
+    _run(db, "--plan", str(plan), "--apply")
+    one = _rows(db)["1"]
+    assert one["parcel_id"] == "0123456789" and one["market_value"] == 150000
+    assert one["raw"]["flood_zone"]["zone"] == "AE"
+    undo = next((db / "data" / "undo").glob("enrich_landed_undo_*.jsonl"))
+    _run(db, "--undo", str(undo), "--apply")
+    back = _rows(db)
+    for k in before:
+        for f in ("parcel_id", "latitude", "market_value", "property_kind"):
+            assert back[k].get(f) == before[k].get(f), (k, f)
+        assert set(back[k]["raw"]) == set(before[k]["raw"]), k
+
+
 def test_failed_federal_call_is_marked_for_retry(db, monkeypatch):
     async def down(client, lat, lon):
         return "failed", None
