@@ -8,12 +8,12 @@
   "unconfirmed": 224,
   "wall": 0
  },
- "generated_at": "2026-12-30T03:30:22Z",
+ "generated_at": "2026-12-30T03:40:48Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-30T03:30:22Z",
+  "at": "2026-12-30T03:40:48Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
@@ -26,19 +26,14 @@
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
     "laurenscountygis.org": 4,
-    "www.courtlistener.com": 2
+    "portal-nc.tylertech.cloud": 26
    }
   },
-  "result": {
-   "checked": 1,
-   "unconfirmed": 1
-  },
-  "seconds": 53,
+  "result": {},
+  "seconds": 98,
   "selection": {
    "applies": 468,
-   "band_5": 1,
-   "due_retry": 1,
-   "not_due_retry": 161,
+   "not_due_retry": 162,
    "not_due_ttl": 306
   },
   "source": null,
