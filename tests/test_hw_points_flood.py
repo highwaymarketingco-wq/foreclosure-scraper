@@ -71,3 +71,11 @@ def test_flood_entry_waits_for_its_point():
 def test_flood_drops_the_no_elevation_sentinel():
     got = hf.blocks({"FLD_ZONE": "X", "SFHA_TF": "F", "STATIC_BFE": -9999.0})
     assert got["flood"]["static_bfe"] is None
+
+
+def test_second_pass_match_needs_owner_or_street():
+    f = {"attributes": {"ownname": "EXAMPLE PAT Q", "siteadd": "12 SAMPLE RD"}}
+    assert fp.corroborated(f, "PAT Q EXAMPLE", "")
+    assert fp.corroborated(f, "", "12 Sample Road")
+    assert not fp.corroborated(f, "OTHER PERSON", "99 SAMPLE RD")
+    assert "123456 789" in fp.id_variants("123456789")

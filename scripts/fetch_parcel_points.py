@@ -31,11 +31,12 @@ sys.path.insert(0, str(REPO / "src"))
 sys.path.insert(0, str(REPO / "scripts"))
 
 from _dq_common import county_in_state, norm_county  # noqa: E402
-from address_fill_dry_run import parcel_id_provenance_block  # noqa: E402
+from address_fill_dry_run import owners_agree, parcel_id_provenance_block  # noqa: E402
 from fill_address_from_parcel import has_house_number  # noqa: E402
 from foreclosure_scraper import parcel_cache as pc  # noqa: E402
 from foreclosure_scraper.enrichment_land_buildability import NC1MAP_PARCELS_URL  # noqa: E402
 from foreclosure_scraper.rested_hosts import is_rested  # noqa: E402
+from foreclosure_scraper.situs_match import same_street_address  # noqa: E402
 
 UA = {"User-Agent": "public-records-research"}
 PACE_S = 1.5
@@ -137,7 +138,7 @@ def answer(feats: list) -> dict | None:
     return {"lat": pts[0][0][0], "lon": pts[0][0][1], "attrs": attrs}
 
 
-def targets(board: Path) -> dict:
+def targets(board: Path, facts: dict | None = None) -> dict:
     """{(state, county): {normalized id: the id as the row spells it}} for HOT/WARM rows with a gap."""
     con = sqlite3.connect(f"file:{board}?mode=ro", uri=True, timeout=60)
     cols = ",".join(f"json_extract(doc,'$.{k}')" for k in
@@ -145,7 +146,7 @@ def targets(board: Path) -> dict:
                      "raw.value_split"))
     raws = ",".join(f"json_extract(doc,'$.raw.{k}')" for k in PROVENANCE_RAW)
     out: dict = defaultdict(dict)
-    q = (f"select state,county,parcel_id,{cols},{raws} from listings where "
+    q = (f"select state,county,parcel_id,{cols},{raws},json_extract(doc,'$.owner_name') from listings where "
          "json_extract(doc,'$.raw.distress_stack.tier') in ('HOT','WARM') and coalesce(parcel_id,'')<>''")
     for row in con.execute(q):
         state, county, pid = str(row[0] or "").upper(), norm_county(row[1]), str(row[2]).strip()
@@ -158,7 +159,7 @@ def targets(board: Path) -> dict:
         if len(n) < 5 or not n.strip("0"):
             continue
         raw = {}
-        for k, v in zip(PROVENANCE_RAW, row[10:]):
+        for k, v in zip(PROVENANCE_RAW, row[10:-1]):
             if v is None:
                 continue
             try:
@@ -168,6 +169,8 @@ def targets(board: Path) -> dict:
         if parcel_id_provenance_block(raw):
             continue
         out[(state, county)][n] = pid
+        if facts is not None:
+            facts[(county, n)] = (row[-1] or "", street or "")
     return out
 
 
@@ -189,6 +192,52 @@ def run_nc(src: Source, county: str, ids: dict, write) -> None:
             write("NC", county, n, answer(got.get(n, [])), "NC OneMap parcels")
 
 
+def id_variants(pid: str) -> set:
+    """The same number as NC OneMap may punctuate it."""
+    bare = "".join(c for c in pid if c.isalnum())
+    out = {pid.strip(), bare}
+    if len(bare) > 6:
+        out.add(f"{bare[:6]} {bare[6:]}")
+    return {v for v in out if v and "'" not in v}
+
+
+def corroborated(feature: dict, owner: str, street: str) -> bool:
+    """The layer's record is the row's property: same owner, or the same numbered street."""
+    a = {k.lower(): v for k, v in (feature.get("attributes") or {}).items()}
+    if owner and a.get("ownname") and owners_agree(owner, str(a["ownname"])):
+        return True
+    return bool(has_house_number(street) and a.get("siteadd")
+                and same_street_address(street, str(a["siteadd"])) is True)
+
+
+def run_nc_second(src: Source, county: str, ids: dict, facts: dict, write) -> None:
+    """Numbers the first pass did not find, asked as the county's other number. Because two numbering
+    schemes can overlap, an answer is kept only when owner or street agrees with the row."""
+    items = sorted(ids.items())
+    for i in range(0, len(items), NC_BATCH):
+        part = dict(items[i:i + NC_BATCH])
+        by_form: dict = defaultdict(set)
+        for n, p in part.items():
+            for v in id_variants(p):
+                by_form[pc._norm_id(v)].add(n)
+        quoted = ",".join(f"'{v}'" for v in sorted({v for p in part.values() for v in id_variants(p)}))
+        name = county.replace("'", "''")
+        body = src.query(NC1MAP_PARCELS_URL, {
+            "where": f"cntyname='{name}' AND (altparno IN ({quoted}) OR parno IN ({quoted}))",
+            "outFields": NC_FIELDS, "returnGeometry": "true", "outSR": 4326, "geometryPrecision": 6})
+        if "features" not in body or body.get("exceededTransferLimit"):
+            continue
+        got = defaultdict(list)
+        for f in body["features"]:
+            a = f.get("attributes") or {}
+            for k in {pc._norm_id(a.get("parno")), pc._norm_id(a.get("altparno"))}:
+                for n in by_form.get(k, ()):
+                    if corroborated(f, *facts.get((county, n), ("", ""))):
+                        got[n].append(f)
+        for n in part:
+            write("NC", county, n, answer(got.get(n, [])), "NC OneMap parcels", second=True)
+
+
 def run_sc(src: Source, county: str, ids: dict, write) -> None:
     cfg = pc.resolve_layer_cfg(county, "SC")
     if not cfg:
@@ -201,13 +250,18 @@ def run_sc(src: Source, county: str, ids: dict, write) -> None:
         print(f"SC {county}: layer gave no object ids", flush=True)
         return
     got = defaultdict(list)
-    for i in range(0, len(oids), SC_BATCH):
-        body = src.query(url, {"objectIds": ",".join(map(str, oids[i:i + SC_BATCH])),
+    size, i = SC_BATCH, 0
+    while i < len(oids):
+        body = src.query(url, {"objectIds": ",".join(map(str, oids[i:i + size])),
                                "outFields": ",".join(fields), "returnGeometry": "true", "outSR": 4326,
                                "geometryPrecision": 6, "maxAllowableOffset": 0.0001})
         if "features" not in body or body.get("exceededTransferLimit"):
-            print(f"SC {county}: page not read; county left for another run", flush=True)
-            return
+            if size <= 50:
+                print(f"SC {county}: page not read; county left for another run", flush=True)
+                return
+            size //= 2  # a layer with a smaller page than ours
+            continue
+        i += size
         for f in body["features"]:
             a = f.get("attributes") or {}
             for k in {pc._norm_id(a.get(x)) for x in fields}:
@@ -222,14 +276,25 @@ def main() -> int:
     ap.add_argument("--board", default=str(REPO / "board.db"))
     ap.add_argument("--out", default=str(REPO / "data" / "parcel_points.jsonl"))
     ap.add_argument("--count", action="store_true")
+    ap.add_argument("--second-pass", action="store_true",
+                    help="NC numbers not found: ask them as the county's other number")
     a = ap.parse_args()
     path = Path(a.out)
-    done = set()
+    done, missed, again = set(), set(), set()
     if path.is_file():
-        done = {(e["state"], e["county"], e["id"]) for e in map(json.loads, open(path))}
-    todo = {}
-    for (st, co), ids in sorted(targets(Path(a.board)).items()):
-        left = {n: p for n, p in ids.items() if (st, co, n) not in done}
+        for e in map(json.loads, open(path)):
+            k = (e["state"], e["county"], e["id"])
+            done.add(k)
+            if e.get("second"):
+                again.add(k)
+            if e["state"] == "NC" and not e["answer"]:
+                missed.add(k)
+    todo, facts = {}, {}
+    for (st, co), ids in sorted(targets(Path(a.board), facts).items()):
+        if a.second_pass:
+            left = {n: p for n, p in ids.items() if (st, co, n) in missed and (st, co, n) not in again}
+        else:
+            left = {n: p for n, p in ids.items() if (st, co, n) not in done}
         if left:
             todo[(st, co)] = left
     for st in ("NC", "SC"):
@@ -242,13 +307,18 @@ def main() -> int:
     with open(path, "a") as out, httpx.Client(headers=UA) as client:
         src = Source(client)
 
-        def write(state, county, n, ans, source):
-            out.write(json.dumps({"state": state, "county": county, "id": n, "answer": ans,
-                                  "source": source, "at": today}) + "\n")
+        def write(state, county, n, ans, source, second=False):
+            line = {"state": state, "county": county, "id": n, "answer": ans, "source": source, "at": today}
+            if second:
+                line["second"] = True
+            out.write(json.dumps(line) + "\n")
 
         for (st, co), ids in todo.items():
             try:
-                (run_nc if st == "NC" else run_sc)(src, co, ids, write)
+                if a.second_pass:
+                    run_nc_second(src, co, ids, facts, write)
+                else:
+                    (run_nc if st == "NC" else run_sc)(src, co, ids, write)
             except Rest as exc:
                 print(f"{st} {co}: {exc}", flush=True)
                 continue
