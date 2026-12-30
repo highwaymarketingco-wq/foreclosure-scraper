@@ -25,6 +25,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
 from foreclosure_scraper import land_labels as L  # noqa: E402
 from foreclosure_scraper import parcel_cache  # noqa: E402
+from _dq_common import norm_county  # noqa: E402
 
 BATCH = 10_000
 TODAY = date.today()
@@ -74,6 +75,11 @@ def cache_row(rec: dict) -> dict | None:
         return None
 
 
+def layer_key(rec: dict) -> tuple:
+    return (rec.get("state"), norm_county(rec.get("county") or ""),
+            parcel_cache._norm_id(rec.get("parcel_id") or ""))
+
+
 def tally(counts: Counter, rec: dict, patch: dict) -> None:
     raw = rec.get("raw") or {}
     hw = L.hot_warm(raw)
@@ -102,6 +108,7 @@ def build(a) -> int:
     parcel_cache.CACHE_DIR = data / "parcel_cache"
     bands = L.load_county_bands(data / "census" / "nc_sc_county_population_2024.csv")
     frontage = load_frontage(data / "road_frontage.jsonl")
+    layers = L.layer_totals(data / "parcel_points.jsonl")
     con = ro(a.db)
     cutoffs = cutoffs_of(con)
     out = Path(a.plan or ROOT / "data" / f"land_labels_plan_{TODAY}.jsonl")
@@ -114,7 +121,7 @@ def build(a) -> int:
             total += 1
             rec = json.loads(doc)
             patch = L.row_patch(rec, bands=bands, cutoffs=cutoffs, today=TODAY,
-                                cache=cache_row(rec),
+                                cache=cache_row(rec), totals=(layers.get(layer_key(rec)),),
                                 frontage=frontage.get((rec.get("county"), rec.get("parcel_id"))))
             dead = patch.get("deed_out") or (rec.get("raw") or {}).get("deed_out") or {}
             if L.hot_warm(rec.get("raw") or {}) and dead.get("status") == "unknown":
