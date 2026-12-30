@@ -40,7 +40,7 @@ from typing import Any, Optional
 from .distress_score import (
     JAIL_NAME_ONLY_HELD, RELATIONSHIP_HELD_NO_PROPERTY, _DEATH_SIGNALS, _dated_sale_days,
     _parcel_key, estate_proof, flip_outside_footprint, has_property_address, owner_count,
-    roll_claim_ended, tax_listing_drop,
+    roll_claim_ended, tax_listing_drop, unscored_category,
 )
 from .enrichment_tax_owed import tax_year_status
 from .lead_settings import value as setting
@@ -84,7 +84,9 @@ def row_facts(li, today: date) -> Optional[dict]:
     is in neither lane (sold, unscored category, footprint cap)."""
     raw = li.raw if isinstance(li.raw, dict) else {}
     ds = _dict(raw.get("distress_stack"))
-    if (raw.get("sold_confirmed") or raw.get("not_a_lead_reason")
+    # a row labelled unscored (listed for sale, bank owned, duplicate) after its stack was made
+    # carries no unscored_category on the stack, so the row itself is asked too (R2)
+    if (unscored_category(li) or raw.get("sold_confirmed") or raw.get("not_a_lead_reason")
             or ds.get("unscored_category") or ds.get("scope_capped")
             or no_lane(li) or flip_outside_footprint(li)):
         return None

@@ -1460,6 +1460,8 @@ def _collect(li: Listing, prior_price: Optional[float], today: date) -> _Collect
     drop = tax_listing_drop(li, suppressed_scorer_signals(r, today))
     if rutherford_roll.applies_to(li.source) and rutherford_roll.says_nothing_unpaid(r):
         drop = set(drop) | {"tax_lien", "tax_sale", "recorded_debt:tax"}
+    if tax_bill_unread_since_due(li, r, today) and not _is_tax_sale_stage(li):
+        drop = set(drop) | {"recorded_debt:tax", "tax_lien", "tax_sale"}
 
     # ---- the listing-type signal ---------------------------------------------------
     override = None
@@ -1807,6 +1809,7 @@ def _collect(li: Listing, prior_price: Optional[float], today: date) -> _Collect
         # the whole row is one code case: with the case closed, the listing type, the case block
         # and the raw distressed flag the scraper set from it all say nothing current
         drop = set(drop) | {"code_enforcement", "distressed", "distressed_condition"}
+    drop = set(drop) | _closed_code_case_drop(li, r)
     if drop:
         c.signals = [x for x in c.signals if x[0] not in drop]
         c.events = [e for e in c.events if e[0] not in drop]
@@ -2083,6 +2086,14 @@ def _charlotte_case_closed(li: Listing, r: dict, today: date) -> bool:
     if li.source != _CHARLOTTE_CASE_SOURCE or r.get("condemned"):
         return False
     for rec in records_of(r):
+        if rec.get("verifier") == "code_enforcement_city_open_data":
+            # the other Charlotte check: it governs only the code block, and on this feed the
+            # listing type says the same thing ("no case at this address", R18)
+            ev = rec.get("evidence") if isinstance(rec.get("evidence"), dict) else {}
+            if rec.get("verdict") == "refuted" and ev.get("reason") == "no_case_at_address" and not is_expired(
+                    rec, datetime(today.year, today.month, today.day, tzinfo=timezone.utc)):
+                return True
+            continue
         if rec.get("verifier") != "code_enforcement_charlotte":
             continue
         ev = rec.get("evidence") if isinstance(rec.get("evidence"), dict) else {}
@@ -2092,6 +2103,60 @@ def _charlotte_case_closed(li: Listing, r: dict, today: date) -> bool:
                 rec, datetime(today.year, today.month, today.day, tzinfo=timezone.utc)):
             return True
     return False
+
+
+def _tax_read_day(li: Listing, r: dict) -> Optional[date]:
+    """The last day anything read this row's tax bill: the source row, the county check that wrote
+    the balance, or a later check that confirmed it."""
+    days = [li.last_seen.date() if li.last_seen else None]
+    owed = r.get("tax_owed") if isinstance(r.get("tax_owed"), dict) else {}
+    days.append(to_date(owed.get("checked_at")))
+    days += [to_date(rec.get("checked_at")) for rec in records_of(r)
+             if rec.get("signal") in ("tax_lien", "tax_sale") and rec.get("verdict") == "confirmed"]
+    return max((d for d in days if d), default=None)
+
+
+def tax_bill_unread_since_due(li: Listing, r: dict, today: date) -> bool:
+    """The only unpaid bill was not late on the last day anything read it. The due date passing
+    does not show it went unpaid, so it is no delinquency until something reads it again (R6)."""
+    read = _tax_read_day(li, r)
+    return bool(read and read < today and not tax_not_yet_late(li, today) and tax_not_yet_late(li, read))
+
+
+_GASTONIA_CASE_SOURCE = "counties_nc.gastonia_code_enforcement"
+_SPARTANBURG_CONDEMNED_SOURCE = "counties_sc.spartanburg_condemned"
+
+
+def _closed_code_case_drop(li: Listing, r: dict) -> set:
+    """Signals a Gastonia or Spartanburg "no longer open" answer ends, expired or not (R18). The
+    answer expires (14 and 30 days) but a closed case does not reopen by waiting, and a rescore
+    after that put the signal back.
+
+    Gastonia: holds while every case id on the row is one the check read about. A newer case
+    brings a new id and the signal returns. On the case feed's own row the listing type and the
+    distressed flag came from the same case, so they end too.
+    Spartanburg: the county card no longer rates the building dilapidated. Its bare True block
+    names no source, so this is for the condemned feed's own row only, and it stops holding once
+    that feed has read the row again since the check."""
+    drop: set = set()
+    for rec in records_of(r):
+        ev = rec.get("evidence") if isinstance(rec.get("evidence"), dict) else {}
+        verifier, verdict = rec.get("verifier"), rec.get("verdict")
+        if verifier == "code_enforcement_gastonia" and verdict == "stale" and ev.get("reason") == "case_closed":
+            ce = r.get("code_enforcement")
+            if not (isinstance(ce, dict) and ce.get("source") == "gastonia_cityview_locator"):
+                continue
+            now_ids = {str(v.get("case_id")) for v in ce.get("violations") or [] if isinstance(v, dict)}
+            if now_ids and now_ids <= {str(i) for i in ev.get("claimed_case_ids") or []}:
+                drop.add("code_enforcement")
+                if li.source == _GASTONIA_CASE_SOURCE and not r.get("condemned"):
+                    drop |= {"distressed", "distressed_condition"}
+        elif (verifier == "code_enforcement_spartanburg" and verdict in ("stale", "refuted")
+              and li.source == _SPARTANBURG_CONDEMNED_SOURCE and r.get("code_enforcement") is True):
+            seen = li.last_seen.strftime("%Y-%m-%d") if li.last_seen else ""
+            if seen <= str(rec.get("checked_at") or "")[:10]:
+                drop |= {"code_enforcement", "distressed_condition"}
+    return drop
 
 
 def _type_evidence(lt: str, slugs: list[str], by_name: bool, *, helene: bool = False) -> str:
