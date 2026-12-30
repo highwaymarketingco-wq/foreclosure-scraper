@@ -87,6 +87,9 @@ _OFFICE_WINDOW = 80
 _REPEAT_MIN = 3
 
 
+_OWED_BY = re.compile(r"\bowed\s+by\b", re.I)
+
+
 def office_address_at(text: str, start: int, end: int) -> bool:
     """The address at text[start:end] is an office the notice names, not the property (see OFFICE
     ADDRESSES above)."""
@@ -149,6 +152,9 @@ def _repeated_notice_addresses(listings: list[Listing]) -> dict[tuple, int]:
 def _property_address_in(li: Listing, desc: str, repeated: dict) -> str | None:
     """The first address in the notice text that is not an office (see OFFICE ADDRESSES)."""
     for m in ADDR_RE.finditer(desc):
+        # "Delinquent tax of $1,023.12 owed by NAME WAY": the cents and a name, not a house (R25)
+        if _OWED_BY.search(m.group(1)):
+            continue
         if office_address_at(desc, m.start(1), m.end(1)):
             continue
         if _county_key(li, m.group(1)) in repeated:
