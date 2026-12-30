@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Recompute raw.call_ready where the reading rules of 2026-12-29 change an answer.
 
-Rows: a tax check that said 'stale' for a bill not late yet, or after a search that found no
+Rows: a stored phone link that the phone rule no longer gives (R21: a number now marked not the
+owner's still read call-ready, because no other reason below picked those rows); a tax check that said 'stale' for a bill not late yet, or after a search that found no
 bill at all; and rows whose property the name resolver picked. --ids-out lists them for
 scripts/score_board_streaming.py --only-ids FILE --apply (verdicts and tiers); run that first,
 then this with --apply.
@@ -23,7 +24,7 @@ REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "src"))
 
 from foreclosure_scraper import board_db  # noqa: E402
-from foreclosure_scraper.call_ready import call_ready  # noqa: E402
+from foreclosure_scraper.call_ready import call_ready, phone_fact  # noqa: E402
 from foreclosure_scraper.name_checks import name_resolution_chose_parcel  # noqa: E402
 from foreclosure_scraper.verification.core import NO_BILL_FOUND  # noqa: E402
 from foreclosure_scraper.web_artifact import board_lock, patch_rows_by_id  # noqa: E402
@@ -47,6 +48,17 @@ def why_affected(rec: dict) -> str:
     if isinstance(sold, dict) and sold.get("status") in ("over", "date_unknown"):
         return "sold at tax sale"
     return "name picked the parcel" if name_resolution_chose_parcel(rec) else ""
+
+
+def phone_rule_changed(rec: dict) -> bool:
+    """The stored block's phone link is not what the phone rule says today."""
+    raw = rec.get("raw") if isinstance(rec.get("raw"), dict) else {}
+    blk = raw.get("call_ready")
+    # a D block claims nothing callable or mailable, so it is left alone
+    if not isinstance(blk, dict) or blk.get("tier") not in ("A", "B", "C") \
+            or not (raw.get("owner_phone") or {}).get("phone"):
+        return False
+    return phone_fact(rec)["link"] == "not_owner" and blk.get("phone") != "not_owner"
 
 
 def write(patches: dict) -> int:
@@ -78,15 +90,12 @@ def main(argv=None) -> int:
     conn = board_db.connect_ro(board_db.db_path())
     shared = board_db._Shared(conn)
     c, ids, patches, undo = Counter(), [], {}, []
-    q = ("SELECT id, dedupe_key, doc, shared_refs FROM listings WHERE doc LIKE '%not_yet_delinquent%' "
-         "OR doc LIKE '%not_in_current_search%' OR doc LIKE '%\"no_record\"%' OR doc LIKE '%\"name_resolution\"%' "
-         "OR doc LIKE '%\"sc_sold\"%'")
+    q = "SELECT id, dedupe_key, doc, shared_refs FROM listings"
     also = set(json.loads(Path(args.also_ids).read_text())) if args.also_ids else set()
-    if also:
-        q = "SELECT id, dedupe_key, doc, shared_refs FROM listings"
     for lid, key, doc, refs in conn.execute(q):
         rec = shared.inflate(json.loads(doc), refs)
-        why = why_affected(rec) or ("facts fixed" if lid in also else "")
+        why = why_affected(rec) or ("phone rule" if phone_rule_changed(rec) else "") \
+            or ("facts fixed" if lid in also else "")
         if not why:
             continue
         ids.append(lid)
@@ -95,8 +104,8 @@ def main(argv=None) -> int:
         if not isinstance(old, dict):
             continue
         new = call_ready(rec, today)
-        if "error" in new or (new.get("tier"), new.get("unmet"), new.get("lane")) == \
-                (old.get("tier"), old.get("unmet"), old.get("lane")):
+        if "error" in new or (new.get("tier"), new.get("unmet"), new.get("lane"), new.get("phone")) == \
+                (old.get("tier"), old.get("unmet"), old.get("lane"), old.get("phone")):
             continue
         c[f"call_ready tier {old.get('tier')} -> {new.get('tier')}"] += 1
         patches[lid] = {"_expect_key": key, "raw": {"call_ready": new}}
