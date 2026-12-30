@@ -1458,7 +1458,7 @@ def _collect(li: Listing, prior_price: Optional[float], today: date) -> _Collect
     # or stale verdict removes the scorer signals its record governs, at the end of this
     # function. "recorded_debt:tax" is the partial rule read in the debt block below.
     drop = tax_listing_drop(li, suppressed_scorer_signals(r, today))
-    if rutherford_roll.applies_to(li.source) and rutherford_roll.says_nothing_unpaid(r):
+    if rutherford_roll.covers(li.source, r) and rutherford_roll.says_nothing_unpaid(r):
         drop = set(drop) | {"tax_lien", "tax_sale", "recorded_debt:tax"}
     if tax_bill_unread_since_due(li, r, today) and not _is_tax_sale_stage(li):
         drop = set(drop) | {"recorded_debt:tax", "tax_lien", "tax_sale"}

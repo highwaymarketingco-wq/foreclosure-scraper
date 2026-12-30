@@ -138,7 +138,7 @@ def enrich_amount_owed(listings: list[Listing]) -> dict[str, int]:
         )
 
         if li.judgment_amount and li.judgment_amount > 0:
-            if is_standing_tax_roll_row(li):
+            if is_standing_tax_roll_row(li) or tax_bill_copy(li.raw, li.judgment_amount):
                 # A tax-roll scraper puts the roll balance in judgment_amount. Label it for what it
                 # is, so equity does not read a tax bill as an evidenced mortgage payoff and the
                 # recorded_debt:tax verification rule can remove the credit (same label the second
@@ -183,6 +183,21 @@ def _same_amount(a, b) -> bool:
         return abs(float(a) - float(b)) < 0.01
     except (TypeError, ValueError):
         return False
+
+
+#: tax-roll blocks a merge carries onto another row, and the fields that state their balance
+_TAX_BILL_BLOCKS = ("rutherford_tax", "rutherford_wildfire", "multi_year_delinquent_tax")
+_TAX_BILL_FIELDS = ("amount_owed", "total_due", "total_owed", "balance")
+
+
+def tax_bill_copy(raw, amount) -> bool:
+    """`amount` is, to the cent, what a county tax-roll block on the same row states. A merge puts
+    the roll's balance in judgment_amount; on a bankruptcy or auction row that read as a court
+    judgment and got past the tax rules (2026-12-30). A row carrying a state lien is left alone."""
+    if not isinstance(raw, dict) or not amount or raw.get("sc_state_tax_lien") or raw.get("sc_dew_lien"):
+        return False
+    return any(_same_amount(amount, (raw.get(k) or {}).get(f))
+               for k in _TAX_BILL_BLOCKS if isinstance(raw.get(k), dict) for f in _TAX_BILL_FIELDS)
 
 
 def _tax_owed_promotion(raw: dict, row=None) -> Optional[dict]:
@@ -230,7 +245,8 @@ def _tax_owed_promotion(raw: dict, row=None) -> Optional[dict]:
         same_as_balance = (ao_src == "judgment" and row is not None and to.get("basis") == "own_record"
                            and _same_amount(ao.get("value"), balance)
                            and _row_type(row) not in _COURT_OR_LIEN_TYPES and not other_lien_listing(row))
-        if not (mislabelled_tax_roll or same_as_balance):
+        copied = ao_src == "judgment" and tax_bill_copy(raw, ao.get("value"))
+        if not (mislabelled_tax_roll or same_as_balance or copied):
             return None
     # Idempotent: a row already correctly promoted (source == "tax_owed", same value) would
     # produce the identical dict again, so re-running this pass is always safe.
