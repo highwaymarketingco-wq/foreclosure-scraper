@@ -8,12 +8,12 @@
   "unconfirmed": 72,
   "wall": 0
  },
- "generated_at": "2026-12-30T18:01:05Z",
+ "generated_at": "2026-12-30T18:27:10Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-30T18:01:03Z",
+  "at": "2026-12-30T18:27:08Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 2000,
@@ -21,68 +21,30 @@
   "recheck_only": false,
   "requests": {
    "errors": {
-    "roster:legacyweb.randolphcountync.gov": 1
+    "registerofdeeds.buncombenc.gov": 1
    },
    "requests": {
-    "devsvcs.gastonianc.gov": 7,
-    "gis.berkeleycountysc.gov": 3,
-    "gis.buncombecounty.org": 9,
-    "gis.lincolncountync.gov": 22,
+    "devsvcs.gastonianc.gov": 17,
+    "gis.buncombecounty.org": 4,
+    "gis.lincolncountync.gov": 8,
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
-    "laurenscountygis.org": 8,
-    "portal-nc.tylertech.cloud": 184,
-    "registerofdeeds.buncombenc.gov": 2,
-    "rockhillgis.cityofrockhill.com": 6,
-    "roster:": 1,
-    "roster:anderson-so-sc.zuercherportal.com": 1,
-    "roster:apps.pittcountync.gov": 1,
-    "roster:bookings.darlingtonsheriff.org": 1,
-    "roster:brunswick-so-nc.zuercherportal.com": 1,
-    "roster:buncombecountyso.policetocitizen.com": 1,
-    "roster:cc.southernsoftware.com": 5,
-    "roster:cherokee-so-sc.zuercherportal.com": 1,
-    "roster:cumberlandsheriffnc.gov": 1,
-    "roster:forsythsheriffnc.policetocitizen.com": 1,
-    "roster:guilfordcountysheriff.policetocitizen.com": 1,
-    "roster:injail.catawbacountync.gov": 1,
-    "roster:inmate.lancastercountysc.net": 1,
-    "roster:kershaw-so-sc.zuercherportal.com": 1,
-    "roster:laurens-911-sc.zuercherportal.com": 1,
-    "roster:legacyweb.randolphcountync.gov": 1,
-    "roster:lexingtonsheriffsc.policetocitizen.com": 1,
-    "roster:mecksheriffweb.mecklenburgcountync.gov": 1,
-    "roster:oconee-so-sc.zuercherportal.com": 1,
-    "roster:onlineservices.cabarruscounty.us": 1,
-    "roster:p2c.clevelandcounty.com": 1,
-    "roster:p2c.iredellcountync.gov": 1,
-    "roster:p2c.lincolnsheriff.org": 1,
-    "roster:p2c.nhcgov.com": 1,
-    "roster:pasquotank-911-nc.zuercherportal.com": 2,
-    "roster:pickens-so-sc.zuercherportal.com": 1,
-    "roster:tepsweb.cityofgastonia.com": 1,
-    "roster:union-so-sc.zuercherportal.com": 1,
-    "roster:wakeso.policetocitizen.com": 1,
-    "roster:www.johnstonnc.com": 1,
-    "services6.arcgis.com": 26,
-    "webgis2.durhamnc.gov": 3
+    "laurenscountygis.org": 4,
+    "registerofdeeds.buncombenc.gov": 69,
+    "www.southcarolinaprobate.net": 330
    }
   },
   "result": {
-   "checked": 61,
-   "confirmed": 45,
-   "refuted": 15,
-   "unconfirmed": 1
+   "checked": 7,
+   "unconfirmed": 7
   },
-  "seconds": 443,
+  "seconds": 1040,
   "selection": {
    "applies": 12250,
-   "band_3": 1,
-   "band_4": 60,
-   "due_retry": 1,
-   "due_ttl": 60,
-   "not_due_retry": 2070,
-   "not_due_ttl": 10119
+   "band_3": 7,
+   "due_retry": 7,
+   "not_due_retry": 2064,
+   "not_due_ttl": 10179
   },
   "source": null,
   "tier": null
@@ -93,24 +55,24 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 5197308,
+   "bytes": 5197808,
    "file": "000.json",
    "rows": 4561,
-   "sha256": "a84c5fda29a119acd7d2adb87d01f526f99576a71e937bb20647c512943b59fc"
+   "sha256": "027f3db3189194c8ef15add5b0486d7c6e16b00302e7da68ec11e44a06b8cc5f"
   },
   {
    "bucket": 1,
-   "bytes": 5365623,
+   "bytes": 5365748,
    "file": "001.json",
    "rows": 4711,
-   "sha256": "c52224adb862a54912371c101108f3d8eefad74b9f2bfb72d79d247292500442"
+   "sha256": "9c1ac3e2959c34bd5e060ebc628b18be951602fe2d50ccea9b88b7a4a3ee8c45"
   },
   {
    "bucket": 2,
-   "bytes": 5329493,
+   "bytes": 5329743,
    "file": "002.json",
    "rows": 4671,
-   "sha256": "2b8280c5236ab4b512814d7596123f2fa954ccdd9eb649d5ca11ef5d48d9c936"
+   "sha256": "e9fb4502d6cd59e6baa0c4037873b480ef0b8cade4cec092f57547228ab74c9c"
   },
   {
    "bucket": 3,
