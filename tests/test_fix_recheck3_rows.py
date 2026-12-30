@@ -73,3 +73,28 @@ def test_mailing_follows_the_county_only_for_a_shared_surname():
     same = _row(raw={"owner_mailing": {"mailing": "PO BOX 1 SAMPLETON"}})
     F.change_for(same, {"mailing"}, _county(), Counter())
     assert same["raw"]["owner_mailing"] == {"mailing": "PO BOX 1 SAMPLETON"}
+
+
+def test_a_row_with_house_facts_or_a_mobile_home_class_keeps_its_house():
+    for extra in ({"bedrooms": 3}, {"bathrooms": 1.0}, {"year_built": 1950},
+                  {"raw": {"assessor_card_check": {"beds_baths": True}}}):
+        row = _row(**extra)
+        F.change_for(row, {"sheds"}, _county(), Counter())
+        assert row["property_kind"] == "single_family", extra
+    for land_class in ("MOBILE HOME", "COMMERCIAL"):
+        row = _row()
+        F.change_for(row, {"sheds"}, _county(Land_Class=land_class), Counter())
+        assert row["property_kind"] == "single_family", land_class
+
+
+def test_a_care_of_line_is_never_dropped():
+    for line in ("C/O ROBIN EXAMPLE, PO BOX 1 SAMPLETON NC 28000", "C/O ROBIN EXAMPLE 9 OTHER RD SAMPLETON"):
+        row = _row(raw={"owner_mailing": {"mailing": line}})
+        F.change_for(row, {"mailing"}, _county(), Counter())
+        assert row["raw"]["owner_mailing"]["mailing"] == line
+
+
+def test_a_shared_given_name_is_not_a_shared_surname():
+    row = _row(owner_name="SAMPLE, PAT", raw={"owner_mailing": {"mailing": "12 TEST RD SAMPLETON"}})
+    F.change_for(row, {"mailing"}, _county(Property_Owner="EXAMPLE, ROBIN SAMPLE"), Counter())
+    assert row["raw"]["owner_mailing"]["mailing"] == "12 TEST RD SAMPLETON"

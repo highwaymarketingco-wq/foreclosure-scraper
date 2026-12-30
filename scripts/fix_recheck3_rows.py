@@ -3,12 +3,15 @@
 (scripts/pull_county_records.py).
 
   sheds    Rutherford: no heated area and the whole building value is outbuildings, so the house
-           on the row goes.
+           on the row goes. Held where the row has bedrooms, bathrooms or a year built, an assessor
+           card with beds and baths, or the county classes the parcel commercial or mobile home.
   sqft     Rutherford: the county's heated area replaces a house size more than 5% off it.
   houses   a row labelled land whose county record shows a single-family dwelling is one.
   debt     an heir row's stored stack loses recorded_debt where the row holds no debt figure.
   mailing  the stored owner mailing follows the county's current one, only where the county owner
-           shares a surname with the row's owner (otherwise the parcel may have sold).
+           shares a surname with the row's owner (otherwise the parcel may have sold). A "C/O name"
+           line is never dropped: such a mailing is left as it is, and counted as held where
+           the address behind it differs.
 
 Dry run by default. --apply writes by row id with an undo file; --undo FILE [--apply] restores.
 --ids-out lists changed rows for scripts/recompute_valuation_streaming.py --ids-file and
@@ -42,6 +45,22 @@ MAILING_SOURCES = (HEIR, *batch4.ROLL_ROWS)
 WORDS = {"TRAIL": "TRL", "ROAD": "RD", "STREET": "ST", "DRIVE": "DR", "LANE": "LN", "AVENUE": "AVE",
          "HIGHWAY": "HWY", "CIRCLE": "CIR", "COURT": "CT", "PLACE": "PL", "BOULEVARD": "BLVD",
          "NORTH": "N", "SOUTH": "S", "EAST": "E", "WEST": "W"}
+
+
+CARE_OF = re.compile(r"(?:\bC\s*/\s*O\b|\bATTN\b:?|%)[^,\d]*?(?:,|(?=\bP\.?\s*O\.?\s+BOX\b)|(?=\d))", re.I)
+NAME_TAILS = frozenset("HEIRS HEIR ESTATE THE OF ET AL ETAL AND JR SR II III IV".split())
+
+
+def surnames(name) -> set:
+    """Surname words of each owner in a county name line: the part before the comma, else (the
+    Buncombe and Pickens rolls write both orders, with no comma) the first and last word."""
+    out: set = set()
+    for seg in re.split(r"[;&]", str(name or "").upper()):
+        head, comma, _ = seg.partition(",")
+        words = [w for w in re.findall(r"[A-Z]+", head) if len(w) > 1 and w not in NAME_TAILS]
+        if words:
+            out |= set(words) if comma else {words[0], words[-1]}
+    return out
 
 
 def digits(v) -> str:
@@ -111,6 +130,13 @@ def fix_sheds(row: dict, raw: dict, records: list, held: Counter) -> str:
     heated, building, out = (one(records, k) for k in
                              ("Heated_Area", "Total_Building_Value_Assessed", "Total_Outbuilding_Value"))
     if heated is None or building is None or out is None or heated > 0 or building - out > 0:
+        return ""
+    card = raw.get("assessor_card_check") if isinstance(raw.get("assessor_card_check"), dict) else {}
+    if num(row.get("bedrooms")) or num(row.get("bathrooms")) or num(row.get("year_built")) or card.get("beds_baths"):
+        held["sheds: the row has beds, baths or a year built"] += 1
+        return ""
+    if any(re.search(r"COMMERCIAL|MOBILE", str(a.get("Land_Class") or ""), re.I) for a in records):
+        held["sheds: county class is commercial or mobile home"] += 1
         return ""
     foot = raw.get("footprint") if isinstance(raw.get("footprint"), dict) else {}
     if not (foot.get("estimated") or row.get("source") == HEIR or not num(row.get("living_sqft"))):
@@ -186,11 +212,15 @@ def fix_mailing(row: dict, raw: dict, records: list, held: Counter) -> str:
     street, city, state, zip_code = found.pop()
     if not street or not city:
         return ""
-    have = norm(om["mailing"])
+    old_line = str(om["mailing"])
+    have = norm(CARE_OF.sub(" ", old_line))
     if have == norm(f"{street} {city}") or have.startswith(norm(f"{street} {city}") + " "):
         return ""
-    theirs = [p for a in records for p in batch4.people(county_owner(a))]
-    if not {p[0] for p in batch4.people(row.get("owner_name"))} & {t for p in theirs for t in p}:
+    if re.search(r"\bC\s*/\s*O\b|\bATTN\b|%", old_line, re.I):
+        held["mailing: a C/O line and a different address"] += 1
+        return ""
+    theirs = set().union(*(surnames(county_owner(a)) for a in records))
+    if not surnames(row.get("owner_name")) & theirs:
         held["mailing: county owner shares no surname (possibly sold)"] += 1
         return ""
     line = " ".join(filter(None, (street, city, state, zip_code))).upper()
