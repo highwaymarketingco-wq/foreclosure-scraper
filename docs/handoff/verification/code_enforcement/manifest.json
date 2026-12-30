@@ -8,12 +8,12 @@
   "unconfirmed": 72,
   "wall": 0
  },
- "generated_at": "2026-12-30T11:44:54Z",
+ "generated_at": "2026-12-30T11:54:56Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-30T11:44:53Z",
+  "at": "2026-12-30T11:54:54Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 2000,
@@ -22,20 +22,25 @@
   "requests": {
    "errors": {},
    "requests": {
+    "devsvcs.gastonianc.gov": 8,
     "gis.buncombecounty.org": 4,
-    "gis.lincolncountync.gov": 6,
+    "gis.lincolncountync.gov": 7,
     "gis.rutherfordcountync.gov": 4,
-    "gisweb.hendersoncountync.gov": 5,
+    "gisweb.hendersoncountync.gov": 3,
     "laurenscountygis.org": 4,
-    "portal-nc.tylertech.cloud": 11,
-    "registerofdeeds.buncombenc.gov": 76
+    "roster:www.horrycountysc.gov": 1
    }
   },
-  "result": {},
-  "seconds": 234,
+  "result": {
+   "checked": 4,
+   "unconfirmed": 4
+  },
+  "seconds": 67,
   "selection": {
    "applies": 12250,
-   "not_due_retry": 2071,
+   "band_3": 4,
+   "due_retry": 4,
+   "not_due_retry": 2067,
    "not_due_ttl": 10179
   },
   "source": null,
@@ -50,7 +55,7 @@
    "bytes": 5192769,
    "file": "000.json",
    "rows": 4561,
-   "sha256": "27f101c4bc9a1dee83bc01b9dfe8fdece30a84635bbcb0bbcf2674d9b1b5dd4c"
+   "sha256": "a78315529004f0df11a2deb118901f8d0a2efab62feefa577a0fc2c159e47f6e"
   },
   {
    "bucket": 1,
@@ -64,14 +69,14 @@
    "bytes": 5323415,
    "file": "002.json",
    "rows": 4671,
-   "sha256": "ffa8869b4d35215791f7acb2fb58970960914014fe417b3d0ae4e70af919bcb0"
+   "sha256": "14fc831749a633b4c067989692c92841be261504577067e1b5bb0b5ea2a1add3"
   },
   {
    "bucket": 3,
    "bytes": 5497849,
    "file": "003.json",
    "rows": 4780,
-   "sha256": "38eb3649f97daa0147363964d40b55555918433e5f6d49253788b1ed712c4f3e"
+   "sha256": "a2586a44327b554c12d61e116c8b41d7124ffc14e58d555c0bbb6c3211a8aa52"
   }
  ],
  "signal": "code_enforcement",
