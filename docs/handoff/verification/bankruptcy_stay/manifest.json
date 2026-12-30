@@ -1,19 +1,19 @@
 {
  "buckets": 1,
  "counts": {
-  "confirmed": 123,
+  "confirmed": 124,
   "refuted": 245,
   "rows": 616,
   "stale": 21,
-  "unconfirmed": 225,
+  "unconfirmed": 224,
   "wall": 0
  },
- "generated_at": "2026-12-30T00:33:51Z",
+ "generated_at": "2026-12-30T00:41:13Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-30T00:33:51Z",
+  "at": "2026-12-30T00:41:12Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
@@ -22,19 +22,25 @@
   "requests": {
    "errors": {},
    "requests": {
-    "gis.buncombecounty.org": 16,
+    "gis.buncombecounty.org": 4,
+    "gis.gastoncountync.gov": 15,
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
-    "laurenscountygis.org": 4,
-    "registerofdeeds.buncombenc.gov": 93,
-    "roster:lexingtonsheriffsc.policetocitizen.com": 1
+    "laurenscountygis.org": 34,
+    "www.courtlistener.com": 16
    }
   },
-  "result": {},
-  "seconds": 257,
+  "result": {
+   "checked": 10,
+   "confirmed": 1,
+   "unconfirmed": 9
+  },
+  "seconds": 113,
   "selection": {
    "applies": 468,
-   "not_due_retry": 163,
+   "band_5": 10,
+   "due_retry": 10,
+   "not_due_retry": 153,
    "not_due_ttl": 305
   },
   "source": null,
@@ -46,10 +52,10 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 799500,
+   "bytes": 801036,
    "file": "000.json",
    "rows": 616,
-   "sha256": "e159f8460a9b1ab7c644340ca461892765cab73502776b05033ec21deabbadc2"
+   "sha256": "393079950f2efa5191b011c43b054d225c986506109ca898a086ed0bbfa544d3"
   }
  ],
  "signal": "bankruptcy_stay",
