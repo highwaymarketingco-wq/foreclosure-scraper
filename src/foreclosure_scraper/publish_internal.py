@@ -22,6 +22,7 @@ INTERNAL_BLOCKS = frozenset({"heir_research", "payment_history", "pull_refresh",
 #: stamps, withheld candidates and working notes the board database keeps and no published file
 #: carries (decided 2026-12-29; several hold names, mailing addresses or phone numbers)
 BOARD_ONLY = frozenset({
+    "rutherford_roll", "duplicate_of",
     "lien_stack_screened", "rod_candidates", "gis_attrs", "gapfill", "probate_screen",
     "assessor_card_check", "enrichment_reset", "columbus_record_type_landed", "parcel_id_original",
     "geocode_source", "webtaxpay_screen", "probate_index_reps", "rekeyed", "polk_tax_screen",

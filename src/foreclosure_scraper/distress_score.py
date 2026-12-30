@@ -80,6 +80,7 @@ from .value_basis import (
     ARV, AS_IS, BOTH, distress_story, foreclosure_stage, no_lane, reader_basis, value_basis)
 from .verification.core import (block_suppressed, is_expired, qualifiers, records_of,
                                 suppressed_scorer_signals)
+from . import rutherford_roll
 from .enrichment_amount_owed import (is_asking_price_amount, is_asking_price_row,
                                      is_standing_tax_roll_row)
 from .enrichment_tax_owed import tax_not_yet_late as _tax_not_yet_late_raw
@@ -1457,6 +1458,8 @@ def _collect(li: Listing, prior_price: Optional[float], today: date) -> _Collect
     # or stale verdict removes the scorer signals its record governs, at the end of this
     # function. "recorded_debt:tax" is the partial rule read in the debt block below.
     drop = tax_listing_drop(li, suppressed_scorer_signals(r, today))
+    if rutherford_roll.applies_to(li.source) and rutherford_roll.says_nothing_unpaid(r):
+        drop = set(drop) | {"tax_lien", "tax_sale", "recorded_debt:tax"}
 
     # ---- the listing-type signal ---------------------------------------------------
     override = None
@@ -2294,7 +2297,8 @@ TWO_YEAR_TAX_EXCLUDED = "tax_two_year_excluded"
 #: 1.0 items 5, 6 and 8; 2B D4 for personal-property bills). The labelling pass writes
 #: raw['board_category']; a row typed reo is bank-owned whether or not the pass has reached it.
 #: Such a row stays on the board with its facts and never sits above COLD.
-UNSCORED_CATEGORIES = frozenset({"bank_owned", "listed_for_sale", "registry_site", "personal_property_bill"})
+UNSCORED_CATEGORIES = frozenset({"bank_owned", "listed_for_sale", "registry_site", "personal_property_bill",
+                                 "duplicate_row"})
 
 
 #: sources whose rows are ordinary asking-price listings found by a keyword (rule 6): the scorer
@@ -2311,6 +2315,8 @@ def unscored_category(li) -> str | None:
     cat = raw.get("board_category")
     if isinstance(cat, str) and cat in UNSCORED_CATEGORIES:
         return cat
+    if raw.get("duplicate_of"):
+        return "duplicate_row"            # the same county parcel is already on another row
     lt = getattr(li, "listing_type", None)
     lt = str(getattr(lt, "value", lt) or "")
     if str(getattr(li, "source", "") or "") in KEYWORD_LISTING_SOURCES:

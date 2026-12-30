@@ -72,7 +72,7 @@ BLOCK_PARCEL_FIELDS: dict[str, tuple[str, ...]] = {
     "nc_ptscloud_delinquent_tax": ("parcel_raw", "parcel"),
     "albemarle_observer_tax_list": ("parcel",),
     "rutherford_tax": ("parcel",),
-    "rutherford_wildfire": ("parcel",),
+    "rutherford_wildfire": ("parcel", "pin"),
     "avalon_wildfire": ("parcel",),  # counties_nc.burke_wildfire_tax / cleveland_wildfire_tax
     "charleston_delinquent_tax": ("pin",),
     "multi_year_delinquent_tax": ("parcel_key",),
@@ -793,6 +793,21 @@ def verified_tax_owed(row: Any, rec: dict) -> Optional[dict]:
     return out
 
 
+#: verifiers whose evidence states an amount owed now but no year breakdown
+AMOUNT_ONLY_VERIFIERS = frozenset({"tax_lien_pickens"})
+
+
+def amount_only_total(row: Any, rec: dict) -> Optional[float]:
+    """The amount a confirmed list check of the row's own parcel states (amount_due), else None."""
+    ev = rec.get("evidence") if isinstance(rec.get("evidence"), dict) else {}
+    if rec.get("verdict") != "confirmed" or rec.get("verifier") not in AMOUNT_ONLY_VERIFIERS:
+        return None
+    total = _num(ev.get("amount_due")) or _num(ev.get("total_delinquent"))
+    if not total or total <= 0 or not verified_checks_row(row, ev):
+        return None
+    return round(total, 2)
+
+
 def restore_verified_tax(listings: Iterable[Any], now=None) -> dict:
     """The county's own site decides the row's displayed tax debt, after verification.apply and
     before the scorer. For a tax_lien check of the row's own parcel inside its TTL:
@@ -849,7 +864,15 @@ def restore_verified_tax(listings: Iterable[Any], now=None) -> dict:
         stats["confirmed"] += 1
         to = verified_tax_owed(li, rec)
         if to is None:
-            stats["not_own_parcel_or_no_years"] += 1
+            total = amount_only_total(li, rec)
+            if total is None or not isinstance(old, dict):
+                stats["not_own_parcel_or_no_years"] += 1
+                continue
+            stats["amount_only"] = stats.get("amount_only", 0) + 1
+            raw["tax_county_check"] = county_check_note(rec)
+            _apply_verified(li, raw, dict(old, balance=total, basis=VERIFIED_SOURCE, source=VERIFIED_SOURCE,
+                                          verifier=rec.get("verifier"), checked_at=rec.get("checked_at")),
+                            rec, _tax_owed_promotion, BIG_TAX_BALANCE)
             continue
         stats["restored"] += 1
         if isinstance(old, dict):
