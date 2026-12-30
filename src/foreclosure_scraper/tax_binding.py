@@ -61,6 +61,8 @@ from . import parcel_alias
 from .models import _normalize_parcel
 from .sc_current_year import clean_stored_owed, drop_stored_owed
 from .verification.core import address_key, address_relation, bill_not_late
+from .state_lien import county_owed
+
 
 #: block name -> the fields that name the parcel (or roll account) its bill is for, checked
 #: against each scraper's own assignment of parcel_id. qpaybill_roll's identification_no is an
@@ -463,6 +465,8 @@ def _non_property_owed(row: Any) -> bool:
     if not isinstance(to, dict) or to.get("kind") not in _PROPERTY_OWED_KINDS:
         return True
     srcs = (str(_get(row, "source") or ""), str(to.get("source") or ""))
+    if county_owed(_raw(row), _get(row, "source")):
+        return False
     return any(m in s for s in srcs for m in NON_PROPERTY_TAX_MARKS)
 
 
