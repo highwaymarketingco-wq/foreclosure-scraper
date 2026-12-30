@@ -63,7 +63,8 @@ VALUE_FIELDS = ("market_value", "tax_value", "living_sqft", "property_kind", "ac
 
 # --------------------------------------------------------------------------- selection
 
-def select_rows(ro, since: str, redo: bool = False, limit: int = 0) -> tuple[list[int], list]:
+def select_rows(ro, since: str, redo: bool = False, limit: int = 0,
+                unfilled: bool = False) -> tuple[list[int], list]:
     """(ids to work on, every landed row's (lat, lon)) in one streamed pass."""
     ids: list[int] = []
     points: list = []
@@ -76,7 +77,9 @@ def select_rows(ro, since: str, redo: bool = False, limit: int = 0) -> tuple[lis
         if d.get("latitude") is not None and d.get("longitude") is not None:
             points.append((d["latitude"], d["longitude"]))
         done = raw.get(KEY)
-        if not redo and isinstance(done, dict) and not done.get("retry"):
+        # unfilled: also rows stamped before the parcel-point step existed
+        if (not redo and isinstance(done, dict) and not done.get("retry")
+                and not (unfilled and "point" not in done)):
             continue
         if not limit or len(ids) < limit:
             ids.append(lid)
@@ -643,6 +646,8 @@ def main(argv=None) -> int:
     ap.add_argument("--since", default=DEFAULT_SINCE, help="first_seen on or after (YYYY-MM-DD)")
     ap.add_argument("--offline", action="store_true", help="skip the Census and FEMA calls")
     ap.add_argument("--redo", action="store_true", help="also rows already stamped")
+    ap.add_argument("--unfilled", action="store_true",
+                    help="also rows stamped before the parcel-point step existed")
     ap.add_argument("--limit", type=int, default=0)
     ap.add_argument("--chunk", type=int, default=2000)
     ap.add_argument("--cache-dir", default="", help="parcel cache directory (default: this repo's)")
@@ -686,7 +691,7 @@ def main(argv=None) -> int:
             print("APPLY plan", dict(apply_plan(Path(args.plan), ro, docs, undo_path)))
             print("undo file:", undo_path)
             return 0
-        ids, points = select_rows(ro, args.since, args.redo, args.limit)
+        ids, points = select_rows(ro, args.since, args.redo, args.limit, args.unfilled)
         shared = shared_points(points)
         print(f"rows landed since {args.since} still to enrich: {len(ids):,} "
               f"(parcel caches: {pc.CACHE_DIR})")

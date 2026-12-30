@@ -53,6 +53,67 @@ BFT_ATTACHMENTS = ("https://treasurerhelp.zendesk.com/api/v2/help_center/en-us/a
 BFT_YEARS = {2025: (None, date(2026, 10, 7)), 2026: (date(2026, 10, 5), date(2027, 10, 6))}
 
 
+BAM = "https://www.bambergcounty.sc.gov/sites/default/files/uploads/"
+LEX = ("https://lex-co.sc.gov/sites/lexco/files/Documents/Lexington%20County/Departments/"
+       "Treasurer/Delinquent/October%2029th/")
+WMS = "https://williamsburgcounty.sc.gov/DocumentCenter/View/"
+FLR = "https://www.marionsc.org/"
+#: 2026 pre-sale lists: county -> (sale date the county prints, how to read, [(file, url)]).
+#: Lexington's mobile-home list is left out: its number is the land the home stands on, which
+#: is not itself on sale. Greenville's sale ran 19-20 October; the first day is stored.
+LISTS = {
+    "Bamberg": (date(2026, 11, 9), "pdf", [("bamberg.pdf", BAM + "2026-tax-sale-list.pdf")]),
+    "Colleton": (date(2026, 12, 11), "pdf", [("colleton.pdf",
+        "https://www.colletoncounty.org/sites/default/files/uploads/del_tax/taxsale-2026-11-20.pdf")]),
+    "Greenville": (date(2026, 10, 19), "greenville", [("greenville.html",
+        "https://www.greenvillecounty.org/appsAS400/Taxsale/")]),
+    "Lexington": (date(2026, 11, 2), "pdf", [("lex_re.pdf", LEX + "REAL%20ESTATE%202026%20AD%20%233.pdf")]),
+    "Marion": (date(2026, 11, 2), "txt", [("marion_re.txt", FLR + "real%20adv%20(1).txt"),
+                                          ("marion_mh.txt", FLR + "mh%20adv%20(3).txt")]),
+    "Orangeburg": (date(2026, 12, 14), "tms_sheet", [
+        ("orange_re.xlsx", "https://www.orangeburgcounty.org/DocumentCenter/View/3734"),
+        ("orange_mh.xlsx", "https://www.orangeburgcounty.org/DocumentCenter/View/3735")]),
+    "Saluda": (date(2026, 12, 8), "pdf", [("saluda.pdf",
+        "https://saludacounty.sc.gov/sites/saludacounty/files/Documents/2026.12.8-%20TS%20Final%20List.pdf")]),
+    "Williamsburg": (date(2026, 11, 17), "pdf", [
+        ("wms_re.pdf", WMS + "2422/2025-Tax-Sale-Real-Advertisement"),
+        ("wms_mh.pdf", WMS + "2419/2025-Tax-Sale-Mobile-Homes-Advertisement")]),
+}
+#: Why an undated sale row has no date, by county (no list was read for these).
+NO_LIST = {
+    "Spartanburg": "county site answered 403", "York": "county site answered 403",
+    "Berkeley": "county site answered 403", "Kershaw": "county sale list answered 403",
+}
+
+
+#: {county: {suffixed number: name words}}, filled while the lists are read (never stored).
+NAMES: dict[str, dict[str, set]] = {}
+
+
+def list_records(files: Path) -> dict[str, dict[str, list[dict]]]:
+    out = {}
+    for county, (sale, kind, sources) in LISTS.items():
+        got: list = []
+        for name, url in sources:
+            data = fetch(files, name, url)
+            if data is None:
+                continue
+            if kind == "greenville":
+                part = R.parse_greenville(data.decode("utf-8", "ignore"), sale, url)
+            elif kind == "tms_sheet":
+                part = R.parse_tms_column(R.xlsx_grid(data), sale, url)
+            else:
+                text = pdf_text(data) if kind == "pdf" else data.decode("latin-1")
+                part = R.parse_list(text, county, sale, url)
+                if county in R.SHORT_KEY:
+                    for k, words in R.suffixed_names(text, county).items():
+                        NAMES.setdefault(county, {}).setdefault(k, set()).update(words)
+            print(f"read {name}: {len(part)} parcel entries")
+            got += part
+        out[county] = R.merge(got, R.SHORT_KEY.get(county, 10))
+    return out
+
+
 def fetch(files: Path, name: str, url: str) -> bytes | None:
     path = files / name
     if path.exists():
@@ -103,7 +164,8 @@ def county_records(files: Path) -> dict[str, dict[str, list[dict]]]:
         sale, by = BFT_YEARS[year]
         take(bft, f"beaufort_{year}.xlsx", url,
              lambda d: R.parse_beaufort(R.xlsx_rows(d), year, url, sale_date=sale, redeem_by=by))
-    return {"Pickens": R.merge(pickens), "Georgetown": R.merge(gt), "Beaufort": R.merge(bft)}
+    return {"Pickens": R.merge(pickens), "Georgetown": R.merge(gt), "Beaufort": R.merge(bft),
+            **list_records(files)}
 
 
 def county_name(v) -> str:
@@ -111,34 +173,59 @@ def county_name(v) -> str:
 
 
 def plan(conn, records: dict, today: date):
-    """(patches, undo, counts, matched parcels by county) for SC rows a county list names."""
+    """(patches, undo, counts, matched parcels by county) for SC rows.
+
+    A row a county list names gets raw.sc_county_sale and, when it is a tax row, the stage that
+    follows from it. An undated sale row no list names is marked 'no published date'. The row's
+    own sale_date field is never written: a past date there demotes the lead, and a parcel on a
+    list is often paid and taken off before the sale."""
     patches, undo, n, matched = {}, [], Counter(), {c: set() for c in records}
     q = "select id, dedupe_key, county, parcel_id, source, doc from listings where state='SC'"
     for rid, key, county, pid, source, doc in conn.execute(q):
         county = county_name(county)
         entries = records.get(county, {}).get(R.parcel_key(pid))
-        if not entries:
-            continue
-        matched[county].add(R.parcel_key(pid))
         row = json.loads(doc)
         raw = row.get("raw") if isinstance(row.get("raw"), dict) else {}
-        old, new = raw.get(R.RAW_KEY), R.block(entries, today)
-        n[f"{county}: rows matched"] += 1
-        n[f"{county}: newest entry {entries[-1]['outcome']}"] += 1
-        if isinstance(old, dict) and old.get("sales") == new["sales"]:
-            n[f"{county}: unchanged"] += 1
-            continue
-        patches[rid] = {"raw": {R.RAW_KEY: new}, "_expect_key": key}
-        undo.append({"id": rid, "key": key, "old": old})
+        old = raw.get(R.RAW_KEY)
+        need = NAMES.get(county, {}).get(R.parcel_key(pid))
+        if entries and need is not None and not need & R.name_words(
+                row.get("owner_name") or row.get("defendant")):
+            n[f"{county}: suffixed number, owner differs (not taken)"] += 1
+            entries = None
+        if entries:
+            matched[county].add(R.parcel_key(pid))
+            n[f"{county}: rows matched"] += 1
+            n[f"{county}: newest entry {entries[-1]['outcome']}"] += 1
+            new = R.block(entries, today)
+            if isinstance(old, dict) and old.get("sales") == new["sales"]:
+                n[f"{county}: unchanged"] += 1
+                continue
+        else:
+            if row.get("listing_type") != "tax_sale" or row.get("sale_date") or R.entries_of(raw):
+                continue
+            listed = LISTS.get(county)
+            why = (NO_LIST.get(county) or
+                   ("not on the county's current sale list" if listed else "no county list read"))
+            new = R.no_date_block(today, why, listed[0] if listed else None)
+            if isinstance(old, dict) and old.get("why") == why:
+                continue
+            n[f"no published date: {why}"] += 1
+        change = {R.RAW_KEY: new}
+        before = {R.RAW_KEY: old}
         if row.get("listing_type") in S.TAX_TYPES:
-            n[f"{county}: tax rows"] += 1
-            n[f"{county}: tax rows with a sale date"] += bool(entries[-1].get("sale_date"))
             row.setdefault("county", county)
             row.setdefault("source", source)
-            blk, _why = S.stage_block(row, today)
-            after, why = S.stage_block({**row, "raw": {**raw, R.RAW_KEY: new}}, today)
-            before = (raw.get("sc_tax_stage") or {}).get("stage") if isinstance(raw.get("sc_tax_stage"), dict) else None
-            n[f"{county}: stage {before or 'none'} -> {(after or {}).get('stage') or 'none'}"] += 1
+            stored = raw.get("sc_tax_stage")
+            if entries:
+                n[f"{county}: tax rows"] += 1
+                n[f"{county}: tax rows with a sale date"] += bool(entries[-1].get("sale_date"))
+                after, _why = S.stage_block({**row, "raw": {**raw, R.RAW_KEY: new}}, today)
+                was = stored.get("stage") if isinstance(stored, dict) else None
+                n[f"{county}: stage {was or 'none'} -> {(after or {}).get('stage') or 'none'}"] += 1
+                if after and not S.same_stage(stored, after):
+                    change["sc_tax_stage"], before["sc_tax_stage"] = after, stored
+        patches[rid] = {"raw": change, "_expect_key": key}
+        undo.append({"id": rid, "key": key, "old": before})
     return patches, undo, n, matched
 
 
@@ -164,7 +251,8 @@ def main() -> int:
     a = ap.parse_args()
     if a.undo:
         from foreclosure_scraper.board_db import DELETE_RAW_FIELD
-        patches = {u["id"]: {"raw": {R.RAW_KEY: u["old"] or DELETE_RAW_FIELD}, "_expect_key": u["key"]}
+        patches = {u["id"]: {"raw": {k: v or DELETE_RAW_FIELD for k, v in u["old"].items()},
+                             "_expect_key": u["key"]}
                    for u in map(json.loads, a.undo.read_text().splitlines())}
         print("rows to restore:", len(patches))
         if a.apply:
