@@ -833,6 +833,10 @@ def enrich_tax_owed(listings: Iterable[Listing], today: Optional[date] = None) -
             drop_derived_tax(li.raw, drop_owed=True)
             xref_dropped += 1
 
+    from . import rutherford_roll    # the county's full unpaid roll beats the one-year export
+    for li in listings:
+        rutherford_roll.reassert(li)
+
     out = {"stamped": stamped, "cross_referenced": xref, "parcels_indexed": len(index),
            "cross_ref_keys_ambiguous": len(ambiguous), "cross_ref_dropped": xref_dropped,
            "unbacked_carried_dropped": unbacked}
