@@ -8,12 +8,12 @@
   "unconfirmed": 131,
   "wall": 0
  },
- "generated_at": "2026-12-30T19:42:02Z",
+ "generated_at": "2026-12-30T19:52:34Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-30T19:42:02Z",
+  "at": "2026-12-30T19:52:34Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
@@ -26,14 +26,18 @@
     "gis.lincolncountync.gov": 6,
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
-    "laurenscountygis.org": 4
+    "laurenscountygis.org": 4,
+    "roster:brunswick-so-nc.zuercherportal.com": 1,
+    "roster:cc.southernsoftware.com": 2,
+    "roster:oconee-so-sc.zuercherportal.com": 1,
+    "roster:www.horrycountysc.gov": 1
    }
   },
   "result": {
    "checked": 3,
    "unconfirmed": 3
   },
-  "seconds": 73,
+  "seconds": 114,
   "selection": {
    "applies": 738,
    "band_2": 4,
@@ -54,7 +58,7 @@
    "bytes": 1001829,
    "file": "000.json",
    "rows": 743,
-   "sha256": "f697d68b900cceb7f94175f6822f356c8f4ef23c44f3dfd1c3e05a60f8a990b7"
+   "sha256": "f397fd0a14399a0cf93b2bd7626aad99a57bb89f575eadbab79aa977783bedc7"
   }
  ],
  "signal": "foreclosure_sale_list",
