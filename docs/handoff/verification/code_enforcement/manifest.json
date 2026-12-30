@@ -8,47 +8,37 @@
   "unconfirmed": 71,
   "wall": 0
  },
- "generated_at": "2026-12-30T23:31:39Z",
+ "generated_at": "2026-12-30T23:52:03Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-30T23:31:37Z",
+  "at": "2026-12-30T23:52:01Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 2000,
   "per_verifier_rows": null,
   "recheck_only": false,
   "requests": {
-   "errors": {
-    "registerofdeeds.buncombenc.gov": 1
-   },
+   "errors": {},
    "requests": {
-    "gis.buncombecounty.org": 11,
-    "gis.charlottenc.gov": 2,
+    "chesterfieldsc.wthgis.com": 6,
+    "gis.buncombecounty.org": 6,
+    "gis.gastoncountync.gov": 3,
     "gis.lincolncountync.gov": 6,
     "gis.rutherfordcountync.gov": 4,
-    "gisweb.hendersoncountync.gov": 3,
-    "laurenscountygis.org": 4,
-    "portal-nc.tylertech.cloud": 10,
-    "registerofdeeds.buncombenc.gov": 97,
-    "roster:guilfordcountysheriff.policetocitizen.com": 1,
-    "services1.arcgis.com": 3,
-    "vt.ncsbe.gov": 33
+    "gisweb.hendersoncountync.gov": 23,
+    "laurenscountygis.org": 11,
+    "portal-nc.tylertech.cloud": 6,
+    "registerofdeeds.buncombenc.gov": 4
    }
   },
-  "result": {
-   "checked": 26,
-   "refuted": 1,
-   "unconfirmed": 25
-  },
-  "seconds": 461,
+  "result": {},
+  "seconds": 115,
   "selection": {
    "applies": 12250,
-   "band_3": 26,
-   "due_retry": 26,
-   "not_due_retry": 2045,
-   "not_due_ttl": 10179
+   "not_due_retry": 2070,
+   "not_due_ttl": 10180
   },
   "source": null,
   "tier": null

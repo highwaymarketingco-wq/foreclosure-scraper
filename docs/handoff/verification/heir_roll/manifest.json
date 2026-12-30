@@ -8,40 +8,41 @@
   "unconfirmed": 1696,
   "wall": 0
  },
- "generated_at": "2026-12-30T23:32:38Z",
+ "generated_at": "2026-12-30T23:53:00Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-30T23:32:35Z",
+  "at": "2026-12-30T23:52:57Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
   "per_verifier_rows": null,
   "recheck_only": false,
   "requests": {
-   "errors": {
-    "registerofdeeds.buncombenc.gov": 1
-   },
+   "errors": {},
    "requests": {
-    "gis.buncombecounty.org": 11,
-    "gis.charlottenc.gov": 2,
+    "chesterfieldsc.wthgis.com": 6,
+    "gis.buncombecounty.org": 6,
+    "gis.gastoncountync.gov": 3,
     "gis.lincolncountync.gov": 6,
     "gis.rutherfordcountync.gov": 4,
-    "gisweb.hendersoncountync.gov": 3,
-    "laurenscountygis.org": 4,
-    "portal-nc.tylertech.cloud": 10,
-    "registerofdeeds.buncombenc.gov": 97,
-    "roster:guilfordcountysheriff.policetocitizen.com": 1,
-    "services1.arcgis.com": 3,
-    "vt.ncsbe.gov": 33
+    "gisweb.hendersoncountync.gov": 23,
+    "laurenscountygis.org": 11,
+    "portal-nc.tylertech.cloud": 6,
+    "registerofdeeds.buncombenc.gov": 4
    }
   },
-  "result": {},
-  "seconds": 461,
+  "result": {
+   "checked": 2,
+   "unconfirmed": 2
+  },
+  "seconds": 115,
   "selection": {
    "applies": 2073,
-   "not_due_retry": 24,
+   "band_5": 2,
+   "due_retry": 2,
+   "not_due_retry": 22,
    "not_due_ttl": 2049,
    "resting_source": 55873
   },
@@ -82,10 +83,10 @@
   },
   {
    "bucket": 4,
-   "bytes": 6027018,
+   "bytes": 6027175,
    "file": "004.json",
    "rows": 6223,
-   "sha256": "a4bdc9730407b2789f8ed76880527453d96b1363c2efa1b79cac2275cac7f662"
+   "sha256": "81b385bb54cde886920dc2ecd730f1e54c2b11a508043d990b19e9cb285f36e9"
   },
   {
    "bucket": 5,
@@ -96,10 +97,10 @@
   },
   {
    "bucket": 6,
-   "bytes": 5866218,
+   "bytes": 5866375,
    "file": "006.json",
    "rows": 6052,
-   "sha256": "ffeb9d995c979cbbaff372fb8b0ee5c95ee201e181a9f04e6f3d32eab71fed08"
+   "sha256": "7ab00fe0c144cf1e0965a78b3f49d765c21635dff41180916a78e14fc08dd770"
   },
   {
    "bucket": 7,
