@@ -8,12 +8,12 @@
   "unconfirmed": 128,
   "wall": 0
  },
- "generated_at": "2026-12-30T03:50:49Z",
+ "generated_at": "2026-12-30T04:01:37Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-30T03:50:49Z",
+  "at": "2026-12-30T04:01:37Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
@@ -22,17 +22,20 @@
   "requests": {
    "errors": {},
    "requests": {
-    "gis.buncombecounty.org": 3,
+    "gis.buncombecounty.org": 4,
+    "gis.gastoncountync.gov": 5,
+    "gis.lincolncountync.gov": 12,
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
-    "laurenscountygis.org": 4
+    "laurenscountygis.org": 4,
+    "roster:tepsweb.cityofgastonia.com": 1
    }
   },
   "result": {
    "checked": 2,
    "unconfirmed": 2
   },
-  "seconds": 53,
+  "seconds": 73,
   "selection": {
    "applies": 732,
    "band_2": 2,
@@ -52,7 +55,7 @@
    "bytes": 980138,
    "file": "000.json",
    "rows": 734,
-   "sha256": "5f03d4bf48ace20cb8eb29f8117c5925be0d1e91494de87ee0f27bbf512168e1"
+   "sha256": "93dec3dbc590517fbd7ad934e434039d844b7c822e183b20eb428826c4590b26"
   }
  ],
  "signal": "foreclosure_sale_list",
