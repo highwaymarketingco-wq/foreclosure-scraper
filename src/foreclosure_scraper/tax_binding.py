@@ -743,6 +743,115 @@ def county_check_note(rec: dict) -> dict:
     return {"verdict": verdict, "checked_at": rec.get("checked_at"), "detail": detail}
 
 
+# ---------------------------------------------------------------------------------------------
+# One parcel, one county answer (2026-12-30). A roll row landed after the parcel was checked
+# carries no verdict: the address-scoped ledger does not hand it the other address's entry, and a
+# list check is stored on the row it ran on. The paid or not-yet-late bill then came back.
+# ---------------------------------------------------------------------------------------------
+
+#: marks a record copied from another row of the same parcel
+SHARED_PARCEL = "shared_from_parcel"
+
+
+def _checked_ids(row: Any, ev: dict) -> list[str]:
+    """The parcel number(s) a tax verdict looked up."""
+    vals = [ev.get("pin"), ev.get("tax_parcel"),
+            ev.get("board_parcel") if ev.get("decided_on") == "board_parcel" else ev.get("claim_ident")]
+    ids = [str(v).strip() for v in vals if v is not None and usable_id(norm_id(v))]
+    return ids or row_ids(row)
+
+
+def _claim_ids(row: Any) -> list[str]:
+    """The parcel numbers the row's OWN tax claim names: its tax blocks and raw['tax_owed'], else
+    the parcel of a row that is itself a tax roll's line. A parcel a resolver put on the row
+    from a name or an address is not one of these."""
+    raw = _raw(row)
+    ids: list[str] = []
+    for name, blk in raw.items():
+        if is_property_tax_block(name, blk):
+            ids += block_ids(name, blk)
+    owed = raw.get("tax_owed")
+    if isinstance(owed, dict) and owed.get("parcel"):
+        ids.append(str(owed["parcel"]))
+    if not ids and tax_roll_source(_get(row, "source")):
+        ids = row_ids(row)
+    return [i for i in ids if usable_id(norm_id(i))]
+
+
+def _cleared(rec: dict) -> bool:
+    """The county showed nothing past due (paid, never owed, or only a bill not yet late)."""
+    ev = rec.get("evidence") if isinstance(rec.get("evidence"), dict) else {}
+    return rec.get("verdict") in ("stale", "refuted") and (_num(ev.get("total_delinquent")) or 0.0) <= 0
+
+
+def _mobile_home_account(raw: dict) -> bool:
+    """A mobile home is billed on its own account under the land's map number: a verdict about
+    the land's bill says nothing about it."""
+    return any(isinstance(b, dict) and str(b.get("real_or_mh") or "").strip().upper() == "M"
+               for b in raw.values())
+
+
+def share_parcel_verdicts(listings: list, now=None) -> dict:
+    """A parcel's cleared tax verdict also answers the other rows claiming tax on that parcel.
+    The newest unexpired decisive tax_lien record of a parcel (checked on the parcel of the row
+    that holds it) is copied, marked SHARED_PARCEL, onto a sibling whose own claim names the
+    checked number and that has no tax_lien record of its own. Only a cleared answer is shared:
+    a confirmed balance stays on the row it was read for. A copy the parcel's newest answer no
+    longer supports is removed. In place; returns counts."""
+    from .verification.core import records_of, row_keys
+    stats = {"shared": 0, "withdrawn": 0, "other_number": 0}
+    groups: dict[str, list] = {}
+    for li in listings:
+        key = row_keys(li)[0]
+        if key.startswith("parcel:"):
+            groups.setdefault(key, []).append(li)
+    for rows in groups.values():
+        if len(rows) < 2:
+            continue
+        donors = []
+        for li in rows:
+            rec = decisive_tax_record(_raw(li), now)
+            if rec is None or rec.get(SHARED_PARCEL):
+                continue
+            ev = rec.get("evidence") if isinstance(rec.get("evidence"), dict) else {}
+            if verified_checks_row(li, ev):
+                donors.append((str(rec.get("checked_at") or ""), li, rec, ev))
+        if not donors:
+            continue
+        _, donor, best, ev = max(donors, key=lambda d: d[0])
+        checked = _checked_ids(donor, ev)
+        for li in rows:
+            raw = _raw(li)
+            if li is donor or not raw:
+                continue
+            had = records_of(raw)
+            mine = [r for r in had if r.get("signal") == "tax_lien"]
+            # a row checked itself keeps its own answer, also an undecided one: the check could
+            # not tie the row to the parcel's account (a second account on the same map number)
+            if any(not r.get(SHARED_PARCEL) for r in mine):
+                continue
+            own = mine[0] if mine else None
+            rest = [r for r in had if r.get("signal") != "tax_lien"]
+            if not _cleared(best):
+                if own is not None:
+                    raw["verification"] = rest
+                    raw.pop("tax_county_check", None)
+                    stats["withdrawn"] += 1
+                continue
+            claim = _claim_ids(li)
+            if not claim or _non_property_owed(li) or _mobile_home_account(raw):
+                continue
+            if id_relation(checked, claim) != "same":
+                stats["other_number"] += 1
+                continue
+            copy_ = dict(best, **{SHARED_PARCEL: True})
+            if own == copy_:
+                continue
+            raw["verification"] = sorted(rest + [copy_], key=lambda r: str(r.get("signal")))
+            stats["shared"] += 1
+    return stats
+
+
 def county_check_balance(row: Any, rec: dict) -> Optional[dict]:
     """For a stale or refuted check of the row's own parcel: the past-due balance the county's site
     still shows (raw['tax_owed'] from the check), or {} when it shows none (the balance goes)."""
@@ -851,7 +960,7 @@ def restore_verified_tax(listings: Iterable[Any], now=None) -> dict:
             # the county's site says the claim is paid (stale) or was never owed (refuted): the row
             # never shows the earlier unverified balance; it shows what the check states
             stats["stale_or_refuted"] += 1
-            if not verified_checks_row(li, ev):
+            if not (rec.get(SHARED_PARCEL) or verified_checks_row(li, ev)):
                 stats["not_own_parcel_or_no_years"] += 1
                 continue
             raw["tax_county_check"] = county_check_note(rec)
