@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sqlite3
 import sys
 from collections import Counter
@@ -28,6 +29,7 @@ from _dq_common import norm_county  # noqa: E402
 from foreclosure_scraper import land_labels as L, parcel_cache  # noqa: E402
 
 BATCH = 10_000
+HELD_COUNTY = "Buncombe"
 
 
 def _num(x):
@@ -41,21 +43,14 @@ def ro(db) -> sqlite3.Connection:
     return sqlite3.connect(f"file:{db}?mode=ro", uri=True, timeout=60)
 
 
-def layer_totals(path: Path) -> dict:
-    out = {}
-    if path.is_file():
-        for line in open(path):
-            e = json.loads(line)
-            if e.get("answer"):
-                out[(e["state"], e["county"], e["id"])] = _num((e["answer"].get("attrs") or {}).get("parval"))
-    return out
-
-
 def decide(rec: dict, cache: dict | None, layer) -> tuple[str, dict | None]:
     """(reason, new split). Reason "" means nothing to do; "left ..." means reported, not changed."""
     split = (rec.get("raw") or {}).get("value_split")
     if not split:
         return "", split
+    if rec.get("county") == HELD_COUNTY:
+        same = L.sound_split(split, rec, cache, (layer,)) == split
+        return ("", split) if same else ("left: Buncombe held (two county value sets disagree)", split)
     new = L.sound_split(split, rec, cache, (layer,))
     if new == split:
         return "", split
@@ -72,6 +67,10 @@ def decide(rec: dict, cache: dict | None, layer) -> tuple[str, dict | None]:
             return "left: same halves as the county's own record", split
         if rec.get("state") == "SC" and sum(h or 0 for h in halves) > 3 * total:
             return "left: county total looks like an assessed value (SC)", split
+        both = sum(h or 0 for h in halves)
+        mine = [*L.own_totals(rec, split.get("source")), _num(rec.get("market_value"))]
+        if any(t and abs(both - t) <= L.TOTAL_TOLERANCE * t for t in mine):
+            return "left: agrees with its own record's total or the row's market_value", split
         return "over 25% off a county total: removed", None
     return "left: disagrees only with the row's market_value", split
 
@@ -79,7 +78,7 @@ def decide(rec: dict, cache: dict | None, layer) -> tuple[str, dict | None]:
 def build(a) -> int:
     data = Path(a.data_dir)
     parcel_cache.CACHE_DIR = data / "parcel_cache"
-    layers = layer_totals(data / "parcel_points.jsonl")
+    layers = L.layer_totals(data / "parcel_points.jsonl")
     out = Path(a.plan or data / f"value_split_fix_plan_{date.today().isoformat()}.jsonl")
     counts: Counter = Counter()
     con = ro(a.db)
@@ -99,6 +98,8 @@ def build(a) -> int:
             if not reason:
                 continue
             counts[reason] += 1
+            if new is None and L.value_split(rec, cache, (layer,)) is not None:
+                counts["  of the removed: another source would fill a passing split"] += 1
             if L.hot_warm(rec.get("raw") or {}):
                 counts[reason + " [HOT/WARM]"] += 1
             if not reason.startswith("left"):
@@ -123,42 +124,55 @@ def plan_batches(path):
 
 
 def write(a) -> int:
-    """Apply a plan, or with --undo put back what an apply replaced."""
-    from foreclosure_scraper.board_db import DELETE_RAW_FIELD
-    from foreclosure_scraper.web_artifact import board_lock, patch_rows_by_id
+    """Apply a plan, or with --undo put back what an apply replaced. Each batch is read, checked
+    and written inside one database write transaction."""
+    from foreclosure_scraper import board_db
     undoing = bool(a.undo)
     if not undoing and not a.plan:
         raise SystemExit("--apply needs --plan FILE (run the dry run first)")
+    if not board_db.routes(ROOT / "docs"):
+        raise SystemExit("this checkout is not database-routed; set BOARD_DB")
     total: Counter = Counter()
     log = None
-    with board_lock(str(ROOT), owner="value_split_fix", wait=2400, poll=10):
-        if not undoing:
-            (ROOT / "data" / "undo").mkdir(parents=True, exist_ok=True)
-            log = ROOT / "data" / "undo" / f"value_split_fix_{datetime.now():%Y%m%dT%H%M%S}.jsonl"
-        con = ro(ROOT / "board.db")
-        u = open(log, "x") if log else None
-        for batch in plan_batches(a.undo or a.plan):
-            patches = {}
+    if not undoing:
+        (ROOT / "data" / "undo").mkdir(parents=True, exist_ok=True)
+        log = ROOT / "data" / "undo" / f"value_split_fix_{datetime.now():%Y%m%dT%H%M%S%f}.jsonl"
+    u = open(log, "x") if log else None
+    for batch in plan_batches(a.undo or a.plan):
+        done: list = []
+
+        def plan(conn, shared, batch=batch):
+            changes = {}
+            done.clear()
             for e in batch:
-                r = con.execute("select dedupe_key,doc from listings where id=?", (e["id"],)).fetchone()
+                r = conn.execute("select dedupe_key,doc,shared_refs from listings where id=?",
+                                 (e["id"],)).fetchone()
                 if not r or r[0] != e["key"]:
                     total["skipped: row gone or key changed"] += 1
                     continue
+                rec = shared.inflate(json.loads(r[1]), r[2])
+                raw = rec.get("raw") or {}
                 expect, put = (e["new"], e["old"]) if undoing else (e["old"], e["new"])
-                if (json.loads(r[1]).get("raw") or {}).get("value_split") != expect:
+                if raw.get("value_split") != expect:
                     total["skipped: value changed"] += 1
                     continue
-                if u:
-                    u.write(json.dumps(e) + "\n")
-                patches[e["id"]] = {"_expect_key": e["key"],
-                                    "raw": {"value_split": DELETE_RAW_FIELD if put is None else put}}
+                if put is None:
+                    raw.pop("value_split", None)
+                else:
+                    raw["value_split"] = put
+                changes[e["id"]] = rec
+                done.append(e)
+            return changes
+
+        def keep(_changes):
             if u:
+                u.writelines(json.dumps(e) + "\n" for e in done)
                 u.flush()
-            if patches:
-                res = patch_rows_by_id(patches, {"notes": "value_split_fix"}, str(ROOT / "docs"))
-                total += Counter({k: int(res.get(k) or 0) for k in ("applied", "stale", "not_found")})
-        if u:
-            u.close()
+                os.fsync(u.fileno())
+
+        total["applied"] += board_db.transform_rows(plan, before_commit=keep)
+    if u:
+        u.close()
     print(dict(total))
     if log:
         print("undo file:", log)

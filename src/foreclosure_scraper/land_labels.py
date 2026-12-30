@@ -14,6 +14,8 @@ scripts/apply_land_labels.py. Each result says where it came from, or "unknown" 
 """
 from __future__ import annotations
 
+import os
+import json
 import csv
 import re
 from datetime import date
@@ -106,6 +108,33 @@ def has_building(rec: dict, cache: dict | None = None) -> bool:
     return rec.get("property_kind") in HOUSE_KINDS or any((_num(y) or 0) > 1700 for y in years)
 
 
+#: where each source block states its own total
+_OWN_TOTALS = ("TotalMarketValue", "AppraisedValue", "TaxValue", "TOTALVALUE", "TotalMarket",
+               "COST_TOTAL_VALUE", "FMV_TOTAL", "total_value", "parval", "parcel_value",
+               "appraised_value", "TAXMKTVAL", "FAIRMKTVAL")
+
+
+def own_totals(rec: dict, source: str | None) -> list:
+    """The totals stated by the very record a split was read from."""
+    if not source or source in ("parcel_cache", "county_record_on_row"):
+        return []
+    blk = _block(_d(rec.get("raw")), source)
+    return [t for t in (_num(blk.get(k)) for k in _OWN_TOTALS) if t]
+
+
+def layer_totals(path) -> dict:
+    """{(state, county, normalized parcel id): parcel-layer total} from data/parcel_points.jsonl."""
+    out = {}
+    if path and os.path.isfile(path):
+        with open(path) as fh:
+            for line in fh:
+                e = json.loads(line)
+                t = _num(((e.get("answer") or {}).get("attrs") or {}).get("parval"))
+                if t:
+                    out[(e["state"], e["county"], e["id"])] = t
+    return out
+
+
 def sound_split(split: dict | None, rec: dict, cache: dict | None = None,
                 totals: tuple = ()) -> dict | None:
     """The split as it may be stored, or None. A building value of 0 on a property with a building is
@@ -115,7 +144,11 @@ def sound_split(split: dict | None, rec: dict, cache: dict | None = None,
         return None
     out = dict(split)
     if out.get("building_value") == 0 and has_building(rec, cache):
-        out["building_value"] = None
+        # on a land row, land that is the whole total leaves nothing for a building: a real 0
+        whole = (*(_num(x) for x in (*totals, _d(cache).get("market_value"), rec.get("market_value"))),
+                 *own_totals(rec, out.get("source")))
+        if rec.get("property_kind") != "land" or not (out.get("land_value") and any(t and abs(out["land_value"] - t) <= 0.02 * t for t in whole)):
+            out["building_value"] = None
     land, bldg = out.get("land_value"), out.get("building_value")
     if not land and not bldg:
         return None
@@ -461,12 +494,12 @@ def deed_out(rec: dict) -> dict | None:
 
 # --- one row -------------------------------------------------------------------------------------
 def row_patch(rec: dict, *, bands: dict, cutoffs: dict, today: date, cache: dict | None = None,
-              frontage: dict | None = None) -> dict:
+              frontage: dict | None = None, totals: tuple = ()) -> dict:
     """The raw keys this row should change. A block that no longer applies is left alone."""
     raw = _d(rec.get("raw"))
     access = road_access(rec, frontage)
     new = {
-        "value_split": value_split(rec, cache),
+        "value_split": value_split(rec, cache, totals),
         "road_access": access,
         "landlocked": landlocked_caution(rec, access),
         "county_size": county_size(rec, bands),
