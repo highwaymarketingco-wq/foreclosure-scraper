@@ -8,33 +8,41 @@
   "unconfirmed": 68,
   "wall": 0
  },
- "generated_at": "2026-12-31T05:54:54Z",
+ "generated_at": "2026-12-31T06:06:40Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-31T05:54:53Z",
+  "at": "2026-12-31T06:06:39Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 2000,
   "per_verifier_rows": null,
   "recheck_only": false,
   "requests": {
-   "errors": {},
+   "errors": {
+    "roster:buncombecountyso.policetocitizen.com": 1
+   },
    "requests": {
-    "gis.buncombecounty.org": 3,
+    "gis.buncombecounty.org": 4,
+    "gis.charlottenc.gov": 4,
     "gis.lincolncountync.gov": 6,
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
     "laurenscountygis.org": 4,
-    "portal-nc.tylertech.cloud": 2
+    "roster:buncombecountyso.policetocitizen.com": 1
    }
   },
-  "result": {},
-  "seconds": 59,
+  "result": {
+   "checked": 2,
+   "unconfirmed": 2
+  },
+  "seconds": 98,
   "selection": {
    "applies": 12250,
-   "not_due_retry": 2067,
+   "band_5": 2,
+   "due_retry": 2,
+   "not_due_retry": 2065,
    "not_due_ttl": 10183
   },
   "source": null,
@@ -67,10 +75,10 @@
   },
   {
    "bucket": 3,
-   "bytes": 5545909,
+   "bytes": 5546171,
    "file": "003.json",
    "rows": 4788,
-   "sha256": "06d1d49e92ca61844f7e77cff3ec7fe2e5547345d7327f44a985d3d61bb91171"
+   "sha256": "21045f17c315238aee80b470266e54d4b7025430c7fec7aa2912c9f8c0605089"
   }
  ],
  "signal": "code_enforcement",
