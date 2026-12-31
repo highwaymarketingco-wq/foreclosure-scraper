@@ -11,6 +11,7 @@ Reads board.db and the local parcel cache only. No county or court request; no s
             is over 25% from the county's record of the same parcel: mark it unverified
   --ids-out F  with --land-with-building: write the planned row ids, for
             score_board_streaming.py --only-ids F
+  --plan-out F  write the planned changes, old and new values
   --land-with-building
             only the rows typed land whose own county record values a building of $10,000 or
             more (a label set from acreage with no building size on hand)
@@ -40,6 +41,7 @@ from foreclosure_scraper import enrichment_board_qa as QA
 from foreclosure_scraper.enrichment_strategy_fit import enrich_strategy_fit
 from foreclosure_scraper.enrichment_source_consistency import land_use_kind_conflict
 from foreclosure_scraper.valuation import grading as G
+from foreclosure_scraper.valuation.calc import FIGURES_NEEDING_VALUE, UNVERIFIED_VALUE_NOTE
 from score_board_streaming import hydrate
 
 FIELDS = ("property_kind", "land_use")
@@ -174,9 +176,15 @@ def plan_bill_value(row: dict, counts: Counter) -> dict | None:
     if not county or abs(float(value) / county - 1) <= 0.25:
         return None
     counts["bill value over 25% from the county parcel record"] += 1
-    return {"set": {}, "raw": {"value_check": {"status": "unverified", "county_value": county,
-                                               "board_value": value,
-                                               "checked_at": date.today().isoformat()}}}
+    out = {"value_check": {"status": "unverified", "county_value": county, "board_value": value,
+                           "checked_at": date.today().isoformat()}}
+    calc = raw.get("calc")
+    if isinstance(calc, dict) and any(k in calc for k in FIGURES_NEEDING_VALUE):
+        kept = {k: v for k, v in calc.items() if k not in FIGURES_NEEDING_VALUE}
+        kept["notes"] = list(kept.get("notes") or []) + [UNVERIFIED_VALUE_NOTE]
+        out["calc"] = kept
+        counts["  of which lose offer figures or a verdict"] += 1
+    return {"set": {}, "raw": out}
 
 
 def plan_row(row: dict, is_dup: bool, counts: Counter) -> dict | None:
@@ -350,6 +358,7 @@ def main() -> int:
     ap.add_argument("--land-with-building", action="store_true")
     ap.add_argument("--bill-values", action="store_true")
     ap.add_argument("--ids-out", metavar="FILE")
+    ap.add_argument("--plan-out", metavar="FILE")
     ap.add_argument("--db", help="read another board.db (dry run only)")
     a = ap.parse_args()
     if a.db and (a.apply or a.undo):
@@ -370,6 +379,8 @@ def main() -> int:
     print(f"{len(plan):,} rows would be written")
     if a.ids_out:
         Path(a.ids_out).write_text(json.dumps(sorted(plan)))
+    if a.plan_out:
+        Path(a.plan_out).write_text(json.dumps(plan))
     if a.apply:
         (ROOT / "data" / "undo").mkdir(parents=True, exist_ok=True)
         path = ROOT / "data" / "undo" / f"kind_quality_{datetime.now():%Y%m%dT%H%M%S}.jsonl"

@@ -119,3 +119,18 @@ def test_a_bill_value_far_from_the_county_record_is_marked_not_replaced(monkeypa
     assert p["set"] == {} and p["raw"]["value_check"]["status"] == "unverified"
     assert p["raw"]["value_check"]["board_value"] == 20000
     assert A.plan_bill_value({**row, "market_value": 85000}, Counter()) is None
+
+
+def test_no_offer_rests_on_an_unverified_value():
+    from datetime import datetime
+    from foreclosure_scraper.models import Listing, ListingType
+    from foreclosure_scraper.valuation import calc
+    now = datetime.now()
+    check = {"status": "unverified", "board_value": 90000, "county_value": 20000}
+    li = Listing(source="x.y", source_url="u", listing_type=ListingType.TAX_LIEN, state="NC",
+                 market_value=90000, living_sqft=1200, property_kind=K.SINGLE_FAMILY,
+                 first_seen=now, last_seen=now, raw={"value_check": check})
+    c = calc.compute(li)
+    assert c.offer_low is None and c.max_bid_70 is None and c.as_is_value
+    li.raw = {}
+    assert calc.compute(li).offer_low is not None
