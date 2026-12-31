@@ -43,6 +43,7 @@ from foreclosure_scraper.enrichment_flood import FEMA_NFHL_LAYER  # noqa: E402
 from foreclosure_scraper.enrichment_flood_zone import flood_zone_from_flood  # noqa: E402
 from foreclosure_scraper.enrichment_geocode import imprecise_point_flag, is_county_seat_point  # noqa: E402
 from foreclosure_scraper.rested_hosts import is_rested  # noqa: E402
+from apply_census_geocode import street_tokens  # noqa: E402
 
 UA = {"User-Agent": "public-records-research"}
 WORKERS = 3
@@ -138,7 +139,8 @@ def own_parcel(attrs: dict | None, owner, street, raw: dict) -> bool:
 
 
 def targets(board: str, points: dict, fit, records: dict | None = None,
-            census_points: bool = False, keys: set | None = None) -> tuple[list, Counter]:
+            census_points: bool = False, keys: set | None = None,
+            census: set = frozenset()) -> tuple[list, Counter]:
     """Rows to fill with the point to read each at. HOT/WARM, or with `keys` any row holding one."""
     con = sqlite3.connect(f"file:{board}?mode=ro", uri=True, timeout=60)
     cols = ",".join(f"json_extract(doc,'$.{k}')" for k in
@@ -171,6 +173,14 @@ def targets(board: str, points: dict, fit, records: dict | None = None,
         out.append({"id": lid, "key": key, "point": None, "at": list(got)})
         why["read at the row's own parcel centroid"] += 1
         return True
+
+    def confirmed_by_parcel(k, lat, lon, county, owner, street, prov) -> bool:
+        """The row's own parcel centroid lies within about 100 m of the point."""
+        got = points.get(k)
+        blocks_ = {n: json.loads(v) if str(v)[:1] in "{[" else v
+                   for n, v in zip(PROVENANCE_RAW, prov) if v is not None}
+        return bool(got) and own_parcel(records.get(k), owner, street, blocks_) \
+            and not far_from_parcel(lat, lon, got, 0.001)
 
     for lid, key, state, county, pid, lat, lon, gi, gbn, fz, flood, owner, street, *prov in rows:
         if fz:
@@ -215,14 +225,21 @@ def targets(board: str, points: dict, fit, records: dict | None = None,
         if fit.in_county(state, norm_county(county), lat, lon) is not True:
             why["map point is not inside the row's county"] += 1
             continue
+        if street_estimate(lat, lon, census) and not confirmed_by_parcel(k, lat, lon, *where[3:]):
+            if at_parcel(k, *where):
+                continue
+            if not census_points:
+                why["map point is a street estimate no parcel confirms"] += 1
+                continue
+            out.append({"id": lid, "key": key, "point": [lat, lon], "basis": INTERPOLATED_BASIS})
+            continue
         out.append({"id": lid, "key": key, "point": [lat, lon]})
     return out, why
 
 
 def plan(a) -> int:
     rows, why = targets(a.board, read_points(a.points), geo_fit.load(Path(a.data)),
-                        read_records(a.points),
-                        a.census_points)
+                        read_records(a.points), a.census_points, census=census_answers(a.data))
     cache: dict = {}
     cpath = Path(a.cache)
     if cpath.is_file():
@@ -279,41 +296,61 @@ def plan(a) -> int:
 
 
 def answer_blocks(fz: dict) -> dict:
-    """The raw patch for one fetched answer; a point outside every polygon makes no in/out claim.
-    The dashboard badge reads raw["flood"], so a mapped zone is written there too."""
-    zone = {k: v for k, v in fz.items() if k not in ("lat", "lon")}
-    if not zone.get("zone"):
+    """The raw patch for one fetched answer, in the shape `plan` writes: raw["flood"] with the FEMA
+    subtype (the dashboard badge reads it) and the flood_zone the run's tail mirrors from it. A
+    point outside every polygon makes no in/out claim."""
+    if not fz.get("zone"):
         return {"flood_zone": {**NONE_MAPPED, "checked": fz.get("checked")}}
-    return {"flood_zone": zone, "flood": {"zone": zone["zone"], "sfha_tf": zone.get("in_sfha"),
-                                          "in_sfha": zone.get("in_sfha")}}
-
-
-def exact_key(lat, lon) -> tuple[float, float]:
-    return (round(float(lat), 6), round(float(lon), 6))
+    return blocks({"FLD_ZONE": fz["zone"], "ZONE_SUBTY": fz.get("zone_description") or None,
+                   "SFHA_TF": "T" if fz.get("in_sfha") else "F"})
 
 
 def census_answers(data: str) -> set:
-    """Every point the Census batch geocoder returned (data/geocode_*/results.jsonl). Rows geocoded
-    by earlier passes hold these street-interpolated points with no flag saying so."""
+    """Every point the Census batch geocoder returned (data/geocode_*/results.jsonl)."""
     out = set()
     for path in Path(data).glob("geocode_*/results.jsonl"):
         for line in open(path):
             e = json.loads(line)
             if e.get("lat") is not None and e.get("lon") is not None:
-                out.add(exact_key(e["lat"], e["lon"]))
+                out.add((round(float(e["lat"]), 6), round(float(e["lon"]), 6)))
     return out
 
 
+def decimals(x) -> int:
+    text = repr(float(x))
+    return len(text.split(".")[1]) if "." in text else 0
+
+
+def street_estimate(lat, lon, census: set) -> bool:
+    """The point is, or is written like, a Census street-interpolated answer (10 to 12 decimals;
+    40,808 of 40,812 answers held have 11 or 12). Most such rows carry no flag."""
+    return (round(float(lat), 6), round(float(lon), 6)) in census \
+        or 10 <= max(decimals(lat), decimals(lon)) <= 12
+
+
+def street_name(street) -> tuple:
+    """Every word of the street line after its house number, suffix and direction spelled alike."""
+    words = list(street_tokens(street))
+    while words and re.fullmatch(r"\d+[A-Z]?([-/]\d+[A-Z]?)?|0+", words[0]):
+        words.pop(0)
+    return tuple(words)
+
+
 def mixed_street_points(board: str, ids: dict) -> set:
-    """Ids (of `ids`: id -> point) whose point, to about 11 m, carries different street names."""
+    """Ids (of `ids`: id -> point) whose point, to about 11 m, carries different street names on any
+    board rows."""
+    wanted = {key_of(*p) for p in ids.values()}
     names: dict = {}
     con = sqlite3.connect(f"file:{board}?mode=ro", uri=True, timeout=60)
-    for lid, street in con.execute("select id,json_extract(doc,'$.street_address') from listings"):
-        if lid in ids:
-            word = re.sub(r"^[\d\s\-/]+|[^A-Z ]", "", str(street or "").upper()).split()
-            if word:
-                names.setdefault(key_of(*ids[lid]), {}).setdefault(word[0], []).append(lid)
-    return {i for n in names.values() if len(n) > 1 for group in n.values() for i in group}
+    for lat, lon, street in con.execute(
+            "select json_extract(doc,'$.latitude'),json_extract(doc,'$.longitude'),"
+            "json_extract(doc,'$.street_address') from listings"):
+        if lat is None or lon is None or key_of(lat, lon) not in wanted:
+            continue
+        name = street_name(street)
+        if name:
+            names.setdefault(key_of(lat, lon), set()).add(name)
+    return {i for i, p in ids.items() if len(names.get(key_of(*p), ())) > 1}
 
 
 def answered_at(fz: dict, point) -> bool:
@@ -327,8 +364,8 @@ def answers_plan(a) -> int:
         e = json.loads(line)
         held[e["key"]] = e["flood_zone"]
     rows, why = targets(a.board, read_points(a.points), geo_fit.load(Path(a.data)),
-                        read_records(a.points), a.census_points, keys=set(held))
-    census = census_answers(a.data)
+                        read_records(a.points), a.census_points, keys=set(held),
+                        census=census_answers(a.data))
     mixed = mixed_street_points(a.board, {r["id"]: r["point"] for r in rows if r.get("point")})
     out = Path(a.out)
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -342,15 +379,9 @@ def answers_plan(a) -> int:
                     why["answer was read at another point"] += 1
                     continue
                 basis = CENTROID_BASIS if r.get("at") else r.get("basis")
-                if not r.get("at"):
-                    if r["id"] in mixed:
-                        why["map point carries different street names"] += 1
-                        continue
-                    if exact_key(*p) in census:
-                        if not a.census_points:
-                            why["map point is a Census street-interpolated answer"] += 1
-                            continue
-                        basis = INTERPOLATED_BASIS
+                if not r.get("at") and r["id"] in mixed:
+                    why["map point carries different street names"] += 1
+                    continue
                 r["raw"] = answer_blocks(fz)
                 if basis:
                     for block in r["raw"].values():

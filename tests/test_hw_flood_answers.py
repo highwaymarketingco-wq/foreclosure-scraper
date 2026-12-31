@@ -4,12 +4,14 @@ import sqlite3
 import sys
 from argparse import Namespace
 from pathlib import Path
+from types import SimpleNamespace
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 sys.path.insert(0, str(ROOT / "src"))
 
 import hw_flood_zone as hf  # noqa: E402
+from foreclosure_scraper.enrichment_tail_extras import mirror_flood_zone  # noqa: E402
 
 
 class Fit:
@@ -60,7 +62,29 @@ def test_an_answer_is_used_only_at_the_rows_own_readable_point(tmp_path, monkeyp
     assert plan["nomap"]["raw"]["flood_zone"]["zone"] == "none mapped"
     assert plan["nomap"]["raw"]["flood_zone"]["in_sfha"] is None
     assert "flood" not in plan["nomap"]["raw"]
-    assert plan["same"]["raw"]["flood"] == {"zone": "X", "sfha_tf": False, "in_sfha": False}
+    assert plan["same"]["raw"]["flood"]["zone"] == "X"
+
+
+def test_the_runs_mirror_leaves_the_written_zone_as_it_is():
+    for zone, sub, sfha, risk in (("X", "0.2 PCT ANNUAL CHANCE FLOOD HAZARD", False, "moderate"),
+                                  ("X", "AREA OF MINIMAL FLOOD HAZARD", False, "low"),
+                                  ("AE", "FLOODWAY", True, "high"), ("AE", "", True, "high")):
+        raw = hf.answer_blocks(fz(35.1, -80.1, zone=zone, zone_description=sub, in_sfha=sfha))
+        assert raw["flood_zone"]["flood_risk"] == risk
+        li = SimpleNamespace(raw=json.loads(json.dumps(raw)))
+        assert mirror_flood_zone([li])["changed"] == 0
+
+
+def test_street_names_are_compared_whole():
+    assert hf.street_name("12 Old Mill Road") != hf.street_name("14 Old Farm Rd")
+    assert hf.street_name("12 Old Mill Road") == hf.street_name("14 OLD MILL RD.")
+    assert hf.street_name("1 N Main St") != hf.street_name("1 S Main St")
+
+
+def test_points_written_like_census_answers_are_estimates():
+    assert hf.street_estimate(35.123456789012, -80.1, set())
+    assert not hf.street_estimate(35.123456, -80.1, set())
+    assert not hf.street_estimate(35.12345678901234, -80.12345678901234, set())
 
 
 def test_apply_rechecks_that_the_point_is_still_trusted():
