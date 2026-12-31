@@ -508,12 +508,15 @@ def _digits(v: Any) -> str:
     return re.sub(r"\D", "", str(v or ""))[-10:]
 
 
-def promote_county_alternate(raw: dict, owner_name: Any, shared: Iterable[str] = ()) -> Optional[dict]:
+def promote_county_alternate(raw: dict, owner_name: Any, shared: Iterable[str] = (),
+                             tables: Optional[dict] = None) -> Optional[dict]:
     """When raw['owner_phone'] may not be dialed (do_not_dial) and an alternate is the county's
     own contact for this same owner of record, the county number becomes the primary block and the
     rejected one moves to alternates with its flags. Returns the new block, or None.
 
-    `shared`: 10-digit numbers the county lists under more than one owner (never promoted)."""
+    `shared`: 10-digit numbers the county lists under more than one owner (never promoted).
+    `tables` (county_tables()): when given, the number must still be in that county's table for
+    this owner."""
     op = raw.get("owner_phone")
     if not isinstance(op, dict) or not op.get("do_not_dial"):
         return None
@@ -526,7 +529,9 @@ def promote_county_alternate(raw: dict, owner_name: Any, shared: Iterable[str] =
             and want and _owner_words(a.get("county_owner")) == want
             and len(_digits(a.get("phone"))) == 10
             and _digits(a.get("phone")) != _digits(op.get("phone"))
-            and _digits(a.get("phone")) not in shared]
+            and _digits(a.get("phone")) not in shared
+            and (tables is None
+                 or number_still_listed(tables, str(a.get("source") or ""), a.get("phone"), owner_name))]
     if not good:
         return None
     good.sort(key=lambda a: str(a.get("match") or "") != "parcel_id")     # exact parcel first
@@ -548,6 +553,45 @@ def shared_numbers(pairs: Iterable[tuple]) -> set:
     return {d for d, owners in seen.items() if len(owners) > 1}
 
 
+#: words that do not make two owner names related
+_NOT_A_NAME = frozenset({"HEIRS", "HEIR", "ESTATE", "EST", "LLC", "INC", "TRUST", "TRUSTEE", "TR", "LE", "LT",
+                         "ETAL", "AND", "THE", "OF", "CO", "JR", "SR", "II", "III", "CARE"})
+#: county tables held whole on disk: the only sources a number can be checked against
+FULL_TABLE_SOURCES = ("buncombe_accela",)
+
+
+def county_tables(cache_dir: Optional[Path] = None) -> dict:
+    """source -> {10-digit number: [owner word sets]} from the WHOLE cached county contact table.
+    A source with no cache file is absent, and nothing from it is promoted."""
+    out: dict = {}
+    for source in FULL_TABLE_SOURCES:
+        f = (cache_dir or _CACHE_DIR) / f"{source}.json"
+        if not f.exists():
+            continue
+        table: dict = {}
+        for rec in (json.loads(f.read_text()).get("index") or {}).values():
+            words = _owner_words(rec.get("owner")) - _NOT_A_NAME
+            for phone in rec.get("phones") or []:
+                d = _digits(phone)
+                if len(d) == 10 and words:
+                    table.setdefault(d, []).append(words)
+        out[source] = table
+    return out
+
+
+def table_shared(tables: dict) -> set:
+    """Numbers the county lists under two owners with no name word in common (office, builder or
+    agent numbers; an unrelated-looking family member is held too)."""
+    return {d for table in tables.values() for d, owners in table.items()
+            if any(not (a & b) for a in set(owners) for b in set(owners))}
+
+
+def number_still_listed(tables: dict, source: str, phone: Any, owner_name: Any) -> bool:
+    """The current county table still lists this number for an owner of this name."""
+    want = _owner_words(owner_name) - _NOT_A_NAME
+    return any(want & words for words in (tables.get(source) or {}).get(_digits(phone), []))
+
+
 def county_pairs(op: Any) -> list:
     """(phone, county_owner) of every county-published block on one owner_phone."""
     if not isinstance(op, dict):
@@ -559,9 +603,11 @@ def county_pairs(op: Any) -> list:
 def promote_board(listings: Iterable[Any]) -> dict:
     """promote_county_alternate on every row (run after the identity gate, before call_ready)."""
     rows = [li for li in listings if isinstance(getattr(li, "raw", None), dict)]
+    tables = county_tables()
     shared = shared_numbers(p for li in rows for p in county_pairs(li.raw.get("owner_phone")))
+    shared |= table_shared(tables)
     n = sum(1 for li in rows
-            if promote_county_alternate(li.raw, getattr(li, "owner_name", None), shared))
+            if promote_county_alternate(li.raw, getattr(li, "owner_name", None), shared, tables))
     return {"promoted": n, "shared_numbers": len(shared)}
 
 

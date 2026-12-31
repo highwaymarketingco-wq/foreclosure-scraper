@@ -57,3 +57,29 @@ def test_street_suffix_is_not_a_state():
     from foreclosure_scraper.call_ready import mailing_sane
     assert not mailing_sane("10 OAK RD") and not mailing_sane("12 PINE CT")
     assert mailing_sane("10 OAK RD AVILLE NC") and mailing_sane("10 OAK RD AVILLE NC 28001")
+
+
+def test_bad_state_zip_never_filled():
+    ix = fm.build_index([["1 A ST", "Aville", "NC", "10022"], ["2 B ST", "Aville", "XX", "28001"]])
+    assert not ix["full"]
+
+
+def test_block_with_its_own_address_is_left():
+    assert fm.block_disagrees({"source": "lincoln_county_gis", "mailing": "1 A ST"}, "Cleveland")
+    assert fm.block_disagrees({"street": "9 Z RD", "mailing": "1 A ST"}, "Gaston")
+    assert not fm.block_disagrees({"source": "parcel_cache", "mailing": "1 A ST"}, "Gaston")
+
+
+def test_office_number_in_the_county_table_is_shared():
+    from foreclosure_scraper.enrichment_county_phone import table_shared
+    t = {"buncombe_accela": {"8285550102": [frozenset({"DOE"}), frozenset({"ACME", "BUILDERS"})],
+                             "8285550103": [frozenset({"DOE", "JANE"}), frozenset({"DOE", "JOHN"})]}}
+    assert table_shared(t) == {"8285550102"}
+    assert promote_county_alternate(_raw(), "Jane Doe Heirs", table_shared(t), t) is None
+    assert promote_county_alternate(_raw(), "Jane Roe Heirs", (), t) is None   # not listed for this owner
+
+
+def test_spelled_home_states():
+    from foreclosure_scraper.call_ready import has_state
+    assert has_state("PO BOX 1 LOCKHART S C") and has_state("1 A ST AVILLE SOUTH CAROLINA 29000")
+    assert not has_state("12 NORTH CAROLINA AVE")

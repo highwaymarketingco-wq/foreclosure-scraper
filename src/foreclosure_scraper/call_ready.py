@@ -674,10 +674,15 @@ _STATE_CODES = frozenset("""AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS K
 MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA PR RI SC SD TN TX UT VT VA VI WA WV WI WY GU AE AP AA""".split())
 
 
+#: the two home states written out or spaced ("S C", "NORTH CAROLINA")
+_SPELLED = re.compile(r"\b(NORTH CAROLINA|SOUTH CAROLINA|N C|S C)(?=\W*(\d{5}(-\d{4})?)?\W*$)")
+
+
 def has_state(text: str) -> bool:
     """A real state code near the end. A street suffix (RD, DR, ST, LN) is not one, and a final
     'CT' is read as Court (2026-12-31: '10 OAK RD' passed as a mailable address)."""
     s = str(text or "").upper().rstrip(" .,")
+    s = _SPELLED.sub(lambda m: m.group(1)[0] + "C", s)
     toks = _STATE.findall(s[-12:])
     if toks and toks[-1] == "CT" and s.endswith("CT"):
         toks = toks[:-1]
