@@ -470,7 +470,113 @@ def searched_name_is_owner(searched: Any, owner: Any) -> bool:
     return bool(s) and s <= o and (len(s) > 1 or s == o)
 
 
-def deed_out(rec: dict) -> dict | None:
+# A deed out shown by records already held (no register search): the county's own parcel record now
+# names someone else with a recent deed date, or a county sales record shows the owner selling.
+DEED_OUT_FLOOR = "2025-01-01"           # an older deed under a current list is more likely a mismatch
+RECORD_BASES = ("county parcel record names a different owner with a later deed date",
+                "county sales record: the owner is the seller")
+#: lists that publish the county's own parcel id (a geocoded or typed-in id proves nothing)
+_PARCEL_LISTS = ("tax", "homestead", "overage", "vacant", "qpaybill", "delinquent")
+_NOT_A_PARTY = frozenset("TRUST TRUSTEE TRUSTEES REVOCABLE IRREVOCABLE LIVING FAMILY PROPERTIES "
+                         "PROPERTY HOMES ENTERPRISES HOLDINGS INVESTMENTS LIFE ESTATE HEIRS OF MRS "
+                         "DR WIFE HUSBAND REV LIV TR UNKNOWN OWNER".split())
+
+
+def _party_words(name: Any) -> set[str]:
+    return {w for w in _name_words(name) - _NOT_A_PARTY if len(w) > 1}
+
+
+def _same_party(a: set[str], b: set[str]) -> bool:
+    """Any shared word, or one long word inside the other side run together (MC DONALD)."""
+    ja, jb = "".join(sorted(a)), "".join(sorted(b))
+    return bool(a & b) or any(len(w) >= 4 and w in jb for w in a) \
+        or any(len(w) >= 4 and w in ja for w in b)
+
+
+def _iso(value: Any) -> str | None:
+    s = str(value or "").strip()
+    m = re.match(r"(\d{4})-?(\d\d)-?(\d\d)", s)
+    if m:
+        y, mo, d = map(int, m.groups())
+    else:
+        m = re.match(r"(\d\d?)/(\d\d?)/(\d{4})", s)
+        if not m:
+            return None
+        mo, d, y = map(int, m.groups())
+    try:
+        return date(y, mo, d).isoformat()
+    except ValueError:
+        return None
+
+
+def parcel_id_was_assigned(raw: dict) -> bool:
+    """The row's parcel id came from matching, not from the source that named the owner."""
+    return any(k.startswith("parcel_from") or k.startswith("parcel_id_")
+               or k in ("parcel_resolution", "point_parcel_candidate") for k in raw)
+
+
+def _claim_names(rec: dict) -> set[str]:
+    out = _party_words(rec.get("owner_name"))
+    for b in _d(_d(rec.get("raw")).get("owner_record")).get("by_source") or []:
+        if b.get("kind") in ("listing", "tax roll"):
+            out |= _party_words(b.get("name"))
+    return out
+
+
+def _latest_stored(raw: dict) -> str:
+    return max((str(t["date"])[:10] for t in _d(raw.get("deed_chain")).get("transfers") or []
+                if isinstance(t, dict) and t.get("date")), default="")
+
+
+def _house_number(address: Any) -> str:
+    m = re.match(r"\s*(\d+)\b", str(address or ""))
+    return m.group(1).lstrip("0") if m else ""
+
+
+def county_record_deed_out(rec: dict, hit: dict | None, tier: str | None, *, today: date,
+                           as_of: str = "") -> dict | None:
+    """`hit`/`tier` are parcel_cache.lookup_with_tier's answer for this row."""
+    raw = _d(rec.get("raw"))
+    source = str(rec.get("source") or "").rsplit(".", 1)[-1].lower()
+    if not hit or tier != "exact" or parcel_id_was_assigned(raw) \
+            or not any(t in source for t in _PARCEL_LISTS):
+        return None
+    claim, now = _claim_names(rec), _party_words(hit.get("owner"))
+    when = _iso(hit.get("sale_date"))
+    if not claim or not now or _same_party(claim, now) or not when:
+        return None
+    if not (DEED_OUT_FLOOR <= when <= today.isoformat()) or when < _latest_stored(raw)[:len(when)]:
+        return None
+    a, b = _house_number(rec.get("street_address")), _house_number(hit.get("address"))
+    if a and b and a != b:
+        return None
+    return {"status": "yes", "checked_on": as_of or today.isoformat(), "instrument": {"date": when},
+            "tie": "parcel_id", "basis": RECORD_BASES[0]}
+
+
+def sales_record_deed_out(rec: dict, sales: Any, *, today: date) -> dict | None:
+    """`sales`: county sale records of this parcel, dicts with sale_date, grantor, grantee."""
+    raw = _d(rec.get("raw"))
+    own = _party_words(rec.get("owner_name"))
+    if not own or parcel_id_was_assigned(raw):
+        return None
+    for s in sorted(sales or (), key=lambda s: _iso(s.get("sale_date")) or "", reverse=True):
+        when = _iso(s.get("sale_date"))
+        seller, buyer = _party_words(s.get("grantor")), _party_words(s.get("grantee"))
+        if not when or not (DEED_OUT_FLOOR <= when <= today.isoformat()) or not buyer:
+            continue
+        if len(own & seller) < min(2, len(own)) or _same_party(own, buyer) \
+                or when < _latest_stored(raw)[:10]:
+            continue
+        inst = {"date": when, **{k: s[f] for k, f in (("book", "deed_book"), ("page", "deed_page"))
+                                 if s.get(f)}}
+        return {"status": "yes", "checked_on": today.isoformat(), "instrument": inst,
+                "tie": "parcel_id", "basis": RECORD_BASES[1]}
+    return None
+
+
+def deed_out(rec: dict, *, county: tuple | None = None, sales: Any = (),
+             today: date | None = None, county_as_of: str = "") -> dict | None:
     """yes / no / unknown, dated. "yes" requires a conveyance confirmed as this parcel's
     (identity.rod_chain_conveyance_owner). "no" requires a register search by this row's owner
     name whose chain is bound to the parcel by book and page or sale date (rules 2B test, field 3):
@@ -478,9 +584,13 @@ def deed_out(rec: dict) -> dict | None:
     raw = _d(rec.get("raw"))
     if is_estate_row(rec):
         return None
+    today = today or date.today()
+    held = sales_record_deed_out(rec, sales, today=today)
+    if not held and county:
+        held = county_record_deed_out(rec, county[0], county[1], today=today, as_of=county_as_of)
     dc = [t for t in _d(raw.get("deed_chain")).get("transfers") or [] if isinstance(t, dict)]
     rc = _d(raw.get("rod_chain"))
-    if not (dc or rc or hot_warm(raw)):
+    if not (dc or rc or hot_warm(raw) or held):
         return None
     last = max((t for t in dc if t.get("date")), key=lambda t: str(t["date"]), default=None)
     out: dict = {}
@@ -492,6 +602,9 @@ def deed_out(rec: dict) -> dict | None:
         return {**out, "status": "yes", "searched_on": searched,
                 "instrument": _instrument(confirmed), "tie": confirmed["tie"],
                 "basis": "register of deeds: conveyance confirmed for this parcel"}
+    if held and not (rc.get("status") == "ok" and not rc.get("conveyed_out_since")
+                     and held["instrument"]["date"] <= searched):
+        return {**out, **held}   # a register "none found" made after that date outranks it
     bound = _d(rc.get("binding")).get("status") in _BOUND
     named = searched_name_is_owner(rc.get("owner_searched"), rec.get("owner_name"))
     if rc.get("status") == "ok" and rc.get("conveyed_out_since"):
@@ -517,7 +630,8 @@ def deed_out(rec: dict) -> dict | None:
 
 # --- one row -------------------------------------------------------------------------------------
 def row_patch(rec: dict, *, bands: dict, cutoffs: dict, today: date, cache: dict | None = None,
-              frontage: dict | None = None, totals: tuple = ()) -> dict:
+              frontage: dict | None = None, totals: tuple = (),
+              county: tuple | None = None, sales: Any = (), county_as_of: str = "") -> dict:
     """The raw keys this row should change. A block that no longer applies is left alone."""
     raw = _d(rec.get("raw"))
     access = road_access(rec, frontage)
@@ -531,8 +645,13 @@ def row_patch(rec: dict, *, bands: dict, cutoffs: dict, today: date, cache: dict
         "competition_labels": competition_labels(rec, cutoffs, today),
         "code_problems": code_problems(rec),
         "person_cautions": person_cautions(rec),
-        "deed_out": deed_out(rec),
+        "deed_out": deed_out(rec, county=county, sales=sales, today=today,
+                             county_as_of=county_as_of),
     }
+    old_out = _d(raw.get("deed_out"))
+    if old_out.get("basis") in RECORD_BASES and county is None and not sales \
+            and (new["deed_out"] or {}).get("status") != "yes":
+        new["deed_out"] = None                  # not re-checked: keep the held answer
     old_access = _d(raw.get("road_access"))
     if old_access.get("checked_at") and not (access or {}).get("checked_at"):
         new["road_access"] = None               # never replace a checked answer with "unverified"

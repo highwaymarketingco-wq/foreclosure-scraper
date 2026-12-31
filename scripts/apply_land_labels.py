@@ -26,6 +26,7 @@ sys.path.insert(0, str(ROOT / "src"))
 from foreclosure_scraper import land_labels as L  # noqa: E402
 from foreclosure_scraper import parcel_cache  # noqa: E402
 from _dq_common import norm_county  # noqa: E402
+import apply_deed_out_records as R24  # noqa: E402
 
 BATCH = 10_000
 TODAY = date.today()
@@ -111,6 +112,7 @@ def build(a) -> int:
     layers = L.layer_totals(data / "parcel_points.jsonl")
     con = ro(a.db)
     cutoffs = cutoffs_of(con)
+    sales = R24.sales_index(con)          # county sale records that name both parties (R24)
     out = Path(a.plan or ROOT / "data" / f"land_labels_plan_{TODAY}.jsonl")
     queue = out.with_name(f"deed_out_search_queue_{TODAY}.jsonl")
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -120,8 +122,12 @@ def build(a) -> int:
         for lid, key, doc in rows(con):
             total += 1
             rec = json.loads(doc)
+            county = R24.county_record(rec)
             patch = L.row_patch(rec, bands=bands, cutoffs=cutoffs, today=TODAY,
                                 cache=cache_row(rec), totals=(layers.get(layer_key(rec)),),
+                                county=county[0], county_as_of=county[1],
+                                sales=sales.get(R24.parcel_key(rec.get("county"), rec.get("parcel_id"),
+                                                               rec.get("state"))),
                                 frontage=frontage.get((rec.get("county"), rec.get("parcel_id"))))
             dead = patch.get("deed_out") or (rec.get("raw") or {}).get("deed_out") or {}
             if L.hot_warm(rec.get("raw") or {}) and dead.get("status") == "unknown":
