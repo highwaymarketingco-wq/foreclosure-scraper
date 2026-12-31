@@ -175,19 +175,32 @@ def _has_cache(memo: dict, county: str, state: str | None) -> bool:
     return memo[key]
 
 
-#: A building worth this much on the county record means the lot is not vacant, whatever its
-#: land-use label says (less can be a shed).
-BUILDING_MIN = 10_000
+#: An improvement value proves a building from this much up (less can be a shed) ...
+BUILDING_MIN = 20_000
+#: ... or from this much up when the record also describes a dwelling.
+DWELLING_MIN = 10_000
+#: Counties that put a flat site amount (well, septic) in the improvement value of a bare lot.
+#: It is subtracted before judging. Davidson: 1,049 parcels on the state layer hold exactly
+#: 12,000, none with a year built, many described "vacant single family lot" (2026-12-30).
+SITE_VALUE = {("NC", "davidson"): 12_000}
 
 
-def has_building(rec: dict | None) -> bool:
-    for f in ("bldg_value", "improvement_value"):
-        try:
-            if float((rec or {}).get(f) or 0) >= BUILDING_MIN:
-                return True
-        except (TypeError, ValueError):
-            pass
-    return False
+def _num(v) -> float:
+    try:
+        return float(v or 0)
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def has_building(rec: dict | None, county: str = "", state: str | None = "") -> bool:
+    rec = rec or {}
+    name = str(county or "").lower().replace(" county", "").strip()
+    value = max(_num(rec.get("bldg_value")), _num(rec.get("improvement_value")))
+    value -= SITE_VALUE.get(((state or "").upper(), name), 0)
+    if value >= BUILDING_MIN:
+        return True
+    dwelling = _num(rec.get("living_sqft")) >= 400 or _num(rec.get("year_built")) > 1700
+    return value >= DWELLING_MIN and dwelling
 
 
 def _blanket_label(memo: dict, county: str, state: str | None) -> bool:
@@ -226,7 +239,7 @@ def enrich_vacant_landuse(listings: Iterable[Listing]) -> dict:
         rec = parcel_cache.lookup(county, pid, li.state)
         lu = (rec or {}).get("land_use")
         if lu and _is_vacant_land_use(str(lu)):
-            if has_building(rec) or _blanket_label(memo, county, li.state):
+            if has_building(rec, county, li.state) or _blanket_label(memo, county, li.state):
                 continue  # the label is contradicted or worthless: no stamp, no land use
         # A county on _VALUE_ONLY_NO_LANDUSE (Sumter: no land_use field exists at all) skips
         # straight to the improvement_value fallback below instead of being dropped here --
