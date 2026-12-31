@@ -187,7 +187,7 @@ def main(argv=None) -> int:
     argv = sys.argv[1:] if argv is None else argv
     if "--apply" in argv:
         # held from the first read to the last write, so no other writer's change is overwritten
-        with board_lock(REPO, owner="fix_mail_phone_stamp", wait=1800, poll=10):
+        with board_lock(REPO, owner="fix_mail_phone_stamp", wait=1800, poll=10, exclusive=True):
             return run(argv)
     return run(argv)
 
