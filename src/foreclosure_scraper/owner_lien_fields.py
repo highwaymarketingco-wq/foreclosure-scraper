@@ -149,7 +149,7 @@ def open_mortgage(row: dict) -> dict:
         ref = raw.get("county_deed_ref") or {}
         bp = (str(ref.get("book")), str(ref.get("page")))
         ins = [i for i in cand.get("instruments") or [] if isinstance(i, dict)]
-        capped = (cand.get("instrument_count") or len(ins)) >= CAND_CAP or len(ins) >= CAND_CAP
+        capped = bool(cand.get("truncated")) or (cand.get("instrument_count") or len(ins)) >= CAND_CAP or len(ins) >= CAND_CAP
         vest = bool(ref) and any((str(i.get("book")), str(i.get("page"))) == bp for i in ins)
         on = _d(cand.get("fetched_at"))
         if cand.get("has_mortgage") or (cand.get("open_mortgages_est") or 0) > 0:

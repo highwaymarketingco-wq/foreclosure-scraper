@@ -65,7 +65,7 @@ def classify(raw, parcel):
         bp = (str(ref.get("book")), str(ref.get("page")))
         ins = cand.get("instruments") or []
         n_ins = cand.get("instrument_count") or len(ins)
-        capped = n_ins >= CAND_CAP or len(ins) >= CAND_CAP
+        capped = bool(cand.get("truncated")) or n_ins >= CAND_CAP or len(ins) >= CAND_CAP
         vest = bool(ref) and any((str(i.get("book")), str(i.get("page"))) == bp for i in ins)
         if m["state"] == "unknown":
             if cand.get("has_mortgage") or (cand.get("open_mortgages_est") or 0) > 0:
