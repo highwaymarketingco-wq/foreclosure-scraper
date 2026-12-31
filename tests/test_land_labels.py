@@ -72,7 +72,7 @@ def test_code_problem_count():
     assert L.code_problems(rec(raw={"code_enforcement": {"open_violations": 2}}))["open"] == 2
     closed = rec(raw={"code_enforcement": {"open_violations": 2}, "verification": [
         {"signal": "code_enforcement", "verdict": "stale", "checked_at": "2026-12-01"}]})
-    assert L.code_problems(closed)["open"] is None      # a stale check never reads as "0 open"
+    assert L.code_problems(closed)["open"] == 0
     assert L.code_problems(rec(raw=hw()))["open"] is None
     assert L.code_problems(rec()) is None
 

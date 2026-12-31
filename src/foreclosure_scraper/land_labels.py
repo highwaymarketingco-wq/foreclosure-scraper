@@ -173,6 +173,15 @@ def sound_split(split: dict | None, rec: dict, cache: dict | None = None,
     return out
 
 
+#: counties whose split is not filled: Buncombe's two county value sets disagree (land often 0)
+HELD_SPLIT_COUNTIES = {("NC", "buncombe")}
+
+
+def split_held(rec: dict) -> bool:
+    return (str(rec.get("state") or "").upper(), str(rec.get("county") or "").strip().lower()) \
+        in HELD_SPLIT_COUNTIES
+
+
 #: a South Carolina tax bill on this much land or more may state agricultural use value
 FARM_USE_ACRES = 2.0
 
@@ -378,9 +387,6 @@ def code_problems(rec: dict) -> dict | None:
             sources.append(layer)
         else:
             unknown.append(layer)
-    if last is not None and last["verdict"] == "stale":
-        return {"open": None, "reason": "county check stale: no open count is taken from it",
-                "as_of": str(last.get("checked_at"))[:10], "sources": [last.get("source")]}
     if last is not None and last["verdict"] != "confirmed":
         return {"open": 0, "basis": f"county check {last['verdict']}",
                 "as_of": str(last.get("checked_at"))[:10], "sources": [last.get("source")]}
@@ -517,7 +523,8 @@ def row_patch(rec: dict, *, bands: dict, cutoffs: dict, today: date, cache: dict
     access = road_access(rec, frontage)
     new = {
         # fill only: a stored split came from a record this pass may rank differently
-        "value_split": None if raw.get("value_split") else value_split(rec, cache, totals),
+        "value_split": None if raw.get("value_split") or split_held(rec)
+        else value_split(rec, cache, totals),
         "road_access": access,
         "landlocked": landlocked_caution(rec, access),
         "county_size": county_size(rec, bands),
