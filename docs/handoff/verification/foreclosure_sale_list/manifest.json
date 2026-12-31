@@ -8,12 +8,12 @@
   "unconfirmed": 130,
   "wall": 0
  },
- "generated_at": "2026-12-31T12:42:47Z",
+ "generated_at": "2026-12-31T12:51:16Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-31T12:42:46Z",
+  "at": "2026-12-31T12:51:16Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
@@ -23,25 +23,30 @@
    "errors": {},
    "requests": {
     "gis.buncombecounty.org": 4,
+    "gis.gastoncountync.gov": 7,
     "gis.lincolncountync.gov": 6,
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
     "laurenscountygis.org": 4,
-    "portal-nc.tylertech.cloud": 35
+    "mccormicksc.wthgis.com": 2
    }
   },
   "result": {
-   "checked": 4,
+   "checked": 47,
+   "confirmed": 43,
    "unconfirmed": 4
   },
-  "seconds": 137,
+  "seconds": 64,
   "selection": {
    "applies": 740,
+   "band_1": 5,
    "band_2": 5,
+   "band_4": 39,
    "due_new": 5,
+   "due_ttl": 44,
    "not_due_retry": 240,
-   "not_due_ttl": 495,
-   "same_property_queued": 1
+   "not_due_ttl": 451,
+   "same_property_queued": 2
   },
   "source": null,
   "tier": null
@@ -52,10 +57,10 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 1014860,
+   "bytes": 1019799,
    "file": "000.json",
    "rows": 745,
-   "sha256": "173f8e740093c77cabb820eca2d493fad9b143ac6f0793017b1e4a0408f50904"
+   "sha256": "cc2f879c73dff14ab78ee7e6c5300a7969e4b6e6c35746221c5240b9ab928ed1"
   }
  ],
  "signal": "foreclosure_sale_list",
