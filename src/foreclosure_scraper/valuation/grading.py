@@ -343,13 +343,13 @@ OFFER_NOTE = "No offer figures or deal verdict: the value they would rest on is 
 
 
 def county_figure_doubtful(flags, as_is_value, arv_expected) -> bool:
-    """The county value the offers rest on is contradicted: flagged so (AS_IS_FLAGS_CONTRADICTED),
-    or the county's own records disagree AND the comps put the parcel under a third of it, past
-    the point where the engine refused to raise the ARV to it (floor_rejected_extreme)."""
+    """The county value the offers rest on is contradicted: flagged so (AS_IS_FLAGS_CONTRADICTED,
+    which covers a 2.5-6x gap to the comps), or the engine refused to raise the ARV to it because
+    it is more than 6x the comps (floor_rejected_extreme) and it is still over 3x the ARV."""
     flags = set(flags or ())
     if flags & AS_IS_FLAGS_CONTRADICTED:
         return True
-    return bool({"county_values_disagree", "floor_rejected_extreme"} <= flags
+    return bool("floor_rejected_extreme" in flags
                 and as_is_value and arv_expected and as_is_value > 3 * arv_expected)
 
 
@@ -1017,6 +1017,12 @@ def _financial_score(li: Listing, c: _calc.Calc) -> tuple[int, str]:
     """
     if not (li.opening_bid and c.as_is_value):
         return 50, "no bid or as-is anchor value — neutral"
+    # no verdict in the letter where the card shows none (offers_untrusted)
+    flags = getattr(c, "arv_flags", None) or ()
+    level = arv_trust(flags, getattr(c, "arv_expected", None), getattr(c, "arv_withheld", None))
+    if offers_untrusted(level, getattr(c, "arv_expected", None), flags, c.as_is_value) \
+            and not set(flags) & AS_IS_FLAGS_CONTRADICTED:
+        return 50, "no trusted value to measure the bid against — no price signal"
     # Mirrors the old bid_proxy_arv guard's INTENT (don't score a lead's own
     # circular arithmetic) but keyed on AS_IS_FLAGS_CONTRADICTED, not the full
     # ARV set: `as_is_value` is never built from the bid (see `_anchor_value`

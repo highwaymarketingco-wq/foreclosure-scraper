@@ -65,6 +65,21 @@ def test_no_offer_on_a_county_figure_that_is_itself_contradicted():
 
 def test_one_weak_sign_alone_does_not_doubt_the_county_figure():
     for extra in ({"arv_flags": ["county_values_disagree"], "as_is_value": 900000.0},
-                  {"arv_flags": ["floor_rejected_extreme"], "as_is_value": 900000.0},
+                  {"arv_flags": ["floor_rejected_extreme"]},
                   {"arv_flags": ["county_values_disagree", "floor_rejected_extreme"]}):
         assert F.offer_block({"calc": _calc(**extra)}) is None
+
+
+def test_a_county_figure_far_above_the_refused_floor_is_doubtful_on_its_own():
+    calc = _calc(arv_flags=["floor_rejected_extreme"], as_is_value=900000.0)
+    assert F.offer_block({"calc": calc}) is not None
+
+
+def test_the_grade_no_longer_quotes_the_removed_verdict():
+    calc = _calc(arv_expected=None)
+    row = {"source": "counties_nc.example", "source_url": "https://example.org", "state": "NC", "county": "Example",
+           "listing_type": "tax_lien", "property_kind": "unknown", "market_value": 90000.0, "opening_bid": 2000.0,
+           "raw": {"calc": calc, "grade": {"financial": "A", "rationale": ["Bid is at/under DPA's low offer"]}}}
+    new, old = F.plan_row(row, lambda r: None)
+    assert "offer" not in " ".join(new["grade"]["rationale"]).lower() and old["grade"]["financial"] == "A"
+    assert "offer_max" in row["raw"]["calc"]   # the row passed in is not changed
