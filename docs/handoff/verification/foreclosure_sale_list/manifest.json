@@ -8,12 +8,12 @@
   "unconfirmed": 130,
   "wall": 0
  },
- "generated_at": "2026-12-31T14:41:40Z",
+ "generated_at": "2026-12-31T14:52:54Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-31T14:41:40Z",
+  "at": "2026-12-31T14:52:54Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
@@ -23,30 +23,29 @@
    "errors": {},
    "requests": {
     "gis.buncombecounty.org": 4,
+    "gis.gastoncountync.gov": 8,
     "gis.lincolncountync.gov": 6,
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
     "laurenscountygis.org": 4,
-    "marlborosc.wthgis.com": 5,
-    "portal-nc.tylertech.cloud": 5
+    "portal-nc.tylertech.cloud": 21,
+    "roster:inmatesinjail.yorkcountygov.com": 1,
+    "roster:kershaw-so-sc.zuercherportal.com": 1,
+    "roster:lexingtonsheriffsc.policetocitizen.com": 1,
+    "roster:mecksheriffweb.mecklenburgcountync.gov": 1
    }
   },
   "result": {
-   "checked": 13,
-   "confirmed": 5,
-   "stale": 4,
+   "checked": 4,
    "unconfirmed": 4
   },
-  "seconds": 60,
+  "seconds": 113,
   "selection": {
    "applies": 740,
    "band_2": 5,
-   "band_4": 5,
-   "band_5": 4,
    "due_new": 5,
-   "due_ttl": 9,
    "not_due_retry": 243,
-   "not_due_ttl": 483,
+   "not_due_ttl": 492,
    "same_property_queued": 1
   },
   "source": null,
@@ -61,7 +60,7 @@
    "bytes": 1029545,
    "file": "000.json",
    "rows": 745,
-   "sha256": "1b01f756073bab8e3d504c04057788a75b82441814b080843ae2c32aeb718e3d"
+   "sha256": "f928a56eeac907215b7e08d890a776902d4040e65c437aecc8e6d9d1275f69f8"
   }
  ],
  "signal": "foreclosure_sale_list",
