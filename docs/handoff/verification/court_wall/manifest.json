@@ -8,12 +8,12 @@
   "unconfirmed": 0,
   "wall": 17116
  },
- "generated_at": "2026-12-31T13:17:29Z",
+ "generated_at": "2026-12-31T13:26:44Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-31T13:17:28Z",
+  "at": "2026-12-31T13:26:42Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
@@ -23,18 +23,15 @@
    "errors": {},
    "requests": {
     "gis.buncombecounty.org": 4,
-    "gis.gastoncountync.gov": 8,
     "gis.lincolncountync.gov": 6,
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
     "laurenscountygis.org": 4,
-    "roster:buncombecountyso.policetocitizen.com": 1,
-    "roster:injail.catawbacountync.gov": 1,
-    "roster:www.horrycountysc.gov": 1
+    "portal-nc.tylertech.cloud": 29
    }
   },
   "result": {},
-  "seconds": 109,
+  "seconds": 124,
   "selection": {
    "applies": 10645,
    "not_due_ttl": 10645
