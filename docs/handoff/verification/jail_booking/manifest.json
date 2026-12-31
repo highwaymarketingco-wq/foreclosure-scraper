@@ -8,12 +8,12 @@
   "unconfirmed": 442,
   "wall": 0
  },
- "generated_at": "2026-12-31T04:17:40Z",
+ "generated_at": "2026-12-31T04:28:47Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-31T04:17:39Z",
+  "at": "2026-12-31T04:28:46Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
@@ -23,25 +23,26 @@
    "errors": {},
    "requests": {
     "gis.buncombecounty.org": 4,
-    "gis.gastoncountync.gov": 4,
     "gis.lincolncountync.gov": 6,
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
-    "laurenscountygis.org": 25,
-    "roster:tepsweb.cityofgastonia.com": 1
+    "laurenscountygis.org": 4,
+    "portal-nc.tylertech.cloud": 36,
+    "roster:cc.southernsoftware.com": 2,
+    "roster:guilfordcountysheriff.policetocitizen.com": 1
    }
   },
   "result": {
-   "checked": 2,
-   "unconfirmed": 2
+   "checked": 3,
+   "confirmed": 3
   },
-  "seconds": 113,
+  "seconds": 120,
   "selection": {
    "applies": 639,
-   "band_5": 2,
-   "due_retry": 2,
-   "not_due_retry": 349,
-   "not_due_ttl": 288
+   "band_4": 3,
+   "due_ttl": 3,
+   "not_due_retry": 351,
+   "not_due_ttl": 285
   },
   "source": null,
   "tier": null
@@ -52,10 +53,10 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 2697150,
+   "bytes": 2697229,
    "file": "000.json",
    "rows": 1676,
-   "sha256": "3b159e61176c0f93cda34a8d10029775c94ba08b538b99b6c629d3f02443bfea"
+   "sha256": "906362727ff1f62b384380afb9fb57ec73e2ed64b545554bd92f2a0e9ec519e1"
   }
  ],
  "signal": "jail_booking",
