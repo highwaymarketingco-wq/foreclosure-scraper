@@ -332,6 +332,19 @@ ARV_DERIVED_MONEY_FIELDS = (
 # The verdict and its trimmings.
 ARV_VERDICT_FIELDS = ("deal_status", "deal_message", "haircut_needed")
 
+#: The as-is offer band and the margin read off it. Shown only beside a value the board stands
+#: behind: none while the ARV is withheld or contradicted, the same rows on which equity is
+#: withheld (2026-12-30: 140 Spartanburg rows showed offers up to $1.75M with equity withheld).
+#: `as_is_value` itself stays: it is the county's figure, labelled as such.
+OFFER_FIELDS = ("offer_low", "offer_target", "offer_max", "est_resale_as_is", "est_gross_margin")
+
+
+OFFER_NOTE = "No offer figures or deal verdict: the value they would rest on is withheld."
+
+
+def offers_untrusted(level: str, arv_expected) -> bool:
+    return level in (_TRUST_CONTRADICTED, _TRUST_WITHHELD) or not arv_expected
+
 # CONSIDERED AND DELIBERATELY NOT GATED. Keep this list exhaustive: the reason
 # `raw['equity']` went ungated for so long is that it was never written down as
 # a decision, so nobody could tell "we thought about it" from "we forgot".
@@ -829,6 +842,11 @@ def apply_arv_trust_gate(c: "_calc.Calc", opening_bid=None) -> str:
         if _null_fields(c, ARV_DERIVED_MONEY_FIELDS):
             _append_note(c, _gate_note(level, flags))
 
+    # ---- offers: no figure without a trusted value --------------------------
+    if offers_untrusted(level, getattr(c, "arv_expected", None)):
+        if _null_fields(c, OFFER_FIELDS + ARV_VERDICT_FIELDS):
+            _append_note(c, OFFER_NOTE)
+
     # ---- PRIMARY: the as-is-anchored verdict --------------------------------
     asis_level = as_is_trust(flags, getattr(c, "as_is_value", None))
     # `placeholder_opening_bid` nulls the verdict even on a TRUST_OK anchor --
@@ -924,6 +942,10 @@ def gate_calc_dict(calc: dict) -> str:
     if level in (_TRUST_CONTRADICTED, _TRUST_WITHHELD):
         if _pop_fields(calc, ARV_DERIVED_MONEY_FIELDS):
             _append_note_dict(calc, _gate_note(level, set(flags or ())))
+
+    if offers_untrusted(level, calc.get("arv_expected")):
+        if _pop_fields(calc, OFFER_FIELDS + ARV_VERDICT_FIELDS):
+            _append_note_dict(calc, OFFER_NOTE)
 
     # ---- PRIMARY: the as-is-anchored verdict --------------------------------
     asis_level = as_is_trust(flags, calc.get("as_is_value"))
