@@ -33,7 +33,10 @@ def test_an_answer_is_used_only_at_the_rows_own_readable_point(tmp_path, monkeyp
             ("outside", {"latitude": 36.5, "longitude": -80.4}),
             ("approx", {"latitude": 35.5, "longitude": -80.5, "raw": {"geo_imprecise": "zip"}}),
             ("nomap", {"latitude": 35.6, "longitude": -80.6}),
-            ("unasked", {"latitude": 35.7, "longitude": -80.7})]
+            ("unasked", {"latitude": 35.7, "longitude": -80.7}),
+            ("census", {"latitude": 35.8, "longitude": -80.8}),
+            ("oak", {"latitude": 35.9, "longitude": -80.9, "street_address": "1 OAK ST"}),
+            ("elm", {"latitude": 35.9, "longitude": -80.9, "street_address": "2 ELM ST"})]
     for i, (key, d) in enumerate(docs):
         con.execute("insert into listings values(?,?,?,?,?,?)",
                     (i, key, "NC", "Testwood", "", json.dumps(d)))
@@ -41,7 +44,10 @@ def test_an_answer_is_used_only_at_the_rows_own_readable_point(tmp_path, monkeyp
     answers = tmp_path / "a.jsonl"
     got = {"same": fz(35.1, -80.1), "moved": fz(35.25, -80.25), "held": fz(35.3, -80.3),
            "outside": fz(36.5, -80.4), "approx": fz(35.5, -80.5),
-           "nomap": fz(35.6, -80.6, zone=None)}
+           "nomap": fz(35.6, -80.6, zone=None), "census": fz(35.8, -80.8),
+           "oak": fz(35.9, -80.9), "elm": fz(35.9, -80.9)}
+    (tmp_path / "geocode_x").mkdir()
+    (tmp_path / "geocode_x" / "results.jsonl").write_text('{"lat": 35.8, "lon": -80.8}\n')
     answers.write_text("".join(json.dumps({"key": k, "flood_zone": v}) + "\n" for k, v in got.items()))
     monkeypatch.setattr(hf.geo_fit, "load", lambda _: Fit())
     out = tmp_path / "plan.jsonl"
@@ -53,6 +59,16 @@ def test_an_answer_is_used_only_at_the_rows_own_readable_point(tmp_path, monkeyp
     assert "lat" not in plan["same"]["raw"]["flood_zone"]
     assert plan["nomap"]["raw"]["flood_zone"]["zone"] == "none mapped"
     assert plan["nomap"]["raw"]["flood_zone"]["in_sfha"] is None
+    assert "flood" not in plan["nomap"]["raw"]
+    assert plan["same"]["raw"]["flood"] == {"zone": "X", "sfha_tf": False, "in_sfha": False}
+
+
+def test_apply_rechecks_that_the_point_is_still_trusted():
+    entry = {"point": [35.1, -80.1], "raw": hf.answer_blocks(fz(35.1, -80.1))}
+    rec = {"latitude": 35.1, "longitude": -80.1, "raw": {}}
+    assert hf.still_applies(entry, rec) is None
+    assert hf.still_applies(entry, {**rec, "raw": {"geo_imprecise": "centroid_snap"}})
+    assert hf.still_applies(entry, {**rec, "raw": {"flood": {"zone": "AE"}}})
 
 
 def test_apply_refuses_an_unrouted_board(tmp_path, monkeypatch):

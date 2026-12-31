@@ -3,7 +3,7 @@
 
     python scripts/hw_flood_zone.py plan --board B --cache C --out F [--points P]   board read only
     python scripts/hw_flood_zone.py apply --plan F [--apply]                        dry run by default
-    python scripts/hw_flood_zone.py undo --undo F
+    python scripts/hw_flood_zone.py undo --undo F [--apply]                          dry run by default
     python scripts/hw_flood_zone.py answers --answers A --points P --out F           board read only
 
 `answers` turns zones another machine already fetched ({"key", "flood_zone" with lat and lon}) into
@@ -21,6 +21,7 @@ from __future__ import annotations
 import argparse
 import contextlib
 import json
+import re
 import sqlite3
 import sys
 import time
@@ -278,11 +279,41 @@ def plan(a) -> int:
 
 
 def answer_blocks(fz: dict) -> dict:
-    """The raw patch for one fetched answer; a point outside every polygon makes no in/out claim."""
+    """The raw patch for one fetched answer; a point outside every polygon makes no in/out claim.
+    The dashboard badge reads raw["flood"], so a mapped zone is written there too."""
     zone = {k: v for k, v in fz.items() if k not in ("lat", "lon")}
     if not zone.get("zone"):
-        zone = {**NONE_MAPPED, "checked": fz.get("checked")}
-    return {"flood_zone": zone}
+        return {"flood_zone": {**NONE_MAPPED, "checked": fz.get("checked")}}
+    return {"flood_zone": zone, "flood": {"zone": zone["zone"], "sfha_tf": zone.get("in_sfha"),
+                                          "in_sfha": zone.get("in_sfha")}}
+
+
+def exact_key(lat, lon) -> tuple[float, float]:
+    return (round(float(lat), 6), round(float(lon), 6))
+
+
+def census_answers(data: str) -> set:
+    """Every point the Census batch geocoder returned (data/geocode_*/results.jsonl). Rows geocoded
+    by earlier passes hold these street-interpolated points with no flag saying so."""
+    out = set()
+    for path in Path(data).glob("geocode_*/results.jsonl"):
+        for line in open(path):
+            e = json.loads(line)
+            if e.get("lat") is not None and e.get("lon") is not None:
+                out.add(exact_key(e["lat"], e["lon"]))
+    return out
+
+
+def mixed_street_points(board: str, ids: dict) -> set:
+    """Ids (of `ids`: id -> point) whose point, to about 11 m, carries different street names."""
+    names: dict = {}
+    con = sqlite3.connect(f"file:{board}?mode=ro", uri=True, timeout=60)
+    for lid, street in con.execute("select id,json_extract(doc,'$.street_address') from listings"):
+        if lid in ids:
+            word = re.sub(r"^[\d\s\-/]+|[^A-Z ]", "", str(street or "").upper()).split()
+            if word:
+                names.setdefault(key_of(*ids[lid]), {}).setdefault(word[0], []).append(lid)
+    return {i for n in names.values() if len(n) > 1 for group in n.values() for i in group}
 
 
 def answered_at(fz: dict, point) -> bool:
@@ -297,6 +328,8 @@ def answers_plan(a) -> int:
         held[e["key"]] = e["flood_zone"]
     rows, why = targets(a.board, read_points(a.points), geo_fit.load(Path(a.data)),
                         read_records(a.points), a.census_points, keys=set(held))
+    census = census_answers(a.data)
+    mixed = mixed_street_points(a.board, {r["id"]: r["point"] for r in rows if r.get("point")})
     out = Path(a.out)
     out.parent.mkdir(parents=True, exist_ok=True)
     zones = Counter()
@@ -308,10 +341,20 @@ def answers_plan(a) -> int:
                 if fz.get("source") != "fema_nfhl" or not answered_at(fz, p):
                     why["answer was read at another point"] += 1
                     continue
-                r["raw"] = answer_blocks(fz)
                 basis = CENTROID_BASIS if r.get("at") else r.get("basis")
+                if not r.get("at"):
+                    if r["id"] in mixed:
+                        why["map point carries different street names"] += 1
+                        continue
+                    if exact_key(*p) in census:
+                        if not a.census_points:
+                            why["map point is a Census street-interpolated answer"] += 1
+                            continue
+                        basis = INTERPOLATED_BASIS
+                r["raw"] = answer_blocks(fz)
                 if basis:
-                    r["raw"]["flood_zone"]["point_basis"] = basis
+                    for block in r["raw"].values():
+                        block["point_basis"] = basis
             zones[(r["raw"].get("flood_zone") or r["raw"].get("flood"))["zone"]] += 1
             f.write(json.dumps(r) + "\n")
     print(json.dumps({"answers": len(held), "rows_in_plan": sum(zones.values()),
@@ -324,12 +367,18 @@ def still_applies(entry: dict, rec: dict, fit=None) -> str | None:
     raw = rec.get("raw") or {}
     if raw.get("flood_zone"):
         return "row has a flood zone now"
+    if "flood" in entry.get("raw", {}) and raw.get("flood") and (entry["point"] or entry.get("at")):
+        return "row has a flood block now"
     if entry["point"]:
         lat, lon = rec.get("latitude"), rec.get("longitude")
         if lat is None or lon is None:
             return "row has no point yet (apply the location fill first)"
         if key_of(lat, lon) != key_of(*entry["point"]):
             return "row's point changed"
+        approximate_planned = any((b or {}).get("point_basis") == INTERPOLATED_BASIS
+                                  for b in entry.get("raw", {}).values() if isinstance(b, dict))
+        if (imprecise_point_flag(raw) and not approximate_planned) or is_county_seat_point(lat, lon):
+            return "row's point is now marked approximate"
         if fit is not None and fit.in_county(rec.get("state"), norm_county(rec.get("county")), lat, lon) is not True:
             return "row's point is not inside its county"
     return None
@@ -412,15 +461,19 @@ def undo(a) -> int:
         print("REFUSED: docs/ beside BOARD_DB is not routed to it")
         return 2
     total: Counter = Counter()
-    with board_lock(root, owner="hw_flood_undo", exclusive=True):
+    lock = board_lock(root, owner="hw_flood_undo", exclusive=True) if a.apply else contextlib.nullcontext()
+    with lock:
         ro = sqlite3.connect(f"file:{db}?mode=ro", uri=True, timeout=60)
         for off in range(0, len(items), 5000):
             patches = undo_patches(ro, items[off:off + 5000], total)
-            if not patches:
+            total["rows to restore"] += len(patches)
+            if not patches or not a.apply:
                 continue
             res = patch_rows_by_id(patches, {"notes": "hw_flood_zone undo"}, str(root / "docs"))
             total.update({k: int(res.get(k) or 0) for k in ("applied", "stale", "not_found")})
     print(dict(total))
+    if not a.apply:
+        print("dry run: nothing written (add --apply)")
     return 0
 
 
@@ -449,6 +502,7 @@ def main(argv=None) -> int:
     q.add_argument("--apply", action="store_true")
     u = sub.add_parser("undo")
     u.add_argument("--undo", required=True)
+    u.add_argument("--apply", action="store_true")
     a = ap.parse_args(argv)
     return {"plan": plan, "answers": answers_plan, "apply": apply, "undo": undo}[a.cmd](a)
 
