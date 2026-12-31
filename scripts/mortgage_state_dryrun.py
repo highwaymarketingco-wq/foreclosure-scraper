@@ -81,7 +81,7 @@ def classify(raw, parcel):
                 m = {"state": "unknown", "basis": "name_search_owner_not_tied_to_parcel_deed"}
         if cand.get("has_adverse_lien"):
             l = {"state": "unknown", "basis": "name_only_lien_candidate", "hint": "candidate_open"}
-        elif vest and not capped:
+        elif vest and not capped and cand.get("mortgage_count", 0) is not None:
             l = {"state": "searched_none_found", "basis": "owner_name_index_vesting_deed_in_results_no_adverse",
                  "searched_on": str(cand.get("fetched_at") or "")[:10]}
         elif capped:

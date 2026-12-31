@@ -71,6 +71,48 @@ def test_candidates_are_not_published():
     assert "raw" not in p["rod"]["instruments"][0] and "property_address" not in p["rod"]["instruments"][0]
 
 
+def test_nothing_kept_has_no_counts():
+    p, info = patch([doc(grantor="DOE JANE", grantee="ROE RICHARD")])
+    c = p["rod_candidates"]
+    assert c["mortgage_count"] is c["satisfaction_count"] is c["open_mortgages_est"] is None
+    assert open_mortgage({"raw": {**REF, **p}})["state"] == "unknown"
+
+
+def test_a_full_list_counts_as_truncated():
+    p, info = patch([doc()] + [doc(book="9", page=str(n)) for n in range(79)])
+    assert info["truncated"] and p["rod_candidates"]["mortgage_count"] is None
+
+
+def test_later_deed_away_holds_the_row():
+    mine = doc(parcel_id="1234567")
+    gone = doc(book="50", page="1", grantor="DOE JANE", grantee="ROE RICHARD", parcel_id="1234567",
+               recorded_date="2020-01-01T00:00:00")
+    assert patch([mine, gone])[0] is None
+    again = doc(book="60", page="1", parcel_id="1234567", recorded_date="2022-01-01T00:00:00")
+    assert patch([mine, gone, again])[0] is not None
+
+
+@pytest.mark.parametrize("owner,grantee", [
+    ("BELL CAROLYN A ESTATE ETAL C/O BEVERLY JILCOTT", "JILCOTT BEVERLY B"),
+    ("LEPPARD, L. E.", "LEPPARD ANTHONY ALLEN"),
+])
+def test_a_shared_word_is_not_the_owner(owner, grantee):
+    assert not A.is_person(owner, grantee)
+
+
+def test_the_same_person_written_differently():
+    assert A.is_person("LEPPARD, L. E.", "LEPPARD L E ESTATE")
+    assert A.is_person("JANE DOE", "DOE JANE Q; ROE RICHARD")
+
+
+def test_verified_only_leaves_name_only_rows_out(board):
+    _, conn = board
+    key = conn.execute("select dedupe_key from listings").fetchone()[0]
+    records = [rec([doc(book="99", page="1")], key=key, state="NC", county="Polk", parcel="1234567",
+                   owner="DOE JANE", ref=None)]
+    assert A.build(conn, records)[0] and not A.build(conn, records, verified_only=True)[0]
+
+
 @pytest.fixture
 def board(tmp_path, monkeypatch):
     db = tmp_path / "board.db"

@@ -37,6 +37,9 @@ from foreclosure_scraper import rod_binding as rb  # noqa: E402
 KEYS = ("rod_candidates", "rod_unconfirmed", "rod")
 PARCEL_BOUND_BY = "the deed carries the row's parcel number"
 NAME = "apply_rodsearch"
+MAX_DOCS = 80                 # rodsearch.py asked for at most this many: a full list was cut
+_NOT_NAMES = frozenset("ESTATE EST ETAL ET AL UX HEIRS HEIR TRUSTEE TRUSTEES TR REV REVOCABLE LIVING TRUST "
+                       "JR SR II III IV PR DEC DECD DECEASED LIFE THE OF AND".split())
 
 
 def clean(owner):
@@ -44,6 +47,55 @@ def clean(owner):
     s = re.split(r"\s*(?:&|;|/|\bAND\b)\s*", str(owner or "").strip(), flags=re.I)[0]
     s = re.sub(r"\b(HEIRS?|ET\s*AL|ETAL|ET\s*UX|ETUX|LIFE ESTATE|TRUSTEES?)\b\.?", " ", s, flags=re.I)
     return " ".join(s.split()).strip(" ,")
+
+
+def name_tokens(name) -> list[str]:
+    """The person or company named, in order: without a care-of name, suffixes or estate words."""
+    s = re.split(r"\bC\s*/\s*O\b|%", str(name or "").upper())[0]
+    return [w for w in re.sub(r"[^A-Z0-9 ]", " ", s).split() if w not in _NOT_NAMES]
+
+
+def _same(a: str, b: str) -> bool:
+    return a == b or (1 in (len(a), len(b)) and a[0] == b[0])
+
+
+def is_person(owner, parties) -> bool:
+    """Is the row's owner (first person) one of `parties`? A shared surname is not enough: the first
+    two name words must both be there, and a middle name must not contradict when both have one."""
+    own = name_tokens(clean(re.split(r"\bC\s*/\s*O\b", str(owner or ""), flags=re.I)[0]))
+    if not own:
+        return False
+    for party in str(parties or "").split(";"):
+        left = name_tokens(party)
+        hit = []
+        for w in own[:2]:
+            m = next((x for x in left if x == w), None) or next((x for x in left if _same(w, x)), None)
+            if m:
+                left.remove(m)
+                hit.append(m)
+        if len(hit) == len(own[:2]) and (len(own) < 3 or len(name_tokens(party)) != 3
+                                          or any(_same(own[2], x) for x in left)):
+            return True
+    return False
+
+
+def conveyed_away(docs, owner, parcel: str, refs: set) -> bool:
+    """A deed in the same results, on this parcel number, by which the owner passed it on after the
+    latest deed that gave it to them."""
+    if len(parcel) < 6:
+        return False
+    got, gone = datetime.min, None
+    for d in docs:
+        if not is_deed(d):
+            continue
+        on = alnum(d.get("parcel_id")) == parcel
+        rd = when(d.get("recorded_date")) or datetime.min
+        if is_person(owner, d.get("grantee")):
+            if on or rb.book_page(d.get("book"), d.get("page")) in refs:
+                got = max(got, rd)
+        elif on and is_person(owner, d.get("grantor")):
+            gone = rd if gone is None else max(gone, rd)
+    return gone is not None and gone >= got
 
 
 def alnum(x):
@@ -85,7 +137,8 @@ def is_deed(d: dict) -> bool:
     a different instrument and must not bind."""
     t = str(d.get("doc_type") or "").upper()
     kind = (d.get("raw") or {}).get("kind")
-    if _MORTGAGE.search(t) or re.search(r"SATIS|RELEASE|CANCEL|ASSIGN|LIEN|EASE|PLAT|POWER|TRUSTEE'?S? OF", t):
+    if _MORTGAGE.search(t) or re.search(r"SATIS|RELEASE|CANCEL|ASSIGN|LIEN|EASE|PLAT|POWER|TRUSTEE'?S? OF"
+                                        r"|RIGHT.OF.WAY|R\s*/\s*W", t):
         return False
     return kind == "deed" or bool(re.search(r"\bDEED\b|\bDIST|^(WD|QCD)\b", t))
 
@@ -99,7 +152,10 @@ def build_patch(raw: dict, row_parcel, owner, rec: dict, today: date | None = No
     mine = [d for d in rec.get("docs") or []
             if last.upper() in f"{d.get('grantor') or ''} {d.get('grantee') or ''}".upper()
             and first.upper() in f"{d.get('grantor') or ''} {d.get('grantee') or ''}".upper()]
-    truncated = bool(rec.get("truncated"))
+    truncated = bool(rec.get("truncated")) or len(rec.get("docs") or []) >= MAX_DOCS
+    refs, parcel = rb.row_deed_refs(raw), alnum(row_parcel)
+    if conveyed_away(rec.get("docs") or [], owner, parcel, refs):
+        return None, "held: a later deed in the results conveys this parcel away from the row owner"
     if mine:
         objs = [SimpleNamespace(**{**d, "recorded_date": when(d.get("recorded_date"))}) for d in mine]
         summ = classify_rod_docs(objs, "generic_rod")
@@ -119,7 +175,6 @@ def build_patch(raw: dict, row_parcel, owner, rec: dict, today: date | None = No
     if truncated or unread:
         summ.update({"mortgage_count": None, "satisfaction_count": None, "open_mortgages_est": None})
 
-    refs, parcel = rb.row_deed_refs(raw), alnum(row_parcel)
     matched = []
     for d in mine:
         by_ref = rb.book_page(d.get("book"), d.get("page")) in refs
@@ -133,7 +188,11 @@ def build_patch(raw: dict, row_parcel, owner, rec: dict, today: date | None = No
              "bound_by": rb.BOUND_BY if by_ref else PARCEL_BOUND_BY}
         i["owner_side"] = rb.owner_side(owner, i)
         matched.append(i)
-    kept = [i for i in matched if i["owner_side"] in rb.KEPT_OWNER_SIDES]
+    kept = [i for i in matched
+            if i["owner_side"] in rb.KEPT_OWNER_SIDES and is_person(owner, i["grantee"])]
+    # "no mortgage found" may only rest on the row's own deed reference being kept as its owner's
+    if not any(i["bound_by"] == rb.BOUND_BY for i in kept):
+        summ.update({"mortgage_count": None, "satisfaction_count": None, "open_mortgages_est": None})
 
     cand = {**summ, "reason": rb.NAME_ONLY_REASON, "withheld_on": (today or date.today()).isoformat()}
     have = {(i.get("book"), i.get("page")) for i in cand["instruments"]}
@@ -156,7 +215,7 @@ def build_patch(raw: dict, row_parcel, owner, rec: dict, today: date | None = No
                    "not_buyer": bool(matched and not kept), "nothing": not mine, "unread": unread}
 
 
-def build(conn, records: list[dict]):
+def build(conn, records: list[dict], verified_only: bool = False):
     """{row id: {key, raw, prev}} and the counts. Reads only."""
     shared = board_db._Shared(conn)
     by_key: dict[str, list] = {}
@@ -186,6 +245,9 @@ def build(conn, records: list[dict]):
             patch, info = build_patch(raw, row.get("parcel_id"), row.get("owner_name"), rec)
             if patch is None:
                 c[info] += 1
+                continue
+            if verified_only and "rod" not in patch:
+                c["left out: name-only (--verified-only)"] += 1
                 continue
             tier = (raw.get("distress_stack") or {}).get("tier")
             plan[lid] = {"key": key, "raw": patch, "prev": {k: raw[k] for k in KEYS if k in raw}}
@@ -252,6 +314,9 @@ def main(argv=None):
     ap.add_argument("--results", type=Path, help="default <root>/data/rodsearch_2026-12-30")
     ap.add_argument("--apply", action="store_true")
     ap.add_argument("--undo", type=Path)
+    ap.add_argument("--verified-only", action="store_true",
+                    help="write only rows with a deed bound by parcel number or book/page "
+                         "(allowed while the name-only pause flag exists)")
     ap.add_argument("--ignore-name-only-pause", action="store_true",
                     help="write although var/rod_name_only.pause_apply exists")
     a = ap.parse_args(argv)
@@ -267,16 +332,16 @@ def main(argv=None):
     records = load_results(a.results or root / "data" / "rodsearch_2026-12-30")
     print(f"{len(records):,} answered searches read")
     if not a.apply:
-        plan, c = build(board_db.connect_ro(), records)
+        plan, c = build(board_db.connect_ro(), records, a.verified_only)
     else:
-        if (root / "var" / "rod_name_only.pause_apply").exists() and not a.ignore_name_only_pause:
-            sys.exit("refusing: var/rod_name_only.pause_apply exists (--ignore-name-only-pause to override)")
+        if (root / "var" / "rod_name_only.pause_apply").exists() and not (a.verified_only or a.ignore_name_only_pause):
+            sys.exit("refusing: var/rod_name_only.pause_apply exists (use --verified-only, or --ignore-name-only-pause)")
         if not board_db.routes(docs):
             sys.exit(f"refusing: {docs} is not served by {board_db.db_path()}")
         undo = root / "data" / "undo" / f"{NAME}_{datetime.now():%Y%m%dT%H%M%S}.jsonl"
         undo.parent.mkdir(parents=True, exist_ok=True)
         with board_lock(str(root), owner=NAME, wait=2400, poll=10):
-            plan, c = build(board_db.connect_ro(), records)
+            plan, c = build(board_db.connect_ro(), records, a.verified_only)
             write_undo(undo, plan)
             print(apply_plan(plan, docs))
         print("undo file:", undo)
