@@ -167,11 +167,11 @@ def test_arv_far_above_anchor_is_withheld_not_published():
     assert "arv_above_anchor_extreme" in (c.arv_flags or [])
     # The ARV-derived secondary money must go with it — a blank bid is the point.
     assert c.max_bid_70 is None and c.roi_pct is None
-    # The PRIMARY verdict is AS-IS anchored, not ARV anchored (re-pointed 2026-11-10,
-    # grading.as_is_trust): arv_above_anchor_extreme is an ARV-vs-anchor disagreement,
-    # not a defect in the anchor itself, so the as-is verdict still stands.
-    assert c.deal_status == "NEGOTIATE"
-    assert grading.grade(li, c).overall == "D"
+    # 2026-12-30: with the ARV withheld there is no offer figure and no verdict either; the
+    # county's own figure stays.
+    financial = grading.grade(li, c).financial   # grade() applies the gate to `c`
+    assert c.deal_status is None and c.offer_max is None and c.as_is_value == 20000.0
+    assert financial == "D"
 
 
 def test_land_gets_a_looser_anchor_band_than_a_house():

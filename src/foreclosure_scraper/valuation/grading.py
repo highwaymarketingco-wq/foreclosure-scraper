@@ -332,6 +332,31 @@ ARV_DERIVED_MONEY_FIELDS = (
 # The verdict and its trimmings.
 ARV_VERDICT_FIELDS = ("deal_status", "deal_message", "haircut_needed")
 
+#: The as-is offer band and the margin read off it. None on a row with no ARV (absent or
+#: withheld), or whose county figure (what the offers are built on) is itself contradicted:
+#: there is no trusted value behind them (2026-12-30: offers up to $1.75M with equity withheld).
+#: Where only the comp ARV is contradicted they stay (the 2026-11-10 rule).
+OFFER_FIELDS = ("offer_low", "offer_target", "offer_max", "est_resale_as_is", "est_gross_margin")
+
+
+OFFER_NOTE = "No offer figures or deal verdict: the value they would rest on is withheld."
+
+
+def county_figure_doubtful(flags, as_is_value, arv_expected) -> bool:
+    """The county value the offers rest on is contradicted: flagged so (AS_IS_FLAGS_CONTRADICTED,
+    which covers a 2.5-6x gap to the comps), or the engine refused to raise the ARV to it because
+    it is more than 6x the comps (floor_rejected_extreme) and it is still over 3x the ARV."""
+    flags = set(flags or ())
+    if flags & AS_IS_FLAGS_CONTRADICTED:
+        return True
+    return bool("floor_rejected_extreme" in flags
+                and as_is_value and arv_expected and as_is_value > 3 * arv_expected)
+
+
+def offers_untrusted(level: str, arv_expected, flags=(), as_is_value=None) -> bool:
+    return (level == _TRUST_WITHHELD or not arv_expected
+            or county_figure_doubtful(flags, as_is_value, arv_expected))
+
 # CONSIDERED AND DELIBERATELY NOT GATED. Keep this list exhaustive: the reason
 # `raw['equity']` went ungated for so long is that it was never written down as
 # a decision, so nobody could tell "we thought about it" from "we forgot".
@@ -829,6 +854,11 @@ def apply_arv_trust_gate(c: "_calc.Calc", opening_bid=None) -> str:
         if _null_fields(c, ARV_DERIVED_MONEY_FIELDS):
             _append_note(c, _gate_note(level, flags))
 
+    # ---- offers: no figure without a trusted value --------------------------
+    if offers_untrusted(level, getattr(c, "arv_expected", None), flags, getattr(c, "as_is_value", None)):
+        if _null_fields(c, OFFER_FIELDS + ARV_VERDICT_FIELDS):
+            _append_note(c, OFFER_NOTE)
+
     # ---- PRIMARY: the as-is-anchored verdict --------------------------------
     asis_level = as_is_trust(flags, getattr(c, "as_is_value", None))
     # `placeholder_opening_bid` nulls the verdict even on a TRUST_OK anchor --
@@ -925,6 +955,10 @@ def gate_calc_dict(calc: dict) -> str:
         if _pop_fields(calc, ARV_DERIVED_MONEY_FIELDS):
             _append_note_dict(calc, _gate_note(level, set(flags or ())))
 
+    if offers_untrusted(level, calc.get("arv_expected"), flags, calc.get("as_is_value")):
+        if _pop_fields(calc, OFFER_FIELDS + ARV_VERDICT_FIELDS):
+            _append_note_dict(calc, OFFER_NOTE)
+
     # ---- PRIMARY: the as-is-anchored verdict --------------------------------
     asis_level = as_is_trust(flags, calc.get("as_is_value"))
     # See apply_arv_trust_gate's own comment: a placeholder bid nulls the
@@ -983,6 +1017,12 @@ def _financial_score(li: Listing, c: _calc.Calc) -> tuple[int, str]:
     """
     if not (li.opening_bid and c.as_is_value):
         return 50, "no bid or as-is anchor value — neutral"
+    # no verdict in the letter where the card shows none (offers_untrusted)
+    flags = getattr(c, "arv_flags", None) or ()
+    level = arv_trust(flags, getattr(c, "arv_expected", None), getattr(c, "arv_withheld", None))
+    if offers_untrusted(level, getattr(c, "arv_expected", None), flags, c.as_is_value) \
+            and not set(flags) & AS_IS_FLAGS_CONTRADICTED:
+        return 50, "no trusted value to measure the bid against — no price signal"
     # Mirrors the old bid_proxy_arv guard's INTENT (don't score a lead's own
     # circular arithmetic) but keyed on AS_IS_FLAGS_CONTRADICTED, not the full
     # ARV set: `as_is_value` is never built from the bid (see `_anchor_value`
