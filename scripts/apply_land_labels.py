@@ -175,9 +175,14 @@ def apply(a) -> int:
                     total["stale or gone"] += 1
                     continue
                 raw = json.loads(r[1]).get("raw") or {}
-                u.write(json.dumps({"id": e["id"], "key": e["key"], "new": e["raw"],
-                                    "old": {k: raw.get(k) for k in e["raw"]}}) + "\n")
-                patches[e["id"]] = {"_expect_key": e["key"], "raw": e["raw"]}
+                new = dict(e["raw"])
+                if raw.get("value_split") and new.pop("value_split", None) is not None:
+                    total["value_split kept: the row has one now"] += 1
+                if not new:
+                    continue
+                u.write(json.dumps({"id": e["id"], "key": e["key"], "new": new,
+                                    "old": {k: raw.get(k) for k in new}}) + "\n")
+                patches[e["id"]] = {"_expect_key": e["key"], "raw": new}
             u.flush()
             if patches:
                 total += _write(patches, "land_labels")
