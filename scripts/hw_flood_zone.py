@@ -42,6 +42,7 @@ UA = {"User-Agent": "public-records-research"}
 WORKERS = 3
 PACE_S = 0.4
 CENTROID_BASIS = "parcel centroid: the row's own map point is shared, approximate or over 2 km away"
+INTERPOLATED_BASIS = "Census street-interpolated point, median 57 m off the parcel: approximate"
 NONE_MAPPED = {"in_sfha": None, "zone": "none mapped", "flood_risk": "unknown",
                "zone_description": "No FEMA flood map polygon at this point", "source": "fema_nfhl"}
 
@@ -130,7 +131,8 @@ def own_parcel(attrs: dict | None, owner, street, raw: dict) -> bool:
     return corroborated({"attributes": attrs}, str(owner or ""), str(street or ""))
 
 
-def targets(board: str, points: dict, fit, records: dict | None = None) -> tuple[list, Counter]:
+def targets(board: str, points: dict, fit, records: dict | None = None,
+            census_points: bool = False) -> tuple[list, Counter]:
     con = sqlite3.connect(f"file:{board}?mode=ro", uri=True, timeout=60)
     cols = ",".join(f"json_extract(doc,'$.{k}')" for k in
                     ("latitude", "longitude", "raw.geo_imprecise", "raw.geocoded_by_name",
@@ -185,8 +187,14 @@ def targets(board: str, points: dict, fit, records: dict | None = None) -> tuple
             continue
         elif (imprecise_point_flag(raw) or is_county_seat_point(lat, lon)
               or (round(lat, 5), round(lon, 5)) in shared):
-            if not at_parcel(k, *where):
+            if at_parcel(k, *where):
+                continue
+            own = (census_points and raw.get("geo_imprecise") == "census_interpolated"
+                   and (round(lat, 5), round(lon, 5)) not in shared)
+            if not own or fit.in_county(state, norm_county(county), lat, lon) is not True:
                 why["map point is shared or approximate"] += 1
+                continue
+            out.append({"id": lid, "key": key, "point": [lat, lon], "basis": INTERPOLATED_BASIS})
             continue
         if fit.in_county(state, norm_county(county), lat, lon) is not True:
             why["map point is not inside the row's county"] += 1
@@ -197,7 +205,8 @@ def targets(board: str, points: dict, fit, records: dict | None = None) -> tuple
 
 def plan(a) -> int:
     rows, why = targets(a.board, read_points(a.points), geo_fit.load(Path(a.data)),
-                        read_records(a.points))
+                        read_records(a.points),
+                        a.census_points)
     cache: dict = {}
     cpath = Path(a.cache)
     if cpath.is_file():
@@ -241,8 +250,11 @@ def plan(a) -> int:
                     why["point not answered yet"] += 1
                     continue
                 r["raw"] = blocks(cache[q])
-                if r.get("at") and r["raw"].get("flood_zone"):
-                    r["raw"]["flood_zone"]["point_basis"] = CENTROID_BASIS
+                basis = CENTROID_BASIS if r.get("at") else r.get("basis")
+                if basis:
+                    for name in ("flood_zone", "flood"):
+                        if r["raw"].get(name):
+                            r["raw"][name]["point_basis"] = basis
             zones[(r["raw"].get("flood_zone") or r["raw"].get("flood"))["zone"]] += 1
             f.write(json.dumps(r) + "\n")
     print(json.dumps({"rows_in_plan": sum(zones.values()), "zones": dict(zones.most_common()),
@@ -357,6 +369,8 @@ def main(argv=None) -> int:
     p.add_argument("--cache", default=str(REPO / "data" / "flood_zone_cache.jsonl"))
     p.add_argument("--out", default=str(REPO / "data" / "hw_flood_plan.jsonl"))
     p.add_argument("--points")
+    p.add_argument("--census-points", action="store_true",
+                   help="also ask at Census street-interpolated points; the zone is marked approximate")
     p.add_argument("--data", default=str(REPO / "data"))
     p.add_argument("--offline", action="store_true")
     q = sub.add_parser("apply")

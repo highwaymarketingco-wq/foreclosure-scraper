@@ -84,7 +84,8 @@ _REFRESH = os.environ.get("FLOOD_REFRESH", "").strip() == "1"
 
 
 def _needs_flood(li: Listing) -> bool:
-    if not (li.latitude and li.longitude):
+    from .enrichment_geocode import interpolated_point
+    if not (li.latitude and li.longitude) or interpolated_point(li.raw):
         return False
     if _REFRESH:
         return True

@@ -19,6 +19,7 @@ from typing import Any
 import structlog
 
 from .http_client import client
+from .enrichment_geocode import interpolated_point
 from .models import Listing
 
 log = structlog.get_logger()
@@ -125,6 +126,8 @@ async def enrich_usfws_wetlands(listing: Listing) -> Listing:
         raw = listing.raw if isinstance(listing.raw, dict) else {}
         lat = raw.get("latitude")
         lon = raw.get("longitude")
+    if interpolated_point(listing.raw):
+        lat = lon = None
 
     if lat and lon:
         try:

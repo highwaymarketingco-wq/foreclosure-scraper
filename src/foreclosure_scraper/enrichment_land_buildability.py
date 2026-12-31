@@ -194,6 +194,7 @@ from .enrichment_arcgis import (
     host_walled, mark_host_walled, note_host_ok, note_host_hard_failure, is_token_error,
 )
 from .http_client import client
+from .enrichment_geocode import interpolated_point
 from .models import Listing, PropertyKind
 
 log = structlog.get_logger()
@@ -683,6 +684,7 @@ async def enrich_land_buildability(listings: list[Listing], concurrency: int = 6
         li for li in listings
         if li.property_kind == PropertyKind.LAND
         and li.latitude is not None and li.longitude is not None
+        and not interpolated_point(li.raw)
         and not (isinstance(li.raw, dict) and li.raw.get("_land_buildability_checked"))
     ][:_CAP]
 

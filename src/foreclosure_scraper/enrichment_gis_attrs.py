@@ -135,6 +135,7 @@ def _save_cache() -> None:
         _CACHE_PATH.write_text(json.dumps(_ATTR_CACHE))
     except Exception:  # noqa: BLE001
         pass
+from .enrichment_geocode import interpolated_point
 from .models import Listing, ListingType
 
 log = structlog.get_logger()
@@ -870,7 +871,8 @@ async def enrich_gis_attrs(listings: list[Listing], concurrency: int = 8) -> dic
             # losing a real future chance, so that half keeps the original unstamped skip below
             # (option (b), the soft-skip, is still unbuilt and still the right next step for them,
             # not attempted here).
-            if (li.street_address or "").strip():
+            # not stamped for an interpolated point: a parcel id found later must still be looked up
+            if (li.street_address or "").strip() and not interpolated_point(li.raw):
                 if not isinstance(li.raw, dict):
                     li.raw = {}
                 g = li.raw.setdefault("gis", {})
