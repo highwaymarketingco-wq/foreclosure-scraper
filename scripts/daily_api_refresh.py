@@ -76,6 +76,7 @@ from __future__ import annotations
 import asyncio
 import fcntl
 import os
+import re
 import sys
 import time
 from datetime import date
@@ -283,6 +284,77 @@ def _index_fresh(fresh: list[Listing]) -> dict:
     return out
 
 
+def _mark_landed(li: Listing) -> None:
+    """Mark a row this script adds so scripts/enrich_landed.py picks it up. Court-index rows are
+    left unmarked: whether that source stays is not decided."""
+    if li.source not in (SC_PI_SLUG, SC_PI_JUDGMENT_SLUG):
+        li.raw.setdefault("landed_by", "scripts/daily_api_refresh.py")
+
+
+def _direct_match(li: Listing, fresh_by_id: dict) -> tuple:
+    """(identity, fresh record or None) by the row's own address, link or key."""
+    sid = _sid(li)
+    fr = fresh_by_id.get(sid)
+    if fr is not None and sid[1] in ("addr", "url") and not _same_place(li, fr):
+        fr = None  # same street text or link in another zip or county: a different property
+    if fr is None and sid[1] != "key":
+        # the fresh side fell back to its own key (a shared identity): match on that
+        sid = (li.source, "key", li.dedupe_key())
+        fr = fresh_by_id.get(sid)
+    return sid, fr
+
+
+def _zip_or_county_agrees(a: Listing, b: Listing) -> bool:
+    """_same_place, and at least one of zip or county is given by both."""
+    za, zb = (a.zip_code or "").strip()[:5], (b.zip_code or "").strip()[:5]
+    ca, cb = (a.county or "").strip(), (b.county or "").strip()
+    return _same_place(a, b) and bool((za and zb) or (ca and cb))
+
+
+def _facts_conflict(rows: list[Listing]) -> bool:
+    """True when two of these records name different parcels, cases, cities or owners."""
+    for field in ("parcel_id", "case_number", "city", "owner_name"):
+        seen = {re.sub(r"[^A-Z0-9]", "", str(getattr(r, field, "") or "").upper()) for r in rows}
+        if len(seen - {""}) > 1:
+            return True
+    return False
+
+
+def _link_matches(prior: list[Listing], fresh_by_id: dict) -> dict:
+    """{id(prior row): fresh identity} for rows that can only be found by their link.
+
+    A board row can lose a placeholder address ("99999 Tipton Ln") that the next pull still
+    carries, and then matches nothing by address: the same listing was added again every day.
+    The link is used only for a row with no street, against one fresh record that no row matched
+    by address, in the same zip or county. Where the record and the rows claiming it are in
+    different places or name different parcels, cases, cities or owners, none of them gets it
+    (some sources give several listings one index-page link)."""
+    by_url: dict = {}
+    for fsid, fr in fresh_by_id.items():
+        url = (fr.source_url or "").strip()
+        if url and _url_names_one_record(url):
+            by_url[(fr.source, url)] = None if (fr.source, url) in by_url else fsid
+    taken: set = set()
+    for li in prior:
+        sid, fr = _direct_match(li, fresh_by_id)
+        if fr is not None:
+            taken.add(sid)
+    claims: dict = {}
+    for li in prior:
+        if (li.street_address or "").strip() or _direct_match(li, fresh_by_id)[1] is not None:
+            continue
+        fsid = by_url.get((li.source, (li.source_url or "").strip()))
+        if fsid is not None and fsid not in taken and _zip_or_county_agrees(li, fresh_by_id[fsid]):
+            claims.setdefault(fsid, []).append(li)
+    out: dict = {}
+    for fsid, rows in claims.items():
+        sides = rows + [fresh_by_id[fsid]]
+        if _facts_conflict(sides) or not all(_same_place(a, b) for a in sides for b in sides):
+            continue
+        out.update({id(r): fsid for r in rows})
+    return out
+
+
 def _build_patches(prior: list[Listing], fresh_by_id: dict, *, apply_status: bool,
                    today: str, healthy: set[str] | None = None,
                    ) -> tuple[dict[str, dict], list[Listing], dict[str, int], int]:
@@ -302,19 +374,16 @@ def _build_patches(prior: list[Listing], fresh_by_id: dict, *, apply_status: boo
     patches: dict[str, dict] = {}
     would_delist: dict[str, int] = {}
     newly_tracked = 0
+    by_link = _link_matches(prior, fresh_by_id)
     for li in prior:
         if healthy is not None and li.source not in healthy:
             continue
         raw = li.raw if isinstance(li.raw, dict) else {}
         key = li.dedupe_key()
-        sid = _sid(li)
-        fr = fresh_by_id.get(sid)
-        if fr is not None and sid[1] == "addr" and not _same_place(li, fr):
-            fr = None  # same street text in another zip or county: a different property
-        if fr is None and sid[1] != "key":
-            # the fresh side fell back to its own key (a shared identity): match on that
-            sid = (li.source, "key", key)
-            fr = fresh_by_id.get(sid)
+        sid, fr = _direct_match(li, fresh_by_id)
+        if fr is None and id(li) in by_link:
+            sid = by_link[id(li)]
+            fr = fresh_by_id[sid]
         patch: dict = {}
         if fr is not None:
             matched.add(sid)
@@ -464,6 +533,7 @@ async def _run(docs: Path, today: str, *, dry_run: bool, apply_status: bool,
         _regrade(li)
         if not isinstance(li.raw, dict):
             li.raw = {}
+        _mark_landed(li)
         li.raw["last_refresh_seen"] = today
         li.raw["refresh_tracking_started"] = today
         li.raw["refresh_misses"] = 0
