@@ -1286,11 +1286,10 @@ def test_a_present_use_assessment_cannot_delete_a_published_asking_price():
     grading.grade(li, c)
     assert c.max_bid_70 is None, (
         "contradicted: no money derived from an ARV the anchor disputes")
-    # The AS-IS verdict (as_is_trust, re-pointed 2026-11-10) is anchored to the
-    # tax value directly, which arv_above_anchor does not impugn, so it still
-    # publishes -- an ARV-vs-anchor disagreement is not evidence the anchor
-    # itself is wrong.
-    assert c.deal_status == "NEGOTIATE"
+    # 2026-12-30: no offer figure or verdict beside a value the board does not stand behind
+    # (equity is withheld on this row too). The county's own figure stays as `as_is_value`.
+    assert c.offer_max is None and c.offer_target is None and c.deal_status is None
+    assert c.as_is_value == 20_000.0
 
 
 # ---------------------------------------------------------------------------
