@@ -111,3 +111,15 @@ def test_ties_at_the_cut_do_not_depend_on_row_order_or_object_identity():
 
     assert shortlisted([1, 2, 3, 4, 5, 6, 7]) == shortlisted([7, 6, 5, 4, 3, 2, 1]) == [
         "http://x/1", "http://x/2"]
+
+
+def test_a_tax_balance_scored_as_recorded_debt_is_a_tax_fact():
+    def row(n, balance):
+        li = _li(n, lt=ListingType.DISTRESSED, owner="SAMPLE OWNER", ds={"signals": ["recorded_debt"]})
+        if balance:
+            li.raw["tax_owed"] = {"balance": balance, "years_delinquent": [2022, 2023]}
+        return lane_scores.row_facts(li, TODAY)
+
+    assert row(1, 2400.0)["tax"] is True
+    assert row(2, None)["tax"] is False      # a judgment or opening bid alone is not a tax fact
+
