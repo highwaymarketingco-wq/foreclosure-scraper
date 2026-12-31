@@ -283,6 +283,13 @@ def _index_fresh(fresh: list[Listing]) -> dict:
     return out
 
 
+def _mark_landed(li: Listing) -> None:
+    """Mark a row this script adds so scripts/enrich_landed.py picks it up. Court-index rows are
+    left unmarked: whether that source stays is not decided."""
+    if li.source not in (SC_PI_SLUG, SC_PI_JUDGMENT_SLUG):
+        li.raw.setdefault("landed_by", "scripts/daily_api_refresh.py")
+
+
 def _build_patches(prior: list[Listing], fresh_by_id: dict, *, apply_status: bool,
                    today: str, healthy: set[str] | None = None,
                    ) -> tuple[dict[str, dict], list[Listing], dict[str, int], int]:
@@ -302,6 +309,14 @@ def _build_patches(prior: list[Listing], fresh_by_id: dict, *, apply_status: boo
     patches: dict[str, dict] = {}
     would_delist: dict[str, int] = {}
     newly_tracked = 0
+    # A board row can lose a placeholder address ("99999 Tipton Ln") that the next pull still
+    # carries, and then matches nothing by address: the same listing was added again every day.
+    # A link that names one record, shared by no other fresh record, is the second chance.
+    by_url: dict = {}
+    for fsid, fr_ in fresh_by_id.items():
+        url = (fr_.source_url or "").strip()
+        if url and _url_names_one_record(url):
+            by_url[(fr_.source, url)] = None if (fr_.source, url) in by_url else fsid
     for li in prior:
         if healthy is not None and li.source not in healthy:
             continue
@@ -315,6 +330,10 @@ def _build_patches(prior: list[Listing], fresh_by_id: dict, *, apply_status: boo
             # the fresh side fell back to its own key (a shared identity): match on that
             sid = (li.source, "key", key)
             fr = fresh_by_id.get(sid)
+        if fr is None:
+            fsid = by_url.get((li.source, (li.source_url or "").strip()))
+            if fsid is not None:
+                sid, fr = fsid, fresh_by_id[fsid]
         patch: dict = {}
         if fr is not None:
             matched.add(sid)
@@ -464,6 +483,7 @@ async def _run(docs: Path, today: str, *, dry_run: bool, apply_status: bool,
         _regrade(li)
         if not isinstance(li.raw, dict):
             li.raw = {}
+        _mark_landed(li)
         li.raw["last_refresh_seen"] = today
         li.raw["refresh_tracking_started"] = today
         li.raw["refresh_misses"] = 0
