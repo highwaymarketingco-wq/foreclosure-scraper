@@ -16,9 +16,11 @@ from foreclosure_scraper.models import Listing, ListingType  # noqa: E402
 URL = "https://example.test/listing/1"
 
 
-def li(street=None, source="national.distressed", url=URL):
-    return Listing(source=source, source_url=url, listing_type=ListingType.DISTRESSED, state="NC",
-                   county="Testwood", zip_code="28000", street_address=street, raw={})
+def li(street=None, source="national.distressed", url=URL, **kw):
+    base = dict(source=source, source_url=url, listing_type=ListingType.DISTRESSED, state="NC",
+                county="Testwood", zip_code="28000", street_address=street, raw={})
+    base.update(kw)
+    return Listing(**base)
 
 
 def test_a_row_that_lost_its_placeholder_address_is_not_added_again():
@@ -31,6 +33,41 @@ def test_a_shared_index_link_cannot_join_a_row_that_has_a_street():
     fresh = dar._index_fresh([li("900 Different Ave")])
     _, new_rows, _, _ = dar._build_patches([li("1 Old Rd")], fresh, apply_status=False, today="2000-01-02")
     assert len(new_rows) == 1
+
+
+def run(prior, fresh):
+    return dar._build_patches(prior, dar._index_fresh(fresh), apply_status=False, today="2000-01-02")
+
+
+def matched(patches):
+    return [p for p in patches.values() if "last_seen" in p]
+
+
+def test_one_list_link_cannot_put_a_record_on_rows_in_two_counties():
+    a, b = li(county="Testwood", zip_code=None), li(county="Otherwood", zip_code=None)
+    patches, new_rows, _, _ = run([a, b], [li("9 New St", county=None, zip_code=None)])
+    assert matched(patches) == [] and len(new_rows) == 1
+    # (both rows share one dedupe key, so the choice is read from the matcher itself)
+    got = dar._link_matches([a, b], dar._index_fresh([li("9 New St", zip_code=None)]))
+    assert list(got) == [id(a)]
+
+
+def test_rows_with_different_parcel_numbers_get_nothing():
+    a, b = li(parcel_id="1111"), li(parcel_id="2222")
+    patches, new_rows, _, _ = run([a, b], [li("99999 Sample Ln")])
+    assert matched(patches) == [] and len(new_rows) == 1
+
+
+def test_a_record_matched_by_address_is_not_also_given_by_link():
+    here, bare = li("1 Sample Ln", url=URL + "-old"), li()
+    patches, new_rows, _, _ = run([here, bare], [li("1 Sample Ln")])
+    assert new_rows == [] and "last_seen" not in patches[bare.dedupe_key()]
+
+
+def test_the_link_needs_a_zip_or_county_in_common():
+    bare = li(county=None, zip_code=None)
+    patches, new_rows, _, _ = run([bare], [li("9 New St")])
+    assert matched(patches) == [] and len(new_rows) == 1
 
 
 def test_a_different_link_is_still_new():
