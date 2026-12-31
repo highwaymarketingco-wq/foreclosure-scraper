@@ -345,7 +345,7 @@ def rough_points(board: str, ids: dict) -> dict:
             "select id,source,json_extract(doc,'$.street_address') from listings"):
         if lid not in ids:
             continue
-        if all(abs(v * 60 - round(v * 60)) < 1e-6 for v in ids[lid]):
+        if all(abs(v * 60 - round(v * 60)) <= 0.0031 for v in ids[lid]):   # written to 4 decimals
             out[lid] = "map point is rounded to a whole arc-minute"
         elif str(source or "").startswith("national.") and not re.match(r"\s*\d", str(street or "")):
             out[lid] = "listing has no house number to place its point from"
