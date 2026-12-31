@@ -109,3 +109,13 @@ def test_the_evidence_survives_a_board_write_and_a_recompute_gives_no_offer():
     c = calc.compute(li)
     assert c.max_bid_70 is None and c.offer_low is None and c.arv_expected is None
     assert c.as_is_value
+
+
+def test_a_bill_value_far_from_the_county_record_is_marked_not_replaced(monkeypatch):
+    monkeypatch.setattr(KE, "own_parcel_record", lambda *a, **k: {"market_value": 90000})
+    row = {"state": "NC", "county": "Madison", "parcel_id": "1", "market_value": 20000,
+           "raw": {"nc_ptscloud_delinquent_tax": {"assessed_value": 20000}}}
+    p = A.plan_bill_value(row, Counter())
+    assert p["set"] == {} and p["raw"]["value_check"]["status"] == "unverified"
+    assert p["raw"]["value_check"]["board_value"] == 20000
+    assert A.plan_bill_value({**row, "market_value": 85000}, Counter()) is None

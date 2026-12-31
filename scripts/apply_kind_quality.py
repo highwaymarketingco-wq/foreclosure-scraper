@@ -6,6 +6,9 @@ Reads board.db and the local parcel cache only. No county or court request; no s
   scripts/apply_kind_quality.py --apply         # board lock, undo file first, write by row id
   scripts/apply_kind_quality.py --undo FILE
   --all     every row, not only HOT and WARM
+  --bill-values
+            only NC delinquent-bill rows whose market_value is the bill's assessed figure and
+            is over 25% from the county's record of the same parcel: mark it unverified
   --ids-out F  with --land-with-building: write the planned row ids, for
             score_board_streaming.py --only-ids F
   --land-with-building
@@ -23,7 +26,7 @@ import argparse
 import json
 import sqlite3
 from collections import Counter, defaultdict
-from datetime import datetime
+from datetime import date, datetime
 from functools import lru_cache
 from pathlib import Path
 from types import SimpleNamespace
@@ -40,7 +43,8 @@ from foreclosure_scraper.valuation import grading as G
 from score_board_streaming import hydrate
 
 FIELDS = ("property_kind", "land_use")
-RAW_KEYS = ("property_kind_basis", "property_kind_evidence", "qa_flags", "calc", "grade", "strategy_fit")
+RAW_KEYS = ("property_kind_basis", "property_kind_evidence", "qa_flags", "calc", "grade", "strategy_fit",
+            "value_check")
 HOLD = "property kind changed; value not recomputed yet"
 
 
@@ -155,6 +159,26 @@ def without_land_figures(row: dict, kind: str) -> dict:
     return out
 
 
+def plan_bill_value(row: dict, counts: Counter) -> dict | None:
+    """raw.value_check for one row whose market_value is a tax bill's assessed figure (which can
+    be a deferred use value or an older appraisal) and is far from the county's parcel record.
+    The value is not replaced."""
+    raw = row.get("raw") if isinstance(row.get("raw"), dict) else {}
+    bill = raw.get("nc_ptscloud_delinquent_tax")
+    value = row.get("market_value")
+    if row.get("state") != "NC" or not isinstance(bill, dict) or raw.get("value_check") \
+            or not value or bill.get("assessed_value") != value:
+        return None
+    rec = KE.own_parcel_record(row.get("county") or "", row.get("parcel_id"), "NC", raw)
+    county = KE._num((rec or {}).get("market_value")) or KE._num((rec or {}).get("tax_value"))
+    if not county or abs(float(value) / county - 1) <= 0.25:
+        return None
+    counts["bill value over 25% from the county parcel record"] += 1
+    return {"set": {}, "raw": {"value_check": {"status": "unverified", "county_value": county,
+                                               "board_value": value,
+                                               "checked_at": date.today().isoformat()}}}
+
+
 def plan_row(row: dict, is_dup: bool, counts: Counter) -> dict | None:
     """{"set": {...}, "raw": {...}} for one row, or None. `row` is not modified."""
     raw = row.get("raw") if isinstance(row.get("raw"), dict) else {}
@@ -218,7 +242,7 @@ def plan_row(row: dict, is_dup: bool, counts: Counter) -> dict | None:
     return {"set": new_set, "raw": new_raw} if (new_set or new_raw) else None
 
 
-def build_land(con, every_row: bool):
+def build_land(con, every_row: bool, planner=plan_land):
     plan, counts = {}, Counter()
     for lid, key, county, doc in con.execute("select id,dedupe_key,county,doc from listings order by id"):
         row = json.loads(doc)
@@ -228,7 +252,7 @@ def build_land(con, every_row: bool):
         if not (every_row or tier in ("HOT", "WARM")):
             continue
         counts["rows looked at"] += 1
-        p = plan_land(row, counts)
+        p = planner(row, counts)
         if p:
             counts[f"  of which {'HOT/WARM' if tier in ('HOT', 'WARM') else 'other tiers'}"] += 1
             plan[lid] = {"key": key, **p,
@@ -324,6 +348,7 @@ def main() -> int:
     ap.add_argument("--undo", metavar="FILE")
     ap.add_argument("--all", action="store_true")
     ap.add_argument("--land-with-building", action="store_true")
+    ap.add_argument("--bill-values", action="store_true")
     ap.add_argument("--ids-out", metavar="FILE")
     ap.add_argument("--db", help="read another board.db (dry run only)")
     a = ap.parse_args()
@@ -333,7 +358,10 @@ def main() -> int:
         undo(a.undo)
         return 0
     con = sqlite3.connect(f"file:{a.db}?mode=ro", uri=True, timeout=60) if a.db else ro()
-    plan, counts, hidden = (build_land if a.land_with_building else build)(con, a.all)
+    if a.bill_values:
+        plan, counts, hidden = build_land(con, a.all, plan_bill_value)
+    else:
+        plan, counts, hidden = (build_land if a.land_with_building else build)(con, a.all)
     for k, v in sorted(counts.items()):
         print(f"{v:>8,}  {k}")
     print("after-repair value held back by the dashboard, rows with one, by first reason:")
