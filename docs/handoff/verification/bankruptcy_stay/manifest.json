@@ -8,12 +8,12 @@
   "unconfirmed": 224,
   "wall": 0
  },
- "generated_at": "2026-12-31T08:33:25Z",
+ "generated_at": "2026-12-31T08:44:06Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-31T08:33:25Z",
+  "at": "2026-12-31T08:44:06Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
@@ -22,30 +22,24 @@
   "requests": {
    "errors": {},
    "requests": {
-    "devsvcs.gastonianc.gov": 272,
+    "devsvcs.gastonianc.gov": 113,
     "gis.buncombecounty.org": 4,
-    "gis.gastoncountync.gov": 18,
+    "gis.charlottenc.gov": 20,
+    "gis.gastoncountync.gov": 7,
     "gis.lincolncountync.gov": 6,
     "gis.rutherfordcountync.gov": 4,
-    "gisweb.hendersoncountync.gov": 8,
-    "laurenscountygis.org": 14,
-    "meckgis.mecklenburgcountync.gov": 3,
-    "portal-nc.tylertech.cloud": 31,
-    "roster:apps.pittcountync.gov": 1,
-    "www.courtlistener.com": 2
+    "gisweb.hendersoncountync.gov": 3,
+    "laurenscountygis.org": 4,
+    "portal-nc.tylertech.cloud": 44,
+    "roster:oconee-so-sc.zuercherportal.com": 1
    }
   },
-  "result": {
-   "checked": 1,
-   "confirmed": 1
-  },
-  "seconds": 592,
+  "result": {},
+  "seconds": 283,
   "selection": {
    "applies": 468,
-   "band_4": 1,
-   "due_ttl": 1,
    "not_due_retry": 162,
-   "not_due_ttl": 305
+   "not_due_ttl": 306
   },
   "source": null,
   "tier": null
