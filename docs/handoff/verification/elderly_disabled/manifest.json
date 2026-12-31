@@ -3,17 +3,17 @@
  "counts": {
   "confirmed": 140108,
   "refuted": 99,
-  "rows": 143011,
-  "stale": 1445,
-  "unconfirmed": 1359,
+  "rows": 143013,
+  "stale": 1446,
+  "unconfirmed": 1360,
   "wall": 0
  },
- "generated_at": "2026-12-31T22:22:36Z",
+ "generated_at": "2026-12-31T22:33:21Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-31T22:22:27Z",
+  "at": "2026-12-31T22:33:08Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 2000,
@@ -22,17 +22,18 @@
   "requests": {
    "errors": {},
    "requests": {
-    "devsvcs.gastonianc.gov": 2,
+    "devsvcs.gastonianc.gov": 10,
     "gis.buncombecounty.org": 3,
-    "gis.lincolncountync.gov": 7,
+    "gis.gastoncountync.gov": 62,
+    "gis.lincolncountync.gov": 22,
     "gis.rutherfordcountync.gov": 4,
-    "gisweb.hendersoncountync.gov": 12,
-    "laurenscountygis.org": 55,
-    "roster:www.stanlysheriff.us": 1
+    "gisweb.hendersoncountync.gov": 18,
+    "laurenscountygis.org": 67,
+    "portal-nc.tylertech.cloud": 35
    }
   },
   "result": {},
-  "seconds": 156,
+  "seconds": 181,
   "selection": {
    "applies": 142919,
    "not_due_retry": 1368,
@@ -41,7 +42,7 @@
   "source": null,
   "tier": null
  },
- "rows": 143011,
+ "rows": 143013,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
@@ -96,17 +97,17 @@
   },
   {
    "bucket": 7,
-   "bytes": 4385541,
+   "bytes": 4387785,
    "file": "007.json",
-   "rows": 4558,
-   "sha256": "4bb58150fa82c7b81e6fe124bb7dc4d8a4ee73869fe7d0a0ae17afde954a1ff5"
+   "rows": 4559,
+   "sha256": "21a2773ebed29c5a60378fbd62eef4964835e2590e4bfca36b719e3504932a0a"
   },
   {
    "bucket": 8,
-   "bytes": 4344863,
+   "bytes": 4347211,
    "file": "008.json",
-   "rows": 4518,
-   "sha256": "1f6628940e94219136fc6e5bec8fe01a7ce9314e311cde17381d0971ab9b9b8b"
+   "rows": 4519,
+   "sha256": "2a826f76841cc26460e6c2b2beed9e8270b0f8051500b195920f66d279cfaea2"
   },
   {
    "bucket": 9,

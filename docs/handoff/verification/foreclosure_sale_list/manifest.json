@@ -1,19 +1,19 @@
 {
  "buckets": 1,
  "counts": {
-  "confirmed": 583,
+  "confirmed": 584,
   "refuted": 0,
-  "rows": 750,
+  "rows": 751,
   "stale": 36,
   "unconfirmed": 131,
   "wall": 0
  },
- "generated_at": "2026-12-31T22:22:37Z",
+ "generated_at": "2026-12-31T22:33:22Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-31T22:22:37Z",
+  "at": "2026-12-31T22:33:22Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
@@ -22,42 +22,46 @@
   "requests": {
    "errors": {},
    "requests": {
-    "devsvcs.gastonianc.gov": 2,
+    "devsvcs.gastonianc.gov": 10,
     "gis.buncombecounty.org": 3,
-    "gis.lincolncountync.gov": 7,
+    "gis.gastoncountync.gov": 62,
+    "gis.lincolncountync.gov": 22,
     "gis.rutherfordcountync.gov": 4,
-    "gisweb.hendersoncountync.gov": 12,
-    "laurenscountygis.org": 55,
-    "roster:www.stanlysheriff.us": 1
+    "gisweb.hendersoncountync.gov": 18,
+    "laurenscountygis.org": 67,
+    "portal-nc.tylertech.cloud": 35
    }
   },
   "result": {
-   "checked": 4,
+   "checked": 6,
+   "confirmed": 2,
    "unconfirmed": 4
   },
-  "seconds": 156,
+  "seconds": 181,
   "selection": {
    "applies": 745,
+   "band_1": 2,
    "band_2": 5,
    "due_new": 5,
+   "due_ttl": 2,
    "not_due_retry": 243,
    "not_due_retry_transient": 1,
-   "not_due_ttl": 496,
+   "not_due_ttl": 494,
    "same_property_queued": 1
   },
   "source": null,
   "tier": null
  },
- "rows": 750,
+ "rows": 751,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 1036075,
+   "bytes": 1037759,
    "file": "000.json",
-   "rows": 750,
-   "sha256": "686e528f835d13dc6cd31b2320366183c6eea5d0a0377c672cce61466e22e61f"
+   "rows": 751,
+   "sha256": "2ece019bce43d02fad295d7fc55e36f7291328c57fecc56ef984f4b7ce3d5ba0"
   }
  ],
  "signal": "foreclosure_sale_list",

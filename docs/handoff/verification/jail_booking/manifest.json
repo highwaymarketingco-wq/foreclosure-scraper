@@ -8,12 +8,12 @@
   "unconfirmed": 440,
   "wall": 0
  },
- "generated_at": "2026-12-31T22:22:43Z",
+ "generated_at": "2026-12-31T22:33:25Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-31T22:22:42Z",
+  "at": "2026-12-31T22:33:25Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
@@ -22,26 +22,22 @@
   "requests": {
    "errors": {},
    "requests": {
-    "devsvcs.gastonianc.gov": 2,
+    "devsvcs.gastonianc.gov": 10,
     "gis.buncombecounty.org": 3,
-    "gis.lincolncountync.gov": 7,
+    "gis.gastoncountync.gov": 62,
+    "gis.lincolncountync.gov": 22,
     "gis.rutherfordcountync.gov": 4,
-    "gisweb.hendersoncountync.gov": 12,
-    "laurenscountygis.org": 55,
-    "roster:www.stanlysheriff.us": 1
+    "gisweb.hendersoncountync.gov": 18,
+    "laurenscountygis.org": 67,
+    "portal-nc.tylertech.cloud": 35
    }
   },
-  "result": {
-   "checked": 2,
-   "confirmed": 2
-  },
-  "seconds": 156,
+  "result": {},
+  "seconds": 181,
   "selection": {
    "applies": 639,
-   "band_4": 2,
-   "due_ttl": 2,
    "not_due_retry": 349,
-   "not_due_ttl": 288
+   "not_due_ttl": 290
   },
   "source": null,
   "tier": null
@@ -52,10 +48,10 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 2702484,
+   "bytes": 2710137,
    "file": "000.json",
    "rows": 1676,
-   "sha256": "13c95e10e624c16634515e677a2cf94bb9fed9cbaee1ddf8b7517fe914c9aec1"
+   "sha256": "8eb8146221229f171fefc013a098e19c705dc66a3a9498a76d8beda8f45a7fdc"
   }
  ],
  "signal": "jail_booking",
