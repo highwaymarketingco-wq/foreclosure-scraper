@@ -28,7 +28,7 @@ def test_an_answer_is_used_only_at_the_rows_own_readable_point(tmp_path, monkeyp
     db = tmp_path / "board.db"
     con = sqlite3.connect(db)
     con.execute("create table listings(id integer primary key, dedupe_key text, state text, "
-                "county text, parcel_id text, doc text)")
+                "county text, parcel_id text, doc text, source text)")
     docs = [("same", {"latitude": 35.1, "longitude": -80.1}),
             ("moved", {"latitude": 35.2, "longitude": -80.2}),
             ("held", {"latitude": 35.3, "longitude": -80.3, "raw": {"flood_zone": {"zone": "AE"}}}),
@@ -40,7 +40,7 @@ def test_an_answer_is_used_only_at_the_rows_own_readable_point(tmp_path, monkeyp
             ("oak", {"latitude": 35.9, "longitude": -80.9, "street_address": "1 OAK ST"}),
             ("elm", {"latitude": 35.9, "longitude": -80.9, "street_address": "2 ELM ST"})]
     for i, (key, d) in enumerate(docs):
-        con.execute("insert into listings values(?,?,?,?,?,?)",
+        con.execute("insert into listings values(?,?,?,?,?,?,'county.test')",
                     (i, key, "NC", "Testwood", "", json.dumps(d)))
     con.commit()
     answers = tmp_path / "a.jsonl"
@@ -101,3 +101,16 @@ def test_apply_refuses_an_unrouted_board(tmp_path, monkeypatch):
     monkeypatch.setattr(hf.board_db, "db_path", lambda: str(db))
     monkeypatch.setattr(hf.board_db, "routes", lambda _: False)
     assert hf.apply(Namespace(apply=True, plan="x", data="x")) == 2
+
+
+def test_rough_points_are_held(tmp_path):
+    db = tmp_path / "board.db"
+    con = sqlite3.connect(db)
+    con.execute("create table listings(id integer primary key, source text, doc text)")
+    for i, source, street in ((1, "county.test", "1 OAK ST"), (2, "national.distressed", "OAK ST"),
+                              (3, "national.distressed", "4 OAK ST"), (4, "county.test", "OAK ST")):
+        con.execute("insert into listings values(?,?,?)", (i, source, json.dumps({"street_address": street})))
+    con.commit()
+    got = hf.rough_points(str(db), {1: (36.1, -79.5), 2: (35.1234, -80.1234),
+                                    3: (35.1234, -80.1234), 4: (35.1234, -80.1234)})
+    assert sorted(got) == [1, 2]

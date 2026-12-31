@@ -336,6 +336,22 @@ def street_name(street) -> tuple:
     return tuple(words)
 
 
+def rough_points(board: str, ids: dict) -> dict:
+    """Ids whose point is visibly rough, with why: rounded to whole arc-minutes (up to 900 m off),
+    or a national listing or court row with no house number to have been placed from."""
+    out: dict = {}
+    con = sqlite3.connect(f"file:{board}?mode=ro", uri=True, timeout=60)
+    for lid, source, street in con.execute(
+            "select id,source,json_extract(doc,'$.street_address') from listings"):
+        if lid not in ids:
+            continue
+        if all(abs(v * 60 - round(v * 60)) < 1e-6 for v in ids[lid]):
+            out[lid] = "map point is rounded to a whole arc-minute"
+        elif str(source or "").startswith("national.") and not re.match(r"\s*\d", str(street or "")):
+            out[lid] = "listing has no house number to place its point from"
+    return out
+
+
 def mixed_street_points(board: str, ids: dict) -> set:
     """Ids (of `ids`: id -> point) whose point, to about 11 m, carries different street names on any
     board rows."""
@@ -366,7 +382,9 @@ def answers_plan(a) -> int:
     rows, why = targets(a.board, read_points(a.points), geo_fit.load(Path(a.data)),
                         read_records(a.points), a.census_points, keys=set(held),
                         census=census_answers(a.data))
-    mixed = mixed_street_points(a.board, {r["id"]: r["point"] for r in rows if r.get("point")})
+    on_point = {r["id"]: r["point"] for r in rows if r.get("point")}
+    mixed = mixed_street_points(a.board, on_point)
+    rough = rough_points(a.board, on_point)
     out = Path(a.out)
     out.parent.mkdir(parents=True, exist_ok=True)
     zones = Counter()
@@ -379,6 +397,9 @@ def answers_plan(a) -> int:
                     why["answer was read at another point"] += 1
                     continue
                 basis = CENTROID_BASIS if r.get("at") else r.get("basis")
+                if not r.get("at") and r["id"] in rough:
+                    why[rough[r["id"]]] += 1
+                    continue
                 if not r.get("at") and r["id"] in mixed:
                     why["map point carries different street names"] += 1
                     continue
