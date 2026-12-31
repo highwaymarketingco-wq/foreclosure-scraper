@@ -8,32 +8,46 @@
   "unconfirmed": 131,
   "wall": 0
  },
- "generated_at": "2026-12-31T00:03:01Z",
+ "generated_at": "2026-12-31T00:44:32Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-31T00:03:01Z",
+  "at": "2026-12-31T00:44:32Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
   "per_verifier_rows": null,
   "recheck_only": false,
   "requests": {
-   "errors": {},
+   "errors": {
+    "gisweb.hendersoncountync.gov": 1
+   },
    "requests": {
-    "gis.buncombecounty.org": 4,
+    "gis.berkeleycountysc.gov": 214,
+    "gis.buncombecounty.org": 3,
     "gis.lincolncountync.gov": 6,
     "gis.rutherfordcountync.gov": 4,
-    "gisweb.hendersoncountync.gov": 3,
-    "laurenscountygis.org": 4
+    "gis.sumter-sc.com": 13,
+    "gisweb.hendersoncountync.gov": 25,
+    "laurenscountygis.org": 4,
+    "maps.lex-co.com": 16,
+    "saludacountysc.net": 5,
+    "services.nconemap.gov": 128,
+    "services1.arcgis.com": 47,
+    "services5.arcgis.com": 17,
+    "services6.arcgis.com": 17,
+    "services8.arcgis.com": 34,
+    "services9.arcgis.com": 33,
+    "www.greenwoodsc.gov": 109,
+    "www.horrycountysc.gov": 4
    }
   },
   "result": {
    "checked": 4,
    "unconfirmed": 4
   },
-  "seconds": 92,
+  "seconds": 2010,
   "selection": {
    "applies": 738,
    "band_2": 5,
@@ -54,7 +68,7 @@
    "bytes": 1001881,
    "file": "000.json",
    "rows": 743,
-   "sha256": "4a225df63403370c93f011f69562a3167c032b371732d1ee0f55c255f275ccf4"
+   "sha256": "686ab2c0a3df88111984d1f0546c2cb9efd486eb4d750e1b5f0e4e4de73f96c3"
   }
  ],
  "signal": "foreclosure_sale_list",
