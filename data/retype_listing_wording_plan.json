@@ -1,0 +1,1380 @@
+{
+ "held": [
+  {
+   "id": 8601,
+   "why": [
+    "case_number",
+    "another source on the row"
+   ]
+  },
+  {
+   "id": 164429,
+   "why": [
+    "another source on the row"
+   ]
+  },
+  {
+   "id": 165127,
+   "why": [
+    "another source on the row"
+   ]
+  },
+  {
+   "id": 165231,
+   "why": [
+    "case_number",
+    "another source on the row"
+   ]
+  },
+  {
+   "id": 166167,
+   "why": [
+    "another source on the row"
+   ]
+  },
+  {
+   "id": 167711,
+   "why": [
+    "case_number",
+    "another source on the row"
+   ]
+  },
+  {
+   "id": 167964,
+   "why": [
+    "another source on the row"
+   ]
+  },
+  {
+   "id": 168087,
+   "why": [
+    "sale_date",
+    "another source on the row"
+   ]
+  },
+  {
+   "id": 168483,
+   "why": [
+    "case_number",
+    "another source on the row"
+   ]
+  }
+ ],
+ "retype": [
+  {
+   "id": 8598,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 84977,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 110532,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 110539,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 110540,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 163979,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 164182,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 164189,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 164278,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 164327,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 164381,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 164469,
+   "old": "tax_sale",
+   "new": "distressed"
+  },
+  {
+   "id": 164507,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 164508,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 164686,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 164702,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 164842,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 164887,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 164906,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 164956,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 165024,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 165145,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 165311,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 165352,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 165353,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 165367,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 165371,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 165444,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 165467,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 165479,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 165507,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 165522,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 165651,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 165711,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 165727,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 165779,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 165840,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 165870,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 165878,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 166080,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 166087,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 166128,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 166156,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 166202,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 166309,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 166406,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 166438,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 166507,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 166597,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 166768,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 166852,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 166914,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 166917,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 167059,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 167218,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 167273,
+   "old": "tax_sale",
+   "new": "distressed"
+  },
+  {
+   "id": 167275,
+   "old": "tax_sale",
+   "new": "distressed"
+  },
+  {
+   "id": 167300,
+   "old": "tax_sale",
+   "new": "distressed"
+  },
+  {
+   "id": 167302,
+   "old": "tax_sale",
+   "new": "distressed"
+  },
+  {
+   "id": 167346,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 167365,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 167369,
+   "old": "tax_sale",
+   "new": "distressed"
+  },
+  {
+   "id": 167374,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 167401,
+   "old": "tax_sale",
+   "new": "distressed"
+  },
+  {
+   "id": 167445,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 167491,
+   "old": "tax_sale",
+   "new": "distressed"
+  },
+  {
+   "id": 167494,
+   "old": "tax_sale",
+   "new": "distressed"
+  },
+  {
+   "id": 167502,
+   "old": "tax_sale",
+   "new": "distressed"
+  },
+  {
+   "id": 167594,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 167601,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 167640,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 167709,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 167767,
+   "old": "tax_sale",
+   "new": "distressed"
+  },
+  {
+   "id": 167773,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 167779,
+   "old": "tax_sale",
+   "new": "distressed"
+  },
+  {
+   "id": 167792,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 167794,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 167798,
+   "old": "tax_sale",
+   "new": "distressed"
+  },
+  {
+   "id": 167806,
+   "old": "tax_sale",
+   "new": "distressed"
+  },
+  {
+   "id": 167812,
+   "old": "tax_sale",
+   "new": "distressed"
+  },
+  {
+   "id": 167820,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 167827,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 167874,
+   "old": "tax_sale",
+   "new": "distressed"
+  },
+  {
+   "id": 167877,
+   "old": "tax_sale",
+   "new": "distressed"
+  },
+  {
+   "id": 167885,
+   "old": "tax_sale",
+   "new": "distressed"
+  },
+  {
+   "id": 167887,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 167940,
+   "old": "tax_sale",
+   "new": "distressed"
+  },
+  {
+   "id": 167944,
+   "old": "tax_sale",
+   "new": "distressed"
+  },
+  {
+   "id": 167948,
+   "old": "tax_sale",
+   "new": "distressed"
+  },
+  {
+   "id": 167956,
+   "old": "tax_sale",
+   "new": "distressed"
+  },
+  {
+   "id": 167961,
+   "old": "tax_sale",
+   "new": "distressed"
+  },
+  {
+   "id": 167962,
+   "old": "tax_sale",
+   "new": "distressed"
+  },
+  {
+   "id": 167963,
+   "old": "tax_sale",
+   "new": "distressed"
+  },
+  {
+   "id": 167965,
+   "old": "tax_sale",
+   "new": "distressed"
+  },
+  {
+   "id": 167966,
+   "old": "tax_sale",
+   "new": "distressed"
+  },
+  {
+   "id": 167967,
+   "old": "tax_sale",
+   "new": "distressed"
+  },
+  {
+   "id": 167968,
+   "old": "tax_sale",
+   "new": "distressed"
+  },
+  {
+   "id": 167969,
+   "old": "tax_sale",
+   "new": "distressed"
+  },
+  {
+   "id": 167970,
+   "old": "tax_sale",
+   "new": "distressed"
+  },
+  {
+   "id": 167971,
+   "old": "tax_sale",
+   "new": "distressed"
+  },
+  {
+   "id": 167972,
+   "old": "tax_sale",
+   "new": "distressed"
+  },
+  {
+   "id": 167980,
+   "old": "tax_sale",
+   "new": "distressed"
+  },
+  {
+   "id": 167983,
+   "old": "tax_sale",
+   "new": "distressed"
+  },
+  {
+   "id": 167985,
+   "old": "tax_sale",
+   "new": "distressed"
+  },
+  {
+   "id": 167987,
+   "old": "tax_sale",
+   "new": "distressed"
+  },
+  {
+   "id": 168000,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 168005,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 168047,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 168061,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 168066,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 168084,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 168086,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 168097,
+   "old": "tax_sale",
+   "new": "distressed"
+  },
+  {
+   "id": 168136,
+   "old": "tax_sale",
+   "new": "distressed"
+  },
+  {
+   "id": 168154,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 168169,
+   "old": "tax_sale",
+   "new": "distressed"
+  },
+  {
+   "id": 168172,
+   "old": "tax_sale",
+   "new": "distressed"
+  },
+  {
+   "id": 168203,
+   "old": "tax_sale",
+   "new": "distressed"
+  },
+  {
+   "id": 168212,
+   "old": "tax_sale",
+   "new": "distressed"
+  },
+  {
+   "id": 168228,
+   "old": "tax_sale",
+   "new": "distressed"
+  },
+  {
+   "id": 168234,
+   "old": "tax_sale",
+   "new": "distressed"
+  },
+  {
+   "id": 168240,
+   "old": "tax_sale",
+   "new": "distressed"
+  },
+  {
+   "id": 168242,
+   "old": "tax_sale",
+   "new": "distressed"
+  },
+  {
+   "id": 168243,
+   "old": "tax_sale",
+   "new": "distressed"
+  },
+  {
+   "id": 168244,
+   "old": "tax_sale",
+   "new": "distressed"
+  },
+  {
+   "id": 168245,
+   "old": "tax_sale",
+   "new": "distressed"
+  },
+  {
+   "id": 168248,
+   "old": "tax_sale",
+   "new": "distressed"
+  },
+  {
+   "id": 168249,
+   "old": "tax_sale",
+   "new": "distressed"
+  },
+  {
+   "id": 168251,
+   "old": "tax_sale",
+   "new": "distressed"
+  },
+  {
+   "id": 168254,
+   "old": "tax_sale",
+   "new": "distressed"
+  },
+  {
+   "id": 168263,
+   "old": "tax_sale",
+   "new": "distressed"
+  },
+  {
+   "id": 168280,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 168285,
+   "old": "tax_sale",
+   "new": "distressed"
+  },
+  {
+   "id": 168296,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 168297,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 168299,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 168324,
+   "old": "tax_sale",
+   "new": "distressed"
+  },
+  {
+   "id": 168333,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 168372,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 168400,
+   "old": "tax_sale",
+   "new": "distressed"
+  },
+  {
+   "id": 168407,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 168424,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 168425,
+   "old": "tax_sale",
+   "new": "distressed"
+  },
+  {
+   "id": 168461,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 168494,
+   "old": "tax_sale",
+   "new": "distressed"
+  },
+  {
+   "id": 168497,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 168503,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 168577,
+   "old": "tax_sale",
+   "new": "distressed"
+  },
+  {
+   "id": 168612,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 168635,
+   "old": "tax_sale",
+   "new": "distressed"
+  },
+  {
+   "id": 168647,
+   "old": "tax_sale",
+   "new": "distressed"
+  },
+  {
+   "id": 1023821,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 1023850,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 1023927,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 1024160,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 1024222,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 1024238,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 1024389,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 1024401,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 1024407,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 1024505,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 1024530,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 1024548,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 1024747,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 1024754,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 1024760,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 1024784,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 1024869,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 1024909,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 1025037,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 1025098,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 1025119,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 1025127,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 1025188,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 1025249,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 1025250,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 1025259,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 1025281,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 1025333,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 1025346,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 1025351,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 1025392,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 1025398,
+   "old": "tax_sale",
+   "new": "distressed"
+  },
+  {
+   "id": 1025400,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 1025404,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 1025451,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 1025485,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 1025489,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 1025522,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 1025539,
+   "old": "tax_sale",
+   "new": "distressed"
+  },
+  {
+   "id": 1025613,
+   "old": "tax_sale",
+   "new": "distressed"
+  },
+  {
+   "id": 1025637,
+   "old": "tax_sale",
+   "new": "distressed"
+  },
+  {
+   "id": 1025642,
+   "old": "tax_sale",
+   "new": "distressed"
+  },
+  {
+   "id": 1025649,
+   "old": "tax_sale",
+   "new": "distressed"
+  },
+  {
+   "id": 1025651,
+   "old": "tax_sale",
+   "new": "distressed"
+  },
+  {
+   "id": 1025653,
+   "old": "tax_sale",
+   "new": "distressed"
+  },
+  {
+   "id": 1025654,
+   "old": "tax_sale",
+   "new": "distressed"
+  },
+  {
+   "id": 1025655,
+   "old": "tax_sale",
+   "new": "distressed"
+  },
+  {
+   "id": 1025669,
+   "old": "tax_sale",
+   "new": "distressed"
+  },
+  {
+   "id": 1025684,
+   "old": "tax_sale",
+   "new": "distressed"
+  },
+  {
+   "id": 1025709,
+   "old": "tax_sale",
+   "new": "distressed"
+  },
+  {
+   "id": 1025802,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 1025807,
+   "old": "tax_sale",
+   "new": "distressed"
+  },
+  {
+   "id": 1025808,
+   "old": "tax_sale",
+   "new": "distressed"
+  },
+  {
+   "id": 1025822,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 1025845,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 1025854,
+   "old": "tax_sale",
+   "new": "distressed"
+  },
+  {
+   "id": 1025932,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 1025957,
+   "old": "tax_sale",
+   "new": "distressed"
+  },
+  {
+   "id": 1025963,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 1025998,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 1026051,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 1026063,
+   "old": "tax_sale",
+   "new": "distressed"
+  },
+  {
+   "id": 1026064,
+   "old": "tax_sale",
+   "new": "distressed"
+  },
+  {
+   "id": 1026065,
+   "old": "tax_sale",
+   "new": "distressed"
+  },
+  {
+   "id": 1026070,
+   "old": "tax_sale",
+   "new": "distressed"
+  },
+  {
+   "id": 1026073,
+   "old": "tax_sale",
+   "new": "distressed"
+  },
+  {
+   "id": 1026082,
+   "old": "tax_sale",
+   "new": "distressed"
+  },
+  {
+   "id": 1026088,
+   "old": "tax_sale",
+   "new": "distressed"
+  },
+  {
+   "id": 1026091,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 1026092,
+   "old": "tax_sale",
+   "new": "distressed"
+  },
+  {
+   "id": 1026105,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 1026126,
+   "old": "tax_sale",
+   "new": "distressed"
+  },
+  {
+   "id": 1026187,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 1026199,
+   "old": "tax_sale",
+   "new": "distressed"
+  },
+  {
+   "id": 1026202,
+   "old": "tax_sale",
+   "new": "distressed"
+  },
+  {
+   "id": 1026204,
+   "old": "tax_sale",
+   "new": "distressed"
+  },
+  {
+   "id": 1026212,
+   "old": "tax_sale",
+   "new": "distressed"
+  },
+  {
+   "id": 1026229,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 1026238,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 1026301,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 1026307,
+   "old": "tax_sale",
+   "new": "distressed"
+  },
+  {
+   "id": 1026318,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 1026348,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 1026364,
+   "old": "tax_sale",
+   "new": "distressed"
+  },
+  {
+   "id": 1026365,
+   "old": "tax_sale",
+   "new": "distressed"
+  },
+  {
+   "id": 1026369,
+   "old": "tax_sale",
+   "new": "distressed"
+  },
+  {
+   "id": 1026390,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 1026430,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 1026431,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 1026445,
+   "old": "tax_sale",
+   "new": "distressed"
+  },
+  {
+   "id": 1026447,
+   "old": "tax_sale",
+   "new": "distressed"
+  },
+  {
+   "id": 1026485,
+   "old": "tax_sale",
+   "new": "distressed"
+  },
+  {
+   "id": 1026492,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 1026516,
+   "old": "tax_sale",
+   "new": "distressed"
+  },
+  {
+   "id": 1026610,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 1026626,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 1026630,
+   "old": "tax_sale",
+   "new": "distressed"
+  },
+  {
+   "id": 1026648,
+   "old": "tax_sale",
+   "new": "distressed"
+  },
+  {
+   "id": 1026726,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 1026736,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 1026737,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 1026738,
+   "old": "tax_sale",
+   "new": "distressed"
+  },
+  {
+   "id": 1026743,
+   "old": "tax_sale",
+   "new": "distressed"
+  },
+  {
+   "id": 1026964,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 1026971,
+   "old": "tax_sale",
+   "new": "distressed"
+  },
+  {
+   "id": 1026976,
+   "old": "tax_sale",
+   "new": "distressed"
+  },
+  {
+   "id": 1026994,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 1027001,
+   "old": "tax_sale",
+   "new": "distressed"
+  },
+  {
+   "id": 1027008,
+   "old": "tax_sale",
+   "new": "distressed"
+  },
+  {
+   "id": 1030037,
+   "old": "lis_pendens",
+   "new": "distressed"
+  },
+  {
+   "id": 1030046,
+   "old": "tax_sale",
+   "new": "distressed"
+  },
+  {
+   "id": 1030053,
+   "old": "tax_sale",
+   "new": "distressed"
+  }
+ ]
+}

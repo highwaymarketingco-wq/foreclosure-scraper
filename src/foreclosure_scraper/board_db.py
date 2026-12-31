@@ -426,6 +426,136 @@ class _Shared:
         return rec
 
 
+ROW_COLUMNS = ("dedupe_key", "state", "county", "source", "parcel_id", "shared_refs", "doc",
+               "updated_at")
+
+
+def _write_row(conn, lid: int, rec: dict, shared: _Shared) -> None:
+    sigs = _row_sig_hashes(rec)
+    conn.execute("UPDATE listings SET dedupe_key=?, state=?, county=?, source=?, parcel_id=?,"
+                 " shared_refs=?, doc=?, updated_at=? WHERE id=?",
+                 (*_row_values(rec, shared), lid))
+    conn.execute("DELETE FROM sigs WHERE listing_id=?", (lid,))
+    conn.executemany("INSERT OR IGNORE INTO sigs(sig,listing_id) VALUES (?,?)",
+                     [(s, lid) for s in sigs])
+
+
+def merge_copies_by_id(plan, *, before_commit) -> dict:
+    """Fold copies of one listing into one row and delete the others, inside ONE write
+    transaction. `plan(conn, shared)` returns [{"keep": id, "record": merged record,
+    "remove": [ids]}]. `before_commit(entries)` gets, per group, every touched row as it is now
+    (full records) plus the survivor as it will be, and must have stored it (the undo file)
+    before it returns: nothing is changed until then. A group whose survivor would move onto a
+    key another row holds is left alone and counted."""
+    conn = connect()
+    with closing(conn):
+        shared = _Shared(conn)
+        with write_txn(conn):
+            groups = plan(conn, shared)
+
+            def _read(lid):
+                key, refs, doc = conn.execute(
+                    "SELECT dedupe_key, shared_refs, doc FROM listings WHERE id=?", (lid,)).fetchone()
+                return {"id": lid, "key": key, "record": shared.inflate(json.loads(doc), refs)}
+
+            entries, taken, collisions, seen_ids = [], set(), [], set()
+            for g in groups:
+                ids = [g["keep"], *g["remove"]]
+                if len(set(ids)) != len(ids) or seen_ids & set(ids):
+                    raise ValueError(f"merge_copies_by_id: a row is named twice ({ids})")
+                seen_ids |= set(ids)
+                after = json.loads(_ENC.encode(g["record"]))
+                new_key = _light_key(after)
+                holders = [r[0] for r in conn.execute(
+                    "SELECT id FROM listings WHERE dedupe_key=?", (new_key,)).fetchall()]
+                before = [_read(lid) for lid in ids]
+                moved = new_key != before[0]["key"]
+                if moved and (new_key in taken or set(holders) - set(ids)):
+                    collisions.append(g["keep"])
+                    continue
+                taken.add(new_key)
+                entries.append({"keep": before[0], "removed": before[1:], "after": after})
+            if entries:
+                before_commit(entries)
+                for e in entries:
+                    _write_row(conn, e["keep"]["id"], json.loads(_ENC.encode(e["after"])), shared)
+                    for r in e["removed"]:
+                        conn.execute("DELETE FROM listings WHERE id=?", (r["id"],))
+                        conn.execute("DELETE FROM sigs WHERE listing_id=?", (r["id"],))
+                _bump(conn)
+    return {"groups": len(entries), "removed": sum(len(e["removed"]) for e in entries),
+            "collisions": len(collisions), "collision_ids": collisions}
+
+
+def restore_merged_copies(entries: list, *, dry_run: bool = False) -> dict:
+    """Put back what merge_copies_by_id() changed, from its before_commit entries. Removed rows
+    always come back (once: a row already on the board exactly as it was is not added again),
+    under their old id unless a newer row has taken it. The survivor gets its old record only
+    while it is still exactly as the merge left it; changed since, it keeps what it has and is
+    counted."""
+    conn = connect()
+    with closing(conn):
+        shared = _Shared(conn)
+        with write_txn(conn):
+            survivors = changed = rows = already = renumbered = 0
+
+            def _record(lid):
+                got = conn.execute("SELECT shared_refs, doc FROM listings WHERE id=?",
+                                   (lid,)).fetchone()
+                return shared.inflate(json.loads(got[1]), got[0]) if got else None
+
+            #: one row on the board stands for at most one removed row (copies can be identical)
+            claimed = {e["keep"]["id"] for e in entries}
+
+            def _present(r):
+                """The id of an unclaimed row that IS this removed row: exactly as it was
+                under its key, or put back earlier under its id and patched since."""
+                for (i,) in conn.execute("SELECT id FROM listings WHERE dedupe_key=?",
+                                         (r["key"],)).fetchall():
+                    if i not in claimed and _record(i) == r["record"]:
+                        return i
+                now = None if r["id"] in claimed else _record(r["id"])
+                if now is not None and all(now.get(f) == r["record"].get(f)
+                                           for f in ("source", "source_url", "first_seen")):
+                    return r["id"]
+                return None
+
+            for e in entries:
+                lid = e["keep"]["id"]
+                now = _record(lid)
+                restore = now == e["after"]
+                survivors += restore
+                changed += not restore and now != e["keep"]["record"]
+                for r in e["removed"]:
+                    found = _present(r)
+                    if found is not None:
+                        claimed.add(found)
+                        already += 1
+                        continue
+                    used = _record(r["id"]) is not None
+                    renumbered += used
+                    rows += 1
+                    if dry_run:
+                        continue
+                    rec = json.loads(_ENC.encode(r["record"]))
+                    if used:
+                        claimed.add(_insert(conn, rec, shared))
+                        continue
+                    sigs = _row_sig_hashes(rec)
+                    conn.execute("INSERT INTO listings(id,dedupe_key,state,county,source,parcel_id,"
+                                 "shared_refs,doc,updated_at) VALUES (?,?,?,?,?,?,?,?,?)",
+                                 (r["id"], *_row_values(rec, shared)))
+                    conn.executemany("INSERT OR IGNORE INTO sigs(sig,listing_id) VALUES (?,?)",
+                                     [(s, r["id"]) for s in sigs])
+                    claimed.add(r["id"])
+                if restore and not dry_run:
+                    _write_row(conn, lid, json.loads(_ENC.encode(e["keep"]["record"])), shared)
+            if (rows or survivors) and not dry_run:
+                _bump(conn)
+    return {"survivors_restored": survivors, "survivors_changed_since": changed,
+            "rows_put_back": rows, "rows_already_there": already, "new_ids": renumbered}
+
+
 def _row_values(rec: dict, shared: _Shared) -> tuple:
     """Columns for one record. Computes identity BEFORE moving shared keys out of raw."""
     key = _light_key(rec)

@@ -138,24 +138,18 @@ def _to_listing(row: dict, county: str, matches: list[str]) -> Listing | None:
     if not url:
         return None
 
-    # Determine listing type from matched keywords (best signal)
+    # Determine listing type from matched keywords (best signal). These are active for-sale
+    # listings: their text can say a bank or a trustee is selling, but it cannot establish a
+    # tax sale or a filed lis pendens. "Tax sale"/"tax deed" on a listing tells how the seller
+    # got the property, and "estate sale"/"heir"/"probate" is no court filing, so both are
+    # DISTRESSED; the words stay in raw['distressed']['matched_keywords'].
     matches_str = " ".join(matches)
     if "reo" in matches_str or "bank" in matches_str or "lender" in matches_str:
         ltype = ListingType.REO
-    elif "tax" in matches_str:
-        ltype = ListingType.TAX_SALE
     elif "trustee" in matches_str or "foreclos" in matches_str:
         ltype = ListingType.FORECLOSURE_SALE
-    elif "estate" in matches_str or "heir" in matches_str or "probate" in matches_str:
-        ltype = ListingType.LIS_PENDENS  # treat probate as pre-sale signal
     else:
-        # As-is / cash only / motivated seller — distressed but not yet at
-        # foreclosure stage. Tagged as DISTRESSED (post-MLS pre-foreclosure)
-        # rather than UNKNOWN so the dashboard shows a meaningful type.
-        # ListingType.UNKNOWN was rendering as "unknown" in the UI which
-        # confused users — these are real distressed listings, just not
-        # in formal foreclosure proceedings yet.
-        ltype = ListingType.DISTRESSED if hasattr(ListingType, "DISTRESSED") else ListingType.LIS_PENDENS
+        ltype = ListingType.DISTRESSED
 
     style = (row.get("style") or "").lower()
     kind = PropertyKind.UNKNOWN
