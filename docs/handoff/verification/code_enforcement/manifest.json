@@ -8,12 +8,12 @@
   "unconfirmed": 71,
   "wall": 0
  },
- "generated_at": "2026-12-31T03:35:19Z",
+ "generated_at": "2026-12-31T03:45:52Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-31T03:35:17Z",
+  "at": "2026-12-31T03:45:50Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 2000,
@@ -23,17 +23,25 @@
    "errors": {},
    "requests": {
     "gis.buncombecounty.org": 4,
+    "gis.charlottenc.gov": 6,
     "gis.lincolncountync.gov": 6,
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
-    "laurenscountygis.org": 4
+    "laurenscountygis.org": 25,
+    "portal-nc.tylertech.cloud": 5
    }
   },
-  "result": {},
-  "seconds": 84,
+  "result": {
+   "checked": 3,
+   "unconfirmed": 3
+  },
+  "seconds": 119,
   "selection": {
    "applies": 12250,
-   "not_due_retry": 2070,
+   "band_3": 2,
+   "band_5": 1,
+   "due_retry": 3,
+   "not_due_retry": 2067,
    "not_due_ttl": 10180
   },
   "source": null,
@@ -45,17 +53,17 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 5242037,
+   "bytes": 5242168,
    "file": "000.json",
    "rows": 4574,
-   "sha256": "7146833df36d0023d1f9e24e74676bdc88a5adfe8186d51cd11849376dbe4042"
+   "sha256": "492d1209c1015529c28daa67c6ba2abcf4ff6375f3c7ea112f44efd74f027c38"
   },
   {
    "bucket": 1,
-   "bytes": 5389653,
+   "bytes": 5389784,
    "file": "001.json",
    "rows": 4713,
-   "sha256": "aa4af52692e7ba139938725b929a222d12def0f23948874f301f961afb109eca"
+   "sha256": "3085392a9822248201e6d68b8e458521b0011e8530dfb6f99fd8f747b79d85f7"
   },
   {
    "bucket": 2,
@@ -66,10 +74,10 @@
   },
   {
    "bucket": 3,
-   "bytes": 5545443,
+   "bytes": 5545574,
    "file": "003.json",
    "rows": 4788,
-   "sha256": "df5989c0e0126f677f8688d05a729c73bd571e0dc588dd194154b07e0183a5ef"
+   "sha256": "3b3ea7e1f7ac549c9ef7703336bc2f895de1c1a42d81414b78ff7f6644771e51"
   }
  ],
  "signal": "code_enforcement",
