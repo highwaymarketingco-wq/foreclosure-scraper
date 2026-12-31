@@ -52,3 +52,19 @@ def test_last_sale_holding_the_building_alone():
 
 def test_the_write_call_matches_the_board_writer():
     inspect.signature(F.patch_rows_by_id).bind({}, {}, docs_dir=Path("docs"))
+
+
+def test_no_offer_on_a_county_figure_that_is_itself_contradicted():
+    for extra in ({"arv_flags": ["floor_raise_large_anchor_disputed"]},
+                  {"arv_flags": ["county_values_disagree", "floor_rejected_extreme"], "as_is_value": 900000.0}):
+        calc = _calc(**extra)
+        assert F.offer_block({"calc": calc}) is not None
+        G.gate_calc_dict(calc)
+        assert not set(F.FIELDS) & set(calc)
+
+
+def test_one_weak_sign_alone_does_not_doubt_the_county_figure():
+    for extra in ({"arv_flags": ["county_values_disagree"], "as_is_value": 900000.0},
+                  {"arv_flags": ["floor_rejected_extreme"], "as_is_value": 900000.0},
+                  {"arv_flags": ["county_values_disagree", "floor_rejected_extreme"]}):
+        assert F.offer_block({"calc": _calc(**extra)}) is None

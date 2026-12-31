@@ -333,17 +333,29 @@ ARV_DERIVED_MONEY_FIELDS = (
 ARV_VERDICT_FIELDS = ("deal_status", "deal_message", "haircut_needed")
 
 #: The as-is offer band and the margin read off it. None on a row with no ARV (absent or
-#: withheld): there the board stands behind no value (2026-12-30: Spartanburg rows showed offers
-#: up to $1.75M with equity withheld). Where only the comp ARV is contradicted the offers and
-#: verdict stay: they rest on the county figure (the 2026-11-10 rule).
+#: withheld), or whose county figure (what the offers are built on) is itself contradicted:
+#: there is no trusted value behind them (2026-12-30: offers up to $1.75M with equity withheld).
+#: Where only the comp ARV is contradicted they stay (the 2026-11-10 rule).
 OFFER_FIELDS = ("offer_low", "offer_target", "offer_max", "est_resale_as_is", "est_gross_margin")
 
 
 OFFER_NOTE = "No offer figures or deal verdict: the value they would rest on is withheld."
 
 
-def offers_untrusted(level: str, arv_expected) -> bool:
-    return level == _TRUST_WITHHELD or not arv_expected
+def county_figure_doubtful(flags, as_is_value, arv_expected) -> bool:
+    """The county value the offers rest on is contradicted: flagged so (AS_IS_FLAGS_CONTRADICTED),
+    or the county's own records disagree AND the comps put the parcel under a third of it, past
+    the point where the engine refused to raise the ARV to it (floor_rejected_extreme)."""
+    flags = set(flags or ())
+    if flags & AS_IS_FLAGS_CONTRADICTED:
+        return True
+    return bool({"county_values_disagree", "floor_rejected_extreme"} <= flags
+                and as_is_value and arv_expected and as_is_value > 3 * arv_expected)
+
+
+def offers_untrusted(level: str, arv_expected, flags=(), as_is_value=None) -> bool:
+    return (level == _TRUST_WITHHELD or not arv_expected
+            or county_figure_doubtful(flags, as_is_value, arv_expected))
 
 # CONSIDERED AND DELIBERATELY NOT GATED. Keep this list exhaustive: the reason
 # `raw['equity']` went ungated for so long is that it was never written down as
@@ -843,7 +855,7 @@ def apply_arv_trust_gate(c: "_calc.Calc", opening_bid=None) -> str:
             _append_note(c, _gate_note(level, flags))
 
     # ---- offers: no figure without a trusted value --------------------------
-    if offers_untrusted(level, getattr(c, "arv_expected", None)):
+    if offers_untrusted(level, getattr(c, "arv_expected", None), flags, getattr(c, "as_is_value", None)):
         if _null_fields(c, OFFER_FIELDS + ARV_VERDICT_FIELDS):
             _append_note(c, OFFER_NOTE)
 
@@ -943,7 +955,7 @@ def gate_calc_dict(calc: dict) -> str:
         if _pop_fields(calc, ARV_DERIVED_MONEY_FIELDS):
             _append_note_dict(calc, _gate_note(level, set(flags or ())))
 
-    if offers_untrusted(level, calc.get("arv_expected")):
+    if offers_untrusted(level, calc.get("arv_expected"), flags, calc.get("as_is_value")):
         if _pop_fields(calc, OFFER_FIELDS + ARV_VERDICT_FIELDS):
             _append_note_dict(calc, OFFER_NOTE)
 

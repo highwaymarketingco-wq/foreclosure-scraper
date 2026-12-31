@@ -3,8 +3,9 @@
 Dry run by default.
 
   offers     calc.offer_low/target/max, est_resale_as_is, est_gross_margin and the deal verdict are
-             removed where the row has no ARV (absent or withheld). A contradicted comp ARV alone
-             keeps them (the 2026-11-10 rule).
+             removed where the row has no ARV (absent or withheld) or the county figure behind them is
+             contradicted (grading.county_figure_doubtful). A contradicted comp ARV alone keeps them
+             (the 2026-11-10 rule).
   last-sale  Spartanburg raw.last_sale (basis assessor_value) holding the building figure alone,
              with a land figure also held: replaced by the county's land-plus-building value when
              the county cache states it, else the amount is dropped (basis date_only).
@@ -39,7 +40,7 @@ def offer_block(raw: dict) -> dict | None:
     if not isinstance(calc, dict) or not any(calc.get(f) is not None for f in FIELDS):
         return None
     level = G.arv_trust(sorted(calc.get("arv_flags") or []), calc.get("arv_expected"), calc.get("arv_withheld"))
-    if not G.offers_untrusted(level, calc.get("arv_expected")):
+    if not G.offers_untrusted(level, calc.get("arv_expected"), calc.get("arv_flags"), calc.get("as_is_value")):
         return None
     out = {k: v for k, v in calc.items() if k not in FIELDS}
     out["notes"] = [*(out.get("notes") or []), G.OFFER_NOTE]
