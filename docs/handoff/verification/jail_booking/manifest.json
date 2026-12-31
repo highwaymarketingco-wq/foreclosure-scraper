@@ -8,12 +8,12 @@
   "unconfirmed": 442,
   "wall": 0
  },
- "generated_at": "2026-12-31T02:35:45Z",
+ "generated_at": "2026-12-31T02:46:55Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-31T02:35:45Z",
+  "at": "2026-12-31T02:46:55Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
@@ -22,54 +22,33 @@
   "requests": {
    "errors": {},
    "requests": {
+    "chesterfieldsc.wthgis.com": 8,
     "gis.buncombecounty.org": 4,
-    "gis.gastoncountync.gov": 6,
-    "gis.lincolncountync.gov": 9,
+    "gis.lincolncountync.gov": 6,
     "gis.rutherfordcountync.gov": 4,
-    "gisweb.hendersoncountync.gov": 7,
-    "laurenscountygis.org": 15,
-    "meckgis.mecklenburgcountync.gov": 20,
-    "portal-nc.tylertech.cloud": 12,
+    "gisweb.hendersoncountync.gov": 3,
+    "laurenscountygis.org": 4,
+    "portal-nc.tylertech.cloud": 38,
     "roster:": 1,
-    "roster:anderson-so-sc.zuercherportal.com": 1,
-    "roster:cc.southernsoftware.com": 1,
-    "roster:cumberlandsheriffnc.gov": 1,
-    "roster:forsythsheriffnc.policetocitizen.com": 1,
-    "roster:guilfordcountysheriff.policetocitizen.com": 1,
-    "roster:jail.richlandcountysc.gov": 1,
-    "roster:laurens-911-sc.zuercherportal.com": 1,
-    "roster:lexingtonsheriffsc.policetocitizen.com": 1,
-    "roster:mecksheriffweb.mecklenburgcountync.gov": 1,
-    "roster:mugshots.spartanburgsheriff.org": 1,
-    "roster:p2c.lincolnsheriff.org": 1,
-    "roster:pasquotank-911-nc.zuercherportal.com": 2,
+    "roster:buncombecountyso.policetocitizen.com": 1,
+    "roster:cc.southernsoftware.com": 2,
     "roster:pickens-so-sc.zuercherportal.com": 1,
-    "roster:tepsweb.cityofgastonia.com": 1,
-    "roster:union-so-sc.zuercherportal.com": 1,
-    "roster:wakeso.policetocitizen.com": 1,
     "roster:www.fcso.org": 1,
-    "roster:www.stanlysheriff.us": 1,
-    "services.nconemap.gov": 297,
-    "services6.arcgis.com": 26
+    "roster:www.gcsheriff.org": 1
    }
   },
   "result": {
-   "checked": 47,
-   "confirmed": 9,
-   "unconfirmed": 38
+   "checked": 11,
+   "unconfirmed": 11
   },
-  "seconds": 1217,
+  "seconds": 132,
   "selection": {
    "applies": 639,
-   "band_2": 17,
-   "band_3": 6,
-   "band_4": 4,
-   "band_5": 20,
-   "due_new": 17,
-   "due_retry": 25,
-   "due_ttl": 5,
-   "not_due_retry": 313,
-   "not_due_ttl": 279
+   "band_3": 3,
+   "band_5": 8,
+   "due_retry": 11,
+   "not_due_retry": 340,
+   "not_due_ttl": 288
   },
   "source": null,
   "tier": null
@@ -80,10 +59,10 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 2696768,
+   "bytes": 2696880,
    "file": "000.json",
    "rows": 1676,
-   "sha256": "f4538a8440d39dae5ff7a3479a1338b3d47d0760fc98617222c6ff58ec14aed9"
+   "sha256": "133427fe35e5ca35a47e669d5e6154e54e4fe959dcfe4177f6802528e13d3bda"
   }
  ],
  "signal": "jail_booking",
