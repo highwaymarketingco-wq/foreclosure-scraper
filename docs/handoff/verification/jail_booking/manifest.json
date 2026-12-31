@@ -8,12 +8,12 @@
   "unconfirmed": 442,
   "wall": 0
  },
- "generated_at": "2026-12-31T08:45:06Z",
+ "generated_at": "2026-12-31T10:19:01Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-31T08:45:05Z",
+  "at": "2026-12-31T10:19:01Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
@@ -22,28 +22,25 @@
   "requests": {
    "errors": {},
    "requests": {
-    "devsvcs.gastonianc.gov": 113,
+    "devsvcs.gastonianc.gov": 30,
     "gis.buncombecounty.org": 4,
-    "gis.charlottenc.gov": 20,
-    "gis.gastoncountync.gov": 7,
     "gis.lincolncountync.gov": 6,
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
     "laurenscountygis.org": 4,
-    "portal-nc.tylertech.cloud": 44,
-    "roster:oconee-so-sc.zuercherportal.com": 1
+    "roster:mecksheriffweb.mecklenburgcountync.gov": 1
    }
   },
   "result": {
-   "checked": 2,
-   "unconfirmed": 2
+   "checked": 1,
+   "unconfirmed": 1
   },
-  "seconds": 283,
+  "seconds": 139,
   "selection": {
    "applies": 639,
-   "band_5": 2,
-   "due_retry": 2,
-   "not_due_retry": 351,
+   "band_5": 1,
+   "due_retry": 1,
+   "not_due_retry": 352,
    "not_due_ttl": 286
   },
   "source": null,
@@ -55,10 +52,10 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 2698968,
+   "bytes": 2699060,
    "file": "000.json",
    "rows": 1676,
-   "sha256": "be450bdc67a7572b4f1bfcfeb87efb030f058445d0edf3ae0e449fa0efe8f9dc"
+   "sha256": "097eeef39be819694614c65991cca5eca4975683425bfb8571e4402422e2280f"
   }
  ],
  "signal": "jail_booking",

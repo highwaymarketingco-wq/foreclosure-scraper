@@ -61,6 +61,9 @@ async def resolve_sc_parcel_key(li) -> str | None:
     fields = _SC_KEY_FIELD.get(li.county)
     if layer is None or not fields or li.latitude is None or li.longitude is None:
         return None
+    from .enrichment_geocode import interpolated_point
+    if interpolated_point(getattr(li, "raw", None)):
+        return None
     params = {
         "geometry": f"{li.longitude},{li.latitude}", "geometryType": "esriGeometryPoint",
         "inSR": 4326, "spatialRel": "esriSpatialRelIntersects", "outFields": "*",

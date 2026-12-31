@@ -1799,7 +1799,9 @@ def _arv_sanity(li: Listing, out: "Calc", arv_conf: str, arv_flags: list[str],
     # and says otherwise, this is the line to revisit — not the centroid tags
     # below it, which stay flagged.
     _GEO_IMPRECISE_TAG = raw.get("geo_imprecise")
-    _GEO_REAL_ADDRESS_TAGS = ("census_geocode",)   # resolved to THIS address, not a shared point
+    # census_interpolated: the same geocoder, flagged so no parcel is read from the point
+    # (scripts/apply_census_geocode.py); for comps within miles it is this address.
+    _GEO_REAL_ADDRESS_TAGS = ("census_geocode", "census_interpolated")
     if (_GEO_IMPRECISE_TAG and _GEO_IMPRECISE_TAG not in _GEO_REAL_ADDRESS_TAGS
             and comps and any(isinstance(c, dict) and c.get("geo_anchored") for c in comps)):
         arv_flags.append("geo_imprecise_comps")
