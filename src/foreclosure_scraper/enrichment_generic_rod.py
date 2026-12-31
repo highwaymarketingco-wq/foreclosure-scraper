@@ -124,8 +124,8 @@ CHAIN_ONLY_CONFIG = {
 # (2 with a deed) are ON; Online Record System (Laurens 2/4, one lookup 200 s) and ACPASS
 # (Anderson 1/4) are OFF until the owner turns them on.
 SC_ROD_CONFIG = {
-    # GovOS (Kofile) PublicSearch (rod/publicsearch.py); Oconee's raw['rod'] stays on rod/kofile.py
-    ("SC", "Greenville"):    ("publicsearch", "FORECLOSURE_SC_PUBLICSEARCH_ROD", "1"),
+    # GovOS (Kofile) PublicSearch (rod/publicsearch.py); Oconee's raw['rod'] stays on rod/kofile.py.
+    # Greenville is OFF: its host answered HTTP 403 on 2026-12-31 (rod/sc_polite.RESTED_HOSTS).
     # 'Online Record System' (rod/sc_online_record_system.py). The first eight are also read by
     # enrichment_rod_name_index (raw['rod_name_index'], no chain); none of them had raw['rod'].
     ("SC", "Abbeville"):     ("sc_online_record_system", "FORECLOSURE_SC_ORS_ROD", "0"),
