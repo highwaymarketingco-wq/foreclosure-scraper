@@ -2,7 +2,7 @@
 """Two repairs found by the error-rate audit (R20/R51). Dry run by default.
 
   vacant  raw.vacant_lot stamped from a county land-use label, on a parcel whose county record
-          shows a building of $10,000 or more: the stamp is removed.
+          proves a building (has_building): the stamp is removed.
   deed    SC heir-estate rows whose sale_date is the roll's last deed, not a sale: sale_date is
           cleared and the date kept as raw.heir_estate.last_deed_date.
 
@@ -16,7 +16,7 @@ sys.path[:0] = [str(REPO / "src"), str(REPO / "scripts")]
 import error_rate_audit as A  # noqa: E402
 from foreclosure_scraper import board_db, parcel_cache  # noqa: E402
 from foreclosure_scraper.web_artifact import patch_rows_by_id  # noqa: E402
-from foreclosure_scraper.enrichment_vacant_landuse import BUILDING_MIN, _is_vacant_land_use  # noqa: E402
+from foreclosure_scraper.enrichment_vacant_landuse import _is_vacant_land_use, has_building  # noqa: E402
 from foreclosure_scraper.web_artifact import board_lock  # noqa: E402
 
 PLAN = REPO / "data" / "plans" / "vacant_and_deed_dates_2026-12-30.json"
@@ -29,14 +29,11 @@ def county_name(c):
     return re.sub(r"\s+county$", "", c or "", flags=re.I).strip()
 
 
-def built(records) -> bool:
-    """Every county record of the parcel shows a building."""
-    def num(v):
-        try:
-            return float(v or 0)
-        except (TypeError, ValueError):
-            return 0.0
-    return bool(records) and all(num(r.get("building")) >= BUILDING_MIN for r in records)
+def built(records, county: str = "", state: str = "") -> bool:
+    """Every county record of the parcel shows a building (enrichment_vacant_landuse.has_building)."""
+    return bool(records) and all(has_building(
+        {"bldg_value": r.get("building"), "year_built": r.get("year_built"), "living_sqft": r.get("living_sqft")},
+        county, state) for r in records)
 
 
 def vacant_patch(row: dict) -> dict:
@@ -73,7 +70,7 @@ def build_plan(conn, today: str) -> tuple[dict, collections.Counter]:
             c["vacant: no parcel"] += 1
         elif row["state"] == "NC":
             nc[county_name(row["county"])].append((lid, key, row))
-        elif built(A.cache_records("SC", row["county"], row["parcel_id"])):
+        elif built(A.cache_records("SC", row["county"], row["parcel_id"]), row["county"], "SC"):
             plan[lid] = {"key": key, **vacant_patch(row)}
             c[f"vacant SC {county_name(row['county'])}"] += 1
     for county, rs in sorted(nc.items()):
@@ -86,13 +83,14 @@ def build_plan(conn, today: str) -> tuple[dict, collections.Counter]:
                 if got is None:
                     c["onemap requests failed"] += 1
                 for a in got or []:
-                    found[str(a.get(field) or "").strip()].append({"building": a.get("improvval")})
+                    found[str(a.get(field) or "").strip()].append(
+                        {"building": a.get("improvval"), "year_built": a.get("structyear")})
             still = []
             for lid, key, row in missing:
                 hit = next((found[v] for v in A.W.pid_variants(row["parcel_id"]) if found.get(v)), None)
                 if not hit:
                     still.append((lid, key, row))
-                elif built(hit):
+                elif built(hit, county, "NC"):
                     plan[lid] = {"key": key, **vacant_patch(row)}
                     c[f"vacant NC {county}"] += 1
             missing = still
@@ -133,10 +131,53 @@ def unmoved(row: dict, old: dict) -> bool:
     return all((row["raw"].get(k)) == v for k, v in old.get("raw", {}).items())
 
 
+def restore_patch(row: dict, old: dict) -> dict | None:
+    """Put a removed vacant stamp back: only where it is still absent, and only the stamp (and the
+    land use this script wrote)."""
+    stamp = (old.get("raw") or {}).get("vacant_lot")
+    if not stamp or row["raw"].get("vacant_lot"):
+        return None
+    patch = {"raw": {"vacant_lot": stamp}}
+    if old.get("land_use") and row.get("land_use") == "Improved":
+        patch["land_use"] = old["land_use"]
+    return patch
+
+
+def restore(path: str, apply: bool) -> int:
+    plan = {int(k): v for k, v in json.loads(Path(path).read_text()).items()}
+    conn = board_db.connect_ro(board_db.db_path())
+    patches, undo, c = {}, [], collections.Counter()
+    ids = sorted(plan)
+    for k in range(0, len(ids), 900):
+        part = ids[k:k + 900]
+        for lid, key, row in _rows(conn, f"id IN ({','.join('?' * len(part))})", part):
+            if key != plan[lid]["key"]:
+                c["row moved"] += 1
+                continue
+            patch = restore_patch(row, plan[lid]["old"])
+            if not patch:
+                c["stamp still there (removal not applied)"] += 1
+                continue
+            patches[lid] = {**patch, "_expect_key": key}
+            undo.append({"id": lid, "key": key,
+                         "old": {**({"land_use": row.get("land_use")} if "land_use" in patch else {}),
+                                 "raw": {"vacant_lot": None}}})
+    print(f"to restore: {len(patches):,}  {dict(c)}")
+    if not apply:
+        print("DRY RUN: nothing written.")
+        return 0
+    UNDO_DIR.mkdir(parents=True, exist_ok=True)
+    out = UNDO_DIR / f"restore_vacant_{time.strftime('%Y%m%dT%H%M%S')}.jsonl"
+    out.write_text("".join(json.dumps(u, default=str) + "\n" for u in undo))
+    print(f"undo file: {out}\nAPPLIED: {write(patches):,} rows.")
+    return 0
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--apply", action="store_true")
     ap.add_argument("--undo", default="")
+    ap.add_argument("--restore", default="", help="plan of removals to put back (dry run unless --apply)")
     ap.add_argument("--plan", default=str(PLAN))
     ap.add_argument("--ids-out", default="")
     ap.add_argument("--cache-dir", default="", help="parcel cache directory (default: data/parcel_cache)")
@@ -144,6 +185,8 @@ def main(argv=None) -> int:
     args = ap.parse_args(argv)
     if args.cache_dir:
         parcel_cache.CACHE_DIR = A.CACHE = Path(args.cache_dir)
+    if args.restore:
+        return restore(args.restore, args.apply)
     if args.undo:
         patches = {}
         for line in Path(args.undo).read_text().splitlines():
