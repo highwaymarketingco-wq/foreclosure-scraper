@@ -8,12 +8,12 @@
   "unconfirmed": 263,
   "wall": 0
  },
- "generated_at": "2026-12-31T11:06:57Z",
+ "generated_at": "2026-12-31T11:15:44Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-31T11:06:26Z",
+  "at": "2026-12-31T11:15:41Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 2000,
@@ -28,21 +28,15 @@
     "gis.lincolncountync.gov": 6,
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
-    "laurenscountygis.org": 4,
-    "portal-nc.tylertech.cloud": 17
+    "laurenscountygis.org": 4
    }
   },
-  "result": {
-   "checked": 19,
-   "confirmed": 19
-  },
-  "seconds": 84,
+  "result": {},
+  "seconds": 69,
   "selection": {
    "applies": 51709,
-   "band_4": 19,
-   "due_ttl": 19,
    "not_due_retry": 268,
-   "not_due_ttl": 51422
+   "not_due_ttl": 51441
   },
   "source": null,
   "tier": null
