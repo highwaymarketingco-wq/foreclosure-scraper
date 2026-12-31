@@ -84,3 +84,20 @@ def test_flood_reads_the_parcel_only_when_the_record_is_the_rows_own():
     assert not hf.own_parcel(attrs, "SMITH JOHN", "900 PINE RD", {})
     assert not hf.own_parcel(None, "Jane Doe", "12 OAK ST", {})
     assert not hf.own_parcel(attrs, "Jane Doe", None, {"resolved_from_name": {"matched_owner": "x"}})
+
+
+def test_sc_layer_is_asked_by_number_and_returns_owner_for_checking():
+    import fetch_parcel_points as f
+    asked, got = [], []
+
+    class Src:
+        def query(self, url, data):
+            asked.append(data["where"])
+            ring = [[-80.0, 34.0], [-80.0, 34.001], [-79.999, 34.001], [-80.0, 34.0]]
+            return {"features": [{"attributes": {"PINtext": "43701010016", "Owner1": "DOE", "Owner2": "JANE"},
+                                  "geometry": {"rings": [ring]}}]}
+
+    f.run_sc_by_id(Src(), "Horry", {"43701010016": "437-01-01-0016"}, "u", ["PINtext", "PIN"],
+                   lambda st, co, n, ans, source: got.append(ans), {"owner": ["Owner1", "Owner2"]})
+    assert "PIN IN" not in asked[0].replace("PINtext IN", "")      # numeric id never quoted
+    assert got[0]["attrs"]["ownname"] == "DOE JANE"
