@@ -8,12 +8,12 @@
   "unconfirmed": 224,
   "wall": 0
  },
- "generated_at": "2026-12-31T08:17:14Z",
+ "generated_at": "2026-12-31T08:33:25Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-31T08:17:14Z",
+  "at": "2026-12-31T08:33:25Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
@@ -22,23 +22,30 @@
   "requests": {
    "errors": {},
    "requests": {
-    "devsvcs.gastonianc.gov": 203,
+    "devsvcs.gastonianc.gov": 272,
     "gis.buncombecounty.org": 4,
-    "gis.lincolncountync.gov": 7,
+    "gis.gastoncountync.gov": 18,
+    "gis.lincolncountync.gov": 6,
     "gis.rutherfordcountync.gov": 4,
-    "gisweb.hendersoncountync.gov": 3,
-    "laurenscountygis.org": 4,
-    "portal-nc.tylertech.cloud": 41,
-    "roster:www.johnstonnc.com": 1,
-    "services1.arcgis.com": 3
+    "gisweb.hendersoncountync.gov": 8,
+    "laurenscountygis.org": 14,
+    "meckgis.mecklenburgcountync.gov": 3,
+    "portal-nc.tylertech.cloud": 31,
+    "roster:apps.pittcountync.gov": 1,
+    "www.courtlistener.com": 2
    }
   },
-  "result": {},
-  "seconds": 453,
+  "result": {
+   "checked": 1,
+   "confirmed": 1
+  },
+  "seconds": 592,
   "selection": {
    "applies": 468,
+   "band_4": 1,
+   "due_ttl": 1,
    "not_due_retry": 162,
-   "not_due_ttl": 306
+   "not_due_ttl": 305
   },
   "source": null,
   "tier": null
@@ -49,10 +56,10 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 801505,
+   "bytes": 801618,
    "file": "000.json",
    "rows": 616,
-   "sha256": "31606136d7c9c75e87d05acc71757349838c7efca30ebffbd48ce9746b079b03"
+   "sha256": "f15a749a86b91f1c30c85b8873c0c496a2e6d94e2ce051dc9a57ea72f06df20a"
   }
  ],
  "signal": "bankruptcy_stay",
