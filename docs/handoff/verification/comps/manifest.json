@@ -8,12 +8,12 @@
   "unconfirmed": 53771,
   "wall": 0
  },
- "generated_at": "2026-12-31T18:45:57Z",
+ "generated_at": "2026-12-31T18:58:30Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-31T18:45:37Z",
+  "at": "2026-12-31T18:58:11Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 2000,
@@ -22,25 +22,54 @@
   "requests": {
    "errors": {},
    "requests": {
-    "devsvcs.gastonianc.gov": 9,
     "gis.buncombecounty.org": 4,
+    "gis.gastoncountync.gov": 6,
     "gis.lincolncountync.gov": 6,
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
-    "laurenscountygis.org": 4
+    "laurenscountygis.org": 4,
+    "roster:": 1,
+    "roster:anderson-so-sc.zuercherportal.com": 1,
+    "roster:apps.pittcountync.gov": 1,
+    "roster:bookings.darlingtonsheriff.org": 1,
+    "roster:buncombecountyso.policetocitizen.com": 1,
+    "roster:cc.southernsoftware.com": 4,
+    "roster:cherokee-so-sc.zuercherportal.com": 1,
+    "roster:cumberlandsheriffnc.gov": 1,
+    "roster:forsythsheriffnc.policetocitizen.com": 1,
+    "roster:guilfordcountysheriff.policetocitizen.com": 1,
+    "roster:inmatesinjail.yorkcountygov.com": 1,
+    "roster:jail.richlandcountysc.gov": 1,
+    "roster:lexingtonsheriffsc.policetocitizen.com": 1,
+    "roster:mecksheriffweb.mecklenburgcountync.gov": 1,
+    "roster:p2c.clevelandcounty.com": 1,
+    "roster:p2c.lincolnsheriff.org": 1,
+    "roster:p2c.nhcgov.com": 1,
+    "roster:pasquotank-911-nc.zuercherportal.com": 1,
+    "roster:pickens-so-sc.zuercherportal.com": 1,
+    "roster:rowancountync.policetocitizen.com": 1,
+    "roster:tepsweb.cityofgastonia.com": 1,
+    "roster:wakeso.policetocitizen.com": 1,
+    "roster:www.horrycountysc.gov": 1,
+    "roster:www.stanlysheriff.us": 1,
+    "roster:www2.co.davidson.nc.us": 1,
+    "roster:www2.dconc.gov": 1
    }
   },
   "result": {
-   "checked": 6,
+   "checked": 30,
    "confirmed": 5,
-   "unconfirmed": 1
+   "unconfirmed": 25
   },
-  "seconds": 79,
+  "seconds": 277,
   "selection": {
    "applies": 155398,
    "band_2": 7,
+   "band_3": 1,
+   "band_5": 23,
    "due_new": 7,
-   "not_due_retry": 56517,
+   "due_retry": 24,
+   "not_due_retry": 56493,
    "not_due_ttl": 98874,
    "same_property_queued": 1
   },
@@ -56,7 +85,7 @@
    "bytes": 4447695,
    "file": "000.json",
    "rows": 2292,
-   "sha256": "04bd3e8bdf1207e05e9047067ad249c5e4c8a6170acc5827f8d96f8c0977afd9"
+   "sha256": "b51fdebc98a1250c302496899a62b2b2608e65cdffb407011bdbf206dad84cf6"
   },
   {
    "bucket": 1,
@@ -81,10 +110,10 @@
   },
   {
    "bucket": 4,
-   "bytes": 4637807,
+   "bytes": 4637912,
    "file": "004.json",
    "rows": 2404,
-   "sha256": "aacae7d71fcce1ad2515ce88ca9ea795dd023bc22f12e799d6b992741676c19c"
+   "sha256": "21d96f4a43c96a35ff5d61a24ffc465f6f8ef0dc6c4ea6d8b26b52c969493db9"
   },
   {
    "bucket": 5,
@@ -95,10 +124,10 @@
   },
   {
    "bucket": 6,
-   "bytes": 4452628,
+   "bytes": 4452878,
    "file": "006.json",
    "rows": 2313,
-   "sha256": "ce09ee946776ce195169a5f7a21634639644d220614385c5d6dbc48bef7ea109"
+   "sha256": "2e4c924de15d6125d5c5ed467f67053de7b824b6d60b9abd27c172bfeac3adf5"
   },
   {
    "bucket": 7,
@@ -144,17 +173,17 @@
   },
   {
    "bucket": 13,
-   "bytes": 4632684,
+   "bytes": 4632787,
    "file": "013.json",
    "rows": 2407,
-   "sha256": "b6fdb2828862829510e379062629180662f3f89c893f90af0a864cc1eddd4e6c"
+   "sha256": "2e6fa147ff8daa81aac37dff28021f229dc0fa7417eca6a0245249337662cd78"
   },
   {
    "bucket": 14,
-   "bytes": 4630081,
+   "bytes": 4630192,
    "file": "014.json",
    "rows": 2400,
-   "sha256": "d8e889823286eea8350431250dde9655b569beed43172f2ad76b7424bf87fb06"
+   "sha256": "2962457fa7fa57bc98c8cd6bd3ef04b89529b20f0f1feca4ccd571c5d7d5b48d"
   },
   {
    "bucket": 15,
@@ -186,10 +215,10 @@
   },
   {
    "bucket": 19,
-   "bytes": 4524141,
+   "bytes": 4524283,
    "file": "019.json",
    "rows": 2345,
-   "sha256": "1c2a23f832070f0335db2ebc214f072b64cb077041a110a72cada3cff2ec7770"
+   "sha256": "ddadd3d7ea0ea39bf9f1d838daa369ce13692037b211fb6c02ed7f3532d606b6"
   },
   {
    "bucket": 20,
@@ -235,24 +264,24 @@
   },
   {
    "bucket": 26,
-   "bytes": 4388226,
+   "bytes": 4388368,
    "file": "026.json",
    "rows": 2260,
-   "sha256": "173f5519f42e54cf8b5f14559cf2eb47f862fc3121801a4a710960fc17a7f590"
+   "sha256": "521f1f6a4cc1ec869aa0941a195476c0b0e85f10f62cedfa6f212e8d1f4e49a0"
   },
   {
    "bucket": 27,
-   "bytes": 4595620,
+   "bytes": 4595876,
    "file": "027.json",
    "rows": 2374,
-   "sha256": "62e9ee89789f08aae62c7ba27c2f7bf1d407ac8514bc6553b2f2b882c2bff625"
+   "sha256": "7f9f287ff4854646384b9436ab7ebde5a4e83ee5e12f0e87c28a0106a2df43d1"
   },
   {
    "bucket": 28,
    "bytes": 4645535,
    "file": "028.json",
    "rows": 2408,
-   "sha256": "4d8e4b2481948f148aad812bc96f9ad21529aa3cb183489f3403606c6146f7b7"
+   "sha256": "b03aabad93f857de9d5d215b17b4ff944c1d847be8c6141046088280ca50f4be"
   },
   {
    "bucket": 29,
@@ -291,17 +320,17 @@
   },
   {
    "bucket": 34,
-   "bytes": 4689077,
+   "bytes": 4689219,
    "file": "034.json",
    "rows": 2426,
-   "sha256": "76748d32995aafecdf229cbbee9783ca9963a2e0b6439ffb3f308c04c84281a5"
+   "sha256": "32ea8b0118db26559f1ef6dd67d1eb66e5b51f8c67f5cd252fe55a4f5e9d8ddd"
   },
   {
    "bucket": 35,
-   "bytes": 4480683,
+   "bytes": 4480825,
    "file": "035.json",
    "rows": 2315,
-   "sha256": "0acbdd4f283ea9e4c6d18bb1a2e1b54e12c868f8e91d41ed2c207196b321ac85"
+   "sha256": "a005d5810a0fb4398f9a38789020e14714ed8040569ccb5f317dae12379736c1"
   },
   {
    "bucket": 36,
@@ -326,10 +355,10 @@
   },
   {
    "bucket": 39,
-   "bytes": 4523077,
+   "bytes": 4523219,
    "file": "039.json",
    "rows": 2335,
-   "sha256": "748a04ba0e290d1ac817f525cb81e12d6b69210522fc374aa458027eb55ce3ab"
+   "sha256": "8f3237562ffd39bdac7bf5d38b400e443473567e4459ecea823cd3333ca8d145"
   },
   {
    "bucket": 40,
@@ -340,17 +369,17 @@
   },
   {
    "bucket": 41,
-   "bytes": 4457954,
+   "bytes": 4458066,
    "file": "041.json",
    "rows": 2309,
-   "sha256": "704eb0b810af6003fdef8083ff77e466eb61eab9f2db9dc61f850087f7e701b7"
+   "sha256": "dbab8e0558b4ec17c49e00fcd6a33568efa7d8b55ac8ebe03efb701d2af32800"
   },
   {
    "bucket": 42,
-   "bytes": 4617057,
+   "bytes": 4617199,
    "file": "042.json",
    "rows": 2390,
-   "sha256": "a073c7fb0f592f538fb010811eecbcae626b76a436696d3cf4af63ef5a08b759"
+   "sha256": "baf799f2ade4c9336396c95c3bee6ed3760dcfe08033aad479f2ca783af13270"
   },
   {
    "bucket": 43,
@@ -389,10 +418,10 @@
   },
   {
    "bucket": 48,
-   "bytes": 4627370,
+   "bytes": 4627480,
    "file": "048.json",
    "rows": 2393,
-   "sha256": "de6fd412aa33ef67e19349922e1f4bcca332bc5a1ac7b12534e2b51b455715f0"
+   "sha256": "b3a55c9b30d108477bc3cdc6d6e3e1f434cda9f71628475ea32cc9905baaf3dd"
   },
   {
    "bucket": 49,
@@ -417,10 +446,10 @@
   },
   {
    "bucket": 52,
-   "bytes": 4599483,
+   "bytes": 4599698,
    "file": "052.json",
    "rows": 2374,
-   "sha256": "c147406910a6472aebc73cb94d950c540715d63b9452eec331534e9cbf51e611"
+   "sha256": "297017453aa10216b61ff34dcfd7a7542ef6e368de0f0ad093dafd558776641f"
   },
   {
    "bucket": 53,
@@ -431,17 +460,17 @@
   },
   {
    "bucket": 54,
-   "bytes": 4477957,
+   "bytes": 4478068,
    "file": "054.json",
    "rows": 2306,
-   "sha256": "7dcdcceeebeafa920ecab3ba591f39961570e5e6932a887fa80769e5a5dc9abb"
+   "sha256": "187c2106a2d0b4fb1e2a42c470e3716f84d63d56a484a5cd7a0e7241c8960976"
   },
   {
    "bucket": 55,
-   "bytes": 4536861,
+   "bytes": 4537003,
    "file": "055.json",
    "rows": 2347,
-   "sha256": "68f0731e05841e1304c88ef6ba933c34c1e220a54305f75199528c94328b09cc"
+   "sha256": "0ff395332673086cb4d11541750a3d3a946ac1c61d6a36f4742318136fe84f3e"
   },
   {
    "bucket": 56,
@@ -459,17 +488,17 @@
   },
   {
    "bucket": 58,
-   "bytes": 4468023,
+   "bytes": 4468276,
    "file": "058.json",
    "rows": 2309,
-   "sha256": "d2420aed9415dc46c051f77ba7c259bd7c5962eedf3d45411a5063301779117f"
+   "sha256": "38296522964c9a1698c002998b5da14b56ea4dcbc6bd84b278a8f4b6cf5dcaef"
   },
   {
    "bucket": 59,
    "bytes": 4499143,
    "file": "059.json",
    "rows": 2334,
-   "sha256": "13660d5eea70b47f9affe72a5dae3273deb31a4af8d8a7519e8e45c4bfc4d393"
+   "sha256": "c89ecf307360438c3f599f510e1e5a1fbf8526013bf60d89fd56bd98bc02655a"
   },
   {
    "bucket": 60,
@@ -480,24 +509,24 @@
   },
   {
    "bucket": 61,
-   "bytes": 4770835,
+   "bytes": 4770977,
    "file": "061.json",
    "rows": 2478,
-   "sha256": "395e41ba8d1addb3e6ab33bc36e7ed07e4a804182b88bb8a8124a9cccbe819e4"
+   "sha256": "3a6e5a444199c1f435135c658e78a80c4074662a0c74bf3836e88548a22f4efe"
   },
   {
    "bucket": 62,
-   "bytes": 4736592,
+   "bytes": 4736703,
    "file": "062.json",
    "rows": 2444,
-   "sha256": "67d71adee7e743e194cfc365d78eebe1ff740ec96be754a0744d722bdb84b8a1"
+   "sha256": "4652b8a8b8afd3501e27b9e57523cb446e0a553c87717373548cf117d50a0ff2"
   },
   {
    "bucket": 63,
-   "bytes": 4680979,
+   "bytes": 4681121,
    "file": "063.json",
    "rows": 2415,
-   "sha256": "0a2a0c97afc751f3d21868d8a26467b19f39c175a6aed0b0a9bb7ae1be9d9444"
+   "sha256": "bee569030708b77a74e5c014038ad8eef188be33d63b468762f63c2652c334e5"
   }
  ],
  "signal": "comps",
