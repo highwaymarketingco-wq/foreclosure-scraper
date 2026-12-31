@@ -8,12 +8,12 @@
   "unconfirmed": 442,
   "wall": 0
  },
- "generated_at": "2026-12-31T09:36:13Z",
+ "generated_at": "2026-12-31T09:48:36Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-31T09:36:12Z",
+  "at": "2026-12-31T09:48:36Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
@@ -22,22 +22,31 @@
   "requests": {
    "errors": {},
    "requests": {
+    "devsvcs.gastonianc.gov": 64,
     "gis.buncombecounty.org": 4,
-    "gis.gastoncountync.gov": 6,
+    "gis.gastoncountync.gov": 7,
     "gis.lincolncountync.gov": 6,
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
-    "laurenscountygis.org": 4,
-    "services.nconemap.gov": 307,
-    "services6.arcgis.com": 26
+    "laurenscountygis.org": 5,
+    "portal-nc.tylertech.cloud": 62,
+    "roster:buncombecountyso.policetocitizen.com": 1,
+    "roster:inmatesinjail.yorkcountygov.com": 1,
+    "roster:www2.co.davidson.nc.us": 1
    }
   },
-  "result": {},
-  "seconds": 2500,
+  "result": {
+   "checked": 3,
+   "confirmed": 3
+  },
+  "seconds": 174,
   "selection": {
    "applies": 639,
+   "band_1": 1,
+   "band_4": 2,
+   "due_ttl": 3,
    "not_due_retry": 353,
-   "not_due_ttl": 286
+   "not_due_ttl": 283
   },
   "source": null,
   "tier": null
@@ -48,10 +57,10 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 2698968,
+   "bytes": 2698948,
    "file": "000.json",
    "rows": 1676,
-   "sha256": "be450bdc67a7572b4f1bfcfeb87efb030f058445d0edf3ae0e449fa0efe8f9dc"
+   "sha256": "ca447535395e6216cc0a351d754a880264183a0a873861974c8a98bed7c1aff8"
   }
  ],
  "signal": "jail_booking",
