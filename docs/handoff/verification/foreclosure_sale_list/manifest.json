@@ -4,56 +4,42 @@
   "confirmed": 576,
   "refuted": 0,
   "rows": 743,
-  "stale": 36,
-  "unconfirmed": 131,
+  "stale": 37,
+  "unconfirmed": 130,
   "wall": 0
  },
- "generated_at": "2026-12-31T00:44:32Z",
+ "generated_at": "2026-12-31T02:55:51Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-31T00:44:32Z",
+  "at": "2026-12-31T02:55:51Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
   "per_verifier_rows": null,
   "recheck_only": false,
   "requests": {
-   "errors": {
-    "gisweb.hendersoncountync.gov": 1
-   },
+   "errors": {},
    "requests": {
-    "gis.berkeleycountysc.gov": 214,
-    "gis.buncombecounty.org": 3,
+    "gis.buncombecounty.org": 4,
     "gis.lincolncountync.gov": 6,
     "gis.rutherfordcountync.gov": 4,
-    "gis.sumter-sc.com": 13,
-    "gisweb.hendersoncountync.gov": 25,
-    "laurenscountygis.org": 4,
-    "maps.lex-co.com": 16,
-    "saludacountysc.net": 5,
-    "services.nconemap.gov": 128,
-    "services1.arcgis.com": 47,
-    "services5.arcgis.com": 17,
-    "services6.arcgis.com": 17,
-    "services8.arcgis.com": 34,
-    "services9.arcgis.com": 33,
-    "www.greenwoodsc.gov": 109,
-    "www.horrycountysc.gov": 4
+    "gisweb.hendersoncountync.gov": 3,
+    "laurenscountygis.org": 10
    }
   },
   "result": {
    "checked": 4,
    "unconfirmed": 4
   },
-  "seconds": 2010,
+  "seconds": 76,
   "selection": {
    "applies": 738,
    "band_2": 5,
    "due_new": 5,
-   "not_due_retry": 241,
-   "not_due_ttl": 492,
+   "not_due_retry": 240,
+   "not_due_ttl": 493,
    "same_property_queued": 1
   },
   "source": null,
@@ -65,10 +51,10 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 1001881,
+   "bytes": 1012950,
    "file": "000.json",
    "rows": 743,
-   "sha256": "686ab2c0a3df88111984d1f0546c2cb9efd486eb4d750e1b5f0e4e4de73f96c3"
+   "sha256": "f08eeffb113e6db1b4af4655594be2b6ff22b84e6794a7117cde54fc40c95781"
   }
  ],
  "signal": "foreclosure_sale_list",

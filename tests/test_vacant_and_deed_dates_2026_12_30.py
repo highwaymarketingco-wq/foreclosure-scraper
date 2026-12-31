@@ -96,3 +96,8 @@ def test_restore_puts_back_only_a_stamp_that_was_removed():
     p = F.restore_patch({"raw": {}, "land_use": "Improved"}, old)
     assert p == {"raw": {"vacant_lot": {"a": 1}}, "land_use": "Vacant"}
     assert F.restore_patch({"raw": {"vacant_lot": {"a": 1}}, "land_use": "Vacant"}, old) is None
+
+
+def test_the_write_call_matches_the_board_writers_signature():
+    import inspect
+    inspect.signature(F.patch_rows_by_id).bind({}, {}, docs_dir=Path("docs"))

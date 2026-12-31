@@ -15,7 +15,7 @@ REPO = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(REPO / "src"), str(REPO / "scripts")]
 import error_rate_audit as A  # noqa: E402
 from foreclosure_scraper import board_db, parcel_cache  # noqa: E402
-from foreclosure_scraper.board_db import patch_rows_by_id  # noqa: E402
+from foreclosure_scraper.web_artifact import patch_rows_by_id  # noqa: E402
 from foreclosure_scraper.enrichment_vacant_landuse import _is_vacant_land_use, has_building  # noqa: E402
 from foreclosure_scraper.web_artifact import board_lock  # noqa: E402
 

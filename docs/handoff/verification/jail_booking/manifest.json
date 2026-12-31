@@ -1,68 +1,54 @@
 {
  "buckets": 1,
  "counts": {
-  "confirmed": 874,
+  "confirmed": 879,
   "refuted": 29,
-  "rows": 1659,
+  "rows": 1676,
   "stale": 324,
-  "unconfirmed": 430,
+  "unconfirmed": 442,
   "wall": 0
  },
- "generated_at": "2026-12-31T00:44:36Z",
+ "generated_at": "2026-12-31T02:55:59Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-31T00:44:36Z",
+  "at": "2026-12-31T02:55:59Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
   "per_verifier_rows": null,
   "recheck_only": false,
   "requests": {
-   "errors": {
-    "gisweb.hendersoncountync.gov": 1
-   },
+   "errors": {},
    "requests": {
-    "gis.berkeleycountysc.gov": 214,
-    "gis.buncombecounty.org": 3,
+    "gis.buncombecounty.org": 4,
     "gis.lincolncountync.gov": 6,
     "gis.rutherfordcountync.gov": 4,
-    "gis.sumter-sc.com": 13,
-    "gisweb.hendersoncountync.gov": 25,
-    "laurenscountygis.org": 4,
-    "maps.lex-co.com": 16,
-    "saludacountysc.net": 5,
-    "services.nconemap.gov": 128,
-    "services1.arcgis.com": 47,
-    "services5.arcgis.com": 17,
-    "services6.arcgis.com": 17,
-    "services8.arcgis.com": 34,
-    "services9.arcgis.com": 33,
-    "www.greenwoodsc.gov": 109,
-    "www.horrycountysc.gov": 4
+    "gisweb.hendersoncountync.gov": 3,
+    "laurenscountygis.org": 10
    }
   },
   "result": {},
-  "seconds": 2010,
+  "seconds": 76,
   "selection": {
-   "applies": 632,
-   "not_due_retry": 341,
-   "not_due_ttl": 291
+   "applies": 639,
+   "not_due_retry": 351,
+   "not_due_ttl": 288
   },
   "source": null,
   "tier": null
  },
- "rows": 1659,
+ "rows": 1676,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 2674475,
+   "bytes": 2696880,
    "file": "000.json",
-   "rows": 1659,
-   "sha256": "176e03199e524d4a95007e3ec38e0a29e511e767f94076bb27ddfb43ce0de3c5"
+   "rows": 1676,
+   "sha256": "133427fe35e5ca35a47e669d5e6154e54e4fe959dcfe4177f6802528e13d3bda"
   }
  ],
  "signal": "jail_booking",
