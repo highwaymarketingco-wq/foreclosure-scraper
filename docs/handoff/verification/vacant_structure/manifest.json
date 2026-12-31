@@ -8,12 +8,12 @@
   "unconfirmed": 19,
   "wall": 0
  },
- "generated_at": "2026-12-31T07:36:03Z",
+ "generated_at": "2026-12-31T07:53:54Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-31T07:36:03Z",
+  "at": "2026-12-31T07:53:54Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
@@ -21,23 +21,27 @@
   "recheck_only": false,
   "requests": {
    "errors": {
-    "gisccapps.charlestoncounty.org": 11
+    "gisccapps.charlestoncounty.org": 12,
+    "roster:legacyweb.randolphcountync.gov": 1
    },
    "requests": {
-    "devsvcs.gastonianc.gov": 9,
+    "devsvcs.gastonianc.gov": 282,
     "gis.buncombecounty.org": 4,
-    "gis.charlottenc.gov": 2,
     "gis.gastoncountync.gov": 20,
-    "gis.lincolncountync.gov": 16,
+    "gis.lincolncountync.gov": 10,
     "gis.rutherfordcountync.gov": 4,
-    "gisccapps.charlestoncounty.org": 11,
-    "gisweb.hendersoncountync.gov": 3,
-    "laurenscountygis.org": 10,
-    "portal-nc.tylertech.cloud": 20
+    "gisccapps.charlestoncounty.org": 12,
+    "gisweb.hendersoncountync.gov": 5,
+    "laurenscountygis.org": 4,
+    "portal-nc.tylertech.cloud": 19,
+    "roster:legacyweb.randolphcountync.gov": 1,
+    "roster:p2c.clevelandcounty.com": 1,
+    "roster:pasquotank-911-nc.zuercherportal.com": 1,
+    "roster:wakeso.policetocitizen.com": 1
    }
   },
   "result": {},
-  "seconds": 87,
+  "seconds": 611,
   "selection": {
    "applies": 2132,
    "not_due_retry": 29,
