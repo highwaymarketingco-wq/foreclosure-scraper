@@ -101,3 +101,11 @@ def test_restore_puts_back_only_a_stamp_that_was_removed():
 def test_the_write_call_matches_the_board_writers_signature():
     import inspect
     inspect.signature(F.patch_rows_by_id).bind({}, {}, docs_dir=Path("docs"))
+
+
+def test_the_rows_own_county_figures_count_when_the_cache_has_no_building_value(tmp_path, monkeypatch):
+    _cache(tmp_path, monkeypatch, "Example", [("1001", "Vacant"), ("1002", "Improved")])
+    li = _li()
+    li.raw["value_split"] = {"building_value": 90_000}
+    assert "vacant_lot" not in _enrich(monkeypatch, {"land_use": "Vacant"}, li).raw
+    assert V.has_building({"living_sqft": 1200})

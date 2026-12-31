@@ -194,13 +194,22 @@ def _num(v) -> float:
 
 def has_building(rec: dict | None, county: str = "", state: str | None = "") -> bool:
     rec = rec or {}
+    if _num(rec.get("living_sqft")) >= 400:   # the county measures a dwelling
+        return True
     name = str(county or "").lower().replace(" county", "").strip()
     value = max(_num(rec.get("bldg_value")), _num(rec.get("improvement_value")))
     value -= SITE_VALUE.get(((state or "").upper(), name), 0)
     if value >= BUILDING_MIN:
         return True
-    dwelling = _num(rec.get("living_sqft")) >= 400 or _num(rec.get("year_built")) > 1700
-    return value >= DWELLING_MIN and dwelling
+    return value >= DWELLING_MIN and _num(rec.get("year_built")) > 1700
+
+
+def row_building(li: Listing) -> dict:
+    """What the row itself already holds from the county about a building: some county layers
+    publish no building value, while the row carries the state layer's (raw.value_split)."""
+    split = (li.raw or {}).get("value_split") if isinstance(li.raw, dict) else None
+    measured = None if getattr(li, "living_sqft_estimated", False) else getattr(li, "living_sqft", None)
+    return {"bldg_value": (split or {}).get("building_value"), "living_sqft": measured}
 
 
 def _blanket_label(memo: dict, county: str, state: str | None) -> bool:
@@ -239,7 +248,8 @@ def enrich_vacant_landuse(listings: Iterable[Listing]) -> dict:
         rec = parcel_cache.lookup(county, pid, li.state)
         lu = (rec or {}).get("land_use")
         if lu and _is_vacant_land_use(str(lu)):
-            if has_building(rec, county, li.state) or _blanket_label(memo, county, li.state):
+            if (has_building(rec, county, li.state) or has_building(row_building(li), county, li.state)
+                    or _blanket_label(memo, county, li.state)):
                 continue  # the label is contradicted or worthless: no stamp, no land use
         # A county on _VALUE_ONLY_NO_LANDUSE (Sumter: no land_use field exists at all) skips
         # straight to the improvement_value fallback below instead of being dropped here --
