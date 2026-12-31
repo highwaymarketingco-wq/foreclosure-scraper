@@ -504,6 +504,22 @@ def restore_merged_copies(entries: list, *, dry_run: bool = False) -> dict:
                                    (lid,)).fetchone()
                 return shared.inflate(json.loads(got[1]), got[0]) if got else None
 
+            #: one row on the board stands for at most one removed row (copies can be identical)
+            claimed = {e["keep"]["id"] for e in entries}
+
+            def _present(r):
+                """The id of an unclaimed row that IS this removed row: exactly as it was
+                under its key, or put back earlier under its id and patched since."""
+                for (i,) in conn.execute("SELECT id FROM listings WHERE dedupe_key=?",
+                                         (r["key"],)).fetchall():
+                    if i not in claimed and _record(i) == r["record"]:
+                        return i
+                now = None if r["id"] in claimed else _record(r["id"])
+                if now is not None and all(now.get(f) == r["record"].get(f)
+                                           for f in ("source", "source_url", "first_seen")):
+                    return r["id"]
+                return None
+
             for e in entries:
                 lid = e["keep"]["id"]
                 now = _record(lid)
@@ -511,9 +527,9 @@ def restore_merged_copies(entries: list, *, dry_run: bool = False) -> dict:
                 survivors += restore
                 changed += not restore and now != e["keep"]["record"]
                 for r in e["removed"]:
-                    same_key = conn.execute("SELECT id FROM listings WHERE dedupe_key=?",
-                                            (r["key"],)).fetchall()
-                    if any(_record(i) == r["record"] for (i,) in same_key):
+                    found = _present(r)
+                    if found is not None:
+                        claimed.add(found)
                         already += 1
                         continue
                     used = _record(r["id"]) is not None
@@ -523,7 +539,7 @@ def restore_merged_copies(entries: list, *, dry_run: bool = False) -> dict:
                         continue
                     rec = json.loads(_ENC.encode(r["record"]))
                     if used:
-                        _insert(conn, rec, shared)
+                        claimed.add(_insert(conn, rec, shared))
                         continue
                     sigs = _row_sig_hashes(rec)
                     conn.execute("INSERT INTO listings(id,dedupe_key,state,county,source,parcel_id,"
@@ -531,6 +547,7 @@ def restore_merged_copies(entries: list, *, dry_run: bool = False) -> dict:
                                  (r["id"], *_row_values(rec, shared)))
                     conn.executemany("INSERT OR IGNORE INTO sigs(sig,listing_id) VALUES (?,?)",
                                      [(s, r["id"]) for s in sigs])
+                    claimed.add(r["id"])
                 if restore and not dry_run:
                     _write_row(conn, lid, json.loads(_ENC.encode(e["keep"]["record"])), shared)
             if (rows or survivors) and not dry_run:

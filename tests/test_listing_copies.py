@@ -94,10 +94,10 @@ def test_removed_rows_come_back_even_after_the_survivor_changed(board):
 
 
 @pytest.mark.parametrize("other", [dict(street="12 Elm St"), dict(county="Lincoln"),
-                                   dict(zip_code="28054"), dict(owner_name="SAMPLE TWO"),
+                                   dict(zip_code="28054"), dict(city="Elsewhere"), dict(owner_name="SAMPLE TWO"),
                                    dict(parcel_id="999999")])
 def test_rows_that_disagree_are_held(board, other):
-    one = dict(street="10 Elm St", owner_name="SAMPLE ONE", parcel_id="111111")
+    one = dict(street="10 Elm St", city="Testwood", owner_name="SAMPLE ONE", parcel_id="111111")
     board([li("2000-01-01", **one), li("2000-01-02", **{**one, **other})])
     got, _ = merge()
     assert got["groups"] == 0 and len(records()) == 2
@@ -126,3 +126,23 @@ def test_retype_takes_wording_rows_and_holds_rows_with_a_case(board):
 def test_listing_wording_never_makes_a_tax_sale_or_lis_pendens(words, kind):
     got = hd._to_listing({"property_url": URL}, "Gaston", words)
     assert got.listing_type.value == kind
+
+
+def test_identical_copies_all_come_back_and_a_second_undo_adds_none(board):
+    board([li(), li(), li()])
+    before = records()
+    _, saved = merge()
+    saved = json.loads(json.dumps(saved, default=str))
+    assert board_db.restore_merged_copies(saved)["rows_put_back"] == 2
+    assert records() == before
+    lid = max(before)
+    board_db.patch_rows_by_id({lid: {"_expect_key": "url:" + URL, "listing_type": "reo"}}, {})
+    assert board_db.restore_merged_copies(saved)["rows_put_back"] == 0 and len(records()) == 3
+
+
+def test_a_dropped_value_stays_dropped():
+    kept = {"raw": {"tax_owed_removed": "x", "a": 1}, "last_seen": "2000-01-02"}
+    old = {"raw": {"tax_owed": {"balance": 1}}, "sale_date": "1999-01-01",
+           "auction_status": "sold", "last_seen": "2000-01-01"}
+    _, out = mc.merge([(1, {**kept, "parcel_id": "1"}), (2, old)])
+    assert "tax_owed" not in out["raw"] and not out.get("sale_date") and not out.get("auction_status")

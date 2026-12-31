@@ -367,7 +367,8 @@ def _link_matches(prior: list[Listing], fresh_by_id: dict) -> dict:
     out: dict = {}
     for fsid, rows in claims.items():
         sides = rows + [fresh_by_id[fsid]]
-        if _facts_conflict(sides) or not all(_same_place(a, b) for a in sides for b in sides):
+        if (_facts_conflict(sides) or not all(_same_place(a, b) for a in sides for b in sides)
+                or any(_house_numbers_differ(a, b) for a in sides for b in sides)):
             continue
         out.update({id(r): fsid for r in rows})
     return out

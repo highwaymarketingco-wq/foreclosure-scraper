@@ -35,6 +35,7 @@
    ],
    "why": [
     "county",
+    "city",
     "zip_code"
    ]
   },
