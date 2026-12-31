@@ -58,6 +58,19 @@ def test_rows_with_different_parcel_numbers_get_nothing():
     assert matched(patches) == [] and len(new_rows) == 1
 
 
+def test_rows_naming_another_case_city_or_owner_get_nothing():
+    for field, old, new in (("case_number", "A-1", "C-3"), ("city", "Alpha", "Gamma"),
+                            ("owner_name", "Ann", "Bob")):
+        patches, new_rows, _, _ = run([li(**{field: old})], [li("9 New St", **{field: new})])
+        assert matched(patches) == [] and len(new_rows) == 1, field
+
+
+def test_a_direct_link_match_also_needs_the_same_place():
+    patches, new_rows, _, _ = run([li(county="Testwood", zip_code=None)],
+                                  [li(county="Otherwood", zip_code=None)])
+    assert matched(patches) == [] and len(new_rows) == 1
+
+
 def test_a_record_matched_by_address_is_not_also_given_by_link():
     here, bare = li("1 Sample Ln", url=URL + "-old"), li()
     patches, new_rows, _, _ = run([here, bare], [li("1 Sample Ln")])

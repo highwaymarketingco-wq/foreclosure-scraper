@@ -76,6 +76,7 @@ from __future__ import annotations
 import asyncio
 import fcntl
 import os
+import re
 import sys
 import time
 from datetime import date
@@ -294,8 +295,8 @@ def _direct_match(li: Listing, fresh_by_id: dict) -> tuple:
     """(identity, fresh record or None) by the row's own address, link or key."""
     sid = _sid(li)
     fr = fresh_by_id.get(sid)
-    if fr is not None and sid[1] == "addr" and not _same_place(li, fr):
-        fr = None  # same street text in another zip or county: a different property
+    if fr is not None and sid[1] in ("addr", "url") and not _same_place(li, fr):
+        fr = None  # same street text or link in another zip or county: a different property
     if fr is None and sid[1] != "key":
         # the fresh side fell back to its own key (a shared identity): match on that
         sid = (li.source, "key", li.dedupe_key())
@@ -310,15 +311,24 @@ def _zip_or_county_agrees(a: Listing, b: Listing) -> bool:
     return _same_place(a, b) and bool((za and zb) or (ca and cb))
 
 
+def _facts_conflict(rows: list[Listing]) -> bool:
+    """True when two of these records name different parcels, cases, cities or owners."""
+    for field in ("parcel_id", "case_number", "city", "owner_name"):
+        seen = {re.sub(r"[^A-Z0-9]", "", str(getattr(r, field, "") or "").upper()) for r in rows}
+        if len(seen - {""}) > 1:
+            return True
+    return False
+
+
 def _link_matches(prior: list[Listing], fresh_by_id: dict) -> dict:
     """{id(prior row): fresh identity} for rows that can only be found by their link.
 
     A board row can lose a placeholder address ("99999 Tipton Ln") that the next pull still
     carries, and then matches nothing by address: the same listing was added again every day.
     The link is used only for a row with no street, against one fresh record that no row matched
-    by address, in the same zip or county. Where the rows claiming a record are in different
-    places or carry different parcel numbers, none of them gets it (some sources give several
-    listings one index-page link)."""
+    by address, in the same zip or county. Where the record and the rows claiming it are in
+    different places or name different parcels, cases, cities or owners, none of them gets it
+    (some sources give several listings one index-page link)."""
     by_url: dict = {}
     for fsid, fr in fresh_by_id.items():
         url = (fr.source_url or "").strip()
@@ -339,8 +349,7 @@ def _link_matches(prior: list[Listing], fresh_by_id: dict) -> dict:
     out: dict = {}
     for fsid, rows in claims.items():
         sides = rows + [fresh_by_id[fsid]]
-        parcels = {p for p in ((r.parcel_id or "").strip() for r in sides) if p}
-        if len(parcels) > 1 or not all(_same_place(a, b) for a in sides for b in sides):
+        if _facts_conflict(sides) or not all(_same_place(a, b) for a in sides for b in sides):
             continue
         out.update({id(r): fsid for r in rows})
     return out
