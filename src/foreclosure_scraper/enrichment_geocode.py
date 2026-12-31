@@ -92,6 +92,12 @@ def imprecise_point_flag(raw) -> bool:
     return isinstance(gbn, dict) and bool(gbn.get("approx"))
 
 
+def interpolated_point(raw) -> bool:
+    """The point was interpolated along a street from the address (scripts/apply_census_geocode.py,
+    median 57 m off the parcel): nothing about a parcel or a building is read at it."""
+    return isinstance(raw, dict) and raw.get("geo_imprecise") == "census_interpolated"
+
+
 async def _census_geocode(c, address: str) -> Optional[tuple[float, float]]:
     """Tier 1: US Census Geocoder. Free, fast, no key."""
     try:

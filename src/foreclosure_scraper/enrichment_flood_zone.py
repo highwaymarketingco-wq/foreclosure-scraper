@@ -153,8 +153,11 @@ def flood_zone_from_flood(fl: dict) -> Optional[dict]:
         risk, desc = "unknown", "Area of undetermined flood hazard"
     else:
         risk, desc = "unknown", sub or zone
-    return {"in_sfha": in_sfha, "zone": zone, "zone_description": desc, "flood_risk": risk,
-            "source": "flood"}
+    out = {"in_sfha": in_sfha, "zone": zone, "zone_description": desc, "flood_risk": risk,
+           "source": "flood"}
+    if fl.get("point_basis"):
+        out["point_basis"] = fl["point_basis"]
+    return out
 
 
 
@@ -165,10 +168,12 @@ async def enrich_flood_zones(listings: list) -> dict:
         in_sfha, zone, zone_description, flood_risk
     }
     """
+    from .enrichment_geocode import interpolated_point
     # Idempotent skip: only query listings that don't already have flood_zone
     targets = [
         li for li in listings
         if li.latitude and li.longitude
+        and not interpolated_point(li.raw)
         and not (isinstance(li.raw, dict) and li.raw.get("flood_zone"))
     ]
     if not targets:

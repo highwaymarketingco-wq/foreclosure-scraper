@@ -24,6 +24,7 @@ from typing import Any
 import structlog
 
 from .http_client import client
+from .enrichment_geocode import interpolated_point
 from .models import Listing
 from .sensitive_fields import drop_sensitive
 
@@ -107,6 +108,8 @@ async def enrich_nc_onemap(listing: Listing) -> Listing:
         raw = listing.raw if isinstance(listing.raw, dict) else {}
         lat = raw.get("latitude")
         lon = raw.get("longitude")
+    if interpolated_point(listing.raw):
+        lat = lon = None
 
     if lat and lon:
         try:

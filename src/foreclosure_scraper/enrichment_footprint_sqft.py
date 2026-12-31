@@ -106,7 +106,8 @@ def enrich_footprint_sqft(listings: list[Listing]) -> dict:
         if ring:
             hit = fp.largest_in_polygon(li.state, li.county, ring)
         if not hit:
-            if li.longitude and li.latitude:
+            from .enrichment_geocode import interpolated_point
+            if li.longitude and li.latitude and not interpolated_point(li.raw):
                 pt = (li.longitude, li.latitude)
             elif ring:
                 pt = (sum(p[0] for p in ring) / len(ring), sum(p[1] for p in ring) / len(ring))
