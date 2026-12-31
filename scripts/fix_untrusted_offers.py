@@ -15,7 +15,7 @@ each batch under the exclusive board lock and works the patch out from the row a
 writes an undo file with the old and new blocks; --undo FILE [--apply] puts the old ones back on
 rows still holding the new ones.
 """
-import argparse, collections, contextlib, json, sys, time
+import argparse, collections, contextlib, json, sqlite3, sys, time
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
@@ -29,6 +29,7 @@ from foreclosure_scraper.web_artifact import board_lock, patch_rows_by_id  # noq
 UNDO_DIR = REPO / "data" / "undo"
 FIELDS = G.OFFER_FIELDS + G.ARV_VERDICT_FIELDS
 BATCH = 5000
+MIN_CACHE_ROWS = 50_000     # an empty or half-built cache would drop every last-sale amount
 
 
 def _num(v):
@@ -107,6 +108,18 @@ QUERY = ("SELECT id, dedupe_key, state, county, doc, shared_refs FROM listings W
          + " OR json_extract(doc,'$.raw.last_sale.basis')='assessor_value'")
 
 
+def cache_rows() -> int:
+    path = parcel_cache._db_path("Spartanburg", "SC")  # noqa: SLF001
+    try:
+        con = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
+        try:
+            return con.execute("select count(*) from parcels where market_value > 0").fetchone()[0]
+        finally:
+            con.close()
+    except sqlite3.Error:
+        return 0
+
+
 def scan(conn, total_of=county_total, ids=None):
     shared = board_db._Shared(conn)  # noqa: SLF001
     q, args = QUERY, ()
@@ -139,8 +152,11 @@ def apply_batches(ids: list, undo) -> collections.Counter:
     for k in range(0, len(ids), BATCH):
         with _locked():
             conn = board_db.connect_ro(board_db.db_path())
-            patches = {}
-            for lid, key, _row, new, old in scan(conn, ids=ids[k:k + BATCH]):
+            patches, part = {}, ids[k:k + BATCH]
+            here = conn.execute(f"SELECT count(*) FROM listings WHERE id IN ({','.join('?' * len(part))})",
+                                part).fetchone()[0]
+            tally["not_found"] += len(part) - here
+            for lid, key, _row, new, old in scan(conn, ids=part):
                 undo.write(json.dumps({"id": lid, "key": key, "old": old, "new": new}, default=str) + "\n")
                 patches[lid] = {"raw": new, "_expect_key": key}
             conn.close()
@@ -176,7 +192,7 @@ def restore(path: str, apply: bool) -> int:
     print(dict(tally))
     if not apply:
         print("DRY RUN: nothing written.")
-    return 1 if tally["stale"] or tally["not_found"] else 0
+    return 1 if tally["stale"] or tally["not_found"] or tally["left: changed since"] else 0
 
 
 def main(argv=None) -> int:
@@ -190,7 +206,7 @@ def main(argv=None) -> int:
         parcel_cache.CACHE_DIR = Path(a.cache_dir)
     if a.undo:
         return restore(a.undo, a.apply)
-    if not parcel_cache._db_path("Spartanburg", "SC").exists():  # noqa: SLF001
+    if cache_rows() < MIN_CACHE_ROWS:
         print(f"REFUSED: no Spartanburg parcel cache in {parcel_cache.CACHE_DIR}; pass --cache-dir.")
         return 2
     conn = board_db.connect_ro(board_db.db_path())
