@@ -37,7 +37,7 @@ board_mem_gate parcelcache || {
   job_event_end skipped_memory "" "$BOARD_MEM_REASON"; exit 0
 }
 
-job_run "${PARCELCACHE_TIMEOUT:-7200}" "$PY" scripts/refresh_parcel_cache.py
+job_run "${PARCELCACHE_TIMEOUT:-14400}" "$PY" scripts/refresh_parcel_cache.py
 RC=$JOB_RUN_RC
 echo "==> parcel-cache refresh done $(date)  rc=$RC  size=$(du -sh data/parcel_cache 2>/dev/null | cut -f1)"
 if [ "$RC" -ne 0 ]; then

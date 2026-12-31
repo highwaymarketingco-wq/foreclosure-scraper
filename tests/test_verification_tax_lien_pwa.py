@@ -8,6 +8,7 @@ from foreclosure_scraper.verification import registry
 from foreclosure_scraper.verification.fetch import ReplayFetcher, form_key
 from foreclosure_scraper.verification.verifiers import tax_lien_pwa as V
 from foreclosure_scraper.verification.verifiers import tax_lien_pwa_cumberland as C
+from foreclosure_scraper.verification.verifiers import tax_lien_pwa_mecklenburg as M
 
 TODAY = date(2026, 10, 9)
 FORM_PAGE = """<html><form>
@@ -54,10 +55,13 @@ def test_registered_with_the_shared_tax_lien_contract():
     assert v.signal == "tax_lien" and v.governs and not v.wall
 
 
-def test_applies_to_the_two_counties():
+def test_applies_to_randolph_and_mecklenburg_rows_go_to_their_own_module():
     assert V.applies(_row())
-    assert V.applies(_row(county="Mecklenburg", source="counties_nc.mecklenburg_tax_foreclosure",
-                          raw={"mecklenburg_tax_foreclosure": {}}))
+    meck = _row(county="Mecklenburg", source="counties_nc.mecklenburg_tax_foreclosure",
+                raw={"mecklenburg_tax_foreclosure": {}})
+    assert M.applies(meck) and not V.applies(meck) and not M.applies(_row())
+    assert [v.name for v in registry.discover() if v.signal == "tax_lien" and v.applies(meck)] \
+        == ["tax_lien_pwa_mecklenburg"]
     assert not V.applies(_row(county="Wake"))
     assert not V.applies(_row(state="SC"))
     assert not V.applies(_row(listing_type="lis_pendens", raw={}))

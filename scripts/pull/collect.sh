@@ -37,5 +37,7 @@ if [ -s "$B/rows.dirs" ]; then
     case $d in "STEALTH "*) printf %s "${d#STEALTH }" > "$B/stealth_applied";; *) date -u +%FT%TZ > "$d/applied";; esac
   done < "$B/rows.dirs"
 fi
+# dated copy of each raw tax roll (rule 39), picked up by backup_local_state.sh
+.venv/bin/python scripts/snapshot_tax_rolls.py --apply > "$B/snapshot_last.log" 2>&1 || echo "roll snapshot failed (retried next round)"
 # Also with nothing new to append: a refresh or an enrichment left over from an earlier round.
 BOARD_DB=$PWD/board.db .venv/bin/python scripts/pull/post.py --apply || echo "post step failed (retried next round)"

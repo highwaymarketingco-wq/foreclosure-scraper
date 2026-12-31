@@ -30,6 +30,18 @@ SELECTORS CONFIRMED LIVE 2026-11-28 (form #EntitySearchForm, POST to same URL):
 Still UNVERIFIED (no live search was executed to inspect real output): the reCAPTCHA
 site-key extraction/token-injection flow, and _parse_results()'s row structure. Confirm both
 against a real post-search page before relying on this scraper's output.
+
+VERIFIED BROKEN 2026-12-19 (task t_b3984ce5) -- do NOT run as-is:
+ 1. solve_recaptcha_v2(page_url, site_key) has the args swapped; real signature is (site_key, page_url).
+    2Captcha returns ERROR_WRONG_GOOGLEKEY, so the CAPTCHA is never solved.
+ 2. _parse_results maps cells to (name, status, type); the live table is (name, incorporation date,
+    entity type, status, incorporated state), so status/type are read from the wrong columns.
+ 3. Letter sweeps return 12K+ rows per letter paginated 60/page, with no dissolved-only filter, and
+    rows carry no county/address, so they cannot become property leads.
+WHAT WORKS (live-proven): plain HTTP, no browser. GET the page, solve sitekey
+6Leb4xEUAAAAABb-cJNQHgSXe100c1ch58rsqKJh via 2Captcha (~45-65s, ~$0.003), POST multipart form
+(EntityName, EntitySearchTypeEnumId, ButtonType=Search, g-recaptcha-response). One token served
+8+ consecutive searches in one session. Per-entity lookups of board owner names returned correct status.
 """
 from __future__ import annotations
 
@@ -158,8 +170,8 @@ class ScSosBusinessDissolutionScraper(BaseScraper):
                         if site_key:
                             log.info("sc_sos.solving_captcha", site_key=site_key[:20])
                             
-                            # Solve with 2Captcha
-                            token = await solve_recaptcha_v2(page_url, site_key)
+                            # Solve with 2Captcha (args: site_key, page_url)
+                            token = await solve_recaptcha_v2(site_key, page_url)
                             
                             if token:
                                 log.info("sc_sos.captcha_solved")
@@ -220,11 +232,12 @@ class ScSosBusinessDissolutionScraper(BaseScraper):
         # Look for table rows
         for row in soup.find_all("tr"):
             cells = row.find_all("td")
-            if len(cells) >= 3:  # Assuming at least: name, status, type
+            if len(cells) >= 4:  # name, incorp date, entity type, status, [state]
                 try:
                     business_name = cells[0].get_text(strip=True)
-                    status = cells[1].get_text(strip=True) if len(cells) > 1 else ""
+                    # Live table columns: name, incorporation date, entity type, status, state
                     entity_type = cells[2].get_text(strip=True) if len(cells) > 2 else ""
+                    status = cells[3].get_text(strip=True) if len(cells) > 3 else ""
                     
                     # Only include dissolved/withdrawn entities
                     if any(word in status.lower() for word in ["dissolv", "withdraw", "cancel", "revok"]):

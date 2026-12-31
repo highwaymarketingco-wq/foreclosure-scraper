@@ -501,7 +501,7 @@ const _LEAN_RAW = {
   zillow: ["photo"],
   gis: ["owner"],
   lrcpwa: ["absentee", "mail_state"],
-  tax_owed: ["balance"],
+  tax_owed: ["balance", "balance_basis", "may_include_not_late"],
   upset_bid: ["in_window", "days_remaining", "deadline_iso"],
   // APPENDED LAST, on purpose: this is a NEW entry, and the key order of this
   // object is the key order of every record in the slim file, so a new key goes
@@ -1645,6 +1645,9 @@ function ownerPhoneBlock(op) {
   if (_PG_XREF_SRC.indexOf(src) >= 0 && op.identity_check !== "corroborated") {
     return "sc_xref_identity_" + (op.identity_check || "unchecked");
   }
+  if (src === "ncsbe_voter" && op.identity_check !== "corroborated" && op.match !== "name+address") {
+    return "sc_xref_identity_" + (op.identity_check || "unchecked");
+  }
   return null;
 }
 
@@ -1707,7 +1710,7 @@ const NAME_ONLY_SIGNALS = ["incarceration", "bankruptcy"];
 const SIGNAL_CATEGORY = {
   foreclosure_sale: "FINANCIAL", lis_pendens: "FINANCIAL", tax_sale: "FINANCIAL",
   tax_lien: "FINANCIAL", court_sale: "FINANCIAL", upset_bid: "FINANCIAL",
-  lien_claim: "FINANCIAL", judgment_lien: "FINANCIAL",
+  lien_claim: "FINANCIAL", judgment_lien: "FINANCIAL", state_lien: "FINANCIAL",
   recorded_debt: "FINANCIAL", str_permit_lapsed: "FINANCIAL", deferral_rollback: "FINANCIAL",
   sheriff_sale: "SALES", auction: "SALES", reo: "SALES", mls_withdrawn_expired: "SALES",
   stale_on_market: "SALES", price_cut: "SALES", partition: "SALES",
@@ -6133,13 +6136,27 @@ function renderDetail(l, detailState) {
   }
 
   // Court
+  // "defendant" also carries the taxpayer or owner a list printed; it is a defendant only
+  // when the record carries a court case number (NC 26SP000001-100, SC 2026-CP-04-00001).
+  const hasCourtCase = (x) => /\d{2}\s*-?\s*(CVD|CVS|CVM|CV|CP|SP|M|E)\s*-?\s*\d{2}/i.test(String(x.case_number || ""));
   const raw = l.raw || {};
   const fmtUsd = (n) => "$" + Math.round(n).toLocaleString();
   const court = [
+    ["Check first", [
+      raw.tax_data_unverified ? "tax figure not verified" : null,
+      raw.owner_name_unverified ? "owner name not verified" : null,
+      raw.tax_record_type === "P" ? "this tax bill is personal property, not the land" : null,
+      raw.address_basis ? "address: " + raw.address_basis : null,
+      raw.tax_old_bill && raw.tax_old_bill.later_years_paid ? "only an old bill is open; later years are paid" : null,
+    ].filter(Boolean).join("; ")],
     ["Case Number", l.case_number],
     ["Plaintiff", l.plaintiff],
-    ["Defendant", l.defendant],
+    [hasCourtCase(l) ? "Defendant" : "Name on the source record", l.defendant],
     ["Trustee", l.trustee],
+    ["Tax sale", raw.distress_stack && raw.distress_stack.sc_sold
+      ? raw.distress_stack.sc_sold.label
+        + (raw.distress_stack.sc_sold.sale_date ? " (sale " + raw.distress_stack.sc_sold.sale_date + ")" : "")
+      : null],
     ["Judgment", l.judgment_amount ? fmtUsd(l.judgment_amount) : null],
     ["Balance due", raw.court_balance_due
       ? `${fmtUsd(raw.court_balance_due)}${raw.court_balance_due_as_of ? " (as of " + raw.court_balance_due_as_of + ")" : ""}`

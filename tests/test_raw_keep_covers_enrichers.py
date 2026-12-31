@@ -144,6 +144,13 @@ _SCRAPER_DIR = _Path(__file__).resolve().parent.parent / "src" / "foreclosure_sc
 #: Add here only with a reason -- an entry without one is how a real signal gets
 #: quietly reclassified as noise.
 SCRAPER_KEYS_INTENTIONALLY_INTERNAL = {
+    # national.nc_sos_ucc (rule 96: written fields are published or marked internal)
+    "address": "PRIVACY: national.nc_sos_ucc's debtor address, often a private person's home; the "
+               "UCC row is not bound to a parcel, so it stays off the public board",
+    "in_footprint": "national.nc_sos_ucc's derived county-name test on that debtor address, used only "
+                    "for follow-up, meaningless without the address",
+    "lapse_date": "national.nc_sos_ucc's UCC lapse date, kept with the internal debtor fields; no "
+                  "published view reads it",
     "ccs_name_search": "a court-records search by owner name, not bound to the parcel: kept on the board so "
                        "the row is not searched again, not published (same rule as rod_candidates)",
     # 2026-10-07: surfaced when the scan learned the annotated `raw: dict = {...}` form.
@@ -565,3 +572,8 @@ def test_the_keys_the_pipeline_reads_back_are_published():
                       "parcel_id_alias": {"short": "12345", "long": "1234567890"}})
     assert kept["gis"] == {"owner": "X", "absentee": True, "vacant": False}
     assert kept["parcel_id_alias"]["short"] == "12345"
+
+
+def test_board_only_keys_are_never_also_published():
+    from foreclosure_scraper.publish_internal import BOARD_ONLY, INTERNAL_BLOCKS
+    assert not (BOARD_ONLY & set(RAW_KEEP)) and BOARD_ONLY <= INTERNAL_BLOCKS

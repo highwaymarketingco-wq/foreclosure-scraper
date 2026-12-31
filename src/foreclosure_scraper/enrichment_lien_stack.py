@@ -80,7 +80,7 @@ def enrich_lien_stack(listings: list[Listing]) -> dict:
     matched = 0
     for li in listings:
         raw = li.raw if isinstance(li.raw, dict) else {}
-        if raw.get("sc_state_tax_lien") or li.listing_type is ListingType.TAX_LIEN:
+        if raw.get("sc_state_tax_lien") or li.listing_type in (ListingType.TAX_LIEN, ListingType.STATE_LIEN):
             continue
         toks = _owner_tokens(li)
         if len(toks) < 3:   # mirror the index's 3-token minimum

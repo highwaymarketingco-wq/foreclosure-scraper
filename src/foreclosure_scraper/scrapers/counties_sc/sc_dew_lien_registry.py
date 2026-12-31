@@ -311,7 +311,7 @@ def _to_listing(row: dict, slug: str) -> Listing | None:
     return Listing(
         source=slug,
         source_url=SOURCE_URL,
-        listing_type=ListingType.TAX_LIEN,
+        listing_type=ListingType.STATE_LIEN,
         property_kind=PropertyKind.UNKNOWN,
         state=state,
         county=county,

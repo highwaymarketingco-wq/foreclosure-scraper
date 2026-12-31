@@ -37,7 +37,7 @@ from foreclosure_scraper.web_artifact import (  # noqa: E402
     _APPEND_SIG_FIELDS, board_lock, board_patch_size_state, patch_existing_rows,
 )
 
-_LIGHT_FIELDS = _APPEND_SIG_FIELDS + ("raw", "owner_name")
+_LIGHT_FIELDS = tuple(dict.fromkeys(_APPEND_SIG_FIELDS + ("raw", "owner_name", "city", "source")))
 
 
 def _has_phone(raw: dict) -> bool:

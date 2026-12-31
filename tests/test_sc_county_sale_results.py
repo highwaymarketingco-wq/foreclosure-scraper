@@ -113,3 +113,51 @@ def test_over_needs_a_list_that_reports_redemptions():
 def test_block_is_not_published():
     raw, _ = publish_internal.scrub_raw({R.RAW_KEY: {"sales": []}, "tax_owed": 1}, internal=True)
     assert R.RAW_KEY not in raw
+
+
+def test_current_presale_lists_read_parcel_numbers():
+    """Invented rows in each county's printed format."""
+    sale = date(2026, 11, 17)
+    text = "DOE PAT 1.00 ACRES 00 11-222-333\nDOE PAT 1972 MARIETTA AD# 1 00 11-222-333.A\nPage 2"
+    got = R.parse_list(text, "Williamsburg", sale, "u")
+    assert [k for k, _ in got] == ["11222333", "11222333A"]
+    assert got[0][1] == {"outcome": "listed", "sale_year": 2026, "url": "u", "sale_date": "2026-11-17"}
+    assert R.merge(got) == {} and set(R.merge(got, 8)) == {"11222333", "11222333A"}
+    assert R.suffixed_names(text, "Williamsburg") == {"11222333A": {"DOE", "PAT", "MARIETTA"}}
+    assert [k for k, _ in R.parse_list("0099-00-00-001. DOE PAT .00 0 1", "Bamberg", sale, "u")] == ["00990000001"]
+    assert [k for k, _ in R.parse_greenville('<a href="D.aspx?MapNumber=0001000100100">x</a>', sale, "u")] \
+        == ["0001000100100"]
+    grid = [["ITEM", "NAME", "X", "TMS #"], ["1", "DOE PAT", "LOT", "01110001002000"], ["2"]]
+    assert [k for k, _ in R.parse_tms_column(grid, sale, "u")] == ["01110001002000"]
+
+
+def test_no_date_block_has_no_sale():
+    b = R.no_date_block(date(2026, 12, 30), "no county list read")
+    assert b["date_status"] == "no published date" and R.entries_of({R.RAW_KEY: b}) == []
+
+
+def test_plan_stages_listed_rows_and_marks_the_rest():
+    """Invented board rows. A listed tax row gets the block and its stage, its own sale_date is
+    left alone, and an undated sale row on no list is marked."""
+    import importlib.util, json, sqlite3
+    from pathlib import Path
+    spec = importlib.util.spec_from_file_location(
+        "apply_sales", Path(__file__).resolve().parents[1] / "scripts/apply_sc_county_sale_results.py")
+    a = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(a)
+    con = sqlite3.connect(":memory:")
+    con.execute("CREATE TABLE listings (id INTEGER, dedupe_key TEXT, county TEXT, parcel_id TEXT, "
+                "source TEXT, state TEXT, doc TEXT)")
+    for i, pid in ((1, "000-00-00-001.000"), (2, "000-00-00-002.000")):
+        con.execute("INSERT INTO listings VALUES (?,?,?,?,?,?,?)",
+                    (i, f"k{i}", "Colleton", pid, "counties_sc.x", "SC",
+                     json.dumps({"state": "SC", "listing_type": "tax_sale", "raw": {}})))
+    records = {"Colleton": R.merge(R.parse_list("DOE PAT 000-00-00-001.000 LOT", "Colleton",
+                                                date(2026, 12, 11), "u"))}
+    patches, undo, _n, _m = a.plan(con, records, date(2026, 12, 30))
+    one = patches[1]["raw"]
+    assert one["sc_tax_stage"]["stage"] == "on_sale_list_result_unknown"
+    assert one["sc_tax_stage"]["sale_date"] == "2026-12-11" and "sale_date" not in patches[1]
+    assert patches[2]["raw"] == {R.RAW_KEY: R.no_date_block(
+        date(2026, 12, 30), "not on the county's current sale list", date(2026, 12, 11))}
+    assert [u["old"] for u in undo] == [{R.RAW_KEY: None, "sc_tax_stage": None}, {R.RAW_KEY: None}]

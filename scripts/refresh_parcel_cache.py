@@ -13,6 +13,7 @@ import asyncio, sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
+from foreclosure_scraper import parcel_cache  # noqa: E402
 from foreclosure_scraper.parcel_cache import (  # noqa: E402
     PARCEL_LAYERS, SC_DUAL_LAYERS, cache_age_days, refresh_county)
 
@@ -30,11 +31,24 @@ SOURCE_DOWN = {
 }
 
 
+def onemap_cached() -> list[str]:
+    """NC counties with a cache built off the statewide layer and no PARCEL_LAYERS entry.
+    The weekly job never re-read them, so their values were withheld as stale."""
+    listed = {c.lower() for c in PARCEL_LAYERS}
+    out = set()
+    for p in parcel_cache.CACHE_DIR.glob("*.sqlite"):
+        name = parcel_cache._nc_name_ci(p.stem.replace("_", " "))
+        if name and name.lower() not in listed and parcel_cache._db_path(name, "NC") == p:
+            out.add(name)
+    return sorted(out)
+
+
 def targets(argv: list[str]) -> list[tuple[str, str | None]]:
     """(county, state) pairs. "Name:SC" names the SC half of a DUAL_STATE_COUNTIES county
     (parcel_cache.SC_DUAL_LAYERS); a bare name keeps its old meaning."""
     if not argv:
-        return [(c, None) for c in PARCEL_LAYERS] + [(c, "SC") for c in SC_DUAL_LAYERS]
+        return ([(c, None) for c in PARCEL_LAYERS] + [(c, "SC") for c in SC_DUAL_LAYERS]
+                + [(c, None) for c in onemap_cached()])
     out = []
     for a in argv:
         name, _, st = a.partition(":")

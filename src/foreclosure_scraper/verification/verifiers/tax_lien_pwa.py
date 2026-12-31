@@ -100,10 +100,10 @@ PORTALS: dict[str, Portal] = {
 }
 _BY_COUNTY = {k.lower(): v for k, v in PORTALS.items()}
 #: counties whose rows a module of their own takes (same pages, same verify(), their own name in
-#: the ledger and their own rest state): tax_lien_pwa_cumberland. The sweep rests a verifier, not
+#: the ledger and their own rest state): tax_lien_pwa_cumberland, tax_lien_pwa_mecklenburg. The sweep rests a verifier, not
 #: a host; on 2026-12-24 Randolph's failures had this module resting on VM1 while Cumberland's
 #: host answered that machine, and Cumberland's rows were not selected.
-OWN_MODULE = frozenset({"cumberland"})
+OWN_MODULE = frozenset({"cumberland", "mecklenburg"})
 
 
 def portal_of(row: Any) -> Optional[Portal]:

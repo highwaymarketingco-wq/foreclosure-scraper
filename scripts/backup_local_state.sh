@@ -7,7 +7,8 @@
 # WHY. The board itself survives a lost disk (224 commits on GitHub). Nothing else does:
 # `tmutil destinationinfo` says "No destinations configured". Local-only and irreplaceable
 # or slow to rebuild: data/sc_parcel_mailing.db, data/sc_footprints.db (2.5 GB),
-# data/parcel_inventory.db, data/sc_cama.db, data/notice_pdfs, data/ncvoter, the last full-run
+# data/parcel_inventory.db, data/sc_cama.db, data/notice_pdfs, data/ncvoter, data/roll_snapshots (dated
+# raw tax rolls, scripts/snapshot_tax_rolls.py), the last full-run
 # checkpoint, docs/crm.json (CRM state for 18,280 leads), the harvest outputs in logs/, the
 # API keys in .secrets/ and .env, and the launchd plists (which the repo had no copy of).
 #
@@ -60,6 +61,7 @@ ITEMS=(
   data/sc_cama.db
   data/notice_pdfs
   data/ncvoter
+  data/roll_snapshots
   data/checkpoint/board.json.gz
   docs/crm.json
 )

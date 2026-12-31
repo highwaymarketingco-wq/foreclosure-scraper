@@ -17,12 +17,19 @@ def _listing(owner="SMITH JOHN A", county="Wake", street="16 Cris Ln", raw=None,
                    raw=raw if raw is not None else {}, **kw)
 
 
+def _voters(monkeypatch, *keys):
+    """The voter file as enrich_voter_phone() sees it: hand-built, no real-file build.
+    keys: (last, first, house, street, phone)."""
+    idx = {}
+    for last, first, house, street, phone in keys:
+        idx.setdefault((last, first, house, street), []).append(
+            {"ncid": f"{last}{house}", "county": "WAKE", "city": " ", "zip": "", "middle": "", "suffix": "",
+             "phone": phone, "name": f"{last},{first}", "street": (house, street)})
+    monkeypatch.setattr(V, "build_index", lambda voter_dir, wanted, *a, **k: idx)
+
+
 def _empty_index(monkeypatch):
-    """Point enrich_voter_phone() at empty, hand-built indices -- no real-file build."""
-    monkeypatch.setattr(V, "_INDEX", {})
-    monkeypatch.setattr(V, "_NAME_COUNTY", {})
-    monkeypatch.setattr(V, "_FUZZY_INDEX", {})
-    monkeypatch.setattr(V, "_NAME_COUNTY_FUZZY", {})
+    _voters(monkeypatch)
 
 
 def _gate_index(monkeypatch, *recs: "G.VoterRec"):
@@ -37,10 +44,7 @@ def _gate_index(monkeypatch, *recs: "G.VoterRec"):
 # a fresh match
 # --------------------------------------------------------------------------------------
 def test_a_new_address_match_stamps_matched_name_and_is_corroborated(monkeypatch):
-    monkeypatch.setattr(V, "_NAME_COUNTY", {})
-    monkeypatch.setattr(V, "_FUZZY_INDEX", {})
-    monkeypatch.setattr(V, "_NAME_COUNTY_FUZZY", {})
-    monkeypatch.setattr(V, "_INDEX", {("SMITH", "JOHN", "16", "CRIS LN"): "9195551234"})
+    _voters(monkeypatch, ("SMITH", "JOHN", "16", "CRIS LN", "9195551234"))
     _gate_index(monkeypatch)
     li = _listing(owner="SMITH JOHN A", street="16 Cris Ln")
 
@@ -55,21 +59,34 @@ def test_a_new_address_match_stamps_matched_name_and_is_corroborated(monkeypatch
     assert stats["matched_addr"] == 1 and stats["corroborated"] == 1 and stats["regated"] == 0
 
 
-def test_a_fuzzy_county_match_also_stamps_matched_name(monkeypatch):
-    monkeypatch.setattr(V, "_INDEX", {})
-    monkeypatch.setattr(V, "_NAME_COUNTY", {})
-    monkeypatch.setattr(V, "_FUZZY_INDEX", {})
-    monkeypatch.setattr(V, "_NAME_COUNTY_FUZZY",
-                        {("WAKE", V._soundex("SMITH"), "JON"): "9195551234"})
+def test_no_new_match_on_a_name_alone(monkeypatch):
+    """Name plus street only: with no street there is nothing to match."""
+    _voters(monkeypatch, ("SMITH", "JON", "16", "CRIS LN", "9195551234"))
     _gate_index(monkeypatch)
     li = _listing(owner="SMITH JON A", county="Wake", street=None)
 
     V.enrich_voter_phone([li])
 
-    op = li.raw["owner_phone"]
-    assert op["match"] == "fuzzy:soundex+county-unique"
-    assert op["matched_name"] == "SMITH,JON"
-    assert op["identity_check"] == "corroborated"
+    assert "owner_phone" not in li.raw
+
+
+def test_no_new_match_for_a_namesake_in_another_county(monkeypatch):
+    _voters(monkeypatch, ("SMITH", "JOHN", "16", "CRIS LN", "9195551234"))
+    _gate_index(monkeypatch)
+    li = _listing(owner="SMITH JOHN", county="Buncombe")
+
+    V.enrich_voter_phone([li])
+
+    assert "owner_phone" not in li.raw
+
+
+def test_no_new_match_on_a_decedent_row(monkeypatch):
+    _voters(monkeypatch, ("SMITH", "JOHN", "16", "CRIS LN", "9195551234"))
+    _gate_index(monkeypatch)
+    li = _listing(owner="SMITH JOHN A", raw={"heir_estate": {"owner_of_record": "SMITH JOHN A HEIRS"}})
+
+    assert V.enrich_voter_phone([li])["skipped_decedent"] == 1
+    assert "owner_phone" not in li.raw
 
 
 # --------------------------------------------------------------------------------------
@@ -113,21 +130,17 @@ def test_an_earlier_match_stays_corroborated_when_owner_name_is_unchanged(monkey
     assert stats["regated"] == 1 and stats["corroborated"] == 1
 
 
-def test_a_legacy_block_with_no_matched_name_is_left_exactly_alone(monkeypatch):
-    """Written before this fix: no matched_name, so there is nothing to re-verify against --
-    same 'code-only, takes effect next run, no retroactive correction' convention every
-    sibling fix in this family (owner_name/bop_federal/incarceration/jail_bookings) uses."""
+def test_a_legacy_block_with_no_matched_name_is_re_checked_and_kept(monkeypatch):
     _empty_index(monkeypatch)
     _gate_index(monkeypatch)
-    legacy = {"phone": "(828) 555-0142", "source": "ncsbe_voter", "line_type": "unknown",
-             "needs_dnc_scrub": True, "match": "name+county-unique"}
-    li = _listing(owner="EXAMPLE, ROLAND", raw={"owner_phone": dict(legacy)})
+    li = _listing(owner="EXAMPLE, ROLAND", raw={"owner_phone": {
+        "phone": "(828) 555-0142", "source": "ncsbe_voter", "match": "name+county-unique"}})
 
     stats = V.enrich_voter_phone([li])
 
-    assert li.raw["owner_phone"] == legacy                       # byte-for-byte untouched
-    assert "identity_check" not in li.raw["owner_phone"]
-    assert stats["regated"] == 0
+    op = li.raw["owner_phone"]
+    assert op["phone"] == "(828) 555-0142" and op["do_not_dial"] is True
+    assert stats["regated"] == 1
 
 
 def test_a_phone_from_another_source_is_never_gated_or_clobbered(monkeypatch):
@@ -147,10 +160,7 @@ def test_a_phone_from_another_source_is_never_gated_or_clobbered(monkeypatch):
 def test_mixed_batch_only_gates_the_eligible_rows(monkeypatch):
     """One fresh match, one stale earlier match, one legacy block, one foreign-source block --
     only the first two go through the gate; the other two are untouched."""
-    monkeypatch.setattr(V, "_NAME_COUNTY", {})
-    monkeypatch.setattr(V, "_FUZZY_INDEX", {})
-    monkeypatch.setattr(V, "_NAME_COUNTY_FUZZY", {})
-    monkeypatch.setattr(V, "_INDEX", {("DOE", "JANE", "1", "ELM ST"): "9195550001"})
+    _voters(monkeypatch, ("DOE", "JANE", "1", "ELM ST", "9195550001"))
     _gate_index(monkeypatch)
 
     fresh = _listing(owner="DOE JANE", street="1 Elm St")
@@ -170,39 +180,39 @@ def test_mixed_batch_only_gates_the_eligible_rows(monkeypatch):
     assert fresh.raw["owner_phone"]["identity_check"] == "corroborated"
     assert stale.raw["owner_phone"]["identity_check"] == "contradicted"
     assert stale.raw["owner_phone"]["do_not_dial"] is True
-    assert "identity_check" not in legacy.raw["owner_phone"]
+    assert legacy.raw["owner_phone"]["identity_check"] == "corroborated"   # no voter files: name+address stands
     assert "identity_check" not in foreign.raw["owner_phone"]
-    assert stats["matched_addr"] == 1 and stats["regated"] == 1 and stats["contradicted"] == 1
+    assert stats["matched_addr"] == 1 and stats["regated"] == 2 and stats["contradicted"] == 1
 
 
 # --------------------------------------------------------------------------------------
 # Soundex tiers are checked against the voter file (audit 2026-10-09, column_accuracy)
 # --------------------------------------------------------------------------------------
-def _rec(last, first, phone, county="WAKE"):
-    return G.VoterRec(last=last, first=first, middle="", county=county, street_key=None, phone=phone)
+def _rec(last, first, phone, county="WAKE", street=""):
+    return G.VoterRec(last=last, first=first, middle="", county=county,
+                      street_key=G._street_key(street), phone=phone)
 
 
 def test_a_fuzzy_phone_held_by_a_voter_with_another_name_is_not_dialable(monkeypatch):
-    monkeypatch.setattr(V, "_INDEX", {})
-    monkeypatch.setattr(V, "_NAME_COUNTY", {})
-    monkeypatch.setattr(V, "_FUZZY_INDEX", {})
+    _empty_index(monkeypatch)
     # 'ROBERTS ALEXANDRA' and 'RUPERTS ALEXANDER' share Soundex R163 and a canonical first name
-    monkeypatch.setattr(V, "_NAME_COUNTY_FUZZY", {("WAKE", V._soundex("ROBERTS"), V._canon_first("ALEXANDRA")): "9195550777"})
-    _gate_index(monkeypatch, _rec("RUPERTS", "ALEXANDER", "9195550777"), _rec("ROBERTS", "ALEXANDRA", "9195550999"))
-    li = _listing(owner="ROBERTS ALEXANDRA", county="Wake", street=None)
+    _gate_index(monkeypatch, _rec("RUPERTS", "ALEXANDER", "9195550777", street="16 Cris Ln"),
+                _rec("ROBERTS", "ALEXANDRA", "9195550999", street="16 Cris Ln"))
+    li = _listing(owner="ROBERTS ALEXANDRA", raw={"owner_phone": {
+        "phone": "(919) 555-0777", "source": "ncsbe_voter",
+        "match": "fuzzy:soundex+county-unique", "matched_name": "ROBERTS,ALEXANDRA"}})
 
     V.enrich_voter_phone([li])
 
     op = li.raw["owner_phone"]
-    assert op["match"] == "fuzzy:soundex+county-unique"
     assert op["phone"] == "(919) 555-0777"                   # kept, never cleared
     assert op["identity_check"] == "unverified" and op["do_not_dial"] is True
     assert G.is_owner_phone_usable(op) is False
 
 
-def test_a_fuzzy_phone_held_by_the_owner_named_voter_stays_dialable(monkeypatch):
+def test_a_fuzzy_phone_held_by_the_owner_named_voter_at_the_property_stays_dialable(monkeypatch):
     _empty_index(monkeypatch)
-    _gate_index(monkeypatch, _rec("SMITH", "JON", "9195551234"))
+    _gate_index(monkeypatch, _rec("SMITH", "JON", "9195551234", street="16 Cris Ln"))
     li = _listing(owner="SMITH JON A", raw={
         "owner_phone": {"phone": "(919) 555-1234", "source": "ncsbe_voter",
                         "match": "fuzzy:soundex+county-unique", "matched_name": "SMITH,JON"}})
@@ -211,63 +221,3 @@ def test_a_fuzzy_phone_held_by_the_owner_named_voter_stays_dialable(monkeypatch)
 
     assert li.raw["owner_phone"]["identity_check"] == "corroborated"
     assert G.is_owner_phone_usable(li.raw["owner_phone"]) is True
-
-
-def test_a_legacy_fuzzy_block_without_matched_name_is_regated(monkeypatch):
-    _empty_index(monkeypatch)
-    _gate_index(monkeypatch, _rec("OTHERMAN", "MICHAEL", "8285550101"))
-    li = _listing(owner="EXAMPLEFORD, MICHAEL RAY", raw={
-        "owner_phone": {"phone": "(828) 555-0101", "source": "ncsbe_voter",
-                        "match": "fuzzy:soundex+county-unique"}})
-
-    stats = V.enrich_voter_phone([li])
-
-    assert stats["regated"] == 1
-    assert li.raw["owner_phone"]["identity_check"] == "unverified"
-    assert li.raw["owner_phone"]["do_not_dial"] is True
-
-
-# --------------------------------------------------------------------------------------
-# 2026-10-17: the voter file itself carries placeholder phones (NCSBE's own "no phone on
-# file" convention, not our parsing) -- _valid_nanp() rejects them before they are ever
-# indexed, so column-call-ready-phone-nanp's 5 live violations can't recur from this source.
-# --------------------------------------------------------------------------------------
-def test_valid_nanp_rejects_the_live_placeholder_shapes_and_accepts_a_real_number():
-    assert V._valid_nanp("8280000000") is False     # NCSBE "no phone" placeholder
-    assert V._valid_nanp("9999999999") is False      # all-same-digit sentinel
-    assert V._valid_nanp("8201038043") is False      # exchange starts 1 ("820) 103-...")
-    assert V._valid_nanp("3360891906") is False      # exchange starts 0 ("336) 089-...")
-    assert V._valid_nanp("0195551234") is False      # area code starts 0
-    assert V._valid_nanp("1195551234") is False      # area code starts 1
-    assert V._valid_nanp("919555123") is False       # not 10 digits
-    assert V._valid_nanp("9195551234") is True
-
-
-def _write_voter_file(path, rows):
-    import csv as _csv
-    with open(path, "w", encoding="latin-1", newline="") as fh:
-        w = _csv.writer(fh, delimiter="\t")
-        w.writerow([f"col{i}" for i in range(24)])  # header, skipped by _build_index
-        for r in rows:
-            w.writerow(r)
-
-
-def _voter_row(county, last, first, street, phone, status="A"):
-    row = ["x"] * 24
-    row[1], row[4], row[5], row[8], row[12], row[23] = county, last, first, status, street, phone
-    return row
-
-
-def test_build_index_never_indexes_a_placeholder_voter_phone(tmp_path, monkeypatch):
-    monkeypatch.setattr(V, "_DATA", tmp_path)
-    _write_voter_file(tmp_path / "ncvoter_wake.txt", [
-        _voter_row("WAKE", "SMITH", "JOHN", "16 CRIS LN", "8280000000"),   # placeholder: dropped
-        _voter_row("WAKE", "JONES", "MARY", "20 OAK ST", "9195551234"),    # real: kept
-    ])
-
-    idx, name_county, fz_addr, fz_nc = V._build_index()
-
-    assert ("SMITH", "JOHN", "16", "CRIS LN") not in idx
-    assert ("WAKE", "SMITH", "JOHN") not in name_county
-    assert idx[("JONES", "MARY", "20", "OAK ST")] == "9195551234"
-    assert name_county[("WAKE", "JONES", "MARY")] == "9195551234"

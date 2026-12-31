@@ -2240,6 +2240,14 @@ RAW_KEEP = {
     # appended row (patch_existing_rows/patch_rows_by_id don't go through _slim_raw, so
     # existing-row patches were unaffected; only new appends lost them).
     "board_category": "*",
+    # 2026-12-29: board keys decided as published -- what a closer must see before trusting a row.
+    # Every other board-only key is in publish_internal.BOARD_ONLY.
+    "tax_record_type": "*",                # "P" = a personal-property bill, not the land
+    "current_tax_bill": "*",               # this year's open bill (amount, years, late or not)
+    "address_basis": "*",                  # where the address came from when not the parcel record
+    "tax_data_unverified": ("reason",),
+    "owner_name_unverified": ("stamped_at",),
+    "tax_old_bill": ("old_years", "later_years_paid"),
     "registry_site_verified": "*",     # dashboard hides a registry_site row only when true
     "list_price": "*",
     # 2026-12-22 lien_claim correction (sc_case_subtype.classify_sc_subtype): the
@@ -2250,7 +2258,13 @@ RAW_KEEP = {
     "outreach": "*",     # owner contact + channels (no drafts: publish_internal)
     # kept on the board, never published (publish_internal.INTERNAL_BLOCKS)
     "heir_research": "*", "pull_refresh": "*", "sc_county_sale": "*",
+    "heir_custody": "*",  # scripts/heir_custody.py, names a person in a jail roster: never published
     "lane_scores": "*",  # two lane scores (lane_scores.py, behind LANE_SCORES)
+    # land and label facts (land_labels.py, burndown R14/R24/R29/R33). person_cautions is
+    # INTERNAL (publish_internal): it is kept on the board and never published.
+    "value_split": "*", "road_access": "*", "county_size": "*", "competition_labels": "*",
+    "code_problems": "*", "deed_out": "*", "person_cautions": "*",
+    "parties": "*", "surplus": "*",  # parties.py, internal
     "crm": "*",          # lead status + notes (persisted across runs)
     "grade": "*",     # A-F per-dimension + overall
     "location": ("median_household_income", "median_home_value",
@@ -2714,6 +2728,7 @@ RAW_KEEP = {
     "bankruptcy_unbound_property": "*", "unbound_property_blocks": "*", "retyped": "*",
     "resolved_from_name": "*",        # name->property resolver provenance {county, strategy, confidence}
     "_resolved_deep_enriched": "*",   # marker: resolved lead already got the same-run comps/Vision catch-up
+    "value_check": "*",              # county value disagrees: {status, county_value, board_value}
     "tax_owed": "*",                  # normalized delinquent-tax balance {balance, kind, source, year, basis}
     "tenure": "*",                    # owner tenure {years_held, long_tenure} — high-equity proxy
     "contact": "*",                   # ingested skip-trace contact {phones, emails, mailing, needs_dnc_scrub}
@@ -2755,6 +2770,7 @@ RAW_KEEP = {
     "gis_attrs_full": "*",            # full GIS attribute snapshot
     "foreclosure_judgment_entered": "*",  # Charleston/SC Public Index: foreclosure judgment entered, Master-in-Equity sale likely ahead
     "situs_address_source": "*",      # situs address provenance
+    "location_fill": "*",             # scripts/location_fill.py: what was filled from where, or why still unknown
     "address_not_property": "*",      # {address, reason, notices}: a court/office address taken from the notice text, removed (enrichment_address_final)
     # enrichment_prior_correction (HANDOFF item 71): audit records of carried data corrected in a run.
     "parcel_withdrawn_fallback_point": "*",  # {parcel_id, reason, point, cleared, raw_removed}: a parcel resolved at a geocoder fallback point, withdrawn
@@ -3357,6 +3373,13 @@ RAW_KEEP = {
     "economic": "*", "wetlands": "*", "housing_market": "*", "market_stats": "*",
     "addr_owner_v2": "*",        # enrichment_address_owner_v2: matched owner of an owner-search fill
     "deficiency_amount": "*",    # enrichment_ocr: the deficiency figure read off a notice
+    # R23/R26 (scripts/apply_owner_lien_fields.py): names per source, open mortgage, liens
+    "owner_record": "*",
+    "owner_record_suit": "*",  # INTERNAL (publish_internal): kept on the board, never published
+    "open_mortgage": "*",
+    "lien_screen": "*",
+    "recorded_interest": "*",
+    "name_check": "*",                  # name_checks: second checks on name-only matches {confirmed, not_confirmed, tried}; no names
     "bankruptcy_petition": "*",  # petition_address (scripts/bankruptcy_petition_sweep.py)
     "rentcast": "*",             # valuation.rentcast (main.run, only with RENTCAST_API_KEY)
     # workflow_engine (operator workflow state, like crm): lost at every publish otherwise
@@ -3624,7 +3647,7 @@ _SLIM_RAW: dict[str, str | tuple[str, ...]] = {
     "zillow": ("photo",),
     "gis": ("owner",),
     "lrcpwa": ("absentee", "mail_state"),
-    "tax_owed": ("balance",),
+    "tax_owed": ("balance", "balance_basis", "may_include_not_late"),
     # deadline_iso (2026-09-21, scorer handoff): the scorer reads the deadline when present and
     # falls back to the in_window flag, so a scorer run over slim-only rows treated a frozen
     # in_window=true as open. With the deadline in slim the read-time check is exact (F15).

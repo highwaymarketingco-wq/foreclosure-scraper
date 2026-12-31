@@ -300,7 +300,7 @@ def _batch(tmp_path, name: str, done: str = "0") -> Path:
 def test_post_dry_run_marks_nothing_and_writes_nothing(tmp_path, monkeypatch):
     d = _batch(tmp_path, "x")
     rc, calls = _post(tmp_path, monkeypatch)
-    assert rc == 0 and len(calls) == 2
+    assert rc == 0 and len(calls) == 3 and Path(calls[2][1]).name == "apply_sale_stage.py"
     assert not any("--apply" in c for c in calls) and "--offline" in calls[1]
     assert not (d / "refreshed").exists()
 
@@ -312,16 +312,16 @@ def test_post_apply_refreshes_each_finished_batch_once(tmp_path, monkeypatch):
     assert str(failed / "batch/stealth_leads") not in calls[0]
     assert (d / "refreshed").exists() and not (failed / "refreshed").exists()
     _, calls = _post(tmp_path, monkeypatch, "--apply")
-    assert [Path(c[1]).name for c in calls] == ["enrich_landed.py"]
+    assert [Path(c[1]).name for c in calls] == ["enrich_landed.py"]     # sale stage is once a day
 
 
 def test_post_keeps_a_failed_refresh_for_the_next_round_and_still_enriches(tmp_path, monkeypatch):
     d = _batch(tmp_path, "x")
     rc, calls = _post(tmp_path, monkeypatch, "--apply", ok=False)
-    assert rc == 1 and len(calls) == 2 and not (d / "refreshed").exists()
+    assert rc == 1 and len(calls) == 3 and not (d / "refreshed").exists()
 
 
-@pytest.mark.parametrize("switch,runs", [("post.off", 0), ("post.dry", 2)])
+@pytest.mark.parametrize("switch,runs", [("post.off", 0), ("post.dry", 3)])
 def test_post_switches(tmp_path, monkeypatch, switch, runs):
     _batch(tmp_path, "x")
     (tmp_path / "base" / switch).touch()

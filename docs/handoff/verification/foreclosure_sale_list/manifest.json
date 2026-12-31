@@ -1,19 +1,19 @@
 {
  "buckets": 1,
  "counts": {
-  "confirmed": 555,
+  "confirmed": 576,
   "refuted": 0,
-  "rows": 718,
-  "stale": 35,
-  "unconfirmed": 128,
+  "rows": 743,
+  "stale": 36,
+  "unconfirmed": 131,
   "wall": 0
  },
- "generated_at": "2026-12-29T16:46:20Z",
+ "generated_at": "2026-12-31T00:44:32Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-29T16:46:20Z",
+  "at": "2026-12-31T00:44:32Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
@@ -21,51 +21,54 @@
   "recheck_only": false,
   "requests": {
    "errors": {
-    "roster:legacyweb.randolphcountync.gov": 1
+    "gisweb.hendersoncountync.gov": 1
    },
    "requests": {
-    "gis.buncombecounty.org": 4,
+    "gis.berkeleycountysc.gov": 214,
+    "gis.buncombecounty.org": 3,
+    "gis.lincolncountync.gov": 6,
     "gis.rutherfordcountync.gov": 4,
-    "gisweb.hendersoncountync.gov": 3,
+    "gis.sumter-sc.com": 13,
+    "gisweb.hendersoncountync.gov": 25,
     "laurenscountygis.org": 4,
-    "roster:brunswick-so-nc.zuercherportal.com": 1,
-    "roster:cc.southernsoftware.com": 2,
-    "roster:guilfordcountysheriff.policetocitizen.com": 1,
-    "roster:kershaw-so-sc.zuercherportal.com": 1,
-    "roster:legacyweb.randolphcountync.gov": 1,
-    "roster:oconee-so-sc.zuercherportal.com": 1,
-    "roster:p2c.lincolnsheriff.org": 1
+    "maps.lex-co.com": 16,
+    "saludacountysc.net": 5,
+    "services.nconemap.gov": 128,
+    "services1.arcgis.com": 47,
+    "services5.arcgis.com": 17,
+    "services6.arcgis.com": 17,
+    "services8.arcgis.com": 34,
+    "services9.arcgis.com": 33,
+    "www.greenwoodsc.gov": 109,
+    "www.horrycountysc.gov": 4
    }
   },
   "result": {
-   "checked": 18,
-   "confirmed": 16,
-   "unconfirmed": 2
+   "checked": 4,
+   "unconfirmed": 4
   },
-  "seconds": 98,
+  "seconds": 2010,
   "selection": {
-   "applies": 716,
-   "band_1": 12,
-   "band_2": 2,
-   "band_4": 4,
-   "due_new": 2,
-   "due_ttl": 16,
-   "not_due_retry": 244,
-   "not_due_ttl": 454
+   "applies": 738,
+   "band_2": 5,
+   "due_new": 5,
+   "not_due_retry": 241,
+   "not_due_ttl": 492,
+   "same_property_queued": 1
   },
   "source": null,
   "tier": null
  },
- "rows": 718,
+ "rows": 743,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 953827,
+   "bytes": 1001881,
    "file": "000.json",
-   "rows": 718,
-   "sha256": "f94f43ce6bf175f575704c6347590e0ae9163766b15dfe525ebac9576bf6a6ce"
+   "rows": 743,
+   "sha256": "686ab2c0a3df88111984d1f0546c2cb9efd486eb4d750e1b5f0e4e4de73f96c3"
   }
  ],
  "signal": "foreclosure_sale_list",

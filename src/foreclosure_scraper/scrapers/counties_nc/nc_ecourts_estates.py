@@ -936,7 +936,7 @@ class NCECourtsEstates(BaseScraper):
     # come back empty when the image-grid solve fails. Keep min 0 so a blocked
     # run is classified by safe_run's block-signal logic, not as a regression.
     expected_min_count = 0
-    timeout_s = 1800.0  # 2026-12-15: increased from 600 to allow all 100 counties
+    timeout_s = 3600.0  # 2026-12-29: increased from 1800 to allow 365-day lookback with 5 parallel workers
     requires_apify = False
     optional = True
 
@@ -959,29 +959,62 @@ class NCECourtsEstates(BaseScraper):
         EACH COUNTY FINISHES (mirroring scrapers/national/sc_public_index.py's own
         fix for the identical failure shape) means safe_run()'s timeout-salvage
         path has real rows to ship even when this loop doesn't finish in time.
+
+        Set ``NC_ESTATES_PARALLEL=N`` (env) to run N counties concurrently, each
+        with its own WAF-cleared session ($0.003/solve). Default 1 (sequential).
         """
         from datetime import date, timedelta
         from foreclosure_scraper import tyler_nc_smartsearch as tss
-        sess = tss.open_session(max_attempts=3)
-        if sess is None:
-            log.warning("nc_ecourts_estates.http_waf_wall")
-            return None
+        from concurrent.futures import ThreadPoolExecutor, as_completed
+        from itertools import cycle
+        import threading
+
         end = date.today()
         start = end - timedelta(days=lookback)
         seen: set[str] = set()
         total = 0
-        for county in counties:
+        lock = threading.Lock()
+        parallel = int(os.environ.get("NC_ESTATES_PARALLEL", "1"))
+
+        def _do_county(county: str, sess) -> None:
+            nonlocal total
             try:
                 hits, trunc = tss.enumerate_county(sess, county, start, end)
             except Exception as exc:  # noqa: BLE001
                 log.warning("nc_ecourts_estates.http_county_fail", county=county, error=str(exc)[:160])
-                continue
+                return
             if trunc:
                 log.warning("nc_ecourts_estates.http_truncated", county=county, windows=trunc[:5])
             county_rows = [tss.hit_to_row(h, county) for h in hits]
-            self._merge_rows(county_rows, seen)
-            total += len(county_rows)
+            with lock:
+                self._merge_rows(county_rows, seen)
+                total += len(county_rows)
             log.info("nc_ecourts_estates.http_county", county=county, hits=len(hits))
+
+        if parallel <= 1:
+            sess = tss.open_session(max_attempts=3)
+            if sess is None:
+                log.warning("nc_ecourts_estates.http_waf_wall")
+                return None
+            for county in counties:
+                _do_county(county, sess)
+        else:
+            n_workers = min(parallel, len(counties))
+            sessions = []
+            for i in range(n_workers):
+                s = tss.open_session(max_attempts=3)
+                if s is None:
+                    log.warning("nc_ecourts_estates.http_waf_wall_worker", worker=i)
+                    continue  # keep trying remaining workers instead of giving up
+                sessions.append(s)
+            if not sessions:
+                log.warning("nc_ecourts_estates.http_waf_wall")
+                return None
+            county_sess = list(zip(counties, cycle(sessions)))
+            with ThreadPoolExecutor(max_workers=len(sessions)) as pool:
+                futures = {pool.submit(_do_county, c, s): c for c, s in county_sess}
+                for f in as_completed(futures):
+                    f.result()
         return total
 
     def _merge_rows(self, rows: list[dict], seen: set[str]) -> None:

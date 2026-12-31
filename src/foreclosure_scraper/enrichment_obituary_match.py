@@ -504,7 +504,7 @@ def _lead_owner_strings(row: Any) -> list[str]:
     he = raw.get("heir_estate")
     if isinstance(he, dict):
         for h in he.get("heir_names") or []:
-            if isinstance(h, dict) and h.get("role") in ("heir", "estate") and h.get("name"):
+            if isinstance(h, dict) and h.get("role") in ("decedent", "heir", "estate") and h.get("name"):
                 if h["name"] not in out:
                     out.append(str(h["name"]))
     for k in ("probate", "sc_probate_notice"):

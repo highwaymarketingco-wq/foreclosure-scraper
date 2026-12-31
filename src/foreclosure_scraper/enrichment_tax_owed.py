@@ -51,6 +51,9 @@ from .sc_current_year import as_of, split_years
 from .tax_binding import (
     VERIFIED_SOURCE, _EXTRA_TAX_BLOCKS, drop_derived_tax, scrub_unbound_tax, usable_id,
 )
+from .state_lien import (
+    county_balance, county_owed, county_tax_present, is_lien_figure, is_state_lien_source,
+    owes_the_lien)
 from .verification.verifiers._tax_common import NON_PROPERTY_TAX_SOURCES
 
 log = structlog.get_logger()
@@ -252,6 +255,9 @@ def _extract_via(li: Listing) -> tuple[Optional[float], Optional[str], object, O
     bal, kind, year = _extract_passes(li)
     if bal is None:
         return None, None, None, None
+    if kind == "delinquent_tax" and is_state_lien_source(li.source) and (
+            is_lien_figure(li.raw, bal, li.judgment_amount) or not county_tax_present(li.raw, li.source)):
+        kind, year = "state_tax_lien", None      # a lien on a person, never a property-tax bill
     return bal, kind, year, ("carried" if _carried_only(li, bal) else "block")
 
 
@@ -628,7 +634,7 @@ def tax_year_status(raw: dict, state: Optional[str], county: Optional[str],
 #: liens (_tax_common.NON_PROPERTY_TAX_SOURCES: SC DEW and DOR liens, LiensNC, eCourts judgments)
 #: and the UST registries (their tax_owed is a merged-in SC state lien). Matched on the row's
 #: source and on tax_owed's own source.
-_NOT_PROPERTY_TAX_MARKS = ("sc_dew_lien_registry", "sc_state_tax_lien", "ust_registry",
+_NOT_PROPERTY_TAX_MARKS = ("sc_dew_lien_registry", "sc_state_tax_lien", "sc_dor_tax_lien", "sc_dor_delinquent", "ust_registry",
                            "ust_incidents", "liensnc", "ecourts")
 #: Sources that emit a parcel only when one of its levy years is already late, so a row from one (or
 #: merged with one, raw['also_seen_in']) is never "only a current bill" whatever is left of its year
@@ -646,6 +652,8 @@ def property_tax_balance(raw: dict, source: Optional[str] = None) -> Optional[fl
     if not isinstance(to, dict) or to.get("kind") != "delinquent_tax":
         return None
     srcs = (str(source or ""), str(to.get("source") or ""))
+    if county_owed(raw, source):
+        return _money(to.get("balance"))
     if any(m in s for s in srcs for m in _NOT_PROPERTY_TAX_MARKS) or srcs[0] in NON_PROPERTY_TAX_SOURCES:
         return None
     return _money(to.get("balance"))
@@ -715,6 +723,23 @@ def tax_big_old(raw: dict, state: Optional[str], county: Optional[str],
     return past is not None and past >= BIG_TAX_BALANCE
 
 
+#: an heir/estate row's balance that no county check stands behind: the source states one bill (often
+#: the original levy), not the county's delinquent total
+ONE_BILL_BASIS = "one_bill_unverified"
+
+
+def heir_balance_label(raw: dict, status: Optional[dict] = None) -> dict:
+    """The fields raw['tax_owed'] carries on an heir/estate row until the county answers (a
+    verified balance replaces the whole block, tax_binding.restore_verified_tax). {} otherwise.
+    `may_include_not_late` when a bill that is not late yet is among the unpaid years."""
+    if not isinstance(raw.get("heir_estate"), dict):
+        return {}
+    out: dict = {"balance_basis": ONE_BILL_BASIS}
+    if (status or {}).get("not_yet_late_years"):
+        out["may_include_not_late"] = True
+    return out
+
+
 def _years_fields(status: Optional[dict]) -> dict:
     """The year fields raw['tax_owed'] carries. Only from a source that lists the years or states a
     count; a single stated year is left to enrichment_tax_aging, as before (never invented here)."""
@@ -755,10 +780,20 @@ def enrich_tax_owed(listings: Iterable[Listing], today: Optional[date] = None) -
         if isinstance(to, dict) and to.get("basis") in ("parcel_cross_ref", VERIFIED_SOURCE):
             li.raw.pop("tax_owed", None)
             old_xref.add(id(li))
+        elif (isinstance(to, dict) and to.get("kind") == "delinquent_tax" and is_state_lien_source(li.source)
+              and (owes_the_lien(li.raw, li.source, li.judgment_amount)
+                   or not county_tax_present(li.raw, li.source))):
+            to["kind"] = "state_tax_lien"      # stamped before 2026-12-30
 
     # Pass 1 — normalize each tax lead's own amount.
     for li in listings:
         bal, kind, year, via = _extract_via(li)
+        # A state lien row merged with a county roll: the county's balance is the property tax,
+        # filed under the county's name (the lien amount stays in its own block).
+        county = county_balance(li.raw) if is_state_lien_source(li.source) else None
+        tax_source = li.source
+        if county:
+            (bal, tax_source), kind, year, via = county, "delinquent_tax", None, "block"
         if bal is None:
             prev = li.raw.get("tax_owed") if isinstance(li.raw, dict) else None
             if (isinstance(prev, dict) and prev.get("basis") == "own_record" and _money(prev.get("balance"))
@@ -780,15 +815,16 @@ def enrich_tax_owed(listings: Iterable[Listing], today: Optional[date] = None) -
                                  li.state, li.county, today)
         years = _years_fields(status)
         # a qPayBill fill keeps its mark through the re-stamp, so the next run still knows it
-        _src = prev.get("source") if via == "carried" and str(prev.get("source") or "").startswith(_FILL_SOURCE_PREFIX) else li.source
+        _src = prev.get("source") if via == "carried" and str(prev.get("source") or "").startswith(_FILL_SOURCE_PREFIX) else tax_source
         li.raw["tax_owed"] = {
             "balance": bal, "kind": kind, "source": _src,
             "year": year, "basis": "own_record", "parcel": li.parcel_id, **years,
+            **heir_balance_label(li.raw, status),
         }
         stamped += 1
         key = _county_county_key(li)
         if via == "block" and _cross_ref_key_ok(key[2]):
-            entry = {"balance": bal, "kind": kind, "source": li.source, "year": year, **years}
+            entry = {"balance": bal, "kind": kind, "source": tax_source, "year": year, **years}
             if key not in index:
                 index[key] = entry
             elif index[key]["balance"] != bal:
@@ -805,7 +841,8 @@ def enrich_tax_owed(listings: Iterable[Listing], today: Optional[date] = None) -
             continue
         hit = index.get(_county_county_key(li))
         if hit:
-            li.raw["tax_owed"] = {**hit, "basis": "parcel_cross_ref", "parcel": li.parcel_id}
+            li.raw["tax_owed"] = {**hit, "basis": "parcel_cross_ref", "parcel": li.parcel_id,
+                                  **heir_balance_label(li.raw)}
             xref += 1
     # an old cross reference that was not rebuilt: what was derived from it goes too
     xref_dropped = 0
@@ -813,6 +850,10 @@ def enrich_tax_owed(listings: Iterable[Listing], today: Optional[date] = None) -
         if id(li) in old_xref and isinstance(li.raw, dict) and not li.raw.get("tax_owed"):
             drop_derived_tax(li.raw, drop_owed=True)
             xref_dropped += 1
+
+    from . import rutherford_roll    # the county's full unpaid roll beats the one-year export
+    for li in listings:
+        rutherford_roll.reassert(li)
 
     out = {"stamped": stamped, "cross_referenced": xref, "parcels_indexed": len(index),
            "cross_ref_keys_ambiguous": len(ambiguous), "cross_ref_dropped": xref_dropped,

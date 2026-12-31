@@ -156,7 +156,8 @@ def classify(
 
 TAX_TYPES = ("tax_lien", "tax_sale", "tax_bill_not_due", "tax_one_year_late")
 #: Not county property tax: a state agency's lien registry. Never staged.
-NOT_COUNTY_TAX_SOURCES = ("sc_dew_lien_registry",)
+NOT_COUNTY_TAX_SOURCES = ("sc_dew_lien_registry", "sc_dor_tax_lien", "sc_state_tax_lien",
+                          "sc_dor_delinquent_taxpayers")
 #: Sources that are a Forfeited Land Commission's own list: the Commission is the holder.
 FLC_SOURCE_MARKS = ("_flc", "forfeited_land")
 BASIS = ("row's oldest unpaid bill (tax_ingest_guard.unpaid_years) and, on a sale row, its own "
@@ -187,10 +188,11 @@ def stage_block(row: dict, today: date, *, sale_list_verdict: Optional[str] = No
     registry row; a row of last cycle's sale list; a stale sale-list row; a row naming no
     unpaid bill and no sale date (unless it is a Forfeited Land Commission list row)."""
     from . import tax_ingest_guard as guard
+    from .state_lien import county_owed
     if row.get("state") != "SC" or row.get("listing_type") not in TAX_TYPES:
         return None, "not an SC tax row"
     source = str(row.get("source") or "")
-    if any(source.endswith(x) for x in NOT_COUNTY_TAX_SOURCES):
+    if any(source.endswith(x) for x in NOT_COUNTY_TAX_SOURCES) and not county_owed(row.get("raw"), source):
         return None, "state lien registry, not county tax"
     raw = row.get("raw") if isinstance(row.get("raw"), dict) else {}
     chs = raw.get("charleston_delinquent_tax") if isinstance(raw.get("charleston_delinquent_tax"), dict) else None

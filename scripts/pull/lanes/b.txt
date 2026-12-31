@@ -24,6 +24,7 @@ counties_sc.saluda_delinquent_tax
 counties_sc.sc_delinquent_tax_list
 counties_sc.sc_dor_delinquent_taxpayers
 counties_sc.sc_tax_delinquent
+counties_sc.sc_catalis_delinquent_roll
 counties_sc.spartanburg_delinquent_tax
 counties_sc.union_delinquent_tax
 counties_sc.york_delinquent_tax
@@ -63,3 +64,10 @@ counties_sc.greenwood_probate
 counties_sc.newberry_probate
 counties_sc.greenville_probate
 counties_sc.sc_richland_probate
+counties_sc.berkeley_paystar_tax
+counties_sc.darlington_recordhub
+counties_sc.lexington_probate
+counties_sc.sc_heir_estate_parcel_cache
+counties_sc.sc_tax_walled
+counties_sc.zombie_properties
+sc.york_property_tax

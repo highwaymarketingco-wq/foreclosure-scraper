@@ -33,9 +33,8 @@ from typing import Any, Iterable, Optional
 
 import structlog
 
-from ..sc_current_year import clean_record
 
-from .core import (SUPPRESSING, expires_at, is_expired, records_of, row_keys, scoped_keys,
+from .core import (read_record, SUPPRESSING, expires_at, is_expired, records_of, row_keys, scoped_keys,
                    split_key, utc_now)
 from .ledger import ledger_dir, load_all
 
@@ -81,7 +80,7 @@ def attachable(entry: dict, meta: Optional[dict] = None) -> Optional[dict]:
     lat = entry.get("latest")
     if not isinstance(lat, dict) or not lat.get("verdict"):
         return None
-    rec = dict(clean_record(lat))       # an SC bill that was not late when read is no late year
+    rec = dict(read_record(lat))        # an SC bill not late when read is no late year; no bill found is no answer
     v = (meta or {}).get(rec.get("verifier") or "")
     ttl = v.ttl_days if v is not None else entry.get("ttl_days")
     gov = list(v.governs_of(rec)) if v is not None else list(entry.get("governs") or [])
@@ -129,6 +128,7 @@ def apply_verification(listings: Iterable, directory: Optional[Path] = None,
         meta = _verifier_meta()
         case_scoped = _case_scoped(meta)
         now = now or utc_now()
+        listings = list(listings)
         active = [(sig, led) for sig, led in sorted(ledgers.items()) if led.rows]
         for sig, led in active:
             counts["signals"][sig] = {"entries": len(led.rows), "attached": 0}
@@ -148,6 +148,14 @@ def apply_verification(listings: Iterable, directory: Optional[Path] = None,
                         found[sig] = rec
                 raw = li.raw if isinstance(getattr(li, "raw", None), dict) else None
                 had = records_of(raw) if raw is not None else []
+                # a county-list check (scripts/sc_tax_list_check.py, no ledger entry) newer than
+                # the ledger's verdict stays on the row
+                for r in had:
+                    led_rec = found.get(r.get("signal"))
+                    if led_rec is not None and str(r.get("verifier") or "").startswith("tax_list_") \
+                            and r.get("verdict") != "unconfirmed" \
+                            and str(r.get("checked_at") or "") > str(led_rec.get("checked_at") or ""):
+                        del found[r.get("signal")]
                 other = [r for r in had if r.get("signal") not in found and not answers_row(li, r, meta)]
                 if other:                               # a stored verdict of another comp set
                     counts["dropped_other_comp_set"] = counts.get("dropped_other_comp_set", 0) + len(other)
@@ -171,6 +179,9 @@ def apply_verification(listings: Iterable, directory: Optional[Path] = None,
                 if counts["row_errors"] <= 3:
                     log.warning("verification_apply.row_failed",
                                 error=f"{type(exc).__name__}: {str(exc)[:160]}")
+        # a row landed after its parcel was checked gets the parcel's cleared answer
+        from ..tax_binding import share_parcel_verdicts
+        counts["parcel_shared"] = share_parcel_verdicts(listings, now)
         log.info("verification_apply.applied", **{k: v for k, v in counts.items()
                                                     if k not in ("unreadable",)})
     except Exception as exc:  # noqa: BLE001 - this step must never fail the run

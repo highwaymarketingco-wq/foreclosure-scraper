@@ -109,6 +109,22 @@ _JASPER_RECAPTCHA_RE = re.compile(
     r"please\s+complete\s+the\s+captcha\s+to\s+enter\s+this\s+site|g-recaptcha", re.I)
 
 
+def sticky_proxy_username(username: str | None, session_id: str | None = None) -> str | None:
+    """Pin a DataImpulse rotating-proxy login to ONE exit IP (`__cr.us;sessid.N`,
+    ~30 min, same port 823). Cloudflare's cf_clearance is bound to the IP that
+    solved the challenge; on the rotating gateway every new connection gets a
+    new IP, so the ExecuteSearch POST left from a different IP than the page
+    load/reCAPTCHA and 403'd (live 2026-12-17, 2/2 runs). Non-DataImpulse
+    logins and ones already carrying sessid/sessttl are returned unchanged."""
+    if not username or "sessid." in username or "sessttl." in username:
+        return username
+    import uuid
+    base = username.split("__", 1)[0]
+    if base.endswith("_country-us"):
+        base = base[: -len("_country-us")]
+    return f"{base}__cr.us;sessid.{session_id or uuid.uuid4().hex[:10]}"
+
+
 class ScRodWalledScraper(BaseScraper):
     """SC ROD sites — Beaufort (free JSON API, no browser), Clarendon
     (Cloudflare, cleared via this codebase's existing nodriver tier),
@@ -181,12 +197,35 @@ class ScRodWalledScraper(BaseScraper):
         try:
             # Launch patchright (stealth Chromium) with headless=False to auto-bypass Cloudflare
             playwright = await async_playwright().start()
-            browser = await playwright.chromium.launch(headless=False)
-            context = await browser.new_context(
+            browser = await playwright.chromium.launch(
+                headless=False,
+                args=["--no-sandbox", "--disable-blink-features=AutomationControlled"],
+            )
+            # Use US proxy for CF WAF bypass
+            proxy_url = None
+            for ppath in [".secrets/dataimpulse_proxy.txt", "/home/opc/foreclosure-scraper/.secrets/dataimpulse_proxy.txt"]:
+                import os as _os
+                if _os.path.exists(ppath):
+                    with open(ppath) as f:
+                        proxy_url = f.read().strip()
+                        break
+            context_kwargs = dict(
                 viewport={"width": 1920, "height": 1080},
                 user_agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
             )
+            if proxy_url:
+                from urllib.parse import urlparse
+                parsed = urlparse(proxy_url)
+                context_kwargs["proxy"] = {
+                    "server": f"{parsed.scheme}://{parsed.hostname}:{parsed.port}",
+                    "username": sticky_proxy_username(parsed.username),
+                    "password": parsed.password,
+                }
+            context = await browser.new_context(**context_kwargs)
             page = await context.new_page()
+            import os as _os2
+            if _os2.environ.get("JASPER_DEBUG_RESP"):
+                page.on("response", lambda r: log.info("jasper.resp", status=r.status, method=r.request.method, url=r.url[:140]) if (r.status >= 400 or r.request.method == "POST") else None)
             
             log.info("sc_rod_walled.jasper_loading", url=JASPER_BASE)
             await page.goto(JASPER_BASE, timeout=60000)
@@ -230,8 +269,18 @@ class ScRodWalledScraper(BaseScraper):
                     log.warning("sc_rod_walled.jasper_recaptcha_failed_all_attempts")
                     return out
             
+            # NO post-captcha navigation. A 2026-12-17 live run showed the old
+            # "CF pre-solve" (a goto to ExecuteSearch, then back to the
+            # base URL) AFTER the reCAPTCHA solve threw away the cleared
+            # session: the goto hung 30s, the re-loaded app had no clearance,
+            # and the search never got a grid (search_timeout / 403). The CF
+            # edge challenge is already cleared by the initial page load above
+            # (cf_cleared) in this same patchright context + proxy, so the
+            # in-page search below reuses that exact session -- ExecuteSearch
+            # POST returns 200 with real rows (9 live, 2026-12-17).
+            # Same convention as _fetch_iredell: drive THIS page in place.
+            
             # Now call ccs_devexpress with the cleared page
-            # (ccs_devexpress.discover_recent_distress_via_browser supports both nodriver Tab and Playwright Page per L1174-1176)
             docs = await ccs_devexpress.discover_recent_distress_via_browser(
                 page, "SC", "Jasper")
             

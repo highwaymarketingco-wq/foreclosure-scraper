@@ -231,9 +231,10 @@ def _mobile_homes_on() -> bool:
 
 
 def _headers(site: str) -> dict:
+    # CloudFront 403s when Referer/Origin are present (verified 2026-12-28).
+    # Accept: application/json alone returns 200 with 1000 records.
     return {"User-Agent": _UA, "Accept": "application/json",
-            "Content-Type": "application/json",
-            "Referer": f"{site}/taxes.html", "Origin": site}
+            "Content-Type": "application/json"}
 
 
 def _addr(block) -> str | None:
@@ -640,7 +641,8 @@ async def sweep_county(county: str, guid: str, site: str,
             return True
         return False
 
-    async with httpx.AsyncClient(timeout=90.0, headers=_headers(site)) as client:
+    _proxy = os.environ.get("PROXY_URL") or None
+    async with httpx.AsyncClient(timeout=90.0, headers=_headers(site), proxy=_proxy) as client:
         frontier = list(prefixes) if prefixes else list(_ALPHABET)
         depth = 1
         while frontier and depth <= max_depth:

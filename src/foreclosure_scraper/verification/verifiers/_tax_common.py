@@ -94,6 +94,8 @@ NON_PROPERTY_TAX_SOURCES = frozenset({
     "counties_nc.nc_ecourts_judgments",
     "counties_sc.sc_dew_lien_registry",
     "counties_sc.sc_state_tax_lien",
+    "counties_sc.sc_dor_tax_lien",
+    "counties_sc.sc_dor_delinquent_taxpayers",
 })
 
 # tax_bill_not_due / tax_one_year_late (models.ListingType, 2026-12-22) are tax_lien rows that

@@ -118,6 +118,7 @@ def label_for(row: Any, today: Optional[date] = None) -> Optional[tuple[str, Opt
     year count is unknown, a row with a sale still ahead, and a row the county check found
     paid or not owed (that row needs its verdict read, not a watch-list label)."""
     from . import distress_score as _ds
+    from .verification.core import records_of
     li = _as_listing(row)
     cur = li.listing_type.value if hasattr(li.listing_type, "value") else str(li.listing_type or "")
     raw = li.raw if isinstance(li.raw, dict) else {}
@@ -130,7 +131,7 @@ def label_for(row: Any, today: Optional[date] = None) -> Optional[tuple[str, Opt
     else:
         was = cur
     paid = any(isinstance(r, dict) and r.get("signal") == "tax_lien" and r.get("verdict") in ("stale", "refuted")
-               for r in raw.get("verification") or [])
+               for r in records_of(raw))
     if _ds.tax_record_is_foreign(li):
         return (cur, None) if cur in LABEL_TYPES else None    # a stranger's record: label neither way
     standing = _ds.tax_years_standing(li, today)

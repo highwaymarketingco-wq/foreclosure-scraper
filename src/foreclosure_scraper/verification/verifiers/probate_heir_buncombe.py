@@ -27,7 +27,7 @@ same notice or roll ("obituary", "ADMINISTRATOR", "EXECUTOR", "heir_estate_owner
 "ESTATE OF", "notice_to_creditors"), so it is governed with them (see GOVERNS).
 
 THE DECEDENT (decedent_of(); pure). The first usable name of: raw.probate.decedent / raw.estate,
-raw.obituary.decedent, raw.heir_estate.heir_names (a role "heir"/"estate" entry is the person
+raw.obituary.decedent, raw.heir_estate.heir_names (a role "decedent"/"heir"/"estate" entry is the person
 WHOSE heirs or estate hold title, i.e. the decedent, not an heir), heir_estate.owner_of_record, an
 owner name that names a death, the notice's defendant / owner name, and "Estate of <name>" in the
 notice text. Junk ("deceased", "Said Deceased To Exhibit") is skipped. Title Case reads FIRST
@@ -113,7 +113,7 @@ VERDICTS (core.py's meanings):
   refuted      ONLY on positive contrary evidence, three precise cases:
                (R0) no_death_word_on_roll: the row's only claim is an heir-roll block whose own
                     roll string and heir entries carry no death word at all (no HEIR / HEIRS /
-                    ESTATE / EST OF token, no role heir/estate entry; nothing else on the row
+                    ESTATE / EST OF token, no role decedent/heir/estate entry; nothing else on the row
                     names a death), and the county layer by the row's PIN shows no death word on
                     the owner either. On the 10/6 board these are the scraper's pre-word-boundary
                     substring matches ("...HEIR..." inside a surname, match "heirs"): the county
@@ -144,7 +144,7 @@ party the row carries is searched on vt.ncsbe.gov (enrichment_nc_voter_lookup.nc
 Registered AND Removed-or-Denied, statewide, a fresh client per search), classified with
 elderly_disabled.classify_voters (registered first: one -> active / inactive, several -> the
 city picks one, else ambiguous; else any removed -> removed; else not_found). Groups: the
-heir_names entries (role heir/estate = the decedent named on the roll; other/trustee = a co-owner
+heir_names entries (role decedent/heir/estate = the decedent named on the roll; other/trustee = a co-owner
 named beside the heirs), the county's care-of, the personal representative. Published as COUNTS
 per group and status only (heir_liveness), at most MAX_VOTER_SEARCHES per row.
 
@@ -363,7 +363,7 @@ def decedent_of(row: Any) -> Optional[dict]:
         tried.append(("obituary.decedent", str(ob["decedent"])))
     he = raw.get("heir_estate") if isinstance(raw.get("heir_estate"), dict) else {}
     for h in he.get("heir_names") or []:
-        if isinstance(h, dict) and h.get("role") in ("heir", "estate") and h.get("name"):
+        if isinstance(h, dict) and h.get("role") in ("decedent", "heir", "estate") and h.get("name"):
             tried.append(("heir_estate.heir_names", str(h["name"])))
             break
     oor = str(he.get("owner_of_record") or "")
@@ -394,7 +394,7 @@ def decedent_of(row: Any) -> Optional[dict]:
 
 def roll_only_without_death_word(row: Any) -> bool:
     """The row's only claim is an heir-roll block (raw.heir_estate) whose roll string and heir
-    entries carry no death word at all: no HEIR/HEIRS/ESTATE/EST OF token, no role heir/estate
+    entries carry no death word at all: no HEIR/HEIRS/ESTATE/EST OF token, no role decedent/heir/estate
     entry, and nothing else on the row names a death (no real probate block, no obituary, not a
     probate notice, no owner / defendant naming a death). On the 10/6 board these are the
     scraper's pre-word-boundary substring matches ("...HEIR..." inside a surname, match="heirs")."""
@@ -406,7 +406,7 @@ def roll_only_without_death_word(row: Any) -> bool:
         return False
     if _ROLL_DEATH.search(str(he.get("owner_of_record"))):
         return False
-    if any(isinstance(h, dict) and (h.get("role") in ("heir", "estate")
+    if any(isinstance(h, dict) and (h.get("role") in ("decedent", "heir", "estate")
                                     or _ROLL_DEATH.search(str(h.get("raw") or "")))
            for h in he.get("heir_names") or []):
         return False
@@ -970,7 +970,7 @@ def decide(claim: dict, parcel: Optional[dict], dec: Person, death: dict,
 
 def named_parties(row: Any, dec: Optional[Person]) -> list[tuple[str, Person, Optional[str]]]:
     """(group, person, city) for every named party the row carries: heir_names entries
-    ('decedent_named' when the entry names the decedent / is role heir or estate, else
+    ('decedent_named' when the entry names the decedent / is role decedent, heir or estate, else
     'co_owner_named'), the care-of, the personal representative. Deduplicated by name."""
     d = _d(row)
     raw = _raw(d)
@@ -996,7 +996,7 @@ def named_parties(row: Any, dec: Optional[Person]) -> list[tuple[str, Person, Op
 
     for h in he.get("heir_names") or []:
         if isinstance(h, dict) and h.get("name"):
-            g = "decedent_named" if h.get("role") in ("heir", "estate") else "co_owner_named"
+            g = "decedent_named" if h.get("role") in ("decedent", "heir", "estate") else "co_owner_named"
             add(g, h["name"], prop_city or mail_city)
     if he.get("care_of"):
         add("care_of", he["care_of"], mail_city)

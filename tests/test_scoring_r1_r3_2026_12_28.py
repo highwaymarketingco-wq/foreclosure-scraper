@@ -4,7 +4,7 @@ R1  a late single-year or not-yet-due balance is not a lead (NC: 2+ completed ye
 R2  bank-owned, listed, registry-site and surplus rows have no score, and REO rows are labelled
 R3  HOT does not require two stacked problems (owner, 2026-12-27)
 """
-from datetime import date
+from datetime import date, datetime
 
 import pytest
 
@@ -153,6 +153,9 @@ def sc_row(*years, **kw):
                                     "basis": "own_record"},
            "qpaybill_roll": {"years_unpaid": [str(y) for y in years]},
            "owner_mailing": {"mailing": "99 OTHER RD TESTVILLE SC 29000"}}
+    # still on the roll when read after the January due date (R6: a bill read before it was due
+    # is no delinquency)
+    kw.setdefault("last_seen", datetime(2027, 2, 1))
     return row(state="SC", raw=raw, source="counties_sc.qpaybill_delinquent_roll", **kw)
 
 

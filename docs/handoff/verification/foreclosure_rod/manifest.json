@@ -1,19 +1,19 @@
 {
  "buckets": 1,
  "counts": {
-  "confirmed": 52,
+  "confirmed": 77,
   "refuted": 1,
-  "rows": 276,
-  "stale": 12,
-  "unconfirmed": 209,
+  "rows": 360,
+  "stale": 14,
+  "unconfirmed": 266,
   "wall": 0
  },
- "generated_at": "2026-12-29T16:46:20Z",
+ "generated_at": "2026-12-31T00:44:32Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-29T16:46:20Z",
+  "at": "2026-12-31T00:44:32Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
@@ -21,42 +21,48 @@
   "recheck_only": false,
   "requests": {
    "errors": {
-    "roster:legacyweb.randolphcountync.gov": 1
+    "gisweb.hendersoncountync.gov": 1
    },
    "requests": {
-    "gis.buncombecounty.org": 4,
+    "gis.berkeleycountysc.gov": 214,
+    "gis.buncombecounty.org": 3,
+    "gis.lincolncountync.gov": 6,
     "gis.rutherfordcountync.gov": 4,
-    "gisweb.hendersoncountync.gov": 3,
+    "gis.sumter-sc.com": 13,
+    "gisweb.hendersoncountync.gov": 25,
     "laurenscountygis.org": 4,
-    "roster:brunswick-so-nc.zuercherportal.com": 1,
-    "roster:cc.southernsoftware.com": 2,
-    "roster:guilfordcountysheriff.policetocitizen.com": 1,
-    "roster:kershaw-so-sc.zuercherportal.com": 1,
-    "roster:legacyweb.randolphcountync.gov": 1,
-    "roster:oconee-so-sc.zuercherportal.com": 1,
-    "roster:p2c.lincolnsheriff.org": 1
+    "maps.lex-co.com": 16,
+    "saludacountysc.net": 5,
+    "services.nconemap.gov": 128,
+    "services1.arcgis.com": 47,
+    "services5.arcgis.com": 17,
+    "services6.arcgis.com": 17,
+    "services8.arcgis.com": 34,
+    "services9.arcgis.com": 33,
+    "www.greenwoodsc.gov": 109,
+    "www.horrycountysc.gov": 4
    }
   },
   "result": {},
-  "seconds": 98,
+  "seconds": 2010,
   "selection": {
-   "applies": 218,
-   "not_due_retry": 154,
-   "not_due_ttl": 64
+   "applies": 302,
+   "not_due_retry": 211,
+   "not_due_ttl": 91
   },
   "source": null,
   "tier": null
  },
- "rows": 276,
+ "rows": 360,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 534588,
+   "bytes": 653794,
    "file": "000.json",
-   "rows": 276,
-   "sha256": "39ca21007df2ec7c6f6a48016bffc0b7c1b9addcb720ca42abf25ea7659c79ea"
+   "rows": 360,
+   "sha256": "5395ba6adbd3389054a7d3309c6c125a5074b691946e92f660cc001a129a3d6c"
   }
  ],
  "signal": "foreclosure_rod",

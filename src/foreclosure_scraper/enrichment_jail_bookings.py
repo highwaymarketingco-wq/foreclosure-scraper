@@ -304,6 +304,7 @@ from .scrapers.national.jail_bookings import (
     _fetch_aiken,
     _fetch_carteret,
     _fetch_georgetown,
+    _fetch_jailtracker,
     _fetch_beaufort_mugshots,
     _fetch_newberry_pdf_bulletin,
     _fetch_caldwell_pdf,
@@ -568,6 +569,8 @@ ROSTERS = [
     # (release_date populated when present) rather than current-roster-only.
     ("SC", "Georgetown", "georgetown_bookings",
      "https://www.gcsheriff.org/enforcement-division/booking-and-release/"),
+    # SC Greenwood -- JailTracker image-CAPTCHA tenant (2Captcha base64); see _fetch_jailtracker.
+    ("SC", "Greenwood", "jailtracker", "Greenwood_County_SC"),
     # SC Beaufort -- genuinely new county (zero prior registration anywhere, found by a
     # dedicated jail research pass 2026-12-02; the only "Beaufort" previously in this codebase
     # was Beaufort NC, an unrelated county in national.jail_bookings' own round-15 "no source
@@ -1157,6 +1160,8 @@ async def _load_roster(state: str, county: str, vendor: str, target: str,
         recs = await _fetch_carteret(target)
     elif vendor == "georgetown_bookings":
         recs = await _fetch_georgetown(target)
+    elif vendor == "jailtracker":
+        recs = await _fetch_jailtracker(target)
     elif vendor == "beaufort_mugshots":
         recs = await _fetch_beaufort_mugshots(target)
     elif vendor == "newberry_pdf_bulletin":

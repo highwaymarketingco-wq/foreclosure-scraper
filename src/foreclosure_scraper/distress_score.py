@@ -63,6 +63,7 @@ from .quiet_title.names import is_entity as _is_entity_name, roll_markers as _ro
 from .sc_tax_stage import (SOLD_OUT_OF_DISTRESS, classify as _sc_classify, is_flc_source,
                            sc_tax_sale_status)
 from .models import Listing
+from .name_checks import refused_signals
 from .name_normalize import caption_case_agrees, party_middle_verdict
 from .enrichment_equity import (
     equity_is_evidenced, is_countable_debt, valuation_ran_without_arv, debt_is_tax_balance)
@@ -74,10 +75,12 @@ from .signal_freshness import (
 from .valuation.grading import ARV_TRUST_BLOCKS_DERIVED, arv_trust, equity_pct_for_ranking
 from .lead_settings import value as setting
 from .state_law import SC_TAX_REDEMPTION_DAYS, SCORE_STALE_GRACE_DAYS
+from .verification.core import bill_not_late
 from .value_basis import (
     ARV, AS_IS, BOTH, distress_story, foreclosure_stage, no_lane, reader_basis, value_basis)
 from .verification.core import (block_suppressed, is_expired, qualifiers, records_of,
                                 suppressed_scorer_signals)
+from . import rutherford_roll
 from .enrichment_amount_owed import (is_asking_price_amount, is_asking_price_row,
                                      is_standing_tax_roll_row)
 from .enrichment_tax_owed import tax_not_yet_late as _tax_not_yet_late_raw
@@ -453,6 +456,7 @@ _LISTING_TYPE_SIGNAL = {
     # property. Weighted under recorded_debt; name-only evidence (_type_evidence), so it never
     # completes a stack or makes a row record-linked for the HOT gate.
     "lien_claim": ("FINANCIAL", 10),
+    "state_lien": ("FINANCIAL", 10),   # a lien on the person, weighted as any other lien
 }
 _TAX_SALE_STANDING_ROLL_WEIGHT = 20   # a delinquent roll with no upcoming sale date = tax_lien (F10)
 #: listing types an NC Judgment Search hit becomes (court_record_ended governs their type signal)
@@ -474,7 +478,7 @@ SIGNAL_CATEGORY = {
     "hoa_sale": "FINANCIAL", "tax_sale_overage": "FINANCIAL", "court_sale": "FINANCIAL",
     "upset_bid": "FINANCIAL", "recorded_debt": "FINANCIAL", "str_permit_lapsed": "FINANCIAL",
     "deferral_rollback": "FINANCIAL", "lien": "FINANCIAL", "builder_distress": "FINANCIAL",
-    "judgment_lien": "FINANCIAL", "lien_claim": "FINANCIAL",
+    "judgment_lien": "FINANCIAL", "lien_claim": "FINANCIAL", "state_lien": "FINANCIAL",
     "auction": "SALES", "reo": "SALES", "mls_withdrawn_expired": "SALES",
     "stale_on_market": "SALES", "price_cut": "SALES", "partition": "SALES",
     "distressed": "PROPERTY", "code_enforcement": "PROPERTY", "distressed_condition": "PROPERTY",
@@ -1166,7 +1170,7 @@ def tax_prior_cycle_only(li: Listing) -> bool:
 
 RULE_PAID_VERDICT_COVERS_EQUAL_AMOUNT = True
 RULE_JUDGMENT_LABEL_NEEDS_A_RECORD = False       # held: dry run reviewed first (2026-12-23)
-_COURT_OR_LIEN_TYPES = frozenset({"foreclosure_sale", "lis_pendens", "judgment_lien", "lien_claim",
+_COURT_OR_LIEN_TYPES = frozenset({"foreclosure_sale", "lis_pendens", "judgment_lien", "lien_claim", "state_lien",
                                   "sheriff_sale", "auction", "hoa_sale", "upset_bid", "bankruptcy"})
 _COURT_OR_LIEN_BLOCKS = ("liens", "judgment_lien", "judgments", "liensnc", "court", "court_record", "nc_ecourts")
 
@@ -1362,7 +1366,7 @@ def _resolved_by_name(r: dict) -> bool:
 class _Collected:
     """Everything one listing contributes to its parcel group."""
     __slots__ = ("signals", "stale", "events", "stay", "big_old", "two_year", "tax_standing", "tax_arrears", "held",
-                 "year_gated", "years_unknown", "recheck", "life_estate", "name_matched", "methods",
+                 "year_gated", "years_unknown", "recheck", "life_estate", "life_tenant", "name_matched", "methods",
                  "estate_proof", "roll_claim_ended")
 
     def __init__(self) -> None:
@@ -1379,6 +1383,7 @@ class _Collected:
         self.years_unknown: bool = False                       # one of them is held for unknown years
         self.recheck: bool = False                             # only an expired county check shows 2+ years
         self.life_estate: bool = False                         # a caution, not a signal (rule 82)
+        self.life_tenant: bool = False                         # life-estate wording only: nobody died
         self.name_matched: set[str] = set()                    # signals this row supports by a name match only
         self.methods: set[str] = set()                         # how that name match was made
         self.estate_proof: set[str] = set()                    # estate_proof(): the absentee-estate floor
@@ -1454,6 +1459,10 @@ def _collect(li: Listing, prior_price: Optional[float], today: date) -> _Collect
     # or stale verdict removes the scorer signals its record governs, at the end of this
     # function. "recorded_debt:tax" is the partial rule read in the debt block below.
     drop = tax_listing_drop(li, suppressed_scorer_signals(r, today))
+    if rutherford_roll.covers(li.source, r) and rutherford_roll.says_nothing_unpaid(r):
+        drop = set(drop) | {"tax_lien", "tax_sale", "recorded_debt:tax"}
+    if tax_bill_unread_since_due(li, r, today) and not _is_tax_sale_stage(li):
+        drop = set(drop) | {"recorded_debt:tax", "tax_lien", "tax_sale"}
 
     # ---- the listing-type signal ---------------------------------------------------
     override = None
@@ -1801,6 +1810,7 @@ def _collect(li: Listing, prior_price: Optional[float], today: date) -> _Collect
         # the whole row is one code case: with the case closed, the listing type, the case block
         # and the raw distressed flag the scraper set from it all say nothing current
         drop = set(drop) | {"code_enforcement", "distressed", "distressed_condition"}
+    drop = set(drop) | _closed_code_case_drop(li, r)
     if drop:
         c.signals = [x for x in c.signals if x[0] not in drop]
         c.events = [e for e in c.events if e[0] not in drop]
@@ -1819,6 +1829,8 @@ def _collect(li: Listing, prior_price: Optional[float], today: date) -> _Collect
         c.events = [e for e in c.events if e[0] not in RELATIONSHIP_SIGNALS]
         c.held.append(RELATIONSHIP_HELD_NO_PROPERTY)
     _mark_name_matches(li, r, c)
+    _drop_unconfirmed_names(li, r, c)
+    _drop_life_estate_death(li, r, c, drop)
     c.estate_proof = estate_proof(li, drop)
     c.roll_claim_ended = roll_claim_ended(li, drop)
     return c
@@ -1929,6 +1941,55 @@ def estate_proof(li: Listing, drop=()) -> set[str]:
     return out
 
 
+#: every way a roll writes a life estate
+_LIFE_WORDING_RE = re.compile(r"\bLIFE[\s\-]*(?:EST|TENAN)|\(\s*L\s*/\s*E\s*\)|\bL/E\b|'LT'", re.I)
+LABEL_LIFE_TENANT = "life tenant, presumed living"
+#: heir-roll keywords: what a producer tags from the owner wording alone
+_ROLL_WORDING_KEYWORDS = frozenset({"heir_estate_owner_of_record", "life_estate_owner_of_record"})
+
+
+def life_estate_only(li: Listing, drop=()) -> bool:
+    """The only wording that looks like a death on this row is a LIFE ESTATE: the life tenant is a
+    living person (rule book: "a life-estate entry on the roll is not proof"). False when the name
+    also says heirs / estate of / deceased, or a probate case, an attached obituary or a proven
+    death stands on the row."""
+    raw = li.raw if isinstance(li.raw, dict) else {}
+    he = raw.get("heir_estate") if isinstance(raw.get("heir_estate"), dict) else {}
+    names = [str(li.owner_name or ""), str(he.get("owner_of_record") or "")]
+    tags = raw.get("life_events")
+    life = bool(he.get("life_estate") or he.get("match") == "life_estate"
+                or (isinstance(tags, (list, tuple, set)) and "life_estate" in tags)
+                or any(_LIFE_WORDING_RE.search(n) for n in names))
+    if not life:
+        return False
+    if any(_name_proves_estate(_LIFE_WORDING_RE.sub(" LIFE ESTATE ", n)) for n in names):
+        return False
+    om = raw.get("obituary_match")
+    if isinstance(raw.get("obituary"), dict) or (isinstance(om, dict) and om.get("status") == "attached"):
+        return False
+    ds = raw.get("death_status")
+    hr = raw.get("heir_research")
+    if any(isinstance(b, dict) and b.get("status") == "proven_dead" for b in (ds,)) \
+            or (isinstance(hr, dict) and hr.get("death_status") == "proven_dead"):
+        return False
+    return not _case_proves_estate(li, drop)
+
+
+def _drop_life_estate_death(li: Listing, r: dict, c: "_Collected", drop) -> None:
+    """Take estate_lead and probate_deed off a row whose only wording is a life estate. A probate
+    deed read from a recorded instrument (another keyword) stays."""
+    if not life_estate_only(li, drop):
+        return
+    c.life_estate = True
+    c.life_tenant = True
+    rs = r.get("relationship_signal")
+    gone = {"estate_lead"}
+    if not isinstance(rs, dict) or rs.get("keyword") in _ROLL_WORDING_KEYWORDS:
+        gone.add("probate_deed")
+    c.signals[:] = [s for s in c.signals if s[0] not in gone]
+    c.year_gated[:] = [s for s in c.year_gated if s[0] not in gone]
+
+
 def name_match_methods(li: Listing) -> tuple[set[str], set[str]]:
     """(methods that attached the WHOLE row to its parcel by name, methods that attached a death
     fact to the row by name). Labels only: nothing is demoted on them yet (owner, 2026-12-27)."""
@@ -1960,6 +2021,27 @@ def _mark_name_matches(li: Listing, r: dict, c: "_Collected") -> None:
         if row or (death and name in _DEATH_SIGNALS):
             c.name_matched.add(name)
             c.methods |= row | (death if name in _DEATH_SIGNALS else set())
+
+
+def _drop_unconfirmed_names(li: Listing, r: dict, c: "_Collected") -> None:
+    """Rule 57 (owner, 2026-12-27): a signal only a name supports stops counting once every
+    second check failed (raw['name_check'], name_checks.py). It stays visible, marked not
+    confirmed. A signal that is no longer name-based (a county record now states it) is kept."""
+    refused = refused_signals(r, li.parcel_id)
+    if not refused:
+        return
+    gone = {n for n, _c, _w, e in (*c.signals, *c.year_gated)
+            if n in refused and (e in _WEAK_EVIDENCE or n in c.name_matched)}
+    if not gone:
+        return
+    c.signals[:] = [x for x in c.signals if x[0] not in gone]
+    c.events = [e for e in c.events if e[0] not in gone]
+    c.year_gated = [x for x in c.year_gated if x[0] not in gone]
+    c.years_unknown = c.years_unknown and bool(c.year_gated)
+    c.recheck = c.recheck and c.years_unknown
+    if gone & {"recorded_debt", "tax_lien", "tax_sale"}:
+        c.big_old = c.two_year = False
+    c.held.extend(f"name match not confirmed: {n}" for n in sorted(gone))
 
 
 def _is_tax_sale_stage(li: Listing) -> bool:
@@ -2005,6 +2087,14 @@ def _charlotte_case_closed(li: Listing, r: dict, today: date) -> bool:
     if li.source != _CHARLOTTE_CASE_SOURCE or r.get("condemned"):
         return False
     for rec in records_of(r):
+        if rec.get("verifier") == "code_enforcement_city_open_data":
+            # the other Charlotte check: it governs only the code block, and on this feed the
+            # listing type says the same thing ("no case at this address", R18)
+            ev = rec.get("evidence") if isinstance(rec.get("evidence"), dict) else {}
+            if rec.get("verdict") == "refuted" and ev.get("reason") == "no_case_at_address" and not is_expired(
+                    rec, datetime(today.year, today.month, today.day, tzinfo=timezone.utc)):
+                return True
+            continue
         if rec.get("verifier") != "code_enforcement_charlotte":
             continue
         ev = rec.get("evidence") if isinstance(rec.get("evidence"), dict) else {}
@@ -2014,6 +2104,60 @@ def _charlotte_case_closed(li: Listing, r: dict, today: date) -> bool:
                 rec, datetime(today.year, today.month, today.day, tzinfo=timezone.utc)):
             return True
     return False
+
+
+def _tax_read_day(li: Listing, r: dict) -> Optional[date]:
+    """The last day anything read this row's tax bill: the source row, the county check that wrote
+    the balance, or a later check that confirmed it."""
+    days = [li.last_seen.date() if li.last_seen else None]
+    owed = r.get("tax_owed") if isinstance(r.get("tax_owed"), dict) else {}
+    days.append(to_date(owed.get("checked_at")))
+    days += [to_date(rec.get("checked_at")) for rec in records_of(r)
+             if rec.get("signal") in ("tax_lien", "tax_sale") and rec.get("verdict") == "confirmed"]
+    return max((d for d in days if d), default=None)
+
+
+def tax_bill_unread_since_due(li: Listing, r: dict, today: date) -> bool:
+    """The only unpaid bill was not late on the last day anything read it. The due date passing
+    does not show it went unpaid, so it is no delinquency until something reads it again (R6)."""
+    read = _tax_read_day(li, r)
+    return bool(read and read < today and not tax_not_yet_late(li, today) and tax_not_yet_late(li, read))
+
+
+_GASTONIA_CASE_SOURCE = "counties_nc.gastonia_code_enforcement"
+_SPARTANBURG_CONDEMNED_SOURCE = "counties_sc.spartanburg_condemned"
+
+
+def _closed_code_case_drop(li: Listing, r: dict) -> set:
+    """Signals a Gastonia or Spartanburg "no longer open" answer ends, expired or not (R18). The
+    answer expires (14 and 30 days) but a closed case does not reopen by waiting, and a rescore
+    after that put the signal back.
+
+    Gastonia: holds while every case id on the row is one the check read about. A newer case
+    brings a new id and the signal returns. On the case feed's own row the listing type and the
+    distressed flag came from the same case, so they end too.
+    Spartanburg: the county card no longer rates the building dilapidated. Its bare True block
+    names no source, so this is for the condemned feed's own row only, and it stops holding once
+    that feed has read the row again since the check."""
+    drop: set = set()
+    for rec in records_of(r):
+        ev = rec.get("evidence") if isinstance(rec.get("evidence"), dict) else {}
+        verifier, verdict = rec.get("verifier"), rec.get("verdict")
+        if verifier == "code_enforcement_gastonia" and verdict == "stale" and ev.get("reason") == "case_closed":
+            ce = r.get("code_enforcement")
+            if not (isinstance(ce, dict) and ce.get("source") == "gastonia_cityview_locator"):
+                continue
+            now_ids = {str(v.get("case_id")) for v in ce.get("violations") or [] if isinstance(v, dict)}
+            if now_ids and now_ids <= {str(i) for i in ev.get("claimed_case_ids") or []}:
+                drop.add("code_enforcement")
+                if li.source == _GASTONIA_CASE_SOURCE and not r.get("condemned"):
+                    drop |= {"distressed", "distressed_condition"}
+        elif (verifier == "code_enforcement_spartanburg" and verdict in ("stale", "refuted")
+              and li.source == _SPARTANBURG_CONDEMNED_SOURCE and r.get("code_enforcement") is True):
+            seen = li.last_seen.strftime("%Y-%m-%d") if li.last_seen else ""
+            if seen <= str(rec.get("checked_at") or "")[:10]:
+                drop |= {"code_enforcement", "distressed_condition"}
+    return drop
 
 
 def _type_evidence(lt: str, slugs: list[str], by_name: bool, *, helene: bool = False) -> str:
@@ -2219,8 +2363,13 @@ TWO_YEAR_TAX_EXCLUDED = "tax_two_year_excluded"
 #: 1.0 items 5, 6 and 8; 2B D4 for personal-property bills). The labelling pass writes
 #: raw['board_category']; a row typed reo is bank-owned whether or not the pass has reached it.
 #: Such a row stays on the board with its facts and never sits above COLD.
-UNSCORED_CATEGORIES = frozenset({"bank_owned", "listed_for_sale", "registry_site", "personal_property_bill"})
+UNSCORED_CATEGORIES = frozenset({"bank_owned", "listed_for_sale", "registry_site", "personal_property_bill",
+                                 "duplicate_row"})
 
+
+#: sources whose rows are ordinary asking-price listings found by a keyword (rule 6): the scorer
+#: labels and unscores them itself, so a newly landed row needs no separate labelling pass
+KEYWORD_LISTING_SOURCES = frozenset({"national.craigslist_fsbo", "national.landandfarm", "national.landwatch"})
 
 #: rules 20, 21, 23, 35 and 73: an unscored row has no score either, not only a COLD tier
 RULE_UNSCORED_ZERO_SCORE = True
@@ -2232,8 +2381,12 @@ def unscored_category(li) -> str | None:
     cat = raw.get("board_category")
     if isinstance(cat, str) and cat in UNSCORED_CATEGORIES:
         return cat
+    if raw.get("duplicate_of"):
+        return "duplicate_row"            # the same county parcel is already on another row
     lt = getattr(li, "listing_type", None)
     lt = str(getattr(lt, "value", lt) or "")
+    if str(getattr(li, "source", "") or "") in KEYWORD_LISTING_SOURCES:
+        return "listed_for_sale"
     if lt == "tax_sale_overage":
         return "surplus"                  # rule 73: money left after a sale, not a property lead
     return "bank_owned" if lt == "reo" else None
@@ -2308,8 +2461,11 @@ def two_year_tax_hold(li: Listing, today: Optional[date] = None) -> Optional[str
     from .verification.core import records_of
     checks = [r for r in records_of(raw) if r.get("signal") in ("tax_lien", "tax_sale")
               and r.get("verdict") in ("confirmed", "stale", "refuted")]
-    if any(r.get("verdict") in ("stale", "refuted") for r in checks):
+    ended = [r for r in checks if r.get("verdict") in ("stale", "refuted")]
+    if any(not bill_not_late(r) for r in ended):
         return "county_check_says_paid"                 # any such answer on the row, expired or not
+    if ended:
+        return "county_check_bill_not_late"             # nothing paid, nothing past due either
     confirmed = sorted((r for r in checks if r.get("verdict") == "confirmed"),
                        key=lambda r: str(r.get("checked_at") or ""))
     if any((r.get("evidence") or {}).get("owner_match") == "different" for r in confirmed):
@@ -2507,6 +2663,9 @@ def _equity_info(li: Listing, basis: Optional[str] = None) -> tuple[Optional[str
             return None, False, False
         if eqb.get("withheld"):
             return None, False, False
+    vc = raw.get("value_check")
+    if isinstance(vc, dict) and vc.get("status") == "unverified" and vc.get("board_value") == li.market_value:
+        return None, False, True      # the county shows another value and no county page settles it
     if eqb.get("as_is_conflict"):
         # The as-is anchor failed its own sanity check (enrichment_equity.
         # as_is_value_implausible). "Don't trust this row's valuation" -- not "fall
@@ -2818,7 +2977,12 @@ def _dated_sale_days(li: Listing, today: date) -> Optional[int]:
     return (sd - today).days
 
 
-def _labels_and_cautions(active: list, names: set, life_estate: bool, today: date) -> tuple[list, list]:
+CAUTION_VALUE_UNVERIFIED = "value not verified: the county shows a different figure"
+CAUTION_ONE_BILL = "tax balance not verified with the county: it may be one bill, not the total past due"
+
+
+def _labels_and_cautions(active: list, names: set, life_estate: bool, today: date,
+                         life_tenant: bool = False) -> tuple[list, list]:
     """Words shown on the row. They never change rank."""
     from .call_ready import owner_kind
     labels: list[str] = []
@@ -2838,6 +3002,16 @@ def _labels_and_cautions(active: list, names: set, life_estate: bool, today: dat
         cautions.append(CAUTION_GOV_LIEN)
     if life_estate:
         cautions.append(CAUTION_LIFE_ESTATE)
+    if life_tenant and not names & _DEATH_SIGNALS:
+        labels.append(LABEL_LIFE_TENANT)
+    for li in active:
+        raw = li.raw if isinstance(li.raw, dict) else {}
+        vc, to = raw.get("value_check"), raw.get("tax_owed")
+        if isinstance(vc, dict) and vc.get("status") == "unverified" and vc.get("board_value") == li.market_value:
+            cautions.append(CAUTION_VALUE_UNVERIFIED)
+        if isinstance(to, dict) and to.get("balance_basis") == "one_bill_unverified":
+            cautions.append(CAUTION_ONE_BILL)
+    cautions = list(dict.fromkeys(cautions))
     if names & _DEATH_SIGNALS or any(owner_names_a_death(li.owner_name) for li in active):
         cautions.append(CAUTION_ESTATE)
     return labels, cautions
@@ -2884,6 +3058,27 @@ def sc_tax_only_before_execution(active: list[Listing], sigs: list, sold: Option
     return True
 
 
+def _same_record_key(li: Listing) -> Optional[tuple]:
+    """What makes two rows the same source record held twice; None when too thin to say."""
+    owner = " ".join(str(li.owner_name or li.defendant or "").upper().split())
+    address = " ".join(str(li.street_address or "").upper().split())
+    if not owner or not str(li.parcel_id or "").strip():
+        return None
+    return (str(li.source or ""), str(li.parcel_id), owner, address, li.opening_bid)
+
+
+def _refused_on_copies(active: list[Listing]) -> dict:
+    """{record key: signals a name check refused}, so a copy of a checked row is not left saying
+    what the check refused (rule 57)."""
+    out: dict = {}
+    for li in active:
+        raw = li.raw if isinstance(li.raw, dict) else {}
+        refused, key = refused_signals(raw, li.parcel_id), _same_record_key(li)
+        if refused and key:
+            out[key] = out.get(key, frozenset()) | refused
+    return out
+
+
 def _score_group(active: list[Listing], prior_prices: dict, today: date,
                  context: tuple = ()) -> dict:
     """The `distress_stack` of one parcel group (every listing on it, sold ones excluded).
@@ -2902,6 +3097,7 @@ def _score_group(active: list[Listing], prior_prices: dict, today: date,
     years_unknown = False
     recheck = False
     life_estate = False
+    life_tenant = False
     name_matched: set[str] = set()
     record_matched: set[str] = set()
     methods: set[str] = set()
@@ -2909,14 +3105,26 @@ def _score_group(active: list[Listing], prior_prices: dict, today: date,
     roll_ended = False
     tax_standing: Optional[tuple] = None
     tax_arrears: Optional[float] = None
+    on_copies = _refused_on_copies(active)
     for li in active:
         prior_price = prior_prices.get(li.dedupe_key()) if prior_prices else None
         col = _collect(li, prior_price, today)
+        if on_copies and not (li.raw or {}).get("name_check"):
+            gone = on_copies.get(_same_record_key(li), frozenset())
+            if gone:
+                col.signals[:] = [x for x in col.signals if x[0] not in gone]
+                col.events = [e for e in col.events if e[0] not in gone]
+                col.year_gated = [x for x in col.year_gated if x[0] not in gone]
+                col.years_unknown = col.years_unknown and bool(col.year_gated)
+                col.recheck = col.recheck and col.years_unknown
+                if gone & {"recorded_debt", "tax_lien", "tax_sale"}:
+                    col.big_old = col.two_year = False
         held.extend(col.held)
         year_gated.extend(col.year_gated)
         years_unknown = years_unknown or col.years_unknown
         recheck = recheck or col.recheck
         life_estate = life_estate or col.life_estate
+        life_tenant = life_tenant or col.life_tenant
         name_matched |= col.name_matched
         methods |= col.methods
         proof |= col.estate_proof
@@ -3170,7 +3378,7 @@ def _score_group(active: list[Listing], prior_prices: dict, today: date,
         ds["held_signals"] = sorted(set(held))
     if without_lot:
         ds["without_lot"] = without_lot
-    labels, cautions = _labels_and_cautions(active, names, life_estate, today)
+    labels, cautions = _labels_and_cautions(active, names, life_estate, today, life_tenant)
     if unknown_exempt:
         labels.append(TAX_UNKNOWN_EXEMPT_LABEL)
     if labels:
@@ -3334,8 +3542,8 @@ def score_board(listings: list[Listing], previous_path: Optional[Path] = None,
             _cat = unscored_category(li)
             if _cat:
                 own = li.raw["distress_stack"]
-                if RULE_UNSCORED_ZERO_SCORE and _cat == "bank_owned":
-                    li.raw.setdefault("board_category", _cat)      # label the REO row
+                if RULE_UNSCORED_ZERO_SCORE and _cat in ("bank_owned", "listed_for_sale"):
+                    li.raw.setdefault("board_category", _cat)      # label the REO / listing row
                 ranked = own.get("tier") in ("HOT", "WARM")
                 if ranked:
                     own["tier_withheld"] = own["tier"]      # what the stack alone would have given

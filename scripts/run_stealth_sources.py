@@ -98,11 +98,8 @@ def _publish(lead_count: int, run_log: list[dict]) -> None:
 
 async def main() -> int:
     res = residential_slugs()
-    # Avalon host d1ebsyxxbc7tep.cloudfront.net refused VM1 on 12/28: rest it on every machine.
-    from datetime import datetime as _dt, timezone as _tz
-    if _dt.now(_tz.utc) < _dt(2027, 1, 4, 9, 15, tzinfo=_tz.utc):
-        res = res - {"counties_nc.nc_avalon_tax", "counties_nc.rutherford_wildfire_tax",
-                     "counties_nc.burke_wildfire_tax", "counties_nc.cleveland_wildfire_tax"}
+    # Wildfire/Avalon sources un-rested 2026-12-29: modules fixed, header fix deployed.
+    # These are Mac-only residential scrapers that work from the Mac's residential IP.
     by_slug = {s.slug: s for s in all_scrapers() if s.slug in res}
     print(f"stealth sources to run: {len(by_slug)}", flush=True)
 
@@ -121,6 +118,17 @@ async def main() -> int:
             print(f"  {slug}: ERROR {str(exc)[:120]}", flush=True)
             run_log.append({"slug": slug, "count": 0, "outcome": "ERROR",
                             "error": str(exc)[:200]})
+        # Incremental write: save completed sources so a crash during later
+        # sources/enrichment doesn't lose earlier results.
+        if lines_by_slug.get(slug):
+            try:
+                store.write_sharded(HANDOFF_ROOT,
+                    {"generated_at": datetime.now(timezone.utc).isoformat(),
+                     "host": os.uname().nodename, "sources_run": len(run_log),
+                     "by_source": run_log, "incremental": True},
+                    {slug: lines_by_slug[slug]})
+            except Exception:
+                pass
 
     meta = {
         "generated_at": datetime.now(timezone.utc).isoformat(),

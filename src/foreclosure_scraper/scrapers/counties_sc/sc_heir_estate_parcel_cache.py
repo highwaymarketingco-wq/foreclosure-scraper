@@ -195,6 +195,8 @@ def _county_rows(county: str) -> list[dict]:
         return []
     for row in rows:
         pid, *rest = row
+        if parcel_cache.holds_assessed_value(county, path):
+            rest = [None if c in ("market_value", "tax_value") else v for c, v in zip(_READ_COLS, rest)]
         key = tuple(dict(zip(_READ_COLS, rest)).get(c) for c in _DEDUP_COLS)
         existing = groups.get(key)
         if existing is None:
@@ -262,6 +264,7 @@ class SCHeirEstateParcelCache(BaseScraper):
                 # improvement-value-based reading instead.
                 lu_raw = str(rec.get("land_use") or "").strip()
                 lu = lu_raw if (lu_raw and not lu_raw.isdigit()) else None
+                deed = _parse_iso_date(rec.get("sale_date"))
                 li = Listing(
                     source=self.slug,
                     source_url=source_url,
@@ -276,7 +279,8 @@ class SCHeirEstateParcelCache(BaseScraper):
                     street_address=(rec.get("address") or None),
                     parcel_id=(str(rec["_id"]).strip() if rec.get("_id") else None),
                     defendant=owner,
-                    sale_date=_parse_iso_date(rec.get("sale_date")),
+                    # the roll's sale_date is the LAST DEED, not a coming sale
+                    sale_date=None,
                     description=(
                         f"Life estate owner of record ({owner}) in {county} County, SC"
                         if is_life_estate else
@@ -293,6 +297,7 @@ class SCHeirEstateParcelCache(BaseScraper):
                                        "heirs" if _HEIR_TOKEN.search(owner) else "estate"),
                             "life_estate": is_life_estate,
                             "source": "parcel_cache",
+                            **({"last_deed_date": deed.date().isoformat()} if deed else {}),
                         },
                         "relationship_signal": {
                             "kind": "life_estate" if is_life_estate else "probate",

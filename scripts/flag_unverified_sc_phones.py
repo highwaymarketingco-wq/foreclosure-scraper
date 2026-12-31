@@ -160,7 +160,9 @@ def measure(limit: int | None = None, voter_dir: str | Path | None = None) -> di
             if lane == "sc_voter_xref":
                 xref_lite.append((segs, other, SimpleNamespace(
                     owner_name=r.get("owner_name"), county=r.get("county"), state=state,
-                    raw={"owner_phone": op, "owner_mailing": raw.get("owner_mailing")})))
+                    street_address=r.get("street_address"),
+                    raw={"owner_phone": op, "owner_mailing": raw.get("owner_mailing"),
+                         "heir_estate": raw.get("heir_estate")})))
                 continue                    # counted after the voter scan
             reason = G.owner_phone_block_reason(op)
             if reason is None:

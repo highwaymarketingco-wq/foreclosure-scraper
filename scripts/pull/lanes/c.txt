@@ -33,3 +33,6 @@ counties_sc.spartanburg_energov_selfservice
 counties_sc.spartanburg_homestead
 counties_sc.spartanburg_vacant
 counties_sc.york_homestead
+public_notices.funeral_home_rss
+public_notices.gannett_obituaries
+public_notices.obituary_feeds

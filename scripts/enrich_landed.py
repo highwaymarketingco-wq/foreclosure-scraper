@@ -7,18 +7,22 @@ run is dormant. This takes the rows with raw.landed_by and first_seen >= --since
   county     canonical spelling of the county already on the row
   parcel     from the street address, held parcel caches only (resolve_parcel_from_address rules)
   cache      owner, mailing, county value, sqft, situs, land use ... from the held parcel cache
+  point      parcel centroid (and NC county total, year built, use, mailing) by parcel number from
+             NC OneMap or the SC county's open layer; answers kept in data/parcel_points.jsonl
   location   lat/lon (and missing city/ZIP) from the US Census batch geocoder, numbered streets only
-  kind       property_kind, only when something on the row is evidence for it
+  kind       property_kind, only when something on the row or its parcel record is evidence for it
   flood      FEMA NFHL zone at the row's own point
 
-No county or court site is contacted. The only network calls are the two federal services (--offline
-skips them and leaves those rows to be retried). Every step records its result in
+No court site is contacted. Network calls: the two federal services and the free parcel layers
+(--offline skips them and leaves those rows to be retried). Every step records its result in
 raw['landed_enrich']: what was had or filled, or "unknown: <reason>".
 
 DRY RUN IS THE DEFAULT and writes nothing. --apply writes through patch_rows_by_id /
 rekey_rows_by_id (a key another row already holds is refused, never merged), after an undo file.
 
     BOARD_DB=/path/board.db python scripts/enrich_landed.py                 # dry run
+    BOARD_DB=/path/board.db python scripts/enrich_landed.py --save-plan data/landed_plan.jsonl
+    BOARD_DB=/path/board.db python scripts/enrich_landed.py --plan data/landed_plan.jsonl --apply
     BOARD_DB=/path/board.db python scripts/enrich_landed.py --apply
     BOARD_DB=/path/board.db python scripts/enrich_landed.py --undo data/undo/<file>.jsonl [--apply]
 """
@@ -31,6 +35,7 @@ import csv
 import io
 import json
 import os
+import re
 import sqlite3
 import sys
 from collections import Counter
@@ -58,7 +63,8 @@ VALUE_FIELDS = ("market_value", "tax_value", "living_sqft", "property_kind", "ac
 
 # --------------------------------------------------------------------------- selection
 
-def select_rows(ro, since: str, redo: bool = False, limit: int = 0) -> tuple[list[int], list]:
+def select_rows(ro, since: str, redo: bool = False, limit: int = 0,
+                unfilled: bool = False) -> tuple[list[int], list]:
     """(ids to work on, every landed row's (lat, lon)) in one streamed pass."""
     ids: list[int] = []
     points: list = []
@@ -71,7 +77,9 @@ def select_rows(ro, since: str, redo: bool = False, limit: int = 0) -> tuple[lis
         if d.get("latitude") is not None and d.get("longitude") is not None:
             points.append((d["latitude"], d["longitude"]))
         done = raw.get(KEY)
-        if not redo and isinstance(done, dict) and not done.get("retry"):
+        # unfilled: also rows stamped before the parcel-point step existed
+        if (not redo and isinstance(done, dict) and not done.get("retry")
+                and not (unfilled and "point" not in done)):
             continue
         if not limit or len(ids) < limit:
             ids.append(lid)
@@ -177,11 +185,107 @@ def step_cache(listings: list, status: list) -> None:
         st["value"] = "present" if (li.market_value or li.tax_value) else "unknown: " + miss
 
 
-def step_kind(listings: list, status: list) -> None:
+def point_key(state, county, pid) -> tuple:
+    from _dq_common import norm_county
+    return ((state or "").upper(), norm_county(county or ""), pc._norm_id(pid or ""))
+
+
+def point_targets(ro, ids: list[int]) -> dict:
+    """{(state, county): {normalized id: id}} for the rows with a parcel number and no point."""
+    from _dq_common import county_in_state
+    out: dict = {}
+    for off in range(0, len(ids), 2000):
+        for _lid, _key, rec in load_chunk(ro, ids[off:off + 2000]):
+            st, co, n = point_key(rec.get("state"), rec.get("county"), rec.get("parcel_id"))
+            if rec.get("latitude") is not None or len(n) < 5 or not n.strip("0"):
+                continue
+            if county_in_state(co, st):
+                out.setdefault((st, co), {})[n] = str(rec["parcel_id"]).strip()
+    return out
+
+
+def step_point(listings: list, status: list, *, points: dict, fit) -> list[dict]:
+    """Fill from the parcel record; returns each row's record attributes ({} when unused)."""
+    from address_fill_dry_run import parcel_id_provenance_block
+    from location_fill import other_property
+    used: list[dict] = []
+    for li, st in zip(listings, status):
+        used.append({})
+        if li.latitude is not None:
+            continue
+        ans = points.get(point_key(li.state, li.county, li.parcel_id)) if li.parcel_id else None
+        if not ans:
+            st["point"] = "unknown: no parcel record answered" if li.parcel_id else "unknown: no parcel id"
+            continue
+        got, source = ans
+        a = got.get("attrs") or {}
+        row = {"street_address": li.street_address, "owner_name": li.owner_name}
+        if li.parcel_id and parcel_id_provenance_block(li.raw):
+            st["point"] = "unknown: parcel id was matched by name or point"
+        elif other_property(row, a):
+            st["point"] = "unknown: parcel record has another owner and street"
+        elif fit is None or fit.in_county(li.state, li.county, got["lat"], got["lon"]) is not True:
+            st["point"] = "unknown: parcel point not confirmed inside the county"
+        else:
+            used[-1] = a
+            li.latitude, li.longitude = got["lat"], got["lon"]
+            st["point"] = "filled: " + source
+            total, year = _number(a.get("parval")), _number(a.get("structyear"))
+            if total and not li.market_value:
+                li.market_value = total
+                st["value"] = "filled: parcel layer total"
+            if year and 1700 < year <= datetime.now().year and not li.year_built:
+                li.year_built = int(year)
+            if a.get("parusedesc") and not (li.land_use or "").strip():
+                li.land_use = str(a["parusedesc"]).strip()
+            mail = " ".join(str(a.get(k) or "").strip() for k in ("mailadd", "mcity", "mstate", "mzip")).split()
+            if a.get("mailadd") and str(a["mailadd"]).strip() and not li.raw.get("owner_mailing"):
+                li.raw["owner_mailing"] = {"mailing": " ".join(mail), "source": "NC OneMap parcels"}
+                st["mailing"] = "present"
+    return used
+
+
+def _number(v):
+    try:
+        return float(v) or None
+    except (TypeError, ValueError):
+        return None
+
+
+#: county use wording that states the structure; bare "Residential", "Dwelling" and zoning codes do not
+_USE_WORDS = (
+    (re.compile(r"\bSINGLE FAMILY (RES|DWELL|RESIDEN)|\bSFD DWELLING\b|\bRESID-SFR\b|01-SFR-CONST\(01-SFR\)"
+                r"|\bRES/ 1-FAMILY\b|\bRESIDENTIAL - SINGLE FAMILY\b|\bRES-SINGLE FAMILY\b", re.I),
+     PropertyKind.SINGLE_FAMILY),
+    (re.compile(r"\bTOWN ?HOMES?\b|^TOWNHOUSE$|\bRES/TWNH\b", re.I), PropertyKind.TOWNHOUSE),
+    (re.compile(r"\bMOBILE HOME$|\bMANU/HOME\b", re.I), PropertyKind.MOBILE),
+    (re.compile(r"^VACANT AGRICULTURAL$|^AG LAND VAC$|\bVAC[- ]RES[-/ ]", re.I), PropertyKind.LAND),
+)
+
+
+def kind_from_use(land_use):
+    for rx, kind in _USE_WORDS:
+        if land_use and rx.search(str(land_use).strip()):
+            return kind
+    return None
+
+
+def no_building(a: dict) -> bool:
+    """The county assesses land only: no building value and the land is the whole total."""
+    land, total = _number(a.get("landval")), _number(a.get("parval"))
+    try:
+        bldg = float(a.get("improvval"))
+    except (TypeError, ValueError):
+        return False
+    return bool(bldg == 0 and land and total and abs(land - total) <= 0.02 * total
+                and not _number(a.get("structyear")))
+
+
+def step_kind(listings: list, status: list, records: list | None = None) -> None:
     """Evidence tiers only. enrich_property_kind() as a whole also infers a house from a numbered
     street, land from a missing sqft and a default when nothing is known: those are guesses."""
     from foreclosure_scraper import enrichment_property_kind as pk
-    for li, st in zip(listings, status):
+    for li, st, rec in zip(listings, status, records or [{}] * len(listings)):
         if li.property_kind_value() != PropertyKind.UNKNOWN.value:
             st["kind"] = "had"
             continue
@@ -190,7 +294,9 @@ def step_kind(listings: list, status: list) -> None:
                 ("from_description", pk._classify_from_text(li.description or "")),
                 ("from_cama_building_type", pk._classify_from_cama_building_type(li)),
                 ("from_land_use", pk._classify_from_land_use(li)),
-                ("from_structure", PropertyKind.SINGLE_FAMILY if house else None)):
+                ("from_county_use", kind_from_use(li.land_use)),
+                ("from_structure", PropertyKind.SINGLE_FAMILY if house else None),
+                ("from_no_building_value", PropertyKind.LAND if no_building(rec) else None)):
             if kind:
                 li.property_kind = kind
                 li.raw["property_kind_basis"] = basis
@@ -383,7 +489,7 @@ def _enc(v):
 
 def plan_chunk(chunk: list, ro, *, offline: bool, shared: set, breaker: Counter, stamp: str,
                claimed: set, index_factory=None, geocode=census_batch, query=fema_query,
-               county_ids: dict | None = None) -> list[dict]:
+               county_ids: dict | None = None, points: dict | None = None, fit=None) -> list[dict]:
     """One plan entry per row: the changed fields and raw keys, nothing else."""
     rows, listings = [], []
     for lid, key, rec in chunk:
@@ -399,8 +505,9 @@ def plan_chunk(chunk: list, ro, *, offline: bool, shared: set, breaker: Counter,
         step_county(li, st)
     step_parcel(listings, status, ro, index_factory, county_ids)
     step_cache(listings, status)
+    records = step_point(listings, status, points=points or {}, fit=fit)
     step_location(listings, status, offline=offline, shared=shared, geocode=geocode, breaker=breaker)
-    step_kind(listings, status)
+    step_kind(listings, status, records)
     step_flood(listings, status, offline=offline, shared=shared, breaker=breaker, query=query)
 
     plans = []
@@ -466,6 +573,37 @@ def write_plans(plans: list[dict], docs: Path, ro) -> Counter:
     return n
 
 
+def still_applies(p: dict, rec: dict) -> dict:
+    """The planned entry, keeping only what still holds the value the plan saw."""
+    raw = rec.get("raw") or {}
+    fields = {f: v for f, v in p["fields"].items() if rec.get(f) == p["before"].get(f)}
+    identity = {f: v for f, v in p["identity"].items() if rec.get(f) == p["before"].get(f)}
+    keep = {k: v for k, v in p["raw"].items()
+            if raw.get(k, DELETE_RAW_FIELD) == p["raw_before"].get(k, DELETE_RAW_FIELD)}
+    return {**p, "fields": fields, "identity": identity, "raw": keep}
+
+
+def apply_plan(path: Path, ro, docs: Path, undo: Path, chunk: int = 2000) -> Counter:
+    n: Counter = Counter()
+    plans = [json.loads(line) for line in open(path)]
+    for off in range(0, len(plans), chunk):
+        part = plans[off:off + chunk]
+        now = {i: (k, rec) for i, k, rec in load_chunk(ro, [p["id"] for p in part])}
+        ready = []
+        for p in part:
+            k, rec = now.get(p["id"], (None, None))
+            if k != p["key"]:
+                n["left: row gone or key changed"] += 1
+                continue
+            ready.append(still_applies(p, rec))
+        with open(undo, "a") as fh:
+            fh.writelines(undo_line(p) + "\n" for p in ready)
+            fh.flush()
+            os.fsync(fh.fileno())
+        n.update(write_plans(ready, docs, ro))
+    return n
+
+
 def run_undo(path: Path, ro, docs: Path, apply: bool) -> Counter:
     """Put back only what still holds the value this script wrote."""
     from foreclosure_scraper.web_artifact import patch_rows_by_id, rekey_rows_by_id
@@ -508,10 +646,14 @@ def main(argv=None) -> int:
     ap.add_argument("--since", default=DEFAULT_SINCE, help="first_seen on or after (YYYY-MM-DD)")
     ap.add_argument("--offline", action="store_true", help="skip the Census and FEMA calls")
     ap.add_argument("--redo", action="store_true", help="also rows already stamped")
+    ap.add_argument("--unfilled", action="store_true",
+                    help="also rows stamped before the parcel-point step existed")
     ap.add_argument("--limit", type=int, default=0)
     ap.add_argument("--chunk", type=int, default=2000)
     ap.add_argument("--cache-dir", default="", help="parcel cache directory (default: this repo's)")
     ap.add_argument("--undo", default="")
+    ap.add_argument("--save-plan", default="", help="dry run: also write the plan here")
+    ap.add_argument("--plan", default="", help="apply a saved plan instead of recomputing")
     args = ap.parse_args(argv)
 
     db = board_db.db_path()
@@ -538,16 +680,39 @@ def main(argv=None) -> int:
             return 0
         if args.apply:
             from _dq_common import assert_raw_keep
-            assert_raw_keep([KEY, "parcel_from_address", "flood_zone", "property_kind_basis"])
-        ids, points = select_rows(ro, args.since, args.redo, args.limit)
+            assert_raw_keep([KEY, "parcel_from_address", "flood_zone", "property_kind_basis", "owner_mailing"])
+        stamp = datetime.now(timezone.utc).isoformat(timespec="microseconds")
+        undo_path = root / "data" / "undo" / f"enrich_landed_undo_{stamp[:19].replace(':', '')}.jsonl"
+        if args.plan:
+            if not args.apply:
+                print("REFUSED: --plan is for --apply")
+                return 2
+            undo_path.parent.mkdir(parents=True, exist_ok=True)
+            print("APPLY plan", dict(apply_plan(Path(args.plan), ro, docs, undo_path)))
+            print("undo file:", undo_path)
+            return 0
+        ids, points = select_rows(ro, args.since, args.redo, args.limit, args.unfilled)
         shared = shared_points(points)
         print(f"rows landed since {args.since} still to enrich: {len(ids):,} "
               f"(parcel caches: {pc.CACHE_DIR})")
-        stamp = datetime.now(timezone.utc).isoformat(timespec="microseconds")
         undo = None
         if args.apply and ids:
-            undo = root / "data" / "undo" / f"enrich_landed_undo_{stamp[:19].replace(':', '')}.jsonl"
+            undo = undo_path
             undo.parent.mkdir(parents=True, exist_ok=True)
+        import fetch_parcel_points as fpp
+        import location_fill as lf
+        from foreclosure_scraper import geo_fit
+        answers_file = root / "data" / "parcel_points.jsonl"
+        if ids and not args.offline:
+            sent = fpp.fetch_missing(point_targets(ro, ids), answers_file)
+            print(f"parcel layer requests: {sent:,}", flush=True)
+        answers = lf.read_points(answers_file)
+        try:
+            fit = geo_fit.load(root / "data")
+        except FileNotFoundError:
+            fit = None
+            print("no county polygons under data/census: parcel points are not used")
+        saved = open(args.save_plan, "w") if args.save_plan and not args.apply else None
         counts: dict[str, Counter] = {}
         fills: Counter = Counter()
         written: Counter = Counter()
@@ -557,7 +722,9 @@ def main(argv=None) -> int:
         for off in range(0, len(ids), args.chunk):
             plans = plan_chunk(load_chunk(ro, ids[off:off + args.chunk]), ro, offline=args.offline,
                                shared=shared, breaker=breaker, stamp=stamp, claimed=claimed,
-                               county_ids=county_ids)
+                               county_ids=county_ids, points=answers, fit=fit)
+            if saved:
+                saved.writelines(json.dumps(p, default=str) + "\n" for p in plans)
             for p in plans:
                 for step, v in p["status"].items():
                     if step not in ("at", "retry", "duplicate_of_key"):
@@ -571,6 +738,9 @@ def main(argv=None) -> int:
                 written.update(write_plans(plans, docs, ro))
             print(f"  {min(off + args.chunk, len(ids)):,}/{len(ids):,}", flush=True)
 
+    if saved:
+        saved.close()
+        print("plan:", args.save_plan)
     print("APPLY" if args.apply else "DRY RUN (nothing written)")
     for step, c in counts.items():
         print(f"{step}:")

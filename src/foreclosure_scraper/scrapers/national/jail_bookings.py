@@ -739,6 +739,7 @@ ROSTERS: list[tuple[str, str, str, str]] = [
     # the full story). Verified live: 947 currently in custody of 13,710 total booking records
     # (the rest released/historical, out of this fetcher's scope). No CAPTCHA, no session
     # handshake, no fingerprinting -- the simplest vendor in this whole file to call.
+    ("SC", "Charleston", "charleston_recaptcha", "https://inmatesearch.charlestoncounty.org/"),
     ("SC", "Horry", "horry_bookings", "https://www.horrycountysc.gov/apps/bookings"),
 
     # Johnston NC -- plain ColdFusion-rendered HTML table + per-inmate detail page (found
@@ -786,6 +787,17 @@ ROSTERS: list[tuple[str, str, str, str]] = [
     # surrounding JS -- they never gate this page's own data. See _fetch_georgetown's own
     # docstring for the full field shape and historical-inclusive scope rationale.
     ("SC", "Georgetown", "georgetown_bookings", "https://www.gcsheriff.org/enforcement-division/booking-and-release/"),
+
+    # Greenwood SC -- JailTracker (OMS jtclientweb) tenant Greenwood_County_SC, gated by a
+    # 4-char image CAPTCHA, solved via 2Captcha base64 (operator-authorized, CLAUDE.md
+    # 2026-11-09). Tenant confirmed live 2026-12-17 via AgencyOptions agencyFriendlyName
+    # "Greenwood Co SC". See _fetch_jailtracker for the 4-step flow. 202 offenders returned.
+    ("SC", "Greenwood", "jailtracker", "Greenwood_County_SC"),
+
+    # Chester SC -- same JailTracker OMS tenant flow as Greenwood. Tenant confirmed live
+    # 2026-12-17: Offender/Chester_County_SC/AgencyOptions -> "Chester Co Detention Center, SC",
+    # requiresNameSearch=false, 88 current offenders returned after the CAPTCHA step.
+    ("SC", "Chester", "jailtracker", "Chester_County_SC"),
 
     # Beaufort SC -- bespoke county-built DataTables app, no vendor-product match (not
     # Zuercher/P2C/Citizen Connect/Tyler/anything else in this file). Found 2026-12-02 by a
@@ -4528,6 +4540,225 @@ async def _fetch_horry(target: str) -> list[dict]:
     return out
 
 
+
+# ---------------------------------------------------------------------------
+# Charleston County SC (Al Cannon Detention Center) -- reCAPTCHA v2 + ASP.NET WebForms
+# ---------------------------------------------------------------------------
+# inmatesearch.charlestoncounty.org. Verified live 2026-12-17:
+#   * The search form is gated by a reCAPTCHA v2 checkbox (sitekey below). The token is
+#     accepted server-side when POSTed as `g-recaptcha-response` (solved via 2Captcha).
+#   * A last-name search needs >= 3 chars, but a BOOKING-DATE RANGE alone is accepted, so one
+#     wide range (current bookings only: "Show Past Bookings" unchecked) lists the whole roster.
+#   * Results post to results.aspx?... (the <form action>); page size 100 via the
+#     ddnRcrdsPerPage postback, pager buttons ctl00$MainContent$dpListView$ctl00$ctlNN.
+#   * NAME/DOB/SEX/RACE ARE NOT IN THE HTML. The page ships an encrypted blob per booking
+#     (span.hiddenblk) and Scripts/inmatesearch.js decrypts it with
+#     POST results.aspx/getInmateDetails {InputText: blob, InputID: ""} -> d = JSON string
+#     [inmate_no, full_name, dob, gender, ethnicity]. We replicate that call per row.
+CHARLESTON_JAIL_URL = "https://inmatesearch.charlestoncounty.org/"
+CHARLESTON_JAIL_SITEKEY = "6LdRJ5EpAAAAAPQoyeNciWd6jZ063jBFnyCdaJL_"
+_CH_PREFIX = "MainContent_ListViewMaster_"
+
+
+def _ch_hidden_fields(html_text: str) -> dict:
+    return {m.group(1): html.unescape(m.group(2)) for m in re.finditer(
+        r'<input type="hidden" name="([^"]+)"[^>]*value="([^"]*)"', html_text)}
+
+
+def _ch_browser_form(html_text: str) -> dict:
+    """Everything a browser would post back: hidden + text inputs + select values (no
+    submit buttons, no unchecked boxes). The postbacks 302 to the blank search form if the
+    text inputs are missing."""
+    d = _ch_hidden_fields(html_text)
+    for m in re.finditer(r'<input[^>]*type="text"[^>]*>', html_text):
+        tag = m.group(0)
+        nm = re.search(r'name="([^"]+)"', tag)
+        if nm:
+            v = re.search(r'value="([^"]*)"', tag)
+            d[nm.group(1)] = html.unescape(v.group(1)) if v else ""
+    for m in re.finditer(r'<select name="([^"]+)"[^>]*>(.*?)</select>', html_text, re.S):
+        sel = re.search(r'<option selected="selected" value="([^"]*)"', m.group(2))
+        if sel:
+            d[m.group(1)] = sel.group(1)
+    return d
+
+
+def _parse_charleston_results(html_text: str) -> list[dict]:
+    """Split the result page into per-booking blocks; return blob + visible fields."""
+    marks = list(re.finditer(r'id="' + _CH_PREFIX + r'lblInmateNumber_(\d+)"[^>]*>([^<]*)<', html_text))
+    out: list[dict] = []
+    for n, m in enumerate(marks):
+        end = marks[n + 1].start() if n + 1 < len(marks) else len(html_text)
+        blk = html_text[m.start():end]
+
+        def span(name: str) -> str:
+            mm = re.search(r'id="' + _CH_PREFIX + name + r'_' + m.group(1) + r'"[^>]*>([^<]*)<', blk)
+            return html.unescape(mm.group(1)).strip() if mm else ""
+        charges = [html.unescape(c).strip() for c in re.findall(
+            r'Charge Description: </span>(.*?)</li>', blk, re.S)]
+        bonds = re.findall(r'Bond Amount: </span>([^<]*)</li>', blk)
+        agencies = re.findall(r'id="[^"]*lblArrestAgency_\d+"[^>]*>([^<]*)<', blk)
+        out.append({
+            "blob": m.group(2).strip(),
+            "booking_date": span("Label1"), "booking_time": span("Label2"),
+            "status": span("lblbookingstatus"), "age": span("lblAge"),
+            "height": span("lblHeight"), "weight": span("lblWeight"),
+            "reason": span("lblconfinmentreason"),
+            "charges": [c for c in charges if c],
+            "bonds": [b.strip() for b in bonds if b.strip()],
+            "agencies": agencies,
+        })
+    return out
+
+
+async def _fetch_charleston_recaptcha(target: str) -> list[dict]:
+    """Charleston County SC current roster. See block comment above for the protocol."""
+    from curl_cffi.requests import AsyncSession
+    from ...enrichment_2captcha import solve_recaptcha_v2
+
+    base = CHARLESTON_JAIL_URL
+    today = datetime.now()
+    from datetime import timedelta
+    rows: list[dict] = []
+    seen_blobs: set[str] = set()
+    # The site silently caps any one search at 500 rows (5 pager pages x 100; the roster is
+    # ~1,200). A round 500 is a cap, so split the booking-date window until each window is
+    # under it. Each window needs its own captcha token (~3-60 s, one 2captcha charge).
+    cap_hit: list[str] = []
+    actions: list[str] = []
+
+    async def _search_window(s, d_from, d_to) -> list[dict]:
+        r = await s.get(base, timeout=30)
+        if r.status_code != 200:
+            raise RuntimeError(f"charleston landing HTTP {r.status_code}")
+        tok = await solve_recaptcha_v2(CHARLESTON_JAIL_SITEKEY, base)
+        if not tok:
+            raise RuntimeError("charleston: 2captcha returned no token")
+        form = _ch_hidden_fields(r.text)
+        form.update({
+            "ctl00$MainContent$txtLastName": "", "ctl00$MainContent$txtFirstName": "",
+            "ctl00$MainContent$txtBookDtFrom": d_from.strftime("%m/%d/%Y"),
+            "ctl00$MainContent$txtBookDtTo": d_to.strftime("%m/%d/%Y"),
+            "ctl00$MainContent$txtArrestDtFrom": "", "ctl00$MainContent$txtArrestDtTo": "",
+            "ctl00$MainContent$txtInmateNumber": "",
+            "ctl00$MainContent$btnSearch": "Search", "g-recaptcha-response": tok,
+        })
+        r = await s.post(base, data=form, timeout=60)
+        if "MainContent_ListViewMaster_" not in r.text:
+            if "no inmates found" in r.text.lower():
+                return []
+            raise RuntimeError("charleston: search returned no result list (captcha rejected?)")
+        am = re.search(r'<form method="post" action="([^"]+)" id="Form1"', r.text)
+        action = urljoin(base, html.unescape(am.group(1))) if am else base
+        actions.append(action)
+        f2 = _ch_browser_form(r.text)
+        f2.update({"__EVENTTARGET": "ctl00$MainContent$ddnRcrdsPerPage", "__EVENTARGUMENT": "",
+                   "ctl00$MainContent$ddnRcrdsPerPage": "100"})
+        r2 = await s.post(action, data=f2, timeout=60)
+        page_html = r2.text if "MainContent_ListViewMaster_" in r2.text else r.text
+        win: list[dict] = []
+        wseen: set[str] = set()
+        for _page in range(1, 60):
+            got = _parse_charleston_results(page_html)
+            new = [g for g in got if g["blob"] not in wseen]
+            if not new:
+                break
+            for g in new:
+                wseen.add(g["blob"])
+            win.extend(new)
+            cur = re.search(r'class="current-page">(\d+)<', page_html)
+            cur_n = int(cur.group(1)) if cur else _page
+            nxt = re.search(r'name="(ctl00\$MainContent\$dpListView\$ctl\d+\$ctl\d+)" value="%d"' % (cur_n + 1), page_html)
+            nxt_val = str(cur_n + 1)
+            if not nxt:
+                nxt = re.search(r'name="(ctl00\$MainContent\$dpListView\$ctl\d+\$ctl\d+)" value="Next[^"]*"', page_html)
+                nxt_val = re.search(r'value="(Next[^"]*)"', nxt.group(0)).group(1) if nxt else ""
+            if not nxt:
+                break
+            f3 = _ch_browser_form(page_html)
+            f3.update({nxt.group(1): nxt_val, "ctl00$MainContent$ddnRcrdsPerPage": "100"})
+            page_html = (await s.post(action, data=f3, timeout=60)).text
+        # Decrypt names via the site's own AJAX endpoint. Must use THIS search's session.
+        sem = asyncio.Semaphore(4)
+
+        async def _decrypt(g: dict) -> None:
+            async with sem:
+                try:
+                    rr = await s.post(
+                        urljoin(action, "results.aspx/getInmateDetails"),
+                        json={"InputText": g["blob"], "InputID": ""},
+                        headers={"Content-Type": "application/json; charset=utf-8",
+                                 "X-Requested-With": "XMLHttpRequest"}, timeout=60)
+                    d = json.loads(rr.json().get("d") or "[]")
+                except Exception as exc:  # noqa: BLE001
+                    log.warning("jail_scraper.charleston_decrypt_fail", error=str(exc)[:120])
+                    return
+                if not d or len(d) < 5 or not d[1]:
+                    log.warning("jail_scraper.charleston_decrypt_empty", resp=str(rr.text)[:120])
+                    return
+                g["inmate_no"], g["full_name"], g["dob"], g["sex"], g["race"] = d[0], d[1], d[2], d[3], d[4]
+        await asyncio.gather(*[_decrypt(g) for g in win])
+        return win
+
+    async def _walk(d_from, d_to, depth=0) -> None:
+        # own session per window so windows run concurrently (separate ASP.NET sessions)
+        async with AsyncSession(impersonate="chrome") as ws:
+            win = await _search_window(ws, d_from, d_to)
+        if len(win) >= 500 and d_from < d_to and depth < 12:
+            mid = (d_from + (d_to - d_from) / 2).replace(hour=0, minute=0, second=0, microsecond=0)
+            await asyncio.gather(_walk(d_from, mid, depth + 1),
+                                 _walk(mid + timedelta(days=1), d_to, depth + 1))
+            return
+        if len(win) >= 500:
+            cap_hit.append(f"{d_from:%Y-%m-%d}..{d_to:%Y-%m-%d}")
+        for g in win:
+            if g["blob"] not in seen_blobs:
+                seen_blobs.add(g["blob"])
+                rows.append(g)
+
+    async with AsyncSession(impersonate="chrome") as s:
+        # Seed windows: long-held old bookings, then the recent bulk split finer.
+        import os as _os2
+        if _os2.environ.get("CH_TEST_DAYS"):
+            await _walk(today - timedelta(days=int(_os2.environ["CH_TEST_DAYS"])), today)
+        else:
+          await asyncio.gather(
+            _walk(datetime(2000, 1, 1), datetime(2024, 12, 31)),
+            _walk(datetime(2025, 1, 1), datetime(2026, 3, 31)),
+            _walk(datetime(2026, 4, 1), datetime(2026, 9, 30)),
+            _walk(datetime(2026, 10, 1), today),
+          )
+        if cap_hit:
+            log.warning("jail_scraper.charleston_cap_unsplittable", windows=cap_hit)
+        action = actions[-1] if actions else base
+    out = [g for g in rows if g.get("full_name")]
+    recs: list[dict] = []
+    for g in out:
+        if (g.get("status") or "").upper() not in ("CURRENT", ""):
+            continue
+        parts = _split_comma_name(g["full_name"]) or _split_space_name(g["full_name"])
+        if not parts:
+            continue
+        last, first = parts
+        ch = g["charges"]
+        recs.append({
+            "last": last, "first": first,
+            "middle": _comma_middle(g["full_name"]) or None,
+            "dob": g.get("dob") or None, "age": g.get("age") or None,
+            "arrest_date": g.get("booking_date"),
+            "charge": "; ".join(ch)[:_CHARGE_CAP],
+            "sex": g.get("sex"), "race": g.get("race"),
+            "release_status": "in_custody", "release_date": None,
+            "book_id": g.get("inmate_no"),
+            "agency": ", ".join(sorted(set(g["agencies"]))) or None,
+            "other_charges": "; ".join(ch[1:])[:_CHARGE_CAP] if len(ch) > 1 else None,
+            "height": g.get("height"), "weight": g.get("weight"),
+            "total_bond_amount": "; ".join(g["bonds"]) or None,
+        })
+    log.info("jail_scraper.charleston_ok", listed=len(rows), decrypted=len(out), count=len(recs))
+    return recs
+
+
 # ---------------------------------------------------------------------------
 # Vendor dispatcher
 # ---------------------------------------------------------------------------
@@ -5887,6 +6118,82 @@ async def _fetch_revize_inmates(target: str) -> list[dict]:
     return out
 
 
+# ---------------------------------------------------------------------------
+# JailTracker (OMS "jtclientweb", Blazor WASM) -- image-CAPTCHA-gated JSON API
+# ---------------------------------------------------------------------------
+
+_JT_BASE = "https://omsweb.public-safety-cloud.com/jtclientweb"
+
+
+async def _fetch_jailtracker(target: str) -> list[dict]:
+    """JailTracker multi-tenant roster. `target` = tenant slug, e.g. "Greenwood_County_SC".
+
+    Live-confirmed 2026-12-17 (Greenwood): GET Offender/<slug>/AgencyOptions returns the real
+    agencyFriendlyName ("Greenwood Co SC"; an invalid slug returns the literal "Roster" -- the
+    app renders the same CAPTCHA page for ANY slug, so only this field proves a tenant). Flow:
+      1. GET captcha/getnewcaptchaclient -> {captchaKey, captchaImage(data:gif b64)}
+      2. solve the 4-char case-sensitive image via 2Captcha (method=base64)
+      3. POST Captcha/validatecaptcha {captchaKey, userCode} -> {captchaMatched, captchaKey(new)}
+      4. POST Offender/<slug> {captchaKey: <new key>} -> {offenders:[...]} full current roster.
+    The roster list has no charges/DOB (those need a per-offender detail call); we keep name,
+    booking date, release date and arrestNo. Up to 4 captcha attempts (2Captcha is not perfect).
+    """
+    from curl_cffi.requests import AsyncSession
+    from ...enrichment_2captcha import solve_image_captcha
+
+    slug = target.strip()
+    async with AsyncSession(impersonate="chrome") as sess:
+        opts = (await sess.get(f"{_JT_BASE}/Offender/{slug}/AgencyOptions", timeout=30)).json()
+        agency_name = (opts.get("agencyFriendlyName") or "").strip()
+        if not agency_name or agency_name == "Roster":
+            log.warning("jail_scraper.jailtracker_bad_tenant", slug=slug, name=agency_name)
+            return []
+        data = None
+        for attempt in range(4):
+            cap = (await sess.get(f"{_JT_BASE}/captcha/getnewcaptchaclient", timeout=30)).json()
+            ans = await solve_image_captcha(cap["captchaImage"], min_len=4, max_len=4)
+            if not ans:
+                continue
+            v = (await sess.post(f"{_JT_BASE}/Captcha/validatecaptcha",
+                                 json={"captchaKey": cap["captchaKey"], "userCode": ans},
+                                 timeout=30)).json()
+            if not v.get("captchaMatched"):
+                log.info("jail_scraper.jailtracker_captcha_miss", slug=slug, attempt=attempt)
+                continue
+            data = (await sess.post(f"{_JT_BASE}/Offender/{slug}",
+                                    json={"captchaKey": v["captchaKey"]}, timeout=60)).json()
+            break
+        if not data or not isinstance(data.get("offenders"), list):
+            log.warning("jail_scraper.jailtracker_no_data", slug=slug)
+            return []
+
+    out: list[dict] = []
+    for o in data["offenders"]:
+        last = (o.get("lastName") or "").strip().upper()
+        first = (o.get("firstName") or "").strip().upper()
+        if not last or not first:
+            continue
+        mid = (o.get("middleName") or "").strip().upper()
+        if mid == "NMN":
+            mid = ""
+        booked = o.get("originalBookDateTime")
+        released = o.get("finalReleaseDateTime")
+        arrest_no = str(o.get("arrestNo") or "").strip() or None
+        out.append({
+            "last": last, "first": first, "middle": mid or None,
+            "dob": None, "age": None,
+            "arrest_date": booked, "booking_date_raw": booked,
+            "charge": None,
+            "release_status": "released" if released else "in_custody",
+            "release_date": released,
+            "book_id": arrest_no,
+            "agency": (o.get("agencyName") or agency_name) or None,
+        })
+    log.info("jail_scraper.jailtracker_ok", slug=slug, count=len(out))
+    return out
+
+
+
 async def _fetch_roster(state: str, county: str, vendor: str, target: str) -> list[dict]:
     """Dispatch to the correct vendor fetcher."""
     try:
@@ -5926,6 +6233,8 @@ async def _fetch_roster(state: str, county: str, vendor: str, target: str) -> li
             return await _fetch_jasper_arcgis(target)
         elif vendor == "spartanburg_mugshots":
             return await _fetch_spartanburg_mugshots(target)
+        elif vendor == "charleston_recaptcha":
+            return await _fetch_charleston_recaptcha(target)
         elif vendor == "horry_bookings":
             return await _fetch_horry(target)
         elif vendor == "johnston_bookings":
@@ -5936,6 +6245,8 @@ async def _fetch_roster(state: str, county: str, vendor: str, target: str) -> li
             return await _fetch_carteret(target)
         elif vendor == "georgetown_bookings":
             return await _fetch_georgetown(target)
+        elif vendor == "jailtracker":
+            return await _fetch_jailtracker(target)
         elif vendor == "beaufort_mugshots":
             return await _fetch_beaufort_mugshots(target)
         elif vendor == "newberry_pdf_bulletin":
@@ -6141,6 +6452,8 @@ def _to_listing(rec: dict, state: str, county: str) -> Listing:
         source_url = "https://lookups.aikencountysc.gov/DTNSearch/dtnSchInmSchPublicFlex.php"
     elif state == "NC" and county == "Carteret":
         source_url = "https://www.carteretcountync.gov/874/Inmate-Search"
+    elif state == "SC" and county in ("Chester", "Greenwood"):
+        source_url = f"{_JT_BASE}/jailtracker/index/{county}_County_SC"
     elif state == "SC" and county == "Georgetown":
         source_url = "https://www.gcsheriff.org/enforcement-division/booking-and-release/"
     elif state == "SC" and county == "Chesterfield":
@@ -6276,20 +6589,26 @@ class JailBookingsScraper(BaseScraper):
     name = "County Jail Bookings (NC/SC)"
     category = "jail_bookings"
     expected_min_count = 0
-    timeout_s = 120.0
+    timeout_s = 600.0  # Charleston reCAPTCHA solve alone is ~60s
     optional = True
 
     async def fetch(self) -> Iterable[Listing]:
         out: list[Listing] = []
 
+        # Optional scoped run: JAIL_ONLY="SC:Greenwood,NC:Wake" restricts to those counties.
+        import os as _os
+        _only = {x.strip().lower() for x in _os.environ.get("JAIL_ONLY", "").split(",") if x.strip()}
+        rosters = [r for r in ROSTERS
+                   if not _only or f"{r[0]}:{r[1]}".lower() in _only]
+
         # Fetch all rosters concurrently
         tasks = [
             _fetch_roster(state, county, vendor, target)
-            for state, county, vendor, target in ROSTERS
+            for state, county, vendor, target in rosters
         ]
         results = await asyncio.gather(*tasks, return_exceptions=True)
 
-        for (state, county, vendor, target), inmates in zip(ROSTERS, results):
+        for (state, county, vendor, target), inmates in zip(rosters, results):
             if isinstance(inmates, Exception):
                 log.warning("jail_scraper.county_error",
                             county=county, error=str(inmates)[:160])
