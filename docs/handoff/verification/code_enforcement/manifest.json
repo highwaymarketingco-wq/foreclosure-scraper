@@ -8,12 +8,12 @@
   "unconfirmed": 67,
   "wall": 0
  },
- "generated_at": "2026-12-31T20:47:54Z",
+ "generated_at": "2026-12-31T20:55:29Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-31T20:47:52Z",
+  "at": "2026-12-31T20:55:28Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 2000,
@@ -22,20 +22,25 @@
   "requests": {
    "errors": {},
    "requests": {
+    "devsvcs.gastonianc.gov": 34,
     "gis.buncombecounty.org": 4,
     "gis.lincolncountync.gov": 6,
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
     "laurenscountygis.org": 4,
-    "portal-nc.tylertech.cloud": 90,
-    "registerofdeeds.buncombenc.gov": 12
+    "portal-nc.tylertech.cloud": 26
    }
   },
-  "result": {},
-  "seconds": 236,
+  "result": {
+   "checked": 12,
+   "unconfirmed": 12
+  },
+  "seconds": 114,
   "selection": {
    "applies": 12250,
-   "not_due_retry": 2066,
+   "band_5": 12,
+   "due_retry": 12,
+   "not_due_retry": 2054,
    "not_due_ttl": 10184
   },
   "source": null,
@@ -47,31 +52,31 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 5271338,
+   "bytes": 5271838,
    "file": "000.json",
    "rows": 4578,
-   "sha256": "9bdbfd770a25e59d257100d3600b1dc5dbbcbff6971916d9f6ce47a5042a4286"
+   "sha256": "59b7e837399e388fe57e2046ca03c481c62af9dbbe08719c0e1fedc6da265711"
   },
   {
    "bucket": 1,
-   "bytes": 5417502,
+   "bytes": 5417877,
    "file": "001.json",
    "rows": 4717,
-   "sha256": "d500884ecf8c353efcf90df9dc502c1b39945e4b90ec0aff1d9ff78e88e39db8"
+   "sha256": "20d31572aef2e7bc44f6ebaed67c77375562e6c94fe6397dd61bdb785f711f6a"
   },
   {
    "bucket": 2,
-   "bytes": 5340757,
+   "bytes": 5340882,
    "file": "002.json",
    "rows": 4652,
-   "sha256": "5619c8bed1c8dfbb457e03d79a12635412649a36dcbf89d81e9ebef7e078a71b"
+   "sha256": "3ca61c210458c43769dd366cb4a81eafd6ac6436c9e0f18cb80fb0e21d9586c0"
   },
   {
    "bucket": 3,
-   "bytes": 5577897,
+   "bytes": 5578397,
    "file": "003.json",
    "rows": 4792,
-   "sha256": "123569ae9c849602587f850aa97f38bbf1326ba9b613617b07e3e6d8de919d9a"
+   "sha256": "e2e23774a62750d3f5cc066b1f31b383466696f292e1dacdfb2b097beb8461f8"
   }
  ],
  "signal": "code_enforcement",
