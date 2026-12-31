@@ -38,7 +38,8 @@ PAST_TAX_SALE = re.compile(r"(acquired|purchased|bought)[^.]{0,60}\b(through|fro
 
 def history_wording(rec: dict) -> bool:
     """The row's event type comes only from wording that reports no pending event."""
-    words = set(((rec.get("raw") or {}).get("distressed") or {}).get("matched_keywords") or [])
+    block = (rec.get("raw") or {}).get("distressed")
+    words = set((block.get("matched_keywords") if isinstance(block, dict) else None) or [])
     kind = rec.get("listing_type")
     if kind == "lis_pendens":
         return "estate sale" in words and not words & {"pre-foreclosure", "tax sale", "tax deed"}

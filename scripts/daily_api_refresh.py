@@ -311,7 +311,8 @@ def _build_patches(prior: list[Listing], fresh_by_id: dict, *, apply_status: boo
     newly_tracked = 0
     # A board row can lose a placeholder address ("99999 Tipton Ln") that the next pull still
     # carries, and then matches nothing by address: the same listing was added again every day.
-    # A link that names one record, shared by no other fresh record, is the second chance.
+    # A link that names one record, shared by no other fresh record, is the second chance, only for
+    # a prior row with no street: some sources give several listings one index-page link.
     by_url: dict = {}
     for fsid, fr_ in fresh_by_id.items():
         url = (fr_.source_url or "").strip()
@@ -330,7 +331,7 @@ def _build_patches(prior: list[Listing], fresh_by_id: dict, *, apply_status: boo
             # the fresh side fell back to its own key (a shared identity): match on that
             sid = (li.source, "key", key)
             fr = fresh_by_id.get(sid)
-        if fr is None:
+        if fr is None and not (li.street_address or "").strip():
             fsid = by_url.get((li.source, (li.source_url or "").strip()))
             if fsid is not None:
                 sid, fr = fsid, fresh_by_id[fsid]

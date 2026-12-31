@@ -27,6 +27,12 @@ def test_a_row_that_lost_its_placeholder_address_is_not_added_again():
     assert new_rows == [] and len(patches) == 1
 
 
+def test_a_shared_index_link_cannot_join_a_row_that_has_a_street():
+    fresh = dar._index_fresh([li("900 Different Ave")])
+    _, new_rows, _, _ = dar._build_patches([li("1 Old Rd")], fresh, apply_status=False, today="2000-01-02")
+    assert len(new_rows) == 1
+
+
 def test_a_different_link_is_still_new():
     fresh = dar._index_fresh([li("1 Sample Ln", url=URL + "-b")])
     _, new_rows, _, _ = dar._build_patches([li()], fresh, apply_status=False, today="2000-01-02")
