@@ -126,6 +126,33 @@ def owner_record(row: dict) -> dict | None:
 
 # ---------------------------------------------------------------- mortgage / liens
 
+def _names(parties) -> list[frozenset]:
+    """Each ';'-separated party as its words, initials dropped."""
+    out = [frozenset(w for w in re.findall(r"[A-Z0-9]+", p.upper()) if len(w) > 1)
+           for p in str(parties or "").split(";")]
+    return [n for n in out if n]
+
+
+def _passed_on_since(instruments: list[dict], vest_ref: tuple) -> bool:
+    """A deed on or after the vesting deed by which a buyer on that deed conveys to someone else. The
+    index gives no parcel number here, so this may be other property: then nothing is claimed."""
+    vest = next(i for i in instruments if (str(i.get("book")), str(i.get("page"))) == vest_ref)
+    buyers, since = _names(vest.get("grantee")), str(vest.get("date") or "")
+
+    def among(n, parties):
+        return any(len(n & m) >= min(2, len(n), len(m)) for m in parties)
+
+    for i in instruments:
+        t = str(i.get("type") or "").upper()
+        if (i is vest or str(i.get("date") or "") < since or not re.search(r"DEED|DIST|^(WD|QCD)\b", t)
+                or re.search(r"TRUST\b|MORTGAGE|SATIS|RELEASE|ASSIGN|EASE|TRUSTEE'?S? OF", t)):
+            continue
+        sellers, takers = _names(i.get("grantor")), _names(i.get("grantee"))
+        if any(among(b, sellers) and not among(b, takers) for b in buyers):
+            return True
+    return False
+
+
 def open_mortgage(row: dict) -> dict:
     """{state: unknown|searched_none_found|open, basis, searched_on?, date?, lender?}."""
     raw = row.get("raw") or {}
@@ -157,6 +184,9 @@ def open_mortgage(row: dict) -> dict:
                     "searched_on": on, "source": "register of deeds name index"}
         if capped:
             return {"state": "unknown", "basis": "name search hit the result cap",
+                    "searched_on": on, "source": "register of deeds name index"}
+        if vest and cand.get("mortgage_count") == 0 and _passed_on_since(ins, bp):
+            return {"state": "unknown", "basis": "owner name conveys property after the vesting deed",
                     "searched_on": on, "source": "register of deeds name index"}
         if vest and cand.get("mortgage_count") == 0:
             return {"state": "searched_none_found",

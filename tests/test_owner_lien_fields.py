@@ -49,3 +49,16 @@ def test_suit_defendant_is_internal_and_gis_attrs_is_not_a_source():
     assert suit["name"] == "ROE RICHARD"
     public, kept = scrub_raw({"owner_record_suit": suit}, internal=True)
     assert public == {} and "owner_record_suit" in kept
+
+
+def test_no_none_found_when_the_owner_conveyed_after_the_vesting_deed():
+    from foreclosure_scraper.owner_lien_fields import open_mortgage
+    vest = {"date": "2023-01-05", "type": "DEED", "grantor": "ACME LLC", "grantee": "SAMPLE PAT LEE",
+            "book": "10", "page": "20"}
+    later = {"date": "2025-06-01", "type": "DEED", "grantor": "SAMPLE PAT LEE", "grantee": "OTHER CHRIS",
+             "book": "11", "page": "30"}
+    row = {"raw": {"county_deed_ref": {"book": "10", "page": "20"},
+                   "rod_candidates": {"instruments": [vest], "mortgage_count": 0}}}
+    assert open_mortgage(row)["state"] == "searched_none_found"
+    row["raw"]["rod_candidates"]["instruments"] = [later, vest]
+    assert open_mortgage(row)["state"] == "unknown"
