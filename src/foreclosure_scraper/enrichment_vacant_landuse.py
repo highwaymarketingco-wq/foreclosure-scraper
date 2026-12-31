@@ -10,6 +10,7 @@ HOUSE). Pure-local: reads the cache, no network. No-op for un-cached counties.
 from __future__ import annotations
 
 import re
+import sqlite3
 from typing import Iterable
 
 import structlog
@@ -174,6 +175,42 @@ def _has_cache(memo: dict, county: str, state: str | None) -> bool:
     return memo[key]
 
 
+#: A building worth this much on the county record means the lot is not vacant, whatever its
+#: land-use label says (less can be a shed).
+BUILDING_MIN = 10_000
+
+
+def has_building(rec: dict | None) -> bool:
+    for f in ("bldg_value", "improvement_value"):
+        try:
+            if float((rec or {}).get(f) or 0) >= BUILDING_MIN:
+                return True
+        except (TypeError, ValueError):
+            pass
+    return False
+
+
+def _blanket_label(memo: dict, county: str, state: str | None) -> bool:
+    """True when the county's cache calls (all but) every parcel vacant: the label says nothing.
+    Surry's cache held "Vacant" on all 88,833 parcels (2026-12-30)."""
+    key = ("blanket", county, (state or "").upper())
+    if key not in memo:
+        memo[key] = False
+        try:
+            path = parcel_cache._db_path(county, state)  # noqa: SLF001
+            con = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
+            try:
+                got = con.execute("select land_use, count(*) from parcels group by 1").fetchall()
+            finally:
+                con.close()
+            total = sum(n for _, n in got)
+            top, n = max(got, key=lambda g: g[1])
+            memo[key] = total >= 1000 and n >= 0.99 * total and _is_vacant_land_use(str(top or ""))
+        except Exception:  # noqa: BLE001 - no readable cache: nothing to judge
+            pass
+    return memo[key]
+
+
 def enrich_vacant_landuse(listings: Iterable[Listing]) -> dict:
     memo: dict = {}
     stats = {"eligible": 0, "stamped": 0, "land_use_filled": 0, "stamped_by_improvement_value": 0}
@@ -188,6 +225,9 @@ def enrich_vacant_landuse(listings: Iterable[Listing]) -> dict:
             continue
         rec = parcel_cache.lookup(county, pid, li.state)
         lu = (rec or {}).get("land_use")
+        if lu and _is_vacant_land_use(str(lu)):
+            if has_building(rec) or _blanket_label(memo, county, li.state):
+                continue  # the label is contradicted or worthless: no stamp, no land use
         # A county on _VALUE_ONLY_NO_LANDUSE (Sumter: no land_use field exists at all) skips
         # straight to the improvement_value fallback below instead of being dropped here --
         # see that set's own docstring for the live verification backing this.
