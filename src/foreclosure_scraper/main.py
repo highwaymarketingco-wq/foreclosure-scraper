@@ -4837,6 +4837,11 @@ async def run_enrich_tail(st: TailState) -> dict:
     # row, read off the checks verification.apply attached, restore_verified_tax and the block_binding
     # scrub above. Pure, no network, never drops a row.
     try:
+        from .enrichment_county_phone import promote_board as _promote_county_phone
+        enrichment_stats["county_phone_promoted"] = _promote_county_phone(enriched)
+    except Exception:
+        log.error("county_phone_promote.failed", traceback=traceback.format_exc())
+    try:
         from .call_ready import stamp_board as _call_ready_stamp
         enrichment_stats["call_ready"] = _call_ready_stamp(enriched)
     except Exception:

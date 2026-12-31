@@ -1,0 +1,53 @@
+"""Mailing state/ZIP fill and county phone promotion (HOT audit faults, 2026-12-31)."""
+import importlib.util
+from pathlib import Path
+
+from foreclosure_scraper.enrichment_county_phone import promote_county_alternate, shared_numbers
+
+_spec = importlib.util.spec_from_file_location(
+    "fix_mail", Path(__file__).resolve().parent.parent / "scripts" / "fix_mail_phone_stamp.py")
+fm = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(fm)
+
+REF = [["10 Oak Road", "", "Forest Park", "NC", "28000-1234"],
+       ["5 Elm St", None, "Aville", "NC", "28001"], ["5 Elm St", None, "Btown", "NC", "28002"],
+       ["PO BOX 7", None, "Aville", "NC", "28001"], ["PO BOX 7", None, "Aville", "NC", "28009"]]
+
+
+def test_fill_only_on_one_county_answer():
+    ix = fm.build_index(REF)
+    assert fm.fill_mail("10 OAK RD FOREST PARK", ix)[:2] == ("10 OAK RD FOREST PARK NC 28000", "NC")
+    assert fm.fill_mail("10 OAK RD", ix)[0] == "10 OAK RD FOREST PARK NC 28000"
+    assert fm.fill_mail("5 ELM ST", ix)[0] == ""
+    assert fm.fill_mail("P O BOX 7 AVILLE", ix)[0] == ""
+    assert fm.fill_mail("99 NOWHERE LN", ix)[0] == ""
+
+
+def test_needs_mail():
+    row = lambda s, st="NC": {"state": st, "raw": {"owner_mailing": {"mailing": s}}}
+    assert fm.needs_mail(row("10 OAK RD")) == "10 OAK RD"
+    assert not fm.needs_mail(row("10 OAK RD AVILLE NC 28001"))
+    assert not fm.needs_mail(row("UNKNOWN"))
+    assert not fm.needs_mail(row("10 OAK RD", "SC"))
+
+
+def _raw(county_owner="DOE JANE HEIRS", **alt):
+    a = {"phone": "(828) 555-0102", "county_published": True, "county_owner": county_owner,
+         "source": "buncombe_accela", "match": "parcel_id", **alt}
+    return {"owner_phone": {"phone": "(828) 555-0101", "source": "ncsbe_voter", "do_not_dial": True,
+                            "do_not_dial_reason": "x", "alternates": [a]}}
+
+
+def test_promote():
+    raw = _raw()
+    got = promote_county_alternate(raw, "Jane Doe Heirs")
+    assert got["phone"].endswith("0102") and raw["owner_phone"]["alternates"][0]["do_not_dial"]
+    assert promote_county_alternate(raw, "Jane Doe Heirs") is None          # idempotent
+    assert promote_county_alternate(_raw("ROE JOHN"), "Jane Doe Heirs") is None
+    assert promote_county_alternate(_raw(confidence="unconfirmed"), "Jane Doe Heirs") is None
+    assert promote_county_alternate(_raw(), "Jane Doe Heirs", {"8285550102"}) is None
+
+
+def test_shared_numbers():
+    assert shared_numbers([("828-555-0102", "A B"), ("8285550102", "C D"),
+                           ("8285550103", "A B"), ("8285550103", "B A")]) == {"8285550102"}

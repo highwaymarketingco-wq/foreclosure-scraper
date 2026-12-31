@@ -500,6 +500,71 @@ def _attach(li: Listing, payload: dict, counts: dict) -> None:
 # --------------------------------------------------------------------------------------
 # per-source runners
 # --------------------------------------------------------------------------------------
+def _owner_words(name: Any) -> frozenset:
+    return frozenset(re.findall(r"[A-Z0-9]{2,}", str(name or "").upper()))
+
+
+def _digits(v: Any) -> str:
+    return re.sub(r"\D", "", str(v or ""))[-10:]
+
+
+def promote_county_alternate(raw: dict, owner_name: Any, shared: Iterable[str] = ()) -> Optional[dict]:
+    """When raw['owner_phone'] may not be dialed (do_not_dial) and an alternate is the county's
+    own contact for this same owner of record, the county number becomes the primary block and the
+    rejected one moves to alternates with its flags. Returns the new block, or None.
+
+    `shared`: 10-digit numbers the county lists under more than one owner (never promoted)."""
+    op = raw.get("owner_phone")
+    if not isinstance(op, dict) or not op.get("do_not_dial"):
+        return None
+    want = _owner_words(owner_name)
+    shared = set(shared)
+    alts = [a for a in op.get("alternates") or [] if isinstance(a, dict)]
+    good = [a for a in alts
+            if a.get("county_published") and not a.get("do_not_dial")
+            and str(a.get("confidence") or "").lower() != "unconfirmed"
+            and want and _owner_words(a.get("county_owner")) == want
+            and len(_digits(a.get("phone"))) == 10
+            and _digits(a.get("phone")) != _digits(op.get("phone"))
+            and _digits(a.get("phone")) not in shared]
+    if not good:
+        return None
+    good.sort(key=lambda a: str(a.get("match") or "") != "parcel_id")     # exact parcel first
+    new = dict(good[0])
+    old = {k: v for k, v in op.items() if k != "alternates"}
+    new["alternates"] = [old] + [a for a in alts if a is not good[0]]
+    new["promoted_over"] = str(op.get("do_not_dial_reason") or "do_not_dial")
+    raw["owner_phone"] = new
+    return new
+
+
+def shared_numbers(pairs: Iterable[tuple]) -> set:
+    """10-digit numbers that appear under more than one owner name in (phone, county_owner) pairs."""
+    seen: dict = {}
+    for phone, owner in pairs:
+        d, w = _digits(phone), _owner_words(owner)
+        if len(d) == 10 and w:
+            seen.setdefault(d, set()).add(w)
+    return {d for d, owners in seen.items() if len(owners) > 1}
+
+
+def county_pairs(op: Any) -> list:
+    """(phone, county_owner) of every county-published block on one owner_phone."""
+    if not isinstance(op, dict):
+        return []
+    blocks = [op] + [a for a in op.get("alternates") or [] if isinstance(a, dict)]
+    return [(b.get("phone"), b.get("county_owner")) for b in blocks if b.get("county_published")]
+
+
+def promote_board(listings: Iterable[Any]) -> dict:
+    """promote_county_alternate on every row (run after the identity gate, before call_ready)."""
+    rows = [li for li in listings if isinstance(getattr(li, "raw", None), dict)]
+    shared = shared_numbers(p for li in rows for p in county_pairs(li.raw.get("owner_phone")))
+    n = sum(1 for li in rows
+            if promote_county_alternate(li.raw, getattr(li, "owner_name", None), shared))
+    return {"promoted": n, "shared_numbers": len(shared)}
+
+
 async def _index_bulk(http: httpx.AsyncClient, spec: dict) -> tuple[dict, str]:
     cached = _load_cache(spec["source"])
     if cached and cached.get("index"):
