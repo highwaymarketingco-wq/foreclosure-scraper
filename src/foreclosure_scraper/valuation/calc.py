@@ -1969,6 +1969,27 @@ def _low_value_parcel(li: Listing) -> bool:
 
 def compute(li: Listing) -> Calc:
     """Compute investor financials for a listing. Mutates nothing."""
+    out = _compute(li)
+    held = li.raw.get("property_kind_evidence") if isinstance(li.raw, dict) else None
+    # A building the county values but no size on hand: no rehab can be worked out, so no
+    # resale, rehab or offer figure either. The county's own as-is value stays.
+    if isinstance(held, dict) and held.get("building_value") and not li.living_sqft:
+        for name in FIGURES_NEEDING_SIZE:
+            setattr(out, name, None)
+        out.notes = list(out.notes or []) + [NO_SIZE_NOTE]
+    return out
+
+
+FIGURES_NEEDING_SIZE = (
+    "arv_low", "arv_expected", "arv_high", "arv_confidence", "arv_vs_assessed", "rehab_low",
+    "rehab_expected", "rehab_high", "rehab_tier", "rehab_basis", "rehab_with_contingency",
+    "max_bid_70", "wholesale_mao", "wholesale_spread", "total_investment", "estimated_profit",
+    "roi_pct", "cash_on_cash_pct", "bid_to_arv_pct", "offer_low", "offer_target", "offer_max",
+    "est_resale_as_is", "est_gross_margin", "deal_status", "deal_message", "haircut_needed")
+NO_SIZE_NOTE = "No resale, rehab or offer figure: the county values a building but no size is on hand."
+
+
+def _compute(li: Listing) -> Calc:
     out = Calc(notes=[])
 
     # ---- ARV range ------------------------------------------------------

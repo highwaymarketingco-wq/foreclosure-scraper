@@ -94,3 +94,18 @@ def test_a_later_land_scrape_does_not_undo_it():
                                                  "basis": "county_land_use"}})
     enrich_property_kind([li])
     assert li.property_kind == K.SINGLE_FAMILY and li.raw["property_kind_basis"] == "county_land_use"
+
+
+def test_the_evidence_survives_a_board_write_and_a_recompute_gives_no_offer():
+    from datetime import datetime
+    from foreclosure_scraper import web_artifact
+    from foreclosure_scraper.models import Listing, ListingType
+    from foreclosure_scraper.valuation import calc
+    assert web_artifact.RAW_KEEP["property_kind_evidence"] == "*"
+    now = datetime.now()
+    li = Listing(source="x.y", source_url="u", listing_type=ListingType.TAX_LIEN, state="NC",
+                 market_value=90000, property_kind=K.UNKNOWN, first_seen=now, last_seen=now,
+                 raw={"property_kind_evidence": {"building_value": 80000}})
+    c = calc.compute(li)
+    assert c.max_bid_70 is None and c.offer_low is None and c.arv_expected is None
+    assert c.as_is_value
