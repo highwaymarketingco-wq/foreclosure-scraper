@@ -172,7 +172,12 @@ def build_patch(raw: dict, row_parcel, owner, rec: dict, today: date | None = No
                      and not _MORTGAGE.search(str(d.get("doc_type")))) for d in mine)
     if truncated:
         summ["truncated"] = True
-    if truncated or unread:
+    # a mortgage in this search that the name match missed (a hyphen, a leading "The"): say nothing
+    missed = any(d not in mine and (_MORTGAGE.search(str(d.get("doc_type")))
+                                    or (d.get("raw") or {}).get("kind") in ("deed_of_trust", "mortgage"))
+                 and "SAT" not in str(d.get("doc_type")).upper()
+                 for d in rec.get("docs") or [])
+    if truncated or unread or missed:
         summ.update({"mortgage_count": None, "satisfaction_count": None, "open_mortgages_est": None})
 
     matched = []
