@@ -1,0 +1,63 @@
+"""Applying flood zones fetched elsewhere. Every value here is invented."""
+import json
+import sqlite3
+import sys
+from argparse import Namespace
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+sys.path.insert(0, str(ROOT / "src"))
+
+import hw_flood_zone as hf  # noqa: E402
+
+
+class Fit:
+    def in_county(self, state, county, lat, lon):
+        return lat < 36
+
+
+def fz(lat, lon, zone="X", **kw):
+    return {"zone": zone, "in_sfha": False, "source": "fema_nfhl", "checked": "2000-01-01",
+            "lat": lat, "lon": lon, **kw}
+
+
+def test_an_answer_is_used_only_at_the_rows_own_readable_point(tmp_path, monkeypatch):
+    db = tmp_path / "board.db"
+    con = sqlite3.connect(db)
+    con.execute("create table listings(id integer primary key, dedupe_key text, state text, "
+                "county text, parcel_id text, doc text)")
+    docs = [("same", {"latitude": 35.1, "longitude": -80.1}),
+            ("moved", {"latitude": 35.2, "longitude": -80.2}),
+            ("held", {"latitude": 35.3, "longitude": -80.3, "raw": {"flood_zone": {"zone": "AE"}}}),
+            ("outside", {"latitude": 36.5, "longitude": -80.4}),
+            ("approx", {"latitude": 35.5, "longitude": -80.5, "raw": {"geo_imprecise": "zip"}}),
+            ("nomap", {"latitude": 35.6, "longitude": -80.6}),
+            ("unasked", {"latitude": 35.7, "longitude": -80.7})]
+    for i, (key, d) in enumerate(docs):
+        con.execute("insert into listings values(?,?,?,?,?,?)",
+                    (i, key, "NC", "Testwood", "", json.dumps(d)))
+    con.commit()
+    answers = tmp_path / "a.jsonl"
+    got = {"same": fz(35.1, -80.1), "moved": fz(35.25, -80.25), "held": fz(35.3, -80.3),
+           "outside": fz(36.5, -80.4), "approx": fz(35.5, -80.5),
+           "nomap": fz(35.6, -80.6, zone=None)}
+    answers.write_text("".join(json.dumps({"key": k, "flood_zone": v}) + "\n" for k, v in got.items()))
+    monkeypatch.setattr(hf.geo_fit, "load", lambda _: Fit())
+    out = tmp_path / "plan.jsonl"
+    hf.answers_plan(Namespace(board=str(db), answers=str(answers), points=None, data=str(tmp_path),
+                              census_points=False, out=str(out)))
+    plan = {e["key"]: e for e in map(json.loads, out.read_text().splitlines())}
+    assert sorted(plan) == ["nomap", "same"]
+    assert plan["same"]["raw"]["flood_zone"]["zone"] == "X"
+    assert "lat" not in plan["same"]["raw"]["flood_zone"]
+    assert plan["nomap"]["raw"]["flood_zone"]["zone"] == "none mapped"
+    assert plan["nomap"]["raw"]["flood_zone"]["in_sfha"] is None
+
+
+def test_apply_refuses_an_unrouted_board(tmp_path, monkeypatch):
+    db = tmp_path / "board.db"
+    db.touch()
+    monkeypatch.setattr(hf.board_db, "db_path", lambda: str(db))
+    monkeypatch.setattr(hf.board_db, "routes", lambda _: False)
+    assert hf.apply(Namespace(apply=True, plan="x", data="x")) == 2
