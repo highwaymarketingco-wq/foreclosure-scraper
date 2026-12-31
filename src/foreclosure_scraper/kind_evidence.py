@@ -32,6 +32,8 @@ _OTHER = (
 )
 #: share of a county's parcels that must (and may at most) be vacant for it to discriminate
 MIN_SHARE, MAX_SHARE = 0.02, 0.90
+#: a county building value at or above this means a building stands on the parcel
+BUILDING_MIN = 10_000
 
 
 def land_use_to_kind(text) -> Optional[K]:
@@ -66,7 +68,7 @@ def _num(v) -> Optional[float]:
 def county_stats(county: str, state: str) -> dict:
     """{"class_ok": classes tell vacant from built, "zero_ok": zero improvement value does,
     "as_of": cache file date}."""
-    out = {"class_ok": False, "zero_ok": False, "as_of": None}
+    out = {"class_ok": False, "zero_ok": False, "bldg_ok": False, "as_of": None}
     try:
         p = pc._db_path(county, state)
     except ValueError:
@@ -89,6 +91,12 @@ def county_stats(county: str, state: str) -> dict:
                 "select count(*), sum(cast(improvement_value as real)=0) from parcels "
                 "where improvement_value is not null and improvement_value<>''").fetchone()
             out["zero_ok"] = bool(n) and MIN_SHARE <= (zero or 0) / n <= MAX_SHARE
+        # a building value tells built from vacant only where some parcels have one and some do not
+        held = [c for c in ("bldg_value", "improvement_value") if c in cols]
+        if held:
+            value = "max(" + ",".join(f"coalesce(cast({c} as real),0)" for c in held) + ",0)"
+            total, big = con.execute(f"select count(*), sum({value}>={BUILDING_MIN}) from parcels").fetchone()
+            out["bldg_ok"] = bool(total) and MIN_SHARE <= (big or 0) / total <= 0.98
     finally:
         con.close()
     return out
@@ -120,6 +128,25 @@ def trusted_kind(land_use, stats: dict) -> Optional[K]:
 def zero_building(rec: dict | None, stats: dict) -> bool:
     return (stats["zero_ok"] and _num((rec or {}).get("improvement_value")) == 0
             and not built(rec))
+
+
+def building_value(rec: dict | None) -> float:
+    return max((_num((rec or {}).get(k)) or 0) for k in ("bldg_value", "improvement_value"))
+
+
+def land_with_building(row: dict, rec: dict | None, stats: dict) -> Optional[tuple[K, str]]:
+    """(kind, basis) for a row typed land whose own county record values a building on it,
+    else None. A source or an address that says the lot is empty is left to stand."""
+    if row.get("property_kind") != "land" or not stats.get("bldg_ok") or building_value(rec) < BUILDING_MIN:
+        return None
+    if "vacant" in str(row.get("source") or "") or str(row.get("street_address") or "").startswith("0 "):
+        return None
+    k = trusted_kind((rec or {}).get("land_use") or row.get("land_use"), stats)
+    if k == K.LAND:
+        return K.UNKNOWN, "unknown:county_class_vacant_but_building_recorded"
+    if k:
+        return k, "county_land_use"
+    return K.UNKNOWN, "unknown:county_shows_building_type_not_published"
 
 
 def decide_unknown(row: dict, rec: dict | None, stats: dict) -> tuple[K, str]:

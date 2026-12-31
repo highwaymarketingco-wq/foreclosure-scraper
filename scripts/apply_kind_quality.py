@@ -6,6 +6,9 @@ Reads board.db and the local parcel cache only. No county or court request; no s
   scripts/apply_kind_quality.py --apply         # board lock, undo file first, write by row id
   scripts/apply_kind_quality.py --undo FILE
   --all     every row, not only HOT and WARM
+  --land-with-building
+            only the rows typed land whose own county record values a building of $10,000 or
+            more (a label set from acreage with no building size on hand)
   --db F    read another board.db (dry run only)
 
 What changes on a row: property_kind (and why, raw.property_kind_basis); land_use when the
@@ -17,13 +20,16 @@ from __future__ import annotations
 import argparse
 import json
 import sqlite3
-from collections import Counter
+from collections import Counter, defaultdict
 from datetime import datetime
+from functools import lru_cache
 from types import SimpleNamespace
 
 from _data_items import ROOT, ro
+from warm_accuracy_audit import addr_cmp, toks
 
 from foreclosure_scraper import board_db, kind_evidence as KE
+from foreclosure_scraper import parcel_cache as pc
 from foreclosure_scraper import enrichment_board_qa as QA
 from foreclosure_scraper.enrichment_source_consistency import land_use_kind_conflict
 
@@ -49,6 +55,68 @@ def held(raw: dict) -> str:
     if "county-wide" in str(raw.get("comps_geo_warning") or ""):
         return "county-wide comps"
     return "LOW confidence" if c.get("arv_confidence") == "LOW" else ""
+
+
+#: counties whose tax system numbers parcels its own way: the county layer is found by
+#: house number, street and owner instead
+_OWN_NUMBERING = {("NC", "duplin"): "-"}
+
+
+@lru_cache(maxsize=None)
+def _by_house_number(county: str, state: str) -> dict:
+    path = pc._db_path(county, state)
+    out = defaultdict(list)
+    if path.exists():
+        con = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
+        for owner, address, bldg, imp, use in con.execute(
+                "select owner,address,bldg_value,improvement_value,land_use from parcels"):
+            address = (address or "").strip()
+            if address[:1].isdigit():
+                out[address.split()[0]].append(
+                    {"owner": owner, "address": address, "bldg_value": bldg,
+                     "improvement_value": imp, "land_use": use})
+        con.close()
+    return out
+
+
+def crosswalk_record(row: dict) -> dict | None:
+    """The one county record at the row's house number and street that names its owner."""
+    county = (row.get("county") or "").lower().replace(" county", "").strip()
+    suffix = _OWN_NUMBERING.get((row.get("state"), county))
+    address = (row.get("street_address") or "").split(",")[0].strip()
+    if not suffix or not str(row.get("parcel_id") or "").endswith(suffix) or not address[:1].isdigit():
+        return None
+    mine = toks(row.get("owner_name"))
+    hits = [r for r in _by_house_number(county, row["state"]).get(address.split()[0], [])
+            if addr_cmp(address, r["address"]) == "match" and len(mine & toks(r["owner"])) >= 2]
+    facts = {(r["owner"], r["address"], r["bldg_value"], r["improvement_value"]) for r in hits}
+    return hits[0] if len(facts) == 1 else None
+
+
+def plan_land(row: dict, counts: Counter) -> dict | None:
+    """plan_row for one row typed land that the county shows a building on, else None."""
+    raw = row.get("raw") if isinstance(row.get("raw"), dict) else {}
+    if row.get("property_kind") != "land" or raw.get("property_kind_basis") == "from_description":
+        return None
+    county, state = row.get("county") or "", row.get("state") or ""
+    rec = KE.own_parcel_record(county, row.get("parcel_id"), state, raw)
+    matched_by = "parcel_id"
+    if rec is None:
+        rec, matched_by = crosswalk_record(row), "address_and_owner"
+    stats = KE.county_stats(county, state)
+    got = KE.land_with_building(row, rec, stats)
+    if not got:
+        return None
+    kind, basis = got[0].value, got[1]
+    counts[f"land with a county building -> {kind} ({basis}, by {matched_by})"] += 1
+    new_raw = {"property_kind_basis": basis,
+               "property_kind_evidence": {"building_value": KE.building_value(rec),
+                                          "land_use": rec.get("land_use"), "matched_by": matched_by,
+                                          "county_file_date": stats["as_of"]}}
+    calc = raw.get("calc")
+    if isinstance(calc, dict) and calc.get("arv_expected"):
+        new_raw["calc"] = {**calc, "value_hold": HOLD}
+    return {"set": {"property_kind": kind}, "raw": new_raw}
 
 
 def plan_row(row: dict, is_dup: bool, counts: Counter) -> dict | None:
@@ -112,6 +180,25 @@ def plan_row(row: dict, is_dup: bool, counts: Counter) -> dict | None:
     if new_flags != flags:
         new_raw["qa_flags"] = new_flags
     return {"set": new_set, "raw": new_raw} if (new_set or new_raw) else None
+
+
+def build_land(con, every_row: bool):
+    plan, counts = {}, Counter()
+    for lid, key, county, doc in con.execute("select id,dedupe_key,county,doc from listings order by id"):
+        row = json.loads(doc)
+        row.setdefault("county", county)
+        raw = row.get("raw") if isinstance(row.get("raw"), dict) else {}
+        tier = (raw.get("distress_stack") or {}).get("tier")
+        if not (every_row or tier in ("HOT", "WARM")):
+            continue
+        counts["rows looked at"] += 1
+        p = plan_land(row, counts)
+        if p:
+            counts[f"  of which {'HOT/WARM' if tier in ('HOT', 'WARM') else 'other tiers'}"] += 1
+            plan[lid] = {"key": key, **p,
+                         "old": {"set": {k: row.get(k) for k in p["set"]},
+                                 "raw": {k: raw.get(k) for k in p["raw"]}}}
+    return plan, counts, Counter()
 
 
 def build(con, every_row: bool):
@@ -200,6 +287,7 @@ def main() -> int:
     ap.add_argument("--apply", action="store_true")
     ap.add_argument("--undo", metavar="FILE")
     ap.add_argument("--all", action="store_true")
+    ap.add_argument("--land-with-building", action="store_true")
     ap.add_argument("--db", help="read another board.db (dry run only)")
     a = ap.parse_args()
     if a.db and (a.apply or a.undo):
@@ -208,7 +296,7 @@ def main() -> int:
         undo(a.undo)
         return 0
     con = sqlite3.connect(f"file:{a.db}?mode=ro", uri=True, timeout=60) if a.db else ro()
-    plan, counts, hidden = build(con, a.all)
+    plan, counts, hidden = (build_land if a.land_with_building else build)(con, a.all)
     for k, v in sorted(counts.items()):
         print(f"{v:>8,}  {k}")
     print("after-repair value held back by the dashboard, rows with one, by first reason:")
