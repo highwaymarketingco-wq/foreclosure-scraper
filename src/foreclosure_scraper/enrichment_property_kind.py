@@ -299,6 +299,16 @@ def enrich_property_kind(listings: list[Listing]) -> None:
                         "land_corrected_by_structure", 0) + 1
                     continue
 
+            # A county record that values a building on this parcel outlasts a later
+            # scrape that types the row land again (scripts/apply_kind_quality.py).
+            held = (li.raw or {}).get("property_kind_evidence") if isinstance(li.raw, dict) else None
+            if isinstance(held, dict) and held.get("building_value") and held.get("kind") \
+                    and li.property_kind in (None, PropertyKind.LAND, PropertyKind.UNKNOWN):
+                li.property_kind = PropertyKind(held["kind"])
+                _stamp_basis(li, held.get("basis") or "unknown:county_shows_building_type_not_published")
+                counts["held_county_building"] = counts.get("held_county_building", 0) + 1
+                continue
+
             # Skip if already classified (anything other than UNKNOWN/None)
             if li.property_kind and li.property_kind != PropertyKind.UNKNOWN:
                 counts["already_classified"] += 1

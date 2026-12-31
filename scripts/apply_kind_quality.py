@@ -6,6 +6,8 @@ Reads board.db and the local parcel cache only. No county or court request; no s
   scripts/apply_kind_quality.py --apply         # board lock, undo file first, write by row id
   scripts/apply_kind_quality.py --undo FILE
   --all     every row, not only HOT and WARM
+  --ids-out F  with --land-with-building: write the planned row ids, for
+            score_board_streaming.py --only-ids F
   --land-with-building
             only the rows typed land whose own county record values a building of $10,000 or
             more (a label set from acreage with no building size on hand)
@@ -23,6 +25,7 @@ import sqlite3
 from collections import Counter, defaultdict
 from datetime import datetime
 from functools import lru_cache
+from pathlib import Path
 from types import SimpleNamespace
 
 from _data_items import ROOT, ro
@@ -31,10 +34,13 @@ from warm_accuracy_audit import addr_cmp, toks
 from foreclosure_scraper import board_db, kind_evidence as KE
 from foreclosure_scraper import parcel_cache as pc
 from foreclosure_scraper import enrichment_board_qa as QA
+from foreclosure_scraper.enrichment_strategy_fit import enrich_strategy_fit
 from foreclosure_scraper.enrichment_source_consistency import land_use_kind_conflict
+from foreclosure_scraper.valuation import grading as G
+from score_board_streaming import hydrate
 
 FIELDS = ("property_kind", "land_use")
-RAW_KEYS = ("property_kind_basis", "property_kind_evidence", "qa_flags", "calc")
+RAW_KEYS = ("property_kind_basis", "property_kind_evidence", "qa_flags", "calc", "grade", "strategy_fit")
 HOLD = "property kind changed; value not recomputed yet"
 
 
@@ -110,13 +116,43 @@ def plan_land(row: dict, counts: Counter) -> dict | None:
     kind, basis = got[0].value, got[1]
     counts[f"land with a county building -> {kind} ({basis}, by {matched_by})"] += 1
     new_raw = {"property_kind_basis": basis,
-               "property_kind_evidence": {"building_value": KE.building_value(rec),
-                                          "land_use": rec.get("land_use"), "matched_by": matched_by,
-                                          "county_file_date": stats["as_of"]}}
-    calc = raw.get("calc")
-    if isinstance(calc, dict) and calc.get("arv_expected"):
-        new_raw["calc"] = {**calc, "value_hold": HOLD}
+               "property_kind_evidence": {"building_value": KE.building_value(rec), "kind": kind,
+                                          "basis": basis, "land_use": rec.get("land_use"),
+                                          "matched_by": matched_by, "county_file_date": stats["as_of"]}}
+    new_raw.update(without_land_figures(row, kind))
     return {"set": {"property_kind": kind}, "raw": new_raw}
+
+
+#: figures worked out as if the parcel were bare land. The county's own as-is value stays.
+_LAND_FIGURES = (tuple(G.ARV_DERIVED_MONEY_FIELDS) + tuple(G.OFFER_FIELDS) + tuple(G.ARV_VERDICT_FIELDS)
+                 + ("arv_low", "arv_expected", "arv_high", "arv_confidence", "arv_vs_assessed",
+                    "rehab_tier", "rehab_low", "rehab_expected", "rehab_high"))
+LAND_NOTE = ("Resale, rehab and offer figures removed: they were worked out for bare land and the "
+             "county values a building on this parcel.")
+
+
+def without_land_figures(row: dict, kind: str) -> dict:
+    """raw changes that take the bare-land figures, grade and exit strategies off one row.
+    Nothing is recomputed: with no building size, a recompute deducts no rehab."""
+    raw = row.get("raw") if isinstance(row.get("raw"), dict) else {}
+    out = {}
+    calc = raw.get("calc")
+    if isinstance(calc, dict) and any(k in calc for k in _LAND_FIGURES):
+        kept = {k: v for k, v in calc.items() if k not in _LAND_FIGURES and k != "value_hold"}
+        kept["notes"] = list(kept.get("notes") or []) + [LAND_NOTE]
+        out["calc"] = kept
+    if raw.get("grade") is not None:
+        out["grade"] = None                                          # deleted
+    if raw.get("strategy_fit") is not None:
+        li = hydrate({**row, "property_kind": kind,
+                      "raw": {**raw, "calc": out.get("calc", calc), "grade": None}})
+        if li is not None:
+            li.raw.pop("strategy_fit", None)
+            enrich_strategy_fit([li])
+        fit = li.raw.get("strategy_fit") if li is not None else None
+        if fit != raw.get("strategy_fit"):
+            out["strategy_fit"] = fit
+    return out
 
 
 def plan_row(row: dict, is_dup: bool, counts: Counter) -> dict | None:
@@ -288,6 +324,7 @@ def main() -> int:
     ap.add_argument("--undo", metavar="FILE")
     ap.add_argument("--all", action="store_true")
     ap.add_argument("--land-with-building", action="store_true")
+    ap.add_argument("--ids-out", metavar="FILE")
     ap.add_argument("--db", help="read another board.db (dry run only)")
     a = ap.parse_args()
     if a.db and (a.apply or a.undo):
@@ -303,6 +340,8 @@ def main() -> int:
     for k, v in hidden.most_common():
         print(f"{v:>8,}  {k}")
     print(f"{len(plan):,} rows would be written")
+    if a.ids_out:
+        Path(a.ids_out).write_text(json.dumps(sorted(plan)))
     if a.apply:
         (ROOT / "data" / "undo").mkdir(parents=True, exist_ok=True)
         path = ROOT / "data" / "undo" / f"kind_quality_{datetime.now():%Y%m%dT%H%M%S}.jsonl"

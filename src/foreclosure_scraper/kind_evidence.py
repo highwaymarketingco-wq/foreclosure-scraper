@@ -141,7 +141,13 @@ def land_with_building(row: dict, rec: dict | None, stats: dict) -> Optional[tup
         return None
     if "vacant" in str(row.get("source") or "") or str(row.get("street_address") or "").startswith("0 "):
         return None
+    if (row.get("raw") or {}).get("vacant_lot"):
+        return None                     # the county's use class says vacant: the two records disagree
     k = trusted_kind((rec or {}).get("land_use") or row.get("land_use"), stats)
+    # the whole market value entered as improvement, with nothing that describes a building
+    if k is None and _num((rec or {}).get("market_value")) == building_value(rec) \
+            and not ((rec or {}).get("living_sqft") or (rec or {}).get("year_built")):
+        return None
     if k == K.LAND:
         return K.UNKNOWN, "unknown:county_class_vacant_but_building_recorded"
     if k:

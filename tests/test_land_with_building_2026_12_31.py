@@ -44,13 +44,14 @@ def test_an_empty_lot_address_or_source_is_left_alone():
     assert KE.land_with_building({**LAND, "property_kind": "single_family"}, rec, OK) is None
 
 
-def test_plan_holds_a_value_figured_on_land(monkeypatch):
+def test_plan_drops_a_value_figured_on_land(monkeypatch):
     monkeypatch.setattr(KE, "own_parcel_record", lambda *a, **k: {"bldg_value": 80000})
     monkeypatch.setattr(KE, "county_stats", lambda *a, **k: OK)
     counts = Counter()
     p = A.plan_land({**LAND, "raw": {"calc": {"arv_expected": 1}}}, counts)
     assert p["set"] == {"property_kind": "unknown"}
-    assert p["raw"]["calc"]["value_hold"] == A.HOLD
+    assert "arv_expected" not in p["raw"]["calc"]
+    assert p["raw"]["property_kind_evidence"]["kind"] == "unknown"
     assert p["raw"]["property_kind_evidence"]["matched_by"] == "parcel_id"
     assert A.plan_land({**LAND, "raw": {"property_kind_basis": "from_description"}}, counts) is None
 
@@ -65,3 +66,31 @@ def test_crosswalk_needs_one_record_naming_the_owner(monkeypatch):
     assert A.crosswalk_record({**row, "county": "Wake"}) is None
     monkeypatch.setattr(A, "_by_house_number", lambda *a: {"12": [rec, {**rec, "bldg_value": 0}]})
     assert A.crosswalk_record(row) is None
+
+
+def test_vacant_class_block_and_bare_improvement_value_are_left_alone():
+    rec = {"bldg_value": 80000}
+    assert KE.land_with_building({**LAND, "raw": {"vacant_lot": {"land_use": "VACANT"}}}, rec, OK) is None
+    assert KE.land_with_building(LAND, {"improvement_value": 50000, "market_value": 50000}, OK) is None
+
+
+def test_bare_land_figures_come_off_and_the_county_value_stays():
+    raw = {"calc": {"as_is_value": 90000, "arv_expected": 500000, "max_bid_70": 375000,
+                    "rehab_tier": "land", "offer_low": 1, "value_hold": "x"}, "grade": {"overall": "B"}}
+    out = A.without_land_figures({**LAND, "raw": raw}, "unknown")
+    assert set(out["calc"]) == {"as_is_value", "notes"}
+    assert out["grade"] is None
+    assert raw["calc"]["arv_expected"] == 500000
+
+
+def test_a_later_land_scrape_does_not_undo_it():
+    from datetime import datetime
+    from foreclosure_scraper.enrichment_property_kind import enrich_property_kind
+    from foreclosure_scraper.models import Listing, ListingType
+    now = datetime.now()
+    li = Listing(source="x.y", source_url="u", listing_type=ListingType.TAX_LIEN, state="NC",
+                 property_kind=K.LAND, first_seen=now, last_seen=now,
+                 raw={"property_kind_evidence": {"building_value": 80000, "kind": "single_family",
+                                                 "basis": "county_land_use"}})
+    enrich_property_kind([li])
+    assert li.property_kind == K.SINGLE_FAMILY and li.raw["property_kind_basis"] == "county_land_use"
