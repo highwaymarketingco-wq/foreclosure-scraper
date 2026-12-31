@@ -8,12 +8,12 @@
   "unconfirmed": 224,
   "wall": 0
  },
- "generated_at": "2026-12-31T07:26:00Z",
+ "generated_at": "2026-12-31T07:36:03Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-31T07:26:00Z",
+  "at": "2026-12-31T07:36:03Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
@@ -21,23 +21,23 @@
   "recheck_only": false,
   "requests": {
    "errors": {
-    "gisccapps.charlestoncounty.org": 31
+    "gisccapps.charlestoncounty.org": 11
    },
    "requests": {
-    "devsvcs.gastonianc.gov": 24,
+    "devsvcs.gastonianc.gov": 9,
     "gis.buncombecounty.org": 4,
     "gis.charlottenc.gov": 2,
-    "gis.lincolncountync.gov": 7,
+    "gis.gastoncountync.gov": 20,
+    "gis.lincolncountync.gov": 16,
     "gis.rutherfordcountync.gov": 4,
-    "gisccapps.charlestoncounty.org": 31,
+    "gisccapps.charlestoncounty.org": 11,
     "gisweb.hendersoncountync.gov": 3,
-    "laurenscountygis.org": 4,
-    "roster:buncombecountyso.policetocitizen.com": 1,
-    "services1.arcgis.com": 3
+    "laurenscountygis.org": 10,
+    "portal-nc.tylertech.cloud": 20
    }
   },
   "result": {},
-  "seconds": 106,
+  "seconds": 87,
   "selection": {
    "applies": 468,
    "not_due_retry": 162,
