@@ -258,6 +258,14 @@ def best_record(d, recs):
     return min(recs, key=lambda x: order[owner_class(d, x)])
 
 
+def value_record(d, recs, rec):
+    """A PIN can hold several records (a house and its land, two cards): among those naming the
+    same owner as the chosen one, the value closest to the board's."""
+    v = d.get("market_value") or d.get("tax_value") or d.get("assessed_value")
+    same = [x for x in recs or [] if x.get("value") and owner_class(d, x) == owner_class(d, rec)]
+    return min(same, key=lambda x: abs(float(v) / float(x["value"]) - 1)) if v and same else rec
+
+
 def parcel_class(d, recs):
     if not d.get("parcel_id"):
         return "no_parcel_id"
@@ -343,7 +351,9 @@ def compare(r, county_rec, live, ledger_recs, today):
     recs = layer(county_rec)
     rec = best_record(d, recs)
     out = {"parcel": parcel_class(d, recs), "owner": owner_class(d, rec), "address": address_class(d, rec),
-           "value": value_class(d, rec)}
+           "value": value_class(d, value_record(d, recs, rec))}
+    if out["value"].startswith("off_") and (d["raw"].get("value_check") or {}).get("status") == "unverified":
+        out["value"] = "off_but_marked_unverified"
     if sig & TAXSIG:
         stored = ledger_recs.get("tax_lien")
         out["tax_stored"] = tax_answer(d, stored)[0]
@@ -414,7 +424,9 @@ def report(out, today):
             for k, v in res.items():
                 by_group[tier][k][v] += 1
     (out / "counts.json").write_text(json.dumps(by_group, indent=1, sort_keys=True))
-    write_county_table(by_group, TREE / "docs" / "handoff" / f"error_rates_by_county_{today}.tsv")
+    docs = TREE / "docs" / "handoff"
+    write_table(by_group, docs / f"error_rates_by_county_{today}.tsv", "co:", ["state", "county"])
+    write_table(by_group, docs / f"error_rates_by_signal_{today}.tsv", "sig:", ["signal"])
     for g in sorted(by_group):
         if g.startswith("co:"):
             continue
@@ -424,8 +436,10 @@ def report(out, today):
 
 
 BAD = {"parcel": {"not_on_county_record"}, "owner": {"different"}, "address": {"different", "placeholder_number"},
-       "value": {"off_5_to_25pct", "off_over_25pct"}, "vacant_lot": {"building_10k_or_more"}}
-UNKNOWN = {"not_checkable", "blank", "no_parcel_id", "no_house_number"}
+       "value": {"off_5_to_25pct", "off_over_25pct"}, "vacant_lot": {"building_10k_or_more"},
+       "tax_stored": {"wrong"}, "tax_live": {"wrong"}, "tax_live_balance": {"wrong"}, "tax_live_years": {"wrong"}}
+UNKNOWN = {"not_checkable", "blank", "no_parcel_id", "no_house_number", "unverified", "not_compared",
+           "off_but_marked_unverified"}
 
 
 def rate(counter, field):
@@ -434,16 +448,17 @@ def rate(counter, field):
     return sum(n for k, n in counter.items() if k in BAD[field]), checked
 
 
-def write_county_table(by_group, path):
+def write_table(by_group, path, prefix, names):
+    """One row per group `prefix:...`: rows sampled, then wrong and checked per field."""
     with open(path, "w") as f:
         w = csv.writer(f, delimiter="\t", lineterminator="\n")
-        w.writerow(["state", "county", "rows"] + [f"{k}_{x}" for k in BAD for x in ("wrong", "checked")])
+        w.writerow([*names, "rows"] + [f"{k}_{x}" for k in BAD for x in ("wrong", "checked")])
         for g in sorted(by_group):
-            if not g.startswith("co:"):
+            if not g.startswith(prefix):
                 continue
-            _, st, co = g.split(":", 2)
             c = by_group[g]
-            w.writerow([st, co, sum(c["owner"].values())] + [v for k in BAD for v in rate(c.get(k, {}), k)])
+            w.writerow([*g[len(prefix):].split(":"), sum(c["owner"].values())]
+                       + [v for k in BAD for v in rate(c.get(k, {}), k)])
 
 
 def main():

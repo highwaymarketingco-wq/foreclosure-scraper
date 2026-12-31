@@ -65,3 +65,8 @@ def test_draw_takes_every_hot_and_a_row_and_caps_each_group():
 
 def test_rate_counts_only_checked_rows():
     assert E.rate({"match": 6, "different": 2, "not_checkable": 5, "partial": 2}, "owner") == (2, 10)
+
+
+def test_the_closest_of_several_records_of_one_owner_prices_the_row():
+    recs = [_rec(value=1435), _rec(value=100500)]
+    assert E.compare(_row(), {"live": recs}, {}, {}, "2026-12-30")["value"] == "match"
