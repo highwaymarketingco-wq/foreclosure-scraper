@@ -117,9 +117,18 @@ def test_a_tax_balance_scored_as_recorded_debt_is_a_tax_fact():
     def row(n, balance):
         li = _li(n, lt=ListingType.DISTRESSED, owner="SAMPLE OWNER", ds={"signals": ["recorded_debt"]})
         if balance:
-            li.raw["tax_owed"] = {"balance": balance, "years_delinquent": [2022, 2023]}
+            li.raw["tax_owed"] = {"balance": balance, "delinquent_years": [2022, 2023], "years_delinquent": 2}
         return lane_scores.row_facts(li, TODAY)
 
     assert row(1, 2400.0)["tax"] is True
+    one_year = _li(3, lt=ListingType.DISTRESSED, owner="SAMPLE OWNER", ds={"signals": ["recorded_debt"]})
+    one_year.raw["tax_owed"] = {"balance": 2400.0, "delinquent_years": [2026], "years_delinquent": 1}
+    assert lane_scores.row_facts(one_year, TODAY)["tax"] is False
+    dew = row(4, 2400.0)
+    assert dew["tax"] is True
+    lien = _li(5, lt=ListingType.DISTRESSED, owner="SAMPLE OWNER", ds={"signals": ["recorded_debt"]})
+    lien.source = "counties_sc.sc_dew_lien_registry"
+    lien.raw["tax_owed"] = {"balance": 2400.0, "delinquent_years": [2022, 2023], "years_delinquent": 2}
+    assert lane_scores.row_facts(lien, TODAY)["tax"] is False
     assert row(2, None)["tax"] is False      # a judgment or opening bid alone is not a tax fact
 
