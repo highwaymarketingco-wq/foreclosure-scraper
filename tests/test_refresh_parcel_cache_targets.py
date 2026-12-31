@@ -16,3 +16,12 @@ def test_weekly_job_includes_statewide_layer_caches(tmp_path, monkeypatch):
     assert rpc.onemap_cached() == ["Cabarrus"]
     assert ("Cabarrus", None) in rpc.targets([])
     assert rpc.targets(["Lee:SC"]) == [("Lee", "SC")]
+
+
+def test_dual_state_nc_caches_are_refreshed(tmp_path, monkeypatch):
+    monkeypatch.setattr(parcel_cache, "CACHE_DIR", tmp_path)
+    (tmp_path / "lee_nc.sqlite").touch()
+    (tmp_path / "beaufort_sc.sqlite").touch()      # SC half: SC_DUAL_LAYERS covers it
+    (tmp_path / "anson.sqlite").write_bytes(b"x")  # built before Anson needed a state
+    (tmp_path / "union.sqlite").touch()            # empty leftover, not a cache
+    assert rpc.onemap_cached() == ["Anson", "Lee"]

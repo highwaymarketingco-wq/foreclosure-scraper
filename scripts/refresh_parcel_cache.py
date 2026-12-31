@@ -37,9 +37,15 @@ def onemap_cached() -> list[str]:
     listed = {c.lower() for c in PARCEL_LAYERS}
     out = set()
     for p in parcel_cache.CACHE_DIR.glob("*.sqlite"):
-        name = parcel_cache._nc_name_ci(p.stem.replace("_", " "))
-        if name and name.lower() not in listed and parcel_cache._db_path(name, "NC") == p:
+        stem = p.stem.removesuffix("_nc")     # dual-state names are cached as <name>_nc
+        name = parcel_cache._nc_name_ci(stem.replace("_", " "))
+        if not name or name.lower() in listed:
+            continue
+        if parcel_cache._db_path(name, "NC") == p:
             out.add(name)
+        elif (name in parcel_cache.DUAL_STATE_COUNTIES and p.stem == name.lower()
+                and p.stat().st_size):
+            out.add(name)     # built before the name needed a state: lookup() no longer reads it
     return sorted(out)
 
 
