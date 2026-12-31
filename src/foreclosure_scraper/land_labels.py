@@ -173,6 +173,18 @@ def sound_split(split: dict | None, rec: dict, cache: dict | None = None,
     return out
 
 
+#: a South Carolina tax bill on this much land or more may state agricultural use value
+FARM_USE_ACRES = 2.0
+
+
+def farm_use_possible(rec: dict, blk: dict) -> bool:
+    """The bill's land figure may be agricultural use value, not land value: SC prints both in the
+    same column and marks neither, so a parcel large enough to be farmed, or of unknown size, is
+    not read from a bill."""
+    acres = _num(blk.get("acres")) or _num(rec.get("acreage"))
+    return acres is None or acres >= FARM_USE_ACRES
+
+
 def value_split(rec: dict, cache: dict | None = None, totals: tuple = ()) -> dict | None:
     """{"land_value", "building_value", "basis", "source"} or None. A missing half stays None.
     `cache` is a parcel-cache row carrying land_value and/or improvement_value."""
@@ -181,6 +193,8 @@ def value_split(rec: dict, cache: dict | None = None, totals: tuple = ()) -> dic
     for path, lk, bk, basis in _PAIRS:
         blk = _block(raw, path)
         if not blk:
+            continue
+        if path == "qpaybill_roll.detail" and farm_use_possible(rec, blk):
             continue
         land, bldg = _num(blk.get(lk)), _num(blk.get(bk))
         # a building figure of 0 on a parcel the same source calls improved is a blank, not a zero
@@ -364,6 +378,9 @@ def code_problems(rec: dict) -> dict | None:
             sources.append(layer)
         else:
             unknown.append(layer)
+    if last is not None and last["verdict"] == "stale":
+        return {"open": None, "reason": "county check stale: no open count is taken from it",
+                "as_of": str(last.get("checked_at"))[:10], "sources": [last.get("source")]}
     if last is not None and last["verdict"] != "confirmed":
         return {"open": 0, "basis": f"county check {last['verdict']}",
                 "as_of": str(last.get("checked_at"))[:10], "sources": [last.get("source")]}
@@ -499,7 +516,8 @@ def row_patch(rec: dict, *, bands: dict, cutoffs: dict, today: date, cache: dict
     raw = _d(rec.get("raw"))
     access = road_access(rec, frontage)
     new = {
-        "value_split": value_split(rec, cache, totals),
+        # fill only: a stored split came from a record this pass may rank differently
+        "value_split": None if raw.get("value_split") else value_split(rec, cache, totals),
         "road_access": access,
         "landlocked": landlocked_caution(rec, access),
         "county_size": county_size(rec, bands),
