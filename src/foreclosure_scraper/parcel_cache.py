@@ -86,7 +86,8 @@ PARCEL_LAYERS: dict[str, dict] = {
                 "market_value": "Total_Property_Value",  # tax_value was Total_Land_Value_Assessed (land only; audit 2026-10-09)
                 "acreage": "Acreage", "living_sqft": "Heated_Area",  # Heated_Area = vision-gate sqft
                 "land_use": "Land_Class",
-                "owner_mailing": ["Owner_Mailing_Address_1", "Owner_Mailing_Address_2", "Owner_Mailing_Address_3", "Owner_Mailing_Address_City"],
+                "owner_mailing": ["Owner_Mailing_Address_1", "Owner_Mailing_Address_2", "Owner_Mailing_Address_3", "Owner_Mailing_Address_City",
+                                  "Owner_Mailing_Address_State", "Owner_Mailing_Address_Zip"],
                 "sale_price": "Sale_Price"},
     },
     "Lincoln": {  # 10-digit PIN; situs is split across STREETNUM + STREETNAME
@@ -133,7 +134,7 @@ PARCEL_LAYERS: dict[str, dict] = {
         "id_fields": ["parno", "altparno"],
         "map": {"owner": "ownname", "address": "siteadd", "market_value": "parval",
                 "acreage": "gisacres",  # tax_value was landval (land only; audit 2026-10-09)
-                "owner_mailing": "mailadd"},
+                "owner_mailing": ["mailadd", "mcity", "mstate", "mzip"]},
     },
     "Cleveland": {  # internal 5-digit PID appears as COUNTY_PID/GIS_PID/LOCATE_PID
         "url": "https://gis.clevelandcounty.com/arcgis/rest/services/Basemap/Parcels/MapServer/0/query",

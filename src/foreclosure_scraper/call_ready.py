@@ -670,6 +670,25 @@ def mailing_text(raw: dict) -> str:
     return re.sub(r"\s+", " ", s)
 
 
+_STATE_CODES = frozenset("""AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN
+MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA PR RI SC SD TN TX UT VT VA VI WA WV WI WY GU AE AP AA""".split())
+
+
+#: the two home states written out or spaced ("S C", "NORTH CAROLINA")
+_SPELLED = re.compile(r"\b(NORTH CAROLINA|SOUTH CAROLINA|N C|S C)(?=\W*(\d{5}(-\d{4})?)?\W*$)")
+
+
+def has_state(text: str) -> bool:
+    """A real state code near the end. A street suffix (RD, DR, ST, LN) is not one, and a final
+    'CT' is read as Court (2026-12-31: '10 OAK RD' passed as a mailable address)."""
+    s = str(text or "").upper().rstrip(" .,")
+    s = _SPELLED.sub(lambda m: m.group(1)[0] + "C", s)
+    toks = _STATE.findall(s[-12:])
+    if toks and toks[-1] == "CT" and s.endswith("CT"):
+        toks = toks[:-1]
+    return any(t in _STATE_CODES for t in toks)
+
+
 def mailing_sane(text: str) -> bool:
     """A deliverable-looking address: a house number or a box, and a ZIP (or a two-letter state)
     after it; no notice text, no 'unknown' / 'returned' marker, not a paragraph."""
@@ -680,7 +699,7 @@ def mailing_sane(text: str) -> bool:
         return False
     # a house number at the start, or after a care-of line ("C/O <FIRM>, 77 CENTRAL AVE ...")
     numbered = bool(re.search(r"(^|,)\s*\d+[A-Z]?\s+\w", s.upper())) or bool(_BOX.search(s))
-    tail = bool(_ZIP.search(s)) or bool(_STATE.search(s.upper()[-12:]))
+    tail = bool(_ZIP.search(s)) or has_state(s)
     return numbered and tail
 
 
