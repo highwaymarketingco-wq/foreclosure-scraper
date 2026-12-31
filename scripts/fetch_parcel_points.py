@@ -239,12 +239,58 @@ def run_nc_second(src: Source, county: str, ids: dict, facts: dict, write) -> No
             write("NC", county, n, answer(got.get(n, [])), "NC OneMap parcels", second=True)
 
 
+def _names(spec) -> list[str]:
+    """The layer fields behind one mapped value (a name or a list of names)."""
+    return [spec] if isinstance(spec, str) else [x for x in spec or [] if isinstance(x, str)]
+
+
+def run_sc_by_id(src: Source, county: str, ids: dict, url: str, fields: list, write,
+                 mapping: dict | None = None) -> None:
+    """A short list is asked for by parcel number (as the row spells it, with and without its
+    punctuation). A number the layer spells another way is simply not found."""
+    items = sorted(ids.items())
+    owner, street = _names((mapping or {}).get("owner")), _names((mapping or {}).get("address"))
+    extra = [f for f in (*owner, *street) if f not in fields]
+    for i in range(0, len(items), NC_BATCH):
+        part = dict(items[i:i + NC_BATCH])
+        forms = {v for p in part.values() for v in (p, "".join(c for c in p if c.isalnum())) if "'" not in v}
+        quoted = ",".join(f"'{v}'" for v in sorted(forms))
+        body = src.query(url, {"where": " OR ".join(f"{f} IN ({quoted})"
+                                                 for f in SC_QUERY_FIELDS.get(county, fields)),
+                               "outFields": ",".join([*fields, *extra]), "returnGeometry": "true",
+                               "outSR": 4326, "geometryPrecision": 6, "maxAllowableOffset": 0.0001})
+        if "features" not in body or body.get("exceededTransferLimit"):
+            continue  # not asked: a later run asks again
+        got = defaultdict(list)
+        for f in body["features"]:
+            a = f.get("attributes") or {}
+            # the same two names the NC layer uses, so a record can be checked against the row
+            for name, cols in (("ownname", owner), ("siteadd", street)):
+                text = " ".join(str(a.get(c) or "").strip() for c in cols).split()
+                if text:
+                    a[name] = " ".join(text)
+            for k in {pc._norm_id(a.get(x)) for x in fields}:
+                if k in ids:
+                    got[k].append(f)
+        for n in part:
+            write("SC", county, n, answer(got.get(n, [])), f"{county} County parcel layer")
+
+
+#: id fields a quoted list may be asked against (Horry's PIN is numeric: quoting it is a query error)
+SC_QUERY_FIELDS = {"Horry": ["PINtext", "TMS"]}
+#: at or under this many numbers an SC layer is asked by number, not paged whole
+SC_BY_ID = 2000
+
+
 def run_sc(src: Source, county: str, ids: dict, write) -> None:
     cfg = pc.resolve_layer_cfg(county, "SC")
-    if not cfg:
+    if not cfg or "/query" not in cfg.get("url", ""):
         print(f"SC {county}: no open parcel layer", flush=True)
         return
     url, fields = cfg["url"], cfg["id_fields"]
+    if len(ids) <= SC_BY_ID:
+        run_sc_by_id(src, county, ids, url, fields, write, cfg.get("map"))
+        return
     head = src.query(url, {"where": "1=1", "returnIdsOnly": "true"})
     oids = sorted(head.get("objectIds") or [])
     if not oids:

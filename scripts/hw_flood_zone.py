@@ -41,8 +41,13 @@ from foreclosure_scraper.rested_hosts import is_rested  # noqa: E402
 UA = {"User-Agent": "public-records-research"}
 WORKERS = 3
 PACE_S = 0.4
+CENTROID_BASIS = "parcel centroid: the row's own map point is shared, approximate or over 2 km away"
 NONE_MAPPED = {"in_sfha": None, "zone": "none mapped", "flood_risk": "unknown",
                "zone_description": "No FEMA flood map polygon at this point", "source": "fema_nfhl"}
+
+
+PROVENANCE_RAW = ("parcel_from_geo", "resolved_from_name", "name_resolution",
+                  "lis_pendens_resolution", "parcel_resolution", "parcel_from_address")
 
 
 def key_of(lat, lon) -> tuple[float, float]:
@@ -104,16 +109,52 @@ def read_points(path: str | None) -> dict:
     return out
 
 
-def targets(board: str, points: dict, fit) -> tuple[list, Counter]:
+def read_records(path: str | None) -> dict:
+    """The parcel record's attributes per key (NC only carries owner and situs)."""
+    out = {}
+    if path and Path(path).is_file():
+        for line in open(path):
+            e = json.loads(line)
+            if (e.get("answer") or {}).get("attrs"):
+                out[(e["state"], e["county"], e["id"])] = e["answer"]["attrs"]
+    return out
+
+
+def own_parcel(attrs: dict | None, owner, street, raw: dict) -> bool:
+    """The parcel record is this row's property (same owner or numbered street) and the row's
+    parcel number was not inferred from a name or a point."""
+    from address_fill_dry_run import parcel_id_provenance_block
+    from fetch_parcel_points import corroborated
+    if not attrs or parcel_id_provenance_block(raw):
+        return False
+    return corroborated({"attributes": attrs}, str(owner or ""), str(street or ""))
+
+
+def targets(board: str, points: dict, fit, records: dict | None = None) -> tuple[list, Counter]:
     con = sqlite3.connect(f"file:{board}?mode=ro", uri=True, timeout=60)
     cols = ",".join(f"json_extract(doc,'$.{k}')" for k in
                     ("latitude", "longitude", "raw.geo_imprecise", "raw.geocoded_by_name",
-                     "raw.flood_zone", "raw.flood"))
+                     "raw.flood_zone", "raw.flood", "owner_name", "street_address",
+                     *("raw." + k for k in PROVENANCE_RAW)))
     rows = con.execute(f"select id,dedupe_key,state,county,parcel_id,{cols} from listings where "
                        "json_extract(doc,'$.raw.distress_stack.tier') in ('HOT','WARM')").fetchall()
     shared = shared_points([(r[5], r[6]) for r in rows if r[5] is not None and r[6] is not None])
     out, why = [], Counter()
-    for lid, key, state, county, pid, lat, lon, gi, gbn, fz, flood in rows:
+    records = records or {}
+
+    def at_parcel(k, lid, key, state, county, owner, street, prov) -> bool:
+        """Queue the row to be read at its own parcel's centroid."""
+        got = points.get(k)
+        blocks_ = {n: json.loads(v) if str(v)[:1] in "{[" else v
+                   for n, v in zip(PROVENANCE_RAW, prov) if v is not None}
+        if not got or not own_parcel(records.get(k), owner, street, blocks_) \
+                or fit.in_county(state, norm_county(county), *got) is not True:
+            return False
+        out.append({"id": lid, "key": key, "point": None, "at": list(got)})
+        why["read at the row's own parcel centroid"] += 1
+        return True
+
+    for lid, key, state, county, pid, lat, lon, gi, gbn, fz, flood, owner, street, *prov in rows:
         if fz:
             why["already has a flood zone"] += 1
             continue
@@ -130,18 +171,22 @@ def targets(board: str, points: dict, fit) -> tuple[list, Counter]:
                     raw[k] = json.loads(v)
                 except (TypeError, ValueError):
                     raw[k] = v
+        k = (str(state).upper(), norm_county(county), pc._norm_id(pid))
+        where = (lid, key, state, county, owner, street, prov)
         if lat is None or lon is None:
-            got = points.get((str(state).upper(), norm_county(county), pc._norm_id(pid)))
+            got = points.get(k)
             if not got:
                 why["no map point"] += 1
                 continue
             lat, lon = got
-        elif far_from_parcel(lat, lon, points.get((str(state).upper(), norm_county(county), pc._norm_id(pid)))):
-            why["map point is far from the row's parcel"] += 1
+        elif far_from_parcel(lat, lon, points.get(k)):
+            if not at_parcel(k, *where):
+                why["map point is far from the row's parcel"] += 1
             continue
         elif (imprecise_point_flag(raw) or is_county_seat_point(lat, lon)
               or (round(lat, 5), round(lon, 5)) in shared):
-            why["map point is shared or approximate"] += 1
+            if not at_parcel(k, *where):
+                why["map point is shared or approximate"] += 1
             continue
         if fit.in_county(state, norm_county(county), lat, lon) is not True:
             why["map point is not inside the row's county"] += 1
@@ -151,14 +196,15 @@ def targets(board: str, points: dict, fit) -> tuple[list, Counter]:
 
 
 def plan(a) -> int:
-    rows, why = targets(a.board, read_points(a.points), geo_fit.load(Path(a.data)))
+    rows, why = targets(a.board, read_points(a.points), geo_fit.load(Path(a.data)),
+                        read_records(a.points))
     cache: dict = {}
     cpath = Path(a.cache)
     if cpath.is_file():
         for line in open(cpath):
             e = json.loads(line)
             cache[tuple(e["q"])] = e["a"]
-    want = sorted({key_of(*r["point"]) for r in rows if r["point"]} - set(cache))
+    want = sorted({key_of(*p) for r in rows if (p := r.get("at") or r["point"])} - set(cache))
     print(f"{len(rows):,} rows to fill, {len(want):,} new points to ask", flush=True)
     host = "hazards.fema.gov"
     if want and not a.offline and not is_rested(host):
@@ -188,12 +234,15 @@ def plan(a) -> int:
     zones = Counter()
     with open(out, "w") as f:
         for r in rows:
-            if r["point"]:
-                q = key_of(*r["point"])
+            p = r.get("at") or r["point"]
+            if p:
+                q = key_of(*p)
                 if q not in cache:
                     why["point not answered yet"] += 1
                     continue
                 r["raw"] = blocks(cache[q])
+                if r.get("at") and r["raw"].get("flood_zone"):
+                    r["raw"]["flood_zone"]["point_basis"] = CENTROID_BASIS
             zones[(r["raw"].get("flood_zone") or r["raw"].get("flood"))["zone"]] += 1
             f.write(json.dumps(r) + "\n")
     print(json.dumps({"rows_in_plan": sum(zones.values()), "zones": dict(zones.most_common()),
