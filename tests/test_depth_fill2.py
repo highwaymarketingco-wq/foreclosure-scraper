@@ -101,3 +101,64 @@ def test_sc_layer_is_asked_by_number_and_returns_owner_for_checking():
                    lambda st, co, n, ans, source: got.append(ans), {"owner": ["Owner1", "Owner2"]})
     assert "PIN IN" not in asked[0].replace("PINtext IN", "")      # numeric id never quoted
     assert got[0]["attrs"]["ownname"] == "DOE JANE"
+
+
+def test_a_bill_on_farm_sized_land_is_not_a_land_value():
+    from foreclosure_scraper import land_labels as L
+    bill = {"land_appraisal": 1158.0, "building_appraisal": 0.0, "acres": "12.03"}
+    rec = {"raw": {"qpaybill_roll": {"detail": bill}}, "market_value": 204790.0}
+    assert L.value_split(rec) is None
+    small = dict(bill, acres="0.40", land_appraisal=20000.0, building_appraisal=80000.0)
+    assert L.value_split({"raw": {"qpaybill_roll": {"detail": small}}})["land_value"] == 20000.0
+
+
+def test_building_only_needs_the_cache_to_state_the_sum():
+    import fix_spartanburg_building_only as S
+    row = {"market_value": 8400.0, "tax_value": 8400.0}
+    assert S.new_fields(row, 35800, 8400, {"market_value": 44200.0, "tax_value": 30000.0}) == \
+        {"market_value": 44200.0, "tax_value": 30000.0}
+    assert S.new_fields(row, 35800, 8400, {"market_value": 8400.0}) == {}
+    assert S.new_fields({"market_value": 44200.0}, 35800, 8400, {"market_value": 44200.0}) == {}
+
+
+def test_spartanburg_apply_skips_a_moved_row_and_writes_an_undo(tmp_path, monkeypatch):
+    import sqlite3
+    import fix_spartanburg_building_only as S
+    db = tmp_path / "board.db"
+    c = sqlite3.connect(db)
+    c.execute("create table listings(id integer, dedupe_key text, state text, county text, doc text, shared_refs text)")
+    c.execute("create table shared_blobs(hash text, blob text)")
+    for i, mv in ((1, 8400.0), (2, 9999.0)):
+        c.execute("insert into listings values(?,?,?,?,?,?)",
+                  (i, f"k{i}", "SC", "Spartanburg", json.dumps({"market_value": mv, "raw": {}}), None))
+    c.commit()
+    plan = tmp_path / "p.json"
+    plan.write_text(json.dumps({str(i): {"key": f"k{i}", "patch": {"market_value": 44200.0, "raw": {}},
+                                         "old": {"market_value": 8400.0, "raw": {}}} for i in (1, 2)}))
+    wrote = {}
+    monkeypatch.setattr(S.board_db, "db_path", lambda: str(db))
+    monkeypatch.setattr(S, "write", lambda patches, note: wrote.update(patches) or len(patches))
+    assert S.main(["--apply", "--plan", str(plan)]) == 0
+    assert list(wrote) == [1]
+    undo = next((tmp_path / "data" / "undo").glob("*.jsonl"))
+    assert json.loads(undo.read_text())["old"]["market_value"] == 8400.0
+
+
+def test_bill_land_is_kept_only_when_the_county_confirms_it():
+    import plan_farm_land_removal as F
+    def row(county, land, appraised=65400.0, acres="10"):
+        return {"county": county, "raw": {"value_split": {"land_value": land, "building_value": 0.0},
+                "qpaybill_roll": {"detail": {"acres": acres, "appraised_value": appraised}}}}
+    assert F.confirmed(row("Barnwell", 20582.0), {"land": 180000.0}, None) is None
+    assert F.confirmed(row("Barnwell", 20582.0), {"land": 20600.0}, None)
+    assert F.confirmed(row("Lee", 65400.0), None, 65400.0)
+    assert F.confirmed(row("Lee", 1158.0), None, 65400.0) is None          # under $500 an acre
+    assert F.confirmed(row("Lee", 65400.0), None, None) is None
+    assert F.taken_back({"land_value": 1.0, "building_value": 0.0}) is None
+    assert F.taken_back({"land_value": 1.0, "building_value": 5.0})["land_value"] is None
+
+
+def test_buncombe_split_stays_held_in_the_label_pass():
+    from foreclosure_scraper import land_labels as L
+    assert L.split_held({"state": "NC", "county": "Buncombe"})
+    assert not L.split_held({"state": "NC", "county": "Durham"})

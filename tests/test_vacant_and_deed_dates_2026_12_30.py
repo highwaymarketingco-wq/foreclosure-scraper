@@ -51,7 +51,7 @@ def test_a_cache_that_calls_every_parcel_vacant_says_nothing(tmp_path, monkeypat
 
 
 def test_patch_needs_every_county_record_to_show_a_building():
-    assert F.built([{"building": 50_000}]) and F.built([{"building": "12000"}])
+    assert F.built([{"building": 50_000}]) and F.built([{"building": "24000"}])
     assert not F.built([{"building": 50_000}, {"building": 0}])
     assert not F.built([]) and not F.built(None) and not F.built([{"building": None}])
     p = F.vacant_patch({"land_use": "Vacant", "raw": {"vacant_lot": {"source": "parcel_cache_landuse"}}})
@@ -74,3 +74,38 @@ def test_a_row_that_moved_since_the_plan_is_left():
     assert F.unmoved({"sale_date": "x", "raw": {"vacant_lot": {"a": 1}}}, old)
     assert not F.unmoved({"sale_date": "y", "raw": {"vacant_lot": {"a": 1}}}, old)
     assert not F.unmoved({"sale_date": "x", "raw": {}}, old)
+
+
+def test_a_shed_sized_value_is_not_a_building_unless_the_record_describes_a_dwelling():
+    assert not V.has_building({"bldg_value": 15_000})
+    assert V.has_building({"bldg_value": 15_000, "year_built": 1965})
+    assert V.has_building({"bldg_value": 15_000, "living_sqft": 900})
+    assert not V.has_building({"bldg_value": 8_000, "year_built": 1965})
+    assert V.has_building({"improvement_value": 20_000})
+
+
+def test_davidsons_flat_site_value_is_not_a_building():
+    assert not V.has_building({"bldg_value": 12_000}, "Davidson", "NC")
+    assert not V.has_building({"bldg_value": 24_000}, "Davidson County", "NC")
+    assert V.has_building({"bldg_value": 32_000}, "Davidson", "NC")
+    assert V.has_building({"bldg_value": 24_000}, "Surry", "NC")
+
+
+def test_restore_puts_back_only_a_stamp_that_was_removed():
+    old = {"raw": {"vacant_lot": {"a": 1}}, "land_use": "Vacant"}
+    p = F.restore_patch({"raw": {}, "land_use": "Improved"}, old)
+    assert p == {"raw": {"vacant_lot": {"a": 1}}, "land_use": "Vacant"}
+    assert F.restore_patch({"raw": {"vacant_lot": {"a": 1}}, "land_use": "Vacant"}, old) is None
+
+
+def test_the_write_call_matches_the_board_writers_signature():
+    import inspect
+    inspect.signature(F.patch_rows_by_id).bind({}, {}, docs_dir=Path("docs"))
+
+
+def test_the_rows_own_county_figures_count_when_the_cache_has_no_building_value(tmp_path, monkeypatch):
+    _cache(tmp_path, monkeypatch, "Example", [("1001", "Vacant"), ("1002", "Improved")])
+    li = _li()
+    li.raw["value_split"] = {"building_value": 90_000}
+    assert "vacant_lot" not in _enrich(monkeypatch, {"land_use": "Vacant"}, li).raw
+    assert V.has_building({"living_sqft": 1200})

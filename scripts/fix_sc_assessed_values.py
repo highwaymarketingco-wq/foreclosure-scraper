@@ -130,6 +130,13 @@ def plan_row(row: dict, old_cache: Path, new_cache: Path, use: dict | None = Non
     fields = new_values(row, assessed, market, keep)
     if not fields:
         return None
+    return rebuild(row, fields)
+
+
+def rebuild(row: dict, fields: dict):
+    """(patch, old values) for new value fields on one row: calc, grade, strategy_fit, fullmer and
+    equity recomputed, and the blocks built on the old value dropped."""
+    raw = row.get("raw") or {}
     before = {f: row.get(f) for f in fields}
     after_row = {**row, **fields, "raw": dict(raw)}
     after = after_row["raw"]
