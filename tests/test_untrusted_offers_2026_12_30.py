@@ -27,10 +27,17 @@ def test_no_offer_without_an_arv():
     assert G.OFFER_NOTE in calc["notes"]
 
 
-def test_a_withheld_equity_block_takes_the_offers_with_it():
-    out = F.offer_block({"calc": _calc(), "equity": {"withheld": True}})
-    assert out and not set(F.FIELDS) & set(out) and out["arv_expected"] == 100000.0
-    assert F.offer_block({"calc": out, "equity": {"withheld": True}}) is None   # a second pass is a no-op
+def test_a_contradicted_comp_arv_alone_keeps_offers_and_verdict():
+    calc = _calc(arv_flags=["arv_above_anchor"])
+    G.gate_calc_dict(calc)
+    assert calc["offer_max"] == 45000.0 and calc["deal_status"] == "OK"
+    assert F.offer_block({"calc": calc, "equity": {"withheld": True}}) is None
+
+
+def test_the_script_drops_offers_without_an_arv_once():
+    out = F.offer_block({"calc": _calc(arv_expected=None)})
+    assert out and not set(F.FIELDS) & set(out) and out["as_is_value"] == 90000.0
+    assert F.offer_block({"calc": out}) is None
 
 
 def test_last_sale_holding_the_building_alone():

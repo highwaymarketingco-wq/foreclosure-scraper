@@ -332,10 +332,10 @@ ARV_DERIVED_MONEY_FIELDS = (
 # The verdict and its trimmings.
 ARV_VERDICT_FIELDS = ("deal_status", "deal_message", "haircut_needed")
 
-#: The as-is offer band and the margin read off it. Shown only beside a value the board stands
-#: behind: none while the ARV is withheld or contradicted, the same rows on which equity is
-#: withheld (2026-12-30: 140 Spartanburg rows showed offers up to $1.75M with equity withheld).
-#: `as_is_value` itself stays: it is the county's figure, labelled as such.
+#: The as-is offer band and the margin read off it. None on a row with no ARV (absent or
+#: withheld): there the board stands behind no value (2026-12-30: Spartanburg rows showed offers
+#: up to $1.75M with equity withheld). Where only the comp ARV is contradicted the offers and
+#: verdict stay: they rest on the county figure (the 2026-11-10 rule).
 OFFER_FIELDS = ("offer_low", "offer_target", "offer_max", "est_resale_as_is", "est_gross_margin")
 
 
@@ -343,7 +343,7 @@ OFFER_NOTE = "No offer figures or deal verdict: the value they would rest on is 
 
 
 def offers_untrusted(level: str, arv_expected) -> bool:
-    return level in (_TRUST_CONTRADICTED, _TRUST_WITHHELD) or not arv_expected
+    return level == _TRUST_WITHHELD or not arv_expected
 
 # CONSIDERED AND DELIBERATELY NOT GATED. Keep this list exhaustive: the reason
 # `raw['equity']` went ungated for so long is that it was never written down as
