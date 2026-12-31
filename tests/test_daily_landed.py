@@ -114,3 +114,19 @@ def test_stamp_skips_copies_and_court_rows_and_retypes_history_wording(tmp_path)
     assert got[3]["listing_type"] == "distressed"
     assert got[4] == {"landed_by": st.MARK}
     assert 2 not in got and 5 not in got
+
+
+def test_a_property_page_link_finds_a_row_whose_street_the_pull_lacks():
+    page = "https://www.realtor.com/realestateandhomes-detail/1-Sample_Testwood"
+    fresh = dar._index_fresh([li(url=page)])
+    patches, new_rows, _, _ = dar._build_patches([li("12 Sample Ln", url=page)], fresh,
+                                                 apply_status=False, today="2000-01-02")
+    assert new_rows == [] and len(patches) == 1
+
+
+def test_a_property_page_link_does_not_join_two_house_numbers():
+    page = "https://www.realtor.com/realestateandhomes-detail/1-Sample_Testwood"
+    fresh = dar._index_fresh([li("14 Other Ln", url=page)])
+    _, new_rows, _, _ = dar._build_patches([li("12 Sample Ln", url=page)], fresh,
+                                           apply_status=False, today="2000-01-02")
+    assert len(new_rows) == 1

@@ -320,13 +320,29 @@ def _facts_conflict(rows: list[Listing]) -> bool:
     return False
 
 
+def _own_page(url: str) -> bool:
+    """A Realtor.com property page: its link belongs to one property."""
+    return "realtor.com/realestateandhomes-detail/" in (url or "")
+
+
+def _house_numbers_differ(a: Listing, b: Listing) -> bool:
+    """Both name a house number (99999 is a placeholder) and they are not the same."""
+    seen = set()
+    for r in (a, b):
+        m = re.match(r"\s*(\d+)\b", r.street_address or "")
+        if m and set(m.group(1)) != {"9"}:
+            seen.add(m.group(1))
+    return len(seen) > 1
+
+
 def _link_matches(prior: list[Listing], fresh_by_id: dict) -> dict:
     """{id(prior row): fresh identity} for rows that can only be found by their link.
 
     A board row can lose a placeholder address ("99999 Tipton Ln") that the next pull still
     carries, and then matches nothing by address: the same listing was added again every day.
-    The link is used only for a row with no street, against one fresh record that no row matched
-    by address, in the same zip or county. Where the record and the rows claiming it are in
+    The link is used only for a row with no street, or whose link is its property's own page
+    (there the house numbers must not differ: a row can also carry a street the next pull
+    lacks), against one fresh record that no row matched by address, in the same zip or county. Where the record and the rows claiming it are in
     different places or name different parcels, cases, cities or owners, none of them gets it
     (some sources give several listings one index-page link)."""
     by_url: dict = {}
@@ -341,10 +357,12 @@ def _link_matches(prior: list[Listing], fresh_by_id: dict) -> dict:
             taken.add(sid)
     claims: dict = {}
     for li in prior:
-        if (li.street_address or "").strip() or _direct_match(li, fresh_by_id)[1] is not None:
+        own = _own_page(li.source_url)
+        if ((li.street_address or "").strip() and not own) or _direct_match(li, fresh_by_id)[1] is not None:
             continue
         fsid = by_url.get((li.source, (li.source_url or "").strip()))
-        if fsid is not None and fsid not in taken and _zip_or_county_agrees(li, fresh_by_id[fsid]):
+        if (fsid is not None and fsid not in taken and _zip_or_county_agrees(li, fresh_by_id[fsid])
+                and not (own and _house_numbers_differ(li, fresh_by_id[fsid]))):
             claims.setdefault(fsid, []).append(li)
     out: dict = {}
     for fsid, rows in claims.items():
