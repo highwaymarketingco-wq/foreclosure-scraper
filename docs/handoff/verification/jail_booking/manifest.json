@@ -8,12 +8,12 @@
   "unconfirmed": 440,
   "wall": 0
  },
- "generated_at": "2026-12-31T23:42:15Z",
+ "generated_at": "2026-12-31T23:52:04Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-31T23:42:14Z",
+  "at": "2026-12-31T23:52:04Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
@@ -22,19 +22,32 @@
   "requests": {
    "errors": {},
    "requests": {
-    "gis.buncombecounty.org": 3,
+    "devsvcs.gastonianc.gov": 11,
+    "gis.buncombecounty.org": 4,
     "gis.lincolncountync.gov": 6,
-    "gis.rutherfordcountync.gov": 4,
-    "gisweb.hendersoncountync.gov": 3,
-    "laurenscountygis.org": 4
+    "gis.rutherfordcountync.gov": 20,
+    "gisweb.hendersoncountync.gov": 8,
+    "laurenscountygis.org": 4,
+    "roster:brunswick-so-nc.zuercherportal.com": 1,
+    "roster:dcn.leecountync.gov": 1,
+    "roster:forsythsheriffnc.policetocitizen.com": 1,
+    "roster:laurens-911-sc.zuercherportal.com": 1,
+    "roster:webapps.moorecountync.gov": 1,
+    "services3.arcgis.com": 3
    }
   },
-  "result": {},
-  "seconds": 85,
+  "result": {
+   "checked": 6,
+   "confirmed": 6
+  },
+  "seconds": 89,
   "selection": {
    "applies": 639,
+   "band_1": 3,
+   "band_4": 3,
+   "due_ttl": 6,
    "not_due_retry": 349,
-   "not_due_ttl": 290
+   "not_due_ttl": 284
   },
   "source": null,
   "tier": null
@@ -45,10 +58,10 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 2710137,
+   "bytes": 2710243,
    "file": "000.json",
    "rows": 1676,
-   "sha256": "8eb8146221229f171fefc013a098e19c705dc66a3a9498a76d8beda8f45a7fdc"
+   "sha256": "8845fc0d415a5330d55ca7928c8133c27070459efae9952d8660dc55e726e9e7"
   }
  ],
  "signal": "jail_booking",
