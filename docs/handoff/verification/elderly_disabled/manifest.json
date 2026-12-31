@@ -8,12 +8,12 @@
   "unconfirmed": 1359,
   "wall": 0
  },
- "generated_at": "2026-12-31T17:16:36Z",
+ "generated_at": "2026-12-31T18:08:36Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-31T17:16:18Z",
+  "at": "2026-12-31T18:08:24Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 2000,
@@ -22,19 +22,27 @@
   "requests": {
    "errors": {},
    "requests": {
-    "gis.buncombecounty.org": 4,
+    "gis.buncombecounty.org": 14,
+    "gis.gastoncountync.gov": 7,
     "gis.lincolncountync.gov": 6,
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
     "laurenscountygis.org": 4,
-    "portal-nc.tylertech.cloud": 5
+    "portal-nc.tylertech.cloud": 28,
+    "vt.ncsbe.gov": 15,
+    "williamsburgsc.wthgis.com": 6
    }
   },
-  "result": {},
-  "seconds": 87,
+  "result": {
+   "checked": 5,
+   "unconfirmed": 5
+  },
+  "seconds": 97,
   "selection": {
    "applies": 142919,
-   "not_due_retry": 1368,
+   "band_5": 5,
+   "due_retry": 5,
+   "not_due_retry": 1363,
    "not_due_ttl": 141551
   },
   "source": null,
@@ -116,10 +124,10 @@
   },
   {
    "bucket": 10,
-   "bytes": 4308617,
+   "bytes": 4308732,
    "file": "010.json",
    "rows": 4478,
-   "sha256": "b9a33887f3b5ba751c1af746dd1c1e488b5b66e353829ac55305e7cb845f0d46"
+   "sha256": "4ab375ddedc340d421f351c0fff46d84f4b997999fd721d66240036eb6dd4878"
   },
   {
    "bucket": 11,
@@ -151,10 +159,10 @@
   },
   {
    "bucket": 15,
-   "bytes": 4370966,
+   "bytes": 4371081,
    "file": "015.json",
    "rows": 4544,
-   "sha256": "3da0dfbfa5ce22d583ea851e5b96b8d8a7aa6bce50f7e3418bbb85f6c3d2aadd"
+   "sha256": "3d1cce2df8aa644ff9680c5f8c134f9e55cb56fdef4360f8be81f005108f2fec"
   },
   {
    "bucket": 16,
@@ -193,10 +201,10 @@
   },
   {
    "bucket": 21,
-   "bytes": 4282290,
+   "bytes": 4282405,
    "file": "021.json",
    "rows": 4459,
-   "sha256": "6f55bd29730ca25208af27cdc2b923d4d497c5bac3b2a83cbf39881d8c6aa6d3"
+   "sha256": "21778c5c2e5ad86028e98b9596052d0040f6e94621e2cb82aa8539ee0a5dd65c"
   },
   {
    "bucket": 22,
@@ -214,10 +222,10 @@
   },
   {
    "bucket": 24,
-   "bytes": 4260556,
+   "bytes": 4260671,
    "file": "024.json",
    "rows": 4430,
-   "sha256": "d3624fdf7bc78a150c079ab711bd01775d5f933d4113071b931e1555279c9373"
+   "sha256": "f6c0777e5e6c88addad6c44c9855d3535c4e531e459b4beed0b0f2b80b2bf0c4"
   },
   {
    "bucket": 25,
@@ -235,10 +243,10 @@
   },
   {
    "bucket": 27,
-   "bytes": 4361051,
+   "bytes": 4361166,
    "file": "027.json",
    "rows": 4525,
-   "sha256": "ba8bd8dbfe484553e2d2277d1ea664909115472faa9c756ddac73731797bd861"
+   "sha256": "4f2d6f9a38e23de76da1234522904351fd2e04765f69b792239778687bcf8b43"
   },
   {
    "bucket": 28,
