@@ -8,32 +8,39 @@
   "unconfirmed": 130,
   "wall": 0
  },
- "generated_at": "2026-12-31T07:16:20Z",
+ "generated_at": "2026-12-31T07:26:34Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-31T07:16:20Z",
+  "at": "2026-12-31T07:26:34Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
   "per_verifier_rows": null,
   "recheck_only": false,
   "requests": {
-   "errors": {},
+   "errors": {
+    "gisccapps.charlestoncounty.org": 31
+   },
    "requests": {
+    "devsvcs.gastonianc.gov": 24,
     "gis.buncombecounty.org": 4,
-    "gis.lincolncountync.gov": 6,
+    "gis.charlottenc.gov": 2,
+    "gis.lincolncountync.gov": 7,
     "gis.rutherfordcountync.gov": 4,
+    "gisccapps.charlestoncounty.org": 31,
     "gisweb.hendersoncountync.gov": 3,
-    "laurenscountygis.org": 4
+    "laurenscountygis.org": 4,
+    "roster:buncombecountyso.policetocitizen.com": 1,
+    "services1.arcgis.com": 3
    }
   },
   "result": {
    "checked": 4,
    "unconfirmed": 4
   },
-  "seconds": 59,
+  "seconds": 106,
   "selection": {
    "applies": 738,
    "band_2": 5,
@@ -54,7 +61,7 @@
    "bytes": 1012950,
    "file": "000.json",
    "rows": 743,
-   "sha256": "9b121a54e217ec51938ba6ab503d68b568abff4006361ce8a8f0f3510b06972f"
+   "sha256": "99bd192436910ef0186f08d86c689c9a43237222816c391171374251926439b3"
   }
  ],
  "signal": "foreclosure_sale_list",
