@@ -38,9 +38,11 @@ from datetime import date
 from typing import Any, Optional
 
 from .distress_score import (
-    JAIL_NAME_ONLY_HELD, RELATIONSHIP_HELD_NO_PROPERTY, _DEATH_SIGNALS, _dated_sale_days,
-    _parcel_key, estate_proof, flip_outside_footprint, has_property_address, owner_count,
-    roll_claim_ended, tax_listing_drop, unscored_category,
+    JAIL_NAME_ONLY_HELD, RELATIONSHIP_HELD_NO_PROPERTY, _DEATH_SIGNALS, _county_tax_years,
+    _dated_sale_days, _is_tax_sale_stage, _parcel_key, estate_proof, flip_outside_footprint, has_property_address,
+    owner_count,
+    roll_claim_ended, tax_listing_drop, tax_not_yet_late, tax_old_bill_later_paid, tax_one_year_late,
+    tax_prior_cycle_only, tax_record_is_foreign, trivial_tax_roll, unscored_category,
 )
 from .enrichment_tax_owed import tax_year_status
 from .lead_settings import value as setting
@@ -49,6 +51,7 @@ from .signal_freshness import to_date
 from .tax_ingest_guard import unpaid_years
 from .value_basis import _tax_sale_staged, foreclosure_stage, no_lane
 from .verification.core import suppressed_scorer_signals
+from .verification.verifiers._tax_common import NON_PROPERTY_TAX_SOURCES
 
 FLAG = "LANE_SCORES"
 RAW_KEY = "lane_scores"
@@ -76,6 +79,22 @@ def _num(v: Any) -> Optional[float]:
 
 def _dict(v: Any) -> dict:
     return v if isinstance(v, dict) else {}
+
+
+def _debt_is_tax_balance(li, raw: dict, signals: set, drop: set, today: date) -> bool:
+    """The score's "recorded_debt" is also how a county tax balance reaches a row whose type is
+    not a tax one (forfeited-land inventory, a distress or cleanup row on a delinquent parcel).
+    A balance the county shows as paid, not late or trivial is not one, nor is another kind of
+    lien's amount (DEW, state, federal), nor one the scorer's year rule would hold (rule 11)."""
+    owed = _dict(raw.get("tax_owed")).get("balance")
+    if "recorded_debt" not in signals or not (_num(owed) or 0) > 0 or "recorded_debt:tax" in drop:
+        return False
+    if not _is_tax_sale_stage(li) and _county_tax_years(li, today) in ("one_year", "unknown"):
+        return False
+    # by source, whatever the row is typed: that balance is the lien's own amount
+    return not (str(li.source or "") in NON_PROPERTY_TAX_SOURCES or tax_record_is_foreign(li) or trivial_tax_roll(li) or tax_not_yet_late(li, today)
+                or tax_prior_cycle_only(li) or tax_one_year_late(li, today)
+                or tax_old_bill_later_paid(li, today))
 
 
 def row_facts(li, today: date) -> Optional[dict]:
@@ -118,7 +137,8 @@ def row_facts(li, today: date) -> Optional[dict]:
     dissolved = bool(entity.get("distress") is True
                      or "dissol" in str(_dict(raw.get("sos_dissolution")).get("status") or ""))
     chain = about_property and bool(dissolved or signals & _CHAIN_SIGNALS)
-    tax = about_property and bool(signals & _TAX_SIGNALS)
+    tax = about_property and bool(signals & _TAX_SIGNALS
+                                  or _debt_is_tax_balance(li, raw, signals, drop, today))
     tax_unsold = tax and not _tax_sale_staged(li, today, sold)
     sc_executed = None
     if state == "SC" and tax:
