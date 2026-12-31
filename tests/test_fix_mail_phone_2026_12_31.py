@@ -49,5 +49,11 @@ def test_promote():
 
 
 def test_shared_numbers():
-    assert shared_numbers([("828-555-0102", "A B"), ("8285550102", "C D"),
-                           ("8285550103", "A B"), ("8285550103", "B A")]) == {"8285550102"}
+    assert shared_numbers([("828-555-0102", "AA BB"), ("8285550102", "CC DD"),
+                           ("8285550103", "AA BB"), ("8285550103", "BB AA")]) == {"8285550102"}
+
+
+def test_street_suffix_is_not_a_state():
+    from foreclosure_scraper.call_ready import mailing_sane
+    assert not mailing_sane("10 OAK RD") and not mailing_sane("12 PINE CT")
+    assert mailing_sane("10 OAK RD AVILLE NC") and mailing_sane("10 OAK RD AVILLE NC 28001")

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Three board faults found by the HOT audit (2026-12-31), fixed board-wide. Dry run by default.
 
-mail   NC owner_mailing strings with neither a state nor a ZIP (the county layer config asked for
+mail   NC owner_mailing strings (street suffixes are not states) with neither a state nor a ZIP (the county layer config asked for
        the city only). The state and ZIP are appended only when the county's own records hold the
        same street + city with exactly one state and 5-digit ZIP (--ref-dir).
 phone  owner_phone is do_not_dial and an alternate is the county's own contact for the same owner
@@ -33,7 +33,7 @@ REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "src"))
 
 from foreclosure_scraper import board_db  # noqa: E402
-from foreclosure_scraper.call_ready import _STATE, _ZIP, call_ready  # noqa: E402
+from foreclosure_scraper.call_ready import _ZIP, call_ready, has_state  # noqa: E402
 from foreclosure_scraper.enrichment_county_phone import (  # noqa: E402
     county_pairs, promote_county_alternate, shared_numbers)
 from foreclosure_scraper.mailing_shape import mailing_of  # noqa: E402
@@ -78,7 +78,7 @@ def needs_mail(rec: dict) -> str:
     s = str(mailing_of(raw).get("mailing") or "").strip()
     if rec.get("state") != "NC" or not re.search(r"\d", s):
         return ""
-    return "" if _ZIP.search(s) or _STATE.search(s.upper()[-12:]) else s
+    return "" if _ZIP.search(s) or has_state(s) else s
 
 
 def fill_mail(s: str, index: dict) -> tuple[str, str, str]:
