@@ -172,13 +172,14 @@ def build(conn, records: list[dict]):
         for lid, doc, refs in rows:
             row = shared.inflate(json.loads(doc), refs)
             raw = row.get("raw") or {}
-            rec = next((r for r in recs
-                        if r["state"] == row.get("state") and county_key(r["county"]) == county_key(row.get("county"))
-                        and r.get("parcel") == row.get("parcel_id")
-                        and clean(r["owner"]) == clean(row.get("owner_name"))), None)
+            hits = [r for r in recs
+                    if r["state"] == row.get("state") and county_key(r["county"]) == county_key(row.get("county"))
+                    and r.get("parcel") == row.get("parcel_id")
+                    and clean(r["owner"]) == clean(row.get("owner_name"))]
+            used.update(map(id, hits))  # several answers for one row are one search asked twice
+            rec = hits[0] if hits else None
             if rec is None:
                 continue        # a shared key (one web address on thousands of rows): not the searched row
-            used.add(id(rec))
             if raw.get("rod") is not None or raw.get("rod_candidates") is not None:
                 c["held: row already carries a deed search"] += 1
                 continue
