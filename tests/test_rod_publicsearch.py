@@ -140,12 +140,12 @@ class _Http:
 
 def test_challenge_page_marks_walled_and_stops():
     http = _Http("<html><head><title>Just a moment...</title></head></html>")
-    sock = ps._Socket("greenville.sc.publicsearch.us", session=PoliteSession(session=http),
+    sock = ps._Socket("oconee.sc.publicsearch.us", session=PoliteSession(session=http),
                       connect=lambda *a, **k: pytest.fail("must not open the socket past a wall"))
-    out = ps.chain("Greenville", "THISTLEDOWN AMOS K", socket=sock)
+    out = ps.chain("Oconee", "THISTLEDOWN AMOS K", socket=sock)
     assert out["status"] == "walled" and out["reason"] == "challenge page"
-    assert sc_polite.walled_reason("SC", "Greenville") == "challenge page"
-    again = ps.chain("Greenville", "THISTLEDOWN AMOS K", socket=sock)
+    assert sc_polite.walled_reason("SC", "Oconee") == "challenge page"
+    again = ps.chain("Oconee", "THISTLEDOWN AMOS K", socket=sock)
     assert again["status"] == "walled"
     assert http.calls == 1                                    # never retried
 

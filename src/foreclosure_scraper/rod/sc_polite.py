@@ -86,6 +86,14 @@ def detect_wall(status: int, final_url: str, text: str) -> Optional[str]:
     return None
 
 
+# -- hosts that refused us -----------------------------------------------------------------------
+#: Permanent rest list. A host here is never sent a request, from any machine; the adapter gets
+#: RodWalled, the same as a live refusal. Removing a host is the owner's decision.
+RESTED_HOSTS: dict[str, str] = {
+    "greenville.sc.publicsearch.us": "resting: answered HTTP 403 on 2026-12-31",
+}
+
+
 # -- walled registry -------------------------------------------------------------------------
 WALLED: dict[tuple[str, str], str] = {}
 _walled_lock = threading.Lock()
@@ -195,6 +203,8 @@ class PoliteSession:
 
     def request(self, method: str, url: str, *, check_wall: bool = True, **kw: Any) -> Resp:
         host = (urlsplit(url).hostname or "").lower()
+        if host in RESTED_HOSTS:
+            raise RodWalled(url, RESTED_HOSTS[host])
         with _host_lock(host):
             self.pace(host)
             self.requests += 1
