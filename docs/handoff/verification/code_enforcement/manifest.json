@@ -8,12 +8,12 @@
   "unconfirmed": 67,
   "wall": 0
  },
- "generated_at": "2027-01-01T06:21:11Z",
+ "generated_at": "2027-01-01T06:30:32Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2027-01-01T06:21:09Z",
+  "at": "2027-01-01T06:30:31Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 2000,
@@ -27,15 +27,20 @@
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
     "laurenscountygis.org": 4,
-    "roster:buncombecountyso.policetocitizen.com": 1
+    "webgis2.durhamnc.gov": 3
    }
   },
-  "result": {},
-  "seconds": 86,
+  "result": {
+   "checked": 3,
+   "confirmed": 3
+  },
+  "seconds": 56,
   "selection": {
    "applies": 12250,
+   "band_4": 3,
+   "due_ttl": 3,
    "not_due_retry": 2066,
-   "not_due_ttl": 10184
+   "not_due_ttl": 10181
   },
   "source": null,
   "tier": null
@@ -46,10 +51,10 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 5295881,
+   "bytes": 5295999,
    "file": "000.json",
    "rows": 4578,
-   "sha256": "7aec51e76b598a13930a057a1f00a7f294673e5865c5e0ffcd4bef4b795c4022"
+   "sha256": "5510d9924a47bafd5d24d1162a9fd3be0a4666f84b579549f6a4e2a5aab47889"
   },
   {
    "bucket": 1,
@@ -60,10 +65,10 @@
   },
   {
    "bucket": 2,
-   "bytes": 5364675,
+   "bytes": 5364911,
    "file": "002.json",
    "rows": 4652,
-   "sha256": "a8de858cfe5703d1ab27b730954789cc0da6d266cce89d73e8c01227deaf0591"
+   "sha256": "a065b4ad70c1c2452e31c7e4d1eaadb017ddb6a13cd27e124e09da5f9de92b68"
   },
   {
    "bucket": 3,
