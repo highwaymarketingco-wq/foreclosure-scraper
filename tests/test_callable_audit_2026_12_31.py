@@ -10,7 +10,9 @@ import apply_callable_audit as A  # noqa: E402
 
 from foreclosure_scraper import enrichment_voter_phone as V  # noqa: E402
 from foreclosure_scraper.call_ready import call_ready  # noqa: E402
+from foreclosure_scraper.publish_internal import INTERNAL_BLOCKS  # noqa: E402
 from foreclosure_scraper.situs_match import street_key  # noqa: E402
+from foreclosure_scraper.web_artifact import _slim_raw  # noqa: E402
 
 TODAY = date(2027, 1, 1)
 
@@ -44,7 +46,7 @@ def test_a_second_row_of_one_account_is_held_and_the_placed_one_kept():
     bare, placed = _row(parcel=None, street=None), _row()
     assert A.duplicates([(9, bare), (3, placed)]) == {9: 3}
     assert A.duplicates([(9, _row(owner="OTHER, LEE", parcel=None)), (3, placed)]) == {}
-    got = call_ready(_row(duplicate_of=3), TODAY)
+    got = call_ready(_row(duplicate_of={"id": 3}), TODAY)
     assert got["tier"] == "D" and "duplicate_row" in got["unmet"]
 
 
@@ -65,3 +67,16 @@ def test_a_number_many_surnames_list_is_blocked(tmp_path):
             row[1], row[4], row[5], row[8], row[23] = "X", f"SUR{n}", "PAT", "A", phone
             w.writerow(row)
     assert V.shared_numbers(tmp_path, {"8282223333", "8284445555"}) == {"8282223333"}
+
+
+def test_the_holds_survive_a_full_rewrite_and_are_not_published():
+    raw = {"duplicate_of": {"id": 3}, "tax_bill_other_owner": {"row_owner": "SAMPLE, PAT"}}
+    assert _slim_raw(raw) == raw
+    assert set(raw) <= INTERNAL_BLOCKS
+
+
+def test_the_kept_row_is_the_one_whose_address_the_bills_carry():
+    wrong, right = _row(), _row(parcel=None)
+    wrong["raw"]["verification"][0]["evidence"]["address_relation"] = "conflict"
+    right["raw"]["verification"][0]["evidence"]["address_relation"] = "match"
+    assert A.duplicates([(9, wrong), (3, right)]) == {9: 3}

@@ -23,7 +23,7 @@ INTERNAL_BLOCKS = frozenset({"heir_research", "payment_history", "pull_refresh",
 #: stamps, withheld candidates and working notes the board database keeps and no published file
 #: carries (decided 2026-12-29; several hold names, mailing addresses or phone numbers)
 BOARD_ONLY = frozenset({
-    "rutherford_roll", "duplicate_of",
+    "rutherford_roll",
     "lien_stack_screened", "rod_candidates", "gis_attrs", "gapfill", "probate_screen",
     "assessor_card_check", "enrichment_reset", "columbus_record_type_landed", "parcel_id_original",
     "geocode_source", "webtaxpay_screen", "probate_index_reps", "rekeyed", "polk_tax_screen",
@@ -42,6 +42,8 @@ INTERNAL_BLOCKS = INTERNAL_BLOCKS | BOARD_ONLY
 INTERNAL_BLOCKS = INTERNAL_BLOCKS | frozenset({
     "landed_enrich", "location_fill", "resolver_conflict_undone", "name_check",
     "tax_claim_withdrawn", "tax_owed_removed", "junk_removed", "mailing_repair",
+    # holds the call gate reads back (call_ready.py); the second names an owner
+    "duplicate_of", "tax_bill_other_owner",
 })
 #: payment history carried inside another block (county tax blocks, verification evidence), any depth
 PAYMENT_KEYS = frozenset({

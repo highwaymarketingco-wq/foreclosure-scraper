@@ -70,11 +70,17 @@ def account(rec: dict):
     return (rec.get("state"), str(rec.get("county") or "").lower(), str(parcel).strip().upper())
 
 
+#: how the row's address compares with the one on its account's tax bills
+_ADDRESS = {"match": 0, "conflict": 2}
+
+
 def _keep_first(item) -> tuple:
-    """Best row of a group first: call tier, then the one that says where the property is."""
+    """Best row of a group first: call tier, then the address that agrees with the tax bills,
+    then the one that says where the property is."""
     i, rec = item
+    relation = (_tax_record(_raw(rec)).get("evidence") or {}).get("address_relation")
     return (CONTACT.index(_tier(rec)) if _tier(rec) in CONTACT else len(CONTACT),
-            not rec.get("parcel_id"), not rec.get("street_address"), -i)
+            _ADDRESS.get(relation, 1), not rec.get("parcel_id"), not rec.get("street_address"), -i)
 
 
 def duplicates(group: list) -> dict:
@@ -119,15 +125,15 @@ def with_ledger(recs: dict, ledger_dir) -> dict:
 
 
 def plan_rows(recs: dict, dupes: dict, shared: set, ledger: dict, today: date,
-              other: dict | None = None) -> list:
+              other: dict | None = None, keys: dict | None = None) -> list:
     """[(id, {raw key: new}, {raw key: old}, [why])]. `recs` holds every row to be judged."""
     out = []
     for i, rec in recs.items():
         raw = _raw(rec)
         new: dict = {}
         why: list = []
-        if i in dupes and raw.get("duplicate_of") != dupes[i]:
-            new["duplicate_of"] = dupes[i]
+        if i in dupes and not raw.get("duplicate_of"):
+            new["duplicate_of"] = {"id": dupes[i], "reason": "same county tax account and owner"}
             why.append("duplicate")
         if i in shared:
             new["owner_phone"] = {**raw["owner_phone"], "do_not_dial": True,
@@ -136,7 +142,8 @@ def plan_rows(recs: dict, dupes: dict, shared: set, ledger: dict, today: date,
         if i in ledger:
             new["verification"] = ledger[i]
             why.append("newer tax answer")
-        if other and i in other and other[i].get("owner") == rec.get("owner_name"):
+        if other and i in other and other[i].get("owner") == rec.get("owner_name") \
+                and other[i].get("key") in (None, (keys or {}).get(i)):
             stamp = {"row_owner": rec.get("owner_name"), "checked_on": other[i]["checked_on"]}
             if raw.get("tax_bill_other_owner") != stamp:
                 new["tax_bill_other_owner"] = stamp
@@ -180,7 +187,7 @@ def build(a) -> int:
         got = con.execute("select dedupe_key,doc from listings where id=?", (lid,)).fetchone()
         if got:
             keys[lid], recs[lid] = got[0], json.loads(got[1])
-    found = plan_rows(recs, dupes, shared, ledger, TODAY, other)
+    found = plan_rows(recs, dupes, shared, ledger, TODAY, other, keys)
     out = Path(a.plan or ROOT / "data" / "plans" / f"callable_audit_{TODAY}.jsonl")
     out.parent.mkdir(parents=True, exist_ok=True)
     counts: Counter = Counter()
@@ -244,7 +251,7 @@ def main() -> int:
     ap.add_argument("--db", default=str(ROOT / "board.db"), help="board to read (dry run only)")
     ap.add_argument("--data-dir", default=str(ROOT / "data"))
     ap.add_argument("--ledger-dir", help="default docs/handoff/verification")
-    ap.add_argument("--other-owner", help="JSON {row id: {owner, checked_on}} read live")
+    ap.add_argument("--other-owner", help="JSON {row id: {key, owner, checked_on}} read live")
     ap.add_argument("--ids-out", help="also write the plan's row ids here")
     a = ap.parse_args()
     if not a.apply:
