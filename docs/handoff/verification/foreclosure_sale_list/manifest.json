@@ -8,12 +8,12 @@
   "unconfirmed": 131,
   "wall": 0
  },
- "generated_at": "2027-01-01T19:22:05Z",
+ "generated_at": "2027-01-01T19:34:37Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2027-01-01T19:22:05Z",
+  "at": "2027-01-01T19:34:37Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
@@ -21,55 +21,25 @@
   "recheck_only": false,
   "requests": {
    "errors": {
-    "roster:services3.arcgis.com": 1,
-    "roster:tepsweb.cityofgastonia.com": 1
+    "roster:anderson-so-sc.zuercherportal.com": 1
    },
    "requests": {
-    "gis.berkeleycountysc.gov": 11,
     "gis.buncombecounty.org": 4,
-    "gis.gastoncountync.gov": 21,
     "gis.lincolncountync.gov": 17,
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
     "laurenscountygis.org": 4,
-    "portal-nc.tylertech.cloud": 44,
-    "roster:": 1,
     "roster:anderson-so-sc.zuercherportal.com": 1,
-    "roster:apps.pittcountync.gov": 1,
-    "roster:bookings.darlingtonsheriff.org": 1,
-    "roster:buncombecountyso.policetocitizen.com": 1,
-    "roster:cc.southernsoftware.com": 6,
-    "roster:cherokee-so-sc.zuercherportal.com": 1,
-    "roster:cumberlandsheriffnc.gov": 1,
-    "roster:forsythsheriffnc.policetocitizen.com": 1,
-    "roster:guilfordcountysheriff.policetocitizen.com": 1,
-    "roster:hoke-so-nc.zuercherportal.com": 1,
-    "roster:inmate.lancastercountysc.net": 1,
-    "roster:jail.richlandcountysc.gov": 1,
-    "roster:kershaw-so-sc.zuercherportal.com": 1,
-    "roster:lexingtonsheriffsc.policetocitizen.com": 1,
-    "roster:mecksheriffweb.mecklenburgcountync.gov": 1,
-    "roster:mugshots.spartanburgsheriff.org": 1,
-    "roster:p2c.clevelandcounty.com": 1,
-    "roster:p2c.nhcgov.com": 1,
-    "roster:pasquotank-911-nc.zuercherportal.com": 1,
     "roster:pickens-so-sc.zuercherportal.com": 1,
-    "roster:rowancountync.policetocitizen.com": 1,
-    "roster:services3.arcgis.com": 1,
-    "roster:tepsweb.cityofgastonia.com": 1,
-    "roster:wakeso.policetocitizen.com": 1,
-    "roster:www.fcso.org": 1,
-    "roster:www.horrycountysc.gov": 1,
-    "roster:www.stanlysheriff.us": 1,
-    "roster:www2.co.davidson.nc.us": 1,
-    "roster:www2.dconc.gov": 1
+    "roster:union-so-sc.zuercherportal.com": 1,
+    "roster:www.johnstonnc.com": 1
    }
   },
   "result": {
    "checked": 4,
    "unconfirmed": 4
   },
-  "seconds": 442,
+  "seconds": 300,
   "selection": {
    "applies": 745,
    "band_2": 5,
@@ -91,7 +61,7 @@
    "bytes": 1062572,
    "file": "000.json",
    "rows": 752,
-   "sha256": "990b8e0c261d81c30108d1bdfe82581c32f0dcc5de36f37c3f4e3280a5b35597"
+   "sha256": "a664502c9ec30e96176d1eb49cfaf548d6a6bc16060df16f9500c0dcf5ec9d42"
   }
  ],
  "signal": "foreclosure_sale_list",
