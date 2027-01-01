@@ -575,7 +575,9 @@ async def _run(docs: Path, today: str, *, dry_run: bool, apply_status: bool,
         return 0
 
     try:
-        with board_lock(REPO, owner="daily_api_refresh.py", wait=300.0):
+        # 45 min: a full board export holds this lock ~20 min, and giving up early
+        # throws away the whole day's fetch.
+        with board_lock(REPO, owner="daily_api_refresh.py", wait=2700.0):
             pstats = patch_existing_rows(
                 patches, {"notes": "daily API freshness refresh"}, docs_dir=docs
             ) if patches else {"applied": 0}
