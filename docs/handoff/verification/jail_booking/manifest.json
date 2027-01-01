@@ -8,12 +8,12 @@
   "unconfirmed": 447,
   "wall": 0
  },
- "generated_at": "2027-01-01T05:42:26Z",
+ "generated_at": "2027-01-01T05:53:43Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2027-01-01T05:42:25Z",
+  "at": "2027-01-01T05:53:43Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
@@ -22,21 +22,33 @@
   "requests": {
    "errors": {},
    "requests": {
+    "devsvcs.gastonianc.gov": 55,
     "gis.buncombecounty.org": 4,
     "gis.lincolncountync.gov": 6,
-    "gis.nhcgov.com": 11,
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
     "laurenscountygis.org": 4,
-    "webgis2.durhamnc.gov": 3
+    "portal-nc.tylertech.cloud": 31,
+    "roster:": 1,
+    "roster:cc.southernsoftware.com": 2,
+    "roster:cherokee-so-sc.zuercherportal.com": 1,
+    "roster:p2c.clevelandcounty.com": 1,
+    "roster:p2c.lincolnsheriff.org": 1,
+    "roster:tepsweb.cityofgastonia.com": 1
    }
   },
-  "result": {},
-  "seconds": 92,
+  "result": {
+   "checked": 9,
+   "confirmed": 9
+  },
+  "seconds": 177,
   "selection": {
    "applies": 650,
+   "band_4": 10,
+   "due_ttl": 10,
    "not_due_retry": 351,
-   "not_due_ttl": 299
+   "not_due_ttl": 289,
+   "same_property_queued": 1
   },
   "source": null,
   "tier": null
@@ -47,10 +59,10 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 2730923,
+   "bytes": 2731142,
    "file": "000.json",
    "rows": 1691,
-   "sha256": "4fceba04c4b0c52704dc1aa25ea27f4c5793e880e7f8c0cd51cee35fb73140b9"
+   "sha256": "ff8efd6971d28cc3374369887fdba8bcaf178790d8990923e1a56b7d48e749d8"
   }
  ],
  "signal": "jail_booking",
