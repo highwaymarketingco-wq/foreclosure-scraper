@@ -1,19 +1,19 @@
 {
  "buckets": 4,
  "counts": {
-  "confirmed": 6362,
-  "refuted": 6683,
+  "confirmed": 6360,
+  "refuted": 6685,
   "rows": 18739,
   "stale": 5627,
   "unconfirmed": 67,
   "wall": 0
  },
- "generated_at": "2027-01-01T05:52:49Z",
+ "generated_at": "2027-01-01T06:01:13Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2027-01-01T05:52:47Z",
+  "at": "2027-01-01T06:01:11Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 2000,
@@ -22,33 +22,27 @@
   "requests": {
    "errors": {},
    "requests": {
-    "devsvcs.gastonianc.gov": 55,
     "gis.buncombecounty.org": 4,
     "gis.lincolncountync.gov": 6,
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
     "laurenscountygis.org": 4,
-    "portal-nc.tylertech.cloud": 31,
-    "roster:": 1,
-    "roster:cc.southernsoftware.com": 2,
-    "roster:cherokee-so-sc.zuercherportal.com": 1,
-    "roster:p2c.clevelandcounty.com": 1,
-    "roster:p2c.lincolnsheriff.org": 1,
-    "roster:tepsweb.cityofgastonia.com": 1
+    "services1.arcgis.com": 2,
+    "webgis2.durhamnc.gov": 3
    }
   },
   "result": {
-   "checked": 31,
-   "unconfirmed": 31
+   "checked": 21,
+   "confirmed": 8,
+   "refuted": 13
   },
-  "seconds": 177,
+  "seconds": 81,
   "selection": {
    "applies": 12250,
-   "band_3": 2,
-   "band_5": 29,
-   "due_retry": 31,
-   "not_due_retry": 2035,
-   "not_due_ttl": 10184
+   "band_4": 21,
+   "due_ttl": 21,
+   "not_due_retry": 2066,
+   "not_due_ttl": 10163
   },
   "source": null,
   "tier": null
@@ -59,31 +53,31 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 5295103,
+   "bytes": 5295881,
    "file": "000.json",
    "rows": 4578,
-   "sha256": "b93dc40ff7f31e390f20268aa4cb3a82cdaae4014da7ffd3fc8269ebfd3d3ed5"
+   "sha256": "7aec51e76b598a13930a057a1f00a7f294673e5865c5e0ffcd4bef4b795c4022"
   },
   {
    "bucket": 1,
-   "bytes": 5442391,
+   "bytes": 5442930,
    "file": "001.json",
    "rows": 4717,
-   "sha256": "e116d0aaa48acf86a8b7ffa6e0d02da06a67a42746904081cec6f0441e25dab7"
+   "sha256": "d15ab258e8a60c0a340e58754681612b9f1148815eaca98bedcfdbf442ba21c6"
   },
   {
    "bucket": 2,
-   "bytes": 5364327,
+   "bytes": 5364675,
    "file": "002.json",
    "rows": 4652,
-   "sha256": "d96ddab323e66d13495a23804e33f2dfefc9548b1cb5690ac44c367aa6c52760"
+   "sha256": "a8de858cfe5703d1ab27b730954789cc0da6d266cce89d73e8c01227deaf0591"
   },
   {
    "bucket": 3,
-   "bytes": 5605856,
+   "bytes": 5606522,
    "file": "003.json",
    "rows": 4792,
-   "sha256": "7a337606cd847e8f9ee100c2fa4b5d386ce12f7a75e1ad4baeade0e9cd7e3631"
+   "sha256": "0f19e18fe1ad1ab06c14e5204f49aaaab750e431a45fcf3ae0b30836896408f6"
   }
  ],
  "signal": "code_enforcement",
