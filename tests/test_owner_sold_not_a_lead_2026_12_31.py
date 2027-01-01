@@ -100,3 +100,15 @@ def test_call_ready_leaves_the_foreclosure_lane_alone():
     sold = {**upset, "listing_type": "tax_lien", "sale_date": None,
             "raw": {"deed_out": STRONG, "distress_stack": {"tier": "COLD"}}}
     assert "owner_sold" in C.call_ready(sold, today)["unmet"]
+
+
+def test_what_still_revokes_or_replaces_a_rated_yes():
+    third = {"owner": "THIRDMAN LEE", "sale_date": "2026-12-20", "sale_price": 90000}
+    searched = _record_row(STRONG)
+    searched["raw"]["rod_chain"] = {"status": "ok", "conveyed_out_since": [], "fetched_at": "2026-12-28",
+                                    "owner_searched": "OLDFIELD JAMIE", "binding": {"status": "book_page"}}
+    assert _patch(searched, third)["status"] == "no"          # a later "none found" outranks it
+    weak = _record_row({**STRONG, "proof": "review", "review": "price under $1,000"})
+    assert _patch(weak, third)["instrument"] == {"date": "2026-12-20"}        # looked at again
+    namesake = {"owner": "OLDFIELD SAM", "sale_date": "2026-12-20", "sale_price": 90000}
+    assert _patch(_record_row(STRONG), namesake) is None      # a shared surname is not the owner

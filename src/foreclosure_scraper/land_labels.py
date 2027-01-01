@@ -644,18 +644,27 @@ def sales_record_deed_out(rec: dict, sales: Any, *, today: date) -> dict | None:
 def _rated_yes_stands(rec: dict, old: dict, new: dict | None, county: tuple | None) -> bool:
     """A "yes" that was screened and rated is not undone by a labelling pass: a later sale by the
     new owner, or a pass that holds only some of the county sale records, changes nothing about
-    the sale already proven. It is looked at again only when the county record names the row's
-    owner (for a sales-record proof: on a deed at least as late as the one proven)."""
+    the sale already proven. It gives way to a register answer (a conveyance, or "none found"),
+    to the county record naming the row's owner again (for a sales-record proof: on a deed at
+    least as late as the one proven) and, when it was only rated "review", to a later deed."""
     if old.get("status") != "yes" or old.get("basis") not in RECORD_BASES or "proof" not in old \
-            or old.get("review") == NOT_SCREENED or (new or {}).get("basis") == REGISTER_BASIS:
+            or old.get("review") == NOT_SCREENED:
+        return False
+    new = new or {}
+    if new.get("basis") == REGISTER_BASIS or new.get("status") == "no":
+        return False
+    proven = str(_d(old.get("instrument")).get("date") or "")
+    if old["proof"] != "strong" and new.get("status") == "yes" \
+            and str(_d(new.get("instrument")).get("date") or "") > proven:
         return False
     hit = (county or (None,))[0]
     own, theirs = _party_words(rec.get("owner_name")), _party_words((hit or {}).get("owner"))
-    if not own or not theirs or not _same_party(own, theirs):
+    # first and last name, not a surname or a first name alone
+    if not own or len(own & theirs) < min(2, len(own)):
         return True
     if old["basis"] == RECORD_BASES[0]:
         return False
-    return (_iso(hit.get("sale_date")) or "") < str(_d(old.get("instrument")).get("date") or "")
+    return (_iso(hit.get("sale_date")) or "") < proven
 
 
 def deed_out(rec: dict, *, county: tuple | None = None, sales: Any = (),
