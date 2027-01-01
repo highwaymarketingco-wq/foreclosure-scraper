@@ -32,6 +32,15 @@ def test_town_tail_comes_off_an_upper_case_street_only():
     assert F.street_of("12 MILL RD") == "12 MILL RD"
 
 
+def test_mailings_that_are_not_written():
+    for bad in ("377 PT KITTERY TESTWOOD NC 27332", "1950 LN DUFFERS TESTWOOD NC 27332"):
+        assert "owner_mailing" not in F.usable_hit({"raw": {}}, {"owner_mailing": bad}, "Lee", Counter())
+    good = {"owner_mailing": "377 KITTERY PT TESTWOOD NC 27332"}
+    assert F.usable_hit({"raw": {}}, good, "Lee", Counter()) == good
+    held = {"raw": {"owner_mailing": {"mailing": "PO BOX 9 ELSEWHERE NC 28000"}}}
+    assert "owner_mailing" not in F.usable_hit(held, good, "Lee", Counter())
+
+
 def test_what_is_held_back():
     hit = {"owner": "OTHER BUYER", "address": "90 MILL RD", "owner_mailing": "1 A ST X NC 28000",
            "market_value": 90000.0, "year_built": 1990, "acreage": 2.0, "bldg_value": 50000.0}

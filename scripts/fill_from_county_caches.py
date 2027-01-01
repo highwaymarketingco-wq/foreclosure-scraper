@@ -7,6 +7,9 @@ The fill itself is parcel_cache_join.apply_hit (the pipeline's own join), with t
     records in raw.junk_removed (a later repair must not be undone);
   * Anson's mailing strings carry broken quoting ('STREET" "CITY" "ZIP CITY ST ZIP'); they are
     rebuilt, and not written when nothing but a c/o name is left of the street line;
+  * Lee writes most mailings with the street type before the name ("377 PT KITTERY ..."), which
+    reads as a different address from the property; those are not written;
+  * no mailing at all on a row that already holds one, and no "OFF <road>" street;
   * no year built on a parcel whose building value is 0, where the county publishes one;
   * when the row's owner and the county's owner of record disagree, the county owner's mailing is
     not written; if the row's own street also names a different property (another house number,
@@ -61,6 +64,9 @@ FILLER_DATES = {("Beaufort", "1900-01-01")}
 #: its layer publishes no building values at all (every parcel reads 0)
 NO_BUILDING_VALUES = {"Union"}
 _QUOTED = re.compile(r'^(.*?)" "(.*?)" "(\d{5}(?:-\d{4})?) \2 ([A-Z]{2}) \3$')
+_TYPE_FIRST = re.compile(r"^\S*\d\S*\s+(?:[NSEW]\s+)?(?:RD|LN|DR|ST|CT|PT|PL|CIR|AVE|WAY|TRL|TER|TERR|BLVD|"
+                         r"LOOP|RUN|PATH|CV|HWY|PKWY|XING|ALY|RDG|TR|LA|AV|SQ|CR)\s+(?!\d)", re.I)
+_OFF = re.compile(r"^\s*\d\S*\s+OFF\b", re.I)
 _LOT = re.compile(r"\blot\s*#?\s*\d", re.I)
 #: Anson's layer appends the town or township to the street, in mixed case after an upper case street
 _TOWN_TAIL = re.compile(r"^([^a-z]*?\b[A-Z]{2,}\b[^a-z]*?)\s+(?:[A-Z][a-z]+\s+){0,3}[A-Z][a-z]+$")
@@ -132,6 +138,12 @@ def usable_hit(rec: dict, hit: dict, county: str, counts: Counter) -> dict:
         h["owner_mailing"] = clean_mailing(h["owner_mailing"])
         if not h["owner_mailing"]:
             counts["held: mailing is damaged in the county file"] += 1
+    if county == "Lee" and _TYPE_FIRST.match(h.get("owner_mailing") or ""):
+        h.pop("owner_mailing")
+        counts["held: mailing has the street type before the name (Lee)"] += 1
+    stored = raw.get("owner_mailing")
+    if (stored.get("mailing") if isinstance(stored, dict) else stored):
+        h.pop("owner_mailing", None)
     day = lf.clean_date(h.get("sale_date"))
     heir = raw.get("heir_estate") or str(rec.get("listing_type") or "") in ("estate_lead", "probate_estate")
     if not day or heir or (county, day) in FILLER_DATES or lf.has_sale({"raw": raw}):
@@ -192,7 +204,8 @@ def changes(rec: dict, county: str, hit: dict, counts: Counter) -> dict | None:
         cands = pc._lookup_candidates(rec["parcel_id"])
         hits = {cands[0][0]: [("parcel_cache", hit.get("owner"), street_of(hit["address"]))]}
         arow = {"street": af._clean(street), "owner": af._clean(rec.get("owner_name")), "raw": raw}
-        if classify_situs(street_of(hit["address"]))["kind"] == "numbered":
+        if (classify_situs(street_of(hit["address"]))["kind"] == "numbered"
+                and not _OFF.match(street_of(hit["address"]))):
             status, d = af.decide(arow, cands, hits, {})
             if status == "plan":
                 identity["street_address"] = d["address"]
