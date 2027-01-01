@@ -8,12 +8,12 @@
   "unconfirmed": 132,
   "wall": 0
  },
- "generated_at": "2026-12-31T23:51:58Z",
+ "generated_at": "2027-01-01T00:04:52Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-31T23:51:58Z",
+  "at": "2027-01-01T00:04:52Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
@@ -22,32 +22,40 @@
   "requests": {
    "errors": {},
    "requests": {
-    "devsvcs.gastonianc.gov": 11,
+    "devsvcs.gastonianc.gov": 41,
     "gis.buncombecounty.org": 4,
     "gis.lincolncountync.gov": 6,
-    "gis.rutherfordcountync.gov": 20,
-    "gisweb.hendersoncountync.gov": 8,
+    "gis.rutherfordcountync.gov": 4,
+    "gisweb.hendersoncountync.gov": 3,
     "laurenscountygis.org": 4,
+    "portal-nc.tylertech.cloud": 33,
     "roster:brunswick-so-nc.zuercherportal.com": 1,
-    "roster:dcn.leecountync.gov": 1,
-    "roster:forsythsheriffnc.policetocitizen.com": 1,
-    "roster:laurens-911-sc.zuercherportal.com": 1,
-    "roster:webapps.moorecountync.gov": 1,
-    "services3.arcgis.com": 3
+    "roster:cc.southernsoftware.com": 2,
+    "roster:p2c.iredellcountync.gov": 1,
+    "services1.arcgis.com": 2,
+    "williamsburgsc.wthgis.com": 15
    }
   },
   "result": {
-   "checked": 4,
+   "checked": 75,
+   "confirmed": 69,
+   "deferred": 1,
+   "rechecked_after_deferral": 1,
+   "stale": 2,
    "unconfirmed": 4
   },
-  "seconds": 89,
+  "seconds": 310,
   "selection": {
    "applies": 745,
+   "band_1": 48,
    "band_2": 5,
+   "band_4": 21,
+   "band_5": 2,
    "due_new": 5,
+   "due_ttl": 71,
    "not_due_retry": 243,
    "not_due_retry_transient": 1,
-   "not_due_ttl": 496,
+   "not_due_ttl": 425,
    "same_property_queued": 1
   },
   "source": null,
@@ -59,10 +67,10 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 1039674,
+   "bytes": 1048412,
    "file": "000.json",
    "rows": 752,
-   "sha256": "32e5d08ca0e46cd72a836b9094c69c1107bdf9b342b92e9ceb344493dfa3e412"
+   "sha256": "5ea0f9162a60e2e1cdda384395ad675aed28f2d218bae649cf194b05a22df553"
   }
  ],
  "signal": "foreclosure_sale_list",

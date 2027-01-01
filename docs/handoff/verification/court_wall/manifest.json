@@ -8,12 +8,12 @@
   "unconfirmed": 0,
   "wall": 17392
  },
- "generated_at": "2026-12-31T23:51:44Z",
+ "generated_at": "2027-01-01T00:04:37Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-31T23:51:43Z",
+  "at": "2027-01-01T00:04:36Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
@@ -22,22 +22,22 @@
   "requests": {
    "errors": {},
    "requests": {
-    "devsvcs.gastonianc.gov": 11,
+    "devsvcs.gastonianc.gov": 41,
     "gis.buncombecounty.org": 4,
     "gis.lincolncountync.gov": 6,
-    "gis.rutherfordcountync.gov": 20,
-    "gisweb.hendersoncountync.gov": 8,
+    "gis.rutherfordcountync.gov": 4,
+    "gisweb.hendersoncountync.gov": 3,
     "laurenscountygis.org": 4,
+    "portal-nc.tylertech.cloud": 33,
     "roster:brunswick-so-nc.zuercherportal.com": 1,
-    "roster:dcn.leecountync.gov": 1,
-    "roster:forsythsheriffnc.policetocitizen.com": 1,
-    "roster:laurens-911-sc.zuercherportal.com": 1,
-    "roster:webapps.moorecountync.gov": 1,
-    "services3.arcgis.com": 3
+    "roster:cc.southernsoftware.com": 2,
+    "roster:p2c.iredellcountync.gov": 1,
+    "services1.arcgis.com": 2,
+    "williamsburgsc.wthgis.com": 15
    }
   },
   "result": {},
-  "seconds": 89,
+  "seconds": 310,
   "selection": {
    "applies": 10923,
    "not_due_ttl": 10923

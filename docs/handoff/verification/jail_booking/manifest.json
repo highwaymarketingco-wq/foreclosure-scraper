@@ -8,12 +8,12 @@
   "unconfirmed": 440,
   "wall": 0
  },
- "generated_at": "2026-12-31T23:52:04Z",
+ "generated_at": "2027-01-01T00:04:59Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2026-12-31T23:52:04Z",
+  "at": "2027-01-01T00:04:59Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
@@ -22,32 +22,32 @@
   "requests": {
    "errors": {},
    "requests": {
-    "devsvcs.gastonianc.gov": 11,
+    "devsvcs.gastonianc.gov": 41,
     "gis.buncombecounty.org": 4,
     "gis.lincolncountync.gov": 6,
-    "gis.rutherfordcountync.gov": 20,
-    "gisweb.hendersoncountync.gov": 8,
+    "gis.rutherfordcountync.gov": 4,
+    "gisweb.hendersoncountync.gov": 3,
     "laurenscountygis.org": 4,
+    "portal-nc.tylertech.cloud": 33,
     "roster:brunswick-so-nc.zuercherportal.com": 1,
-    "roster:dcn.leecountync.gov": 1,
-    "roster:forsythsheriffnc.policetocitizen.com": 1,
-    "roster:laurens-911-sc.zuercherportal.com": 1,
-    "roster:webapps.moorecountync.gov": 1,
-    "services3.arcgis.com": 3
+    "roster:cc.southernsoftware.com": 2,
+    "roster:p2c.iredellcountync.gov": 1,
+    "services1.arcgis.com": 2,
+    "williamsburgsc.wthgis.com": 15
    }
   },
   "result": {
-   "checked": 6,
-   "confirmed": 6
+   "checked": 10,
+   "confirmed": 10
   },
-  "seconds": 89,
+  "seconds": 310,
   "selection": {
    "applies": 639,
-   "band_1": 3,
-   "band_4": 3,
-   "due_ttl": 6,
+   "band_4": 12,
+   "due_ttl": 12,
    "not_due_retry": 349,
-   "not_due_ttl": 284
+   "not_due_ttl": 278,
+   "same_property_queued": 2
   },
   "source": null,
   "tier": null
@@ -58,10 +58,10 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 2710243,
+   "bytes": 2710501,
    "file": "000.json",
    "rows": 1676,
-   "sha256": "8845fc0d415a5330d55ca7928c8133c27070459efae9952d8660dc55e726e9e7"
+   "sha256": "002cc1cf6a7d229405eb416d39b06c711d79a2bb9d53e44437ae92111c61908f"
   }
  ],
  "signal": "jail_booking",
