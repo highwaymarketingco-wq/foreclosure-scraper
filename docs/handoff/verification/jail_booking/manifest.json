@@ -8,45 +8,44 @@
   "unconfirmed": 446,
   "wall": 0
  },
- "generated_at": "2027-01-01T19:34:43Z",
+ "generated_at": "2027-01-01T19:49:13Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2027-01-01T19:34:43Z",
+  "at": "2027-01-01T19:49:13Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
   "per_verifier_rows": null,
   "recheck_only": false,
   "requests": {
-   "errors": {
-    "roster:anderson-so-sc.zuercherportal.com": 1
-   },
+   "errors": {},
    "requests": {
+    "gis.berkeleycountysc.gov": 11,
     "gis.buncombecounty.org": 4,
+    "gis.gastoncountync.gov": 8,
     "gis.lincolncountync.gov": 17,
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
     "laurenscountygis.org": 4,
-    "roster:anderson-so-sc.zuercherportal.com": 1,
-    "roster:pickens-so-sc.zuercherportal.com": 1,
-    "roster:union-so-sc.zuercherportal.com": 1,
-    "roster:www.johnstonnc.com": 1
+    "portal-nc.tylertech.cloud": 43,
+    "roster:www.johnstonnc.com": 1,
+    "services1.arcgis.com": 1
    }
   },
   "result": {
-   "checked": 4,
+   "checked": 1,
    "deferred": 1,
    "rechecked_after_deferral": 1,
-   "unconfirmed": 4
+   "unconfirmed": 1
   },
-  "seconds": 300,
+  "seconds": 260,
   "selection": {
    "applies": 650,
-   "band_5": 4,
-   "due_retry": 4,
-   "not_due_retry": 348,
+   "band_5": 1,
+   "due_retry": 1,
+   "not_due_retry": 351,
    "not_due_ttl": 298
   },
   "source": null,
@@ -58,10 +57,10 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 2733229,
+   "bytes": 2733230,
    "file": "000.json",
    "rows": 1691,
-   "sha256": "375cdabf8c94f30dff11db8b582114015debeb9fb8ef745434c9358dd8144c37"
+   "sha256": "287315452a4c5ba76c853feffaa964e98866ae523cecdee343bad2fcba33340d"
   }
  ],
  "signal": "jail_booking",
