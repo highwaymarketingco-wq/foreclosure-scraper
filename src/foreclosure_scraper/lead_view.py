@@ -19,7 +19,8 @@ UNKNOWN = "unknown"
 #: tax_fact statuses whose years and total are about this row's parcel. Everything else
 #: (unconfirmed, wall, other parcel, older checker with a wrong-parcel defect) shows no verifier figure.
 _OWN_PARCEL_STATUSES = frozenset({"confirmed", "tax_check_old", "tax_under_two_years", "tax_no_late_years",
-                                  "tax_balance_de_minimis", "tax_paid", "tax_not_owed", "tax_bill_not_due", "sold_at_tax_sale"})
+                                  "tax_balance_de_minimis",
+                                  "tax_amount_unknown", "tax_years_unknown", "tax_paid", "tax_not_owed", "tax_bill_not_due", "sold_at_tax_sale"})
 #: decided on the verdict alone, before tax_fact looks at which parcel was checked
 _UNBOUND_STATUSES = frozenset({"tax_paid", "tax_not_owed", "tax_bill_not_due", "sold_at_tax_sale"})
 
@@ -42,6 +43,16 @@ def _value_line(row: dict) -> dict:
     return _line("Value as it sits", f"${v:,.0f} ({basis}; not checked by a person)", basis)
 
 
+def _owed(t: dict) -> str:
+    total = t.get("total")
+    return "amount unknown" if total is None else f"${total:,.2f}"
+
+
+def _years(t: dict) -> str:
+    n = t.get("years")
+    return "years unknown" if n is None else str(n)
+
+
 def _tax_line(row: dict, today: date) -> dict:
     label = "Tax years unpaid"
     t = tax_fact(row, today)
@@ -59,9 +70,9 @@ def _tax_line(row: dict, today: date) -> dict:
         if status in ("tax_paid", "tax_not_owed", "tax_bill_not_due"):
             return _line(label, f"none: {why}", src, on)
         if status != "sold_at_tax_sale":
-            return _line(label, f"{t['years']} (${t.get('total', 0):,.2f}); check: {status}", src, on)
+            return _line(label, f"{_years(t)} ({_owed(t)}); check: {status}", src, on)
         if t.get("years"):
-            return _line(label, f"{t['years']} (${t.get('total', 0):,.2f}); sold at a tax sale", src, on)
+            return _line(label, f"{t['years']} ({_owed(t)}); sold at a tax sale", src, on)
         why = "the county check shows a tax sale and states no years"
     owed = _raw(row).get("tax_owed") or {}
     n = owed.get("years_delinquent")
