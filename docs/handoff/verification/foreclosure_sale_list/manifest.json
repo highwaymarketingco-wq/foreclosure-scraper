@@ -8,12 +8,12 @@
   "unconfirmed": 131,
   "wall": 0
  },
- "generated_at": "2027-01-01T22:56:22Z",
+ "generated_at": "2027-01-01T23:06:05Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2027-01-01T22:56:22Z",
+  "at": "2027-01-01T23:06:05Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
@@ -23,26 +23,24 @@
    "errors": {},
    "requests": {
     "gis.buncombecounty.org": 4,
-    "gis.gastoncountync.gov": 23,
     "gis.lincolncountync.gov": 17,
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
     "laurenscountygis.org": 4,
-    "meckgis.mecklenburgcountync.gov": 3
+    "meckgis.mecklenburgcountync.gov": 6,
+    "roster:pickens-so-sc.zuercherportal.com": 1
    }
   },
   "result": {
-   "checked": 17,
-   "unconfirmed": 17
+   "checked": 4,
+   "unconfirmed": 4
   },
-  "seconds": 110,
+  "seconds": 94,
   "selection": {
    "applies": 745,
    "band_2": 5,
-   "band_5": 13,
    "due_new": 5,
-   "due_retry_transient": 13,
-   "not_due_retry": 230,
+   "not_due_retry": 243,
    "not_due_ttl": 497,
    "same_property_queued": 1
   },
@@ -58,7 +56,7 @@
    "bytes": 1062678,
    "file": "000.json",
    "rows": 752,
-   "sha256": "c545f75a3df07f76822ca6903854f5f762ef3a13bff40ec13548de813bd40073"
+   "sha256": "ec6eee91340fb726fa8c666e9a31ea8ef1d909c0f536ee9dd4ea38eaa27c0828"
   }
  ],
  "signal": "foreclosure_sale_list",
