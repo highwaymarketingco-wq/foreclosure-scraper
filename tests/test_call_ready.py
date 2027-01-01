@@ -56,7 +56,9 @@ def accela_phone(**kw):
 
 def voter_phone(**kw):
     p = {"phone": "8285550199", "source": "ncsbe_voter", "match": "name+county-unique", "line_type": "wireless",
-         "tcpa_class": "manual_only", "needs_dnc_scrub": True, "matched_name": "JANE Q DOE"}
+         "tcpa_class": "manual_only", "needs_dnc_scrub": True, "matched_name": "JANE Q DOE",
+         # a name-only voter match is usable only after a second check confirms it
+         "identity_check": "corroborated"}
     p.update(kw)
     return p
 
