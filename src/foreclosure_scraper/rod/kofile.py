@@ -82,6 +82,7 @@ from dateutil import parser as dateparser
 
 from ..http_client import client
 from .models import RodDoc, normalize_doc_type
+from .sc_polite import RESTED_HOSTS
 
 log = structlog.get_logger()
 
@@ -136,7 +137,11 @@ async def _auth_token(host: str) -> tuple[str, str] | None:
     """GET the site root to obtain the anonymous authToken + signature cookies
     the WS protocol needs (live-verified 2026-10-02 — see module docstring).
     No login, no credential: the server hands this UUID to any plain GET,
-    even a 404. Returns (authToken, Cookie header value) or None on failure."""
+    even a 404. Returns (authToken, Cookie header value) or None on failure.
+    A host on the rest list is never asked, so no socket is opened either."""
+    if host in RESTED_HOSTS:
+        log.warning("kofile.host_resting", host=host, reason=RESTED_HOSTS[host])
+        return None
     try:
         async with client(timeout=20.0) as c:
             r = await c.get(f"https://{host}/")

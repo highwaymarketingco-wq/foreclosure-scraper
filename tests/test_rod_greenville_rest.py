@@ -3,7 +3,7 @@ import pytest
 
 from foreclosure_scraper import enrichment_generic_rod as generic
 from foreclosure_scraper.rod import publicsearch as ps
-from foreclosure_scraper.rod import sc_polite
+from foreclosure_scraper.rod import sc_chain, sc_polite
 
 HOST = ps.PUBLICSEARCH_COUNTIES[("SC", "greenville")]["host"]
 
@@ -18,13 +18,13 @@ class NoNetwork:
 @pytest.fixture(autouse=True)
 def _clean():
     sc_polite.reset_walled()
+    sc_chain.clear_cache()
     yield
     sc_polite.reset_walled()
 
 
 def test_greenville_is_not_an_enabled_register():
     assert ("SC", "Greenville") not in generic.ROD_CONFIG
-    assert ("SC", "Oconee") in generic.ROD_CONFIG
 
 
 def test_the_session_refuses_the_host_without_sending():
@@ -41,6 +41,3 @@ def test_a_chain_lookup_reports_walled_without_sending():
     assert out["status"] == "walled"
     assert "resting" in sc_polite.walled_reason("SC", "Greenville")
 
-
-def test_oconee_is_not_rested():
-    assert ps.PUBLICSEARCH_COUNTIES[("SC", "oconee")]["host"] not in sc_polite.RESTED_HOSTS

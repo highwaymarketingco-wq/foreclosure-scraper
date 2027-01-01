@@ -60,7 +60,7 @@ WALLS = {
     'sc_sos_business':         ('https://businessfilings.sc.gov/BusinessFiling/Entity/Search', 'A', 'reCAPTCHA'),
     'nc_sos':                  ('https://www.sosnc.gov/online_services/search/by_title/_Business_Registration', 'A', 'Cloudflare; stealth-only'),
     'propwire':                ('https://propwire.com/', 'A', 'DataDome'),
-    'kofile_oconee_rod':       ('https://oconee.sc.publicsearch.us/', 'A', 'robots.txt Disallow: / — belongs in bucket A, not BUILD_NOW'),
+    # kofile_oconee_rod is not probed: the host answered HTTP 403 on 2027-01-01 and rests.
     # Fixed 2026-09-30: this entry was probing an unrelated, already-dead AGOL
     # FeatureServer item (services2.arcgis.com/.../SC_Parcels/FeatureServer/0,
     # which 404s with {"error":{"code":400,"message":"Invalid URL"}} and was never

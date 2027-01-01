@@ -91,6 +91,7 @@ def detect_wall(status: int, final_url: str, text: str) -> Optional[str]:
 #: RodWalled, the same as a live refusal. Removing a host is the owner's decision.
 RESTED_HOSTS: dict[str, str] = {
     "greenville.sc.publicsearch.us": "resting: answered HTTP 403 on 2026-12-31",
+    "oconee.sc.publicsearch.us": "resting: answered HTTP 403 on 2027-01-01",
 }
 
 

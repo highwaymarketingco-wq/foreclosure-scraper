@@ -92,7 +92,7 @@ SWEEP_COUNTIES: dict[tuple[str, str], tuple[Job, ...]] = {
     # overlap with scrapers/counties_sc/sc_countyfusion_rod.py, which discovers brand-new Lexington
     # leads via a separate, already-shipping, credentialed login -- the two serve different stages.
     ("SC", "Lexington"): (Job("lien", lambda: CS.CountyFusionReader("Lexington")),),
-    ("SC", "Oconee"): (Job("lien", lambda: CS.PublicSearchReader("oconee")),),
+    # (SC, Oconee) is OFF: its PublicSearch host answered HTTP 403 on 2027-01-01 (rod/sc_polite.RESTED_HOSTS).
     # 2026-12-02: Orangeburg's legacy SCROD classic-ASP portal (orangeburgscrod.org) -- a plain
     # username/password login already proven live by scrapers/counties_sc/orangeburg_scrod.py
     # (which independently creates new leads from the same two tables; this job instead checks
