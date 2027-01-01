@@ -8,12 +8,12 @@
   "unconfirmed": 67,
   "wall": 0
  },
- "generated_at": "2027-01-01T06:40:57Z",
+ "generated_at": "2027-01-01T06:50:56Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2027-01-01T06:40:56Z",
+  "at": "2027-01-01T06:50:54Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 2000,
@@ -27,15 +27,22 @@
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
     "laurenscountygis.org": 4,
-    "portal-nc.tylertech.cloud": 27
+    "roster:cherokee-so-sc.zuercherportal.com": 1,
+    "roster:lexingtonsheriffsc.policetocitizen.com": 1,
+    "roster:oconee-so-sc.zuercherportal.com": 1
    }
   },
-  "result": {},
-  "seconds": 99,
+  "result": {
+   "checked": 1,
+   "refuted": 1
+  },
+  "seconds": 79,
   "selection": {
    "applies": 12250,
+   "band_1": 1,
+   "due_ttl": 1,
    "not_due_retry": 2066,
-   "not_due_ttl": 10184
+   "not_due_ttl": 10183
   },
   "source": null,
   "tier": null
@@ -46,31 +53,31 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 5295999,
+   "bytes": 5297051,
    "file": "000.json",
    "rows": 4578,
-   "sha256": "5510d9924a47bafd5d24d1162a9fd3be0a4666f84b579549f6a4e2a5aab47889"
+   "sha256": "62d5301473459e3354372d68b476d9aa028923262747c981cc60b173381c7b18"
   },
   {
    "bucket": 1,
-   "bytes": 5442930,
+   "bytes": 5443634,
    "file": "001.json",
    "rows": 4717,
-   "sha256": "d15ab258e8a60c0a340e58754681612b9f1148815eaca98bedcfdbf442ba21c6"
+   "sha256": "b26e32e307a09bd08abac6477cf8ed8924578859ae776fb90258f7f947288aa9"
   },
   {
    "bucket": 2,
-   "bytes": 5364911,
+   "bytes": 5365968,
    "file": "002.json",
    "rows": 4652,
-   "sha256": "a065b4ad70c1c2452e31c7e4d1eaadb017ddb6a13cd27e124e09da5f9de92b68"
+   "sha256": "0b5b7723c815721021d137ae62c7e1a117cfa3e29d31ac89a3ecdff92d61cd57"
   },
   {
    "bucket": 3,
-   "bytes": 5606522,
+   "bytes": 5607106,
    "file": "003.json",
    "rows": 4792,
-   "sha256": "0f19e18fe1ad1ab06c14e5204f49aaaab750e431a45fcf3ae0b30836896408f6"
+   "sha256": "fbf141cf1d53cd3c1b6b9f936052b33c8622ec21b5368d6fd9a8eaaa921d72b3"
   }
  ],
  "signal": "code_enforcement",
