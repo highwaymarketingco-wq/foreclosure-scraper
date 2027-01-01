@@ -1,19 +1,19 @@
 {
  "buckets": 1,
  "counts": {
-  "confirmed": 584,
+  "confirmed": 585,
   "refuted": 0,
   "rows": 752,
   "stale": 36,
-  "unconfirmed": 132,
+  "unconfirmed": 131,
   "wall": 0
  },
- "generated_at": "2027-01-01T09:06:01Z",
+ "generated_at": "2027-01-01T09:21:00Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2027-01-01T09:06:01Z",
+  "at": "2027-01-01T09:21:00Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
@@ -23,25 +23,30 @@
    "errors": {},
    "requests": {
     "gis.buncombecounty.org": 4,
-    "gis.lincolncountync.gov": 415,
+    "gis.lincolncountync.gov": 17,
     "gis.rutherfordcountync.gov": 4,
-    "gisweb.hendersoncountync.gov": 10,
-    "laurenscountygis.org": 45,
-    "meckgis.mecklenburgcountync.gov": 43,
-    "roster:oconee-so-sc.zuercherportal.com": 1
+    "gisweb.hendersoncountync.gov": 3,
+    "laurenscountygis.org": 4,
+    "meckgis.mecklenburgcountync.gov": 158,
+    "portal-nc.tylertech.cloud": 27,
+    "services1.arcgis.com": 1
    }
   },
   "result": {
-   "checked": 4,
+   "checked": 5,
+   "confirmed": 1,
+   "deferred": 1,
+   "rechecked_after_deferral": 1,
    "unconfirmed": 4
   },
-  "seconds": 938,
+  "seconds": 396,
   "selection": {
    "applies": 745,
    "band_2": 5,
+   "band_5": 1,
    "due_new": 5,
+   "due_retry_transient": 1,
    "not_due_retry": 243,
-   "not_due_retry_transient": 1,
    "not_due_ttl": 496,
    "same_property_queued": 1
   },
@@ -54,10 +59,10 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 1048890,
+   "bytes": 1048974,
    "file": "000.json",
    "rows": 752,
-   "sha256": "0aee79d1ae0ad2848c9c370f5d22e2bcaba445e9ba9d9c9772b17e379611d014"
+   "sha256": "553ff4adcdf44a057312a86bdf0355cd59af045d835910c98d22e911eead3e02"
   }
  ],
  "signal": "foreclosure_sale_list",
