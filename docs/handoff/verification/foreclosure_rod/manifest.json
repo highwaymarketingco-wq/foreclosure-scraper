@@ -8,12 +8,12 @@
   "unconfirmed": 268,
   "wall": 0
  },
- "generated_at": "2027-01-01T06:12:47Z",
+ "generated_at": "2027-01-01T06:21:56Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2027-01-01T06:12:47Z",
+  "at": "2027-01-01T06:21:56Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
@@ -27,11 +27,11 @@
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
     "laurenscountygis.org": 4,
-    "portal-nc.tylertech.cloud": 29
+    "roster:buncombecountyso.policetocitizen.com": 1
    }
   },
   "result": {},
-  "seconds": 129,
+  "seconds": 86,
   "selection": {
    "applies": 300,
    "not_due_retry": 209,
