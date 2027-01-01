@@ -8,12 +8,12 @@
   "unconfirmed": 67,
   "wall": 0
  },
- "generated_at": "2027-01-01T03:38:03Z",
+ "generated_at": "2027-01-01T03:51:31Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2027-01-01T03:38:01Z",
+  "at": "2027-01-01T03:51:30Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 2000,
@@ -22,15 +22,17 @@
   "requests": {
    "errors": {},
    "requests": {
-    "gis.buncombecounty.org": 82,
-    "gis.lincolncountync.gov": 6,
+    "gis.buncombecounty.org": 4,
+    "gis.gastoncountync.gov": 62,
+    "gis.lincolncountync.gov": 164,
     "gis.rutherfordcountync.gov": 4,
-    "gisweb.hendersoncountync.gov": 3,
-    "laurenscountygis.org": 4
+    "gisweb.hendersoncountync.gov": 75,
+    "laurenscountygis.org": 92,
+    "portal-nc.tylertech.cloud": 35
    }
   },
   "result": {},
-  "seconds": 226,
+  "seconds": 414,
   "selection": {
    "applies": 12250,
    "not_due_retry": 2066,
@@ -45,31 +47,31 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 5291212,
+   "bytes": 5291448,
    "file": "000.json",
    "rows": 4578,
-   "sha256": "6a3251ab6aadbc998c8a566a75ea8a75436c61e87b50ff10b91b2c713aa316d4"
+   "sha256": "9208b3e9774729a99857ec6417765a5a183b6c2c4242bd62ef8ac789961929b9"
   },
   {
    "bucket": 1,
-   "bytes": 5437480,
+   "bytes": 5437952,
    "file": "001.json",
    "rows": 4717,
-   "sha256": "6be8bca9271c4b15313ba31c1801e0e5ea80cbf95c1b118be5dbd2d2a1e5cd19"
+   "sha256": "4550434ca73e1cdee6a43e77e45f2c988c44240ca6cc99c29bd3dcca6d6572d6"
   },
   {
    "bucket": 2,
-   "bytes": 5359462,
+   "bytes": 5359698,
    "file": "002.json",
    "rows": 4652,
-   "sha256": "8a0cef5066e4bcfbdb2a35f6ac851e23828f0236d283e40e3c70f183ae8b03ae"
+   "sha256": "85b333fa70b77f851b9d6247def3f5ba70dfeb26113a9a9095872762bde8e85f"
   },
   {
    "bucket": 3,
-   "bytes": 5599663,
+   "bytes": 5600371,
    "file": "003.json",
    "rows": 4792,
-   "sha256": "5f8901884201b67665a7286d50b909c732030b7aa5a9ba7a23be4b34c44fe163"
+   "sha256": "2bcbfdfac3d7bf51deb7b38b49b07ee9b2533c3f069f66d608a05b6ffe681d78"
   }
  ],
  "signal": "code_enforcement",

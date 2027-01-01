@@ -8,12 +8,12 @@
   "unconfirmed": 268,
   "wall": 0
  },
- "generated_at": "2027-01-01T03:38:36Z",
+ "generated_at": "2027-01-01T03:52:02Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2027-01-01T03:38:35Z",
+  "at": "2027-01-01T03:52:02Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
@@ -22,15 +22,17 @@
   "requests": {
    "errors": {},
    "requests": {
-    "gis.buncombecounty.org": 82,
-    "gis.lincolncountync.gov": 6,
+    "gis.buncombecounty.org": 4,
+    "gis.gastoncountync.gov": 62,
+    "gis.lincolncountync.gov": 164,
     "gis.rutherfordcountync.gov": 4,
-    "gisweb.hendersoncountync.gov": 3,
-    "laurenscountygis.org": 4
+    "gisweb.hendersoncountync.gov": 75,
+    "laurenscountygis.org": 92,
+    "portal-nc.tylertech.cloud": 35
    }
   },
   "result": {},
-  "seconds": 226,
+  "seconds": 414,
   "selection": {
    "applies": 300,
    "not_due_retry": 209,
