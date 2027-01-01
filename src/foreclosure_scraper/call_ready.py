@@ -1185,7 +1185,7 @@ def _call_ready(row: Any, today: date) -> dict:
     if isinstance(stack.get("sc_sold"), dict) and stack["sc_sold"].get("status") in ("over", "date_unknown"):
         unmet.append("sold_at_tax_sale")
         tier = "D"
-    if deed_out_sold(raw.get("deed_out")):
+    if deed_out_sold(raw.get("deed_out")) or (stack.get("owner_sold") and stack.get("lane") != "foreclosure"):
         unmet.append("owner_sold")
         tier = "D"
     if raw.get("owner_name_unverified"):

@@ -102,7 +102,8 @@ def evidence(rec: dict, sales: dict) -> dict | None:
     """The new raw.deed_out block, only when held records say "yes" and the row does not yet."""
     old = (rec.get("raw") or {}).get("deed_out") or {}
     # an applied "yes" with no strength on it is looked at again to get one
-    unrated = old.get("basis") in L.RECORD_BASES and "proof" not in old
+    unrated = old.get("basis") in L.RECORD_BASES \
+        and (old.get("review") == L.NOT_SCREENED or "proof" not in old)
     if old.get("status") == "yes" and not unrated:
         return None
     county, as_of = county_record(rec)

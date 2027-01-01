@@ -479,6 +479,7 @@ RECORD_BASES = ("county parcel record names a different owner with a later deed 
                 "county sales record: the owner is the seller")
 #: owner's rule 2026-12-31: a sold property is not a lead. The scorer acts only on "strong" proof.
 MIN_SOLD_PRICE = 1000                   # under this the deed may be a family or own-company one
+NOT_SCREENED = "not yet screened (scripts/apply_deed_out_records.py)"
 REGISTER_BASIS = "register of deeds: conveyance confirmed for this parcel"
 
 
@@ -713,7 +714,18 @@ def row_patch(rec: dict, *, bands: dict, cutoffs: dict, today: date, cache: dict
         "deed_out": deed_out(rec, county=county, sales=sales, today=today,
                              county_as_of=county_as_of),
     }
-    old_out = _d(raw.get("deed_out"))
+    old_out, out = _d(raw.get("deed_out")), new["deed_out"]
+    if out and out.get("basis") in RECORD_BASES:
+        same = old_out.get("basis") == out["basis"] and old_out.get("instrument") == out.get("instrument")
+        if same and "proof" in old_out:             # a rating already given stands
+            out = {**out, "proof": old_out["proof"]}
+            if "review" in old_out:
+                out["review"] = old_out["review"]
+            else:
+                out.pop("review", None)
+        else:
+            out = {**out, "proof": "review", "review": NOT_SCREENED}
+        new["deed_out"] = None if out == old_out else out
     if old_out.get("basis") in RECORD_BASES and not (county and county[0]) \
             and (new["deed_out"] or {}).get("status") != "yes":
         new["deed_out"] = None                  # not re-checked: keep the held answer

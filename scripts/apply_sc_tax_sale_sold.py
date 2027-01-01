@@ -61,7 +61,7 @@ def main() -> None:
             wanted = {r["dedupe_key"]: r for r in csv.DictReader(fh, delimiter="\t")
                       if r["status"] in LABELS}
     n: Counter = Counter()
-    with board_lock(REPO, owner="apply_sc_tax_sale_sold", wait=3600, poll=10, exclusive=True):
+    with board_lock(REPO, owner="apply_sc_tax_sale_sold", wait=3600, poll=10, exclusive=bool(a.apply or a.undo)):
         conn = board_db.connect()
         patches, undo = {}, []
         for key, row in wanted.items():

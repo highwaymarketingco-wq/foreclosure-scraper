@@ -125,6 +125,8 @@ def held_reason(old_ds, new_ds, verification, today: date):
         tier."""
     if not isinstance(old_ds, dict) or not isinstance(new_ds, dict):
         return None
+    if new_ds.get("owner_sold") and new_ds.get("lane") != "foreclosure":
+        return None      # the owner sold: no stored tier is kept for a property off the lead list
     if new_ds.get("unscored_category"):
         return None      # an owner-decided non-lead keeps no stored score
     old_s, new_s = set(old_ds.get("signals") or []), set(new_ds.get("signals") or [])

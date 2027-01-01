@@ -54,7 +54,7 @@ def main() -> int:
     ap.add_argument("--dry-run", action="store_true")
     args = ap.parse_args()
 
-    lock = contextlib.nullcontext() if args.dry_run else board_lock(REPO, owner="fix_nc_ecourts_judgments", exclusive=True)
+    lock = contextlib.nullcontext() if args.dry_run else board_lock(REPO, owner="fix_nc_ecourts_judgments", wait=1800, exclusive=True)
     with lock:
         rows = load_board(REPO / "docs")
         before = len(rows)

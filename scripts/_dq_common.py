@@ -275,7 +275,7 @@ def run_apply(owner: str, apply_fn, required_keys, backup_name: str) -> int:
         _raise_if_board_too_large_to_patch, board_lock, patch_existing_rows,
     )
     docs = REPO / "docs"
-    with board_lock(REPO, owner=owner, exclusive=True):
+    with board_lock(REPO, owner=owner, wait=1800, exclusive=True):
         # Fail before the expensive full-list build, not after -- the same ceiling
         # patch_existing_rows() itself re-checks before writing, reused here as an early guard
         # since this helper is a full-list read plus a patch-style write, not pure streaming.
