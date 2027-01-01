@@ -722,12 +722,34 @@ def _money_text(v: float) -> str:
     return f"${v:,.2f}"
 
 
-def _late_total(ev: dict) -> float:
-    """The past-due total a check states, in either evidence shape (verified_tax_owed); 0.0 if none."""
+#: verifiers whose `total_due` is the sum of the late years only, which they list in `years`
+#: (a bill not yet late is left out of both). Not for any other verifier: elsewhere the same key
+#: can be a list's one amount, or take in a bill not yet late.
+LATE_TOTAL_DUE_VERIFIERS = frozenset(
+    {"tax_lien_davie", "tax_lien_dare", "tax_lien_watauga", "tax_lien_corebtpay"})
+
+
+def _late_evidence(rec: dict) -> tuple[Optional[float], list]:
+    """(past-due total, late years) a record states, in any of its three evidence shapes:
+    total_delinquent/delinquent_by_year, total_late_balance/late_years_owed (tax_lien_pwa,
+    tax_lien_itsnet), total_due/years (LATE_TOTAL_DUE_VERIFIERS); all leave the not-late bill
+    out. (None, []) for what the record does not state."""
+    ev = rec.get("evidence") if isinstance(rec.get("evidence"), dict) else {}
+    own = rec.get("verifier") in LATE_TOTAL_DUE_VERIFIERS
     total = _num(ev.get("total_delinquent"))
     if total is None:
         total = _num(ev.get("total_late_balance"))
-    return total or 0.0
+    if total is None and own:
+        total = _num(ev.get("total_due"))
+    late = _year_keys(ev.get("delinquent_by_year")) or _year_keys(ev.get("late_years_owed"))
+    if not late and own and isinstance(ev.get("years"), list):    # a list here, not {year: amount}
+        late = sorted({y for y in ev["years"] if isinstance(y, int) and 1990 <= y <= 2100})
+    return total, late
+
+
+def _late_total(rec: dict) -> float:
+    """The past-due total a check states (_late_evidence); 0.0 if none."""
+    return _late_evidence(rec)[0] or 0.0
 
 
 def county_check_note(rec: dict) -> dict:
@@ -735,12 +757,12 @@ def county_check_note(rec: dict) -> dict:
     county's site showed (amounts and years only)."""
     ev = rec.get("evidence") if isinstance(rec.get("evidence"), dict) else {}
     verdict = rec.get("verdict")
-    total = _late_total(ev)
+    total = _late_total(rec)
     pending = {y: _num(ev["not_yet_delinquent_due"].get(str(y))) for y in _year_keys(ev.get("not_yet_delinquent_due"))}
     if verdict == "confirmed":
         n = ev.get("years_delinquent")
         if not isinstance(n, int):
-            n = len(_year_keys(ev.get("late_years_owed"))) or None
+            n = len(_late_evidence(rec)[1]) or None
         detail = (f"{_money_text(total)} past due" if total > 0 else "past due, amount not published") \
             + (f" over {n} year{'s' if n != 1 else ''}" if n is not None else "")
     elif bill_not_late(rec):
@@ -791,8 +813,7 @@ def _claim_ids(row: Any) -> list[str]:
 
 def _cleared(rec: dict) -> bool:
     """The county showed nothing past due (paid, never owed, or only a bill not yet late)."""
-    ev = rec.get("evidence") if isinstance(rec.get("evidence"), dict) else {}
-    return rec.get("verdict") in ("stale", "refuted") and _late_total(ev) <= 0
+    return rec.get("verdict") in ("stale", "refuted") and _late_total(rec) <= 0
 
 
 def _mobile_home_account(raw: dict) -> bool:
@@ -866,8 +887,7 @@ def share_parcel_verdicts(listings: list, now=None) -> dict:
 def county_check_balance(row: Any, rec: dict) -> Optional[dict]:
     """For a stale or refuted check of the row's own parcel: the past-due balance the county's site
     still shows (raw['tax_owed'] from the check), or {} when it shows none (the balance goes)."""
-    ev = rec.get("evidence") if isinstance(rec.get("evidence"), dict) else {}
-    if _late_total(ev) <= 0:
+    if _late_total(rec) <= 0:
         return {}
     return verified_tax_owed(row, rec)
 
@@ -937,12 +957,7 @@ def verified_tax_owed(row: Any, rec: dict) -> Optional[dict]:
     years_delinquent or delinquent_by_year), or None when the evidence does not state both or
     the verifier did not check the row's own parcel."""
     ev = rec.get("evidence") if isinstance(rec.get("evidence"), dict) else {}
-    # two evidence shapes: delinquent_by_year/total_delinquent, and late_years_owed/
-    # total_late_balance (tax_lien_pwa, tax_lien_itsnet); both leave the not-late bill out
-    total = _num(ev.get("total_delinquent"))
-    if total is None:
-        total = _num(ev.get("total_late_balance"))
-    late = _year_keys(ev.get("delinquent_by_year")) or _year_keys(ev.get("late_years_owed"))
+    total, late = _late_evidence(rec)
     n = ev.get("years_delinquent")
     n = int(n) if isinstance(n, int) and not isinstance(n, bool) and n > 0 else len(late)
     if not total or total <= 0 or not n or not record_checks_row(row, rec):

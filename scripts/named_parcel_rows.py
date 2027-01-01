@@ -7,6 +7,12 @@
     BOARD_DB=board.db python scripts/named_parcel_rows.py --restamp --apply
     BOARD_DB=board.db python scripts/named_parcel_rows.py --undo FILE [--apply]
 
+--county-total lists instead (data/county_total_ids.json) the rows whose stored balance differs
+from a Davie, Dare, Watauga or Greenwood check's late total; pass the same flag to --restamp.
+After the scoring pass, --balances writes the rows it left out (tax fields only, no score; undo
+with score_board_streaming.py --restore):
+    BOARD_DB=board.db python scripts/named_parcel_rows.py --county-total --balances [--apply]
+
 The scoring pass writes the county's figures and the new tiers; --restamp then rebuilds the call
 label of every listed row (run it after the scoring pass). The list holds row ids only.
 """
@@ -45,6 +51,22 @@ def newly_bound(rec: dict) -> str | None:
     return None
 
 
+def county_total_differs(rec: dict) -> str | None:
+    """"verifier" when a late-total check (TB.LATE_TOTAL_DUE_VERIFIERS) states a balance the row
+    does not store: the call label shows the county's total, the row an older figure."""
+    r = TB.decisive_tax_record(rec.get("raw") or {})
+    if not r or r.get("verdict") != "confirmed" or r.get("verifier") not in TB.LATE_TOTAL_DUE_VERIFIERS:
+        return None
+    to = TB.verified_tax_owed(rec, r)
+    if to is None:
+        return None
+    old = (rec.get("raw") or {}).get("tax_owed")
+    if isinstance(old, dict) and old.get("basis") == TB.VERIFIED_SOURCE \
+            and old.get("balance") == to["balance"]:
+        return None
+    return str(r.get("verifier"))
+
+
 def restamp(rec: dict, counts: Counter) -> dict | None:
     raw = rec.get("raw") or {}
     old = raw.get("call_ready")
@@ -59,6 +81,36 @@ def restamp(rec: dict, counts: Counter) -> dict | None:
     return {"raw": {"call_ready": new}, "raw_before": {"call_ready": old}}
 
 
+def balances(ro, ids: list, docs: Path, root: Path, apply: bool, counts: Counter) -> Path | None:
+    """The county check's tax fields for the listed rows, and nothing else: no score is computed,
+    so a row the scoring pass leaves out (heir-estate parcels, owner decision 2026-12-24) keeps
+    its stored tier. Returns the undo file, in score_board_streaming's --restore shape."""
+    from foreclosure_scraper.models import Listing
+    from foreclosure_scraper.web_artifact import patch_rows_by_id
+    import score_board_streaming as sb
+    undo = root / "data" / "undo" / f"{NAME}_balances_{datetime.now(timezone.utc):%Y%m%dT%H%M%SZ}.jsonl"
+    for off in range(0, len(ids), 2000):
+        patches, lines = {}, []
+        for lid, key, rec in el.load_chunk(ro, ids[off:off + 2000]):
+            li = Listing.model_validate(rec)
+            ch = sb.restore_county_tax([li], counts).get(id(li))
+            if not ch:
+                counts["rows already agreeing or left alone"] += 1
+                continue
+            upd, was = ch
+            patches[lid] = {"_expect_key": key, "raw": upd}
+            lines.append(json.dumps({"id": lid, "key": key, "raw": was}, default=str))
+        counts["rows to write"] += len(patches)
+        if apply and patches:
+            undo.parent.mkdir(parents=True, exist_ok=True)
+            with open(undo, "a") as u:
+                u.writelines(x + "\n" for x in lines)
+            res = patch_rows_by_id(patches, {"notes": NAME + " balances"}, docs)
+            counts["rows written"] += res["applied"]
+            counts["rows stale (changed since read)"] += res["stale"]
+    return undo if undo.exists() else None
+
+
 def candidate_ids(ro) -> list[int]:
     q = "SELECT id FROM listings WHERE doc LIKE '%\"tax_lien\"%' AND doc LIKE '%\"verification\"%' ORDER BY id"
     return [i for (i,) in ro.execute(q)]
@@ -68,9 +120,15 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--restamp", action="store_true")
     ap.add_argument("--apply", action="store_true")
-    ap.add_argument("--ids", default=str(REPO / "data" / "named_parcel_ids.json"))
+    ap.add_argument("--balances", action="store_true",
+                    help="write the listed rows' county-checked tax fields, without scoring")
+    ap.add_argument("--county-total", action="store_true",
+                    help="list rows whose stored balance differs from a late-total county check")
+    ap.add_argument("--ids", default="")
     ap.add_argument("--undo", default="", help="an undo file to put back")
     a = ap.parse_args(argv)
+    a.ids = a.ids or str(REPO / "data" / ("county_total_ids.json" if a.county_total
+                                           else "named_parcel_ids.json"))
     db = board_db.db_path()
     if not db or not Path(db).exists():
         print("REFUSED: set BOARD_DB to the board database")
@@ -90,6 +148,12 @@ def main(argv=None) -> int:
         return 0
 
     counts: Counter = Counter()
+    if a.balances:
+        with lock:
+            done = balances(ro, json.loads(Path(a.ids).read_text()), docs, root, a.apply, counts)
+        print(json.dumps(dict(sorted(counts.items())), indent=1))
+        print(("undo file: %s" % done) if a.apply else "DRY RUN, nothing written")
+        return 0
     undo = root / "data" / "undo" / f"{NAME}_{datetime.now(timezone.utc):%Y%m%dT%H%M%SZ}.jsonl"
     found: list[int] = []
     with lock:
@@ -98,7 +162,7 @@ def main(argv=None) -> int:
             entries = []
             for lid, key, rec in el.load_chunk(ro, ids[off:off + 2000]):
                 if not a.restamp:
-                    why = newly_bound(rec)
+                    why = county_total_differs(rec) if a.county_total else newly_bound(rec)
                     if why:
                         found.append(lid)
                         counts[why] += 1
