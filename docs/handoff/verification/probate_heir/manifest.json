@@ -8,12 +8,12 @@
   "unconfirmed": 1553,
   "wall": 0
  },
- "generated_at": "2027-01-01T09:35:05Z",
+ "generated_at": "2027-01-01T10:07:54Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2027-01-01T09:35:05Z",
+  "at": "2027-01-01T10:07:54Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 1000,
@@ -21,19 +21,24 @@
   "recheck_only": false,
   "requests": {
    "errors": {
-    "portal-nc.tylertech.cloud": 4
+    "services.nconemap.gov": 3
+   },
+   "not_sent_host_resting": {
+    "services.nconemap.gov": 1171
    },
    "requests": {
-    "gis.buncombecounty.org": 3,
+    "gis.buncombecounty.org": 4,
     "gis.lincolncountync.gov": 17,
     "gis.rutherfordcountync.gov": 4,
-    "gisweb.hendersoncountync.gov": 3,
-    "laurenscountygis.org": 4,
-    "portal-nc.tylertech.cloud": 36
+    "gisweb.hendersoncountync.gov": 141,
+    "laurenscountygis.org": 7,
+    "meckgis.mecklenburgcountync.gov": 112,
+    "roster:guilfordcountysheriff.policetocitizen.com": 1,
+    "services.nconemap.gov": 30
    }
   },
   "result": {},
-  "seconds": 258,
+  "seconds": 1374,
   "selection": {
    "applies": 4033,
    "not_due_retry": 1299,

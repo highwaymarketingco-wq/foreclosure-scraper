@@ -8,12 +8,12 @@
   "unconfirmed": 1798,
   "wall": 0
  },
- "generated_at": "2027-01-01T09:34:56Z",
+ "generated_at": "2027-01-01T10:07:40Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2027-01-01T09:34:53Z",
+  "at": "2027-01-01T10:07:37Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
@@ -21,24 +21,44 @@
   "recheck_only": false,
   "requests": {
    "errors": {
-    "portal-nc.tylertech.cloud": 4
+    "services.nconemap.gov": 3
+   },
+   "not_sent_host_resting": {
+    "services.nconemap.gov": 1171
    },
    "requests": {
-    "gis.buncombecounty.org": 3,
+    "gis.buncombecounty.org": 4,
     "gis.lincolncountync.gov": 17,
     "gis.rutherfordcountync.gov": 4,
-    "gisweb.hendersoncountync.gov": 3,
-    "laurenscountygis.org": 4,
-    "portal-nc.tylertech.cloud": 36
+    "gisweb.hendersoncountync.gov": 141,
+    "laurenscountygis.org": 7,
+    "meckgis.mecklenburgcountync.gov": 112,
+    "roster:guilfordcountysheriff.policetocitizen.com": 1,
+    "services.nconemap.gov": 30
    }
   },
-  "result": {},
-  "seconds": 258,
+  "result": {
+   "checked": 27,
+   "confirmed": 27,
+   "deferred": 1,
+   "left_for_a_resting_host": 473,
+   "rechecked_after_deferral": 1
+  },
+  "seconds": 1374,
   "selection": {
-   "applies": 2073,
-   "not_due_retry": 24,
-   "not_due_ttl": 2049,
-   "resting_source": 55873
+   "applies": 57090,
+   "band_1": 676,
+   "band_2": 8118,
+   "band_3": 348,
+   "band_4": 11645,
+   "band_5": 1256,
+   "due_new": 8118,
+   "due_retry": 1056,
+   "due_retry_transient": 492,
+   "due_ttl": 12377,
+   "not_due_retry": 130,
+   "not_due_ttl": 34917,
+   "resting_host": 856
   },
   "source": null,
   "tier": null
@@ -49,59 +69,59 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 5977882,
+   "bytes": 5978200,
    "file": "000.json",
    "rows": 6151,
-   "sha256": "ee11a722762db7db57e53576ec3825e0d35d9ed0ee46b66710fb0e3210654632"
+   "sha256": "1ecf5cc619796a5dea2f4953b1dba21a28595e0a15f0b9d81a2476f97d69b464"
   },
   {
    "bucket": 1,
-   "bytes": 5918715,
+   "bytes": 5919033,
    "file": "001.json",
    "rows": 6077,
-   "sha256": "b62693296895a0c5ec2fb8d5671d4373fa06545431cbe2ee9344f79c4d9401fc"
+   "sha256": "c6c8713219e4a5d2a6b3524a85246792bc4e0a9ae97ada29b7a1dd697676adaf"
   },
   {
    "bucket": 2,
-   "bytes": 5974949,
+   "bytes": 5975161,
    "file": "002.json",
    "rows": 6156,
-   "sha256": "734e7ebead585eea1a85759640090c06239a0883c530d1d5af8d8cffb20669e1"
+   "sha256": "359db3a6ec7cf5b73b85bdd8ea0568c0d54cb930ff9f3435da65f36484c90299"
   },
   {
    "bucket": 3,
-   "bytes": 5882585,
+   "bytes": 5882841,
    "file": "003.json",
    "rows": 6052,
-   "sha256": "f535751a4e45f68e59661ba2a4297c0820d83b52c5c5c84e0062ec8092a70e2d"
+   "sha256": "061a46ae083e9c68adc6e2b49b3bcf97430c796282d5a7e9f1919a648edb3f66"
   },
   {
    "bucket": 4,
-   "bytes": 6088122,
+   "bytes": 6088546,
    "file": "004.json",
    "rows": 6268,
-   "sha256": "45da42641fcfd1de78b5a25e7501a52652c327ff1e1a4d5359ec4707886483ad"
+   "sha256": "d614a9378bfa6a604cffd4ca230a3e98094d5d1ff1aaa91c65b2ea19df56743a"
   },
   {
    "bucket": 5,
-   "bytes": 5959105,
+   "bytes": 5959635,
    "file": "005.json",
    "rows": 6122,
-   "sha256": "34ea60baf171c83f3ffa5cde6a0d2aa89fa1888382c834b55e44fedeebc619aa"
+   "sha256": "1752d65ff7d222f9ef55a7395ba96a99cbefab095f9f5c2bdc6f23037354e9c4"
   },
   {
    "bucket": 6,
-   "bytes": 5919029,
+   "bytes": 5919771,
    "file": "006.json",
    "rows": 6092,
-   "sha256": "8d98d022c60058a61f1247d8f9aa3ec14c420a92dc30ab665f21f9d6c117c1db"
+   "sha256": "9485f47de06bfd9b6d2d7ad5e80b08315531f5213740bdfb0be2696b126c0099"
   },
   {
    "bucket": 7,
-   "bytes": 5916140,
+   "bytes": 5916246,
    "file": "007.json",
    "rows": 6095,
-   "sha256": "7a1a0f30d41fb12835c8d7f73ed5d60cb28269cce1b75c4ecab75036b3e1305d"
+   "sha256": "61f00734458b7d61f62386ff104a8ed6b0aad4d8281ec4f3d70bf9814ae30434"
   }
  ],
  "signal": "heir_roll",
