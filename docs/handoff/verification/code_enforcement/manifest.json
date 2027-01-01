@@ -1,19 +1,19 @@
 {
  "buckets": 4,
  "counts": {
-  "confirmed": 6360,
+  "confirmed": 6367,
   "refuted": 6685,
-  "rows": 18739,
-  "stale": 5627,
+  "rows": 18769,
+  "stale": 5650,
   "unconfirmed": 67,
   "wall": 0
  },
- "generated_at": "2027-01-01T10:31:11Z",
+ "generated_at": "2027-01-01T10:40:50Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2027-01-01T10:31:10Z",
+  "at": "2027-01-01T10:40:48Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 2000,
@@ -26,13 +26,11 @@
     "gis.lincolncountync.gov": 17,
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
-    "laurenscountygis.org": 9,
-    "portal-nc.tylertech.cloud": 28,
-    "roster:mecksheriffweb.mecklenburgcountync.gov": 1
+    "laurenscountygis.org": 4
    }
   },
   "result": {},
-  "seconds": 103,
+  "seconds": 85,
   "selection": {
    "applies": 12250,
    "not_due_retry": 2066,
@@ -41,37 +39,37 @@
   "source": null,
   "tier": null
  },
- "rows": 18739,
+ "rows": 18769,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 5302003,
+   "bytes": 5311044,
    "file": "000.json",
-   "rows": 4578,
-   "sha256": "9457280e9cbaa5599c9fb2f345628af3bf90c05db9aaab668537f0e6fb93a0bd"
+   "rows": 4586,
+   "sha256": "93920d3a9d282045eb1cc8c760b298d381243e467a590effe4cee4bc48a179bd"
   },
   {
    "bucket": 1,
-   "bytes": 5450613,
+   "bytes": 5463594,
    "file": "001.json",
-   "rows": 4717,
-   "sha256": "856e0a9b0520f3dbcc79a155bc899d9fc32e3aaad80c9c710cb5da50d2ba4483"
+   "rows": 4729,
+   "sha256": "f5149e99d1fb31a1cc5d486c52fbfce19d9214eebb306e7acfc3c634991e0010"
   },
   {
    "bucket": 2,
-   "bytes": 5370937,
+   "bytes": 5378478,
    "file": "002.json",
-   "rows": 4652,
-   "sha256": "58985088330ca5fd8d77ae1b1330b3bf19191fd2b401c4ca99048143528dae3b"
+   "rows": 4659,
+   "sha256": "82f6cc40a7a238c112c04a4f40978ead5cb4be4e090301faca7021dbf2ac21da"
   },
   {
    "bucket": 3,
-   "bytes": 5613424,
+   "bytes": 5618003,
    "file": "003.json",
-   "rows": 4792,
-   "sha256": "8417fd3ac60239eaa5e69ccddfc1419a2534d72aa46510972b519a053996b5be"
+   "rows": 4795,
+   "sha256": "c65063ede5d5cb9881d5615a87cd18db4a63349fb2a05f078e4015fee654a17e"
   }
  ],
  "signal": "code_enforcement",
