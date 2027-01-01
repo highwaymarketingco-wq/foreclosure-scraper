@@ -271,7 +271,8 @@ def parties_block(rec: dict, today: date | None = None) -> dict | None:
         return None
     plaintiff = split_names(rec.get("plaintiff"), "plaintiff")
     defendant = split_names(rec.get("defendant"), "defendant")
-    suit = bool(plaintiff) or bool(SUIT_SOURCE.search(source))
+    # An estate notice is not a suit: its "defendant" is the person who died.
+    suit = (bool(plaintiff) or bool(SUIT_SOURCE.search(source))) and "ecourts_estates" not in source
     if not defendant and not plaintiff:
         return None
     if not suit and len(defendant) < 2:

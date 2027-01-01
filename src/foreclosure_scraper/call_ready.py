@@ -637,6 +637,10 @@ def phone_fact(row: Any) -> dict:
         # enrichment_county_phone (2026-12-23): joined on the parcel id, but the county record
         # names neither the row's owner nor its address. Not tied, not dialable.
         out.update(link="unlinked", verdict="parcel_join_unconfirmed")
+    elif str(op.get("matched_on") or "") == "mailing":
+        # name + the owner's mailing address says who, not that the phone belongs to the
+        # property: confirm who answers (2027-01-01 review)
+        out["link"] = "name_match_only"
     elif verdict == "own_source" or match in _PARCEL_MATCHES:
         out["link"] = "tied"
     elif verdict == "bound" and p is not None and parcel_relation(row, p) == "same":
