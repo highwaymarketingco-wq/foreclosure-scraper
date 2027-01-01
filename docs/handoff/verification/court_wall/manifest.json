@@ -3,17 +3,17 @@
  "counts": {
   "confirmed": 0,
   "refuted": 0,
-  "rows": 17392,
+  "rows": 17394,
   "stale": 0,
   "unconfirmed": 0,
-  "wall": 17392
+  "wall": 17394
  },
- "generated_at": "2027-01-01T11:32:41Z",
+ "generated_at": "2027-01-01T11:44:56Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2027-01-01T11:32:40Z",
+  "at": "2027-01-01T11:44:55Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
@@ -22,42 +22,46 @@
   "requests": {
    "errors": {},
    "requests": {
-    "devsvcs.gastonianc.gov": 38,
+    "devsvcs.gastonianc.gov": 133,
     "gis.buncombecounty.org": 4,
     "gis.lincolncountync.gov": 17,
     "gis.rutherfordcountync.gov": 4,
-    "gisweb.hendersoncountync.gov": 3,
+    "gisweb.hendersoncountync.gov": 4,
     "laurenscountygis.org": 4,
-    "portal-nc.tylertech.cloud": 33,
-    "roster:p2c.lincolnsheriff.org": 1
+    "services1.arcgis.com": 1
    }
   },
-  "result": {},
-  "seconds": 143,
+  "result": {
+   "checked": 2,
+   "wall": 2
+  },
+  "seconds": 329,
   "selection": {
-   "applies": 10923,
+   "applies": 10925,
+   "band_2": 2,
+   "due_new": 2,
    "not_due_ttl": 10923
   },
   "source": null,
   "tier": null
  },
- "rows": 17392,
+ "rows": 17394,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 6468944,
+   "bytes": 6469691,
    "file": "000.json",
-   "rows": 8573,
-   "sha256": "391e6aa023eb4d0619a274811a0ff23477b339ae5ce3fd908ec7ba31baf5404d"
+   "rows": 8574,
+   "sha256": "2ec7998d331c36b8021330b239dc4ab723fcd3a80e7b142010d4579c18908053"
   },
   {
    "bucket": 1,
-   "bytes": 6650578,
+   "bytes": 6651319,
    "file": "001.json",
-   "rows": 8819,
-   "sha256": "b2bdeb5fb9d448b48d6370fbb070eedf1bcd4fa5ab316c97a149a94324a62fac"
+   "rows": 8820,
+   "sha256": "dd8c673ff11172a0da9524b8ee158177de3491a278b8bd842824f3788e8ae524"
   }
  ],
  "signal": "court_wall",
