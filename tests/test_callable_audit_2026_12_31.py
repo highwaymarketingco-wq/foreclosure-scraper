@@ -86,10 +86,12 @@ def test_recorded_answers_reach_the_ledger_and_can_be_undone(tmp_path):
     assert got["latest"]["verdict"] == "confirmed"
 
 
-def _listed(**rows):
-    """one_per_account over {key: row}, every row call-ready (tier A)."""
-    kept = {k: ((C.TIER_ORDER["A"], 0), k) for k in rows}
-    return set(C.one_per_account(kept, {k: C.account_entry(r) for k, r in rows.items()}))
+def _listed(warned=None, **rows):
+    """one_per_account over {key: row}; a row's call-ready block says tier A unless given."""
+    blk = {k: r["raw"].get("blk") or {"lane": "A", "tier": "A"} for k, r in rows.items()}
+    kept = {k: ((C.TIER_ORDER[blk[k]["tier"]], 0), k) for k in rows}
+    entries = {k: C.account_entry(r, blk[k]) for k, r in rows.items()}
+    return set(C.one_per_account(kept, entries, warned))
 
 
 def test_the_call_list_has_one_row_per_tax_account():
@@ -105,3 +107,15 @@ def test_a_live_row_is_listed_before_one_presumed_withdrawn():
     stale = _row(pulled_sale={"misses": 3})
     assert _listed(stale=stale, live=_row(parcel=None, street=None)) == {"live"}
     assert _listed(stale=stale) == {"stale"}      # alone, it is still listed
+
+
+def test_a_mail_only_row_never_replaces_a_callable_one():
+    mail = _row(blk={"lane": "A", "tier": "C"})
+    mail["raw"]["verification"][0]["evidence"]["address_relation"] = "match"
+    assert _listed(mail=mail, call=_row(parcel=None)) == {"call"}
+
+
+def test_a_dropped_rows_death_warning_stays_on_the_account():
+    unsure = _row(blk={"lane": "B", "tier": "D", "unmet": ["owner_maybe_deceased"]})
+    warned: set = set()
+    assert _listed(warned, unsure=unsure, call=_row()) == {"call"} and warned == {"call"}
