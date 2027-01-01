@@ -2196,7 +2196,7 @@ RAW_KEEP = {
     "property_kind_evidence": "*",
     # Holds the call gate reads (call_ready.py). Kept so a full board rewrite cannot drop them
     # and put the row back on the call list; publish_internal strips both from public files.
-    "duplicate_of": "*",
+    "call_duplicate_of": "*",
     "tax_bill_other_owner": "*",
     "gis": ("owner", "mailing", "last_sale", "stories",    # stories: parcel_cache_join, 2026-10-07
             # 2026-10-09 audit (drops_lineage): county facts the gis block carried and the publish

@@ -2,7 +2,7 @@
 """Take rows off the call list that the 2026-12-31 audit of the callable set showed should not be
 on it. No network. Dry run by default; --apply writes, with an undo file.
 
-  duplicate   a second row for one county tax account with the same owner: raw.duplicate_of
+  duplicate   a second row for one county tax account with the same owner: raw.call_duplicate_of
   number      a voter-file phone listed by 5+ surnames: owner_phone.do_not_dial
   ledger      the verification ledger holds a newer tax answer than the row: raw.verification
   other name  ids in --other-owner, read live: the tax bills name nobody the owner shares a
@@ -34,7 +34,7 @@ from foreclosure_scraper.verification.apply import apply_verification  # noqa: E
 
 TODAY = date.today()
 CONTACT = ("A", "B", "C")          # the tiers a person calls or writes to
-WRITTEN = ("duplicate_of", "owner_phone", "verification", "tax_bill_other_owner", "call_ready")
+WRITTEN = ("call_duplicate_of", "owner_phone", "verification", "tax_bill_other_owner", "call_ready")
 
 
 def rows(con):
@@ -132,8 +132,8 @@ def plan_rows(recs: dict, dupes: dict, shared: set, ledger: dict, today: date,
         raw = _raw(rec)
         new: dict = {}
         why: list = []
-        if i in dupes and not raw.get("duplicate_of"):
-            new["duplicate_of"] = {"id": dupes[i], "reason": "same county tax account and owner"}
+        if i in dupes and not raw.get("call_duplicate_of"):
+            new["call_duplicate_of"] = {"id": dupes[i], "reason": "same county tax account and owner"}
             why.append("duplicate")
         if i in shared:
             new["owner_phone"] = {**raw["owner_phone"], "do_not_dial": True,

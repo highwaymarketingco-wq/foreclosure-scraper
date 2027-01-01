@@ -46,7 +46,7 @@ def test_a_second_row_of_one_account_is_held_and_the_placed_one_kept():
     bare, placed = _row(parcel=None, street=None), _row()
     assert A.duplicates([(9, bare), (3, placed)]) == {9: 3}
     assert A.duplicates([(9, _row(owner="OTHER, LEE", parcel=None)), (3, placed)]) == {}
-    got = call_ready(_row(duplicate_of={"id": 3}), TODAY)
+    got = call_ready(_row(call_duplicate_of={"id": 3}), TODAY)
     assert got["tier"] == "D" and "duplicate_row" in got["unmet"]
 
 
@@ -70,7 +70,7 @@ def test_a_number_many_surnames_list_is_blocked(tmp_path):
 
 
 def test_the_holds_survive_a_full_rewrite_and_are_not_published():
-    raw = {"duplicate_of": {"id": 3}, "tax_bill_other_owner": {"row_owner": "SAMPLE, PAT"}}
+    raw = {"call_duplicate_of": {"id": 3}, "tax_bill_other_owner": {"row_owner": "SAMPLE, PAT"}}
     assert _slim_raw(raw) == raw
     assert set(raw) <= INTERNAL_BLOCKS
 

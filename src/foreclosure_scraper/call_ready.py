@@ -1235,8 +1235,9 @@ def _call_ready(row: Any, today: date) -> dict:
         unmet.append("owner_sold")
         tier = "D"
     # a second row for one county tax account: the other row is the one to work
-    # (scripts/apply_callable_audit.py stamps it)
-    if raw.get("duplicate_of"):
+    # (scripts/apply_callable_audit.py stamps it). Its own key: the scorer zeroes a duplicate_of
+    # row, which took 13 properties off WARM altogether
+    if raw.get("call_duplicate_of"):
         unmet.append("duplicate_row")
         tier = "D"
     if raw.get("owner_name_unverified"):
