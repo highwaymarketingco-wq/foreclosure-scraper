@@ -8,12 +8,12 @@
   "unconfirmed": 132,
   "wall": 0
  },
- "generated_at": "2027-01-01T00:04:52Z",
+ "generated_at": "2027-01-01T00:17:07Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2027-01-01T00:04:52Z",
+  "at": "2027-01-01T00:17:07Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
@@ -22,40 +22,27 @@
   "requests": {
    "errors": {},
    "requests": {
-    "devsvcs.gastonianc.gov": 41,
     "gis.buncombecounty.org": 4,
     "gis.lincolncountync.gov": 6,
-    "gis.rutherfordcountync.gov": 4,
+    "gis.rutherfordcountync.gov": 13,
     "gisweb.hendersoncountync.gov": 3,
     "laurenscountygis.org": 4,
-    "portal-nc.tylertech.cloud": 33,
-    "roster:brunswick-so-nc.zuercherportal.com": 1,
-    "roster:cc.southernsoftware.com": 2,
-    "roster:p2c.iredellcountync.gov": 1,
     "services1.arcgis.com": 2,
-    "williamsburgsc.wthgis.com": 15
+    "services3.arcgis.com": 3
    }
   },
   "result": {
-   "checked": 75,
-   "confirmed": 69,
-   "deferred": 1,
-   "rechecked_after_deferral": 1,
-   "stale": 2,
+   "checked": 4,
    "unconfirmed": 4
   },
-  "seconds": 310,
+  "seconds": 106,
   "selection": {
    "applies": 745,
-   "band_1": 48,
    "band_2": 5,
-   "band_4": 21,
-   "band_5": 2,
    "due_new": 5,
-   "due_ttl": 71,
    "not_due_retry": 243,
    "not_due_retry_transient": 1,
-   "not_due_ttl": 425,
+   "not_due_ttl": 496,
    "same_property_queued": 1
   },
   "source": null,
@@ -70,7 +57,7 @@
    "bytes": 1048412,
    "file": "000.json",
    "rows": 752,
-   "sha256": "5ea0f9162a60e2e1cdda384395ad675aed28f2d218bae649cf194b05a22df553"
+   "sha256": "0e7a1ac002e5c8848b994e9c9394f999da936c15797848d6e7c764ce02d775ee"
   }
  ],
  "signal": "foreclosure_sale_list",

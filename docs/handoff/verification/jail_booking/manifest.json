@@ -8,12 +8,12 @@
   "unconfirmed": 440,
   "wall": 0
  },
- "generated_at": "2027-01-01T00:04:59Z",
+ "generated_at": "2027-01-01T00:17:13Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2027-01-01T00:04:59Z",
+  "at": "2027-01-01T00:17:13Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
@@ -22,32 +22,21 @@
   "requests": {
    "errors": {},
    "requests": {
-    "devsvcs.gastonianc.gov": 41,
     "gis.buncombecounty.org": 4,
     "gis.lincolncountync.gov": 6,
-    "gis.rutherfordcountync.gov": 4,
+    "gis.rutherfordcountync.gov": 13,
     "gisweb.hendersoncountync.gov": 3,
     "laurenscountygis.org": 4,
-    "portal-nc.tylertech.cloud": 33,
-    "roster:brunswick-so-nc.zuercherportal.com": 1,
-    "roster:cc.southernsoftware.com": 2,
-    "roster:p2c.iredellcountync.gov": 1,
     "services1.arcgis.com": 2,
-    "williamsburgsc.wthgis.com": 15
+    "services3.arcgis.com": 3
    }
   },
-  "result": {
-   "checked": 10,
-   "confirmed": 10
-  },
-  "seconds": 310,
+  "result": {},
+  "seconds": 106,
   "selection": {
    "applies": 639,
-   "band_4": 12,
-   "due_ttl": 12,
    "not_due_retry": 349,
-   "not_due_ttl": 278,
-   "same_property_queued": 2
+   "not_due_ttl": 290
   },
   "source": null,
   "tier": null

@@ -8,12 +8,12 @@
   "unconfirmed": 1360,
   "wall": 0
  },
- "generated_at": "2027-01-01T00:04:51Z",
+ "generated_at": "2027-01-01T00:17:05Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2027-01-01T00:04:38Z",
+  "at": "2027-01-01T00:16:54Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 2000,
@@ -22,30 +22,25 @@
   "requests": {
    "errors": {},
    "requests": {
-    "devsvcs.gastonianc.gov": 41,
     "gis.buncombecounty.org": 4,
     "gis.lincolncountync.gov": 6,
-    "gis.rutherfordcountync.gov": 4,
+    "gis.rutherfordcountync.gov": 13,
     "gisweb.hendersoncountync.gov": 3,
     "laurenscountygis.org": 4,
-    "portal-nc.tylertech.cloud": 33,
-    "roster:brunswick-so-nc.zuercherportal.com": 1,
-    "roster:cc.southernsoftware.com": 2,
-    "roster:p2c.iredellcountync.gov": 1,
     "services1.arcgis.com": 2,
-    "williamsburgsc.wthgis.com": 15
+    "services3.arcgis.com": 3
    }
   },
   "result": {
-   "checked": 3,
-   "unconfirmed": 3
+   "checked": 2,
+   "unconfirmed": 2
   },
-  "seconds": 310,
+  "seconds": 106,
   "selection": {
    "applies": 142919,
-   "band_5": 3,
-   "due_retry": 3,
-   "not_due_retry": 1365,
+   "band_5": 2,
+   "due_retry": 2,
+   "not_due_retry": 1366,
    "not_due_ttl": 141551
   },
   "source": null,
@@ -155,17 +150,17 @@
   },
   {
    "bucket": 14,
-   "bytes": 4326018,
+   "bytes": 4326146,
    "file": "014.json",
    "rows": 4505,
-   "sha256": "0d646a185bcd98d366bc8d38859b4ea89e8513a7a3848330d723ed50f276d46b"
+   "sha256": "7e0bdd0c5f2a4ad2c9a33a1cc2aabceb4fb49440f991836e4ba4fedd7e947add"
   },
   {
    "bucket": 15,
-   "bytes": 4371081,
+   "bytes": 4371209,
    "file": "015.json",
    "rows": 4544,
-   "sha256": "3d1cce2df8aa644ff9680c5f8c134f9e55cb56fdef4360f8be81f005108f2fec"
+   "sha256": "3b45e4d004e317e7879321091c129692aa6cc5a76e9f99f9d4f27349e61bdea7"
   },
   {
    "bucket": 16,
