@@ -126,7 +126,7 @@ def main(argv=None) -> int:
         return 2
     root = Path(db).resolve().parent
     docs = root / "docs"
-    if not board_db.routes(docs):
+    if a.apply and not board_db.routes(docs):      # routes() opens read-write; a dry run must not
         print(f"REFUSED: {db} is not the database of {docs}")
         return 2
     pc.CACHE_DIR = root / "data" / "parcel_cache"
