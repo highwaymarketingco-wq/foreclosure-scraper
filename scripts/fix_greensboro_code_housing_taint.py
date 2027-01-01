@@ -151,7 +151,7 @@ def main() -> int:
               f"destroy real data. Needs a human look, not this script.")
         return 1
 
-    with board_lock(REPO, owner="fix_greensboro_code_housing_taint", wait=1800, poll=10):
+    with board_lock(REPO, owner="fix_greensboro_code_housing_taint", wait=1800, poll=10, exclusive=True):
         stats = patch_existing_rows(patches, {"fix_greensboro_code_housing_taint": len(patches)})
     print(f"\npatch_existing_rows: {stats}")
     return 0

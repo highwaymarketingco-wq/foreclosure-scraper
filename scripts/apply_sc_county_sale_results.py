@@ -231,7 +231,7 @@ def plan(conn, records: dict, today: date):
 
 def write(patches: dict, undo: list | None) -> None:
     from foreclosure_scraper.web_artifact import board_lock, patch_rows_by_id
-    with board_lock(REPO, owner="apply_sc_county_sale_results", wait=3600, poll=10):
+    with board_lock(REPO, owner="apply_sc_county_sale_results", wait=3600, poll=10, exclusive=True):
         if undo is not None:
             stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
             out = REPO / "data" / "undo" / f"sc_county_sale_{stamp}.jsonl"

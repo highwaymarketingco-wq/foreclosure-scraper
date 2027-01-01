@@ -63,7 +63,7 @@ def main() -> int:
     # Mac/VM divergence), so the real guard is append_new_rows()'s own existing-key check, not
     # a promise carried over from the export side.
     print(f"applying {len(all_new)} listing(s) ({by_source}) under board_lock()...")
-    with board_lock(REPO, owner="apply_exported_listings", wait=900, poll=10):
+    with board_lock(REPO, owner="apply_exported_listings", wait=900, poll=10, exclusive=True):
         stats = append_new_rows(all_new, by_source, docs_dir=docs_dir)
     print(f"append_new_rows: {stats}")
     return 0

@@ -104,7 +104,7 @@ def main() -> int:
     listings_path = docs / "listings.json"
 
     lock = contextlib.nullcontext() if args.dry_run else wa.board_lock(
-        REPO, owner="fix_amount_owed_collision_targets")
+        REPO, owner="fix_amount_owed_collision_targets", exclusive=True)
 
     with lock:
         if not args.dry_run:

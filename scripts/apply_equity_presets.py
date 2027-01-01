@@ -163,7 +163,7 @@ def _write(patches: dict, note: str) -> None:
 def undo(con, path) -> None:
     from foreclosure_scraper.web_artifact import board_lock
     entries = {}
-    with board_lock(str(ROOT), owner="equity_presets_undo", wait=2400, poll=10):
+    with board_lock(str(ROOT), owner="equity_presets_undo", wait=2400, poll=10, exclusive=True):
         def flush():
             patches = {}
             for lid, e in entries.items():
@@ -233,7 +233,7 @@ def main() -> int:
         from foreclosure_scraper.web_artifact import board_lock
         (ROOT / "data" / "undo").mkdir(parents=True, exist_ok=True)
         path = ROOT / "data" / "undo" / f"equity_presets_{datetime.now():%Y%m%dT%H%M%S}.jsonl"
-        with board_lock(str(ROOT), owner="equity_presets", wait=2400, poll=10):
+        with board_lock(str(ROOT), owner="equity_presets", wait=2400, poll=10, exclusive=True):
             counts, n = run(con, path)
     else:
         counts, n = run(con)

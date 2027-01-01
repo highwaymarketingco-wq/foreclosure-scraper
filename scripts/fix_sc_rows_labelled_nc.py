@@ -97,7 +97,7 @@ def main(argv=None) -> int:
         path = UNDO_DIR / f"fix_sc_rows_labelled_nc_{time.strftime('%Y%m%dT%H%M%S')}.jsonl"
         path.write_text("".join(json.dumps(u) + "\n" for u in undo_rows))
         print(f"undo file: {path}")
-    with board_lock(REPO, owner="fix_sc_rows", wait=1800, poll=10):
+    with board_lock(REPO, owner="fix_sc_rows", wait=1800, poll=10, exclusive=True):
         res = rekey_rows_by_id(changes, {MARK: f"{len(changes)} ids"}, docs_dir=REPO / "docs")
     print({k: res[k] for k in ("changes", "applied", "stale", "not_found", "unchanged", "collisions")})
     return 0

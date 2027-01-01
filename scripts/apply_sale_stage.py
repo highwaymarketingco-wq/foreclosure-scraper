@@ -73,7 +73,7 @@ def _write(patches, note):
 
 def apply(plan, undo_path):
     from foreclosure_scraper.web_artifact import board_lock
-    with board_lock(str(ROOT), owner="sale_stage", wait=2400, poll=10), open(undo_path, "x") as u:
+    with board_lock(str(ROOT), owner="sale_stage", wait=2400, poll=10, exclusive=True), open(undo_path, "x") as u:
         for lid, p in plan.items():
             u.write(json.dumps({"id": lid, "key": p["key"], "old": p["old"]}) + "\n")
         u.flush()
@@ -84,7 +84,7 @@ def apply(plan, undo_path):
 
 def undo(path):
     from foreclosure_scraper.web_artifact import board_lock
-    with board_lock(str(ROOT), owner="sale_stage_undo", wait=2400, poll=10):
+    with board_lock(str(ROOT), owner="sale_stage_undo", wait=2400, poll=10, exclusive=True):
         con, patches = ro(), {}
         for line in open(path):
             e = json.loads(line)

@@ -120,7 +120,7 @@ def ready(patch: dict) -> dict:
 
 def write(patches: dict) -> int:
     patches = {lid: ready(p) for lid, p in patches.items()}
-    with board_lock(REPO, owner="fix_vacant_and_deed_dates", wait=1800, poll=10):
+    with board_lock(REPO, owner="fix_vacant_and_deed_dates", wait=1800, poll=10, exclusive=True):
         res = patch_rows_by_id(patches, {"fix_vacant_and_deed_dates": f"{len(patches)} ids"}, docs_dir=REPO / "docs")
     return int(res.get("applied") or 0)
 

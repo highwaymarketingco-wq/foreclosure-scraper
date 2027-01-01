@@ -82,7 +82,7 @@ def write(patches: dict) -> int:
     done, items = 0, list(patches.items())
     for i in range(0, len(items), 5000):
         chunk = dict(items[i:i + 5000])
-        with board_lock(REPO, owner="fix_false_out_of_state", wait=1800, poll=10):
+        with board_lock(REPO, owner="fix_false_out_of_state", wait=1800, poll=10, exclusive=True):
             res = patch_rows_by_id(chunk, {"fix_false_out_of_state": f"{len(chunk)} ids"}, docs_dir=REPO / "docs")
         done += int(res.get("applied") or 0)
     return done

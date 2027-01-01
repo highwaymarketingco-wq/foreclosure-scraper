@@ -49,7 +49,7 @@ def change(li: Listing) -> tuple[dict, dict]:
 
 
 def write(patches: dict) -> int:
-    with board_lock(REPO, owner="fix_unbacked_ecourts_tax", wait=1800, poll=10):
+    with board_lock(REPO, owner="fix_unbacked_ecourts_tax", wait=1800, poll=10, exclusive=True):
         res = patch_rows_by_id(patches, {"fix_unbacked_ecourts_tax": f"{len(patches)} ids"}, docs_dir=REPO / "docs")
     return int(res.get("applied") or 0)
 

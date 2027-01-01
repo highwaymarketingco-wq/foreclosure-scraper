@@ -109,7 +109,7 @@ def main() -> int:
         print("nothing to annotate (every hit already carries its final verdict).")
         return 0
 
-    with board_lock(REPO, owner="annotate_divorce_match", wait=3600, poll=10):
+    with board_lock(REPO, owner="annotate_divorce_match", wait=3600, poll=10, exclusive=True):
         result = patch_existing_rows(
             patches, {"annotate_divorce_match": dict(c)}, docs_dir=docs)
     print(f"annotated {result.get('applied', 0):,} divorce hits {dict(c)}")

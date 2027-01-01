@@ -50,7 +50,7 @@ def main() -> int:
     # docs/logs/.board.lock - a phantom lock that excludes nothing, so this
     # writer runs concurrently with the 4h-holding vision pass and its work is
     # silently reverted when that pass flushes its stale in-memory board.
-    with board_lock(REPO):
+    with board_lock(REPO, exclusive=True):
         board = load_board(DOCS)
         st = collections.Counter()
         recovered = collections.Counter()

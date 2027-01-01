@@ -477,6 +477,29 @@ DEED_OUT_FLOOR = "2026-01-01"           # an older deed under a current list is 
 MIN_DEED_PRICE = 100                    # at or under this: a family, trust or own-company deed
 RECORD_BASES = ("county parcel record names a different owner with a later deed date",
                 "county sales record: the owner is the seller")
+#: owner's rule 2026-12-31: a sold property is not a lead. The scorer acts only on "strong" proof.
+MIN_SOLD_PRICE = 1000                   # under this the deed may be a family or own-company one
+REGISTER_BASIS = "register of deeds: conveyance confirmed for this parcel"
+
+
+def _sale_proof(price: Any, raw: dict, when: str) -> dict:
+    """{"proof": "strong"} or {"proof": "review", "review": why} for a held county record."""
+    n = _num(price) or 0
+    if n < MIN_SOLD_PRICE:
+        return {"proof": "review", "review": f"price under ${MIN_SOLD_PRICE:,}"}
+    earlier = {_num(t.get("price")) for t in _d(raw.get("deed_chain")).get("transfers") or []
+               if isinstance(t, dict) and str(t.get("date") or "")[:10] < when[:len(str(t.get("date") or ""))]}
+    if n in earlier:
+        return {"proof": "review", "review": "same price as an earlier sale: may be a re-recording"}
+    return {"proof": "strong"}
+
+
+def deed_out_sold(block: Any) -> bool:
+    """The block proves a sale well enough to take the property off the lead list."""
+    b = _d(block)
+    return b.get("status") == "yes" and (b.get("basis") == REGISTER_BASIS or b.get("proof") == "strong")
+
+
 #: lists that publish the county's own parcel id (a geocoded or typed-in id proves nothing)
 _PARCEL_LISTS = ("tax", "homestead", "vacant", "qpaybill", "delinquent")   # not tax-sale overage
 _NOT_A_PARTY = frozenset("TRUST TRUSTEE TRUSTEES REVOCABLE IRREVOCABLE LIVING FAMILY PROPERTIES "
@@ -591,7 +614,8 @@ def county_record_deed_out(rec: dict, hit: dict | None, tier: str | None, *, tod
     if a and b and a != b:
         return None
     return {"status": "yes", "checked_on": as_of or today.isoformat(), "instrument": {"date": when},
-            "tie": "parcel_id", "basis": RECORD_BASES[0]}
+            "tie": "parcel_id", "basis": RECORD_BASES[0],
+            **_sale_proof(hit.get("sale_price"), raw, when)}
 
 
 def sales_record_deed_out(rec: dict, sales: Any, *, today: date) -> dict | None:
@@ -612,7 +636,7 @@ def sales_record_deed_out(rec: dict, sales: Any, *, today: date) -> dict | None:
         inst = {"date": when, **{k: s[f] for k, f in (("book", "deed_book"), ("page", "deed_page"))
                                  if s.get(f)}}
         return {"status": "yes", "checked_on": today.isoformat(), "instrument": inst,
-                "tie": "parcel_id", "basis": RECORD_BASES[1]}
+                "tie": "parcel_id", "basis": RECORD_BASES[1], **_sale_proof(s.get("price"), raw, when)}
     return None
 
 
@@ -642,7 +666,7 @@ def deed_out(rec: dict, *, county: tuple | None = None, sales: Any = (),
     if confirmed:
         return {**out, "status": "yes", "searched_on": searched,
                 "instrument": _instrument(confirmed), "tie": confirmed["tie"],
-                "basis": "register of deeds: conveyance confirmed for this parcel"}
+                "basis": REGISTER_BASIS}
     if held and not (rc.get("status") == "ok" and not rc.get("conveyed_out_since")
                      and held["instrument"]["date"] <= searched):
         return {**out, **held}   # a register "none found" made after that date outranks it

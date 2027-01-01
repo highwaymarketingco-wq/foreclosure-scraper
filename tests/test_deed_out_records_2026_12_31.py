@@ -75,3 +75,13 @@ def test_a_run_without_the_county_record_keeps_the_held_yes():
     missed = L.row_patch(row(raw={"deed_out": held, "lead_tier": "HOT"}), bands={}, cutoffs={},
                          today=TODAY, county=(None, None))
     assert "deed_out" not in missed
+
+
+def test_how_strong_the_proof_is():
+    assert county()["proof"] == "strong"
+    assert county(hit={**HIT, "sale_price": 600})["proof"] == "review"
+    rerecorded = {"deed_chain": {"transfers": [{"date": "2022-07-27", "price": 150000}]}}
+    assert county(raw=rerecorded)["proof"] == "review"
+    assert L.deed_out_sold(county()) and not L.deed_out_sold(county(hit={**HIT, "sale_price": 600}))
+    assert L.deed_out_sold({"status": "yes", "basis": L.REGISTER_BASIS})
+    assert not L.deed_out_sold({"status": "yes", "basis": L.RECORD_BASES[0]})   # not rated yet

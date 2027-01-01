@@ -315,7 +315,7 @@ def _write(patches, note):
 
 def apply(plan, undo_path):
     from foreclosure_scraper.web_artifact import board_lock
-    with board_lock(str(ROOT), owner="kind_quality", wait=2400, poll=10), open(undo_path, "x") as u:
+    with board_lock(str(ROOT), owner="kind_quality", wait=2400, poll=10, exclusive=True), open(undo_path, "x") as u:
         con = ro()
         patches = {}
         for lid, p in plan.items():
@@ -335,7 +335,7 @@ def apply(plan, undo_path):
 
 def undo(path):
     from foreclosure_scraper.web_artifact import board_lock
-    with board_lock(str(ROOT), owner="kind_quality_undo", wait=2400, poll=10):
+    with board_lock(str(ROOT), owner="kind_quality_undo", wait=2400, poll=10, exclusive=True):
         con = ro()
         patches, skipped = {}, 0
         for line in open(path):

@@ -364,7 +364,7 @@ def write(patches: dict) -> int:
     done, items = 0, list(patches.items())
     for i in range(0, len(items), 2000):
         chunk = dict(items[i:i + 2000])
-        with board_lock(REPO, owner="fix_rutherford_and_hot_rows", wait=1800, poll=10):
+        with board_lock(REPO, owner="fix_rutherford_and_hot_rows", wait=1800, poll=10, exclusive=True):
             res = patch_rows_by_id(chunk, {"fix_rutherford_and_hot_rows": f"{len(chunk)} ids"}, docs_dir=REPO / "docs")
         done += int(res.get("applied") or 0)
     return done

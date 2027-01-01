@@ -85,7 +85,7 @@ def main(argv=None) -> int:
         entries = [json.loads(line) for line in open(a.undo)]
         print(f"{len(entries):,} rows in the undo file")
         if a.apply:
-            with board_lock(str(ROOT), owner="parties_surplus_undo", wait=2400, poll=10):
+            with board_lock(str(ROOT), owner="parties_surplus_undo", wait=2400, poll=10, exclusive=True):
                 for i in range(0, len(entries), BATCH):
                     _write({e["id"]: {"_expect_key": e["key"], "raw": {
                         k: board_db.DELETE_RAW_FIELD if v is None else v for k, v in e["old"].items()}}
@@ -98,7 +98,7 @@ def main(argv=None) -> int:
         path = ROOT / "data" / "undo" / f"parties_surplus_{datetime.now():%Y%m%dT%H%M%S}.jsonl"
         path.parent.mkdir(parents=True, exist_ok=True)
         total, batch = 0, {}
-        with board_lock(str(ROOT), owner="parties_surplus", wait=2400, poll=10), open(path, "x") as undo:
+        with board_lock(str(ROOT), owner="parties_surplus", wait=2400, poll=10, exclusive=True), open(path, "x") as undo:
             for lid, key, new, old in plan_rows(counts):
                 undo.write(json.dumps({"id": lid, "key": key, "old": old}) + "\n")
                 batch[lid] = {"_expect_key": key, "raw": new}

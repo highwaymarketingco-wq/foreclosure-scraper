@@ -63,7 +63,7 @@ def scan():
 
 def write(lanes: dict, streets: dict) -> None:
     """lanes: id -> (key, value or None to delete). streets: id -> (key, value)."""
-    with board_lock(REPO, owner="fix_batch6_rows", wait=1800, poll=10):
+    with board_lock(REPO, owner="fix_batch6_rows", wait=1800, poll=10, exclusive=True):
         if lanes:
             res = patch_rows_by_id(
                 {i: {"_expect_key": k, "raw": {"lane_scores": board_db.DELETE_RAW_FIELD if v is None else v}}

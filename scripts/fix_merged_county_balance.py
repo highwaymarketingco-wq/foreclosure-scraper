@@ -47,7 +47,7 @@ def change(row: dict, today: date) -> tuple[dict, dict]:
 
 
 def write(patches: dict) -> int:
-    with board_lock(REPO, owner="fix_merged_county_balance", wait=1800, poll=10):
+    with board_lock(REPO, owner="fix_merged_county_balance", wait=1800, poll=10, exclusive=True):
         res = patch_rows_by_id(patches, {"fix_merged_county_balance": f"{len(patches)} ids"}, docs_dir=REPO / "docs")
     return int(res.get("applied") or 0)
 
