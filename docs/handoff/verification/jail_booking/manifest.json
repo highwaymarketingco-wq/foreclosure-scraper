@@ -8,12 +8,12 @@
   "unconfirmed": 447,
   "wall": 0
  },
- "generated_at": "2027-01-01T04:19:05Z",
+ "generated_at": "2027-01-01T04:31:55Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2027-01-01T04:19:04Z",
+  "at": "2027-01-01T04:31:54Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
@@ -22,20 +22,25 @@
   "requests": {
    "errors": {},
    "requests": {
-    "gis.buncombecounty.org": 4,
-    "gis.gastoncountync.gov": 18,
-    "gis.lincolncountync.gov": 139,
+    "gis.buncombecounty.org": 74,
+    "gis.gastoncountync.gov": 58,
+    "gis.lincolncountync.gov": 148,
     "gis.rutherfordcountync.gov": 4,
-    "gisweb.hendersoncountync.gov": 230,
-    "laurenscountygis.org": 38,
-    "portal-nc.tylertech.cloud": 37
+    "gisweb.hendersoncountync.gov": 145,
+    "laurenscountygis.org": 14,
+    "roster:tepsweb.cityofgastonia.com": 1
    }
   },
-  "result": {},
-  "seconds": 534,
+  "result": {
+   "checked": 2,
+   "unconfirmed": 2
+  },
+  "seconds": 381,
   "selection": {
    "applies": 650,
-   "not_due_retry": 351,
+   "band_5": 2,
+   "due_retry": 2,
+   "not_due_retry": 349,
    "not_due_ttl": 299
   },
   "source": null,
@@ -50,7 +55,7 @@
    "bytes": 2730953,
    "file": "000.json",
    "rows": 1691,
-   "sha256": "61648f460bf93426f1e611b5b1b27d15167f610c1487f5c265b324a57f7877ef"
+   "sha256": "7c17720fff19c996f8fcb8a571a3725da22a7eb9637f423328c0e94c8d09e899"
   }
  ],
  "signal": "jail_booking",
