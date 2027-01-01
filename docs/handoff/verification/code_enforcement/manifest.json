@@ -8,12 +8,12 @@
   "unconfirmed": 67,
   "wall": 0
  },
- "generated_at": "2027-01-01T01:56:14Z",
+ "generated_at": "2027-01-01T02:17:08Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2027-01-01T01:56:13Z",
+  "at": "2027-01-01T02:17:07Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 2000,
@@ -24,14 +24,14 @@
    "requests": {
     "gis.buncombecounty.org": 4,
     "gis.lincolncountync.gov": 6,
-    "gis.rutherfordcountync.gov": 4,
+    "gis.rutherfordcountync.gov": 14,
     "gisweb.hendersoncountync.gov": 3,
     "laurenscountygis.org": 4,
-    "williamsburgsc.wthgis.com": 3
+    "portal-nc.tylertech.cloud": 35
    }
   },
   "result": {},
-  "seconds": 66,
+  "seconds": 122,
   "selection": {
    "applies": 12250,
    "not_due_retry": 2068,
@@ -46,31 +46,31 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 5284966,
+   "bytes": 5286146,
    "file": "000.json",
    "rows": 4578,
-   "sha256": "2b6eb002cc91085ef9ff0684f717c23d5888854618c4aa7238f272cc55c86bd1"
+   "sha256": "879450e4ed9d0070a1862f1dfe9583e4d4c9461a9f78c809db825f0818696fc4"
   },
   {
    "bucket": 1,
-   "bytes": 5432366,
+   "bytes": 5433310,
    "file": "001.json",
    "rows": 4717,
-   "sha256": "d0cc919c696f9e585e91b1fffc9c863068274e0f9d7173bf9281739e7142267c"
+   "sha256": "51dcd345165832e55edcbb4a9083bb7fe27c13d3d455cc27b467140ed2a6d023"
   },
   {
    "bucket": 2,
-   "bytes": 5355050,
+   "bytes": 5355876,
    "file": "002.json",
    "rows": 4652,
-   "sha256": "a73c9271aae791ba15e642536571cf192b2f5ba18f0e13612ce5d4d6919c17a8"
+   "sha256": "317d1cf8462da3d431d5497706c9b8cb1386ab9dee898bb06df119005abeb5f6"
   },
   {
    "bucket": 3,
-   "bytes": 5594766,
+   "bytes": 5595474,
    "file": "003.json",
    "rows": 4792,
-   "sha256": "240465158e5de8d9cd18612d0428c16ae753aa6d577a19bc3c540178beb22b1f"
+   "sha256": "f8de3744718c61657fc30ccca5cc8f4f691c6130e143b8cc5c1a7a6ce1d44f0d"
   }
  ],
  "signal": "code_enforcement",
