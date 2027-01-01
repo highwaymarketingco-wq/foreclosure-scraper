@@ -8,42 +8,37 @@
   "unconfirmed": 132,
   "wall": 0
  },
- "generated_at": "2027-01-01T01:28:04Z",
+ "generated_at": "2027-01-01T01:38:57Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2027-01-01T01:28:04Z",
+  "at": "2027-01-01T01:38:53Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
   "per_verifier_rows": null,
   "recheck_only": false,
   "requests": {
-   "errors": {
-    "roster:anderson-so-sc.zuercherportal.com": 1
-   },
+   "errors": {},
    "requests": {
+    "devsvcs.gastonianc.gov": 73,
     "gis.buncombecounty.org": 4,
     "gis.lincolncountync.gov": 6,
-    "gis.rutherfordcountync.gov": 11,
+    "gis.rutherfordcountync.gov": 12,
     "gisweb.hendersoncountync.gov": 3,
     "laurenscountygis.org": 4,
-    "roster:anderson-so-sc.zuercherportal.com": 1,
-    "roster:buncombecountyso.policetocitizen.com": 1,
-    "roster:cherokee-so-sc.zuercherportal.com": 1,
-    "roster:forsythsheriffnc.policetocitizen.com": 1,
+    "portal-nc.tylertech.cloud": 29,
+    "roster:mecksheriffweb.mecklenburgcountync.gov": 1,
     "roster:morgantonpdnc.policetocitizen.com": 1,
-    "roster:p2c.clevelandcounty.com": 1,
-    "roster:p2c.lincolnsheriff.org": 1,
-    "services3.arcgis.com": 3
+    "roster:wakeso.policetocitizen.com": 1
    }
   },
   "result": {
    "checked": 4,
    "unconfirmed": 4
   },
-  "seconds": 109,
+  "seconds": 194,
   "selection": {
    "applies": 745,
    "band_2": 5,
@@ -65,7 +60,7 @@
    "bytes": 1048770,
    "file": "000.json",
    "rows": 752,
-   "sha256": "0a905820397ac774fba49821cdbd41d6d3cd1b59d8e3e92fb12672eec417b7eb"
+   "sha256": "068e8d85fe95c520e70a13811f99170c1f3ebb740b7c382af05f2f9511ea96e7"
   }
  ],
  "signal": "foreclosure_sale_list",
