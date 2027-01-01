@@ -467,6 +467,35 @@ class PropertyKind(str, Enum):
     UNKNOWN = "unknown"
 
 
+#: the call gate's "work the other row" mark (scripts/apply_callable_audit.py)
+DUPLICATE_HOLD = "call_duplicate_of"
+
+
+def hold_identity(row) -> list:
+    """What the duplicate hold records of the held and the kept row: source, parcel, street."""
+    get = row.get if isinstance(row, dict) else lambda k: getattr(row, k, None)
+    return [str(get("source") or ""), str(get("parcel_id") or "").strip().upper(),
+            " ".join(str(get("street_address") or "").upper().split())]
+
+
+def drop_duplicate_hold(merged, a, b) -> None:
+    """A row that absorbed another row is the property's one row again and must be callable, or
+    the property has no callable row at all. The hold stays only when the unmarked side is the
+    held row itself seen again (same source, parcel and street, and not the kept row's)."""
+    raw = merged.raw if isinstance(merged.raw, dict) else {}
+    if DUPLICATE_HOLD not in raw:
+        return
+    ra, rb = (x.raw if isinstance(x.raw, dict) else {} for x in (a, b))
+    ma, mb = ra.get(DUPLICATE_HOLD), rb.get(DUPLICATE_HOLD)
+    if ma and mb:
+        return
+    mark, other = (ma, b) if ma else (mb, a)
+    held = mark.get("held") if isinstance(mark, dict) else None
+    if held and held != mark.get("keeper") and hold_identity(other) == held:
+        return
+    merged.raw = {k: v for k, v in raw.items() if k != DUPLICATE_HOLD}
+
+
 class Listing(BaseModel):
     """A single foreclosure / tax sale / lien listing, normalized."""
 
@@ -687,6 +716,7 @@ class Listing(BaseModel):
 
         # Deep-merge raw (preserves nested subkeys instead of clobbering)
         out.raw = _deep_merge_dict(self.raw, other.raw)
+        drop_duplicate_hold(out, self, other)
 
         # Stash volatile-field history now (after the raw deep-merge above, which would
         # otherwise overwrite anything written into out.raw during the field loop).

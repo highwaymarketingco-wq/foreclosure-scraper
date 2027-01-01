@@ -29,7 +29,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
 from foreclosure_scraper import enrichment_voter_phone as V  # noqa: E402
 from foreclosure_scraper.call_ready import call_ready, names_agree  # noqa: E402
-from foreclosure_scraper.models import Listing  # noqa: E402
+from foreclosure_scraper.models import Listing, hold_identity  # noqa: E402
 from foreclosure_scraper.verification.apply import apply_verification  # noqa: E402
 
 TODAY = date.today()
@@ -133,7 +133,9 @@ def plan_rows(recs: dict, dupes: dict, shared: set, ledger: dict, today: date,
         new: dict = {}
         why: list = []
         if i in dupes and not raw.get("call_duplicate_of"):
-            new["call_duplicate_of"] = {"id": dupes[i], "reason": "same county tax account and owner"}
+            new["call_duplicate_of"] = {"id": dupes[i], "reason": "same county tax account and owner",
+                                        "held": hold_identity(rec),
+                                        "keeper": hold_identity(recs[dupes[i]])}
             why.append("duplicate")
         if i in shared:
             new["owner_phone"] = {**raw["owner_phone"], "do_not_dial": True,
@@ -160,6 +162,9 @@ def plan_rows(recs: dict, dupes: dict, shared: set, ledger: dict, today: date,
 
 
 def build(a) -> int:
+    if a.plan and Path(a.plan).exists():
+        print("a plan is already saved there; name another with --plan:", a.plan)
+        return 2
     con = sqlite3.connect(f"file:{a.db}?mode=ro", uri=True, timeout=60)
     recs, keys, groups, voters = {}, {}, {}, {}
     for lid, key, doc in rows(con):
@@ -190,6 +195,9 @@ def build(a) -> int:
     found = plan_rows(recs, dupes, shared, ledger, TODAY, other, keys)
     out = Path(a.plan or ROOT / "data" / "plans" / f"callable_audit_{TODAY}.jsonl")
     out.parent.mkdir(parents=True, exist_ok=True)
+    if out.exists():
+        print("a plan is already saved there; name another with --plan:", out)
+        return 2
     counts: Counter = Counter()
     with open(out, "w") as f:
         for lid, new, old, why in found:

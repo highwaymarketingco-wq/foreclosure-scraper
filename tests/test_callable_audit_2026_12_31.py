@@ -7,11 +7,16 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 
 import apply_callable_audit as A  # noqa: E402
+import record_ledger_answers as R  # noqa: E402
 
 from foreclosure_scraper import enrichment_voter_phone as V  # noqa: E402
 from foreclosure_scraper.call_ready import call_ready  # noqa: E402
+from foreclosure_scraper.dedupe import merge_rows  # noqa: E402
+from foreclosure_scraper.models import Listing, hold_identity  # noqa: E402
+from foreclosure_scraper.placeholder_twins import absorb_copies  # noqa: E402
 from foreclosure_scraper.publish_internal import INTERNAL_BLOCKS  # noqa: E402
 from foreclosure_scraper.situs_match import street_key  # noqa: E402
+from foreclosure_scraper.verification import ledger as L  # noqa: E402
 from foreclosure_scraper.web_artifact import _slim_raw  # noqa: E402
 
 TODAY = date(2027, 1, 1)
@@ -80,3 +85,42 @@ def test_the_kept_row_is_the_one_whose_address_the_bills_carry():
     wrong["raw"]["verification"][0]["evidence"]["address_relation"] = "conflict"
     right["raw"]["verification"][0]["evidence"]["address_relation"] = "match"
     assert A.duplicates([(9, wrong), (3, right)]) == {9: 3}
+
+
+def _listing(parcel=None, street="12 OAK ST", source="test", **raw):
+    return Listing(source=source, source_url="https://x.invalid/1", listing_type="tax_lien",
+                   state="NC", county="Buncombe", parcel_id=parcel, street_address=street,
+                   owner_name="SAMPLE, PAT", raw=raw)
+
+
+def test_a_merged_pair_is_callable_again_whichever_side_is_the_base():
+    held, kept = _listing(), _listing(parcel="P1")
+    held.raw["call_duplicate_of"] = {"id": 3, "held": hold_identity(held), "keeper": hold_identity(kept)}
+    for merged in (held.merge(kept), kept.merge(held), merge_rows(held, kept), merge_rows(kept, held),
+                   absorb_copies(held, [kept])[0]):
+        assert "call_duplicate_of" not in merged.raw
+    assert "call_duplicate_of" in held.raw      # the inputs are not changed
+    assert "call_duplicate_of" not in _listing(call_duplicate_of={"id": 3}).merge(kept).raw
+
+
+def test_the_hold_stays_when_the_held_row_is_only_seen_again():
+    held, kept = _listing(), _listing(parcel="P1")
+    held.raw["call_duplicate_of"] = {"id": 3, "held": hold_identity(held), "keeper": hold_identity(kept)}
+    assert "call_duplicate_of" in _listing().merge(held).raw
+    assert "call_duplicate_of" in held.merge(_listing()).raw
+
+
+def test_recorded_answers_reach_the_ledger_and_can_be_undone(tmp_path):
+    def entry(verdict, when):
+        latest = {"signal": "tax_lien", "verdict": verdict, "evidence": {}, "checked_at": when,
+                  "verifier": "tax_lien_buncombe", "verifier_version": "v6", "source": "x"}
+        return {"keys": ["parcel:NC:buncombe:p1"], "latest": latest, "history": [], "checks": 1}
+
+    old = entry("confirmed", "2026-12-18T00:00:00Z")
+    L.Ledger("tax_lien", {"parcel:NC:buncombe:p1": old}).save(tmp_path / "tax_lien.json")
+    new = L.Ledger("tax_lien", {"parcel:NC:buncombe:p1": entry("stale", "2027-01-01T00:00:00Z")})
+    changes, undo = R.record(tmp_path, new, True)
+    assert changes == [("confirmed 2026-12-18", "stale 2027-01-01")]
+    R.restore(tmp_path, "tax_lien", undo)
+    got = L.Ledger.load("tax_lien", tmp_path).rows["parcel:NC:buncombe:p1"]
+    assert got["latest"]["verdict"] == "confirmed"

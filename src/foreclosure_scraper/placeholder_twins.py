@@ -91,7 +91,7 @@ from datetime import date, datetime, timezone
 from typing import Any, Callable, Iterable, Optional
 
 from .dedupe import _house_no_of, drop_withdrawn_tags
-from .models import Listing, _UNIT_RE, _normalize_parcel
+from .models import Listing, _UNIT_RE, _normalize_parcel, drop_duplicate_hold
 from .validation import _PARCEL_BAD_PATTERNS
 from .web_artifact import _PLACEHOLDER_HOUSE_NUM_RE, _identity_keys, _to_dict
 
@@ -358,6 +358,8 @@ def absorb_copies(live: Listing, copies: list[Listing]) -> tuple[Listing, list[s
             merged.first_seen = c.first_seen
             if "first_seen" not in taken:
                 taken.append("first_seen")
+    for c in copies:
+        drop_duplicate_hold(merged, live, c)
     unknown = set(taken) - set(COPY_ALLOWLIST)
     if unknown:     # a code change that takes more must extend the allowlist (and its reasons)
         raise AssertionError(f"absorb_copies took {sorted(unknown)} outside COPY_ALLOWLIST")
