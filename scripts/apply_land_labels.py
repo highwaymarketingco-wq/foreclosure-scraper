@@ -164,7 +164,8 @@ def apply(a) -> int:
     (ROOT / "data" / "undo").mkdir(parents=True, exist_ok=True)
     undo_path = ROOT / "data" / "undo" / f"land_labels_{datetime.now():%Y%m%dT%H%M%S}.jsonl"
     total: Counter = Counter()
-    with board_lock(str(ROOT), owner="land_labels", wait=2400, poll=10), open(undo_path, "x") as u:
+    with board_lock(str(ROOT), owner="land_labels", wait=2400, poll=10,
+                    exclusive=True), open(undo_path, "x") as u:
         con = ro(ROOT / "board.db")
         for batch in plan_batches(a.plan):
             patches = {}
@@ -195,7 +196,8 @@ def undo(a) -> int:
     from foreclosure_scraper.board_db import DELETE_RAW_FIELD
     from foreclosure_scraper.web_artifact import board_lock
     total: Counter = Counter()
-    with board_lock(str(ROOT), owner="land_labels_undo", wait=2400, poll=10):
+    with board_lock(str(ROOT), owner="land_labels_undo", wait=2400, poll=10,
+                    exclusive=True):
         con = ro(ROOT / "board.db")
         for batch in plan_batches(a.undo):
             patches = {}
