@@ -240,7 +240,7 @@ def tax_fact(row: Any, today: date) -> dict:
     """What the county tax site said about this row's parcel, judged against the lane A rules.
     {status: 'confirmed' | an unmet code, verdict, checked_on, age_days, verifier, source, years,
      total, url}."""
-    from .tax_binding import verified_checks_row
+    from .tax_binding import record_checks_row
     # A broadcast copy of another parcel's tax record (distress_score.tax_record_is_foreign): no
     # amount, years or mailing from it is shown; the reason is shown instead.
     held = ((_raw(row).get("distress_stack") or {}).get("held_signals") or []) if isinstance(_raw(row), dict) else []
@@ -278,7 +278,7 @@ def tax_fact(row: Any, today: date) -> dict:
         out["status"] = "sold_at_tax_sale" if sold else "tax_check_unconfirmed"
     elif sold:
         out["status"] = "sold_at_tax_sale"
-    elif not verified_checks_row(row, ev):
+    elif not record_checks_row(row, rec):
         out["status"] = "tax_check_other_parcel"
     elif (_version_number(out["version"]) or 0) < MIN_VERIFIER_VERSION.get(out["verifier"], 0):
         out["status"] = "tax_check_outdated_verifier"
@@ -293,8 +293,13 @@ def _bound_tax_status(ev: dict, out: dict) -> str:
     reads, and `total_due` for a list that states one amount and no years."""
     from .tax_binding import _year_keys
     from .verification.verifiers._tax_common import DE_MINIMIS
-    total = next((v for v in (_num(ev.get(k)) for k in ("total_delinquent", "total_late_balance", "total_due"))
-                  if v is not None), None)
+    # property_tax_due: perquimans (amount_due there includes other fees); amount_today: pasquotank;
+    # total_owed: avalon, where 0 means no amount was read (an advertised bill), not a zero balance
+    total = next((v for v in (_num(ev.get(k)) for k in (
+        "total_delinquent", "total_late_balance", "total_due", "property_tax_due", "amount_today"))
+        if v is not None), None)
+    if total is None:
+        total = _num(ev.get("total_owed")) or None
     late = out["late_years"] or _year_keys(ev.get("late_years_owed"))
     n = ev.get("years_delinquent")
     known = (isinstance(n, int) and not isinstance(n, bool)) \

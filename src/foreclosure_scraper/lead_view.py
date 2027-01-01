@@ -11,7 +11,7 @@ from typing import Any, Optional
 
 from . import lead_records
 from .call_ready import UNMET_WORDS, death_fact, estate_fact, record, sale_fact, tax_fact
-from .tax_binding import VERIFIED_SOURCE, verified_checks_row
+from .tax_binding import VERIFIED_SOURCE, record_checks_row
 
 WEIGHTS_NOTE = ("Tier and score use this board's own weights. The course gives none "
                 "(DPA_LEAD_RULES.md 6.2 rule 7). A score only shortlists; a person grades.")
@@ -62,8 +62,7 @@ def _tax_line(row: dict, today: date) -> dict:
         return _line(label, f"unknown: {why}")
     own = status in _OWN_PARCEL_STATUSES
     if own and status in _UNBOUND_STATUSES:
-        ev = (record(_raw(row), "tax_lien") or {}).get("evidence")
-        if not verified_checks_row(row, ev if isinstance(ev, dict) else {}):
+        if not record_checks_row(row, record(_raw(row), "tax_lien") or {}):
             own, why = False, f"{status}, but the check is not tied to this row's parcel"
     if own and t.get("checked_on"):
         src, on = t.get("source"), t.get("checked_on")
