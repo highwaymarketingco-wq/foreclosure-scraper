@@ -8,12 +8,12 @@
   "unconfirmed": 131,
   "wall": 0
  },
- "generated_at": "2027-01-01T13:06:02Z",
+ "generated_at": "2027-01-01T13:24:32Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2027-01-01T13:06:02Z",
+  "at": "2027-01-01T13:24:25Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
@@ -22,20 +22,24 @@
   "requests": {
    "errors": {},
    "requests": {
+    "devsvcs.gastonianc.gov": 19,
     "gis.buncombecounty.org": 4,
+    "gis.gastoncountync.gov": 12,
     "gis.lincolncountync.gov": 17,
     "gis.rutherfordcountync.gov": 4,
-    "gisweb.hendersoncountync.gov": 103,
+    "gisweb.hendersoncountync.gov": 193,
     "laurenscountygis.org": 4,
-    "meckgis.mecklenburgcountync.gov": 60,
-    "portal-nc.tylertech.cloud": 30
+    "meckgis.mecklenburgcountync.gov": 230,
+    "roster:cherokee-so-sc.zuercherportal.com": 1,
+    "roster:lexingtonsheriffsc.policetocitizen.com": 1,
+    "services1.arcgis.com": 1
    }
   },
   "result": {
    "checked": 4,
    "unconfirmed": 4
   },
-  "seconds": 299,
+  "seconds": 580,
   "selection": {
    "applies": 745,
    "band_2": 5,
@@ -56,7 +60,7 @@
    "bytes": 1048974,
    "file": "000.json",
    "rows": 752,
-   "sha256": "c40f7bd2a27d99d77bd3982728e4320094d5309903993b01d98b8857c668046b"
+   "sha256": "96d9c8f9b9de1910271de7fc4965e7d25c4937bd199b0b7fd1b9d404298ad68b"
   }
  ],
  "signal": "foreclosure_sale_list",
