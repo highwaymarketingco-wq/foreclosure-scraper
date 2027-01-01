@@ -137,3 +137,30 @@ def test_a_wrong_mark_on_a_cold_row_is_looked_at_again():
     # the record that proved it now fails a check (co-owners on one name line)
     row["raw"]["owner_mailing"] = {"owner": "OLDFIELD JAMIE; NEWMAN PAT"}
     assert _patch(row, same)["status"] == "unknown"
+
+
+def test_a_recheck_that_merely_fails_never_clears_a_strong_yes():
+    same = {"owner": "NEWMAN PAT", "sale_date": "2026-11-02", "sale_price": 150000}
+    for extra in ({"deed_chain": {"transfers": [{"date": "2026-12-20"}]}},
+                  {"owner_record": {"by_source": [{"kind": "tax roll", "name": "NEWMAN PAT"}]}},
+                  {"gis": {"owner": "THIRDMAN LEE"}},
+                  {"rod_chain": {"status": "ok", "conveyed_out_since": [], "fetched_at": "2026-12-28",
+                                 "owner_searched": "OTHER NAME", "binding": {}}}):
+        row = _record_row(STRONG)
+        row["raw"].update(extra)
+        assert _patch(row, same) is None, extra
+    firm = _record_row(STRONG)
+    firm["owner_name"] = "OLDFIELD PROPERTIES LLC"
+    namesake = {"owner": "OLDFIELD SAM", "sale_date": "2026-12-20", "sale_price": 90000}
+    assert _patch(firm, namesake) is None
+
+
+def test_none_found_counts_without_a_county_record_and_on_estate_rows():
+    from datetime import date
+    row = _record_row(STRONG)
+    row["raw"]["rod_chain"] = {"status": "ok", "conveyed_out_since": [], "fetched_at": "2026-12-28",
+                               "owner_searched": "OLDFIELD JAMIE", "binding": {"status": "book_page"}}
+    got = L.row_patch(row, bands={}, cutoffs={}, today=date(2026, 12, 31), county=(None, None))
+    assert got["deed_out"]["status"] == "no"
+    row["raw"]["life_event"] = "death"
+    assert _patch(row, {"owner": "NEWMAN PAT", "sale_date": "2026-11-02"})["status"] == "no"
