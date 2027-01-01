@@ -8,12 +8,12 @@
   "unconfirmed": 67,
   "wall": 0
  },
- "generated_at": "2027-01-01T05:01:54Z",
+ "generated_at": "2027-01-01T05:10:49Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2027-01-01T05:01:52Z",
+  "at": "2027-01-01T05:10:47Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 2000,
@@ -27,15 +27,22 @@
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
     "laurenscountygis.org": 4,
-    "portal-nc.tylertech.cloud": 38
+    "services3.arcgis.com": 3
    }
   },
-  "result": {},
-  "seconds": 126,
+  "result": {
+   "checked": 15,
+   "confirmed": 15
+  },
+  "seconds": 71,
   "selection": {
    "applies": 12250,
+   "band_1": 5,
+   "band_4": 11,
+   "due_ttl": 16,
    "not_due_retry": 2066,
-   "not_due_ttl": 10184
+   "not_due_ttl": 10168,
+   "same_property_queued": 1
   },
   "source": null,
   "tier": null
@@ -46,17 +53,17 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 5291920,
+   "bytes": 5292274,
    "file": "000.json",
    "rows": 4578,
-   "sha256": "5ec6e2f6a1c18ececfc8b668e5b0fe9a188406023881054c01f5cf2ea40d4121"
+   "sha256": "ca5865321624349594257785d7944f08b5aeaf78992fd69fbf98e5870935296a"
   },
   {
    "bucket": 1,
-   "bytes": 5438660,
+   "bytes": 5439132,
    "file": "001.json",
    "rows": 4717,
-   "sha256": "f059c3430edeafb380707b1e326d28ffb889e96c7659c8add71cda376ba8142e"
+   "sha256": "4767c90c0b7fc3f7953e733bdc3a0e83c462baf1fc4cd3e6d0092513a07e1a0b"
   },
   {
    "bucket": 2,
@@ -67,10 +74,10 @@
   },
   {
    "bucket": 3,
-   "bytes": 5601315,
+   "bytes": 5602259,
    "file": "003.json",
    "rows": 4792,
-   "sha256": "ce1ff205bffbaf74a5c719c257b4db0966979cd04896ec8ede3acbc5963ce733"
+   "sha256": "799a125c253d1387ac992a7fda166e027e8f048fc042a3dfb0c641bd4a5bf4a4"
   }
  ],
  "signal": "code_enforcement",
