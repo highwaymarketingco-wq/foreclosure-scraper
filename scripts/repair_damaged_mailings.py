@@ -126,6 +126,9 @@ def main(argv=None) -> int:
         return 2
     root = Path(db).resolve().parent
     docs = root / "docs"
+    if not board_db.routes(docs):
+        print(f"REFUSED: {db} is not the database of {docs}")
+        return 2
     pc.CACHE_DIR = root / "data" / "parcel_cache"
     ro = sqlite3.connect(f"file:{db}?mode=ro", uri=True, timeout=60)
     from foreclosure_scraper.web_artifact import board_lock

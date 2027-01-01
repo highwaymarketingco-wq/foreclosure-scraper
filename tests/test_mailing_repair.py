@@ -54,6 +54,13 @@ def test_other_places_are_left_alone():
             == "467 RD TRIPLE LAKES TESTWOOD NC 27332"
 
 
+def test_out_of_state_and_missing_city_list_change_nothing():
+    away = "3137 RD DOVER ELSEWHERE OH 44224"
+    assert lee(away) == away
+    line = "467 RD TRIPLE LAKES TESTWOOD NC 27332"
+    assert M.repair(line, "Lee", "NC", {}) == line
+
+
 def test_kept_value_is_never_published():
     assert "mailing_repair" in publish_internal.INTERNAL_BLOCKS and "mailing_repair" in wa.RAW_KEEP
 

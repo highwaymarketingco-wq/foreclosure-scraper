@@ -5,7 +5,9 @@
 
 `repair` returns the line unchanged when it is not damaged, the rebuilt line when it is, and None
 when it cannot be rebuilt into a deliverable address (no street number or box, or, for Lee, a city
-that cannot be told apart from the street name). Lee's cities are read from PO box rows, where the
+that cannot be told apart from the street name). A Lee line to another state that cannot be rebuilt
+is kept as it is (the owner is still out of state), and so is every Lee line when the city list
+cannot be read. Lee's cities are read from PO box rows, where the
 city follows the box number: Lee's own cache first, then a few large caches for owners who live
 elsewhere.
 """
@@ -133,8 +135,15 @@ def repair(mailing, county, state, cities=None) -> Optional[str]:
     if county == "Anson":
         return _unquote(s) if '"' in s and '" "' in s else mailing
     if county == "Lee":
-        if not _TYPE_FIRST.match(s):
+        m = _TYPE_FIRST.match(s)
+        if not m:
             return mailing
-        fixed = _reorder(s, lee_cities() if cities is None else cities)
+        if cities is None:
+            cities = lee_cities()
+        if not cities:                  # no list to split by: change nothing
+            return mailing
+        fixed = _reorder(s, cities)
+        if fixed is None and m.group(5) != "NC":
+            return mailing
         return mailing if fixed == s else fixed
     return mailing
