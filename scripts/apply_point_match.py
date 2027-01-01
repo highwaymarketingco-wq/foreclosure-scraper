@@ -153,7 +153,7 @@ def build(_args):
 def apply(plan, undo_path, note):
     """apply_identity, but a row filled while waiting for the lock is left alone."""
     from foreclosure_scraper.web_artifact import board_lock, rekey_rows_by_id
-    with board_lock(str(D.ROOT), owner=note, wait=2400, poll=10), open(undo_path, "x") as u:
+    with board_lock(str(D.ROOT), owner=note, wait=2400, poll=10, exclusive=True), open(undo_path, "x") as u:
         con, changes = D.ro(), {}
         for lid, p in plan.items():
             r = con.execute("select dedupe_key,parcel_id from listings where id=?", (lid,)).fetchone()

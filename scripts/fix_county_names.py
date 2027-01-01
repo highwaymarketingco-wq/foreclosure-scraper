@@ -103,7 +103,7 @@ def build(con, evidence, holdout: bool = False):
 def apply(plan: dict, undo_path: Path, root: Path) -> None:
     from foreclosure_scraper.web_artifact import (board_lock, patch_rows_by_id, rekey_rows_by_id)
     undo_path.parent.mkdir(parents=True, exist_ok=True)
-    with board_lock(str(root), owner=NAME, wait=2400, poll=10), open(undo_path, "x") as u:
+    with board_lock(str(root), owner=NAME, wait=2400, poll=10, exclusive=True), open(undo_path, "x") as u:
         rekey, patch = {}, {}
         for lid, p in plan.items():
             u.write(json.dumps({"id": int(lid), "old": p["old"], "new": p["new"], "old_raw": p["old_raw"]}) + "\n")
@@ -122,7 +122,7 @@ def apply(plan: dict, undo_path: Path, root: Path) -> None:
 
 def undo(undo_path: str, root: Path) -> None:
     from foreclosure_scraper.web_artifact import (board_lock, patch_rows_by_id, rekey_rows_by_id)
-    with board_lock(str(root), owner=NAME + "_undo", wait=2400, poll=10):
+    with board_lock(str(root), owner=NAME + "_undo", wait=2400, poll=10, exclusive=True):
         con = board_db.connect_ro(root / "board.db")
         rekey, patch = {}, {}
         for line in open(undo_path):

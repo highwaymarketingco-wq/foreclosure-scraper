@@ -83,7 +83,7 @@ def main(argv=None) -> int:
         print("\nRe-run with --apply (as the only board process).")
         return 0
 
-    with board_lock(REPO, owner="fix_guilford_jail_booking_url_bleed"):
+    with board_lock(REPO, owner="fix_guilford_jail_booking_url_bleed", wait=1800, exclusive=True):
         result = _fix_parts(dry_run=False)
         print(f"cleared {result['cleared']:,} rows, kept {result['kept']} legit match, "
               f"across {len(result['touched_parts'])} part(s)")

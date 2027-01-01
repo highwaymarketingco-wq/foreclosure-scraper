@@ -202,3 +202,28 @@ def test_apply_and_undo_round_trip(boards, tmp_path, monkeypatch):
     undo_file = next((root / "data" / "undo").glob("land_labels_*.jsonl"))
     A.undo(type("Args", (), {"undo": str(undo_file)})())
     assert raw() == before
+
+
+def test_apply_and_undo_shut_out_other_writers(boards, tmp_path, monkeypatch):
+    """Both read a row and then write it, so a shared hold would let another writer in between."""
+    from foreclosure_scraper import web_artifact as wa
+    _, docs = boards
+    root = docs.parent
+    (root / "board.db").symlink_to(tmp_path / "board.db")
+    monkeypatch.setattr(A, "ROOT", root)
+    held, real = [], wa.board_lock
+
+    def spy(*args, **kw):
+        held.append((kw.get("owner"), kw.get("exclusive", False)))
+        return real(*args, **kw)
+
+    monkeypatch.setattr(wa, "board_lock", spy)
+    with board_db.closing(board_db.connect()) as c:
+        lid, key = c.execute("select id,dedupe_key from listings order by id limit 1").fetchone()
+    plan = tmp_path / "plan.jsonl"
+    plan.write_text(json.dumps({"id": lid, "key": key, "raw": {"county_size": {"tier": "metro"}}}) + "\n")
+    A.apply(type("Args", (), {"plan": str(plan)})())
+    A.undo(type("Args", (), {"undo": str(next((root / "data" / "undo").glob("land_labels_*.jsonl")))})())
+    # the script's own two holds come first of their name; the board writer's inner holds differ
+    assert ("land_labels", True) in held and ("land_labels_undo", True) in held
+

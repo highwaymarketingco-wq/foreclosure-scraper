@@ -70,6 +70,7 @@ from typing import Any, Iterable, Optional
 VERSION = 1
 
 #: the owner's rule: a county-site check older than this is not a reason to call today
+from .land_labels import deed_out_sold
 from .valuation.grading import ARV_TRUST_BLOCKS_DERIVED, arv_trust  # noqa: E402
 from .value_basis import ARV, reader_basis  # noqa: E402
 from .tax_calendar import TAX_LEAD_MIN_COMPLETED_YEARS  # noqa: E402
@@ -114,6 +115,7 @@ UNMET_WORDS = {
     "tax_under_two_years": "the county site shows one completed late year; a tax lead needs two "
                            "(owner decision 2026-12-22; the NC/SC legal timeline is unconfirmed)",
     "sold_at_tax_sale": "the county site shows the parcel was sold at a tax sale",
+    "owner_sold": "county or register records show the owner has sold the property",
     "in_bankruptcy": "a bankruptcy case or stay is on record for the owner",
     "owner_not_person": "the owner of record is a company, trust or other entity",
     "owner_unknown": "no owner of record on the row",
@@ -1182,6 +1184,9 @@ def _call_ready(row: Any, today: date) -> dict:
     stack = raw.get("distress_stack") if isinstance(raw.get("distress_stack"), dict) else {}
     if isinstance(stack.get("sc_sold"), dict) and stack["sc_sold"].get("status") in ("over", "date_unknown"):
         unmet.append("sold_at_tax_sale")
+        tier = "D"
+    if deed_out_sold(raw.get("deed_out")) or (stack.get("owner_sold") and stack.get("lane") != "foreclosure"):
+        unmet.append("owner_sold")
         tier = "D"
     if raw.get("owner_name_unverified"):
         if "owner_name_unverified" not in unmet:

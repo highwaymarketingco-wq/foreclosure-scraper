@@ -331,7 +331,7 @@ def main(argv=None):
     from foreclosure_scraper.web_artifact import board_lock
 
     if a.undo:
-        with board_lock(str(root), owner=NAME + "_undo", wait=2400, poll=10):
+        with board_lock(str(root), owner=NAME + "_undo", wait=2400, poll=10, exclusive=True):
             print(undo_plan(a.undo, board_db.connect_ro(), docs))
         return 0
     records = load_results(a.results or root / "data" / "rodsearch_2026-12-30")
@@ -345,7 +345,7 @@ def main(argv=None):
             sys.exit(f"refusing: {docs} is not served by {board_db.db_path()}")
         undo = root / "data" / "undo" / f"{NAME}_{datetime.now():%Y%m%dT%H%M%S}.jsonl"
         undo.parent.mkdir(parents=True, exist_ok=True)
-        with board_lock(str(root), owner=NAME, wait=2400, poll=10):
+        with board_lock(str(root), owner=NAME, wait=2400, poll=10, exclusive=True):
             plan, c = build(board_db.connect_ro(), records, a.verified_only)
             write_undo(undo, plan)
             print(apply_plan(plan, docs))

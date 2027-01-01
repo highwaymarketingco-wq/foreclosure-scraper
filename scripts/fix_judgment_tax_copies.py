@@ -73,7 +73,7 @@ def change(row: dict, roll: Roll | None, held: bool) -> tuple[dict, dict, str]:
 
 
 def write(patches: dict) -> int:
-    with board_lock(REPO, owner="fix_judgment_tax_copies", wait=1800, poll=10):
+    with board_lock(REPO, owner="fix_judgment_tax_copies", wait=1800, poll=10, exclusive=True):
         res = patch_rows_by_id(patches, {"fix_judgment_tax_copies": f"{len(patches)} ids"}, docs_dir=REPO / "docs")
     return int(res.get("applied") or 0)
 

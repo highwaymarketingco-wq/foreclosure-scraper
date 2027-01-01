@@ -158,7 +158,7 @@ def plan_patches(db: Path, entries, undo: bool):
 def write(root: Path, db: Path, patches, label: str) -> int:
     from foreclosure_scraper.web_artifact import board_lock, patch_rows_by_id
 
-    with board_lock(root, owner="apply_sc_county_mailing", wait=600):
+    with board_lock(root, owner="apply_sc_county_mailing", wait=600, exclusive=True):
         res = patch_rows_by_id(patches, {"notes": label}, docs_dir=root / "docs")
     print("patched:", {k: res.get(k) for k in ("applied", "stale", "not_found")})
     return 0 if res.get("applied") == len(patches) else 3

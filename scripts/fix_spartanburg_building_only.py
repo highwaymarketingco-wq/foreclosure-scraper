@@ -64,7 +64,7 @@ def load_answers(data: Path) -> dict:
 def write(patches: dict, note: str) -> int:
     patches = {lid: fx.ready(p) for lid, p in patches.items()}
     root = Path(board_db.db_path()).resolve().parent
-    with board_lock(root, owner="fix_spartanburg_building_only", wait=1800, poll=10):
+    with board_lock(root, owner="fix_spartanburg_building_only", wait=1800, poll=10, exclusive=True):
         res = patch_rows_by_id(patches, {"notes": note}, docs_dir=root / "docs")
     return int(res.get("applied") or 0)
 

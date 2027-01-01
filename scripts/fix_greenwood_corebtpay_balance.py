@@ -121,7 +121,7 @@ def main(argv=None) -> int:
     applied = 0
     for i in range(0, len(keys), args.batch):
         patches = {k: {"raw": copy.deepcopy(todo[k][0])} for k in keys[i:i + args.batch]}
-        with board_lock(REPO, owner="fix_greenwood_corebtpay_balance", wait=1800, poll=10):
+        with board_lock(REPO, owner="fix_greenwood_corebtpay_balance", wait=1800, poll=10, exclusive=True):
             r = patch_existing_rows(patches, {"fix_greenwood_corebtpay_balance": len(patches)}, docs_dir=docs)
         applied += r.get("applied", 0)
         print(f"  saved {applied:,} of {len(keys):,}")

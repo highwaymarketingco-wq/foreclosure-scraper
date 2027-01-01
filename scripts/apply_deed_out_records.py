@@ -101,7 +101,10 @@ def _mail(value) -> str:
 def evidence(rec: dict, sales: dict) -> dict | None:
     """The new raw.deed_out block, only when held records say "yes" and the row does not yet."""
     old = (rec.get("raw") or {}).get("deed_out") or {}
-    if old.get("status") == "yes":
+    # an applied "yes" with no strength on it is looked at again to get one
+    unrated = old.get("basis") in L.RECORD_BASES \
+        and (old.get("review") == L.NOT_SCREENED or "proof" not in old)
+    if old.get("status") == "yes" and not unrated:
         return None
     county, as_of = county_record(rec)
     new = L.deed_out(rec, county=county, today=TODAY, county_as_of=as_of,
@@ -129,6 +132,7 @@ def build(a) -> int:
                       "pid": parcel_cache._norm_id(rec.get("parcel_id") or ""),
                       "mailing": _mail(hit.get("owner_mailing"))})
     same = party_mailings(found)
+    hold = {int(x) for x in a.review_ids.split(",") if x.strip()}
     with open(out, "w") as f:
         for e in found:
             lid, key, rec, new = e["id"], e["key"], e["rec"], e["new"]
@@ -136,12 +140,17 @@ def build(a) -> int:
                 counts["held back: old owner's other parcel mails to the new owner"] += 1
                 continue
             raw = rec.get("raw") or {}
+            if lid in hold:
+                new = {**new, "proof": "review", "review": "held by hand after review"}
             counts["rows to mark yes"] += 1
+            counts[f"proof: {new.get('proof')}"] += 1
             counts["HOT/WARM"] += L.hot_warm(raw)
             counts[f"basis: {new['basis']}"] += 1
             counts[f"county: {rec.get('county')} {rec.get('state')}"] += 1
             counts[f"was: {(raw.get('deed_out') or {}).get('status')}"] += 1
             f.write(json.dumps({"id": lid, "key": key, "new": new, "old": raw.get("deed_out")}) + "\n")
+    if a.ids_out:
+        Path(a.ids_out).write_text(json.dumps([json.loads(line)["id"] for line in open(out)]))
     for k, v in sorted(counts.items()):
         print(f"{v:>7,}  {k}")
     print("dry run; plan:", out)
@@ -190,6 +199,8 @@ def main() -> int:
     ap.add_argument("--undo", metavar="FILE")
     ap.add_argument("--db", default=str(ROOT / "board.db"), help="board to read (dry run only)")
     ap.add_argument("--data-dir", default=str(ROOT / "data"))
+    ap.add_argument("--ids-out", help="also write the plan's row ids here, for score_board_streaming --only-ids")
+    ap.add_argument("--review-ids", default="", help="row ids to mark for review, not strong proof")
     a = ap.parse_args()
     if not a.apply:
         if a.undo:

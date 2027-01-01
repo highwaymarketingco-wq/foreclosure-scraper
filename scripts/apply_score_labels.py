@@ -140,7 +140,7 @@ def main(argv=None) -> int:
     with open(undo_path, "w") as fh:
         for u in undo:
             fh.write(json.dumps(u, default=str) + "\n")
-    with board_lock(docs.parent, owner="apply_score_labels", wait=1800, poll=10):
+    with board_lock(docs.parent, owner="apply_score_labels", wait=1800, poll=10, exclusive=True):
         res = patch_rows_by_id(patches, {"apply_score_labels": f"{len(patches)} ids"}, docs_dir=docs)
     print("written:", {k: res.get(k) for k in ("applied", "stale", "not_found")})
     print(f"undo file: {undo_path}")

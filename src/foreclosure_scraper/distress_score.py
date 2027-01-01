@@ -60,6 +60,7 @@ import structlog
 
 from .mailing_shape import mailing_dict
 from .quiet_title.names import is_entity as _is_entity_name, roll_markers as _roll_markers
+from .land_labels import deed_out_sold
 from .sc_tax_stage import (SOLD_OUT_OF_DISTRESS, classify as _sc_classify, is_flc_source,
                            sc_tax_sale_status)
 from .models import Listing
@@ -2555,12 +2556,30 @@ def _derive_tier(ds: dict, eq_ok: bool, eq_evidenced: Optional[bool]) -> str:
     return _sold_cap(ds, _tier_floor(ds, _derive_base_tier(ds, eq_ok, eq_evidenced)))
 
 
+def owner_sold(rows: list) -> Optional[dict]:
+    """Owner rule 2026-12-31: sold properties are not leads. The parcel counts as sold when a row
+    on it holds a strong "deed out: yes" and no other row names a different owner (that one may be
+    the buyer, with a problem of their own)."""
+    from .call_ready import names_agree
+    sold = [li for li in rows if deed_out_sold((li.raw or {}).get("deed_out"))]
+    if not sold:
+        return None
+    for li in rows:
+        if li not in sold and li.owner_name \
+                and all(names_agree(s.owner_name, li.owner_name, 1) is False for s in sold):
+            return None
+    return {"deed_date": max(str(((li.raw["deed_out"].get("instrument") or {}).get("date")
+                                  or (li.raw["deed_out"].get("instrument") or {}).get("recorded")
+                                  or ""))[:10] for li in sold)}
+
+
 def _sold_cap(ds: dict, tier: str) -> str:
     """Owner decision 2026-12-27: an SC parcel sold at tax sale (redemption over, or still
     running) is not a distressed-lane lead, whatever else is on it (sc_tax_stage.
     sc_tax_sale_status). The row and its facts stay; the foreclosure lane is untouched."""
     sold = ds.get("sc_sold")
-    if not sold or sold.get("status") not in SOLD_OUT_OF_DISTRESS or ds.get("lane") == "foreclosure":
+    out = bool(sold) and sold.get("status") in SOLD_OUT_OF_DISTRESS
+    if not (out or ds.get("owner_sold")) or ds.get("lane") == "foreclosure":
         return tier
     if tier != "COLD":
         ds["tier_withheld"] = tier
@@ -3404,6 +3423,10 @@ def _score_group(active: list[Listing], prior_prices: dict, today: date,
         ds["sc_sold"] = sold                       # label: sold["label"], deadline: sold["redeem_by"]
         if sold["status"] in SOLD_OUT_OF_DISTRESS:
             ds["distress_excluded"] = "sc_tax_sale_sold"
+    gone = owner_sold([*active, *context])
+    if gone and lane != "foreclosure":
+        ds["owner_sold"] = gone                    # the row and its facts stay
+        ds.setdefault("distress_excluded", "owner_sold")
     # written only where it decides the tier: one problem, with the equity and mailing HOT needs
     if stack == 1 and mailable and eq in ("high", "med") and not hot_problem_on_record(sigs):
         ds["hot_problem"] = False

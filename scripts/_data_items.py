@@ -51,7 +51,7 @@ def report(counts: Counter):
 
 def apply_identity(plan, undo_path, note):
     from foreclosure_scraper.web_artifact import board_lock, rekey_rows_by_id
-    with board_lock(str(ROOT), owner=note, wait=2400, poll=10), open(undo_path, "x") as u:
+    with board_lock(str(ROOT), owner=note, wait=2400, poll=10, exclusive=True), open(undo_path, "x") as u:
         con = ro()
         changes = {}
         for lid, p in plan.items():
@@ -68,7 +68,7 @@ def apply_identity(plan, undo_path, note):
 
 def undo_identity(undo_path, note):
     from foreclosure_scraper.web_artifact import board_lock, rekey_rows_by_id
-    with board_lock(str(ROOT), owner=note + "_undo", wait=2400, poll=10):
+    with board_lock(str(ROOT), owner=note + "_undo", wait=2400, poll=10, exclusive=True):
         con = ro()
         changes = {}
         for line in open(undo_path):

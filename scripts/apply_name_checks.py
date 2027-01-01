@@ -128,7 +128,7 @@ def main() -> int:
         if a.apply and not a.plan:
             ap.error("--apply needs --plan FILE (written by the dry run)")
         from foreclosure_scraper.web_artifact import board_lock
-        with board_lock(str(ROOT), owner="name_checks", wait=2400, poll=10):
+        with board_lock(str(ROOT), owner="name_checks", wait=2400, poll=10, exclusive=True):
             if a.undo:
                 _write(_current([json.loads(x) for x in open(a.undo)]), "old", ROOT, "name_check undo")
                 return 0
