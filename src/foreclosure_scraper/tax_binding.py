@@ -722,16 +722,27 @@ def _money_text(v: float) -> str:
     return f"${v:,.2f}"
 
 
+def _late_total(ev: dict) -> float:
+    """The past-due total a check states, in either evidence shape (verified_tax_owed); 0.0 if none."""
+    total = _num(ev.get("total_delinquent"))
+    if total is None:
+        total = _num(ev.get("total_late_balance"))
+    return total or 0.0
+
+
 def county_check_note(rec: dict) -> dict:
     """raw['tax_county_check']: the verdict, when it was checked, and one short line of what the
     county's site showed (amounts and years only)."""
     ev = rec.get("evidence") if isinstance(rec.get("evidence"), dict) else {}
     verdict = rec.get("verdict")
-    total = _num(ev.get("total_delinquent")) or 0.0
+    total = _late_total(ev)
     pending = {y: _num(ev["not_yet_delinquent_due"].get(str(y))) for y in _year_keys(ev.get("not_yet_delinquent_due"))}
     if verdict == "confirmed":
         n = ev.get("years_delinquent")
-        detail = f"{_money_text(total)} past due" + (f" over {n} year{'s' if n != 1 else ''}" if isinstance(n, int) else "")
+        if not isinstance(n, int):
+            n = len(_year_keys(ev.get("late_years_owed"))) or None
+        detail = (f"{_money_text(total)} past due" if total > 0 else "past due, amount not published") \
+            + (f" over {n} year{'s' if n != 1 else ''}" if n is not None else "")
     elif bill_not_late(rec):
         detail = "no past-due bill"
     elif verdict == "stale":
@@ -781,7 +792,7 @@ def _claim_ids(row: Any) -> list[str]:
 def _cleared(rec: dict) -> bool:
     """The county showed nothing past due (paid, never owed, or only a bill not yet late)."""
     ev = rec.get("evidence") if isinstance(rec.get("evidence"), dict) else {}
-    return rec.get("verdict") in ("stale", "refuted") and (_num(ev.get("total_delinquent")) or 0.0) <= 0
+    return rec.get("verdict") in ("stale", "refuted") and _late_total(ev) <= 0
 
 
 def _mobile_home_account(raw: dict) -> bool:
@@ -856,8 +867,7 @@ def county_check_balance(row: Any, rec: dict) -> Optional[dict]:
     """For a stale or refuted check of the row's own parcel: the past-due balance the county's site
     still shows (raw['tax_owed'] from the check), or {} when it shows none (the balance goes)."""
     ev = rec.get("evidence") if isinstance(rec.get("evidence"), dict) else {}
-    total = _num(ev.get("total_delinquent")) or 0.0
-    if total <= 0:
+    if _late_total(ev) <= 0:
         return {}
     return verified_tax_owed(row, rec)
 
@@ -911,8 +921,8 @@ def record_checks_row(row: Any, rec: dict) -> bool:
     # a search that found no bill at all says nothing about the parcel (a format miss looks the same)
     if ev.get("bills_found") == 0:
         return False
-    # the bill names another owner at another address: the row's parcel number itself is in doubt
-    if ev.get("owner_match") == "different" and ev.get("address_relation") == "conflict":
+    # the bill names another owner: sold since, or the row's parcel number is wrong. Left as it was
+    if ev.get("owner_match") == "different":
         return False
     # the row's own tax claim names another parcel, or only a resolver put this one on the row
     claim = _claim_ids(row)
