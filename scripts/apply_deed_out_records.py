@@ -68,6 +68,35 @@ def county_record(rec: dict) -> tuple:
     return got, when
 
 
+def party_mailings(plan: list) -> set:
+    """Plan entries whose old owner still holds another parcel that mails to the "new" owner's
+    address: the same people under another name. One pass over each county cache."""
+    want: dict = {}
+    for e in plan:
+        want.setdefault((e["county"], e["state"]), []).append(e)
+    same = set()
+    for (county, state), entries in want.items():
+        path = parcel_cache._db_path(county, state)
+        if not path.exists():
+            continue
+        con = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
+        if "owner_mailing" in {r[1] for r in con.execute("pragma table_info(parcels)")}:
+            marks = {e["mailing"]: [] for e in entries if e["mailing"]}
+            for pid, owner, mail in con.execute("select id,owner,owner_mailing from parcels"):
+                k = _mail(mail)
+                if k in marks:
+                    marks[k].append((pid, L._party_words(owner)))
+            for e in entries:
+                if any(pid != e["pid"] and w & e["claim"] for pid, w in marks.get(e["mailing"], [])):
+                    same.add(e["id"])
+        con.close()
+    return same
+
+
+def _mail(value) -> str:
+    return " ".join(str(value or "").upper().replace(",", " ").split())
+
+
 def evidence(rec: dict, sales: dict) -> dict | None:
     """The new raw.deed_out block, only when held records say "yes" and the row does not yet."""
     old = (rec.get("raw") or {}).get("deed_out") or {}
@@ -87,11 +116,23 @@ def build(a) -> int:
     out = Path(a.plan or ROOT / "data" / "plans" / f"deed_out_records_plan_{TODAY}.jsonl")
     out.parent.mkdir(parents=True, exist_ok=True)
     counts: Counter = Counter()
+    found = []
+    for lid, key, doc in rows(con):
+        rec = json.loads(doc)
+        new = evidence(rec, sales)
+        if not new:
+            continue
+        hit = (county_record(rec)[0] or (None, None))[0] or {}
+        found.append({"id": lid, "key": key, "rec": rec, "new": new, "county": rec.get("county"),
+                      "state": rec.get("state"), "claim": L._claim_names(rec),
+                      "pid": parcel_cache._norm_id(rec.get("parcel_id") or ""),
+                      "mailing": _mail(hit.get("owner_mailing"))})
+    same = party_mailings(found)
     with open(out, "w") as f:
-        for lid, key, doc in rows(con):
-            rec = json.loads(doc)
-            new = evidence(rec, sales)
-            if not new:
+        for e in found:
+            lid, key, rec, new = e["id"], e["key"], e["rec"], e["new"]
+            if lid in same:
+                counts["held back: old owner's other parcel mails to the new owner"] += 1
                 continue
             raw = rec.get("raw") or {}
             counts["rows to mark yes"] += 1

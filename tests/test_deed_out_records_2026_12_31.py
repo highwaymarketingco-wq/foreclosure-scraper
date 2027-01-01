@@ -4,7 +4,8 @@ from datetime import date
 from foreclosure_scraper import land_labels as L
 
 TODAY = date(2026, 12, 31)
-HIT = {"owner": "NEWMAN PAT", "sale_date": "2026-11-02", "address": "12 SAMPLE RD"}
+HIT = {"owner": "NEWMAN PAT", "sale_date": "2026-11-02", "address": "12 SAMPLE RD",
+       "sale_price": 150000}
 
 
 def row(**kw):
@@ -30,7 +31,15 @@ def test_county_record_is_not_proof():
     assert county(raw={"parcel_from_address": {}}) is None
     assert county(hit={**HIT, "owner": "OLDFIELD SAM"}) is None          # shared surname
     assert county(owner_name="MC DONNA LEE", hit={**HIT, "owner": "MCDONNA R"}) is None
-    assert county(hit={**HIT, "sale_date": "2024-12-30"}) is None
+    assert county(hit={**HIT, "sale_date": "2025-12-30"}) is None
+    assert county(hit={**HIT, "sale_price": 10}) is None
+    assert county(hit={**HIT, "sale_price": None}) is None
+    assert county(hit={**HIT, "owner": "OLDFEILD JAMIE"}) is None          # one-letter typo
+    assert county(source="x.county_tax_overage_claims") is None
+    assert county(source="x.county_vacant", first_seen="2026-12-01T00:00:00") is None
+    assert county(acreage=11.9, hit={**HIT, "acreage": 4.5}) is None
+    assert county(raw={"gis": {"owner": "THIRDMAN LEE"}}) is None
+    assert county(raw={"owner_mailing": {"owner": "OLDFIELD JAMIE; NEWMAN PAT"}}) is None
     assert county(hit={**HIT, "sale_date": "2027-02-01"}) is None
     assert county(hit={**HIT, "sale_date": None}) is None
     assert county(hit={**HIT, "address": "14 SAMPLE RD"}) is None
@@ -40,7 +49,7 @@ def test_county_record_is_not_proof():
 
 def test_county_sale_record_needs_the_owner_as_seller():
     sale = {"sale_date": "2026-03-04", "grantor": "JAMIE OLDFIELD", "grantee": "PAT NEWMAN",
-            "deed_book": "1", "deed_page": "2"}
+            "deed_book": "1", "deed_page": "2", "price": 90000}
     got = L.sales_record_deed_out(row(), [sale], today=TODAY)
     assert got["instrument"] == {"date": "2026-03-04", "book": "1", "page": "2"}
     for bad in ({"grantor": "OLDFIELD SAM"}, {"grantee": "OLDFIELD TRUST"}, {"sale_date": "2024-01-01"}):
@@ -62,3 +71,6 @@ def test_a_run_without_the_county_record_keeps_the_held_yes():
     patch = L.row_patch(row(raw={"deed_out": held, "call_ready": {"tier": "A"},
                                  "lead_tier": "HOT"}), bands={}, cutoffs={}, today=TODAY)
     assert "deed_out" not in patch
+    missed = L.row_patch(row(raw={"deed_out": held, "lead_tier": "HOT"}), bands={}, cutoffs={},
+                         today=TODAY, county=(None, None))
+    assert "deed_out" not in missed
