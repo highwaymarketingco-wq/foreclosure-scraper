@@ -641,6 +641,42 @@ def sales_record_deed_out(rec: dict, sales: Any, *, today: date) -> dict | None:
     return None
 
 
+def _names_the_owner(owner: Any, other: Any) -> bool:
+    """First and last name both (a surname or first name alone is a relative or a namesake); a
+    one-word name only when the two lines are the same."""
+    own, theirs = _party_words(owner), _party_words(other)
+    if len(own) >= 2:
+        return len(own & theirs) >= 2
+    return bool(own) and _name_words(owner) == _name_words(other)
+
+
+def _rated_yes_stands(rec: dict, old: dict, new: dict | None, county: tuple | None) -> bool:
+    """A "yes" that was screened and rated is cleared only by something that contradicts it, never
+    because a re-check no longer reaches "yes" (a lagging roll, a later sale, a partial index or a
+    register search that settles nothing all do that). What contradicts it: a register conveyance
+    takes its place; a register "none found" searched on or after the deed date; the county naming
+    the row's owner on a deed at least as late; one held name line showing the "old" and "new"
+    owner of that very deed as co-owners; and, when it was only rated "review", a later deed."""
+    if old.get("status") != "yes" or old.get("basis") not in RECORD_BASES or "proof" not in old \
+            or old.get("review") == NOT_SCREENED:
+        return False
+    new = new or {}
+    proven = str(_d(old.get("instrument")).get("date") or "")
+    if new.get("basis") == REGISTER_BASIS:
+        return False
+    if new.get("status") == "no":
+        return str(new.get("searched_on") or "") < proven
+    if old["proof"] != "strong" and new.get("status") == "yes" \
+            and str(_d(new.get("instrument")).get("date") or "") > proven:
+        return False
+    hit = (county or (None,))[0] or {}
+    when = _iso(hit.get("sale_date")) or ""
+    if when >= proven and _names_the_owner(rec.get("owner_name"), hit.get("owner")):
+        return False
+    return not (old["basis"] == RECORD_BASES[0] and when == proven
+                and _co_owners(rec, _party_words(rec.get("owner_name")), _party_words(hit.get("owner"))))
+
+
 def deed_out(rec: dict, *, county: tuple | None = None, sales: Any = (),
              today: date | None = None, county_as_of: str = "") -> dict | None:
     """yes / no / unknown, dated. "yes" requires a conveyance confirmed as this parcel's
@@ -648,7 +684,8 @@ def deed_out(rec: dict, *, county: tuple | None = None, sales: Any = (),
     name whose chain is bound to the parcel by book and page or sale date (rules 2B test, field 3):
     a county roll that still names the owner is not a land-records search."""
     raw = _d(rec.get("raw"))
-    if is_estate_row(rec):
+    stored = _d(raw.get("deed_out")).get("basis") in RECORD_BASES
+    if is_estate_row(rec) and not stored:      # a held mark is re-evaluated whatever the row became
         return None
     today = today or date.today()
     held = sales_record_deed_out(rec, sales, today=today)
@@ -656,7 +693,8 @@ def deed_out(rec: dict, *, county: tuple | None = None, sales: Any = (),
         held = county_record_deed_out(rec, county[0], county[1], today=today, as_of=county_as_of)
     dc = [t for t in _d(raw.get("deed_chain")).get("transfers") or [] if isinstance(t, dict)]
     rc = _d(raw.get("rod_chain"))
-    if not (dc or rc or hot_warm(raw) or held):
+    # a stored record mark is always looked at again, whatever the row's tier has become
+    if not (dc or rc or hot_warm(raw) or held or stored):
         return None
     last = max((t for t in dc if t.get("date")), key=lambda t: str(t["date"]), default=None)
     out: dict = {}
@@ -715,7 +753,10 @@ def row_patch(rec: dict, *, bands: dict, cutoffs: dict, today: date, cache: dict
                              county_as_of=county_as_of),
     }
     old_out, out = _d(raw.get("deed_out")), new["deed_out"]
-    if out and out.get("basis") in RECORD_BASES:
+    if _rated_yes_stands(rec, old_out, out, county):
+        new["deed_out"] = None
+    elif out and out.get("basis") in RECORD_BASES:
+        # only apply_deed_out_records screens a proof, so a pass never rates one by itself
         same = old_out.get("basis") == out["basis"] and old_out.get("instrument") == out.get("instrument")
         if same and "proof" in old_out:             # a rating already given stands
             out = {**out, "proof": old_out["proof"]}
@@ -726,8 +767,11 @@ def row_patch(rec: dict, *, bands: dict, cutoffs: dict, today: date, cache: dict
         else:
             out = {**out, "proof": "review", "review": NOT_SCREENED}
         new["deed_out"] = None if out == old_out else out
+    got = new["deed_out"] or {}
+    none_found_since = got.get("status") == "no" \
+        and str(got.get("searched_on") or "") >= str(_d(old_out.get("instrument")).get("date") or "")
     if old_out.get("basis") in RECORD_BASES and not (county and county[0]) \
-            and (new["deed_out"] or {}).get("status") != "yes":
+            and got.get("status") != "yes" and not none_found_since:
         new["deed_out"] = None                  # not re-checked: keep the held answer
     old_access = _d(raw.get("road_access"))
     if old_access.get("checked_at") and not (access or {}).get("checked_at"):

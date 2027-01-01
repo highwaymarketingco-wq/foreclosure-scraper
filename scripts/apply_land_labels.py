@@ -138,7 +138,10 @@ def build(a) -> int:
                 continue
             n += 1
             tally(counts, rec, patch)
-            f.write(json.dumps({"id": lid, "key": key, "raw": patch}) + "\n")
+            line = {"id": lid, "key": key, "raw": patch}
+            if "deed_out" in patch:              # the apply skips it if the row's has changed since
+                line["seen_deed_out"] = (rec.get("raw") or {}).get("deed_out")
+            f.write(json.dumps(line) + "\n")
     for k, v in sorted(counts.items()):
         print(f"{v:>9,}  {k}")
     print(f"{n:,} of {total:,} rows would be written (dry run); plan: {out}")
@@ -185,6 +188,9 @@ def apply(a) -> int:
                 new = dict(e["raw"])
                 if raw.get("value_split") and new.pop("value_split", None) is not None:
                     total["value_split kept: the row has one now"] += 1
+                if "seen_deed_out" in e and raw.get("deed_out") != e["seen_deed_out"] \
+                        and new.pop("deed_out", None) is not None:
+                    total["deed_out kept: changed since the plan"] += 1
                 if not new:
                     continue
                 u.write(json.dumps({"id": e["id"], "key": e["key"], "new": new,
