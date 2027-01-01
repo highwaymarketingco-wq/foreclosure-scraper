@@ -8,12 +8,12 @@
   "unconfirmed": 0,
   "wall": 48988
  },
- "generated_at": "2027-01-01T08:42:13Z",
+ "generated_at": "2027-01-01T09:06:10Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2027-01-01T08:42:07Z",
+  "at": "2027-01-01T09:06:03Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 2000,
@@ -23,17 +23,16 @@
    "errors": {},
    "requests": {
     "gis.buncombecounty.org": 4,
-    "gis.lincolncountync.gov": 155,
+    "gis.lincolncountync.gov": 415,
     "gis.rutherfordcountync.gov": 4,
-    "gisweb.hendersoncountync.gov": 3,
-    "laurenscountygis.org": 4,
-    "portal-nc.tylertech.cloud": 32,
-    "roster:apps.pittcountync.gov": 1,
-    "services1.arcgis.com": 1
+    "gisweb.hendersoncountync.gov": 10,
+    "laurenscountygis.org": 45,
+    "meckgis.mecklenburgcountync.gov": 43,
+    "roster:oconee-so-sc.zuercherportal.com": 1
    }
   },
   "result": {},
-  "seconds": 374,
+  "seconds": 938,
   "selection": {
    "applies": 9676,
    "not_due_ttl": 9676
