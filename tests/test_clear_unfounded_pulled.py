@@ -39,6 +39,10 @@ def test_a_later_confirmed_county_check_clears_a_tax_roll_row_only():
     for rec in (_check("stale"), _check(at="2026-10-01T00:00:00Z")):
         row["raw"]["verification"] = [rec]
         assert C.reason(row, FAILED, TODAY) is None
+    other = _check()
+    other["evidence"]["owner_match"] = "different"
+    row["raw"]["verification"] = [other]
+    assert C.reason(row, FAILED, TODAY) is None
 
 
 def test_clearing_removes_the_tag_and_status_and_can_be_put_back():

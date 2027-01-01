@@ -13,7 +13,7 @@ source reads the row again. Two kinds are removed:
   run     tagged by the 2026-10-15 run, whose record (docs/run_health.json) shows the row's source
           as not OK or with zero rows
   county  a tax_lien roll row whose county check of its own parcel, dated after the tag and not
-          expired, confirms the delinquency
+          expired, confirms the delinquency (not when the bill names a different owner)
 
 A tagged row with a live row of the same source and parcel is left alone (the live row stands for
 the property). The clearing itself is placeholder_twins.repair_reseen(): the tag, the status and
@@ -81,7 +81,8 @@ def reason(rec: dict, failed: set[str], today: datetime) -> str | None:
     v = TB.decisive_tax_record(raw, today)
     if (v and v.get("verdict") == "confirmed" and not is_expired(v, today)
             and str(v.get("checked_at") or "")[:19] > str(ps.get("first_missed_at") or "9999")[:19]
-            and TB.record_checks_row(rec, v)):
+            and TB.record_checks_row(rec, v)
+            and (v.get("evidence") or {}).get("owner_match") != "different"):
         return "county"
     return None
 
