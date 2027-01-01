@@ -87,7 +87,8 @@ def party_mailings(plan: list) -> set:
                 if k in marks:
                     marks[k].append((pid, L._party_words(owner)))
             for e in entries:
-                if any(pid != e["pid"] and w & e["claim"] for pid, w in marks.get(e["mailing"], [])):
+                if e["new"]["basis"] == L.RECORD_BASES[0] and any(
+                        pid != e["pid"] and w & e["claim"] for pid, w in marks.get(e["mailing"], [])):
                     same.add(e["id"])
         con.close()
     return same

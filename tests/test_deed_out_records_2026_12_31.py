@@ -36,6 +36,7 @@ def test_county_record_is_not_proof():
     assert county(hit={**HIT, "sale_price": None}) is None
     assert county(hit={**HIT, "owner": "OLDFEILD JAMIE"}) is None          # one-letter typo
     assert county(source="x.county_tax_overage_claims") is None
+    assert county(hit={**HIT, "owner": "NEWMAN PAT (L-EST)"}) is None
     assert county(source="x.county_vacant", first_seen="2026-12-01T00:00:00") is None
     assert county(acreage=11.9, hit={**HIT, "acreage": 4.5}) is None
     assert county(raw={"gis": {"owner": "THIRDMAN LEE"}}) is None

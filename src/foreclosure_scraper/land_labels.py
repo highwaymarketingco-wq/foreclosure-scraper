@@ -582,7 +582,7 @@ def county_record_deed_out(rec: dict, hit: dict | None, tier: str | None, *, tod
     third = _party_words(_d(raw.get("gis")).get("owner"))
     if third and not _same_party(third, claim) and not _same_party(third, now):
         return None
-    if re.search(r"LIFE ESTATE|L/E", f"{hit.get('owner')} {rec.get('owner_name')}".upper()):
+    if re.search(r"LIFE ESTATE|L/E|\bL-EST\b", f"{hit.get('owner')} {rec.get('owner_name')}".upper()):
         return None
     acres, theirs = _num(rec.get("acreage")), _num(hit.get("acreage"))
     if acres and theirs and abs(acres - theirs) > 0.25 * max(acres, theirs):
@@ -690,7 +690,7 @@ def row_patch(rec: dict, *, bands: dict, cutoffs: dict, today: date, cache: dict
                              county_as_of=county_as_of),
     }
     old_out = _d(raw.get("deed_out"))
-    if old_out.get("basis") in RECORD_BASES and not (county and county[0]) and not sales \
+    if old_out.get("basis") in RECORD_BASES and not (county and county[0]) \
             and (new["deed_out"] or {}).get("status") != "yes":
         new["deed_out"] = None                  # not re-checked: keep the held answer
     old_access = _d(raw.get("road_access"))
