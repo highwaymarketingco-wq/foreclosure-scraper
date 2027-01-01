@@ -8,32 +8,44 @@
   "unconfirmed": 447,
   "wall": 0
  },
- "generated_at": "2027-01-01T07:42:33Z",
+ "generated_at": "2027-01-01T07:52:28Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2027-01-01T07:42:33Z",
+  "at": "2027-01-01T07:52:28Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
   "per_verifier_rows": null,
   "recheck_only": false,
   "requests": {
-   "errors": {},
+   "errors": {
+    "roster:legacyweb.randolphcountync.gov": 1
+   },
    "requests": {
     "gis.buncombecounty.org": 4,
     "gis.lincolncountync.gov": 17,
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
-    "laurenscountygis.org": 4
+    "laurenscountygis.org": 4,
+    "rockhillgis.cityofrockhill.com": 3,
+    "roster:legacyweb.randolphcountync.gov": 1,
+    "roster:p2c.clevelandcounty.com": 1,
+    "roster:pasquotank-911-nc.zuercherportal.com": 1,
+    "roster:wakeso.policetocitizen.com": 1
    }
   },
-  "result": {},
-  "seconds": 107,
+  "result": {
+   "checked": 7,
+   "unconfirmed": 7
+  },
+  "seconds": 104,
   "selection": {
    "applies": 650,
-   "not_due_retry": 349,
+   "band_5": 7,
+   "due_retry": 7,
+   "not_due_retry": 342,
    "not_due_ttl": 301
   },
   "source": null,
@@ -45,10 +57,10 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 2731520,
+   "bytes": 2731856,
    "file": "000.json",
    "rows": 1691,
-   "sha256": "447d360e381eae59c988c29375c43bd8f763cfb47ca804422d6ba61eda5f8db0"
+   "sha256": "f0ac33f666798202c3f011b7a43fe7d8aa1693848cc719a2871f8841d2926f40"
   }
  ],
  "signal": "jail_booking",
