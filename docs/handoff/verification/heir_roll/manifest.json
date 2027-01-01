@@ -8,12 +8,12 @@
   "unconfirmed": 1823,
   "wall": 0
  },
- "generated_at": "2027-01-01T10:19:35Z",
+ "generated_at": "2027-01-01T10:31:46Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2027-01-01T10:19:33Z",
+  "at": "2027-01-01T10:31:41Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
@@ -22,40 +22,22 @@
   "requests": {
    "errors": {},
    "requests": {
-    "devsvcs.gastonianc.gov": 95,
     "gis.buncombecounty.org": 4,
-    "gis.gastoncountync.gov": 26,
-    "gis.lincolncountync.gov": 32,
+    "gis.lincolncountync.gov": 17,
     "gis.rutherfordcountync.gov": 4,
-    "gisweb.hendersoncountync.gov": 119,
-    "laurenscountygis.org": 29,
-    "meckgis.mecklenburgcountync.gov": 50,
-    "portal-nc.tylertech.cloud": 37,
-    "roster:pickens-so-sc.zuercherportal.com": 1,
-    "services1.arcgis.com": 2,
-    "services6.arcgis.com": 26
+    "gisweb.hendersoncountync.gov": 3,
+    "laurenscountygis.org": 9,
+    "portal-nc.tylertech.cloud": 28,
+    "roster:mecksheriffweb.mecklenburgcountync.gov": 1
    }
   },
-  "result": {
-   "checked": 25,
-   "deferred": 25,
-   "left_for_a_resting_source": 475,
-   "unconfirmed": 25
-  },
-  "seconds": 294,
+  "result": {},
+  "seconds": 103,
   "selection": {
-   "applies": 25434,
-   "band_2": 3954,
-   "band_3": 182,
-   "band_4": 10005,
-   "band_5": 891,
-   "due_new": 3954,
-   "due_retry": 754,
-   "due_retry_transient": 299,
-   "due_ttl": 10025,
-   "not_due_retry": 93,
-   "not_due_ttl": 10309,
-   "resting_host": 32512
+   "applies": 2073,
+   "not_due_retry": 24,
+   "not_due_ttl": 2049,
+   "resting_source": 55873
   },
   "source": null,
   "tier": null
