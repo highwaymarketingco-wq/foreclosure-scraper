@@ -55,3 +55,48 @@ def test_a_score_hold_does_not_keep_a_sold_row_warm():
     assert S.held_reason(old, {"tier": "COLD", "signals": []}, [], date(2026, 12, 31))
     gone = {"tier": "COLD", "signals": [], "owner_sold": {"deed_date": "2026-11-02"}}
     assert S.held_reason(old, gone, [], date(2026, 12, 31)) is None
+
+
+def _record_row(block):
+    return {"owner_name": "OLDFIELD JAMIE", "source": "x.county_delinquent_tax", "parcel_id": "1",
+            "county": "York", "state": "SC",
+            "raw": {"distress_stack": {"tier": "WARM"}, "deed_out": block}}
+
+
+def _patch(row, hit, sales=()):
+    from datetime import date
+    return L.row_patch(row, bands={}, cutoffs={}, today=date(2026, 12, 31), county=(hit, "exact"),
+                       sales=sales).get("deed_out")
+
+
+def test_a_newer_county_sale_does_not_reset_a_strong_yes():
+    row = _record_row(STRONG)
+    for hit in ({"owner": "THIRDMAN LEE", "sale_date": "2026-12-20", "sale_price": 90000},
+                {"owner": "THIRDMAN LEE", "sale_date": "2026-12-20", "sale_price": 0}):
+        assert _patch(row, hit) is None
+    # the county names the row's owner again: the county-record proof no longer holds
+    assert _patch(row, {"owner": "OLDFIELD JAMIE", "sale_date": "2015-01-01"})["status"] == "unknown"
+
+
+def test_a_sales_record_mark_survives_a_partial_sales_index():
+    held = {**STRONG, "basis": L.RECORD_BASES[1]}
+    lagging = {"owner": "OLDFIELD JAMIE", "sale_date": "2015-01-01"}     # county roll not caught up
+    assert _patch(_record_row(held), lagging) is None                    # the sale is not in this index
+    caught_up = {"owner": "OLDFIELD JAMIE", "sale_date": "2026-12-01"}   # the row's owner bought it
+    assert _patch(_record_row(held), caught_up)["status"] == "unknown"
+
+
+def test_call_ready_leaves_the_foreclosure_lane_alone():
+    from datetime import date
+    from foreclosure_scraper import call_ready as C
+    today = date(2026, 12, 31)
+    upset = {"state": "NC", "county": "Buncombe", "owner_name": "OLDFIELD JAMIE", "parcel_id": "1",
+             "listing_type": "foreclosure_sale", "sale_date": "2026-12-28", "source": "x.sale",
+             "raw": {"upset_bid": {"deadline_iso": "2027-01-08"}}}
+    before = C.call_ready(upset, today)
+    upset["raw"]["deed_out"] = STRONG
+    after = C.call_ready(upset, today)
+    assert after["lane"] == "D" and after == before and "owner_sold" not in after["unmet"]
+    sold = {**upset, "listing_type": "tax_lien", "sale_date": None,
+            "raw": {"deed_out": STRONG, "distress_stack": {"tier": "COLD"}}}
+    assert "owner_sold" in C.call_ready(sold, today)["unmet"]

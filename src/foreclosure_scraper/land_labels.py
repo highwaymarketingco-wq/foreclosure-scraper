@@ -641,6 +641,23 @@ def sales_record_deed_out(rec: dict, sales: Any, *, today: date) -> dict | None:
     return None
 
 
+def _rated_yes_stands(rec: dict, old: dict, new: dict | None, county: tuple | None) -> bool:
+    """A "yes" that was screened and rated is not undone by a labelling pass: a later sale by the
+    new owner, or a pass that holds only some of the county sale records, changes nothing about
+    the sale already proven. It is looked at again only when the county record names the row's
+    owner (for a sales-record proof: on a deed at least as late as the one proven)."""
+    if old.get("status") != "yes" or old.get("basis") not in RECORD_BASES or "proof" not in old \
+            or old.get("review") == NOT_SCREENED or (new or {}).get("basis") == REGISTER_BASIS:
+        return False
+    hit = (county or (None,))[0]
+    own, theirs = _party_words(rec.get("owner_name")), _party_words((hit or {}).get("owner"))
+    if not own or not theirs or not _same_party(own, theirs):
+        return True
+    if old["basis"] == RECORD_BASES[0]:
+        return False
+    return (_iso(hit.get("sale_date")) or "") < str(_d(old.get("instrument")).get("date") or "")
+
+
 def deed_out(rec: dict, *, county: tuple | None = None, sales: Any = (),
              today: date | None = None, county_as_of: str = "") -> dict | None:
     """yes / no / unknown, dated. "yes" requires a conveyance confirmed as this parcel's
@@ -715,7 +732,10 @@ def row_patch(rec: dict, *, bands: dict, cutoffs: dict, today: date, cache: dict
                              county_as_of=county_as_of),
     }
     old_out, out = _d(raw.get("deed_out")), new["deed_out"]
-    if out and out.get("basis") in RECORD_BASES:
+    if _rated_yes_stands(rec, old_out, out, county):
+        new["deed_out"] = None
+    elif out and out.get("basis") in RECORD_BASES:
+        # only apply_deed_out_records screens a proof, so a pass never rates one by itself
         same = old_out.get("basis") == out["basis"] and old_out.get("instrument") == out.get("instrument")
         if same and "proof" in old_out:             # a rating already given stands
             out = {**out, "proof": old_out["proof"]}
