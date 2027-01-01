@@ -3,17 +3,17 @@
  "counts": {
   "confirmed": 2390,
   "refuted": 3,
-  "rows": 4290,
+  "rows": 4296,
   "stale": 344,
-  "unconfirmed": 1553,
+  "unconfirmed": 1559,
   "wall": 0
  },
- "generated_at": "2027-01-01T18:01:09Z",
+ "generated_at": "2027-01-01T18:52:42Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2027-01-01T18:01:08Z",
+  "at": "2027-01-01T18:52:42Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 1000,
@@ -21,38 +21,52 @@
   "recheck_only": false,
   "requests": {
    "errors": {
-    "services.nconemap.gov": 6
+    "roster:anderson-so-sc.zuercherportal.com": 1,
+    "services.nconemap.gov": 5
+   },
+   "not_sent_host_resting": {
+    "services.nconemap.gov": 1307
    },
    "requests": {
+    "gis.berkeleycountysc.gov": 6,
     "gis.buncombecounty.org": 4,
-    "gis.gastoncountync.gov": 3,
+    "gis.gastoncountync.gov": 9,
     "gis.lincolncountync.gov": 17,
-    "gis.rutherfordcountync.gov": 35,
+    "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
-    "laurenscountygis.org": 4,
-    "services.nconemap.gov": 232
+    "laurenscountygis.org": 66,
+    "portal-nc.tylertech.cloud": 147,
+    "registerofdeeds.buncombenc.gov": 12,
+    "roster:anderson-so-sc.zuercherportal.com": 1,
+    "roster:dcn.leecountync.gov": 1,
+    "services.nconemap.gov": 141
    }
   },
-  "result": {},
-  "seconds": 5410,
+  "result": {
+   "checked": 6,
+   "unconfirmed": 6
+  },
+  "seconds": 2532,
   "selection": {
-   "applies": 4033,
+   "applies": 4039,
+   "band_2": 6,
+   "due_new": 6,
    "not_due_retry": 1299,
    "not_due_ttl": 2734
   },
   "source": null,
   "tier": null
  },
- "rows": 4290,
+ "rows": 4296,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 5115877,
+   "bytes": 5125574,
    "file": "000.json",
-   "rows": 4290,
-   "sha256": "b6e2dc97d3483f89b91bdfa2fc4f80a624ed8cadf9df47b936f85f20919cdfa8"
+   "rows": 4296,
+   "sha256": "7953f9dc39e93a8359f137eef7104d5e67341593c9f4ca062f0d3af849c65f82"
   }
  ],
  "signal": "probate_heir",

@@ -8,12 +8,12 @@
   "unconfirmed": 224,
   "wall": 0
  },
- "generated_at": "2027-01-01T18:00:01Z",
+ "generated_at": "2027-01-01T18:51:54Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2027-01-01T18:00:01Z",
+  "at": "2027-01-01T18:51:54Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
@@ -21,20 +21,29 @@
   "recheck_only": false,
   "requests": {
    "errors": {
-    "services.nconemap.gov": 6
+    "roster:anderson-so-sc.zuercherportal.com": 1,
+    "services.nconemap.gov": 5
+   },
+   "not_sent_host_resting": {
+    "services.nconemap.gov": 1307
    },
    "requests": {
+    "gis.berkeleycountysc.gov": 6,
     "gis.buncombecounty.org": 4,
-    "gis.gastoncountync.gov": 3,
+    "gis.gastoncountync.gov": 9,
     "gis.lincolncountync.gov": 17,
-    "gis.rutherfordcountync.gov": 35,
+    "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
-    "laurenscountygis.org": 4,
-    "services.nconemap.gov": 232
+    "laurenscountygis.org": 66,
+    "portal-nc.tylertech.cloud": 147,
+    "registerofdeeds.buncombenc.gov": 12,
+    "roster:anderson-so-sc.zuercherportal.com": 1,
+    "roster:dcn.leecountync.gov": 1,
+    "services.nconemap.gov": 141
    }
   },
   "result": {},
-  "seconds": 5410,
+  "seconds": 2532,
   "selection": {
    "applies": 468,
    "not_due_retry": 162,
