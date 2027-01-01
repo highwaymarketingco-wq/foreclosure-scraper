@@ -1,19 +1,19 @@
 {
  "buckets": 1,
  "counts": {
-  "confirmed": 884,
+  "confirmed": 886,
   "refuted": 29,
-  "rows": 1687,
-  "stale": 325,
+  "rows": 1690,
+  "stale": 326,
   "unconfirmed": 447,
   "wall": 0
  },
- "generated_at": "2027-01-01T01:38:59Z",
+ "generated_at": "2027-01-01T01:46:58Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2027-01-01T01:38:59Z",
+  "at": "2027-01-01T01:46:58Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
@@ -22,43 +22,44 @@
   "requests": {
    "errors": {},
    "requests": {
-    "devsvcs.gastonianc.gov": 73,
+    "devsvcs.gastonianc.gov": 16,
     "gis.buncombecounty.org": 4,
     "gis.lincolncountync.gov": 6,
-    "gis.rutherfordcountync.gov": 12,
+    "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
     "laurenscountygis.org": 4,
-    "portal-nc.tylertech.cloud": 29,
-    "roster:mecksheriffweb.mecklenburgcountync.gov": 1,
-    "roster:morgantonpdnc.policetocitizen.com": 1,
-    "roster:wakeso.policetocitizen.com": 1
+    "roster:lexingtonsheriffsc.policetocitizen.com": 1,
+    "roster:www2.co.davidson.nc.us": 1,
+    "roster:www2.dconc.gov": 1,
+    "williamsburgsc.wthgis.com": 3
    }
   },
   "result": {
-   "checked": 13,
-   "confirmed": 13
+   "checked": 3,
+   "confirmed": 2,
+   "stale": 1
   },
-  "seconds": 194,
+  "seconds": 80,
   "selection": {
    "applies": 649,
-   "band_4": 13,
-   "due_ttl": 13,
-   "not_due_retry": 355,
-   "not_due_ttl": 281
+   "band_2": 3,
+   "due_new": 3,
+   "not_due_retry": 352,
+   "not_due_ttl": 294
   },
   "source": null,
   "tier": null
  },
- "rows": 1687,
+ "rows": 1690,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 2723508,
+   "bytes": 2726800,
    "file": "000.json",
-   "rows": 1687,
-   "sha256": "3c9bd35fc55d3afa47b50c0e641d69c4b73e7d9b493903f1028e45770945b06a"
+   "rows": 1690,
+   "sha256": "774ea5c535372646f0eb0fb46bcf466b7ee93cb90a57c6f1e7009ff51524b54a"
   }
  ],
  "signal": "jail_booking",
