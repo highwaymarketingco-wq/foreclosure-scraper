@@ -226,7 +226,7 @@ from tenacity import (
 from ...base_scraper import BaseScraper
 from ...http_client import client
 from ...models import Listing, ListingType, PropertyKind
-from ... import job_events
+from ... import job_events, mailing_repair
 from ...enrichment_owner_mailing import COUNTY_GIS, _query, _query_page, _spec_out_fields
 from ...validation import NC_COUNTIES as _ALL_NC_COUNTIES
 
@@ -754,7 +754,7 @@ class NCHeirEstateParcels(BaseScraper):
             if not owner:
                 continue
             situs = _stitch(spec, attrs, "situs")
-            mail = _stitch(spec, attrs, "mail")
+            mail = mailing_repair.repair(_stitch(spec, attrs, "mail"), county, state)
             parcel = attrs.get(spec.get("parcel")) if spec.get("parcel") else None
             # Care-of / attn line (e.g. Buncombe "CareOf") — the executor
             # or heir's agent, a resolvable contact. Spec-declared field

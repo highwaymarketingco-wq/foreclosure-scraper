@@ -41,7 +41,7 @@ INTERNAL_BLOCKS = INTERNAL_BLOCKS | BOARD_ONLY
 #: so a full rewrite of the board keeps them: the pipeline reads several back.
 INTERNAL_BLOCKS = INTERNAL_BLOCKS | frozenset({
     "landed_enrich", "location_fill", "resolver_conflict_undone", "name_check",
-    "tax_claim_withdrawn", "tax_owed_removed", "junk_removed",
+    "tax_claim_withdrawn", "tax_owed_removed", "junk_removed", "mailing_repair",
 })
 #: payment history carried inside another block (county tax blocks, verification evidence), any depth
 PAYMENT_KEYS = frozenset({

@@ -2265,6 +2265,7 @@ RAW_KEEP = {
     "lane_scores": "*",  # two lane scores (lane_scores.py, behind LANE_SCORES)
     # land and label facts (land_labels.py, burndown R14/R24/R29/R33). person_cautions is
     # INTERNAL (publish_internal): it is kept on the board and never published.
+    "mailing_repair": "*",  # damaged mailing strings a repair replaced; internal, never published
     "value_split": "*", "road_access": "*", "county_size": "*", "competition_labels": "*",
     "code_problems": "*", "deed_out": "*", "person_cautions": "*",
     "parties": "*", "surplus": "*",  # parties.py, internal
