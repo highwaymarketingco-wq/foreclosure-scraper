@@ -8,12 +8,12 @@
   "unconfirmed": 447,
   "wall": 0
  },
- "generated_at": "2027-01-01T01:46:58Z",
+ "generated_at": "2027-01-01T01:56:53Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2027-01-01T01:46:58Z",
+  "at": "2027-01-01T01:56:52Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
@@ -22,30 +22,20 @@
   "requests": {
    "errors": {},
    "requests": {
-    "devsvcs.gastonianc.gov": 16,
     "gis.buncombecounty.org": 4,
     "gis.lincolncountync.gov": 6,
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
     "laurenscountygis.org": 4,
-    "roster:lexingtonsheriffsc.policetocitizen.com": 1,
-    "roster:www2.co.davidson.nc.us": 1,
-    "roster:www2.dconc.gov": 1,
     "williamsburgsc.wthgis.com": 3
    }
   },
-  "result": {
-   "checked": 3,
-   "confirmed": 2,
-   "stale": 1
-  },
-  "seconds": 80,
+  "result": {},
+  "seconds": 66,
   "selection": {
-   "applies": 649,
-   "band_2": 3,
-   "due_new": 3,
-   "not_due_retry": 352,
-   "not_due_ttl": 294
+   "applies": 648,
+   "not_due_retry": 351,
+   "not_due_ttl": 297
   },
   "source": null,
   "tier": null
