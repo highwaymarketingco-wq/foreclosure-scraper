@@ -144,7 +144,10 @@ def _parse(address, city=None) -> Optional[dict]:
             break
     tail = False
     for i in range(2, len(words)):      # "... RD NE LELAND 28451 COUNTY": the zip ends the street
-        if re.fullmatch(r"2[789]\d{3}", words[i]) and words[i - 1] not in _ROUTE_WORDS:
+        # "NC 28170 7118" is a state and a ZIP+4: no road number has five digits. Only the
+        # two states' own codes, so "SR 28..." style numbers keep their old reading.
+        if re.fullmatch(r"2[789]\d{3}", words[i]) and (
+                words[i - 1] not in _ROUTE_WORDS or words[i - 1] in ("NC", "SC")):
             words, tail = words[:i], True
             break
     if words and re.fullmatch(r"\d{5}(\d{4})?", words[-1]) and len(words) > 2:

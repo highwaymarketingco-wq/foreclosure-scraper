@@ -451,6 +451,40 @@ def blocked_numbers(raw: dict) -> set:
     return out - {""}
 
 
+#: a number listed by voters of this many surnames is not one household's phone (2026-12-31 audit:
+#: one "phone" on the board was listed by thousands of voters)
+SHARED_NUMBER_SURNAMES = 5
+SHARED_REASON = VOTER_RULE_REASON + "shared_number"
+
+
+def shared_numbers(voter_dir: Path, phones: set) -> set:
+    """Those of `phones` (10 digits) that SHARED_NUMBER_SURNAMES or more surnames list."""
+    if not phones:
+        return set()
+    holders: dict = {}
+    build_index(voter_dir, set(), phones, holders)
+    return {p for p, vs in holders.items()
+            if len({v["name"].split(",", 1)[0] for v in vs}) >= SHARED_NUMBER_SURNAMES}
+
+
+def mark_shared_numbers(listings, voter_dir: Path) -> int:
+    """do_not_dial on every voter-file phone that is a shared number. The number is kept."""
+    held = {}
+    for li in listings:
+        op = (li.raw or {}).get("owner_phone") if isinstance(li.raw, dict) else None
+        if isinstance(op, dict) and op.get("source") == "ncsbe_voter":
+            d = re.sub(r"\D", "", str(op.get("phone") or ""))[-10:]
+            if d:
+                held.setdefault(d, []).append(op)
+    n = 0
+    for d in shared_numbers(voter_dir, set(held)):
+        for op in held[d]:
+            if not op.get("do_not_dial"):
+                op["do_not_dial"], op["do_not_dial_reason"] = True, SHARED_REASON
+                n += 1
+    return n
+
+
 def internal_dnc(path: Path | None = None) -> set:
     p = path or _DATA.parent / "internal_dnc.csv"
     if not p.exists():
@@ -512,4 +546,5 @@ def enrich_voter_phone(listings) -> dict:
         gate = flag_unverified_xref_phones(to_gate, apply=True)
         for k in ("corroborated", "unverified", "contradicted", "do_not_dial"):
             stats[k] = gate[k]
+        stats["shared_number"] = mark_shared_numbers(to_gate, _DATA)
     return stats

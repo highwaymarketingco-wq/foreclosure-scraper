@@ -119,6 +119,8 @@ UNMET_WORDS = {
                            "(owner decision 2026-12-22; the NC/SC legal timeline is unconfirmed)",
     "sold_at_tax_sale": "the county site shows the parcel was sold at a tax sale",
     "owner_sold": "county or register records show the owner has sold the property",
+    "tax_bill_other_owner": "the county tax bills are in another name: confirm who owns the property now",
+    "duplicate_row": "another row carries this same county tax account: work that one",
     "in_bankruptcy": "a bankruptcy case or stay is on record for the owner",
     "owner_not_person": "the owner of record is a company, trust or other entity",
     "owner_unknown": "no owner of record on the row",
@@ -285,6 +287,16 @@ def tax_fact(row: Any, today: date) -> dict:
     else:
         out["status"] = _bound_tax_status(ev, out)
     return out
+
+
+def tax_bill_in_another_name(row: Any) -> bool:
+    """A live read found the county tax bills naming nobody this row's owner shares a name with
+    (raw.tax_bill_other_owner, stamped by scripts/apply_callable_audit.py). The stamp holds only
+    while the row still names the owner it was read against. The ledger's own owner_match is not
+    used: it keeps saying "different" after the row's owner is refreshed to the billed one."""
+    stamp = _raw(row).get("tax_bill_other_owner")
+    owner = row.get("owner_name") if isinstance(row, dict) else getattr(row, "owner_name", None)
+    return isinstance(stamp, dict) and bool(owner) and stamp.get("row_owner") == owner
 
 
 def _bound_tax_status(ev: dict, out: dict) -> str:
@@ -1155,6 +1167,8 @@ def _call_ready(row: Any, today: date) -> dict:
     elif tax_claim:
         if tax["status"] != "confirmed":
             unmet.append(tax["status"])
+        if tax_bill_in_another_name(row):
+            unmet.append("tax_bill_other_owner")
         if bk.get("active"):
             unmet.append("in_bankruptcy")
         if kind == "individual" and not death["weak"]:
@@ -1219,6 +1233,11 @@ def _call_ready(row: Any, today: date) -> dict:
     if lane != "D" and stack.get("lane") != "foreclosure" \
             and (deed_out_sold(raw.get("deed_out")) or stack.get("owner_sold")):
         unmet.append("owner_sold")
+        tier = "D"
+    # a second row for one county tax account: the other row is the one to work
+    # (scripts/apply_callable_audit.py stamps it)
+    if raw.get("duplicate_of"):
+        unmet.append("duplicate_row")
         tier = "D"
     if raw.get("owner_name_unverified"):
         if "owner_name_unverified" not in unmet:

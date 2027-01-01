@@ -1,0 +1,67 @@
+"""Faults found in the 2026-12-31 audit of the callable rows. No real names or numbers."""
+import csv
+import sys
+from datetime import date
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
+
+import apply_callable_audit as A  # noqa: E402
+
+from foreclosure_scraper import enrichment_voter_phone as V  # noqa: E402
+from foreclosure_scraper.call_ready import call_ready  # noqa: E402
+from foreclosure_scraper.situs_match import street_key  # noqa: E402
+
+TODAY = date(2027, 1, 1)
+
+
+def _row(owner="SAMPLE, PAT", parcel="P1", street="12 OAK ST", tier="A", owner_match="same", **raw):
+    evidence = {"tax_parcel": "77", "owner_match": owner_match, "total_delinquent": 900.0,
+                "years_delinquent": 3, "delinquent_by_year": {"2023": 300, "2024": 300, "2025": 300}}
+    return {"owner_name": owner, "parcel_id": parcel, "street_address": street, "state": "NC",
+            "county": "Buncombe", "listing_type": "tax_lien", "source": "test", "source_url": "https://x",
+            "raw": {"verification": [{"signal": "tax_lien", "verdict": "confirmed", "evidence": evidence,
+                                      "checked_at": "2026-12-30T00:00:00Z",
+                                      "verifier": "tax_lien_buncombe", "verifier_version": "v9"}],
+                    "call_ready": {"tier": tier, "unmet": []}, **raw}}
+
+
+def test_a_state_and_zip_plus_four_is_not_a_road_number():
+    assert street_key("10 MOUNT ELM RD SOMETOWN NC 28170-7118") == ("10", "MT ELM RD")
+    assert street_key("12 NC 150 HWY") == ("12", "HWY 150")
+
+
+def test_bills_in_another_name_are_not_a_call():
+    stamp = {"row_owner": "SAMPLE, PAT", "checked_on": "2027-01-01"}
+    assert "tax_bill_other_owner" in call_ready(_row(tax_bill_other_owner=stamp), TODAY)["unmet"]
+    # the ledger's flag alone, or a stamp read against an owner the row no longer names: no hold
+    assert "tax_bill_other_owner" not in call_ready(_row(owner_match="different"), TODAY)["unmet"]
+    renamed = _row(owner="BILLED, LEE", tax_bill_other_owner=stamp)
+    assert "tax_bill_other_owner" not in call_ready(renamed, TODAY)["unmet"]
+
+
+def test_a_second_row_of_one_account_is_held_and_the_placed_one_kept():
+    bare, placed = _row(parcel=None, street=None), _row()
+    assert A.duplicates([(9, bare), (3, placed)]) == {9: 3}
+    assert A.duplicates([(9, _row(owner="OTHER, LEE", parcel=None)), (3, placed)]) == {}
+    got = call_ready(_row(duplicate_of=3), TODAY)
+    assert got["tier"] == "D" and "duplicate_row" in got["unmet"]
+
+
+def test_plan_writes_only_rows_with_a_fault():
+    other = {2: {"owner": "SAMPLE, PAT", "checked_on": "2027-01-01"}}
+    plan = A.plan_rows({1: _row(), 2: _row(), 3: _row()}, {3: 1}, set(), {}, TODAY, other)
+    assert {i for i, *_ in plan} == {2, 3}
+    for _i, new, old, _why in plan:
+        assert set(old) == set(new) and new["call_ready"]["tier"] == "D"
+
+
+def test_a_number_many_surnames_list_is_blocked(tmp_path):
+    with open(tmp_path / "ncvoter_t.txt", "w", encoding="latin-1", newline="") as f:
+        w = csv.writer(f, delimiter="\t")
+        w.writerow(["h"] * 26)
+        for n, phone in [(n, "8282223333") for n in range(5)] + [(9, "8284445555")]:
+            row = [""] * 26
+            row[1], row[4], row[5], row[8], row[23] = "X", f"SUR{n}", "PAT", "A", phone
+            w.writerow(row)
+    assert V.shared_numbers(tmp_path, {"8282223333", "8284445555"}) == {"8282223333"}
