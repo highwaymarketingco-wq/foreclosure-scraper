@@ -8,12 +8,12 @@
   "unconfirmed": 132,
   "wall": 0
  },
- "generated_at": "2027-01-01T06:51:42Z",
+ "generated_at": "2027-01-01T07:02:25Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2027-01-01T06:51:41Z",
+  "at": "2027-01-01T07:02:25Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
@@ -23,20 +23,19 @@
    "errors": {},
    "requests": {
     "gis.buncombecounty.org": 4,
-    "gis.lincolncountync.gov": 6,
+    "gis.lincolncountync.gov": 17,
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
     "laurenscountygis.org": 4,
-    "roster:cherokee-so-sc.zuercherportal.com": 1,
-    "roster:lexingtonsheriffsc.policetocitizen.com": 1,
-    "roster:oconee-so-sc.zuercherportal.com": 1
+    "portal-nc.tylertech.cloud": 4,
+    "roster:inmatesinjail.yorkcountygov.com": 1
    }
   },
   "result": {
    "checked": 4,
    "unconfirmed": 4
   },
-  "seconds": 79,
+  "seconds": 106,
   "selection": {
    "applies": 745,
    "band_2": 5,
@@ -58,7 +57,7 @@
    "bytes": 1048890,
    "file": "000.json",
    "rows": 752,
-   "sha256": "3fe229da4e1aa2c626fa16e3c94e3348cd2b8ed0aa7e641c5e61d6dafd6cfdd2"
+   "sha256": "6ca8f6f2440ec52683613a5cd2fb612effa0dfb069468a20aa0ad72213d8f7a1"
   }
  ],
  "signal": "foreclosure_sale_list",
