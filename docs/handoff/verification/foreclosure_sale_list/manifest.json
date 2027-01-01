@@ -8,48 +8,35 @@
   "unconfirmed": 131,
   "wall": 0
  },
- "generated_at": "2027-01-01T13:43:40Z",
+ "generated_at": "2027-01-01T14:03:09Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2027-01-01T13:43:40Z",
+  "at": "2027-01-01T14:03:09Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
   "per_verifier_rows": null,
   "recheck_only": false,
   "requests": {
-   "errors": {
-    "roster:anderson-so-sc.zuercherportal.com": 1
-   },
+   "errors": {},
    "requests": {
-    "devsvcs.gastonianc.gov": 5,
     "gis.buncombecounty.org": 4,
-    "gis.gastoncountync.gov": 14,
     "gis.lincolncountync.gov": 17,
     "gis.rutherfordcountync.gov": 4,
-    "gisweb.hendersoncountync.gov": 3,
+    "gisweb.hendersoncountync.gov": 242,
     "laurenscountygis.org": 4,
-    "meckgis.mecklenburgcountync.gov": 208,
-    "portal-nc.tylertech.cloud": 34,
-    "roster:anderson-so-sc.zuercherportal.com": 1,
-    "roster:buncombecountyso.policetocitizen.com": 1,
-    "roster:cherokee-so-sc.zuercherportal.com": 1,
-    "roster:cumberlandsheriffnc.gov": 1,
-    "roster:injail.catawbacountync.gov": 1,
-    "roster:laurens-911-sc.zuercherportal.com": 1,
-    "roster:mecksheriffweb.mecklenburgcountync.gov": 1,
-    "roster:oconee-so-sc.zuercherportal.com": 1,
-    "roster:p2c.clevelandcounty.com": 1,
-    "roster:pickens-so-sc.zuercherportal.com": 1
+    "meckgis.mecklenburgcountync.gov": 300,
+    "portal-nc.tylertech.cloud": 38,
+    "services1.arcgis.com": 1
    }
   },
   "result": {
    "checked": 4,
    "unconfirmed": 4
   },
-  "seconds": 536,
+  "seconds": 735,
   "selection": {
    "applies": 745,
    "band_2": 5,
@@ -70,7 +57,7 @@
    "bytes": 1048974,
    "file": "000.json",
    "rows": 752,
-   "sha256": "42e428dc62b97cf865e279e0a786ce99ffe2cd16250206150b02e446b98b828c"
+   "sha256": "1f9e6cd84ee17556cbb30be087fea7e98c8893cba824447624ed9111e2c99691"
   }
  ],
  "signal": "foreclosure_sale_list",

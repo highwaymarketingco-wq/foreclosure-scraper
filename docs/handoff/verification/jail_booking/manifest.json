@@ -8,57 +8,36 @@
   "unconfirmed": 447,
   "wall": 0
  },
- "generated_at": "2027-01-01T13:43:48Z",
+ "generated_at": "2027-01-01T14:03:13Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2027-01-01T13:43:48Z",
+  "at": "2027-01-01T14:03:13Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
   "per_verifier_rows": null,
   "recheck_only": false,
   "requests": {
-   "errors": {
-    "roster:anderson-so-sc.zuercherportal.com": 1
-   },
+   "errors": {},
    "requests": {
-    "devsvcs.gastonianc.gov": 5,
     "gis.buncombecounty.org": 4,
-    "gis.gastoncountync.gov": 14,
     "gis.lincolncountync.gov": 17,
     "gis.rutherfordcountync.gov": 4,
-    "gisweb.hendersoncountync.gov": 3,
+    "gisweb.hendersoncountync.gov": 242,
     "laurenscountygis.org": 4,
-    "meckgis.mecklenburgcountync.gov": 208,
-    "portal-nc.tylertech.cloud": 34,
-    "roster:anderson-so-sc.zuercherportal.com": 1,
-    "roster:buncombecountyso.policetocitizen.com": 1,
-    "roster:cherokee-so-sc.zuercherportal.com": 1,
-    "roster:cumberlandsheriffnc.gov": 1,
-    "roster:injail.catawbacountync.gov": 1,
-    "roster:laurens-911-sc.zuercherportal.com": 1,
-    "roster:mecksheriffweb.mecklenburgcountync.gov": 1,
-    "roster:oconee-so-sc.zuercherportal.com": 1,
-    "roster:p2c.clevelandcounty.com": 1,
-    "roster:pickens-so-sc.zuercherportal.com": 1
+    "meckgis.mecklenburgcountync.gov": 300,
+    "portal-nc.tylertech.cloud": 38,
+    "services1.arcgis.com": 1
    }
   },
-  "result": {
-   "checked": 21,
-   "confirmed": 18,
-   "unconfirmed": 3
-  },
-  "seconds": 536,
+  "result": {},
+  "seconds": 735,
   "selection": {
    "applies": 650,
-   "band_4": 18,
-   "band_5": 3,
-   "due_retry": 3,
-   "due_ttl": 18,
-   "not_due_retry": 348,
-   "not_due_ttl": 281
+   "not_due_retry": 351,
+   "not_due_ttl": 299
   },
   "source": null,
   "tier": null
@@ -69,10 +48,10 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 2732901,
+   "bytes": 2732924,
    "file": "000.json",
    "rows": 1691,
-   "sha256": "1812d18b00c26cc039ddead5d75ef0adefca8bd69b2695ca7bf463775c7a4d63"
+   "sha256": "7c3b6ce6846221849010c3675515448629d2d5fc6a541b38cb338badd1c47c24"
   }
  ],
  "signal": "jail_booking",
