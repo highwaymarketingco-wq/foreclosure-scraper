@@ -8,12 +8,12 @@
   "unconfirmed": 0,
   "wall": 17392
  },
- "generated_at": "2027-01-01T02:57:46Z",
+ "generated_at": "2027-01-01T03:08:02Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2027-01-01T02:57:42Z",
+  "at": "2027-01-01T03:07:58Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
@@ -22,20 +22,16 @@
   "requests": {
    "errors": {},
    "requests": {
-    "gis.buncombecounty.org": 3,
+    "chesterfieldsc.wthgis.com": 6,
+    "gis.buncombecounty.org": 82,
     "gis.lincolncountync.gov": 6,
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
-    "laurenscountygis.org": 4,
-    "portal-nc.tylertech.cloud": 7,
-    "roster:": 1,
-    "roster:cc.southernsoftware.com": 2,
-    "roster:pickens-so-sc.zuercherportal.com": 1,
-    "roster:www.gcsheriff.org": 1
+    "laurenscountygis.org": 4
    }
   },
   "result": {},
-  "seconds": 172,
+  "seconds": 244,
   "selection": {
    "applies": 10923,
    "not_due_ttl": 10923
