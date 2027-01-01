@@ -76,8 +76,11 @@ def issue_rows(row: dict, blk: dict) -> list[tuple[str, str, str, str]]:
         dby = ev.get("delinquent_by_year") if isinstance(ev.get("delinquent_by_year"), dict) else {}
         years = ", ".join(f"{y}: {money(a)}" for y, a in sorted(dby.items()) if (DL.CR._num(a) or 0) > 0)
         pend = ev.get("not_yet_delinquent_due") if isinstance(ev.get("not_yet_delinquent_due"), dict) else {}
-        res = (f"{rec.get('verdict')}: {money(ev.get('total_delinquent'))} past due over "
-               f"{ev.get('years_delinquent') or 0} year(s)" + (f" ({years})" if years else ""))
+        owed = next((money(ev.get(k)) for k in ("total_delinquent", "total_late_balance", "total_due")
+                     if money(ev.get(k))), "an unpublished amount")
+        n = ev.get("years_delinquent")
+        res = (f"{rec.get('verdict')}: {owed} past due over "
+               f"{'an unknown number of' if n is None else n} year(s)" + (f" ({years})" if years else ""))
         if pend:
             res += "; not late yet: " + ", ".join(f"{y} {money(a)}" for y, a in pend.items())
         if ev.get("sold_at_tax_sale_years"):

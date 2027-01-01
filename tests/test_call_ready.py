@@ -515,3 +515,35 @@ def test_a_refused_name_check_also_covers_a_copy_of_the_same_record():
                        parcel_id="100200300", owner_name="Sample  Person", opening_bid=5.0, raw=raw)
     checked = row(name_check={"parcel_id": "100200300", "not_confirmed": ["tax_lien"]})
     assert _refused_on_copies([checked, row()]) == {_same_record_key(row()): frozenset({"tax_lien"})}
+
+
+# ------------------------------------------------------------------- a figure the county does not publish
+
+def _published(**evidence):
+    rec = tax_record()
+    rec["evidence"] = {"tax_parcel_row_own": True, "url": "https://tax.example.gov/Parcel/1", **evidence}
+    return row(raw={"owner_phone": accela_phone(), "verification": [rec]})
+
+
+@pytest.mark.parametrize("evidence, status, total, years", [
+    ({"still_listed": True}, "tax_amount_unknown", None, None),                      # York's shape
+    ({"total_due": 985.94}, "tax_years_unknown", 985.94, None),                      # Charleston's
+    ({"total_due": 12.0}, "tax_balance_de_minimis", 12.0, None),                     # published and small
+    ({"total_delinquent": 0.0, "years_delinquent": 0}, "tax_balance_de_minimis", 0.0, 0),
+    ({"total_late_balance": 600.0, "late_years_owed": {"2024": 300.0, "2025": 300.0}}, "confirmed", 600.0, 2),
+])
+def test_an_unpublished_figure_is_unknown_not_zero(evidence, status, total, years):
+    r = _published(**evidence)
+    t = CR.tax_fact(r, TODAY)
+    assert (t["status"], t["total"], t["years"]) == (status, total, years)
+    b = CR.call_ready(r, TODAY)
+    assert (b["tier"] == "A") is (status == "confirmed")        # unknown never proves a lead
+    assert (b["facts"]["total_delinquent"], b["facts"]["years_delinquent"]) == (total, years)
+    if status.endswith("_unknown"):
+        assert "under $25" not in b["reason"] and status in b["unmet"]
+
+
+def test_lead_view_prints_years_without_an_amount():
+    from foreclosure_scraper.lead_view import _tax_line
+    line = _tax_line(_published(years_delinquent=2), TODAY)
+    assert "amount unknown" in line["value"] and "$0" not in line["value"]
