@@ -8,12 +8,12 @@
   "unconfirmed": 447,
   "wall": 0
  },
- "generated_at": "2027-01-01T08:24:45Z",
+ "generated_at": "2027-01-01T08:42:07Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2027-01-01T08:24:44Z",
+  "at": "2027-01-01T08:42:07Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
@@ -22,28 +22,26 @@
   "requests": {
    "errors": {},
    "requests": {
-    "devsvcs.gastonianc.gov": 102,
     "gis.buncombecounty.org": 4,
-    "gis.lincolncountync.gov": 17,
-    "gis.nhcgov.com": 6,
+    "gis.lincolncountync.gov": 155,
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
     "laurenscountygis.org": 4,
-    "roster:www.johnstonnc.com": 1
+    "portal-nc.tylertech.cloud": 32,
+    "roster:apps.pittcountync.gov": 1,
+    "services1.arcgis.com": 1
    }
   },
   "result": {
-   "checked": 2,
-   "deferred": 1,
-   "rechecked_after_deferral": 1,
-   "unconfirmed": 2
+   "checked": 1,
+   "unconfirmed": 1
   },
-  "seconds": 283,
+  "seconds": 374,
   "selection": {
    "applies": 650,
-   "band_5": 2,
-   "due_retry": 2,
-   "not_due_retry": 347,
+   "band_5": 1,
+   "due_retry": 1,
+   "not_due_retry": 348,
    "not_due_ttl": 301
   },
   "source": null,
@@ -55,10 +53,10 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 2732168,
+   "bytes": 2732280,
    "file": "000.json",
    "rows": 1691,
-   "sha256": "5d7b7f4b1dc6f9fd8aa3080538105a8c328608f9464f10a4bc8243c2f0b5777e"
+   "sha256": "6a1f6a5772c82282878fd737b7e94b490b0171c1388d3f4f0bf9a762919eb58a"
   }
  ],
  "signal": "jail_booking",
