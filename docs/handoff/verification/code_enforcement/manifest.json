@@ -8,33 +8,49 @@
   "unconfirmed": 67,
   "wall": 0
  },
- "generated_at": "2027-01-01T01:15:49Z",
+ "generated_at": "2027-01-01T01:27:25Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2027-01-01T01:15:47Z",
+  "at": "2027-01-01T01:27:23Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 2000,
   "per_verifier_rows": null,
   "recheck_only": false,
   "requests": {
-   "errors": {},
+   "errors": {
+    "roster:anderson-so-sc.zuercherportal.com": 1
+   },
    "requests": {
     "gis.buncombecounty.org": 4,
     "gis.lincolncountync.gov": 6,
-    "gis.rutherfordcountync.gov": 4,
+    "gis.rutherfordcountync.gov": 11,
     "gisweb.hendersoncountync.gov": 3,
-    "laurenscountygis.org": 4
+    "laurenscountygis.org": 4,
+    "roster:anderson-so-sc.zuercherportal.com": 1,
+    "roster:buncombecountyso.policetocitizen.com": 1,
+    "roster:cherokee-so-sc.zuercherportal.com": 1,
+    "roster:forsythsheriffnc.policetocitizen.com": 1,
+    "roster:morgantonpdnc.policetocitizen.com": 1,
+    "roster:p2c.clevelandcounty.com": 1,
+    "roster:p2c.lincolnsheriff.org": 1,
+    "services3.arcgis.com": 3
    }
   },
-  "result": {},
-  "seconds": 67,
+  "result": {
+   "checked": 2,
+   "confirmed": 2
+  },
+  "seconds": 109,
   "selection": {
    "applies": 12250,
+   "band_1": 1,
+   "band_4": 1,
+   "due_ttl": 2,
    "not_due_retry": 2068,
-   "not_due_ttl": 10182
+   "not_due_ttl": 10180
   },
   "source": null,
   "tier": null
@@ -45,17 +61,17 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 5282848,
+   "bytes": 5282966,
    "file": "000.json",
    "rows": 4578,
-   "sha256": "66fd22b4f17141ae14018e772c3155fce078a95b74f3acf70194a41a973512d1"
+   "sha256": "51639aecd8adf5c69e8e3e7317c02f28095b3122d0be1f3911bcf30fab7aaa04"
   },
   {
    "bucket": 1,
-   "bytes": 5430998,
+   "bytes": 5431116,
    "file": "001.json",
    "rows": 4717,
-   "sha256": "723694b74e46dd7e83fd9482e9368eed177a4d982a86311b4a015a4f67874a2f"
+   "sha256": "445b3c7db9bd739b628f4a34bfd4aad697fe29aee88ea5ef5d68ab4ffae988a1"
   },
   {
    "bucket": 2,

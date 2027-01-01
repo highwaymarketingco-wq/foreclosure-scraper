@@ -1,54 +1,70 @@
 {
  "buckets": 1,
  "counts": {
-  "confirmed": 880,
+  "confirmed": 884,
   "refuted": 29,
-  "rows": 1676,
+  "rows": 1687,
   "stale": 325,
-  "unconfirmed": 440,
+  "unconfirmed": 447,
   "wall": 0
  },
- "generated_at": "2027-01-01T01:16:27Z",
+ "generated_at": "2027-01-01T01:28:07Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2027-01-01T01:16:27Z",
+  "at": "2027-01-01T01:28:07Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
   "per_verifier_rows": null,
   "recheck_only": false,
   "requests": {
-   "errors": {},
+   "errors": {
+    "roster:anderson-so-sc.zuercherportal.com": 1
+   },
    "requests": {
     "gis.buncombecounty.org": 4,
     "gis.lincolncountync.gov": 6,
-    "gis.rutherfordcountync.gov": 4,
+    "gis.rutherfordcountync.gov": 11,
     "gisweb.hendersoncountync.gov": 3,
-    "laurenscountygis.org": 4
+    "laurenscountygis.org": 4,
+    "roster:anderson-so-sc.zuercherportal.com": 1,
+    "roster:buncombecountyso.policetocitizen.com": 1,
+    "roster:cherokee-so-sc.zuercherportal.com": 1,
+    "roster:forsythsheriffnc.policetocitizen.com": 1,
+    "roster:morgantonpdnc.policetocitizen.com": 1,
+    "roster:p2c.clevelandcounty.com": 1,
+    "roster:p2c.lincolnsheriff.org": 1,
+    "services3.arcgis.com": 3
    }
   },
-  "result": {},
-  "seconds": 67,
+  "result": {
+   "checked": 11,
+   "confirmed": 4,
+   "unconfirmed": 7
+  },
+  "seconds": 109,
   "selection": {
-   "applies": 639,
-   "not_due_retry": 349,
+   "applies": 649,
+   "band_2": 11,
+   "due_new": 11,
+   "not_due_retry": 348,
    "not_due_ttl": 290
   },
   "source": null,
   "tier": null
  },
- "rows": 1676,
+ "rows": 1687,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 2710476,
+   "bytes": 2723012,
    "file": "000.json",
-   "rows": 1676,
-   "sha256": "fe1673a5e966d3e36742363a3e73c1af7c9c72fff16881c68109c69cea6dd9e6"
+   "rows": 1687,
+   "sha256": "a409884c56eef5e7f7c08bad640b223cc9ec0bd88352430673bcc6fae943101a"
   }
  ],
  "signal": "jail_booking",
