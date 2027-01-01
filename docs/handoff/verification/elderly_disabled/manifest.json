@@ -8,12 +8,12 @@
   "unconfirmed": 1360,
   "wall": 0
  },
- "generated_at": "2027-01-01T12:15:54Z",
+ "generated_at": "2027-01-01T12:26:16Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2027-01-01T12:15:41Z",
+  "at": "2027-01-01T12:26:03Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 2000,
@@ -23,20 +23,24 @@
    "errors": {},
    "requests": {
     "gis.buncombecounty.org": 4,
-    "gis.gastoncountync.gov": 7,
     "gis.lincolncountync.gov": 17,
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
     "laurenscountygis.org": 4,
-    "portal-nc.tylertech.cloud": 31,
-    "roster:www.horrycountysc.gov": 1
+    "portal-nc.tylertech.cloud": 5,
+    "services1.arcgis.com": 1
    }
   },
-  "result": {},
-  "seconds": 109,
+  "result": {
+   "checked": 4,
+   "unconfirmed": 4
+  },
+  "seconds": 73,
   "selection": {
    "applies": 142919,
-   "not_due_retry": 1368,
+   "band_5": 4,
+   "due_retry": 4,
+   "not_due_retry": 1364,
    "not_due_ttl": 141551
   },
   "source": null,
@@ -139,10 +143,10 @@
   },
   {
    "bucket": 13,
-   "bytes": 4269043,
+   "bytes": 4269171,
    "file": "013.json",
    "rows": 4444,
-   "sha256": "a0351440782bfcf67106f69ca397c77ac9c2a024b37f5c54b70389f76e53fd88"
+   "sha256": "47f8f4ea037e33aefb569af348e37a9f73c3b8c2d16b9171398225d91b965900"
   },
   {
    "bucket": 14,
@@ -258,17 +262,17 @@
   },
   {
    "bucket": 30,
-   "bytes": 4278276,
+   "bytes": 4278532,
    "file": "030.json",
    "rows": 4441,
-   "sha256": "a9a798d08fde198735a58803653fdb16b6e3635ccdb9953485b13cdd77b0deca"
+   "sha256": "fd891c699197cdf9c7f4229a22851d213e294e294d6d82a6ab540e3d9856a58a"
   },
   {
    "bucket": 31,
-   "bytes": 4246662,
+   "bytes": 4246790,
    "file": "031.json",
    "rows": 4412,
-   "sha256": "f18f225b17bbc5cbb153eec7ef3d1feb3fe236a3e56de34a20bc43041f1c5475"
+   "sha256": "c458c20f513a5fdf5ab0fa873267c358e101c10ddce9ba8579223d58e7c9f341"
   }
  ],
  "signal": "elderly_disabled",

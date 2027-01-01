@@ -8,12 +8,12 @@
   "unconfirmed": 263,
   "wall": 0
  },
- "generated_at": "2027-01-01T12:16:06Z",
+ "generated_at": "2027-01-01T12:26:29Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2027-01-01T12:16:03Z",
+  "at": "2027-01-01T12:26:26Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 2000,
@@ -23,28 +23,25 @@
    "errors": {},
    "requests": {
     "gis.buncombecounty.org": 4,
-    "gis.gastoncountync.gov": 7,
     "gis.lincolncountync.gov": 17,
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
     "laurenscountygis.org": 4,
-    "portal-nc.tylertech.cloud": 31,
-    "roster:www.horrycountysc.gov": 1
+    "portal-nc.tylertech.cloud": 5,
+    "services1.arcgis.com": 1
    }
   },
   "result": {
-   "checked": 46,
-   "confirmed": 45,
-   "stale": 1
+   "checked": 4,
+   "confirmed": 4
   },
-  "seconds": 109,
+  "seconds": 73,
   "selection": {
    "applies": 52187,
-   "band_4": 45,
-   "band_5": 1,
-   "due_ttl": 46,
+   "band_4": 4,
+   "due_ttl": 4,
    "not_due_retry": 269,
-   "not_due_ttl": 51872
+   "not_due_ttl": 51914
   },
   "source": null,
   "tier": null
@@ -55,10 +52,10 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 4317015,
+   "bytes": 4317127,
    "file": "000.json",
    "rows": 3308,
-   "sha256": "fa13792ebcd818c53a4090ef9d3979ae05b73c4dc3c5085813c4c66ab16eb4a8"
+   "sha256": "9599f9b43ff1caed8eee8aed22b25ccf77290cf98c36b5900c914a36a911e0bb"
   },
   {
    "bucket": 1,
@@ -83,10 +80,10 @@
   },
   {
    "bucket": 4,
-   "bytes": 4235392,
+   "bytes": 4235616,
    "file": "004.json",
    "rows": 3246,
-   "sha256": "6886dd90e2652c81bb75ac38dd5436f4102970da8ac74db21407e370420bfca0"
+   "sha256": "bd1ce65565f27bfb41a5af91b3051a8cb6410435b2f3c2773f7e2bd8bca8963a"
   },
   {
    "bucket": 5,
@@ -153,10 +150,10 @@
   },
   {
    "bucket": 14,
-   "bytes": 4311389,
+   "bytes": 4311501,
    "file": "014.json",
    "rows": 3298,
-   "sha256": "b71d979e04aef8093b52d5752a58709f1641818b455fbe4a63ef0543d242d028"
+   "sha256": "89d0d65518b6d56a155db0f223db1446e0be5afbeb5d09af04a11107631315d8"
   },
   {
    "bucket": 15,
