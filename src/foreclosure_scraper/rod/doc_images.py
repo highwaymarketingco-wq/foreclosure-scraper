@@ -80,7 +80,6 @@ DOC_IMAGE_COUNTIES: dict[tuple[str, str], str] = {
     ("NC", "Lincoln"): "cchs",
     ("NC", "Henderson"): "cchs",
     ("SC", "Union"): "cott",
-    ("SC", "Oconee"): "kofile",
 }
 
 #: Audit trail: every county whose recorder we probed, and why it is in or out.
@@ -100,7 +99,7 @@ COUNTY_IMAGE_STATUS: dict[tuple[str, str], tuple[str, str]] = {
     ("SC", "Union"): ("free", "Cott RecordRoom Imaging/Document/Thumbnails -> "
                        "Imaging/Document/Image w/ matching Referer -> 200 image/png "
                        "(plain httpx, no browser; live-verified 2026-10-14)"),
-    ("SC", "Oconee"): ("free", "Kofile oconee.sc.publicsearch.us — StealthyFetcher"),
+    ("SC", "Oconee"): ("unreachable", "Kofile oconee.sc.publicsearch.us answered HTTP 403 on 2027-01-01; resting"),
     ("NC", "Buncombe"): ("paywalled", "Aumentum HTML5Viewer: 'Please confirm your purchase' / 'will print and charge'"),
     ("NC", "Mecklenburg"): ("paywalled", "meckrod.manatron.com robots Disallow: / AND Aumentum cart flow"),
     ("NC", "Gaston"): ("unreachable", "deeds.gastongov.com did not complete a TLS connection during the probe"),

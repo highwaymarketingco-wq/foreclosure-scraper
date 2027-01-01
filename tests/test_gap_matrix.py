@@ -1022,13 +1022,16 @@ def test_county_lien_sweep_lien_credit_reads_real_registry_not_text():
     batch), a sync httpx reader for www.orangeburgscrod.org live-verified with 109 real records
     (81 FederalLiens + 28 MechLiens). This general test's hardcoded total count was never bumped
     when that registration landed -- only the Orangeburg-specific test
-    (test_orangeburg_sc_liens_and_atty_rod_lien_checked_wall_removed) was fixed at the time. 33 -> 34."""
+    (test_orangeburg_sc_liens_and_atty_rod_lien_checked_wall_removed) was fixed at the time. 33 -> 34.
+
+    2027-01-01: SC/Oconee left the registry (its register host answered HTTP 403). 34 -> 33."""
     credit = gm._county_lien_sweep_lien_credit()
     assert ("NC", "Johnston") not in credit, "Johnston has a marriage job only, no lien job"
-    assert len(credit) == 34
+    assert len(credit) == 33
+    assert ("SC", "Oconee") not in credit
     for st, co in (("NC", "Orange"), ("NC", "Stanly"), ("NC", "Surry"), ("NC", "Beaufort"),
                    ("NC", "Watauga"), ("NC", "Burke"), ("NC", "Lincoln"), ("NC", "Henderson"),
-                   ("SC", "Sumter"), ("SC", "Lexington"), ("SC", "Oconee"), ("SC", "Orangeburg")):
+                   ("SC", "Sumter"), ("SC", "Lexington"), ("SC", "Orangeburg")):
         assert (st, co) in credit, f"{st}/{co} has a real lien job in SWEEP_COUNTIES"
 
 
@@ -1044,7 +1047,7 @@ def test_built_in_code_adds_county_lien_sweep_lien_credit():
     _county_lien_sweep_lien_credit()'s own output directly)."""
     built = gm.built_in_code()
     for col in ("atty_rod_lien_checked", "liens"):
-        assert ("NC", "Orange") in built[col] and ("SC", "Oconee") in built[col]
+        assert ("NC", "Orange") in built[col] and ("SC", "Sumter") in built[col]
         assert ("NC", "Wake") not in built[col], "Wake is in neither SWEEP_COUNTIES job nor any other producer here"
 
 

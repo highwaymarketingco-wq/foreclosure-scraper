@@ -44,7 +44,6 @@ log = structlog.get_logger()
 # the adapter whatever _MAX_PER_COUNTY below says.
 ROD_CONFIG = {
     ("NC", "Polk"):          ("cott",  "FORECLOSURE_COTT_ROD"),
-    ("SC", "Oconee"):        ("kofile", "FORECLOSURE_KOFILE_ROD"),
     # Cott eSearch v4, guest name index with no sign-in (rod/nc_cott_v4.py)
     ("NC", "Alexander"):     ("nc_cott_v4", "FORECLOSURE_NC_COTT_ROD", "0"),
     ("NC", "Graham"):        ("nc_cott_v4", "FORECLOSURE_NC_COTT_ROD", "0"),
@@ -124,8 +123,8 @@ CHAIN_ONLY_CONFIG = {
 # (2 with a deed) are ON; Online Record System (Laurens 2/4, one lookup 200 s) and ACPASS
 # (Anderson 1/4) are OFF until the owner turns them on.
 SC_ROD_CONFIG = {
-    # GovOS (Kofile) PublicSearch (rod/publicsearch.py); Oconee's raw['rod'] stays on rod/kofile.py.
-    # Greenville is OFF: its host answered HTTP 403 on 2026-12-31 (rod/sc_polite.RESTED_HOSTS).
+    # GovOS (Kofile) PublicSearch (rod/publicsearch.py): Greenville and Oconee are OFF, their hosts
+    # answered HTTP 403 on 2026-12-31 and 2027-01-01 (rod/sc_polite.RESTED_HOSTS).
     # 'Online Record System' (rod/sc_online_record_system.py). The first eight are also read by
     # enrichment_rod_name_index (raw['rod_name_index'], no chain); none of them had raw['rod'].
     ("SC", "Abbeville"):     ("sc_online_record_system", "FORECLOSURE_SC_ORS_ROD", "0"),
@@ -161,7 +160,6 @@ SC_ROD_CONFIG = {
     ("SC", "Charleston"):    ("sc_charleston", "FORECLOSURE_SC_CHARLESTON_ROD", "0"),
 }
 SC_CHAIN_ONLY_CONFIG = {
-    ("SC", "Oconee"):        ("publicsearch", "FORECLOSURE_SC_PUBLICSEARCH_ROD", "1"),
     # 'The Lookup' over plain HTTP (rod/sc_lookup.py); raw['rod'] stays on enrichment_spartanburg_rod.
     # Proven 4/4 chains on real board owners 2026-10-07 (one to four minutes a chain).
     ("SC", "Spartanburg"):   ("sc_lookup", "FORECLOSURE_SC_LOOKUP_ROD", "1"),

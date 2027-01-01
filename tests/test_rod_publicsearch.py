@@ -20,6 +20,8 @@ def _clean(monkeypatch):
     sc_polite.BUDGET.reset()
     sc_chain.clear_cache()
     monkeypatch.setattr(sc_polite, "SLEEP", lambda s: None)
+    # Both real hosts here rest (test_rod_*_rest.py). These tests use fake sessions, so lift the list.
+    monkeypatch.setattr(sc_polite, "RESTED_HOSTS", {})
     yield
     sc_polite.reset_walled()
     sc_polite.BUDGET.reset()
