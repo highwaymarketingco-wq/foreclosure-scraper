@@ -48,6 +48,11 @@ def _owed(t: dict) -> str:
     return "amount unknown" if total is None else f"${total:,.2f}"
 
 
+def _years(t: dict) -> str:
+    n = t.get("years")
+    return "years unknown" if n is None else str(n)
+
+
 def _tax_line(row: dict, today: date) -> dict:
     label = "Tax years unpaid"
     t = tax_fact(row, today)
@@ -65,7 +70,7 @@ def _tax_line(row: dict, today: date) -> dict:
         if status in ("tax_paid", "tax_not_owed", "tax_bill_not_due"):
             return _line(label, f"none: {why}", src, on)
         if status != "sold_at_tax_sale":
-            return _line(label, f"{t['years']} ({_owed(t)}); check: {status}", src, on)
+            return _line(label, f"{_years(t)} ({_owed(t)}); check: {status}", src, on)
         if t.get("years"):
             return _line(label, f"{t['years']} ({_owed(t)}); sold at a tax sale", src, on)
         why = "the county check shows a tax sale and states no years"

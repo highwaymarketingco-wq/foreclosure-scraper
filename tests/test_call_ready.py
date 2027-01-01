@@ -547,3 +547,6 @@ def test_lead_view_prints_years_without_an_amount():
     from foreclosure_scraper.lead_view import _tax_line
     line = _tax_line(_published(years_delinquent=2), TODAY)
     assert "amount unknown" in line["value"] and "$0" not in line["value"]
+    for evidence in ({"total_due": 985.94}, {"still_listed": True}):
+        value = _tax_line(_published(**evidence), TODAY)["value"]
+        assert "None" not in value and "unknown" in value

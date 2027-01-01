@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Restamp raw.call_ready on rows labelled "under $25" whose county check published no such figure.
+"""Restamp raw.call_ready where it states a tax figure the county check did not publish.
 
-The old reader took a missing `total_delinquent` as $0. York's check publishes no amount (now
-"amount unknown"); Charleston's publishes `total_due` and no tax years (now "years unknown").
-Only raw.call_ready changes, and only where the stored block says tax_balance_de_minimis and
-today's rules read the amount or years as unpublished. No network.
+The old reader took a missing figure as $0 or 0 years. York's check publishes no amount (now
+"amount unknown"); Charleston's publishes `total_due` and no tax years, and Pickens publishes no
+tax years (now "years unknown"). Only raw.call_ready changes, and only where today's rules read the
+amount or years as unpublished and the stored block still says "under $25", "no late year", or
+states another amount or year count. No network.
 
     BOARD_DB=board.db python scripts/relabel_unknown_tax_amounts.py                 dry run, saves the plan
     BOARD_DB=board.db python scripts/relabel_unknown_tax_amounts.py --apply
@@ -33,7 +34,8 @@ from foreclosure_scraper import board_db  # noqa: E402
 from foreclosure_scraper import call_ready as CR  # noqa: E402
 
 NAME = "relabel_unknown_tax_amounts"
-OLD = "tax_balance_de_minimis"
+OLD = ("tax_balance_de_minimis", "tax_no_late_years")
+FACTS = ("total_delinquent", "years_delinquent")
 NEW = ("tax_amount_unknown", "tax_years_unknown")
 
 
@@ -45,14 +47,20 @@ def change(rec: dict, counts: Counter, today: date) -> dict | None:
     """{raw, raw_before} for one row as it stands, or None."""
     raw = rec.get("raw") or {}
     old = raw.get("call_ready")
-    if not isinstance(old, dict) or OLD not in (old.get("unmet") or []):
+    if not isinstance(old, dict):
+        return None
+    labelled = any(u in OLD for u in old.get("unmet") or [])
+    facts = old.get("facts") or {}
+    if not labelled and not any(k in facts for k in FACTS):
         return None
     status = CR.tax_fact(rec, today)["status"]
     if status not in NEW:
-        counts[f"left: today's rules read {status}"] += 1
         return None
     new = CR.call_ready(rec, today)
-    if new.get("error") or status not in (new.get("unmet") or []):
+    stated = new.get("facts") or {}
+    if not labelled and all(facts.get(k) == stated.get(k) for k in FACTS):
+        return None
+    if new.get("error") or (labelled and status not in (new.get("unmet") or [])):
         counts["left: restamp did not carry the tax status"] += 1
         return None
     county = rec.get("county")
@@ -62,14 +70,15 @@ def change(rec: dict, counts: Counter, today: date) -> dict | None:
         if old.get(f) != new.get(f):
             counts[f"call_ready {f} changed {old.get(f)} -> {new.get(f)}" if f != "rank"
                    else "call_ready rank changed"] += 1
-    other = lambda b: sorted(u for u in b.get("unmet") or [] if u != OLD and u not in NEW)  # noqa: E731
+    other = lambda b: sorted(u for u in b.get("unmet") or [] if u not in OLD + NEW)  # noqa: E731
     if other(old) != other(new):
         counts["other unmet codes changed too (restamp with today's data)"] += 1
     return {"raw": {"call_ready": new}, "raw_before": {"call_ready": old}}
 
 
 def candidate_ids(ro) -> list[int]:
-    return [i for (i,) in ro.execute("SELECT id FROM listings WHERE doc LIKE ? ORDER BY id", (f"%{OLD}%",))]
+    q = "SELECT id FROM listings WHERE doc LIKE '%\"call_ready\"%' AND doc LIKE '%\"tax_verdict\"%' ORDER BY id"
+    return [i for (i,) in ro.execute(q)]
 
 
 def main(argv=None) -> int:
@@ -127,8 +136,8 @@ def main(argv=None) -> int:
     print("APPLIED" if a.apply else "DRY RUN, nothing written",
           json.dumps(dict(sorted(counts.items())), indent=1))
     if a.apply:
-        print("undo file:", undo)
-    else:
+        print("undo file:", undo if undo.exists() else "none (nothing written)")
+    elif rows_out:                          # a dry run after an apply keeps the applied plan
         Path(a.plan).parent.mkdir(parents=True, exist_ok=True)
         Path(a.plan).write_text(json.dumps({"made": stamp, "rows": rows_out}))
         print("plan:", a.plan)

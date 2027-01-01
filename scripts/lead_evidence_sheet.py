@@ -79,8 +79,11 @@ def issue_rows(row: dict, blk: dict) -> list[tuple[str, str, str, str]]:
         owed = next((money(ev.get(k)) for k in ("total_delinquent", "total_late_balance", "total_due")
                      if money(ev.get(k))), "an unpublished amount")
         n = ev.get("years_delinquent")
-        res = (f"{rec.get('verdict')}: {owed} past due over "
-               f"{'an unknown number of' if n is None else n} year(s)" + (f" ({years})" if years else ""))
+        if rec.get("verdict") == "confirmed":
+            res = (f"confirmed: {owed} past due over "
+                   f"{'an unknown number of' if n is None else n} year(s)" + (f" ({years})" if years else ""))
+        else:                               # paid, refuted or undecided: nothing is shown as past due
+            res = f"{rec.get('verdict')}" + (f": {years}" if years else "")
         if pend:
             res += "; not late yet: " + ", ".join(f"{y} {money(a)}" for y, a in pend.items())
         if ev.get("sold_at_tax_sale_years"):
