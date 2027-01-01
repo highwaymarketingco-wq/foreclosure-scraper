@@ -111,6 +111,9 @@ UNMET_WORDS = {
     "tax_check_other_parcel": "the county check was for a different parcel than this row's",
     "tax_check_outdated_verifier": "the check was made by an older checker version with a known wrong-parcel defect",
     "tax_balance_de_minimis": "the confirmed balance is under $25 (a payment shortfall, not a problem to call about)",
+    "tax_amount_unknown": "the county tax check publishes no amount owed (amount unknown, not zero)",
+    "tax_years_unknown": "the county tax check shows an amount owed but publishes no tax years "
+                         "(a tax lead needs two completed late years)",
     "tax_no_late_years": "the county site shows no completed late year",
     "tax_under_two_years": "the county site shows one completed late year; a tax lead needs two "
                            "(owner decision 2026-12-22; the NC/SC legal timeline is unconfirmed)",
@@ -238,7 +241,6 @@ def tax_fact(row: Any, today: date) -> dict:
     {status: 'confirmed' | an unmet code, verdict, checked_on, age_days, verifier, source, years,
      total, url}."""
     from .tax_binding import verified_checks_row
-    from .verification.verifiers._tax_common import DE_MINIMIS
     # A broadcast copy of another parcel's tax record (distress_score.tax_record_is_foreign): no
     # amount, years or mailing from it is shown; the reason is shown instead.
     held = ((_raw(row).get("distress_stack") or {}).get("held_signals") or []) if isinstance(_raw(row), dict) else []
@@ -280,17 +282,39 @@ def tax_fact(row: Any, today: date) -> dict:
         out["status"] = "tax_check_other_parcel"
     elif (_version_number(out["version"]) or 0) < MIN_VERIFIER_VERSION.get(out["verifier"], 0):
         out["status"] = "tax_check_outdated_verifier"
-    elif total < DE_MINIMIS:
-        out["status"] = "tax_balance_de_minimis"
-    elif years < 1:
-        out["status"] = "tax_no_late_years"
-    elif years < TAX_LEAD_MIN_COMPLETED_YEARS:
-        out["status"] = "tax_under_two_years"   # one completed late year: a watch-list row, not a lead
-    elif out["age_days"] is None or out["age_days"] > CHECK_MAX_AGE_DAYS:
-        out["status"] = "tax_check_old"
     else:
-        out["status"] = "confirmed"
+        out["status"] = _bound_tax_status(ev, out)
     return out
+
+
+def _bound_tax_status(ev: dict, out: dict) -> str:
+    """The status of a confirmed check of the row's own parcel. A figure the county does not publish
+    is unknown (None in `out`), never $0 or 0 years. Reads the evidence shapes verified_tax_owed
+    reads, and `total_due` for a list that states one amount and no years."""
+    from .tax_binding import _year_keys
+    from .verification.verifiers._tax_common import DE_MINIMIS
+    total = next((v for v in (_num(ev.get(k)) for k in ("total_delinquent", "total_late_balance", "total_due"))
+                  if v is not None), None)
+    late = out["late_years"] or _year_keys(ev.get("late_years_owed"))
+    n = ev.get("years_delinquent")
+    known = (isinstance(n, int) and not isinstance(n, bool)) \
+        or any(isinstance(ev.get(k), (dict, list)) for k in ("delinquent_by_year", "late_years_owed"))
+    years = (out["years"] or len(late)) if known else None
+    out.update({"total": None if total is None else round(total, 2), "years": years,
+                "late_years": sorted(late)[-6:]})
+    if total is None:
+        return "tax_amount_unknown"
+    if total < DE_MINIMIS:
+        return "tax_balance_de_minimis"
+    if years is None:
+        return "tax_years_unknown"
+    if years < 1:
+        return "tax_no_late_years"
+    if years < TAX_LEAD_MIN_COMPLETED_YEARS:
+        return "tax_under_two_years"   # one completed late year: a watch-list row, not a lead
+    if out["age_days"] is None or out["age_days"] > CHECK_MAX_AGE_DAYS:
+        return "tax_check_old"
+    return "confirmed"
 
 
 def property_tax_claim(row: Any) -> bool:
