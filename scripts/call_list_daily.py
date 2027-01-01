@@ -317,6 +317,51 @@ def phone_owner_counts(path: Optional[Path]) -> dict[str, int]:
     return po.counts()
 
 
+#: how the row's address compares with the one on its account's tax bills
+_ADDRESS = {"match": 0, "conflict": 2}
+
+
+def tax_account(row: dict) -> Optional[tuple]:
+    """(state, county, tax account) of the row's confirmed county tax check, or None."""
+    raw = row.get("raw") if isinstance(row.get("raw"), dict) else {}
+    v = next((v for v in raw.get("verification") or []
+              if isinstance(v, dict) and v.get("signal") == "tax_lien"), {})
+    parcel = (v.get("evidence") or {}).get("tax_parcel")
+    if v.get("verdict") != "confirmed" or not parcel:
+        return None
+    return (row.get("state"), str(row.get("county") or "").lower(), str(parcel).strip().upper())
+
+
+def account_entry(row: dict) -> tuple:
+    """What one_per_account() needs of a row: (account, owner, preference among its rows). A live
+    row comes before one presumed withdrawn, then the address the tax bills carry, then a row
+    that says where the property is."""
+    raw = row.get("raw") if isinstance(row.get("raw"), dict) else {}
+    v = next((v for v in raw.get("verification") or []
+              if isinstance(v, dict) and v.get("signal") == "tax_lien"), {})
+    relation = (v.get("evidence") or {}).get("address_relation")
+    return (tax_account(row), row.get("owner_name"),
+            (bool(raw.get("pulled_sale")), _ADDRESS.get(relation, 1), not row.get("parcel_id"),
+             not row.get("street_address")))
+
+
+def one_per_account(kept: dict, accounts: dict) -> dict:
+    """`kept` ({key: (score, ...)}) with one entry per county tax account and owner. Worked out
+    from the rows of this pass and stored nowhere, so a later merge or a dropped row cannot leave
+    a property with no row to call."""
+    best: dict = {}
+    for key, item in kept.items():
+        acct, owner, pref = accounts[key]
+        if acct:
+            ready = item[0][0] >= TIER_ORDER.get("D", 9)     # a ready row before one that is not
+            best.setdefault(acct, []).append(((ready, pref, item[0]), key, owner))
+    drop = set()
+    for rows in best.values():
+        rows.sort(key=lambda r: r[0])
+        drop |= {key for _o, key, owner in rows[1:] if CR.names_agree(owner, rows[0][2]) is True}
+    return {k: v for k, v in kept.items() if k not in drop}
+
+
 def run(path: Optional[Path], today: date, attach: bool, keep_rows: bool, ledger_dir: Optional[Path] = None) -> dict:
     """One pass: counts for every row, the lane A / B rows kept (one per property), and the phones'
     owner counts (patched into the kept rows after the pass)."""
@@ -331,6 +376,7 @@ def run(path: Optional[Path], today: date, attach: bool, keep_rows: bool, ledger
     by_state: Counter = Counter()
     errors = Counter()
     kept: dict[str, tuple] = {}
+    accounts: dict[str, tuple] = {}
     n = 0
     t0 = time.time()
     for row in iter_rows(path):
@@ -367,6 +413,8 @@ def run(path: Optional[Path], today: date, attach: bool, keep_rows: bool, ledger
                 op = raw.get("owner_phone") if isinstance(raw.get("owner_phone"), dict) else {}
                 mini = {"parcel_id": row.get("parcel_id"), "street_address": row.get("street_address")}
                 kept[k] = (score, sheet_row(row, blk, 0), digits10(op.get("phone")), mini, blk)
+                accounts[k] = account_entry(row)
+    kept = one_per_account(kept, accounts)
     if po is not None:
         phones = po.counts()
         for k, (score, sheet, d, mini, blk) in list(kept.items()):

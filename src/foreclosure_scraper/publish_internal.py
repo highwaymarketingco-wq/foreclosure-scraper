@@ -42,8 +42,8 @@ INTERNAL_BLOCKS = INTERNAL_BLOCKS | BOARD_ONLY
 INTERNAL_BLOCKS = INTERNAL_BLOCKS | frozenset({
     "landed_enrich", "location_fill", "resolver_conflict_undone", "name_check",
     "tax_claim_withdrawn", "tax_owed_removed", "junk_removed", "mailing_repair",
-    # holds the call gate reads back (call_ready.py); the second names an owner
-    "call_duplicate_of", "tax_bill_other_owner",
+    # a hold the call gate reads back (call_ready.py); it names an owner
+    "tax_bill_other_owner",
 })
 #: payment history carried inside another block (county tax blocks, verification evidence), any depth
 PAYMENT_KEYS = frozenset({

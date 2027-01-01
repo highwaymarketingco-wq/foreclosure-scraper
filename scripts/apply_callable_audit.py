@@ -2,7 +2,6 @@
 """Take rows off the call list that the 2026-12-31 audit of the callable set showed should not be
 on it. No network. Dry run by default; --apply writes, with an undo file.
 
-  duplicate   a second row for one county tax account with the same owner: raw.call_duplicate_of
   number      a voter-file phone listed by 5+ surnames: owner_phone.do_not_dial
   ledger      the verification ledger holds a newer tax answer than the row: raw.verification
   other name  ids in --other-owner, read live: the tax bills name nobody the owner shares a
@@ -28,13 +27,13 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
 from foreclosure_scraper import enrichment_voter_phone as V  # noqa: E402
-from foreclosure_scraper.call_ready import call_ready, names_agree  # noqa: E402
-from foreclosure_scraper.models import Listing, hold_identity  # noqa: E402
+from foreclosure_scraper.call_ready import call_ready  # noqa: E402
+from foreclosure_scraper.models import Listing  # noqa: E402
 from foreclosure_scraper.verification.apply import apply_verification  # noqa: E402
 
 TODAY = date.today()
 CONTACT = ("A", "B", "C")          # the tiers a person calls or writes to
-WRITTEN = ("call_duplicate_of", "owner_phone", "verification", "tax_bill_other_owner", "call_ready")
+WRITTEN = ("owner_phone", "verification", "tax_bill_other_owner", "call_ready")
 
 
 def rows(con):
@@ -59,39 +58,6 @@ def _tier(rec: dict):
 def _tax_record(raw: dict) -> dict:
     got = raw.get("verification")
     return next((v for v in got or [] if isinstance(v, dict) and v.get("signal") == "tax_lien"), {})
-
-
-def account(rec: dict):
-    """(state, county, tax account) of the row's confirmed county tax check, or None."""
-    v = _tax_record(_raw(rec))
-    parcel = (v.get("evidence") or {}).get("tax_parcel")
-    if v.get("verdict") != "confirmed" or not parcel:
-        return None
-    return (rec.get("state"), str(rec.get("county") or "").lower(), str(parcel).strip().upper())
-
-
-#: how the row's address compares with the one on its account's tax bills
-_ADDRESS = {"match": 0, "conflict": 2}
-
-
-def _keep_first(item) -> tuple:
-    """Best row of a group first: call tier, then the address that agrees with the tax bills,
-    then the one that says where the property is."""
-    i, rec = item
-    relation = (_tax_record(_raw(rec)).get("evidence") or {}).get("address_relation")
-    return (CONTACT.index(_tier(rec)) if _tier(rec) in CONTACT else len(CONTACT),
-            _ADDRESS.get(relation, 1), not rec.get("parcel_id"), not rec.get("street_address"), -i)
-
-
-def duplicates(group: list) -> dict:
-    """{id to hold: id to keep} for the rows of one tax account. A row whose owner does not
-    agree with the kept row's is left alone."""
-    if len(group) < 2:
-        return {}
-    group = sorted(group, key=_keep_first)
-    keep_id, keep = group[0]
-    return {i: keep_id for i, rec in group[1:]
-            if names_agree(rec.get("owner_name"), keep.get("owner_name")) is True}
 
 
 def shared_voter_rows(candidates: dict, voter_dir: Path) -> set:
@@ -124,7 +90,7 @@ def with_ledger(recs: dict, ledger_dir) -> dict:
     return out
 
 
-def plan_rows(recs: dict, dupes: dict, shared: set, ledger: dict, today: date,
+def plan_rows(recs: dict, shared: set, ledger: dict, today: date,
               other: dict | None = None, keys: dict | None = None) -> list:
     """[(id, {raw key: new}, {raw key: old}, [why])]. `recs` holds every row to be judged."""
     out = []
@@ -132,11 +98,6 @@ def plan_rows(recs: dict, dupes: dict, shared: set, ledger: dict, today: date,
         raw = _raw(rec)
         new: dict = {}
         why: list = []
-        if i in dupes and not raw.get("call_duplicate_of"):
-            new["call_duplicate_of"] = {"id": dupes[i], "reason": "same county tax account and owner",
-                                        "held": hold_identity(rec),
-                                        "keeper": hold_identity(recs[dupes[i]])}
-            why.append("duplicate")
         if i in shared:
             new["owner_phone"] = {**raw["owner_phone"], "do_not_dial": True,
                                   "do_not_dial_reason": V.SHARED_REASON}
@@ -166,7 +127,7 @@ def build(a) -> int:
         print("a plan is already saved there; name another with --plan:", a.plan)
         return 2
     con = sqlite3.connect(f"file:{a.db}?mode=ro", uri=True, timeout=60)
-    recs, keys, groups, voters = {}, {}, {}, {}
+    recs, keys, voters = {}, {}, {}
     for lid, key, doc in rows(con):
         if '"call_ready"' not in doc and '"owner_phone"' not in doc:
             continue
@@ -175,11 +136,6 @@ def build(a) -> int:
             voters[lid] = rec
         if _tier(rec) in CONTACT:
             recs[lid], keys[lid] = rec, key
-            if acct := account(rec):
-                groups.setdefault(acct, []).append((lid, rec))
-    dupes = {}
-    for group in groups.values():
-        dupes.update(duplicates(group))
     shared = shared_voter_rows(voters, Path(a.data_dir) / "ncvoter")
     for lid in shared - set(recs):
         recs[lid] = voters[lid]
@@ -192,7 +148,7 @@ def build(a) -> int:
         got = con.execute("select dedupe_key,doc from listings where id=?", (lid,)).fetchone()
         if got:
             keys[lid], recs[lid] = got[0], json.loads(got[1])
-    found = plan_rows(recs, dupes, shared, ledger, TODAY, other, keys)
+    found = plan_rows(recs, shared, ledger, TODAY, other, keys)
     out = Path(a.plan or ROOT / "data" / "plans" / f"callable_audit_{TODAY}.jsonl")
     out.parent.mkdir(parents=True, exist_ok=True)
     if out.exists():

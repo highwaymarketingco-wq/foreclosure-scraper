@@ -120,7 +120,6 @@ UNMET_WORDS = {
     "sold_at_tax_sale": "the county site shows the parcel was sold at a tax sale",
     "owner_sold": "county or register records show the owner has sold the property",
     "tax_bill_other_owner": "the county tax bills are in another name: confirm who owns the property now",
-    "duplicate_row": "another row carries this same county tax account: work that one",
     "in_bankruptcy": "a bankruptcy case or stay is on record for the owner",
     "owner_not_person": "the owner of record is a company, trust or other entity",
     "owner_unknown": "no owner of record on the row",
@@ -1233,12 +1232,6 @@ def _call_ready(row: Any, today: date) -> dict:
     if lane != "D" and stack.get("lane") != "foreclosure" \
             and (deed_out_sold(raw.get("deed_out")) or stack.get("owner_sold")):
         unmet.append("owner_sold")
-        tier = "D"
-    # a second row for one county tax account: the other row is the one to work
-    # (scripts/apply_callable_audit.py stamps it). Its own key: the scorer zeroes a duplicate_of
-    # row, which took 13 properties off WARM altogether
-    if raw.get("call_duplicate_of"):
-        unmet.append("duplicate_row")
         tier = "D"
     if raw.get("owner_name_unverified"):
         if "owner_name_unverified" not in unmet:

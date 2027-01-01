@@ -7,13 +7,11 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 
 import apply_callable_audit as A  # noqa: E402
+import call_list_daily as C  # noqa: E402
 import record_ledger_answers as R  # noqa: E402
 
 from foreclosure_scraper import enrichment_voter_phone as V  # noqa: E402
 from foreclosure_scraper.call_ready import call_ready  # noqa: E402
-from foreclosure_scraper.dedupe import merge_rows  # noqa: E402
-from foreclosure_scraper.models import Listing, hold_identity  # noqa: E402
-from foreclosure_scraper.placeholder_twins import absorb_copies  # noqa: E402
 from foreclosure_scraper.publish_internal import INTERNAL_BLOCKS  # noqa: E402
 from foreclosure_scraper.situs_match import street_key  # noqa: E402
 from foreclosure_scraper.verification import ledger as L  # noqa: E402
@@ -47,18 +45,10 @@ def test_bills_in_another_name_are_not_a_call():
     assert "tax_bill_other_owner" not in call_ready(renamed, TODAY)["unmet"]
 
 
-def test_a_second_row_of_one_account_is_held_and_the_placed_one_kept():
-    bare, placed = _row(parcel=None, street=None), _row()
-    assert A.duplicates([(9, bare), (3, placed)]) == {9: 3}
-    assert A.duplicates([(9, _row(owner="OTHER, LEE", parcel=None)), (3, placed)]) == {}
-    got = call_ready(_row(call_duplicate_of={"id": 3}), TODAY)
-    assert got["tier"] == "D" and "duplicate_row" in got["unmet"]
-
-
 def test_plan_writes_only_rows_with_a_fault():
     other = {2: {"owner": "SAMPLE, PAT", "checked_on": "2027-01-01"}}
-    plan = A.plan_rows({1: _row(), 2: _row(), 3: _row()}, {3: 1}, set(), {}, TODAY, other)
-    assert {i for i, *_ in plan} == {2, 3}
+    plan = A.plan_rows({1: _row(), 2: _row()}, set(), {}, TODAY, other)
+    assert {i for i, *_ in plan} == {2}
     for _i, new, old, _why in plan:
         assert set(old) == set(new) and new["call_ready"]["tier"] == "D"
 
@@ -74,40 +64,10 @@ def test_a_number_many_surnames_list_is_blocked(tmp_path):
     assert V.shared_numbers(tmp_path, {"8282223333", "8284445555"}) == {"8282223333"}
 
 
-def test_the_holds_survive_a_full_rewrite_and_are_not_published():
-    raw = {"call_duplicate_of": {"id": 3}, "tax_bill_other_owner": {"row_owner": "SAMPLE, PAT"}}
+def test_the_hold_survives_a_full_rewrite_and_are_not_published():
+    raw = {"tax_bill_other_owner": {"row_owner": "SAMPLE, PAT"}}
     assert _slim_raw(raw) == raw
     assert set(raw) <= INTERNAL_BLOCKS
-
-
-def test_the_kept_row_is_the_one_whose_address_the_bills_carry():
-    wrong, right = _row(), _row(parcel=None)
-    wrong["raw"]["verification"][0]["evidence"]["address_relation"] = "conflict"
-    right["raw"]["verification"][0]["evidence"]["address_relation"] = "match"
-    assert A.duplicates([(9, wrong), (3, right)]) == {9: 3}
-
-
-def _listing(parcel=None, street="12 OAK ST", source="test", **raw):
-    return Listing(source=source, source_url="https://x.invalid/1", listing_type="tax_lien",
-                   state="NC", county="Buncombe", parcel_id=parcel, street_address=street,
-                   owner_name="SAMPLE, PAT", raw=raw)
-
-
-def test_a_merged_pair_is_callable_again_whichever_side_is_the_base():
-    held, kept = _listing(), _listing(parcel="P1")
-    held.raw["call_duplicate_of"] = {"id": 3, "held": hold_identity(held), "keeper": hold_identity(kept)}
-    for merged in (held.merge(kept), kept.merge(held), merge_rows(held, kept), merge_rows(kept, held),
-                   absorb_copies(held, [kept])[0]):
-        assert "call_duplicate_of" not in merged.raw
-    assert "call_duplicate_of" in held.raw      # the inputs are not changed
-    assert "call_duplicate_of" not in _listing(call_duplicate_of={"id": 3}).merge(kept).raw
-
-
-def test_the_hold_stays_when_the_held_row_is_only_seen_again():
-    held, kept = _listing(), _listing(parcel="P1")
-    held.raw["call_duplicate_of"] = {"id": 3, "held": hold_identity(held), "keeper": hold_identity(kept)}
-    assert "call_duplicate_of" in _listing().merge(held).raw
-    assert "call_duplicate_of" in held.merge(_listing()).raw
 
 
 def test_recorded_answers_reach_the_ledger_and_can_be_undone(tmp_path):
@@ -124,3 +84,24 @@ def test_recorded_answers_reach_the_ledger_and_can_be_undone(tmp_path):
     R.restore(tmp_path, "tax_lien", undo)
     got = L.Ledger.load("tax_lien", tmp_path).rows["parcel:NC:buncombe:p1"]
     assert got["latest"]["verdict"] == "confirmed"
+
+
+def _listed(**rows):
+    """one_per_account over {key: row}, every row call-ready (tier A)."""
+    kept = {k: ((C.TIER_ORDER["A"], 0), k) for k in rows}
+    return set(C.one_per_account(kept, {k: C.account_entry(r) for k, r in rows.items()}))
+
+
+def test_the_call_list_has_one_row_per_tax_account():
+    assert _listed(bare=_row(parcel=None, street=None), placed=_row()) == {"placed"}
+    assert _listed(a=_row(), other_owner=_row(owner="OTHER, LEE")) == {"a", "other_owner"}
+    wrong, right = _row(), _row(parcel=None)
+    wrong["raw"]["verification"][0]["evidence"]["address_relation"] = "conflict"
+    right["raw"]["verification"][0]["evidence"]["address_relation"] = "match"
+    assert _listed(wrong=wrong, right=right) == {"right"}
+
+
+def test_a_live_row_is_listed_before_one_presumed_withdrawn():
+    stale = _row(pulled_sale={"misses": 3})
+    assert _listed(stale=stale, live=_row(parcel=None, street=None)) == {"live"}
+    assert _listed(stale=stale) == {"stale"}      # alone, it is still listed
