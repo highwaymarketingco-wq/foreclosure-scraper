@@ -317,6 +317,65 @@ def phone_owner_counts(path: Optional[Path]) -> dict[str, int]:
     return po.counts()
 
 
+#: how the row's address compares with the one on its account's tax bills
+_ADDRESS = {"match": 0, "conflict": 2}
+
+
+def tax_account(row: dict) -> Optional[tuple]:
+    """(state, county, tax account) of the row's confirmed county tax check, or None."""
+    raw = row.get("raw") if isinstance(row.get("raw"), dict) else {}
+    v = next((v for v in raw.get("verification") or []
+              if isinstance(v, dict) and v.get("signal") == "tax_lien"), {})
+    parcel = (v.get("evidence") or {}).get("tax_parcel")
+    if v.get("verdict") != "confirmed" or not parcel:
+        return None
+    return (row.get("state"), str(row.get("county") or "").lower(), str(parcel).strip().upper())
+
+
+def account_entry(row: dict, blk: dict) -> tuple:
+    """What one_per_account() needs of a row: (account, owner, preference among its rows, on the
+    ready sheet, may be dead). A live row comes before one presumed withdrawn, then the address the tax bills carry, then a row
+    that says where the property is."""
+    raw = row.get("raw") if isinstance(row.get("raw"), dict) else {}
+    v = next((v for v in raw.get("verification") or []
+              if isinstance(v, dict) and v.get("signal") == "tax_lien"), {})
+    relation = (v.get("evidence") or {}).get("address_relation")
+    return (tax_account(row), row.get("owner_name"),
+            (bool(raw.get("pulled_sale")), _ADDRESS.get(relation, 1), not row.get("parcel_id"),
+             not row.get("street_address")),
+            is_ready(blk.get("lane"), blk.get("tier")),
+            "owner_maybe_deceased" in (blk.get("unmet") or []))
+
+
+def is_ready(lane: str, tier: str) -> bool:
+    """On the ready sheet: tiers A and B, and the heir lane's tier C."""
+    return tier in ("A", "B") or (lane == "B" and tier == "C")
+
+
+#: a dropped row's warning the listed row of its account must still carry
+DEATH_WARNING = ("A second row for this tax account says the owner may have died and no record "
+                 "confirms it: confirm before you call.")
+
+
+def one_per_account(kept: dict, accounts: dict, warned: Optional[set] = None) -> dict:
+    """`kept` ({key: (score, ...)}) with one entry per county tax account and owner. Worked out
+    from the rows of this pass and stored nowhere, so a later merge or a dropped row cannot leave
+    a property with no row to call. Keys whose account lost a "may be dead" row go in `warned`."""
+    best: dict = {}
+    for key, item in kept.items():
+        acct, owner, pref, ready, maybe_dead = accounts[key]
+        if acct:                                    # a ready row before one that is not
+            best.setdefault(acct, []).append(((not ready, pref, item[0]), key, owner, maybe_dead))
+    drop = set()
+    for rows in best.values():
+        rows.sort(key=lambda r: r[0])
+        gone = [r for r in rows[1:] if CR.names_agree(r[2], rows[0][2]) is True]
+        drop |= {r[1] for r in gone}
+        if warned is not None and any(r[3] for r in gone) and not rows[0][3]:
+            warned.add(rows[0][1])
+    return {k: v for k, v in kept.items() if k not in drop}
+
+
 def run(path: Optional[Path], today: date, attach: bool, keep_rows: bool, ledger_dir: Optional[Path] = None) -> dict:
     """One pass: counts for every row, the lane A / B rows kept (one per property), and the phones'
     owner counts (patched into the kept rows after the pass)."""
@@ -331,6 +390,7 @@ def run(path: Optional[Path], today: date, attach: bool, keep_rows: bool, ledger
     by_state: Counter = Counter()
     errors = Counter()
     kept: dict[str, tuple] = {}
+    accounts: dict[str, tuple] = {}
     n = 0
     t0 = time.time()
     for row in iter_rows(path):
@@ -367,6 +427,9 @@ def run(path: Optional[Path], today: date, attach: bool, keep_rows: bool, ledger
                 op = raw.get("owner_phone") if isinstance(raw.get("owner_phone"), dict) else {}
                 mini = {"parcel_id": row.get("parcel_id"), "street_address": row.get("street_address")}
                 kept[k] = (score, sheet_row(row, blk, 0), digits10(op.get("phone")), mini, blk)
+                accounts[k] = account_entry(row, blk)
+    warned: set = set()
+    kept = one_per_account(kept, accounts, warned)
     if po is not None:
         phones = po.counts()
         for k, (score, sheet, d, mini, blk) in list(kept.items()):
@@ -375,6 +438,10 @@ def run(path: Optional[Path], today: date, attach: bool, keep_rows: bool, ledger
                 sheet["phone_also_on_other_rows"] = f"yes ({shared} other owner names)"
                 sheet["before_dialing"] = before_dialing(mini, blk, shared)
             kept[k] = (score, sheet)
+        for k in warned:
+            sheet = kept[k][1]
+            sheet["before_dialing"] = " ".join(
+                x for x in (DEATH_WARNING, sheet.get("before_dialing")) if x)
     return {"rows": n, "seconds": round(time.time() - t0), "lane_tier": dict(sorted(lane_tier.items())),
             "by_state": dict(sorted(by_state.items())),
             "unmet_by_lane": {k: dict(v.most_common(25)) for k, v in sorted(unmet_by_lane.items())},
@@ -389,7 +456,7 @@ def run(path: Optional[Path], today: date, attach: bool, keep_rows: bool, ledger
 def write_outputs(res: dict, today: date, out_dir: Path) -> dict:
     out_dir.mkdir(parents=True, exist_ok=True)
     rows = [r for _s, r in sorted(res["kept"].values(), key=lambda x: (x[0], -(float(x[1].get("county_confirmed_total_owed") or 0))))]
-    ready = [r for r in rows if r["tier"] in ("A", "B") or (r["lane"] == "B" and r["tier"] == "C")]
+    ready = [r for r in rows if is_ready(r["lane"], r["tier"])]
     not_ready = [r for r in rows if r not in ready]
     paths = {"ready": out_dir / f"Call_List_{today.isoformat()}.csv",
              "not_ready": out_dir / f"Call_List_{today.isoformat()}_not_ready.csv",

@@ -2194,6 +2194,9 @@ RAW_KEEP = {
     # The county building value behind a corrected "land" kind (kind_evidence). Kept on the
     # board so a later scrape cannot undo it; publish_internal strips it from public files.
     "property_kind_evidence": "*",
+    # Holds the call gate reads (call_ready.py). Kept so a full board rewrite cannot drop them
+    # and put the row back on the call list; publish_internal strips both from public files.
+    "tax_bill_other_owner": "*",
     "gis": ("owner", "mailing", "last_sale", "stories",    # stories: parcel_cache_join, 2026-10-07
             # 2026-10-09 audit (drops_lineage): county facts the gis block carried and the publish
             # dropped, counted on the 10/8 dot_ocr checkpoint: absentee 15,377 rows and vacant
