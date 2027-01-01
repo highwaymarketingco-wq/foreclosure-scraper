@@ -74,8 +74,11 @@ def test_a_newer_county_sale_does_not_reset_a_strong_yes():
     for hit in ({"owner": "THIRDMAN LEE", "sale_date": "2026-12-20", "sale_price": 90000},
                 {"owner": "THIRDMAN LEE", "sale_date": "2026-12-20", "sale_price": 0}):
         assert _patch(row, hit) is None
-    # the county names the row's owner again: the county-record proof no longer holds
-    assert _patch(row, {"owner": "OLDFIELD JAMIE", "sale_date": "2015-01-01"})["status"] == "unknown"
+    # a county roll that still lags behind the deed changes nothing
+    assert _patch(row, {"owner": "OLDFIELD JAMIE", "sale_date": "2015-01-01"}) is None
+    # the county names the row's owner on a later deed: they took it back
+    back = {"owner": "OLDFIELD JAMIE", "sale_date": "2026-12-15"}
+    assert _patch(row, back)["status"] == "unknown"
 
 
 def test_a_sales_record_mark_survives_a_partial_sales_index():
@@ -112,3 +115,25 @@ def test_what_still_revokes_or_replaces_a_rated_yes():
     assert _patch(weak, third)["instrument"] == {"date": "2026-12-20"}        # looked at again
     namesake = {"owner": "OLDFIELD SAM", "sale_date": "2026-12-20", "sale_price": 90000}
     assert _patch(_record_row(STRONG), namesake) is None      # a shared surname is not the owner
+
+
+def test_a_register_none_found_overrides_only_when_searched_after_the_deed():
+    def row(searched_on):
+        r = _record_row(STRONG)                       # deed proven 2026-11-02
+        r["raw"]["rod_chain"] = {"status": "ok", "conveyed_out_since": [], "fetched_at": searched_on,
+                                 "owner_searched": "OLDFIELD JAMIE",
+                                 "binding": {"status": "book_page"}}
+        return r
+    lagging = {"owner": "OLDFIELD JAMIE", "sale_date": "2015-01-01"}
+    assert _patch(row("2026-10-16"), lagging) is None
+    assert _patch(row("2026-11-02"), lagging)["status"] == "no"
+
+
+def test_a_wrong_mark_on_a_cold_row_is_looked_at_again():
+    row = _record_row(STRONG)
+    row["raw"]["distress_stack"] = {"tier": "COLD"}   # what the mark itself made it; no deed history
+    same = {"owner": "NEWMAN PAT", "sale_date": "2026-11-02", "sale_price": 150000}
+    assert _patch(row, same) is None                                     # the proof still holds
+    # the record that proved it now fails a check (co-owners on one name line)
+    row["raw"]["owner_mailing"] = {"owner": "OLDFIELD JAMIE; NEWMAN PAT"}
+    assert _patch(row, same)["status"] == "unknown"

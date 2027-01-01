@@ -642,29 +642,31 @@ def sales_record_deed_out(rec: dict, sales: Any, *, today: date) -> dict | None:
 
 
 def _rated_yes_stands(rec: dict, old: dict, new: dict | None, county: tuple | None) -> bool:
-    """A "yes" that was screened and rated is not undone by a labelling pass: a later sale by the
-    new owner, or a pass that holds only some of the county sale records, changes nothing about
-    the sale already proven. It gives way to a register answer (a conveyance, or "none found"),
-    to the county record naming the row's owner again (for a sales-record proof: on a deed at
-    least as late as the one proven) and, when it was only rated "review", to a later deed."""
+    """A "yes" that was screened and rated is not undone by a later sale, a county roll that lags
+    behind the deed, or a pass that holds only some of the sale records. It gives way to:
+    a register conveyance, or a register "none found" searched on or after the deed date; the
+    county record naming the row's owner on a deed at least as late; the very county record that
+    proved it (same deed date) no longer passing the checks; and, when it was only rated
+    "review", a later deed."""
     if old.get("status") != "yes" or old.get("basis") not in RECORD_BASES or "proof" not in old \
             or old.get("review") == NOT_SCREENED:
         return False
     new = new or {}
-    if new.get("basis") == REGISTER_BASIS or new.get("status") == "no":
-        return False
     proven = str(_d(old.get("instrument")).get("date") or "")
+    if new.get("basis") == REGISTER_BASIS:
+        return False
+    if new.get("status") == "no":
+        return str(new.get("searched_on") or "") < proven
     if old["proof"] != "strong" and new.get("status") == "yes" \
             and str(_d(new.get("instrument")).get("date") or "") > proven:
         return False
-    hit = (county or (None,))[0]
-    own, theirs = _party_words(rec.get("owner_name")), _party_words((hit or {}).get("owner"))
+    hit = (county or (None,))[0] or {}
+    when = _iso(hit.get("sale_date")) or ""
+    own, theirs = _party_words(rec.get("owner_name")), _party_words(hit.get("owner"))
     # first and last name, not a surname or a first name alone
-    if not own or len(own & theirs) < min(2, len(own)):
-        return True
-    if old["basis"] == RECORD_BASES[0]:
+    if own and len(own & theirs) >= min(2, len(own)) and when >= proven:
         return False
-    return (_iso(hit.get("sale_date")) or "") < proven
+    return not (old["basis"] == RECORD_BASES[0] and when == proven and new.get("status") != "yes")
 
 
 def deed_out(rec: dict, *, county: tuple | None = None, sales: Any = (),
@@ -682,7 +684,8 @@ def deed_out(rec: dict, *, county: tuple | None = None, sales: Any = (),
         held = county_record_deed_out(rec, county[0], county[1], today=today, as_of=county_as_of)
     dc = [t for t in _d(raw.get("deed_chain")).get("transfers") or [] if isinstance(t, dict)]
     rc = _d(raw.get("rod_chain"))
-    if not (dc or rc or hot_warm(raw) or held):
+    # a stored record mark is always looked at again, whatever the row's tier has become
+    if not (dc or rc or hot_warm(raw) or held or _d(raw.get("deed_out")).get("basis") in RECORD_BASES):
         return None
     last = max((t for t in dc if t.get("date")), key=lambda t: str(t["date"]), default=None)
     out: dict = {}
