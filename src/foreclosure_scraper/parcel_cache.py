@@ -31,6 +31,7 @@ from typing import Optional
 
 import structlog
 
+from . import mailing_repair
 from .sensitive_fields import drop_sensitive
 
 log = structlog.get_logger()
@@ -2605,6 +2606,19 @@ def holds_assessed_value(county: str | None, path) -> bool:
         return True
 
 
+def _repaired(hit: Optional[dict], county: str, state: str | None) -> Optional[dict]:
+    """The hit with a damaged owner mailing rebuilt, or left out when it cannot be."""
+    if not hit or not hit.get("owner_mailing"):
+        return hit
+    fixed = mailing_repair.repair(hit["owner_mailing"], county, state or "NC")
+    if fixed == hit["owner_mailing"]:
+        return hit
+    out = {k: v for k, v in hit.items() if k != "owner_mailing"}
+    if fixed:
+        out["owner_mailing"] = fixed
+    return out
+
+
 def lookup_with_tier(county: str, parcel_id: str,
                      state: str | None = None) -> tuple[Optional[dict], Optional[str]]:
     """lookup() plus WHICH id form matched: 'exact' (the forms this module has always
@@ -2655,5 +2669,5 @@ def lookup_with_tier(county: str, parcel_id: str,
             base["roll_fields"] = filled
             base["roll_prov"] = prov
             base["roll_date"] = pdate
-        return (base or None), (tier or (f"roll_{roll_tier}" if roll_tier else None))
-    return main_hit, tier
+        return _repaired(base or None, county, state), (tier or (f"roll_{roll_tier}" if roll_tier else None))
+    return _repaired(main_hit, county, state), tier

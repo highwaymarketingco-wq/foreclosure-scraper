@@ -33,7 +33,7 @@ from tenacity import (
     wait_exponential_jitter,
 )
 
-from . import condo_units
+from . import condo_units, mailing_repair
 from .models import Listing, ListingType
 from .absentee_rule import line_state
 from .gis_fill import plausible_value
@@ -1151,7 +1151,7 @@ def _build_result(li: Listing, spec: dict, attrs: dict) -> Optional[dict]:
         mailing = f"C/O {attrs[spec['care_of']]}, " + _join(attrs, spec["mail"])
     else:
         mailing = _join(attrs, spec["mail"])
-    mailing = _clean_mailing(mailing)
+    mailing = mailing_repair.repair(_clean_mailing(mailing), li.county, li.state) or ""
     if mailing and not _valid_mailing_street(mailing):
         mailing = None
     situs = _join(attrs, spec["situs"]) if spec.get("situs") else None
