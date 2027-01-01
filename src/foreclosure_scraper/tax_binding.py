@@ -814,7 +814,7 @@ def share_parcel_verdicts(listings: list, now=None) -> dict:
             if rec is None or rec.get(SHARED_PARCEL):
                 continue
             ev = rec.get("evidence") if isinstance(rec.get("evidence"), dict) else {}
-            if verified_checks_row(li, ev):
+            if record_checks_row(li, rec):
                 donors.append((str(rec.get("checked_at") or ""), li, rec, ev))
         if not donors:
             continue
@@ -880,6 +880,48 @@ def verified_checks_row(row: Any, ev: dict) -> bool:
     return ev.get("address_relation") == "match"
 
 
+#: verifiers that record the parcel they looked up under their own evidence key, not pin /
+#: tax_parcel: every verdict of theirs read as another parcel's until 2026-12-31. Each was checked
+#: against the board: the key holds the row's own parcel number. Not here: a different id space
+#: (alamance parid, ustaxdata account, johnston legacy_parcel), polk (its rows carry no usable
+#: parcel) and qpaybill (it binds through claim_ident).
+NAMED_PARCEL_FIELD = {
+    "tax_lien_pwa": "parcel", "tax_lien_pwa_cumberland": "parcel", "tax_lien_pwa_mecklenburg": "parcel",
+    "tax_lien_itsnet": "parcel", "tax_lien_pasquotank": "parcel", "tax_lien_perquimans": "map",
+    "tax_lien_corebtpay": "parcel_id", "tax_lien_dare": "parcel_id", "tax_lien_davie": "parcel_id",
+    "tax_lien_watauga": "parcel_id", "avalon_tax": "parcel_id",
+}
+
+
+def record_checks_row(row: Any, rec: dict) -> bool:
+    """verified_checks_row() for a whole tax record: also the parcel a NAMED_PARCEL_FIELD verifier
+    recorded, when it is exactly one of the row's ids and nothing puts it in doubt."""
+    ev = rec.get("evidence") if isinstance(rec.get("evidence"), dict) else {}
+    if verified_checks_row(row, ev):
+        return True
+    field = NAMED_PARCEL_FIELD.get(str(rec.get("verifier") or ""))
+    if not field or ev.get("claim_county_differs") or ev.get("parcel_from_resolver"):
+        return False
+    checked = norm_id(ev.get(field))
+    if not usable_id(checked) or checked not in {norm_id(r) for r in row_ids(row)}:
+        return False
+    county = block_county(ev)
+    if county and _get(row, "county") and not same_county(county, _get(row, "county")):
+        return False
+    # a search that found no bill at all says nothing about the parcel (a format miss looks the same)
+    if ev.get("bills_found") == 0:
+        return False
+    # the bill names another owner at another address: the row's parcel number itself is in doubt
+    if ev.get("owner_match") == "different" and ev.get("address_relation") == "conflict":
+        return False
+    # the row's own tax claim names another parcel, or only a resolver put this one on the row
+    claim = _claim_ids(row)
+    if claim:
+        return id_relation([str(ev.get(field))], claim) == "same"
+    from .verification.verifiers._tax_common import parcel_resolved
+    return not parcel_resolved(row)
+
+
 def verified_tax_owed(row: Any, rec: dict) -> Optional[dict]:
     """raw['tax_owed'] from a confirmed record's evidence (total_delinquent and the late years:
     years_delinquent or delinquent_by_year), or None when the evidence does not state both or
@@ -893,7 +935,7 @@ def verified_tax_owed(row: Any, rec: dict) -> Optional[dict]:
     late = _year_keys(ev.get("delinquent_by_year")) or _year_keys(ev.get("late_years_owed"))
     n = ev.get("years_delinquent")
     n = int(n) if isinstance(n, int) and not isinstance(n, bool) and n > 0 else len(late)
-    if not total or total <= 0 or not n or not verified_checks_row(row, ev):
+    if not total or total <= 0 or not n or not record_checks_row(row, rec):
         return None
     pending = _year_keys(ev.get("not_yet_delinquent_due"))
     out = {"balance": round(total, 2), "kind": "delinquent_tax", "source": VERIFIED_SOURCE,
@@ -960,7 +1002,7 @@ def restore_verified_tax(listings: Iterable[Any], now=None) -> dict:
             # the county's site says the claim is paid (stale) or was never owed (refuted): the row
             # never shows the earlier unverified balance; it shows what the check states
             stats["stale_or_refuted"] += 1
-            if not (rec.get(SHARED_PARCEL) or verified_checks_row(li, ev)):
+            if not (rec.get(SHARED_PARCEL) or record_checks_row(li, rec)):
                 stats["not_own_parcel_or_no_years"] += 1
                 continue
             raw["tax_county_check"] = county_check_note(rec)

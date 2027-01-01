@@ -232,7 +232,7 @@ def _county_cleared(li) -> bool:
     (refuted). tax_binding.restore_verified_tax took the balance off such a row; enrich_tax_owed
     reads the old list block again and would put it back. The stored note counts even past its
     check's TTL: a list line is not newer evidence."""
-    from foreclosure_scraper.tax_binding import decisive_tax_record, verified_checks_row
+    from foreclosure_scraper.tax_binding import decisive_tax_record, record_checks_row
     raw = li.raw if isinstance(getattr(li, "raw", None), dict) else {}
     note = raw.get("tax_county_check")
     if isinstance(note, dict) and note.get("verdict") in ("stale", "refuted"):
@@ -240,8 +240,7 @@ def _county_cleared(li) -> bool:
     rec = decisive_tax_record(raw)
     if rec is None or rec.get("verdict") == "confirmed":
         return False
-    ev = rec.get("evidence") if isinstance(rec.get("evidence"), dict) else {}
-    return verified_checks_row(li, ev)
+    return record_checks_row(li, rec)
 
 
 def _hold_reason(old, new, *, cleared: bool, allow_loss: bool) -> Optional[str]:
