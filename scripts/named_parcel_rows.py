@@ -82,7 +82,8 @@ def main(argv=None) -> int:
         return 2
     ro = sqlite3.connect(f"file:{db}?mode=ro", uri=True, timeout=60)
     from foreclosure_scraper.web_artifact import board_lock
-    lock = board_lock(root, owner=NAME) if a.apply else contextlib.nullcontext()
+    lock = (board_lock(root, owner=NAME, wait=1800, poll=10, exclusive=True)
+            if a.apply else contextlib.nullcontext())
     if a.undo:
         with lock:
             print(dict(el.run_undo(Path(a.undo), ro, docs, a.apply)))
