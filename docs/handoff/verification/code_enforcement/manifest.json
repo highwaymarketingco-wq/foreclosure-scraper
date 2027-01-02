@@ -8,12 +8,12 @@
   "unconfirmed": 67,
   "wall": 0
  },
- "generated_at": "2027-01-02T13:25:36Z",
+ "generated_at": "2027-01-02T13:35:41Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2027-01-02T13:25:35Z",
+  "at": "2027-01-02T13:35:39Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 2000,
@@ -27,11 +27,11 @@
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
     "laurenscountygis.org": 4,
-    "meckgis.mecklenburgcountync.gov": 3
+    "meckgis.mecklenburgcountync.gov": 8
    }
   },
   "result": {},
-  "seconds": 105,
+  "seconds": 99,
   "selection": {
    "applies": 12250,
    "not_due_retry": 2066,
@@ -46,31 +46,31 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 5315794,
+   "bytes": 5315814,
    "file": "000.json",
    "rows": 4586,
-   "sha256": "89e09873446fb92fb7881a4e7984d23e9256cb5d0d38f5dd73d5fde35fb726a2"
+   "sha256": "27e29ff9c25b26077f4946b9d01a1cd5651c9d1c8686d60c6bc7af8a8195dba9"
   },
   {
    "bucket": 1,
-   "bytes": 5468344,
+   "bytes": 5468372,
    "file": "001.json",
    "rows": 4729,
-   "sha256": "acde34f1b489866b18d1d96f6ff8954d3633e34b53c23bd9cc431c3d874e62f7"
+   "sha256": "4d94704237c449971a6bb6bef050549a86ddaaa2147527687f80f14a13bb8cd8"
   },
   {
    "bucket": 2,
-   "bytes": 5386467,
+   "bytes": 5386495,
    "file": "002.json",
    "rows": 4659,
-   "sha256": "3002bfb602072d4d554c2fc62163231fa246a5105acee0000bcc09a05f5a0202"
+   "sha256": "95a3424142afd7e057c1bf590bf2361b8cc64b531c27736a9f76e67046bd3a87"
   },
   {
    "bucket": 3,
-   "bytes": 5626378,
+   "bytes": 5626412,
    "file": "003.json",
    "rows": 4795,
-   "sha256": "d4965f1ad5d1611c141e029102cf03fc64b5cd66eed17598716cb070540cf083"
+   "sha256": "d1a16e015ab78bb17ba66f781bee671a0a1944f0ebf95f68c32f8e3feb6b2324"
   }
  ],
  "signal": "code_enforcement",
