@@ -8,46 +8,33 @@
   "unconfirmed": 130,
   "wall": 0
  },
- "generated_at": "2027-01-02T16:56:43Z",
+ "generated_at": "2027-01-02T17:06:01Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2027-01-02T16:56:43Z",
+  "at": "2027-01-02T17:06:01Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
   "per_verifier_rows": null,
   "recheck_only": false,
   "requests": {
-   "errors": {
-    "roster:legacyweb.randolphcountync.gov": 1
-   },
+   "errors": {},
    "requests": {
     "gis.buncombecounty.org": 4,
+    "gis.gastoncountync.gov": 11,
     "gis.lincolncountync.gov": 17,
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
-    "laurenscountygis.org": 4,
-    "portal-nc.tylertech.cloud": 34,
-    "roster:anderson-so-sc.zuercherportal.com": 1,
-    "roster:buncombecountyso.policetocitizen.com": 1,
-    "roster:laurens-911-sc.zuercherportal.com": 1,
-    "roster:legacyweb.randolphcountync.gov": 1,
-    "roster:lexingtonsheriffsc.policetocitizen.com": 1,
-    "roster:morgantonpdnc.policetocitizen.com": 1,
-    "roster:oconee-so-sc.zuercherportal.com": 1,
-    "roster:onlineservices.cabarruscounty.us": 1,
-    "roster:pickens-so-sc.zuercherportal.com": 1,
-    "roster:rowancountync.policetocitizen.com": 1,
-    "roster:union-so-sc.zuercherportal.com": 1
+    "laurenscountygis.org": 4
    }
   },
   "result": {
    "checked": 4,
    "unconfirmed": 4
   },
-  "seconds": 137,
+  "seconds": 107,
   "selection": {
    "applies": 745,
    "band_2": 5,
@@ -68,7 +55,7 @@
    "bytes": 1075492,
    "file": "000.json",
    "rows": 752,
-   "sha256": "23e221379f014fe3ce03b11bc8b9f4ab6afb20198787c0e8756b1ad8e39da77a"
+   "sha256": "754c8b9471b6a136f002dc8d47345b1464535e9d9d71725dd4afc7b0502106cf"
   }
  ],
  "signal": "foreclosure_sale_list",
