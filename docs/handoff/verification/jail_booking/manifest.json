@@ -8,12 +8,12 @@
   "unconfirmed": 449,
   "wall": 0
  },
- "generated_at": "2027-01-02T19:29:11Z",
+ "generated_at": "2027-01-02T19:50:52Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2027-01-02T19:29:10Z",
+  "at": "2027-01-02T19:50:51Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
@@ -21,64 +21,65 @@
   "recheck_only": false,
   "requests": {
    "errors": {
-    "roster:legacyweb.randolphcountync.gov": 1,
+    "roster:services3.arcgis.com": 1,
     "roster:tepsweb.cityofgastonia.com": 1
    },
    "requests": {
-    "devsvcs.gastonianc.gov": 12,
-    "gis.buncombecounty.org": 3,
-    "gis.lincolncountync.gov": 87,
+    "devsvcs.gastonianc.gov": 154,
+    "gis.buncombecounty.org": 4,
+    "gis.gastoncountync.gov": 11,
+    "gis.lincolncountync.gov": 107,
     "gis.rutherfordcountync.gov": 4,
-    "gisweb.hendersoncountync.gov": 3,
+    "gisweb.hendersoncountync.gov": 18,
     "laurenscountygis.org": 13,
-    "portal-nc.tylertech.cloud": 22,
+    "maps.lex-co.com": 1,
+    "meckgis.mecklenburgcountync.gov": 27,
+    "portal-nc.tylertech.cloud": 29,
+    "roster:": 1,
     "roster:anderson-so-sc.zuercherportal.com": 1,
     "roster:apps.pittcountync.gov": 1,
     "roster:bookings.darlingtonsheriff.org": 1,
-    "roster:brunswick-so-nc.zuercherportal.com": 1,
     "roster:buncombecountyso.policetocitizen.com": 1,
-    "roster:cc.southernsoftware.com": 5,
+    "roster:cc.southernsoftware.com": 6,
     "roster:cherokee-so-sc.zuercherportal.com": 1,
     "roster:cumberlandsheriffnc.gov": 1,
     "roster:forsythsheriffnc.policetocitizen.com": 1,
     "roster:guilfordcountysheriff.policetocitizen.com": 1,
+    "roster:hoke-so-nc.zuercherportal.com": 1,
     "roster:inmate.lancastercountysc.net": 1,
-    "roster:inmatesinjail.yorkcountygov.com": 1,
+    "roster:jail.richlandcountysc.gov": 1,
     "roster:kershaw-so-sc.zuercherportal.com": 1,
-    "roster:laurens-911-sc.zuercherportal.com": 1,
-    "roster:legacyweb.randolphcountync.gov": 1,
     "roster:lexingtonsheriffsc.policetocitizen.com": 1,
     "roster:mecksheriffweb.mecklenburgcountync.gov": 1,
-    "roster:oconee-so-sc.zuercherportal.com": 1,
-    "roster:onlineservices.cabarruscounty.us": 1,
+    "roster:mugshots.spartanburgsheriff.org": 1,
     "roster:p2c.clevelandcounty.com": 1,
-    "roster:p2c.lincolnsheriff.org": 1,
     "roster:p2c.nhcgov.com": 1,
-    "roster:pasquotank-911-nc.zuercherportal.com": 2,
     "roster:pickens-so-sc.zuercherportal.com": 1,
+    "roster:rowancountync.policetocitizen.com": 1,
+    "roster:services3.arcgis.com": 1,
     "roster:tepsweb.cityofgastonia.com": 1,
     "roster:union-so-sc.zuercherportal.com": 1,
     "roster:wakeso.policetocitizen.com": 1,
+    "roster:www.fcso.org": 1,
+    "roster:www.horrycountysc.gov": 1,
     "roster:www.johnstonnc.com": 1,
-    "roster:www.stanlysheriff.us": 1
+    "roster:www2.co.davidson.nc.us": 1,
+    "roster:www2.dconc.gov": 1
    }
   },
   "result": {
-   "checked": 129,
+   "checked": 113,
    "deferred": 1,
    "rechecked_after_deferral": 1,
-   "stale": 2,
-   "unconfirmed": 127
+   "unconfirmed": 113
   },
-  "seconds": 536,
+  "seconds": 611,
   "selection": {
    "applies": 657,
-   "band_3": 4,
-   "band_5": 127,
-   "due_retry": 131,
-   "not_due_retry": 229,
-   "not_due_ttl": 297,
-   "same_property_queued": 2
+   "band_5": 113,
+   "due_retry": 113,
+   "not_due_retry": 245,
+   "not_due_ttl": 299
   },
   "source": null,
   "tier": null
@@ -89,10 +90,10 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 2759476,
+   "bytes": 2759484,
    "file": "000.json",
    "rows": 1706,
-   "sha256": "db5d0fbbb0aeaa515da7909150e2386c9ba73d52588aded24e9885edf5e936fe"
+   "sha256": "cb424fe290cbb1db0def3a709a978b6a49da5ed4f5f4fa0ee17d3a532fe5eda3"
   }
  ],
  "signal": "jail_booking",
