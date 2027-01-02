@@ -8,12 +8,12 @@
   "unconfirmed": 53948,
   "wall": 0
  },
- "generated_at": "2027-01-02T22:25:37Z",
+ "generated_at": "2027-01-02T22:36:49Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2027-01-02T22:25:12Z",
+  "at": "2027-01-02T22:36:30Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 2000,
@@ -22,38 +22,29 @@
   "requests": {
    "errors": {},
    "requests": {
-    "devsvcs.gastonianc.gov": 105,
-    "gis.buncombecounty.org": 4,
-    "gis.gastoncountync.gov": 91,
-    "gis.lincolncountync.gov": 116,
+    "gis.buncombecounty.org": 3,
+    "gis.lincolncountync.gov": 22,
     "gis.rutherfordcountync.gov": 4,
-    "gisweb.hendersoncountync.gov": 113,
-    "laurenscountygis.org": 51,
-    "meckgis.mecklenburgcountync.gov": 7
+    "gisweb.hendersoncountync.gov": 3,
+    "laurenscountygis.org": 4,
+    "portal-nc.tylertech.cloud": 36
    }
   },
   "result": {
-   "checked": 226,
-   "confirmed": 109,
-   "refuted": 45,
-   "stale": 45,
-   "unconfirmed": 27
+   "checked": 10,
+   "confirmed": 7,
+   "stale": 1,
+   "unconfirmed": 2
   },
-  "seconds": 321,
+  "seconds": 142,
   "selection": {
    "applies": 155396,
-   "band_0": 1,
-   "band_1": 19,
+   "band_0": 2,
    "band_2": 9,
-   "band_3": 19,
-   "band_4": 145,
-   "band_5": 38,
-   "due_new": 10,
-   "due_retry": 24,
-   "due_ttl": 197,
-   "not_due_retry": 56358,
-   "not_due_ttl": 98807,
-   "same_property_queued": 5
+   "due_new": 11,
+   "not_due_retry": 56384,
+   "not_due_ttl": 99001,
+   "same_property_queued": 1
   },
   "source": null,
   "tier": null
@@ -67,14 +58,14 @@
    "bytes": 4609127,
    "file": "000.json",
    "rows": 2350,
-   "sha256": "407645cc3833994a98fb34b6d7a92b836ea6ced7f5f6beadd55c45480799435e"
+   "sha256": "20ec161029547162231826c2998e4e235e7e3df20d4340587c2b67a8ff5b1f7e"
   },
   {
    "bucket": 1,
    "bytes": 4724615,
    "file": "001.json",
    "rows": 2412,
-   "sha256": "cb261983f9094c0635b17a0db689185db7cf49355191c39183137a1a835b89eb"
+   "sha256": "876f8996c6fb4684a331703cf0e5b51ead96da11391722b0a3017e9ab1da5ad5"
   },
   {
    "bucket": 2,
@@ -263,21 +254,21 @@
    "bytes": 4805811,
    "file": "028.json",
    "rows": 2465,
-   "sha256": "c44fa7668e9d89482b30e4eaf90acdaa7d288fe4ba422974c4d7b6e83f3762cc"
+   "sha256": "73e29c0502770dcbd5b596b4767ee018e7df90365fd911c53ce70bf1df7cb18a"
   },
   {
    "bucket": 29,
-   "bytes": 4805142,
+   "bytes": 4805253,
    "file": "029.json",
    "rows": 2462,
-   "sha256": "2a91182f5654e6476bdcee8a95693e860abb8cc8d624d557616f7d44dcf72aed"
+   "sha256": "d52c29249064246d55413b007c8e527d2b43809b615b9c2f6e73ec921a598b67"
   },
   {
    "bucket": 30,
    "bytes": 4790142,
    "file": "030.json",
    "rows": 2447,
-   "sha256": "747b69490714d2e1f666aecf9c65ff956377ec0cb4b3ffc817ae94c623607e2f"
+   "sha256": "7e53bdc3f049a39f67af1951b135d3d9587eae3663a3d062c2e233c16a14c0d3"
   },
   {
    "bucket": 31,
@@ -431,7 +422,7 @@
    "bytes": 4761062,
    "file": "052.json",
    "rows": 2428,
-   "sha256": "2c14e3f60a992e22a1b24e87b47de376393efb49b14235a0298f9344dd337945"
+   "sha256": "b9c1ced35c998f02fa80b1499d4e8492d9a25cce8e4b06af1c16513c14627ed2"
   },
   {
    "bucket": 53,
@@ -445,7 +436,7 @@
    "bytes": 4643156,
    "file": "054.json",
    "rows": 2368,
-   "sha256": "863d098e2e68657137b745a72f8c062de77d2cbdee8f12415fdb9c0d65af3815"
+   "sha256": "5669d4eded2a1be83d1c66306a138a2ae15503f85bb14e48219efca743b806d1"
   },
   {
    "bucket": 55,
@@ -480,7 +471,7 @@
    "bytes": 4679223,
    "file": "059.json",
    "rows": 2403,
-   "sha256": "9e55aff5e948cc2ca3a61e8c6538f1e2fac7bcf49ff425a162271b8b967221b7"
+   "sha256": "199f95019aecd57ff771dd39d53962f4a70fef060698e4913681cd91196a16c7"
   },
   {
    "bucket": 60,
@@ -501,7 +492,7 @@
    "bytes": 4897359,
    "file": "062.json",
    "rows": 2501,
-   "sha256": "26c42a57493b285e0fa8c5c338f8e3058681b57d5c3d7797cc68d00df7c4248a"
+   "sha256": "8a8a7337ae3cad0e7ea4e08959079f0fb7e214d2074bd003014ee8765ae69bf0"
   },
   {
    "bucket": 63,
