@@ -1,19 +1,19 @@
 {
  "buckets": 1,
  "counts": {
-  "confirmed": 881,
+  "confirmed": 883,
   "refuted": 29,
-  "rows": 1691,
+  "rows": 1694,
   "stale": 337,
-  "unconfirmed": 442,
+  "unconfirmed": 443,
   "wall": 0
  },
- "generated_at": "2027-01-02T01:10:44Z",
+ "generated_at": "2027-01-02T01:59:26Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2027-01-02T01:10:43Z",
+  "at": "2027-01-02T01:59:26Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
@@ -23,33 +23,47 @@
    "errors": {},
    "requests": {
     "gis.buncombecounty.org": 4,
-    "gis.gastoncountync.gov": 17,
+    "gis.gastoncountync.gov": 50,
     "gis.lincolncountync.gov": 17,
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
-    "laurenscountygis.org": 4
+    "laurenscountygis.org": 4,
+    "roster:laurens-911-sc.zuercherportal.com": 1,
+    "roster:lexingtonsheriffsc.policetocitizen.com": 1,
+    "roster:oconee-so-sc.zuercherportal.com": 1,
+    "roster:wakeso.policetocitizen.com": 1,
+    "services.nconemap.gov": 500,
+    "services1.arcgis.com": 1
    }
   },
-  "result": {},
-  "seconds": 326,
+  "result": {
+   "checked": 4,
+   "confirmed": 2,
+   "unconfirmed": 2
+  },
+  "seconds": 2276,
   "selection": {
    "applies": 650,
-   "not_due_retry": 352,
-   "not_due_ttl": 298
+   "band_2": 3,
+   "band_5": 1,
+   "due_new": 3,
+   "due_retry": 1,
+   "not_due_retry": 351,
+   "not_due_ttl": 295
   },
   "source": null,
   "tier": null
  },
- "rows": 1691,
+ "rows": 1694,
  "schema": 1,
  "shard_max_bytes": 8388608,
  "shards": [
   {
    "bucket": 0,
-   "bytes": 2731216,
+   "bytes": 2734588,
    "file": "000.json",
-   "rows": 1691,
-   "sha256": "9b7a7b47c5a1c35dc66b106ecfd42d4cf51a47168a16f01ac171f4f8d8dda3dd"
+   "rows": 1694,
+   "sha256": "abf04e52a924f1f7242aa01bb8f9b052c7859f5f2113aa797043b623b9b24f96"
   }
  ],
  "signal": "jail_booking",
