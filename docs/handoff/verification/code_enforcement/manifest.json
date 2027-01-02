@@ -8,12 +8,12 @@
   "unconfirmed": 67,
   "wall": 0
  },
- "generated_at": "2027-01-02T18:14:49Z",
+ "generated_at": "2027-01-02T18:25:37Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2027-01-02T18:14:47Z",
+  "at": "2027-01-02T18:25:35Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 2000,
@@ -22,18 +22,26 @@
   "requests": {
    "errors": {},
    "requests": {
+    "devsvcs.gastonianc.gov": 17,
     "gis.buncombecounty.org": 4,
     "gis.lincolncountync.gov": 17,
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
-    "laurenscountygis.org": 4
+    "laurenscountygis.org": 4,
+    "meckgis.mecklenburgcountync.gov": 7,
+    "roster:anderson-so-sc.zuercherportal.com": 1
    }
   },
-  "result": {},
-  "seconds": 80,
+  "result": {
+   "checked": 7,
+   "unconfirmed": 7
+  },
+  "seconds": 79,
   "selection": {
    "applies": 12250,
-   "not_due_retry": 2066,
+   "band_3": 7,
+   "due_retry": 7,
+   "not_due_retry": 2059,
    "not_due_ttl": 10184
   },
   "source": null,
@@ -45,24 +53,24 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 5318214,
+   "bytes": 5318714,
    "file": "000.json",
    "rows": 4586,
-   "sha256": "4b4dc0cc1f973226008d174976c095ead7f59bd24eae299712d5f507d7c852cc"
+   "sha256": "8c97b9c2517ac50aaa7f7e853fd4a5f131b43930d47a2c7b4c230264a127a1d0"
   },
   {
    "bucket": 1,
-   "bytes": 5470529,
+   "bytes": 5470654,
    "file": "001.json",
    "rows": 4729,
-   "sha256": "12310d92b5435b07fe608f84c6fb87bfbb7939b22ed45340487373a6e8d1879b"
+   "sha256": "6bc8f93f7bc6407300a681b42a1752cae01d7b73a37697e23a5c3ce8742859ff"
   },
   {
    "bucket": 2,
-   "bytes": 5389529,
+   "bytes": 5389779,
    "file": "002.json",
    "rows": 4659,
-   "sha256": "088fce62f8a9bb0dbc5e25c4679d385f96d0a91140e1ee82eb1697df4dc610f8"
+   "sha256": "0125dfb79a7c53a25e77980b14026299005e19ea3207606d8ee4f1189a493651"
   },
   {
    "bucket": 3,
