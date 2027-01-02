@@ -8,12 +8,12 @@
   "unconfirmed": 451,
   "wall": 0
  },
- "generated_at": "2027-01-02T18:55:43Z",
+ "generated_at": "2027-01-02T19:11:04Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2027-01-02T18:55:43Z",
+  "at": "2027-01-02T19:11:04Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
@@ -22,26 +22,30 @@
   "requests": {
    "errors": {},
    "requests": {
+    "devsvcs.gastonianc.gov": 152,
     "gis.buncombecounty.org": 4,
     "gis.lincolncountync.gov": 17,
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
     "laurenscountygis.org": 4,
-    "meckgis.mecklenburgcountync.gov": 8,
-    "roster:inmatesinjail.yorkcountygov.com": 1
+    "meckgis.mecklenburgcountync.gov": 7,
+    "portal-nc.tylertech.cloud": 9,
+    "roster:forsythsheriffnc.policetocitizen.com": 1,
+    "roster:kershaw-so-sc.zuercherportal.com": 1,
+    "roster:pickens-so-sc.zuercherportal.com": 1
    }
   },
   "result": {
-   "checked": 1,
-   "stale": 1
+   "checked": 3,
+   "unconfirmed": 3
   },
-  "seconds": 83,
+  "seconds": 349,
   "selection": {
    "applies": 657,
-   "band_5": 1,
-   "due_ttl": 1,
-   "not_due_retry": 360,
-   "not_due_ttl": 296
+   "band_3": 3,
+   "due_retry": 3,
+   "not_due_retry": 357,
+   "not_due_ttl": 297
   },
   "source": null,
   "tier": null
@@ -55,7 +59,7 @@
    "bytes": 2759006,
    "file": "000.json",
    "rows": 1706,
-   "sha256": "03f384a3090eb3017ec799493cc837caa227da35ce8b1df396b213e2a8fbba55"
+   "sha256": "369061b771a786714bd22e8dc626f3d090ff28d7cf0625190698a2c4d374ad3f"
   }
  ],
  "signal": "jail_booking",
