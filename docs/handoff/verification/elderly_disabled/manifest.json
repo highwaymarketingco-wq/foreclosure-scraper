@@ -8,45 +8,33 @@
   "unconfirmed": 1360,
   "wall": 0
  },
- "generated_at": "2027-01-02T08:06:49Z",
+ "generated_at": "2027-01-02T08:16:31Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2027-01-02T08:06:33Z",
+  "at": "2027-01-02T08:16:13Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 2000,
   "per_verifier_rows": null,
   "recheck_only": false,
   "requests": {
-   "errors": {
-    "roster:legacyweb.randolphcountync.gov": 1
-   },
+   "errors": {},
    "requests": {
     "gis.buncombecounty.org": 4,
-    "gis.lincolncountync.gov": 17,
+    "gis.lincolncountync.gov": 24,
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
     "laurenscountygis.org": 4,
-    "portal-nc.tylertech.cloud": 35,
-    "roster:legacyweb.randolphcountync.gov": 1,
-    "roster:p2c.clevelandcounty.com": 1,
-    "roster:pasquotank-911-nc.zuercherportal.com": 1,
-    "roster:wakeso.policetocitizen.com": 1,
-    "services1.arcgis.com": 1
+    "maps.wake.gov": 16
    }
   },
-  "result": {
-   "checked": 4,
-   "unconfirmed": 4
-  },
-  "seconds": 132,
+  "result": {},
+  "seconds": 120,
   "selection": {
    "applies": 142919,
-   "band_5": 4,
-   "due_retry": 4,
-   "not_due_retry": 1364,
+   "not_due_retry": 1368,
    "not_due_ttl": 141551
   },
   "source": null,
