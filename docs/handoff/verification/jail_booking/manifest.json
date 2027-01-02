@@ -8,12 +8,12 @@
   "unconfirmed": 449,
   "wall": 0
  },
- "generated_at": "2027-01-02T20:36:45Z",
+ "generated_at": "2027-01-02T20:50:45Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2027-01-02T20:36:45Z",
+  "at": "2027-01-02T20:50:45Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
@@ -22,20 +22,29 @@
   "requests": {
    "errors": {},
    "requests": {
-    "devsvcs.gastonianc.gov": 3,
-    "gis.buncombecounty.org": 4,
+    "devsvcs.gastonianc.gov": 143,
+    "gis.buncombecounty.org": 3,
     "gis.lincolncountync.gov": 17,
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
-    "laurenscountygis.org": 4
+    "laurenscountygis.org": 4,
+    "meckgis.mecklenburgcountync.gov": 11,
+    "roster:cc.southernsoftware.com": 1
    }
   },
-  "result": {},
-  "seconds": 100,
+  "result": {
+   "checked": 1,
+   "unconfirmed": 1
+  },
+  "seconds": 358,
   "selection": {
    "applies": 657,
-   "not_due_retry": 358,
-   "not_due_ttl": 299
+   "band_3": 1,
+   "band_5": 1,
+   "due_retry": 2,
+   "not_due_retry": 356,
+   "not_due_ttl": 299,
+   "same_property_queued": 1
   },
   "source": null,
   "tier": null
@@ -46,10 +55,10 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 2760034,
+   "bytes": 2760035,
    "file": "000.json",
    "rows": 1706,
-   "sha256": "da3a0652fe3265ec02a860b855c81f3ed3aa427c3e0839e89b1a7bd57ffd1e25"
+   "sha256": "16a89cfe3b26e83cf60be1f070f6418e2a9730fa3275ff8e01000b962fde18f0"
   }
  ],
  "signal": "jail_booking",
