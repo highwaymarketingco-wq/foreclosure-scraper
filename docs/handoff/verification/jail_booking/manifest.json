@@ -8,12 +8,12 @@
   "unconfirmed": 451,
   "wall": 0
  },
- "generated_at": "2027-01-02T13:46:40Z",
+ "generated_at": "2027-01-02T13:56:24Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2027-01-02T13:46:40Z",
+  "at": "2027-01-02T13:56:23Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
@@ -27,14 +27,21 @@
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
     "laurenscountygis.org": 4,
-    "portal-nc.tylertech.cloud": 27
+    "roster:anderson-so-sc.zuercherportal.com": 1,
+    "roster:injail.catawbacountync.gov": 1
    }
   },
-  "result": {},
-  "seconds": 117,
+  "result": {
+   "checked": 3,
+   "confirmed": 2,
+   "unconfirmed": 1
+  },
+  "seconds": 96,
   "selection": {
    "applies": 657,
-   "not_due_retry": 363,
+   "band_5": 3,
+   "due_retry": 3,
+   "not_due_retry": 360,
    "not_due_ttl": 294
   },
   "source": null,
@@ -46,10 +53,10 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 2758490,
+   "bytes": 2758461,
    "file": "000.json",
    "rows": 1706,
-   "sha256": "70179db0c76a10c8c9ce213f290ab8377ac0a7f1994ef3bf9b8ae8fae649b97f"
+   "sha256": "5a3c1bcc81741566cb462d80b19120dea772f56404990ff6039fa2e4af770422"
   }
  ],
  "signal": "jail_booking",
