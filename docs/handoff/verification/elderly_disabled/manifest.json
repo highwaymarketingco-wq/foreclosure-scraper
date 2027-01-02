@@ -8,44 +8,64 @@
   "unconfirmed": 1360,
   "wall": 0
  },
- "generated_at": "2027-01-02T01:59:21Z",
+ "generated_at": "2027-01-02T02:25:51Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2027-01-02T01:59:02Z",
+  "at": "2027-01-02T02:25:41Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 2000,
   "per_verifier_rows": null,
   "recheck_only": false,
   "requests": {
-   "errors": {},
+   "errors": {
+    "roster:anderson-so-sc.zuercherportal.com": 1
+   },
    "requests": {
+    "devsvcs.gastonianc.gov": 68,
     "gis.buncombecounty.org": 4,
-    "gis.gastoncountync.gov": 50,
+    "gis.gastoncountync.gov": 36,
     "gis.lincolncountync.gov": 17,
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
     "laurenscountygis.org": 4,
+    "portal-nc.tylertech.cloud": 3,
+    "roster:": 1,
+    "roster:anderson-so-sc.zuercherportal.com": 1,
+    "roster:bookings.darlingtonsheriff.org": 1,
+    "roster:buncombecountyso.policetocitizen.com": 1,
+    "roster:cc.southernsoftware.com": 1,
+    "roster:cherokee-so-sc.zuercherportal.com": 1,
+    "roster:cumberlandsheriffnc.gov": 1,
+    "roster:inmate.lancastercountysc.net": 1,
+    "roster:inmatesinjail.yorkcountygov.com": 1,
     "roster:laurens-911-sc.zuercherportal.com": 1,
-    "roster:lexingtonsheriffsc.policetocitizen.com": 1,
+    "roster:mecksheriffweb.mecklenburgcountync.gov": 1,
     "roster:oconee-so-sc.zuercherportal.com": 1,
+    "roster:p2c.clevelandcounty.com": 1,
+    "roster:p2c.lincolnsheriff.org": 1,
+    "roster:pasquotank-911-nc.zuercherportal.com": 1,
+    "roster:pickens-so-sc.zuercherportal.com": 1,
     "roster:wakeso.policetocitizen.com": 1,
-    "services.nconemap.gov": 500,
-    "services1.arcgis.com": 1
+    "roster:webapp01.richmondnc.com": 1,
+    "roster:www.horrycountysc.gov": 1,
+    "services.nconemap.gov": 251,
+    "services1.arcgis.com": 1,
+    "services6.arcgis.com": 26
    }
   },
   "result": {
-   "checked": 4,
-   "unconfirmed": 4
+   "checked": 3,
+   "unconfirmed": 3
   },
-  "seconds": 2276,
+  "seconds": 914,
   "selection": {
    "applies": 142919,
-   "band_5": 4,
-   "due_retry": 4,
-   "not_due_retry": 1364,
+   "band_5": 3,
+   "due_retry": 3,
+   "not_due_retry": 1365,
    "not_due_ttl": 141551
   },
   "source": null,
@@ -78,10 +98,10 @@
   },
   {
    "bucket": 3,
-   "bytes": 4235080,
+   "bytes": 4235208,
    "file": "003.json",
    "rows": 4419,
-   "sha256": "e7df26c9451386e9555cf01848e73091b1d1e1b5d92094456d32fd2b51a1cff4"
+   "sha256": "f5de475b9f6646990640a83666c70161f2e9e74c147fc3e9195461200e7053b9"
   },
   {
    "bucket": 4,
@@ -190,10 +210,10 @@
   },
   {
    "bucket": 19,
-   "bytes": 4280230,
+   "bytes": 4280358,
    "file": "019.json",
    "rows": 4451,
-   "sha256": "5afc5e9a62ad7130c1f1a4ad85db85aa2c1ae379d79545ee0342574774f4ad97"
+   "sha256": "173288cb69741de19aec7a454e3f095e1137523f4afca4e765221be9ebe7621e"
   },
   {
    "bucket": 20,
@@ -274,10 +294,10 @@
   },
   {
    "bucket": 31,
-   "bytes": 4247818,
+   "bytes": 4247946,
    "file": "031.json",
    "rows": 4412,
-   "sha256": "93e0be9d6e64ed0816662c5d914c91a05dbd6908ff5730b3ef7ad38026ce42b0"
+   "sha256": "1c6e2109f27548253876c3e8c721e28db33bef35aaa97720bee16eebc77da4f5"
   }
  ],
  "signal": "elderly_disabled",
