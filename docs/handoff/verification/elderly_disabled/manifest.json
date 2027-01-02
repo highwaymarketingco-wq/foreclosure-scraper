@@ -8,12 +8,12 @@
   "unconfirmed": 1360,
   "wall": 0
  },
- "generated_at": "2027-01-02T16:27:10Z",
+ "generated_at": "2027-01-02T16:36:08Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2027-01-02T16:26:51Z",
+  "at": "2027-01-02T16:35:50Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 2000,
@@ -22,31 +22,20 @@
   "requests": {
    "errors": {},
    "requests": {
-    "gis.buncombecounty.org": 14,
+    "gis.buncombecounty.org": 4,
     "gis.lincolncountync.gov": 17,
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
     "laurenscountygis.org": 4,
-    "maps.lex-co.com": 1,
-    "portal-nc.tylertech.cloud": 30,
-    "services1.arcgis.com": 2,
-    "tax.buncombenc.gov": 18,
-    "vt.ncsbe.gov": 12
+    "meckgis.mecklenburgcountync.gov": 3
    }
   },
-  "result": {
-   "checked": 39,
-   "unconfirmed": 39
-  },
-  "seconds": 151,
+  "result": {},
+  "seconds": 98,
   "selection": {
    "applies": 142919,
-   "band_3": 5,
-   "band_5": 35,
-   "due_retry": 40,
-   "not_due_retry": 1328,
-   "not_due_ttl": 141551,
-   "same_property_queued": 1
+   "not_due_retry": 1368,
+   "not_due_ttl": 141551
   },
   "source": null,
   "tier": null
