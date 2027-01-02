@@ -8,12 +8,12 @@
   "unconfirmed": 130,
   "wall": 0
  },
- "generated_at": "2027-01-02T06:26:15Z",
+ "generated_at": "2027-01-02T06:36:18Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2027-01-02T06:26:14Z",
+  "at": "2027-01-02T06:36:18Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
@@ -27,7 +27,7 @@
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
     "laurenscountygis.org": 4,
-    "services1.arcgis.com": 1
+    "roster:buncombecountyso.policetocitizen.com": 1
    }
   },
   "result": {
@@ -55,7 +55,7 @@
    "bytes": 1075004,
    "file": "000.json",
    "rows": 752,
-   "sha256": "e52fed79d8e0311cf5993f7bb499258bac0ec0c6cc1a6ba72b2d096f54ec5396"
+   "sha256": "416dfe61e51b172f1275482dbad754a9b0f7327ffbf2638b26ce968cf51a1935"
   }
  ],
  "signal": "foreclosure_sale_list",
