@@ -8,55 +8,39 @@
   "unconfirmed": 1898,
   "wall": 0
  },
- "generated_at": "2027-01-02T08:54:23Z",
+ "generated_at": "2027-01-02T09:07:12Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2027-01-02T08:54:20Z",
+  "at": "2027-01-02T09:07:09Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
   "per_verifier_rows": null,
   "recheck_only": false,
   "requests": {
-   "errors": {},
+   "errors": {
+    "roster:apps.pittcountync.gov": 1
+   },
    "requests": {
-    "gis.buncombecounty.org": 4,
-    "gis.gastoncountync.gov": 12,
+    "gis.buncombecounty.org": 15,
     "gis.lincolncountync.gov": 17,
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
     "laurenscountygis.org": 4,
-    "portal-nc.tylertech.cloud": 10,
-    "roster:www.johnstonnc.com": 1,
-    "services.nconemap.gov": 312,
-    "services6.arcgis.com": 26
+    "portal-nc.tylertech.cloud": 34,
+    "roster:apps.pittcountync.gov": 1,
+    "roster:oconee-so-sc.zuercherportal.com": 1
    }
   },
-  "result": {
-   "checked": 337,
-   "confirmed": 289,
-   "deferred": 25,
-   "left_for_a_resting_source": 163,
-   "stale": 9,
-   "unconfirmed": 39
-  },
-  "seconds": 1071,
+  "result": {},
+  "seconds": 147,
   "selection": {
-   "applies": 57090,
-   "band_1": 312,
-   "band_2": 8043,
-   "band_3": 361,
-   "band_4": 11783,
-   "band_5": 1333,
-   "due_new": 8043,
-   "due_retry": 1066,
-   "due_retry_transient": 570,
-   "due_ttl": 12153,
-   "not_due_retry": 120,
-   "not_due_ttl": 35138,
-   "resting_host": 856
+   "applies": 2073,
+   "not_due_retry": 24,
+   "not_due_ttl": 2049,
+   "resting_source": 55873
   },
   "source": null,
   "tier": null
