@@ -8,12 +8,12 @@
   "unconfirmed": 0,
   "wall": 16897
  },
- "generated_at": "2027-01-02T21:41:18Z",
+ "generated_at": "2027-01-02T21:52:17Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2027-01-02T21:41:14Z",
+  "at": "2027-01-02T21:52:16Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
@@ -22,17 +22,16 @@
   "requests": {
    "errors": {},
    "requests": {
-    "devsvcs.gastonianc.gov": 11,
-    "gis.buncombecounty.org": 4,
+    "gis.buncombecounty.org": 28,
+    "gis.gastoncountync.gov": 14,
     "gis.lincolncountync.gov": 17,
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
-    "laurenscountygis.org": 4,
-    "roster:cumberlandsheriffnc.gov": 1
+    "laurenscountygis.org": 4
    }
   },
   "result": {},
-  "seconds": 97,
+  "seconds": 133,
   "selection": {},
   "source": null,
   "tier": null
