@@ -8,41 +8,41 @@
   "unconfirmed": 451,
   "wall": 0
  },
- "generated_at": "2027-01-02T04:26:55Z",
+ "generated_at": "2027-01-02T04:36:22Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2027-01-02T04:26:55Z",
+  "at": "2027-01-02T04:36:22Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
   "per_verifier_rows": null,
   "recheck_only": false,
   "requests": {
-   "errors": {},
+   "errors": {
+    "roster:tepsweb.cityofgastonia.com": 1
+   },
    "requests": {
     "gis.buncombecounty.org": 4,
-    "gis.gastoncountync.gov": 16,
     "gis.lincolncountync.gov": 17,
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
     "laurenscountygis.org": 4,
-    "roster:cc.southernsoftware.com": 2,
-    "roster:pickens-so-sc.zuercherportal.com": 1
+    "maps.wake.gov": 20,
+    "roster:tepsweb.cityofgastonia.com": 1
    }
   },
   "result": {
-   "checked": 5,
-   "unconfirmed": 5
+   "checked": 2,
+   "unconfirmed": 2
   },
-  "seconds": 133,
+  "seconds": 108,
   "selection": {
    "applies": 657,
-   "band_3": 2,
-   "band_5": 3,
-   "due_retry": 5,
-   "not_due_retry": 356,
+   "band_5": 2,
+   "due_retry": 2,
+   "not_due_retry": 359,
    "not_due_ttl": 296
   },
   "source": null,
@@ -54,10 +54,10 @@
  "shards": [
   {
    "bucket": 0,
-   "bytes": 2756623,
+   "bytes": 2756621,
    "file": "000.json",
    "rows": 1706,
-   "sha256": "4dd338fde87bfe44c45c38d110b07ca3d39f72ec17bb048d08eed95420fa961e"
+   "sha256": "d39c5e90bf566cfa482a444b95565c4feebc57e5edc764ec92ff857c2f4bdbec"
   }
  ],
  "signal": "jail_booking",
