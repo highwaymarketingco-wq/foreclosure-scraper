@@ -8,12 +8,12 @@
   "unconfirmed": 451,
   "wall": 0
  },
- "generated_at": "2027-01-02T10:26:22Z",
+ "generated_at": "2027-01-02T10:43:03Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2027-01-02T10:26:22Z",
+  "at": "2027-01-02T10:43:03Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
@@ -27,14 +27,20 @@
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
     "laurenscountygis.org": 4,
-    "meckgis.mecklenburgcountync.gov": 14
+    "portal-nc.tylertech.cloud": 35,
+    "roster:mecksheriffweb.mecklenburgcountync.gov": 1
    }
   },
-  "result": {},
-  "seconds": 97,
+  "result": {
+   "checked": 1,
+   "unconfirmed": 1
+  },
+  "seconds": 141,
   "selection": {
    "applies": 657,
-   "not_due_retry": 362,
+   "band_5": 1,
+   "due_retry": 1,
+   "not_due_retry": 361,
    "not_due_ttl": 295
   },
   "source": null,
@@ -49,7 +55,7 @@
    "bytes": 2757322,
    "file": "000.json",
    "rows": 1706,
-   "sha256": "c2382e6056e66767bc292734b87cb40c0941f650a1f4406b3b704416bee82239"
+   "sha256": "5b347ef8819221925075b244d6963e8935f3e9d02c92a265686f8e1639d3354f"
   }
  ],
  "signal": "jail_booking",
