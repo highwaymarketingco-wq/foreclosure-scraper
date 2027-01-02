@@ -8,12 +8,12 @@
   "unconfirmed": 130,
   "wall": 0
  },
- "generated_at": "2027-01-02T12:25:49Z",
+ "generated_at": "2027-01-02T12:38:52Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2027-01-02T12:25:49Z",
+  "at": "2027-01-02T12:38:52Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
@@ -22,21 +22,20 @@
   "requests": {
    "errors": {},
    "requests": {
-    "devsvcs.gastonianc.gov": 140,
+    "devsvcs.gastonianc.gov": 94,
     "gis.buncombecounty.org": 4,
     "gis.lincolncountync.gov": 17,
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
     "laurenscountygis.org": 4,
-    "meckgis.mecklenburgcountync.gov": 15,
-    "roster:www.horrycountysc.gov": 1
+    "portal-nc.tylertech.cloud": 30
    }
   },
   "result": {
    "checked": 4,
    "unconfirmed": 4
   },
-  "seconds": 324,
+  "seconds": 231,
   "selection": {
    "applies": 745,
    "band_2": 5,
@@ -57,7 +56,7 @@
    "bytes": 1075004,
    "file": "000.json",
    "rows": 752,
-   "sha256": "4fc5d21fc1c6e439cac71c29e67022173e53a76db59b9ee9413116495ade1bb9"
+   "sha256": "ea9fdd4a03b1532f205b8e9f957ccc80292b958db3b3e8ad13e5fbab07a982fc"
   }
  ],
  "signal": "foreclosure_sale_list",
