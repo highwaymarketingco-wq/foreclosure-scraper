@@ -8,47 +8,41 @@
   "unconfirmed": 130,
   "wall": 0
  },
- "generated_at": "2027-01-02T13:16:38Z",
+ "generated_at": "2027-01-02T13:26:08Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2027-01-02T13:16:37Z",
+  "at": "2027-01-02T13:26:08Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
   "per_verifier_rows": null,
   "recheck_only": false,
   "requests": {
-   "errors": {
-    "roster:tepsweb.cityofgastonia.com": 1
-   },
+   "errors": {},
    "requests": {
     "gis.buncombecounty.org": 4,
     "gis.lincolncountync.gov": 17,
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
     "laurenscountygis.org": 4,
-    "roster:cc.southernsoftware.com": 1,
-    "roster:guilfordcountysheriff.policetocitizen.com": 1,
-    "roster:mecksheriffweb.mecklenburgcountync.gov": 1,
-    "roster:morgantonpdnc.policetocitizen.com": 1,
-    "roster:p2c.nhcgov.com": 1,
-    "roster:rowancountync.policetocitizen.com": 1,
-    "roster:tepsweb.cityofgastonia.com": 1,
-    "roster:www2.dconc.gov": 1
+    "meckgis.mecklenburgcountync.gov": 3
    }
   },
   "result": {
-   "checked": 4,
-   "unconfirmed": 4
+   "checked": 7,
+   "unconfirmed": 7
   },
-  "seconds": 107,
+  "seconds": 105,
   "selection": {
    "applies": 745,
    "band_2": 5,
+   "band_3": 1,
+   "band_5": 2,
    "due_new": 5,
-   "not_due_retry": 242,
+   "due_retry": 3,
+   "not_due_retry": 239,
    "not_due_ttl": 498,
    "same_property_queued": 1
   },
@@ -64,7 +58,7 @@
    "bytes": 1075004,
    "file": "000.json",
    "rows": 752,
-   "sha256": "c2414bd4c2e6e3db62f7ced31abdfeadefbc505b3361d0b8d79226d5799dc0df"
+   "sha256": "73818e128019f6104f413de9af84abe70d92f14559120c78d9f9e14c4143d9ba"
   }
  ],
  "signal": "foreclosure_sale_list",

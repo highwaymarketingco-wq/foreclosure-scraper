@@ -8,50 +8,43 @@
   "unconfirmed": 53957,
   "wall": 0
  },
- "generated_at": "2027-01-02T13:16:14Z",
+ "generated_at": "2027-01-02T13:25:51Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2027-01-02T13:15:53Z",
+  "at": "2027-01-02T13:25:36Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 2000,
   "per_verifier_rows": null,
   "recheck_only": false,
   "requests": {
-   "errors": {
-    "roster:tepsweb.cityofgastonia.com": 1
-   },
+   "errors": {},
    "requests": {
     "gis.buncombecounty.org": 4,
     "gis.lincolncountync.gov": 17,
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
     "laurenscountygis.org": 4,
-    "roster:cc.southernsoftware.com": 1,
-    "roster:guilfordcountysheriff.policetocitizen.com": 1,
-    "roster:mecksheriffweb.mecklenburgcountync.gov": 1,
-    "roster:morgantonpdnc.policetocitizen.com": 1,
-    "roster:p2c.nhcgov.com": 1,
-    "roster:rowancountync.policetocitizen.com": 1,
-    "roster:tepsweb.cityofgastonia.com": 1,
-    "roster:www2.dconc.gov": 1
+    "meckgis.mecklenburgcountync.gov": 3
    }
   },
   "result": {
-   "checked": 9,
-   "confirmed": 6,
+   "checked": 10,
+   "confirmed": 7,
    "stale": 1,
    "unconfirmed": 2
   },
-  "seconds": 107,
+  "seconds": 105,
   "selection": {
    "applies": 155396,
    "band_0": 1,
    "band_2": 9,
+   "band_5": 1,
    "due_new": 10,
-   "not_due_retry": 56364,
+   "due_retry": 1,
+   "not_due_retry": 56363,
    "not_due_ttl": 99022,
    "same_property_queued": 1
   },
@@ -67,14 +60,14 @@
    "bytes": 4603625,
    "file": "000.json",
    "rows": 2350,
-   "sha256": "abd5d8108050ec956e0d3b41e78bf83ca44f200c44fb039d0e1d58f24c8b185b"
+   "sha256": "028708430cee69e0f7e191d1120090029f4219d18243b3a00680827bc000039f"
   },
   {
    "bucket": 1,
    "bytes": 4718384,
    "file": "001.json",
    "rows": 2412,
-   "sha256": "8556deed3f6bd6cd341bd5c3168260139a2ba42f7e2d677363b16082bba3c9a0"
+   "sha256": "14e3dc34b6aae34ecbb7e78ba4ce4613545c9522ac8862b20ab445683f911a81"
   },
   {
    "bucket": 2,
@@ -260,10 +253,10 @@
   },
   {
    "bucket": 28,
-   "bytes": 4799794,
+   "bytes": 4799767,
    "file": "028.json",
    "rows": 2465,
-   "sha256": "f35623fa97aa21e8ab02b57e8f58caa4fc839c20528254f3f9d8b6f28f403635"
+   "sha256": "2f39dbaf27a565e1461e3597eaa5a10ecd620e288678565ba13ac248e0906541"
   },
   {
    "bucket": 29,
@@ -277,7 +270,7 @@
    "bytes": 4779435,
    "file": "030.json",
    "rows": 2445,
-   "sha256": "46f342b91279a28f8069ace95745530f02a8f5dcb24a11e2fdc7c2cfee6562d1"
+   "sha256": "9a370add4ddb661b6efe28abf8c1703a2753e30aa079b6883606eb2b9e4b735d"
   },
   {
    "bucket": 31,
@@ -386,10 +379,10 @@
   },
   {
    "bucket": 46,
-   "bytes": 4809161,
+   "bytes": 4809811,
    "file": "046.json",
    "rows": 2464,
-   "sha256": "d966b5b504d7ae5845f509df7e2014b21fc5a96ee71ed7b75d76330a86882bd2"
+   "sha256": "732e0ed6ecb944f3cdfed4324b0402241d3063158fdcb924e1f49975047b3ce7"
   },
   {
    "bucket": 47,
@@ -431,7 +424,7 @@
    "bytes": 4754126,
    "file": "052.json",
    "rows": 2428,
-   "sha256": "de92874e757cee274b0c0981bd8c568b08a34a2b89f9ca15179bfe6e7dd2050d"
+   "sha256": "69c9baf25e1cd01fce01d5817105a1b4252d415dd5e11238e5d1079b7484c961"
   },
   {
    "bucket": 53,
@@ -445,7 +438,7 @@
    "bytes": 4636618,
    "file": "054.json",
    "rows": 2367,
-   "sha256": "edfeafedceac21a627d2f910ccd7a6cc5c127b2c8169efecdf36e3ef2755568c"
+   "sha256": "70b4df003fd6175c463f2e0d188a150da0cee7ed8ccd6733b9f7216a906ae50a"
   },
   {
    "bucket": 55,
@@ -480,7 +473,7 @@
    "bytes": 4674732,
    "file": "059.json",
    "rows": 2403,
-   "sha256": "417b767fdc76f3c01ac883730bc8812f6fe4369812ce36d60ee4f6540461d811"
+   "sha256": "4eb38dd7755c6cc3a16a5a29ff95df03cf6ec8cc91c09b12582ec6cb393e4c0d"
   },
   {
    "bucket": 60,
@@ -501,7 +494,7 @@
    "bytes": 4892496,
    "file": "062.json",
    "rows": 2501,
-   "sha256": "891c1d38f12f5531add13beb8a6e3bdd420970c7b0c8298e37c03cd2be638f4e"
+   "sha256": "02e5db988c69a81d0bd922ee40b9416dee135b900adfdac8da81f7f7c5662e39"
   },
   {
    "bucket": 63,
