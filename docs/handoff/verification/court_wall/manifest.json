@@ -8,12 +8,12 @@
   "unconfirmed": 0,
   "wall": 17477
  },
- "generated_at": "2027-01-02T16:06:08Z",
+ "generated_at": "2027-01-02T16:16:55Z",
  "hash": "int.from_bytes(sha256(entry_key.encode('utf-8')).digest()[:8], 'big') % buckets",
  "host": "Cashs-MacBook-Pro.local",
  "kind": "verification_ledger_manifest",
  "last_run": {
-  "at": "2027-01-02T16:06:07Z",
+  "at": "2027-01-02T16:16:54Z",
   "county": null,
   "host": "Cashs-MacBook-Pro.local",
   "max_rows": 500,
@@ -22,16 +22,16 @@
   "requests": {
    "errors": {},
    "requests": {
-    "gis.buncombecounty.org": 3,
+    "gis.buncombecounty.org": 4,
+    "gis.gastoncountync.gov": 7,
     "gis.lincolncountync.gov": 17,
     "gis.rutherfordcountync.gov": 4,
     "gisweb.hendersoncountync.gov": 3,
-    "laurenscountygis.org": 4,
-    "meckgis.mecklenburgcountync.gov": 12
+    "laurenscountygis.org": 4
    }
   },
   "result": {},
-  "seconds": 77,
+  "seconds": 109,
   "selection": {
    "applies": 11010,
    "not_due_ttl": 11010
